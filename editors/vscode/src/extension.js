@@ -91,6 +91,48 @@ function showReferences(uri, position, locations) {
     );
 }
 
+// Adds the closing tag after the user types the `>` of an open tag: `<div>` becomes `<div>|</div>`.
+// The server finds the tag (the `phem/closingTag` request). It gives nothing in PHP code (`->`),
+// in Twig code, in an attribute value, and after a void element.
+async function closeTag(event) {
+    const document = event.document;
+    const editor = vscode.window.activeTextEditor;
+    if (!client || !editor || editor.document !== document || event.contentChanges.length !== 1) {
+        return;
+    }
+
+    const reason = event.reason;
+    const change = event.contentChanges[0];
+    if (reason !== undefined || change.text !== '>' || change.rangeLength !== 0) {
+        return;
+    }
+
+    if (!vscode.workspace.getConfiguration('phem', document).get('autoClosingTags', true)) {
+        return;
+    }
+
+    const position = change.range.start.translate(0, 1);
+    const version = document.version;
+    let tag;
+    try {
+        tag = await client.sendRequest('phem/closingTag', {
+            textDocument: { uri: document.uri.toString() },
+            position: client.code2ProtocolConverter.asPosition(position),
+        });
+    } catch {
+        return;
+    }
+
+    // The user typed more while the server answered: the position is not the cursor any more.
+    const cursor = editor.selection.active;
+    if (!tag || document.version !== version || !editor.selection.isEmpty || !cursor.isEqual(position)) {
+        return;
+    }
+
+    const snippet = new vscode.SnippetString('$0').appendText(tag);
+    await editor.insertSnippet(snippet, position, { undoStopBefore: false, undoStopAfter: false });
+}
+
 function activate(context) {
     start(context);
 
@@ -108,10 +150,13 @@ function activate(context) {
         vscode.commands.registerCommand('phem.restartServer', () => restart(context)),
         vscode.commands.registerCommand('phem.showReferences', showReferences),
         vscode.window.onDidChangeVisibleTextEditors((editors) => editors.forEach(decorate)),
-        vscode.workspace.onDidChangeTextDocument(({ document }) => {
+        vscode.workspace.onDidChangeTextDocument((event) => {
+            const document = event.document;
             if (document.languageId !== 'phem') {
                 return;
             }
+
+            closeTag(event);
             clearTimeout(timers.get(document));
             timers.set(document, setTimeout(() => {
                 timers.delete(document);

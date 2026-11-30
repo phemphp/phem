@@ -68,6 +68,10 @@ Rust.
 - **Find references** (`Shift+F12`) for components, functions, methods, properties, props,
   slots, constants and enum cases. A usage count (`2 usages`) shows above each component,
   function and method. Click it to see the usages.
+- **Tag editing.** When you type the `>` of an open tag, the extension adds the closing tag:
+  `<Card.footer>` becomes `<Card.footer>|</Card.footer>`. A void element (`<br>`) gets no
+  closing tag. When you change the name of a tag, the name of its closing tag changes too
+  (linked editing).
 - **Outline** (`Cmd+Shift+O`) with the namespace, the components, the pages and the classes.
 - **Twig comments.** `Cmd+/` adds `{# ... #}` in markup.
 
@@ -87,9 +91,11 @@ autoload files to find your classes, so run `composer install` first.
 |------------------------|---------|----------------------------------------------------------------------------------------------|
 | `phem.phemc.sourceDir` | `src`   | The directory of your `.phem` files, relative to the project root. Only these files get diagnostics. |
 | `phem.phemc.path`      | empty   | The path of a native `phemc` binary. When empty, the extension uses its bundled server.     |
+| `phem.autoClosingTags` | `true`  | Add the closing tag after you type the `>` of an open tag.                                   |
 
-The server restarts when you change a setting. To hide the usage counts, set
-`"editor.codeLens": false`.
+The server restarts when you change a `phem.phemc` setting. To hide the usage counts, set
+`"editor.codeLens": false`. The extension turns on `editor.linkedEditing` for the `.phem` files.
+To turn it off, set `"[phem]": { "editor.linkedEditing": false }`.
 
 ## Troubleshooting
 

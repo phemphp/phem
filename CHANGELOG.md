@@ -8,6 +8,12 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- The language server gives the tag editing. It links the name of an open tag and the name of
+  its closing tag (`textDocument/linkedEditingRange`), also for a component (`<Card>`) and a
+  slot tag (`<Card.footer>`): a change of one name also changes the other. The new
+  `phem/closingTag` request gives the closing tag to add after the user types the `>` of an open
+  tag (`<div>` becomes `<div>|</div>`). It gives nothing in PHP code (`->`), in Twig code, in an
+  attribute value and after a void element (`<br>`).
 - The language server gives the signature help (`textDocument/signatureHelp`): in the arguments
   of a call, the editor shows the parameters and marks the parameter of the argument at the
   cursor. It works for a PHP call (`$this->remove(`, `new Scientist(`), a Twig handler call

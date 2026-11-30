@@ -2,6 +2,13 @@
 
 ## 0.14.0
 
+- Tag editing. When you type the `>` of an open tag, the extension adds the closing tag:
+  `<Card.footer>` becomes `<Card.footer>|</Card.footer>`. It adds nothing in PHP code (`->`), in
+  Twig code, in an attribute value and after a void element (`<br>`). The new setting
+  `phem.autoClosingTags` (default `true`) turns it off. When you change the name of a tag, the
+  name of its closing tag changes too: the extension turns on `editor.linkedEditing` for the
+  `.phem` files.
+
 - Signature help in the arguments of a call: the parameters of a PHP function or method
   (`$this->remove(`, `new Scientist(`), of a Twig handler (`onClick={{ remove(1, |) }}`), of a
   method of a Twig variable, and of a Twig function or filter (`path('app_home', |)`). The

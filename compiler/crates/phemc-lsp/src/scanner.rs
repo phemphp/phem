@@ -9,7 +9,9 @@
 //! - the masks: the byte ranges that are not PHP code (strings, comments, and markup literals);
 //! - the delimiters: the byte ranges of the Twig delimiters in markup (`{{`, `}}`, `{%`, `%}`);
 //! - the controllers: the `data-controller` value of each element that is open at the end of the
-//!   text.
+//!   text;
+//! - the elements that are open at the end of the text, and the pairs of tags that the text
+//!   closes (for the tag editing).
 
 use phemc_syntax::php::{OPEN_TAG, PHP_OPEN_TAG};
 
@@ -67,12 +69,37 @@ pub struct Scan {
     /// with Twig code in its value. In an `Attr` or an `AttrValue` context, the last entry is the
     /// current tag.
     pub controllers: Vec<String>,
+    /// The elements that are open at the end of the text, the innermost last.
+    pub elements: Vec<Element>,
+    /// The elements that close with a closing tag of the same name, in the order of the closing
+    /// tags.
+    pub pairs: Vec<TagPair>,
+}
+
+/// An element with an open tag `<name ...>`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Element {
+    pub name: String,
+    /// The offset of the name.
+    pub start: usize,
+    /// The offset after the `>` of the open tag, or `None` while the text stops in the tag.
+    pub end: Option<usize>,
+    /// The literal value of `data-controller` (see [`Scan::controllers`]).
+    controller: String,
+}
+
+/// The byte ranges of the names of an open tag and of its closing tag.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct TagPair {
+    pub open: (usize, usize),
+    pub close: (usize, usize),
 }
 
 pub fn scan(text: &str) -> Scan {
-    let mut s = Scanner { t: text.as_bytes(), i: 0, out: Scan::default(), literal: None, controllers: Vec::new() };
+    let mut s = Scanner { t: text.as_bytes(), i: 0, out: Scan::default(), literal: None, open: Vec::new() };
     let _ = s.php();
-    s.out.controllers = s.controllers;
+    s.out.controllers = s.open.iter().map(|e| e.controller.clone()).collect();
+    s.out.elements = s.open;
     s.out
 }
 
@@ -141,8 +168,8 @@ struct Scanner<'a> {
     out: Scan,
     /// The start of the current markup literal.
     literal: Option<usize>,
-    /// One entry for each open element: its `data-controller` value (see `Scan::controllers`).
-    controllers: Vec<String>,
+    /// The open elements (see `Scan::elements`).
+    open: Vec<Element>,
 }
 
 impl Scanner<'_> {
@@ -362,9 +389,9 @@ impl Scanner<'_> {
     /// Reads one markup literal. The current character is the `<` of its root. At the end of the
     /// literal, its elements are not open: their entries go away.
     fn markup(&mut self) -> Step {
-        let open = self.controllers.len();
+        let open = self.open.len();
         self.elements()?;
-        self.controllers.truncate(open);
+        self.open.truncate(open);
 
         Ok(())
     }
@@ -447,10 +474,10 @@ impl Scanner<'_> {
     /// for a self-closing tag.
     fn open_tag(&mut self) -> Step<Option<String>> {
         self.i += 1;
-        self.controllers.push(String::new());
         let name_start = self.i;
         let n = self.name_at();
         let name = self.text(self.i, self.i + n);
+        self.open.push(Element { name: name.clone(), start: name_start, end: None, controller: String::new() });
         self.i += n;
         if self.i >= self.t.len() {
             return Err(self.eof(Context::TagName { partial: name, start: name_start }));
@@ -465,12 +492,16 @@ impl Scanner<'_> {
             let c = self.t[self.i];
             if c == b'>' {
                 self.i += 1;
+                if let Some(element) = self.open.last_mut() {
+                    element.end = Some(self.i);
+                }
+
                 return Ok(Some(name));
             }
 
             if self.starts_with("/>") {
                 self.i += 2;
-                self.controllers.pop();
+                self.open.pop();
                 return Ok(None);
             }
 
@@ -497,8 +528,8 @@ impl Scanner<'_> {
                 let is_value = quote > 0 && self.t[quote - 1] == b'=';
                 if is_value && attrs.last().is_some_and(|a| a == "data-controller") {
                     let value = self.text(quote + 1, self.i - 1);
-                    if let Some(entry) = self.controllers.last_mut().filter(|_| !value.contains('{')) {
-                        *entry = value;
+                    if let Some(element) = self.open.last_mut().filter(|_| !value.contains('{')) {
+                        element.controller = value;
                     }
                 }
 
@@ -538,7 +569,10 @@ impl Scanner<'_> {
 
         self.skip_to(">", Context::CloseTag { partial: None, start, expected })?;
         if tags.pop().is_some() {
-            self.controllers.pop();
+            let open = self.open.pop().filter(|e| e.name == name && !name.is_empty());
+            if let Some(element) = open {
+                self.out.pairs.push(TagPair { open: (element.start, element.start + n), close: (start, start + n) });
+            }
         }
 
         Ok(())

@@ -14,6 +14,7 @@ use crate::scanner::scan;
 use crate::signature::signature_at;
 use crate::sources::Sources;
 use crate::symbols::{document_symbols, Outline, OutlineKind};
+use crate::tags::{closing_tag, linked_names, TAG_NAME_PATTERN};
 use lsp_types as lsp;
 use phemc_syntax::Severity;
 use serde_json::{json, Value};
@@ -23,6 +24,10 @@ use std::path::{Path, PathBuf};
 
 /// The custom request that returns the ranges of the Twig delimiters of a document.
 pub const TWIG_DELIMITERS: &str = "phem/twigDelimiters";
+
+/// The custom request that returns the closing tag to add at a position, after the user types the
+/// `>` of an open tag, or `null`.
+pub const CLOSING_TAG: &str = "phem/closingTag";
 
 /// The command of a usage count (a code lens). The client shows the references. The arguments
 /// are the URI of the document, the position of the declaration, and the locations of the
@@ -199,7 +204,9 @@ impl<W: Write> Server<W> {
             "textDocument/codeAction" => self.code_action(parse(params)?),
             "textDocument/prepareRename" => return self.prepare_rename(parse(params)?),
             "textDocument/rename" => return self.rename(parse(params)?),
+            "textDocument/linkedEditingRange" => self.linked_editing_range(parse(params)?),
             TWIG_DELIMITERS => self.twig_delimiters(parse(params)?),
+            CLOSING_TAG => self.closing_tag(parse(params)?),
             _ => return Err((-32601, format!("unknown method `{method}`"))),
         };
 
@@ -281,6 +288,7 @@ impl<W: Write> Server<W> {
             document_symbol_provider: Some(lsp::OneOf::Left(true)),
             code_action_provider: Some(lsp::CodeActionProviderCapability::Simple(true)),
             rename_provider: Some(rename_provider),
+            linked_editing_range_provider: Some(lsp::LinkedEditingRangeServerCapabilities::Simple(true)),
             ..Default::default()
         };
 
@@ -806,6 +814,24 @@ impl<W: Write> Server<W> {
         let ranges: Vec<_> = scan(&doc.text).delimiters.into_iter().map(|(s, e)| range(&doc.text, s, e)).collect();
         json!(ranges)
     }
+
+    /// The names of the tag pair at the cursor: a change of one name also changes the other.
+    fn linked_editing_range(&mut self, params: lsp::LinkedEditingRangeParams) -> Value {
+        let p = params.text_document_position_params;
+        let Some(doc) = file_of(&p.text_document.uri).and_then(|f| self.docs.get(&f)) else { return Value::Null };
+        let Some(names) = linked_names(&doc.text, offset_of(&doc.text, p.position)) else { return Value::Null };
+
+        json!(lsp::LinkedEditingRanges {
+            ranges: names.iter().map(|&(s, e)| range(&doc.text, s, e)).collect(),
+            word_pattern: Some(TAG_NAME_PATTERN.into()),
+        })
+    }
+
+    fn closing_tag(&mut self, params: lsp::TextDocumentPositionParams) -> Value {
+        let Some(doc) = file_of(&params.text_document.uri).and_then(|f| self.docs.get(&f)) else { return Value::Null };
+
+        json!(closing_tag(&doc.text, offset_of(&doc.text, params.position)))
+    }
 }
 
 /// The LSP location of a reference.
@@ -1002,6 +1028,39 @@ mod tests {
         assert_eq!(out[3]["result"], Value::Null);
 
         std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn answers_the_tag_editing_requests() {
+        let uri = lsp::Url::from_file_path(std::env::temp_dir().join("phem-tags/src/Card.phem")).unwrap();
+        let text = "<?phem\nreturn <Card><Card.footer>♥</Card.footer><p>";
+        let at = |id: i64, method: &str, line: u32, character: u32| {
+            json!({"jsonrpc": "2.0", "id": id, "method": method, "params": {"textDocument": {"uri": uri}, "position": {"line": line, "character": character}}})
+        };
+
+        let mut server = Server::new(Vec::new());
+        for m in [
+            json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"capabilities": {}}}),
+            json!({"jsonrpc": "2.0", "method": "textDocument/didOpen", "params": {"textDocument": {"uri": uri, "languageId": "phem", "version": 1, "text": text}}}),
+            at(2, "textDocument/linkedEditingRange", 1, 16),
+            at(3, "textDocument/linkedEditingRange", 1, 10),
+            at(4, CLOSING_TAG, 1, 44),
+            at(5, CLOSING_TAG, 1, 27),
+        ] {
+            server.handle(m);
+        }
+
+        let out = responses(&server.out);
+        let answer = |id: i64| out.iter().find(|m| m["id"] == id).unwrap()["result"].clone();
+        assert_eq!(out[0]["result"]["capabilities"]["linkedEditingRangeProvider"], true);
+
+        // The positions are in UTF-16 units: `♥` is 3 bytes and 1 unit.
+        let name = |start: u32| json!({"start": {"line": 1, "character": start}, "end": {"line": 1, "character": start + 11}});
+        assert_eq!(answer(2), json!({"ranges": [name(14), name(29)], "wordPattern": TAG_NAME_PATTERN}));
+        assert_eq!(answer(3), Value::Null, "`<Card>` has no closing tag");
+
+        assert_eq!(answer(4), "</p>");
+        assert_eq!(answer(5), Value::Null, "after `♥`: no open tag ends there");
     }
 
     #[test]
