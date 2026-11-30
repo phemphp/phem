@@ -1,6 +1,6 @@
 //! The language server of `.phem` files. It gives the diagnostics of the compiler as the user
 //! types, with their quick fixes, and the completion, the signature help, the definition, the references,
-//! the rename, the tag editing, the hover, and the outline of a tolerant parser that reads incomplete files.
+//! the rename, the tag editing, the hover, the outline, and the workspace symbols of a tolerant parser that reads incomplete files.
 //!
 //! `phemc lsp` runs it. The `phem-lsp` binary runs it too: the editors bundle that binary,
 //! compiled to WebAssembly (`wasm32-wasip1`), and run it with Node.
@@ -29,6 +29,7 @@ mod symbols;
 mod tags;
 mod twig;
 mod types;
+mod workspace_symbols;
 
 #[cfg(test)]
 mod tests;

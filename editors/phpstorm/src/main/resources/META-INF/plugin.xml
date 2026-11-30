@@ -51,6 +51,8 @@
                 the Twig handlers.</li>
             <li><b>Structure view and breadcrumbs:</b> the namespace, components with their props and
                 slots, pages with their paths, and classes with their members.</li>
+            <li><b>Go to Symbol:</b> the components and the pages of the project, by their name or by
+                the path of a page (<code>/team</code>).</li>
             <li><b>Twig comments:</b> <b>Comment with Line Comment</b> writes <code>{# ... #}</code>
                 in markup.</li>
             <li><b>Closing tags:</b> when you type the <code>&gt;</code> of an open tag, the plugin

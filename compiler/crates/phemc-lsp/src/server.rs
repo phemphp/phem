@@ -15,6 +15,7 @@ use crate::signature::signature_at;
 use crate::sources::Sources;
 use crate::symbols::{document_symbols, Outline, OutlineKind};
 use crate::tags::{closing_tag, linked_names, TAG_NAME_PATTERN};
+use crate::workspace_symbols::{workspace_symbols, WorkspaceKind};
 use lsp_types as lsp;
 use phemc_syntax::Severity;
 use serde_json::{json, Value};
@@ -201,6 +202,7 @@ impl<W: Write> Server<W> {
             "textDocument/references" => self.references(parse(params)?),
             "textDocument/codeLens" => self.code_lens(parse(params)?),
             "textDocument/documentSymbol" => self.document_symbol(parse(params)?),
+            "workspace/symbol" => self.workspace_symbol(parse(params)?),
             "textDocument/codeAction" => self.code_action(parse(params)?),
             "textDocument/prepareRename" => return self.prepare_rename(parse(params)?),
             "textDocument/rename" => return self.rename(parse(params)?),
@@ -286,6 +288,7 @@ impl<W: Write> Server<W> {
             references_provider: Some(lsp::OneOf::Left(true)),
             code_lens_provider: Some(lsp::CodeLensOptions { resolve_provider: Some(false) }),
             document_symbol_provider: Some(lsp::OneOf::Left(true)),
+            workspace_symbol_provider: Some(lsp::OneOf::Left(true)),
             code_action_provider: Some(lsp::CodeActionProviderCapability::Simple(true)),
             rename_provider: Some(rename_provider),
             linked_editing_range_provider: Some(lsp::LinkedEditingRangeServerCapabilities::Simple(true)),
@@ -809,6 +812,36 @@ impl<W: Write> Server<W> {
         json!(list)
     }
 
+    /// The components and the pages of the loaded projects, and of the project of the workspace.
+    fn workspace_symbol(&mut self, params: lsp::WorkspaceSymbolParams) -> Value {
+        if let Some(workspace) = self.workspace.clone() {
+            self.project(&workspace.join("composer.json"));
+        }
+
+        // A package that two projects install has its files in the two projects.
+        let mut seen = BTreeSet::new();
+        let mut texts: HashMap<PathBuf, Option<String>> = HashMap::new();
+        let mut list = Vec::new();
+        for project in self.projects.values() {
+            let files = project.phem.iter().map(|(f, p)| (f.as_path(), p.as_ref()));
+            for found in workspace_symbols(files, &params.query) {
+                if !seen.insert((found.file.clone(), found.name.clone(), found.kind)) {
+                    continue;
+                }
+
+                let text = texts.entry(found.file.clone()).or_insert_with(|| match self.docs.get(&found.file) {
+                    Some(d) => Some(d.text.clone()),
+                    None => std::fs::read_to_string(&found.file).ok(),
+                });
+                let (Some(text), Ok(uri)) = (text.as_deref(), lsp::Url::from_file_path(&found.file)) else { continue };
+
+                list.push(workspace_symbol_info(text, uri, found));
+            }
+        }
+
+        json!(list)
+    }
+
     fn twig_delimiters(&mut self, params: lsp::TextDocumentIdentifier) -> Value {
         let Some(doc) = file_of(&params.uri).and_then(|f| self.docs.get(&f)) else { return json!([]) };
         let ranges: Vec<_> = scan(&doc.text).delimiters.into_iter().map(|(s, e)| range(&doc.text, s, e)).collect();
@@ -950,6 +983,24 @@ fn outline_kind(kind: OutlineKind) -> lsp::SymbolKind {
         OutlineKind::Property => lsp::SymbolKind::PROPERTY,
         OutlineKind::Constant => lsp::SymbolKind::CONSTANT,
         OutlineKind::EnumMember => lsp::SymbolKind::ENUM_MEMBER,
+    }
+}
+
+#[allow(deprecated)]
+fn workspace_symbol_info(text: &str, uri: lsp::Url, s: crate::workspace_symbols::WorkspaceSymbol) -> lsp::SymbolInformation {
+    let kind = match s.kind {
+        WorkspaceKind::Class => lsp::SymbolKind::CLASS,
+        WorkspaceKind::Function => lsp::SymbolKind::FUNCTION,
+        WorkspaceKind::Route => lsp::SymbolKind::KEY,
+    };
+
+    lsp::SymbolInformation {
+        name: s.name,
+        kind,
+        tags: None,
+        deprecated: None,
+        location: lsp::Location { uri, range: range(text, s.range.0.min(text.len()), s.range.1.min(text.len())) },
+        container_name: (!s.container.is_empty()).then_some(s.container),
     }
 }
 
@@ -1775,6 +1826,47 @@ mod tests {
         std::fs::write(app.join("src/Kernel.php"), "<?php\n").unwrap();
         server.file_changed(&app.join("src/Kernel.php"), lsp::FileChangeType::CREATED);
         assert!(class(&mut server, "App\\Kernel").is_some());
+
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn answers_the_workspace_symbols_with_the_open_documents() {
+        let dir = crate::tests::temp_dir();
+        std::fs::write(dir.join("composer.json"), "{}").unwrap();
+        std::fs::create_dir_all(dir.join("src/Ui")).unwrap();
+        let team = dir.join("src/Ui/TeamPage.phem");
+        std::fs::write(&team, "<?phem\nnamespace App\\Ui;\n\nuse Phem\\Attribute\\Page;\n\n#[Page('/team')]\nclass TeamPage\n{\n}\n").unwrap();
+        let card = dir.join("src/Ui/TeamCard.phem");
+        std::fs::write(&card, "<?phem\n").unwrap();
+        let card_text = "<?phem\nnamespace App\\Ui;\n\nuse Phem\\Attribute\\Component;\n\n#[Component]\nfunction TeamCard()\n{\n    return <p />;\n}\n";
+
+        let mut server = Server::new(Vec::new());
+        let card_uri = lsp::Url::from_file_path(&card).unwrap();
+        feed(
+            &mut server,
+            vec![
+                json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"capabilities": {}, "rootUri": lsp::Url::from_file_path(&dir).unwrap()}}),
+                json!({"jsonrpc": "2.0", "method": "textDocument/didOpen", "params": {"textDocument": {"uri": card_uri, "languageId": "phem", "version": 1, "text": card_text}}}),
+                json!({"jsonrpc": "2.0", "id": 2, "method": "workspace/symbol", "params": {"query": "team"}}),
+                json!({"jsonrpc": "2.0", "id": 3, "method": "workspace/symbol", "params": {"query": "/team"}}),
+            ],
+        );
+
+        let out = responses(&server.out);
+        assert_eq!(out[0]["result"]["capabilities"]["workspaceSymbolProvider"], true);
+
+        // The unsaved component of the open document is a symbol too.
+        let mut found: Vec<(String, String)> =
+            out.iter().find(|m| m["id"] == 2).unwrap()["result"].as_array().unwrap().iter().map(|s| (s["name"].as_str().unwrap().to_string(), s["containerName"].as_str().unwrap().to_string())).collect();
+        found.sort();
+        assert_eq!(found, [("/team".to_string(), "TeamPage".to_string()), ("TeamCard".into(), "App\\Ui".into()), ("TeamPage".into(), "/team".into())]);
+
+        let path = &out.iter().find(|m| m["id"] == 3).unwrap()["result"];
+        assert_eq!(path.as_array().unwrap().len(), 1);
+        assert_eq!(path[0]["kind"], json!(lsp::SymbolKind::KEY));
+        assert_eq!(path[0]["location"]["uri"], json!(lsp::Url::from_file_path(&team).unwrap()));
+        assert_eq!(path[0]["location"]["range"]["end"]["line"], 8);
 
         std::fs::remove_dir_all(dir).unwrap();
     }

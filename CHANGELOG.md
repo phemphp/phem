@@ -8,6 +8,18 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- Workspace symbols in the language server (`workspace/symbol`). **Go to Symbol in Workspace**
+  in VS Code (`Cmd+T`) and **Navigate > Symbol** in PhpStorm find the components and the pages
+  of the `.phem` files. A query finds a page by its name or by its path:
+
+  ```php
+  #[Page('/team')]
+  class TeamPage
+  ```
+
+  The query `team` shows `TeamPage` (with `/team`) and `/team` (with `TeamPage`). The query
+  `/team` shows `/team`.
+
 - Skeletons of a new file in the language server. In an empty `.phem` file, the completion shows
   `component`, `class component` and `page`. Each skeleton writes the `<?phem` tag, the
   namespace of the PSR-4 directory of the file, the imports, and the name of the file:

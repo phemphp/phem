@@ -2,6 +2,11 @@
 
 ## 0.14.0
 
+- Go to Symbol in Workspace. `Cmd+T` (`Ctrl+T`) finds the components and the pages of the
+  project, also of the packages. A query finds a page by its name (`team` or `tp` finds
+  `TeamPage`) or by its path (`/team`). A page shows its paths, and a component shows its
+  namespace.
+
 - Skeletons of a new file. In an empty `.phem` file, the completion shows `component`,
   `class component` and `page`. Each skeleton writes the `<?phem` tag, the namespace of the
   PSR-4 directory of the file (`src/Ui/Common/Counter.phem` is in `App\Ui\Common`), the

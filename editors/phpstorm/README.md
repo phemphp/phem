@@ -30,6 +30,8 @@ The plugin gives:
   - parameter info (`Cmd`+`P` or `Ctrl`+`P`) in the arguments of a call: a PHP function or
     method, a Twig handler (`onClick={{ remove(1, |) }}`), a Twig function or a Twig filter;
   - the structure view and the breadcrumbs (document symbols);
+  - **Navigate > Symbol** (workspace symbols): the components and the pages of the project, by
+    their name (`team` finds `TeamPage`) or by the path of a page (`/team`);
   - the closing tag: when you type the `>` of an open tag, the plugin adds its closing tag
     (`<Card.footer>` becomes `<Card.footer>|</Card.footer>`). A void element (`<br>`) gets no
     closing tag, and PHP code (`->`) and Twig code get nothing;
@@ -210,7 +212,7 @@ When you change a path or the source directory, the plugin restarts the server.
 The plugin uses the LSP API of the IntelliJ Platform (`com.intellij.platform.lsp`). PhpStorm 2026.2
 has this API, and it supports all the features of the Phem server: diagnostics, completion
 (with snippets, `additionalTextEdits`, `completionItem/resolve`, and trigger characters), go to
-definition, references, rename, code actions, code lenses, hover, signature help, and document symbols. Thus the plugin does not need LSP4IJ or another plugin.
+definition, references, rename, code actions, code lenses, hover, signature help, document symbols, and workspace symbols. Thus the plugin does not need LSP4IJ or another plugin.
 
 The plugin also sends the custom request `phem/closingTag` of the server (see
 `PhemLanguageServer`), for the closing tag. The API has no linked editing, so the plugin sends

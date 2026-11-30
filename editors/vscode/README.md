@@ -76,6 +76,8 @@ Rust.
   closing tag. When you change the name of a tag, the name of its closing tag changes too
   (linked editing).
 - **Outline** (`Cmd+Shift+O`) with the namespace, the components, the pages and the classes.
+- **Go to Symbol in Workspace** (`Cmd+T`) finds the components and the pages of the project,
+  by their name (`team` finds `TeamPage`) or by the path of a page (`/team`).
 - **Twig comments.** `Cmd+/` adds `{# ... #}` in markup.
 
 On Windows and Linux, use `Ctrl` instead of `Cmd`.

@@ -89,7 +89,7 @@ Create an app as in [Getting started](quickstart.md), then require your checkout
 
 To give Claude Code the compiler diagnostics after each edit, run `make lsp` and start `claude --plugin-dir editors/claude-code`. In an app, the Claude Code plugin runs `vendor/bin/phemc lsp` instead.
 
-All three plugins use the Phem language server (`phemc lsp`). The VS Code and PhpStorm plugins bundle it compiled to WebAssembly. The Claude Code plugin runs the `vendor/bin/phemc lsp` of the application first. It gives diagnostics as you type, completion, go to definition, find references, rename, usage code lenses, quick fixes, hover, and outline. For details, see these READMEs:
+All three plugins use the Phem language server (`phemc lsp`). The VS Code and PhpStorm plugins bundle it compiled to WebAssembly. The Claude Code plugin runs the `vendor/bin/phemc lsp` of the application first. It gives diagnostics as you type, completion, go to definition, find references, rename, usage code lenses, quick fixes, hover, outline, and workspace symbols. For details, see these READMEs:
 
 - [editors/vscode/README.md](../editors/vscode/README.md), and [editors/vscode/DEVELOPMENT.md](../editors/vscode/DEVELOPMENT.md) to build it
 - [editors/phpstorm/README.md](../editors/phpstorm/README.md)
