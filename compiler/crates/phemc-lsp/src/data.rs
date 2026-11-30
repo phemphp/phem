@@ -509,15 +509,3 @@ pub fn values_for(tag: &str, attr: &str) -> &'static [&'static str] {
 pub fn tag(name: &str) -> Option<&'static (&'static str, &'static str, &'static str, Option<&'static str>)> {
     TAGS.iter().find(|t| t.0 == name)
 }
-
-pub fn filter(name: &str) -> Option<&'static (&'static str, &'static str, &'static str)> {
-    FILTERS.iter().find(|f| f.0 == name)
-}
-
-pub fn function(name: &str) -> Option<&'static (&'static str, &'static str, &'static str)> {
-    FUNCTIONS.iter().find(|f| f.0 == name)
-}
-
-pub fn test(name: &str) -> Option<&'static (&'static str, &'static str, &'static str)> {
-    TESTS.iter().find(|t| t.0 == name)
-}

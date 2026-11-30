@@ -2,6 +2,10 @@
 
 ## 0.14.0
 
+- Twig extensions and routes of the app. The completion, the hover and go to definition of the
+  Twig filters, functions and tests show the methods with `#[AsTwigFilter]`, `#[AsTwigFunction]`
+  and `#[AsTwigTest]`. `path('` completes the routes of the `#[Route]` controllers.
+
 - Go to Symbol in Workspace. `Cmd+T` (`Ctrl+T`) finds the components and the pages of the
   project, also of the packages. A query finds a page by its name (`team` or `tp` finds
   `TeamPage`) or by its path (`/team`). A page shows its paths, and a component shows its

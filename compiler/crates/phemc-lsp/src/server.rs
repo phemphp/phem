@@ -448,8 +448,15 @@ impl<W: Write> Server<W> {
             return;
         }
 
-        // A new or a deleted class file: index the project again. The class index reads a changed
-        // class file again (it checks the modification time). The files in the Composer vendor
+        // A changed class file: the app index reads it again (the class index checks the
+        // modification time).
+        if name.ends_with(".php") && typ == lsp::FileChangeType::CHANGED {
+            for project in self.projects.values() {
+                project.app.changed(file);
+            }
+        }
+
+        // A new or a deleted class file: index the project again. The files in the Composer vendor
         // dir, `var/` (caches), and `node_modules/` do not count.
         if name.ends_with(".php") && typ != lsp::FileChangeType::CHANGED {
             let root = self.root_of(file);
@@ -1867,6 +1874,61 @@ mod tests {
         assert_eq!(path[0]["kind"], json!(lsp::SymbolKind::KEY));
         assert_eq!(path[0]["location"]["uri"], json!(lsp::Url::from_file_path(&team).unwrap()));
         assert_eq!(path[0]["location"]["range"]["end"]["line"], 8);
+
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn a_changed_php_file_changes_the_twig_items_and_the_routes() {
+        let dir = crate::tests::temp_dir();
+        std::fs::write(dir.join("composer.json"), r#"{"autoload": {"psr-4": {"App\\": "src/"}}}"#).unwrap();
+        std::fs::create_dir_all(dir.join("src/Ui")).unwrap();
+        std::fs::create_dir_all(dir.join("src/Twig")).unwrap();
+        std::fs::create_dir_all(dir.join("src/Controller")).unwrap();
+        let page = dir.join("src/Ui/HomePage.phem");
+        let text = "<?phem\nnamespace App\\Ui;\n\nfunction HomePage()\n{\n    return <p>{{ 1| }}<a href={{ path('') }}>x</a></p>;\n}\n";
+        std::fs::write(&page, text).unwrap();
+
+        let extension = dir.join("src/Twig/AppExtension.php");
+        let write_extension = |name: &str| std::fs::write(&extension, format!("<?php\nnamespace App\\Twig;\n\nfinal class AppExtension\n{{\n    #[AsTwigFilter('{name}')]\n    public function format(int $cents): string {{ return ''; }}\n}}\n")).unwrap();
+        write_extension("money");
+
+        let uri = lsp::Url::from_file_path(&page).unwrap();
+        let line = text.lines().nth(5).unwrap();
+        let filter_at = line.find("1|").unwrap() + 2;
+        let route_at = line.find("path('").unwrap() + 6;
+        let mut id = 1;
+        let mut labels = |server: &mut Server<Vec<u8>>, character: usize| {
+            id += 1;
+            feed(server, vec![json!({"jsonrpc": "2.0", "id": id, "method": "textDocument/completion", "params": {"textDocument": {"uri": uri}, "position": {"line": 5, "character": character}}})]);
+            let out = responses(&server.out);
+            let items = &out.iter().rev().find(|m| m["id"] == id).unwrap()["result"];
+            items.as_array().unwrap().iter().map(|i| i["label"].as_str().unwrap().to_string()).collect::<Vec<_>>()
+        };
+
+        let mut server = Server::new(Vec::new());
+        feed(
+            &mut server,
+            vec![
+                json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"capabilities": {}, "rootUri": lsp::Url::from_file_path(&dir).unwrap()}}),
+                json!({"jsonrpc": "2.0", "method": "textDocument/didOpen", "params": {"textDocument": {"uri": uri, "languageId": "phem", "version": 1, "text": text}}}),
+            ],
+        );
+        assert!(labels(&mut server, filter_at).contains(&"money".to_string()));
+
+        // A changed file: the app index reads it again after the event, not before.
+        write_extension("price");
+        assert!(labels(&mut server, filter_at).contains(&"money".to_string()));
+        feed(&mut server, vec![file_event(&extension, 2)]);
+        let filters = labels(&mut server, filter_at);
+        assert!(filters.contains(&"price".to_string()) && !filters.contains(&"money".to_string()), "{filters:?}");
+
+        // A new file: the project loads again.
+        assert!(!labels(&mut server, route_at).contains(&"api_export".to_string()));
+        let controller = dir.join("src/Controller/ApiController.php");
+        std::fs::write(&controller, "<?php\nnamespace App\\Controller;\n\n#[Route('/api', name: 'api_')]\nfinal class ApiController\n{\n    #[Route('/export', name: 'export')]\n    public function export() {}\n}\n").unwrap();
+        feed(&mut server, vec![file_event(&controller, 1)]);
+        assert!(labels(&mut server, route_at).contains(&"api_export".to_string()));
 
         std::fs::remove_dir_all(dir).unwrap();
     }

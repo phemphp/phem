@@ -21,7 +21,7 @@ pub fn temp_dir() -> PathBuf {
 }
 
 const FILES: &[(&str, &str)] = &[
-    ("composer.json", r#"{"autoload": {"psr-4": {"App\\": "src/"}}}"#),
+    ("composer.json", r#"{"autoload": {"psr-4": {"App\\": "src/"}}, "autoload-dev": {"psr-4": {"App\\Tests\\": "tests/"}}}"#),
     (
         "vendor/composer/autoload_psr4.php",
         r"<?php
@@ -379,6 +379,92 @@ enum Tone: string
 {
     case Calm = 'calm';
     case Loud = 'loud';
+}
+",
+    ),
+    (
+        "src/Twig/AppExtension.php",
+        r"<?php
+
+namespace App\Twig;
+
+use Twig\Attribute\AsTwigFilter;
+use Twig\Attribute\AsTwigFunction;
+use Twig\Attribute\AsTwigTest;
+use Twig\Environment;
+
+final class AppExtension
+{
+    /**
+     * Formats an amount of cents as money.
+     */
+    #[AsTwigFilter('money')]
+    public function formatMoney(int $cents, string $currency = 'EUR'): string
+    {
+        return number_format($cents / 100, 2).' '.$currency;
+    }
+
+    /**
+     * The initials of a name.
+     */
+    #[AsTwigFunction(name: 'initials')]
+    public function initials(Environment $env, string $name, int $max = 2): string
+    {
+        return '';
+    }
+
+    #[AsTwigTest('weekend')]
+    public function isWeekend(\DateTimeInterface $date): bool
+    {
+        return $date->format('N') >= 6;
+    }
+
+    /**
+     * The string in uppercase, with a suffix.
+     */
+    #[AsTwigFilter('upper')]
+    public function shout(string $s, string $suffix = '!'): string
+    {
+        return strtoupper($s).$suffix;
+    }
+}
+",
+    ),
+    (
+        "tests/Fixtures/FakeController.php",
+        r"<?php
+
+namespace App\Tests\Fixtures;
+
+use Symfony\Component\Routing\Attribute\Route;
+use Twig\Attribute\AsTwigFilter;
+
+final class FakeController
+{
+    #[Route('/fake', name: 'fake')]
+    public function fake() {}
+
+    #[AsTwigFilter('fake')]
+    public function fakeFilter($value) {}
+}
+",
+    ),
+    (
+        "src/Controller/ApiController.php",
+        r"<?php
+
+namespace App\Controller;
+
+use Symfony\Component\Routing\Attribute\Route;
+
+#[Route('/api', name: 'api_')]
+final class ApiController
+{
+    #[Route('/export', name: 'export')]
+    public function export(): Response { return new Response(); }
+
+    #[Route('/status')]
+    public function status(): Response { return new Response(); }
 }
 ",
     ),
@@ -884,6 +970,42 @@ fn path_shows_the_route_names() {
     assert_eq!(r.get("app_ui_gallery_gallerypage_1").detail, "/scientists/{id}");
     assert!(r.find("app_ui_about_aboutpage").is_some());
     assert!(run(&twig_fn("", "{{ 'a|' }}")).items.is_empty());
+}
+
+#[test]
+fn the_filters_of_an_app_twig_extension() {
+    let r = run(&twig_fn("", "{{ s.likes|‸"));
+    let money = r.get("money");
+    assert_eq!(money.detail, "money(currency = 'EUR')");
+    assert_eq!(money.documentation.as_deref(), Some("Formats an amount of cents as money.\n\n`App\\Twig\\AppExtension::formatMoney()`\n\nDefined in `src/Twig/AppExtension.php`"));
+    assert!(r.find("lower").is_some(), "the built-in filters");
+    assert!(r.find("fake").is_none(), "an autoload-dev directory has no app filters");
+
+    // An app filter with the name of a built-in filter replaces it.
+    assert_eq!(r.items.iter().filter(|i| i.label == "upper").count(), 1);
+    assert_eq!(r.get("upper").detail, "upper(suffix = '!')");
+}
+
+#[test]
+fn the_functions_and_the_tests_of_an_app_twig_extension() {
+    let r = run(&twig_fn("", "{{ ‸"));
+    assert_eq!(snippet(r.get("initials")), "initials($1)$0");
+    assert_eq!(r.get("initials").detail, "initials(name, max = 2)");
+    assert!(r.find("path").is_some());
+
+    let r = run(&twig_fn("", "{% if s is ‸"));
+    assert_eq!(snippet(r.get("weekend")), "weekend");
+    assert!(r.find("empty").is_some());
+}
+
+#[test]
+fn the_routes_of_the_controllers_in_path() {
+    let r = run(&twig_fn("", "<a href={{ path('|') }}>x</a>"));
+    assert_eq!(r.get("api_export").detail, "/api/export");
+    assert_eq!(r.get("api_app_api_status").detail, "/api/status");
+    assert!(r.get("api_export").documentation.as_deref().unwrap().starts_with("`App\\Controller\\ApiController::export`"));
+    assert!(r.find("gallery").is_some(), "the routes of the pages");
+    assert!(r.find("fake").is_none(), "an autoload-dev directory has no app routes");
 }
 
 #[test]
@@ -1484,6 +1606,40 @@ fn a_route_name_goes_to_the_page() {
     let r = at_page(&src);
     assert_eq!(target(&r, &src), pair("src/Ui/Gallery/GalleryPage.phem", "GalleryPage"));
     assert!(hover(&r).contains("/gallery"));
+}
+
+#[test]
+fn hover_and_definition_of_an_app_filter() {
+    let src = def_fn("<p>{{ s.likes|mo‸ney }}</p>", "");
+    let r = at_page(&src);
+    assert_eq!(target(&r, &src), pair("src/Twig/AppExtension.php", "formatMoney(int $cents, string $currency = 'EUR'): string"));
+    assert_eq!(hover(&r), "```twig\n|money(currency = 'EUR')\n```\n\nFormats an amount of cents as money.\n\n`App\\Twig\\AppExtension::formatMoney()`\n\nDefined in `src/Twig/AppExtension.php`");
+
+    let src = def_fn("<p>{{ initi‸als('Ada') }}</p>", "");
+    let r = at_page(&src);
+    assert_eq!(target(&r, &src), pair("src/Twig/AppExtension.php", "initials(Environment $env, string $name, int $max = 2): string"));
+    assert!(hover(&r).starts_with("```twig\ninitials(name, max = 2)\n```\n\nThe initials of a name."));
+
+    let src = def_fn("<p>{% if s is week‸end %}{% endif %}</p>", "");
+    let r = at_page(&src);
+    assert_eq!(target(&r, &src), pair("src/Twig/AppExtension.php", "isWeekend(\\DateTimeInterface $date): bool"));
+    assert!(hover(&r).starts_with("```twig\nis weekend\n```\n\n`App\\Twig\\AppExtension::isWeekend()`"));
+}
+
+#[test]
+fn hover_and_definition_of_a_controller_route() {
+    let src = def_fn("<a href={{ path('api_ex‸port') }}>x</a>", "");
+    let r = at_page(&src);
+    assert_eq!(target(&r, &src), pair("src/Controller/ApiController.php", "export(): Response { return new Response(); }"));
+    assert_eq!(hover(&r), "```php\n#[Route('/api/export')]\n```\n\nThe route of `App\\Controller\\ApiController::export()`\n\nDefined in `src/Controller/ApiController.php`");
+}
+
+#[test]
+fn an_app_item_replaces_a_builtin_item() {
+    let src = def_fn("<p>{{ s.name|up‸per }}</p>", "");
+    let r = at_page(&src);
+    assert!(hover(&r).contains("The string in uppercase, with a suffix."));
+    assert_eq!(target(&r, &src), pair("src/Twig/AppExtension.php", "shout(string $s, string $suffix = '!'): string"));
 }
 
 // --- The components of the installed packages ----------------------------------------------------
@@ -2437,8 +2593,10 @@ fn signature_help_for_twig_calls() {
     assert_eq!(sig("<p>{{ url('x', schemeRelative: |) }}</p>", "").as_deref(), Some("url(name, parameters = [], [schemeRelative = false])"));
     assert_eq!(sig("<p>{{ max(1, 2, 3, |) }}</p>", "").as_deref(), Some("max([...values])"), "a variadic parameter");
     assert_eq!(sig("<p>{{ s.name|split(‸) }}</p>", "").as_deref(), Some("split([delimiter], limit = null)"), "a filter");
+    assert_eq!(sig("<p>{{ s.likes|money(‸) }}</p>", "").as_deref(), Some("money([currency = 'EUR'])"), "a filter of the app");
+    assert_eq!(sig("<p>{{ initials('Ada', ‸) }}</p>", "").as_deref(), Some("initials(name, [max = 2])"), "a function of the app");
     assert_eq!(sig("<p>{{ s.like(|) }}</p>", "").as_deref(), Some("like([int $n = 1]): static"), "a method of a variable");
-    assert_eq!(sig("<p>{{ s.name|upper(‸) }}</p>", ""), None, "a filter without arguments");
+    assert_eq!(sig("<p>{{ s.name|lower(‸) }}</p>", ""), None, "a filter without arguments");
     assert_eq!(sig("<p>{{ path('x') }}|</p>", ""), None);
 }
 

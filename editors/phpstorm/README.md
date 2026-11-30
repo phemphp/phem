@@ -23,6 +23,9 @@ The plugin gives:
   - rename (`Shift`+`F6`) of components, functions, classes, methods, properties, props, slots,
     constants and enum cases, in the `.phem` and the `.php` files;
   - go to definition;
+  - the Twig filters, functions and tests of the app (`#[AsTwigFilter]`, `#[AsTwigFunction]`
+    and `#[AsTwigTest]`) and the routes of the `#[Route]` controllers, in the completion, the
+    hover and go to definition;
   - find usages of the components, the functions, the methods, the properties, the props, the
     constants and the enum cases, and a usage count above each component, function and method
     (see [Usages](#usages));

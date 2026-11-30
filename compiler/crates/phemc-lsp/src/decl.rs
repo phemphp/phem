@@ -208,6 +208,9 @@ pub struct Method {
     pub return_type: String,
     pub visibility: String,
     pub is_static: bool,
+    /// The attributes of the method, with their arguments (`#[AsTwigFilter('money')]`,
+    /// `#[Route('/export')]`).
+    pub attributes: Vec<Attribute>,
     pub doc: String,
     pub offset: usize,
     pub start: usize,
@@ -840,6 +843,7 @@ impl Parser<'_> {
 
     fn class_body(&mut self, cls: &mut Class) {
         let mut member_attrs: Vec<String> = Vec::new();
+        let mut member_attributes: Vec<Attribute> = Vec::new();
         let mut member_rest = false;
         let mut modifiers: Vec<String> = Vec::new();
         let mut member_start: Option<usize> = None;
@@ -847,6 +851,7 @@ impl Parser<'_> {
         macro_rules! reset {
             () => {{
                 member_attrs = Vec::new();
+                member_attributes = Vec::new();
                 member_rest = false;
                 modifiers = Vec::new();
                 member_start = None;
@@ -863,7 +868,8 @@ impl Parser<'_> {
             if tok.v == "#[" {
                 let list = self.attribute();
                 member_rest = member_rest || list.iter().any(is_rest_attr);
-                member_attrs.extend(list.into_iter().map(|a| a.name));
+                member_attrs.extend(list.iter().map(|a| a.name.clone()));
+                member_attributes.extend(list);
                 continue;
             }
 
@@ -919,6 +925,7 @@ impl Parser<'_> {
                     return_type,
                     visibility: visibility_of(&modifiers),
                     is_static: modifiers.iter().any(|m| m == "static"),
+                    attributes: std::mem::take(&mut member_attributes),
                     doc: doc_before(self.text, start),
                     offset: fname.start,
                     start,
@@ -1399,6 +1406,17 @@ pub fn builtin_components() -> Vec<Component> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn keeps_the_attributes_of_a_method() {
+        let src = "<?php\nnamespace App\\Twig;\n\nfinal class AppExtension\n{\n    #[AsTwigFilter('money', needsContext: true)]\n    #[Route('/x')]\n    public function money($context, int $cents): string { return ''; }\n\n    public function other(): void {}\n}\n";
+        let parsed = parse(src);
+        let methods = &parsed.classes[0].methods;
+        let attrs = methods[0].attributes.iter().map(|a| (a.name.as_str(), a.args.as_str())).collect::<Vec<_>>();
+        assert_eq!(attrs, [("AsTwigFilter", "'money', needsContext: true"), ("Route", "'/x'")]);
+        assert_eq!(methods[1].name, "other");
+        assert!(methods[1].attributes.is_empty());
+    }
 
     #[test]
     fn arrow_class_and_named_arguments_are_not_declarations() {

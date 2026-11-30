@@ -1,5 +1,6 @@
 //! The completion engine. It returns plain items; the server turns them into LSP items.
 
+use crate::app_index::{TwigCallable, TwigKind};
 use crate::classes::{Index, Member, MemberKind};
 use crate::controllers::{self, Controller, Part};
 use crate::data;
@@ -168,6 +169,18 @@ fn prop_snippet(prop: &Prop, n: usize, quoted: bool) -> String {
 /// The path of a file, relative to the project root.
 pub fn rel(root: &Path, file: &Path) -> String {
     file.strip_prefix(root).unwrap_or(file).display().to_string()
+}
+
+/// The documentation of a Twig item of the application: its summary, its method and its file.
+pub fn twig_app_doc(doc: &str, method: &str, root: &Path, file: &Path) -> String {
+    let mut lines = Vec::new();
+    if !doc.is_empty() {
+        lines.extend([doc.to_string(), String::new()]);
+    }
+
+    lines.extend([format!("`{method}()`"), String::new(), format!("Defined in `{}`", rel(root, file))]);
+
+    lines.join("\n")
 }
 
 /// The documentation of a member: its signature and its summary.
@@ -879,11 +892,11 @@ impl<'a, 'p> Completer<'a, 'p> {
         let item = |label: &str, kind, detail: &str, doc: Option<String>, sort: String| Item::new(label, kind, range, sort).detail(detail).doc(doc);
 
         if TWIG_FILTER.is_match(expr) {
-            return data::FILTERS.iter().map(|(name, sig, doc)| item(name, ItemKind::Function, sig, Some(doc.to_string()), format!("0{name}")).insert(*name)).collect();
+            return self.index.project.twig(TwigKind::Filter).iter().map(|f| item(&f.name, ItemKind::Function, &f.signature, Some(self.twig_doc(&f)), format!("0{}", f.name)).insert(&f.name)).collect();
         }
 
         if TWIG_TEST.is_match(expr) {
-            return data::TESTS.iter().map(|(name, snippet, doc)| item(name, ItemKind::Function, "test", Some(doc.to_string()), format!("0{name}")).snippet(*snippet)).collect();
+            return self.index.project.twig(TwigKind::Test).iter().map(|t| item(&t.name, ItemKind::Function, &t.signature, Some(self.twig_doc(&t)), format!("0{}", t.name)).snippet(&t.snippet)).collect();
         }
 
         let env = TwigEnv::new(self.index, ctx.literal, tag_start);
@@ -957,8 +970,8 @@ impl<'a, 'p> Completer<'a, 'p> {
             items.push(item(&v.name, kind, &detail, doc, format!("{rank}{}", v.name)).insert(&v.name));
         }
 
-        for (name, sig, doc) in data::FUNCTIONS {
-            items.push(item(name, ItemKind::Function, sig, Some(doc.to_string()), format!("3{name}")).snippet(format!("{name}($1)$0")));
+        for f in self.index.project.twig(TwigKind::Function).iter() {
+            items.push(item(&f.name, ItemKind::Function, &f.signature, Some(self.twig_doc(&f)), format!("3{}", f.name)).snippet(format!("{}($1)$0", f.name)));
         }
 
         for word in data::KEYWORDS {
@@ -966,6 +979,14 @@ impl<'a, 'p> Completer<'a, 'p> {
         }
 
         items
+    }
+
+    /// The doc of a Twig filter, function or test: for an app item, also its method and its file.
+    fn twig_doc(&self, f: &TwigCallable) -> String {
+        match &f.app {
+            Some((method, file, _)) => twig_app_doc(&f.doc, method, self.root(), file),
+            None => f.doc.clone(),
+        }
     }
 
     /// `{% name`: the tags, and the end tags of the open blocks first. An item writes the full tag,
@@ -1069,7 +1090,7 @@ impl<'a, 'p> Completer<'a, 'p> {
         items
     }
 
-    /// `path('...` and `url('...`: the route names of the pages.
+    /// `path('...` and `url('...`: the route names of the pages and of the controllers.
     fn route_items(&self, ctx: &TwigContext) -> Vec<Item> {
         let quote = ctx.quote.unwrap();
         if !ROUTE_CALL.is_match(&self.text[ctx.start..quote]) {

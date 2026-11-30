@@ -8,7 +8,8 @@
 //! The members of the classes come from the class index ([`crate::classes`]), on demand.
 
 use crate::classes::ClassCache;
-use crate::decl::{builtin_components, has_attr, parse, Attribute, Component, Parsed};
+use crate::app_index::{AppIndex, TwigCallable, TwigKind};
+use crate::decl::{builtin_components, has_attr, parse, Attribute, Class, Component, Method, Parsed};
 use phemc_sources::SourceRoot;
 use regex::Regex;
 use std::collections::{BTreeMap, BTreeSet};
@@ -34,16 +35,29 @@ pub struct Symbol {
     pub file: PathBuf,
 }
 
-/// The route of a page (a `#[Page]` class or function, or a `#[Route]` class component).
+/// What declares a route.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RouteKind {
+    /// A page of a `.phem` file: a `#[Page]` class or function, or a `#[Route]` class component.
+    Page,
+    /// A `#[Route]` method of a controller class of a `.php` file.
+    Controller,
+}
+
+/// The route of a page, or of a method of a controller.
 #[derive(Clone, Debug)]
 pub struct Route {
+    pub kind: RouteKind,
     pub name: String,
     /// The route has no `name:` argument: its name comes from the name of the page (see
     /// `route_name()`).
     pub default_name: bool,
     pub path: String,
+    /// The page (`App\Ui\HomePage`), or the method of a controller
+    /// (`App\Controller\ApiController::export`).
     pub fqn: String,
     pub file: PathBuf,
+    /// The offset of the name of the page, or of the method.
     pub offset: usize,
 }
 
@@ -70,6 +84,8 @@ pub struct Project {
     /// or a deleted `.php` file loads the project again.
     pub php: BTreeSet<PathBuf>,
     pub classes: ClassCache,
+    /// The Twig extensions and the controller routes of the source files (see `app_files()`).
+    pub app: AppIndex,
     /// The PSR-4 directories of the index, with no symbolic links: a directory of a package that
     /// `vendor/` links to (a Composer path repository) is the directory of the package.
     dirs: Vec<PathBuf>,
@@ -81,7 +97,7 @@ pub struct Project {
 
 impl Project {
     pub fn load(root: &Path) -> Self {
-        let mut p = Project { root: root.to_path_buf(), symbols: BTreeMap::new(), phem: BTreeMap::new(), php: BTreeSet::new(), classes: ClassCache::default(), dirs: vec![], psr4: vec![], packages: vec![] };
+        let mut p = Project { root: root.to_path_buf(), symbols: BTreeMap::new(), phem: BTreeMap::new(), php: BTreeSet::new(), classes: ClassCache::default(), app: AppIndex::default(), dirs: vec![], psr4: vec![], packages: vec![] };
         let vendor = phemc_sources::vendor_dir(root);
         if vendor.join("composer/autoload_psr4.php").exists() {
             p.load_vendor(&vendor);
@@ -91,6 +107,7 @@ impl Project {
 
         p.walk_sources(root, true);
         p.load_packages();
+        p.app = AppIndex::new(app_files(root, &p.php));
 
         p
     }
@@ -371,10 +388,44 @@ impl Project {
         self.symbols.values().find(|s| s.kind == kind && s.fqn.eq_ignore_ascii_case(fqn)).map(|s| s.file.clone())
     }
 
-    /// The routes of the pages of the `.phem` files.
+    /// The routes of the pages of the `.phem` files, then the routes of the controllers of the
+    /// `.php` files.
     pub fn routes(&self, file: &Path, current: &Parsed) -> Vec<Route> {
-        self.phem_with(file, current).flat_map(|(f, p)| routes_of(p, f)).collect()
+        let mut list: Vec<Route> = self.phem_with(file, current).flat_map(|(f, p)| routes_of(p, f)).collect();
+        list.extend(self.app.routes());
+
+        list
     }
+
+    /// The Twig filters, functions or tests: the built-in items and the items of the Twig
+    /// extensions of the source files. An app item replaces a built-in item with the same name.
+    pub fn twig(&self, kind: TwigKind) -> Rc<Vec<TwigCallable>> {
+        self.app.twig(kind)
+    }
+
+    /// The Twig filter, function or test with a name.
+    pub fn twig_callable(&self, kind: TwigKind, name: &str) -> Option<TwigCallable> {
+        self.twig(kind).iter().find(|t| t.name == name).cloned()
+    }
+}
+
+/// The source files of the app: the `.php` files of the `autoload` PSR-4 directories of
+/// `composer.json`. The `autoload-dev` directories (tests, fixtures) do not count: the app does not
+/// register their Twig extensions and routes.
+fn app_files(root: &Path, php: &BTreeSet<PathBuf>) -> BTreeSet<PathBuf> {
+    let json = std::fs::read_to_string(root.join("composer.json")).ok().and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok());
+    let psr4 = json.as_ref().and_then(|j| j.get("autoload")).and_then(|a| a.get("psr-4")).and_then(|p| p.as_object());
+
+    let mut dirs = Vec::new();
+    for value in psr4.into_iter().flat_map(|p| p.values()) {
+        match value {
+            serde_json::Value::String(d) => dirs.push(root.join(d)),
+            serde_json::Value::Array(a) => dirs.extend(a.iter().filter_map(|d| d.as_str()).map(|d| root.join(d))),
+            _ => {}
+        }
+    }
+
+    php.iter().filter(|f| dirs.iter().any(|d| f.starts_with(d))).cloned().collect()
 }
 
 fn is_identifier(s: &str) -> bool {
@@ -412,11 +463,14 @@ pub fn parse_autoload_map(code: &str, vendor: &Path) -> Vec<(String, Vec<PathBuf
         .collect()
 }
 
-static ATTR_NAME: LazyLock<Regex> = LazyLock::new(|| Regex::new(r#"\bname\s*:\s*(?:'([^']*)'|"([^"]*)")"#).unwrap());
-static ATTR_PATH: LazyLock<Regex> = LazyLock::new(|| Regex::new(r#"^\s*(?:path\s*:\s*)?(?:'([^']*)'|"([^"]*)")"#).unwrap());
+pub(crate) static ATTR_NAME: LazyLock<Regex> = LazyLock::new(|| Regex::new(r#"\bname\s*:\s*(?:'([^']*)'|"([^"]*)")"#).unwrap());
+pub(crate) static ATTR_PATH: LazyLock<Regex> = LazyLock::new(|| Regex::new(r#"^\s*(?:path\s*:\s*)?(?:'([^']*)'|"([^"]*)")"#).unwrap());
 static ATTR_PATH_NAMED: LazyLock<Regex> = LazyLock::new(|| Regex::new(r#"\bpath\s*:\s*(?:'([^']*)'|"([^"]*)")"#).unwrap());
+static BUNDLE_OR_CONTROLLER: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(bundle|controller)_").unwrap());
+static ACTION_END: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"action(_\d+)?$").unwrap());
 
-fn quoted(re: &Regex, s: &str) -> Option<String> {
+/// The first match of a regex with a quoted value: the value in single or double quotes.
+pub(crate) fn quoted(re: &Regex, s: &str) -> Option<String> {
     re.captures(s).map(|c| c.get(1).or(c.get(2)).map_or(String::new(), |m| m.as_str().to_string()))
 }
 
@@ -444,9 +498,89 @@ fn push_routes(list: &mut Vec<Route>, attributes: &[Attribute], names: &[&str], 
         let given = quoted(&ATTR_NAME, &attr.args);
         let default_name = given.is_none();
         let name = given.unwrap_or_else(|| route_name(fqn) + &if i > 0 { format!("_{i}") } else { String::new() });
-        let path = quoted(&ATTR_PATH, &attr.args).or_else(|| quoted(&ATTR_PATH_NAMED, &attr.args)).unwrap_or_default();
-        list.push(Route { name, default_name, path, fqn: fqn.to_string(), file: file.to_path_buf(), offset });
+        list.push(Route { kind: RouteKind::Page, name, default_name, path: route_path(attr), fqn: fqn.to_string(), file: file.to_path_buf(), offset });
     }
+}
+
+/// The path of a route attribute: its first string argument, or its `path:` argument.
+fn route_path(attr: &Attribute) -> String {
+    quoted(&ATTR_PATH, &attr.args).or_else(|| quoted(&ATTR_PATH_NAMED, &attr.args)).unwrap_or_default()
+}
+
+fn is_route(attr: &Attribute) -> bool {
+    attr.name.rsplit('\\').next() == Some("Route")
+}
+
+/// The routes of the `#[Route]` methods of a controller class, as the attribute loader of Symfony
+/// reads them (`AttributeClassLoader` and `AttributeRouteControllerLoader`):
+/// - the first `#[Route]` of the class gives the prefix of the paths and of the names;
+/// - each `#[Route]` of a method is a route of the method;
+/// - a class with no method route and an `__invoke` method: each `#[Route]` of the class is a
+///   route of `__invoke`, with no prefix.
+pub fn controller_routes(class: &Class, file: &Path) -> Vec<Route> {
+    if class.kind != "class" || class.is_abstract {
+        return vec![];
+    }
+
+    let class_routes: Vec<&Attribute> = class.attributes.iter().filter(|a| is_route(a)).collect();
+    let (path_prefix, name_prefix) = class_routes.first().map_or_else(Default::default, |a| (route_path(a), quoted(&ATTR_NAME, &a.args).unwrap_or_default()));
+
+    let mut list = Vec::new();
+    for method in &class.methods {
+        // The index of the default names resets for each method.
+        let mut index = 0;
+        for attr in method.attributes.iter().filter(|a| is_route(a)) {
+            list.push(controller_route(class, method, attr, (&path_prefix, &name_prefix), &mut index, file));
+        }
+    }
+
+    if list.is_empty() {
+        if let Some(invoke) = class.methods.iter().find(|m| m.name.eq_ignore_ascii_case("__invoke")) {
+            let mut index = 0;
+            for attr in class_routes {
+                list.push(controller_route(class, invoke, attr, ("", ""), &mut index, file));
+            }
+        }
+    }
+
+    list
+}
+
+fn controller_route(class: &Class, method: &Method, attr: &Attribute, (path_prefix, name_prefix): (&str, &str), index: &mut usize, file: &Path) -> Route {
+    let given = quoted(&ATTR_NAME, &attr.args);
+    let default_name = given.is_none();
+    let name = given.unwrap_or_else(|| {
+        *index += 1;
+
+        controller_route_name(&class.fqn, &method.name, *index - 1)
+    });
+
+    Route {
+        kind: RouteKind::Controller,
+        name: format!("{name_prefix}{name}"),
+        default_name,
+        path: format!("{path_prefix}{}", route_path(attr)),
+        fqn: format!("{}::{}", class.fqn, method.name),
+        file: file.to_path_buf(),
+        offset: method.offset,
+    }
+}
+
+/// The default name of the route of a controller method, as Symfony gives it:
+/// `App\Controller\BlogController::showAction` → `app_blog_show`. `index` is the number of the
+/// routes of the method with a default name before this one (`_1` for the second one).
+pub(crate) fn controller_route_name(class_fqn: &str, method: &str, index: usize) -> String {
+    let mut name = format!("{}_{method}", class_fqn.replace('\\', "_")).to_lowercase();
+    if index > 0 {
+        name += &format!("_{index}");
+    }
+
+    // Symfony strips an `action` end from each name, also from a method name such as `transaction`.
+    let name = BUNDLE_OR_CONTROLLER.replace_all(&name, "_");
+    let name = ACTION_END.replace(&name, "$1");
+
+    // One pass, as `str_replace()` of PHP.
+    name.replace("__", "_")
 }
 
 /// `App\Ui\CounterPage` → `app_ui_counterpage`, as in `src/Routing/PageLoader.php` of phem/phem.
@@ -541,6 +675,62 @@ function Routed() { return <p />; }
         let routes: Vec<_> = routes.into_iter().map(|r| (r.name, r.path, r.fqn)).collect();
         let r = |n: &str, p: &str, f: &str| (n.to_string(), p.to_string(), f.to_string());
         assert_eq!(routes, [r("home", "/home", "App\\Ui\\HomePage"), r("app_ui_homepage_1", "/start", "App\\Ui\\HomePage"), r("app_ui_legacypage", "/legacy", "App\\Ui\\LegacyPage"), r("app_ui_aboutpage", "/about", "App\\Ui\\AboutPage")]);
+    }
+
+    const CONTROLLER: &str = r"<?php
+
+namespace App\Controller;
+
+use Symfony\Component\Routing\Attribute\Route;
+
+#[Route('/api', name: 'api_')]
+final class ApiController
+{
+    #[Route('/export', name: 'export')]
+    public function export(): Response { return new Response(); }
+
+    #[Route('/status')]
+    public function status(): Response { return new Response(); }
+}
+";
+
+    fn controller(code: &str) -> Vec<(String, String, String)> {
+        parse(code).classes.iter().flat_map(|c| controller_routes(c, Path::new("src/Controller/X.php"))).map(|r| (r.name, r.path, r.fqn)).collect()
+    }
+
+    fn r(n: &str, p: &str, f: &str) -> (String, String, String) {
+        (n.to_string(), p.to_string(), f.to_string())
+    }
+
+    #[test]
+    fn the_routes_of_a_controller() {
+        let routes = parse(CONTROLLER).classes.iter().flat_map(|c| controller_routes(c, Path::new("src/Controller/ApiController.php"))).collect::<Vec<_>>();
+        assert!(routes.iter().all(|r| r.kind == RouteKind::Controller));
+        assert_eq!(&CONTROLLER[routes[0].offset..routes[0].offset + 6], "export");
+        assert_eq!(controller(CONTROLLER), [r("api_export", "/api/export", "App\\Controller\\ApiController::export"), r("api_app_api_status", "/api/status", "App\\Controller\\ApiController::status")]);
+    }
+
+    #[test]
+    fn the_default_name_of_a_controller_route_follows_symfony() {
+        // The values of `AttributeRouteControllerLoader::getDefaultRouteName()`.
+        assert_eq!(controller_route_name("App\\Controller\\ApiController", "export", 0), "app_api_export");
+        assert_eq!(controller_route_name("App\\Controller\\BlogController", "showAction", 0), "app_blog_show");
+        assert_eq!(controller_route_name("App\\Controller\\BlogController", "showAction", 1), "app_blog_show_1");
+        assert_eq!(controller_route_name("App\\Controller\\BlogController", "list", 1), "app_blog_list_1");
+        assert_eq!(controller_route_name("Acme\\BlogBundle\\Controller\\PostController", "index", 0), "acme_blog_post_index");
+        assert_eq!(controller_route_name("App\\Controller\\HomeController", "__invoke", 0), "app_home__invoke");
+        assert_eq!(controller_route_name("App\\Controller\\X", "edit_action", 0), "app_x_edit_");
+        assert_eq!(controller_route_name("App\\Controller\\ShopController", "transaction", 0), "app_shop_trans");
+
+        // The index counts the default names of one method only.
+        let code = "<?php\nnamespace App\\Controller;\n\nfinal class BlogController\n{\n    #[Route('/a')]\n    #[Route('/b', name: 'b')]\n    #[Route('/c')]\n    public function list() {}\n\n    #[Route('/d')]\n    public function show() {}\n}\n";
+        assert_eq!(controller(code), [r("app_blog_list", "/a", "App\\Controller\\BlogController::list"), r("b", "/b", "App\\Controller\\BlogController::list"), r("app_blog_list_1", "/c", "App\\Controller\\BlogController::list"), r("app_blog_show", "/d", "App\\Controller\\BlogController::show")]);
+    }
+
+    #[test]
+    fn an_invokable_controller_has_the_routes_of_its_class() {
+        let code = "<?php\nnamespace App\\Controller;\n\n#[Route('/home', name: 'home')]\n#[Route('/start')]\nfinal class HomeController\n{\n    public function __invoke() {}\n}\n\nabstract class Base\n{\n    #[Route('/base')]\n    public function a() {}\n}\n";
+        assert_eq!(controller(code), [r("home", "/home", "App\\Controller\\HomeController::__invoke"), r("app_home__invoke", "/start", "App\\Controller\\HomeController::__invoke")]);
     }
 
     #[test]

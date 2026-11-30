@@ -1,5 +1,6 @@
 //! The symbol at an offset, for go to definition and hover.
 
+use crate::app_index::{TwigCallable, TwigKind};
 use crate::callable::Callable;
 use crate::classes::{Found, Index, Member, MemberKind};
 use crate::complete::rel;
@@ -8,7 +9,7 @@ use crate::data;
 use crate::decl::{param_text, Component, ComponentKind, UseKind};
 use crate::imports::resolve_component;
 use crate::markup_classes::{markup_class, MarkupClass};
-use crate::project::{FileComponent, SymbolKind};
+use crate::project::{FileComponent, RouteKind, SymbolKind};
 use crate::scanner::{scan, Context, TwigContext};
 use crate::scope::{chain_start, ends_with_word, trim_end, Scope};
 use crate::twig::{AttrKind, TwigEnv, VarSource};
@@ -344,6 +345,25 @@ impl Resolver<'_, '_> {
         Some(Symbol { call: None, range, location: None, hover: Some(hover) })
     }
 
+    /// A Twig filter, function or test: `head` is the Twig code of the hover. An app item goes to
+    /// its method.
+    fn twig_callable_result(&self, f: &TwigCallable, head: &str, range: (usize, usize)) -> Symbol {
+        let mut hover = code("twig", head);
+        if !f.doc.is_empty() {
+            hover += &format!("\n\n{}", f.doc);
+        }
+
+        let location = match &f.app {
+            Some((method, file, offset)) => {
+                hover += &format!("\n\n`{method}()`{}", self.defined_in(Some(file)));
+                self.location(file, *offset)
+            }
+            None => None,
+        };
+
+        Symbol { call: Callable::parse(&f.signature, &f.doc), range, location, hover: Some(hover) }
+    }
+
     fn twig(&self, ctx: &TwigContext, end: usize) -> Option<Symbol> {
         let t = self.text;
         if let Some(quote) = ctx.quote {
@@ -356,7 +376,12 @@ impl Resolver<'_, '_> {
             let close = t[quote + 1..].find(q).map_or(end, |i| quote + 1 + i);
             let name = &t[quote + 1..close];
             let route = self.index.project.routes(self.file(), &self.index.current.parsed).into_iter().find(|r| r.name == name)?;
-            let hover = format!("{}\n\nThe route of `{}`{}", code("php", &format!("#[Page('{}')]", route.path)), route.fqn, self.defined_in(Some(&route.file)));
+            let (attr, target) = match route.kind {
+                RouteKind::Page => ("Page", route.fqn.clone()),
+                RouteKind::Controller => ("Route", format!("{}()", route.fqn)),
+            };
+
+            let hover = format!("{}\n\nThe route of `{target}`{}", code("php", &format!("#[{attr}('{}')]", route.path)), self.defined_in(Some(&route.file)));
             return Some(Symbol { call: None, range: (quote + 1, quote + 1 + name.len()), location: self.location(&route.file, route.offset), hover: Some(hover) });
         }
 
@@ -379,13 +404,13 @@ impl Resolver<'_, '_> {
         }
 
         if FILTER_HEAD.is_match(head) {
-            let f = data::filter(word)?;
-            return Some(Symbol { call: Callable::parse(f.1, f.2), range, location: None, hover: Some(format!("{}\n\n{}", code("twig", &format!("|{}", f.1)), f.2)) });
+            let f = self.index.project.twig_callable(TwigKind::Filter, word)?;
+            return Some(self.twig_callable_result(&f, &format!("|{}", f.signature), range));
         }
 
         if TEST_HEAD.is_match(head) {
-            let test = data::test(word)?;
-            return Some(Symbol { call: None, range, location: None, hover: Some(format!("{}\n\n{}", code("twig", &format!("is {word}")), test.2)) });
+            let test = self.index.project.twig_callable(TwigKind::Test, word)?;
+            return Some(self.twig_callable_result(&test, &format!("is {word}"), range));
         }
 
         let env = TwigEnv::new(self.index, ctx.literal, ctx.start - 2);
@@ -422,14 +447,14 @@ impl Resolver<'_, '_> {
             };
         }
         if call && v.is_none() {
-            if let Some(f) = data::function(word) {
-                return Some(Symbol { call: Callable::parse(f.1, f.2), range, location: None, hover: Some(format!("{}\n\n{}", code("twig", f.1), f.2)) });
+            if let Some(f) = self.index.project.twig_callable(TwigKind::Function, word) {
+                return Some(self.twig_callable_result(&f, &f.signature, range));
             }
         }
 
         let Some(v) = v else {
-            let f = data::function(word)?;
-            return Some(Symbol { call: Callable::parse(f.1, f.2), range, location: None, hover: Some(format!("{}\n\n{}", code("twig", f.1), f.2)) });
+            let f = self.index.project.twig_callable(TwigKind::Function, word)?;
+            return Some(self.twig_callable_result(&f, &f.signature, range));
         };
 
         if let Some(m) = &v.member {

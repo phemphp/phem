@@ -8,6 +8,20 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- Twig extensions and routes of the app in the language server. The completion, the hover, go
+  to definition and the signature help of the Twig filters, functions and tests also show the
+  methods with `#[AsTwigFilter]`, `#[AsTwigFunction]` and `#[AsTwigTest]`, and go to the method.
+  `path('` and `url('` also complete the routes of the `#[Route]` controllers:
+
+  ```php
+  #[AsTwigFilter('money')]
+  public function formatMoney(int $cents, string $currency = 'EUR'): string
+  ```
+
+  `{{ price|mo` completes `money`, and `{{ price|money(` shows `money(currency = 'EUR')`. The
+  server reads only the `.php` files of the `autoload` PSR-4 directories of `composer.json`, not
+  the `autoload-dev` directories.
+
 - Workspace symbols in the language server (`workspace/symbol`). **Go to Symbol in Workspace**
   in VS Code (`Cmd+T`) and **Navigate > Symbol** in PhpStorm find the components and the pages
   of the `.phem` files. A query finds a page by its name or by its path:
