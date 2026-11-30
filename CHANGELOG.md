@@ -8,6 +8,8 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+## 0.11.0 (2026-11-30)
+
 - The language server resolves a name in a group import to its own symbol: in
   `use function App\Ui\Cards\{BigCard, Card};`, go to definition and hover on `Card` open `Card`,
   not `BigCard`. The label of a named argument (`currency: Currency::Eur`) and the name of an
