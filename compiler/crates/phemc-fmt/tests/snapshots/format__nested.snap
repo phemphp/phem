@@ -1,0 +1,24 @@
+---
+source: crates/phemc-fmt/tests/format.rs
+expression: "formatted(&src, &SPACES)"
+---
+<?phem
+
+namespace App\Ui;
+
+function Nested(array $items, bool $ok, string $none, int $count)
+{
+    return <div>
+        <ul>{{ items is empty ? <li class="empty">{{ none }}</li> : null }}</ul>
+        <ul>{{ items is empty ? null :
+              <li>
+                  <b>{{ count }}</b>
+              </li>
+          }}</ul>
+        <Card footer={{ <em>Saved</em> }}>
+            {{ ok ? <p>
+                Yes
+            </p> : <p>No</p> }}
+        </Card>
+    </div>;
+}

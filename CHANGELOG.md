@@ -8,6 +8,15 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- `phemc fmt` formats the markup of the `.phem` files, and the language server gives the same
+  formatting (`textDocument/formatting`, with the indent options of the editor). It indents
+  the markup from the line of each literal, adds the spaces in `{{ x }}` and `{% if a %}`,
+  puts one space between the attributes and in `<input />`, and makes a row of blank lines
+  one blank line. It never adds a line break. The PHP code, the text, `<pre>`, `<textarea>`,
+  `<script>`, `<style>`, `{% verbatim %}`, the body of `{% set %}` and `{% trans %}`, the
+  comments, the quoted values and the Twig code stay as written. `--check` fails when a file is not formatted. A file that does not parse
+  stays as written (see [`phemc fmt`](docs/compiler.md#phemc-fmt)).
+
 - The language server gives the semantic tokens (`textDocument/semanticTokens/full`) of the
   markup: a tag that resolves to a component, a prop or a slot of a component tag, an event
   attribute, and the Twig names that are props, states, methods, parameters, variables,

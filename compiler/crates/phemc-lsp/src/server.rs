@@ -22,6 +22,7 @@ use crate::symbols::{document_symbols, Outline, OutlineKind};
 use crate::tags::{closing_tag, linked_names, TAG_NAME_PATTERN};
 use crate::workspace_symbols::{workspace_symbols, WorkspaceKind};
 use lsp_types as lsp;
+use phemc_fmt::{Indent, Options};
 use phemc_syntax::Severity;
 use serde_json::{json, Value};
 use std::collections::{BTreeSet, HashMap};
@@ -226,6 +227,7 @@ impl<W: Write> Server<W> {
             "textDocument/linkedEditingRange" => self.linked_editing_range(parse(params)?),
             "textDocument/foldingRange" => self.folding_range(parse(params)?),
             "textDocument/semanticTokens/full" => self.semantic_tokens(parse(params)?),
+            "textDocument/formatting" => self.formatting(parse(params)?),
             TWIG_DELIMITERS => self.twig_delimiters(parse(params)?),
             CLOSING_TAG => self.closing_tag(parse(params)?),
             COMPILED_FILES => return self.compiled_files(parse(params)?),
@@ -318,6 +320,7 @@ impl<W: Write> Server<W> {
             rename_provider: Some(rename_provider),
             linked_editing_range_provider: Some(lsp::LinkedEditingRangeServerCapabilities::Simple(true)),
             folding_range_provider: Some(lsp::FoldingRangeProviderCapability::Simple(true)),
+            document_formatting_provider: Some(lsp::OneOf::Left(true)),
             semantic_tokens_provider: Some(lsp::SemanticTokensServerCapabilities::SemanticTokensOptions(lsp::SemanticTokensOptions {
                 legend: lsp::SemanticTokensLegend {
                     token_types: TokenType::LEGEND.iter().map(|t| lsp::SemanticTokenType::new(t)).collect(),
@@ -929,6 +932,18 @@ impl<W: Write> Server<W> {
         json!(folds.iter().map(|f| lsp::FoldingRange { start_line: f.start, end_line: f.end, kind: kind(f.kind), ..Default::default() }).collect::<Vec<_>>())
     }
 
+    /// The edits that format the markup of a document. They need only its text. A document that
+    /// does not parse gets no edits.
+    fn formatting(&mut self, params: lsp::DocumentFormattingParams) -> Value {
+        let Some(doc) = file_of(&params.text_document.uri).and_then(|f| self.docs.get(&f)) else { return json!([]) };
+
+        // The same limits as `phemc fmt --indent`: from 1 to 16 spaces.
+        let indent = if params.options.insert_spaces { Indent::Spaces((params.options.tab_size as usize).clamp(1, 16)) } else { Indent::Tab };
+        let Ok(edits) = phemc_fmt::edits(&doc.text, &Options { indent }) else { return json!([]) };
+
+        json!(edits.iter().map(|e| lsp::TextEdit { range: range(&doc.text, e.span.start, e.span.end), new_text: e.text.clone() }).collect::<Vec<_>>())
+    }
+
     /// The semantic tokens of a document, encoded as the protocol wants: each token is relative
     /// to the token before it.
     fn semantic_tokens(&mut self, params: lsp::SemanticTokensParams) -> Value {
@@ -1279,6 +1294,66 @@ mod tests {
         // type and the modifiers. `♥` is 3 bytes and 1 unit.
         let data = out.iter().find(|m| m["id"] == 2).unwrap()["result"]["data"].clone();
         assert_eq!(data, json!([3, 46, 5, 6, 0, 2, 38, 4, 0, 0, 0, 5, 5, 3, 0, 0, 9, 4, 6, 0]));
+    }
+
+    /// The answers of the formatting requests of a document, one for each set of options.
+    fn formatting_answers(text: &str, options: &[Value]) -> Vec<Value> {
+        let uri = lsp::Url::from_file_path(std::env::temp_dir().join("phem-fmt/src/Card.phem")).unwrap();
+        let request = |id: usize, options: &Value| json!({"jsonrpc": "2.0", "id": id, "method": "textDocument/formatting", "params": {"textDocument": {"uri": uri}, "options": options}});
+
+        let mut server = Server::new(Vec::new());
+        server.handle(json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"capabilities": {}}}));
+        server.handle(json!({"jsonrpc": "2.0", "method": "textDocument/didOpen", "params": {"textDocument": {"uri": uri, "languageId": "phem", "version": 1, "text": text}}}));
+
+        for (i, options) in options.iter().enumerate() {
+            server.handle(request(i + 2, options));
+        }
+
+        let out = responses(&server.out);
+        assert_eq!(out[0]["result"]["capabilities"]["documentFormattingProvider"], true);
+
+        (0..options.len()).map(|i| out.iter().find(|m| m["id"] == i + 2).unwrap()["result"].clone()).collect()
+    }
+
+    #[test]
+    fn formats_the_markup_with_the_options_of_the_client() {
+        let text = "<?phem\nreturn <p   title=\"é\"  >\n    <b>{{x}}</b>\n</p>;\n";
+        let answers = formatting_answers(text, &[json!({"tabSize": 2, "insertSpaces": true}), json!({"tabSize": 4, "insertSpaces": false})]);
+
+        // The positions are in UTF-16 units: `é` is 2 bytes and 1 unit.
+        let edit = |line: u32, start: u32, end_line: u32, end: u32, text: &str| {
+            json!({"range": {"start": {"line": line, "character": start}, "end": {"line": end_line, "character": end}}, "newText": text})
+        };
+
+        assert_eq!(
+            answers[0],
+            json!([edit(1, 9, 1, 12, " "), edit(1, 21, 1, 23, ""), edit(1, 24, 2, 4, "\n  "), edit(2, 9, 2, 9, " "), edit(2, 10, 2, 10, " ")])
+        );
+
+        assert_eq!(answers[1][2], edit(1, 24, 2, 4, "\n\t"), "a tab without `insertSpaces`");
+    }
+
+    #[test]
+    fn keeps_the_indent_of_the_client_from_1_to_16_spaces() {
+        let text = "<?phem\nreturn <p>\n<b>x</b>\n</p>;\n";
+        let answers = formatting_answers(text, &[json!({"tabSize": 0, "insertSpaces": true}), json!({"tabSize": 4294967295u32, "insertSpaces": true})]);
+
+        assert_eq!(answers[0][0]["newText"], "\n ");
+        assert_eq!(answers[1][0]["newText"], format!("\n{}", " ".repeat(16)));
+    }
+
+    #[test]
+    fn gives_no_formatting_edits_on_a_parse_error() {
+        let answers = formatting_answers("<?phem\nreturn <div>\n      <p>{{x}}</p>;\n", &[json!({"tabSize": 4, "insertSpaces": true})]);
+
+        assert_eq!(answers[0], json!([]));
+    }
+
+    #[test]
+    fn gives_no_formatting_edits_for_a_formatted_document() {
+        let answers = formatting_answers("<?phem\nreturn <div>\n    <p>{{ x }}</p>\n</div>;\n", &[json!({"tabSize": 4, "insertSpaces": true})]);
+
+        assert_eq!(answers[0], json!([]));
     }
 
     #[test]

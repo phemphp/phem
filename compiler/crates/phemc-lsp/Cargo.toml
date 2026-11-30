@@ -1,6 +1,6 @@
 [package]
 name = "phemc-lsp"
-description = "Language server for .phem files: diagnostics, quick fixes, completion, definition, references, rename, hover, and outline"
+description = "Language server for .phem files: diagnostics, quick fixes, completion, definition, references, rename, hover, outline, and formatting"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -13,6 +13,7 @@ path = "src/main.rs"
 phemc-syntax.workspace = true
 phemc-analyze.workspace = true
 phemc-codegen.workspace = true
+phemc-fmt.workspace = true
 phemc-sources.workspace = true
 lsp-types.workspace = true
 regex.workspace = true

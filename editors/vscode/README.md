@@ -63,6 +63,10 @@ Rust.
 - **Folding** of the elements, the components, the slot tags, the Twig blocks (`{% for %}` to
   `{% endfor %}`), the classes, the methods, the functions, the `use` imports, the block comments
   and the regions (`// region` to `// endregion`).
+- **Formatting** of the markup (**Format Document**, `Shift`+`Alt`+`F`, or
+  `editor.formatOnSave`): the indentation from the line of each literal, one space in `{{ x }}`
+  and `{% if a %}`, and one space between the attributes. The editor gives the indent size. The
+  PHP code, the text inside a line and `<pre>` stay as written (see `phemc fmt` in the docs).
 - **Semantic highlighting** of the markup: a tag that resolves to a component, the props of a
   component tag, the events (`onClick`), and the Twig names that are props, states, methods,
   parameters, variables, enum cases and Twig functions get the colors of your theme. An unknown

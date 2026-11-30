@@ -5,6 +5,8 @@
 //!   Composer packages with the app (see `phemc_sources`). It runs from the project root.
 //! - `phemc check <src>`: reports diagnostics only. `--format json` prints them as JSON (for editors).
 //!   `phemc check <file>` and `phemc check -` (stdin) report the diagnostics of one file.
+//! - `phemc fmt <paths>`: formats the markup of the `.phem` files. `--check` writes nothing and
+//!   fails when a file is not formatted.
 //! - `phemc watch <src> --exec <cmd>`: rebuilds on change and restarts `<cmd>`.
 //! - `phemc lsp`: runs the language server on stdin and stdout (for editors).
 //! - `phemc mcp`: runs the Model Context Protocol server on stdin and stdout (for coding agents).
@@ -35,6 +37,8 @@ enum Cmd {
     Build(BuildArgs),
     /// Report diagnostics, write nothing.
     Check(CheckArgs),
+    /// Format the markup of the `.phem` files. The PHP code stays as written.
+    Fmt(FmtArgs),
     /// Build, run a command, and rebuild + restart it when a source file changes.
     Watch {
         #[command(flatten)]
@@ -143,6 +147,19 @@ struct CheckArgs {
 }
 
 #[derive(Args, Clone)]
+struct FmtArgs {
+    /// The `.phem` files and the directories to format.
+    #[arg(default_value = "src")]
+    paths: Vec<PathBuf>,
+    /// Write nothing, and fail when a file is not formatted.
+    #[arg(long)]
+    check: bool,
+    /// The indent unit: a number of spaces (1 to 16), or `tab`.
+    #[arg(long, default_value = "4")]
+    indent: String,
+}
+
+#[derive(Args, Clone)]
 struct BuildArgs {
     /// The source directory.
     src: PathBuf,
@@ -165,6 +182,7 @@ fn main() -> ExitCode {
     let result = match cli.cmd {
         Cmd::Build(args) => build(&args),
         Cmd::Check(args) => check(&args),
+        Cmd::Fmt(args) => fmt::run(&args.paths, args.check, &args.indent),
         Cmd::Watch { build, exec } => watch(&build, exec.as_deref()).map(|_| true),
         Cmd::Lsp => phemc_lsp::run().map(|_| true).map_err(Into::into),
         Cmd::Mcp { project, src } => mcp::run(&project, &src).map(|_| true).map_err(Into::into),
@@ -184,6 +202,7 @@ fn main() -> ExitCode {
     }
 }
 
+mod fmt;
 mod knowledge;
 mod mcp;
 mod xdebug;
@@ -227,20 +246,25 @@ fn report(files: &[FileDiagnostics]) -> (usize, usize) {
                 Severity::Hint => continue,
             };
 
-            let mut md = miette::MietteDiagnostic::new(d.message.clone())
-                .with_code(d.code)
-                .with_severity(severity)
-                .with_label(miette::LabeledSpan::new(d.label.clone(), d.span.start, d.span.len().max(1)));
-            if let Some(h) = &d.help {
-                md = md.with_help(h.clone());
-            }
-
-            let report = miette::Report::new(md).with_source_code(miette::NamedSource::new(f.path.clone(), f.text.clone()));
-            eprintln!("{report:?}");
+            print_diagnostic(&f.path, &f.text, d, severity);
         }
     }
 
     (errors, warnings)
+}
+
+/// Prints a diagnostic of a file, with its source line, its label and its help.
+fn print_diagnostic(path: &str, text: &str, d: &phemc_syntax::Diagnostic, severity: miette::Severity) {
+    let mut md = miette::MietteDiagnostic::new(d.message.clone())
+        .with_code(d.code)
+        .with_severity(severity)
+        .with_label(miette::LabeledSpan::new(d.label.clone(), d.span.start, d.span.len().max(1)));
+    if let Some(h) = &d.help {
+        md = md.with_help(h.clone());
+    }
+
+    let report = miette::Report::new(md).with_source_code(miette::NamedSource::new(path, text.to_string()));
+    eprintln!("{report:?}");
 }
 
 struct Compiled {

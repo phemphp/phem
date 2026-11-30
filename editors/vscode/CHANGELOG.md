@@ -2,6 +2,10 @@
 
 ## 0.14.0
 
+- Formatting of the markup. **Format Document** and `editor.formatOnSave` indent the markup,
+  add the spaces in `{{ x }}` and `{% if a %}`, and remove the extra spaces between the
+  attributes. The PHP code stays as written. A file with an error stays as written.
+
 - Semantic highlighting of the markup. A tag that resolves to a component, the props of a
   component tag, the events (`onClick`), and the Twig names that are props, states, methods,
   parameters, variables, enum cases and Twig functions get the colors of the theme. Before, the

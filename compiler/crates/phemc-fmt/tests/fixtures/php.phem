@@ -1,0 +1,37 @@
+<?phem
+
+namespace App\Ui;
+
+use Phem\Attribute\Component;
+
+#[Component]
+function Two(bool $ok)
+{
+if ($ok) {
+        return <p>
+          Yes
+        </p>;
+    }
+      $html = <<<HTML
+  <div>
+      not markup
+  </div>
+  HTML;
+
+            return <div>
+    <p>No</p>
+</div>;
+}
+
+#[Component]
+final class Panel
+{
+  public string $title = '';
+
+    public function render(): \Phem\Node
+    {
+          return <section>
+        <h2>{{ title }}</h2>
+              </section>;
+    }
+}

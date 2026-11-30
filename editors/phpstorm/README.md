@@ -24,6 +24,8 @@ The plugin gives:
     property, a prop, a slot, a constant or an enum case highlights its names in the file;
   - code folding of the elements, the components, the slot tags, the Twig blocks, the classes,
     the methods, the functions, the `use` imports, the block comments and the regions;
+  - formatting of the markup (**Code > Reformat Code**), with the indent of **Settings | Editor
+    | Code Style | Other File Types**. The PHP code stays as written;
   - semantic highlighting of the markup: the component tags, the props, the events, and the
     Twig names that are props, states, methods, parameters, variables, enum cases and Twig
     functions;
@@ -237,7 +239,7 @@ stop. Only the PHP code runs.
 The plugin uses the LSP API of the IntelliJ Platform (`com.intellij.platform.lsp`). PhpStorm 2026.2
 has this API, and it supports all the features of the Phem server: diagnostics, completion
 (with snippets, `additionalTextEdits`, `completionItem/resolve`, and trigger characters), go to
-definition, references, document highlight, folding ranges, semantic tokens, rename, code actions, code lenses, hover, signature help, document symbols, and workspace symbols. Thus the plugin does not need LSP4IJ or another plugin.
+definition, references, document highlight, folding ranges, semantic tokens, formatting, rename, code actions, code lenses, hover, signature help, document symbols, and workspace symbols. Thus the plugin does not need LSP4IJ or another plugin.
 
 The plugin also sends the custom requests `phem/closingTag` (for the closing tag) and
 `phem/compiledFiles` (for the **Open Compiled** actions) of the server (see

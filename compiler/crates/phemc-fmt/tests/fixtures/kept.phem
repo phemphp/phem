@@ -1,0 +1,37 @@
+<?phem
+
+namespace App\Ui;
+
+function Kept()
+{
+    return <div>
+      <pre>
+  keep    this
+         and this
+</pre>
+          <textarea name="note">
+    first
+        second
+    </textarea>
+  <script>
+    if (a < b) {
+            run();
+    }
+  </script>
+            <style>
+      .a {   color: red; }
+            </style>
+  {% verbatim %}
+      {{ not   twig }}
+  {% endverbatim %}
+        <!--
+      a comment
+              on many lines
+  -->
+      <pre>{{x}}   <b>{{  y  }}</b></pre>
+  <Pre>
+<p>A component with the name of a kept element formats.</p>
+        </Pre>
+      <p>Text   with    many   spaces   inside a line.</p>
+    </div>;
+}

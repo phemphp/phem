@@ -1,0 +1,27 @@
+---
+source: crates/phemc-fmt/tests/format.rs
+expression: "formatted(&src, &SPACES)"
+---
+<?phem
+
+namespace App\Ui;
+
+function Attributes(string $url)
+{
+    return <div class="box" id="main">
+        <a href={{ url }} target="_blank" rel="noopener">Link</a>
+        <form method="post"
+            action="/save"
+            novalidate>
+            <button type="submit"
+                class="primary"
+            >Save</button>
+            <input type="text"
+                name="title"
+            />
+        </form>
+        <p title="one
+            two">Kept</p>
+        <p class = "a">Kept</p>
+    </div>;
+}

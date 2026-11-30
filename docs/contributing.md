@@ -91,7 +91,7 @@ Create an app as in [Getting started](quickstart.md), then require your checkout
 
 To give Claude Code the compiler diagnostics after each edit, run `make lsp` and start `claude --plugin-dir editors/claude-code`. In an app, the Claude Code plugin runs `vendor/bin/phemc lsp` instead.
 
-All three plugins use the Phem language server (`phemc lsp`). The VS Code and PhpStorm plugins bundle it compiled to WebAssembly. The Claude Code plugin runs the `vendor/bin/phemc lsp` of the application first. It gives diagnostics as you type, completion, go to definition, find references, document highlight, folding, semantic highlighting, rename, usage code lenses, quick fixes, hover, outline, and workspace symbols. For details, see these READMEs:
+All three plugins use the Phem language server (`phemc lsp`). The VS Code and PhpStorm plugins bundle it compiled to WebAssembly. The Claude Code plugin runs the `vendor/bin/phemc lsp` of the application first. It gives diagnostics as you type, completion, go to definition, find references, document highlight, folding, semantic highlighting, formatting, rename, usage code lenses, quick fixes, hover, outline, and workspace symbols. For details, see these READMEs:
 
 - [editors/vscode/README.md](../editors/vscode/README.md), and [editors/vscode/DEVELOPMENT.md](../editors/vscode/DEVELOPMENT.md) to build it
 - [editors/phpstorm/README.md](../editors/phpstorm/README.md)
@@ -109,7 +109,7 @@ bin/phemc            the phemc launcher: downloads the binary of the release on 
 tests/               PHPUnit tests of the package (assets/tests/: the Vitest tests of the controller)
 e2e/                 the e2e tests in Chromium (Playwright PHP) and their Symfony app: `make test-e2e`
 bench/               the benchmark of the client/server flow: `make bench`
-compiler/            Rust workspace: phemc-syntax, phemc-twig-scan, phemc-analyze, phemc-codegen, phemc-lsp, phemc-cli
+compiler/            Rust workspace: phemc-syntax, phemc-twig-scan, phemc-analyze, phemc-codegen, phemc-fmt, phemc-lsp, phemc-cli
 docker/              the dev image (Dockerfile, compose.yaml, entrypoint.sh): `make test`, `make shell`
 editors/server/      the Node launcher of the language server (phem-lsp.wasm: `make lsp`)
 editors/vscode/      VS Code extension: .phem syntax highlighting (TextMate grammar) and the language server

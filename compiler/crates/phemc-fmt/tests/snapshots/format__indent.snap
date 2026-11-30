@@ -1,0 +1,53 @@
+---
+source: crates/phemc-fmt/tests/format.rs
+expression: "formatted(&src, &SPACES)"
+---
+<?phem
+
+namespace App\Ui;
+
+function Indent(array $items)
+{
+  return <div class="page">
+      <header>
+          <h1>Title</h1>
+      </header>
+      <>
+          <p>One</p>
+          <p>Two</p>
+      </>
+      {% if items is empty %}
+          <p>Empty</p>
+      {% elseif items|length > 9 %}
+          <p>Many</p>
+      {% else %}
+          <p>Some</p>
+      {% endif %}
+      <ul>
+          {% for item in items %}
+              <li>{{ item }}</li>
+          {% else %}
+              <li>None</li>
+          {% endfor %}
+      </ul>
+      {% trans %}
+Hello
+  world
+{% endtrans %}
+      {% set note %}
+    <em>kept</em>
+        as written
+{% endset %}
+      <p>
+          Text on
+          two lines
+      </p>
+  </div>;
+}
+
+function Tabbed()
+{
+	return <ul>
+	    <li>One</li>
+	</ul>;
+}

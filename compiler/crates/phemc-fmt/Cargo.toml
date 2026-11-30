@@ -1,0 +1,12 @@
+[package]
+name = "phemc-fmt"
+description = "Formatter of the markup of .phem files"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+phemc-syntax.workspace = true
+
+[dev-dependencies]
+insta.workspace = true

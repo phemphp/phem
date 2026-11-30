@@ -1,0 +1,35 @@
+<?phem
+
+namespace App\Ui;
+
+use Phem\Attribute\Component;
+use Phem\Node;
+
+#[Component]
+function TodoList(array $items, bool $compact = false): Node {
+  $count = \count($items);
+    return <section   class="todos">
+  <h2>Todos ({{count}})</h2>
+          {%if items is empty%}
+      <p>Nothing to do.</p>
+  {%else%}
+    <ul>
+    {%- for item in items -%}
+           <li  class="todo" data-id={{item.id}}>{{item.title}}</li>
+    {%- endfor -%}
+    </ul>
+
+
+  {%endif%}
+      <input type="checkbox"
+  name="compact"
+          checked={{compact}}/>
+      <form method="post"
+            action="/todos"
+      >
+      <pre>
+  keep   this
+      </pre>
+      </form>
+    </section>;
+}

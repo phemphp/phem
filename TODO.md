@@ -10,13 +10,7 @@ The gaps of the language server (`compiler/crates/phemc-lsp`), the VS Code exten
 The items are in the order of their value. A change of the language server needs a release of
 the two plugins.
 
-### 1. Other language server features
-
-- **Gap:** the server has no formatting. (The document highlight, the folding ranges and the
-  semantic tokens are done.)
-- **To analyze:** the formatting needs a formatter for the markup and for the Twig code.
-
-### 2. Other editors
+### 1. Other editors
 
 - **Gap:** `docs/compiler.md` documents `phemc lsp`, but it has no config example for an editor
   without a plugin.
@@ -25,7 +19,7 @@ the two plugins.
 - **To analyze:** test each config in its editor before the docs show it. These editors also
   need the TextMate grammar or a Tree-sitter grammar for the highlighting.
 
-### 3. Routes of the YAML files and of the bundles
+### 2. Routes of the YAML files and of the bundles
 
 - **Gap:** `path('` completes only the routes of the `.phem` pages and of the `#[Route]`
   controllers of the `.php` files.

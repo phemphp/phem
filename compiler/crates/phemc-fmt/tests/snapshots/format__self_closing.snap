@@ -1,0 +1,22 @@
+---
+source: crates/phemc-fmt/tests/format.rs
+expression: "formatted(&src, &SPACES)"
+---
+<?phem
+
+namespace App\Ui;
+
+function SelfClosing()
+{
+    return <div>
+        <input />
+        <Card />
+        <br />
+        <img src="a" />
+        <Card />
+        <hr />
+        <span>A</span>
+        <span
+        >B</span>
+    </div>;
+}

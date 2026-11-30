@@ -50,6 +50,9 @@
                 names in the file. An assignment in the PHP code has the color of a write.</li>
             <li><b>Code folding:</b> elements, components, Twig blocks (<code>{% for %}</code>),
                 classes, methods, functions, <code>use</code> imports and comments.</li>
+            <li><b>Reformat Code:</b> the indentation of the markup, one space in
+                <code>{{ x }}</code> and <code>{% if a %}</code>, and one space between the
+                attributes. The PHP code stays as written.</li>
             <li><b>Rename:</b> components, functions, classes and methods, in the
                 <code>.phem</code> files: the tags, the slot tags, the imports, the PHP names and
                 the Twig handlers.</li>

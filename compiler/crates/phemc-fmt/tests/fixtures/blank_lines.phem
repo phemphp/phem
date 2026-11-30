@@ -1,0 +1,30 @@
+<?phem
+
+namespace App\Ui;
+
+function BlankLines()
+{
+    $a = 1;
+
+
+
+    $b = 2;
+
+    return <div
+
+
+        class="list">
+        <p>One</p>
+
+
+        <p>Two</p>
+
+
+
+        <p>Three</p>
+    
+      
+        <p>Four</p>
+
+    </div>;
+}

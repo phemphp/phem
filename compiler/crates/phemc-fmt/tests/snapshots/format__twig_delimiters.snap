@@ -1,0 +1,29 @@
+---
+source: crates/phemc-fmt/tests/format.rs
+expression: "formatted(&src, &SPACES)"
+---
+<?phem
+
+namespace App\Ui;
+
+function Delimiters(array $props, array $items, bool $a, string $x)
+{
+    return <div>
+        <p>{{ x }}</p>
+        <p>{{- x -}}</p>
+        <p>{{~ x ~}}</p>
+        <p>{{ x }}</p>
+        {% if a %}
+            <p>A</p>
+        {%- endif -%}
+        {% set y = 1 %}
+        {% set z = 2 %}
+        <Card {{ ...props }} />
+        <span id={{ x }} title="Hi {{x}}">{{ }}</span>
+        <span id={{- x -}} title={{~ x ~}}></span>
+        <p>{{ items|map(i => i ~ '!')|join(', ')
+        }}</p>
+        {#x#}
+        {#   kept   #}
+    </div>;
+}

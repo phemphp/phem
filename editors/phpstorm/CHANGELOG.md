@@ -2,6 +2,11 @@
 
 ## 0.8.0
 
+- Formatting of the markup. **Code > Reformat Code** indents the markup with the indent of
+  **Settings | Editor | Code Style | Other File Types**, adds the spaces in `{{ x }}` and
+  `{% if a %}`, and removes the extra spaces between the attributes. The PHP code stays as
+  written. A file with an error stays as written.
+
 - Semantic highlighting of the markup. A tag that resolves to a component, the props of a
   component tag, the events (`onClick`), and the Twig names that are props, states, methods,
   parameters, variables, enum cases and Twig functions get the colors of the color scheme.
