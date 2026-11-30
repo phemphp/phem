@@ -2,6 +2,11 @@
 
 ## 0.8.0
 
+- Highlight of the usages in the file. The caret on a component, a function, a method, a
+  property, a prop, a constant or an enum case highlights its declaration, its tags, its
+  imports, its PHP names, its Twig names and its Twig handlers. An assignment in the PHP code
+  (`++$this->count`) has the color of a write.
+
 - Open the compiled output. **Open Compiled Template** opens the Twig template of the markup at
   the caret. Outside the markup, a popup shows the templates of the file. **Open Compiled PHP**
   opens the compiled PHP at the line of the caret. The actions are in the **Go To** menu of the

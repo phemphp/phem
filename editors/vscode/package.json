@@ -1,7 +1,7 @@
 {
     "name": "phem",
     "displayName": "Phem",
-    "description": "Syntax highlighting, and the Phem language server for .phem files: diagnostics as you type, quick fixes, completion, go to definition, find references with usage counts, rename, tag editing, hover, and outline.",
+    "description": "Syntax highlighting, and the Phem language server for .phem files: diagnostics as you type, quick fixes, completion, go to definition, find references with usage counts, document highlight, rename, tag editing, hover, and outline.",
     "version": "0.14.0",
     "publisher": "yceruto",
     "license": "MIT",

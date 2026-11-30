@@ -46,6 +46,8 @@
             <li><b>Find Usages and usage counts:</b> the tags of a component, the calls of a function,
                 and the calls and Twig handlers of a method. A count (<code>2 usages</code>) shows
                 above each declaration.</li>
+            <li><b>Highlight Usages in File:</b> the caret on a declaration or a usage highlights its
+                names in the file. An assignment in the PHP code has the color of a write.</li>
             <li><b>Rename:</b> components, functions, classes and methods, in the
                 <code>.phem</code> files: the tags, the slot tags, the imports, the PHP names and
                 the Twig handlers.</li>

@@ -12,12 +12,11 @@ the two plugins.
 
 ### 1. Other language server features
 
-- **Gap:** the server has no folding ranges, no document highlight, no semantic tokens and no
-  formatting.
-- **Example:** a click on `count` highlights each `count` of the component, in the PHP code and
-  in the Twig code. A fold closes an element, a `{% for %}` block or a method.
-- **To analyze:** each feature alone. Document highlight can use the search of find references (`Usages` in `references.rs`). The
-  formatting is the largest part: it needs a formatter for the markup and for the Twig code.
+- **Gap:** the server has no folding ranges, no semantic tokens and no formatting. (The document
+  highlight is done.)
+- **Example:** a fold closes an element, a `{% for %}` block or a method.
+- **To analyze:** each feature alone. The formatting is the largest part: it needs a formatter
+  for the markup and for the Twig code.
 
 ### 2. Other editors
 

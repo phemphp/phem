@@ -56,6 +56,10 @@ Rust.
 - **Quick fixes** (`Cmd`+`.` or `Ctrl`+`.`): add the `use` import of an unknown component (E010)
   or of an attribute (W004), change the old slot syntax `<Card:footer>` to `<Card.footer>`
   (E013), self-close a void element (E004), and remove the copy of a property (H001).
+- **Highlight** of the names of a declaration in the file: put the cursor on a component, a
+  function, a method, a property, a prop, a slot, a constant or an enum case. The editor
+  highlights its declaration, its tags, its imports, its PHP names, its Twig names and its Twig
+  handlers. An assignment in the PHP code (`$this->count++`) has the color of a write.
 - **Rename** (`F2`) of components, functions, classes, methods, properties, props, slots,
   constants and enum cases, at the declaration or at a usage. It changes the tags, the closing
   tags, the slot tags, the attributes, the imports, the PHP names, the Twig names and the Twig

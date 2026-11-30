@@ -8,6 +8,12 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- The language server gives the document highlight (`textDocument/documentHighlight`): the
+  cursor on a component, a function, a method, a property, a prop, a constant or an enum case
+  highlights its names in the current file, in the PHP code, the markup and the Twig code. The
+  declaration and an assignment in the PHP code (`++$this->count`) write the value (see
+  [`phemc lsp`](docs/compiler.md#phemc-lsp)).
+
 - The language server gives the compiled files of a `.phem` file: the new `phem/compiledFiles`
   request returns its compiled PHP and its Twig templates, with the template of the markup at
   the cursor. The new `buildDir` initialization option (default `var/phem`) is the build

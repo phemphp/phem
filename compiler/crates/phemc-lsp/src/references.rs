@@ -202,6 +202,19 @@ impl<'p> Usages<'p> {
         self.search(&words, |source, start, _| !in_twig_string(&source.text, start)).into_iter().map(|list| list.into_iter().map(|m| Reference { file: m.file, range: m.word }).collect()).collect()
     }
 
+    /// Each name in the source of `file` that resolves to the declaration, as in
+    /// [`Usages::occurrences`]. The search reads only this source.
+    pub fn occurrences_in(&self, file: &Path, target: &Declaration) -> Vec<Reference> {
+        let Some(source) = self.open.get(file) else { return Vec::new() };
+        let words = [(target.name.as_str(), &target.location)];
+
+        self.search_in(std::iter::once(source.clone()), &words, |source, start, _| !in_twig_string(&source.text, start))
+            .remove(0)
+            .into_iter()
+            .map(|m| Reference { file: m.file, range: m.word })
+            .collect()
+    }
+
     /// The route names in the Twig code (`path('app_ui_teampage')`) that are the route `name` of
     /// the page `target`.
     pub fn route_names(&self, target: &Declaration, name: &str) -> Vec<Reference> {
@@ -214,13 +227,17 @@ impl<'p> Usages<'p> {
     /// location: in the `.phem` files, then in the `.php` files. `candidate` filters the words
     /// before the resolver runs: it gets the source and the byte range of the word.
     fn search(&self, words: &[(&str, &Location)], candidate: impl Fn(&Source, usize, usize) -> bool) -> Vec<Vec<Match>> {
-        let mut found = vec![Vec::new(); words.len()];
-        let mut names: HashMap<String, Vec<usize>> = HashMap::new();
-        for (i, (word, _)) in words.iter().enumerate() {
-            names.entry(word.to_ascii_lowercase()).or_default().push(i);
-        }
+        let names = names_of(words);
 
-        for source in self.sources.iter().cloned().chain(self.php_sources(&names)) {
+        self.search_in(self.sources.iter().cloned().chain(self.php_sources(&names)), words, candidate)
+    }
+
+    /// The words of `sources` that resolve to a location, as in [`Usages::search`].
+    fn search_in(&self, sources: impl Iterator<Item = Rc<Source>>, words: &[(&str, &Location)], candidate: impl Fn(&Source, usize, usize) -> bool) -> Vec<Vec<Match>> {
+        let mut found = vec![Vec::new(); words.len()];
+        let names = names_of(words);
+
+        for source in sources {
             let index = Index::new(self.project, source.clone()).with_open(self.open.clone());
             for (start, end) in words_of(&source.text) {
                 let Some(list) = names.get(&source.text[start..end].to_ascii_lowercase()) else { continue };
@@ -251,6 +268,16 @@ impl<'p> Usages<'p> {
             self.project.classes.source(file)
         })
     }
+}
+
+/// The indexes of the words, by the word in lower case.
+fn names_of(words: &[(&str, &Location)]) -> HashMap<String, Vec<usize>> {
+    let mut names: HashMap<String, Vec<usize>> = HashMap::new();
+    for (i, (word, _)) in words.iter().enumerate() {
+        names.entry(word.to_ascii_lowercase()).or_default().push(i);
+    }
+
+    names
 }
 
 /// Whether `offset` of a text is in a string of the Twig code. The resolver gives the page of a

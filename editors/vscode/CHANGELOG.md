@@ -2,6 +2,11 @@
 
 ## 0.14.0
 
+- Highlight of the names of a declaration in the file. The cursor on a component, a function, a
+  method, a property, a prop, a constant or an enum case highlights its declaration, its tags,
+  its imports, its PHP names, its Twig names and its Twig handlers. An assignment in the PHP
+  code (`++$this->count`) has the color of a write.
+
 - Open the compiled output. **Phem: Open Compiled Template** opens the Twig template of the
   markup at the cursor. Outside the markup, a quick pick shows the templates of the file.
   **Phem: Open Compiled PHP** opens the compiled PHP at the line of the cursor. The commands are

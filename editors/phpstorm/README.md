@@ -20,6 +20,8 @@ The plugin gives:
   - quick fixes (`Alt`+`Enter`): the `use` import of an unknown component (E010) or of an
     attribute (W004), the old slot syntax `<Card:footer>` (E013), a void element that is not
     self-closed (E004), and the copy of a property (H001);
+  - the highlight of the usages in the file: the caret on a component, a function, a method, a
+    property, a prop, a slot, a constant or an enum case highlights its names in the file;
   - rename (`Shift`+`F6`) of components, functions, classes, methods, properties, props, slots,
     constants and enum cases, in the `.phem` and the `.php` files;
   - go to definition;
@@ -230,7 +232,7 @@ stop. Only the PHP code runs.
 The plugin uses the LSP API of the IntelliJ Platform (`com.intellij.platform.lsp`). PhpStorm 2026.2
 has this API, and it supports all the features of the Phem server: diagnostics, completion
 (with snippets, `additionalTextEdits`, `completionItem/resolve`, and trigger characters), go to
-definition, references, rename, code actions, code lenses, hover, signature help, document symbols, and workspace symbols. Thus the plugin does not need LSP4IJ or another plugin.
+definition, references, document highlight, rename, code actions, code lenses, hover, signature help, document symbols, and workspace symbols. Thus the plugin does not need LSP4IJ or another plugin.
 
 The plugin also sends the custom requests `phem/closingTag` (for the closing tag) and
 `phem/compiledFiles` (for the **Open Compiled** actions) of the server (see

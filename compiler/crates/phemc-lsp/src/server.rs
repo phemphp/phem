@@ -7,6 +7,7 @@ use crate::classes::{Index, Source};
 use crate::compiled::compiled;
 use crate::complete::{complete, ItemKind};
 use crate::fixes;
+use crate::highlight::highlights;
 use crate::project::{find_root, installer_root, Project};
 use crate::references::{counted, declaration_at, target_at, Reference, Usages};
 use crate::rename;
@@ -212,6 +213,7 @@ impl<W: Write> Server<W> {
             "textDocument/signatureHelp" => self.signature_help(parse(params)?),
             "textDocument/definition" => self.definition(parse(params)?),
             "textDocument/references" => self.references(parse(params)?),
+            "textDocument/documentHighlight" => self.document_highlight(parse(params)?),
             "textDocument/codeLens" => self.code_lens(parse(params)?),
             "textDocument/documentSymbol" => self.document_symbol(parse(params)?),
             "workspace/symbol" => self.workspace_symbol(parse(params)?),
@@ -303,6 +305,7 @@ impl<W: Write> Server<W> {
             }),
             definition_provider: Some(lsp::OneOf::Left(true)),
             references_provider: Some(lsp::OneOf::Left(true)),
+            document_highlight_provider: Some(lsp::OneOf::Left(true)),
             code_lens_provider: Some(lsp::CodeLensOptions { resolve_provider: Some(false) }),
             document_symbol_provider: Some(lsp::OneOf::Left(true)),
             workspace_symbol_provider: Some(lsp::OneOf::Left(true)),
@@ -737,6 +740,30 @@ impl<W: Write> Server<W> {
             Some(list.iter().filter_map(|r| location_of(index, r)).collect::<Vec<_>>())
         });
         json!(result.flatten())
+    }
+
+    /// The names in the document of the declaration at a position. The editor asks on each move
+    /// of the cursor, so the search reads only the open documents, not the files of the project.
+    fn document_highlight(&mut self, params: lsp::DocumentHighlightParams) -> Value {
+        let pos = params.text_document_position_params;
+        let Some(file) = file_of(&pos.text_document.uri) else { return Value::Null };
+
+        let open: Vec<(PathBuf, String)> = self.docs.iter().map(|(p, d)| (p.clone(), d.text.clone())).collect();
+
+        let (_, project) = self.project(&file);
+        let sources = open.into_iter().filter(|(p, _)| project.phem.contains_key(p)).map(|(p, text)| Source::new(p, text)).collect();
+        let usages = Usages::new(project, sources);
+        let Some(index) = usages.index(&file) else { return Value::Null };
+
+        let text = index.current.text.as_str();
+        let list = highlights(&usages, &index, offset_of(text, pos.position));
+        if list.is_empty() {
+            return Value::Null;
+        }
+
+        let kind = |write: bool| if write { lsp::DocumentHighlightKind::WRITE } else { lsp::DocumentHighlightKind::READ };
+
+        json!(list.iter().map(|h| lsp::DocumentHighlight { range: range(text, h.range.0, h.range.1), kind: Some(kind(h.write)) }).collect::<Vec<_>>())
     }
 
     /// The name to rename at a position: its range and its text. `null` when no declaration has
@@ -1895,6 +1922,44 @@ mod tests {
     }
 
     #[cfg(unix)]
+    #[test]
+    fn answers_the_document_highlight_with_the_open_documents() {
+        let dir = crate::tests::temp_dir();
+        std::fs::write(dir.join("composer.json"), "{}").unwrap();
+        std::fs::create_dir_all(dir.join("src")).unwrap();
+        std::fs::write(dir.join("src/Card.phem"), "<?phem\nnamespace App;\n\nuse Phem\\Attribute\\Component;\n\n#[Component]\nfunction Card()\n{\n    return <p />;\n}\n").unwrap();
+        let page = dir.join("src/index.phem");
+        let page_text = "<?phem\nnamespace App;\n\nuse Phem\\Attribute\\Component;\n\n#[Component]\nfunction Home()\n{\n    return <div><Card /><Card /></div>;\n}\n";
+        std::fs::write(&page, page_text).unwrap();
+        let page_uri = lsp::Url::from_file_path(&page).unwrap();
+        let at = |id: u32, line: u32, character: u32| json!({"jsonrpc": "2.0", "id": id, "method": "textDocument/documentHighlight", "params": {"textDocument": {"uri": page_uri}, "position": {"line": line, "character": character}}});
+
+        let mut server = Server::new(Vec::new());
+        let input = [
+            json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"capabilities": {}}}),
+            json!({"jsonrpc": "2.0", "method": "textDocument/didOpen", "params": {"textDocument": {"uri": page_uri, "languageId": "phem", "version": 1, "text": page_text}}}),
+            at(2, 8, 18),
+            at(3, 8, 6),
+        ];
+        let bytes: String = input.into_iter().map(frame).collect();
+        let mut reader = BufReader::new(bytes.as_bytes());
+        while let Some(m) = read_message(&mut reader).unwrap() {
+            server.handle(m);
+        }
+
+        let out = responses(&server.out);
+        assert_eq!(out[0]["result"]["capabilities"]["documentHighlightProvider"], true);
+
+        // The two tags of the page, not the declaration in `Card.phem`.
+        let tag = |character: u32| json!({"range": {"start": {"line": 8, "character": character}, "end": {"line": 8, "character": character + 4}}, "kind": 2});
+        assert_eq!(out.iter().find(|m| m["id"] == 2).unwrap()["result"], json!([tag(17), tag(25)]));
+
+        // No declaration at `return`.
+        assert_eq!(out.iter().find(|m| m["id"] == 3).unwrap()["result"], Value::Null);
+
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
     #[test]
     fn a_new_class_of_a_linked_package_goes_into_the_index_of_the_app() {
         // As a Composer path repository: `vendor/phem/phem` is a link to the package, outside the app.

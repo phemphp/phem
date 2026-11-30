@@ -3,6 +3,7 @@
 
 use crate::classes::{Index, Source};
 use crate::complete::{complete, Item, ItemKind};
+use crate::highlight::highlights;
 use crate::imports::Insert;
 use crate::project::Project;
 use crate::references::{counted, target_at, Usages};
@@ -2018,6 +2019,57 @@ fn a_page_render_and_magic_methods_get_no_usage_count() {
         let names: Vec<_> = counted(&index.current.parsed, &counter).into_iter().map(|d| d.name).collect();
         assert_eq!(names, ["Counter"]);
     });
+}
+
+// --- Document highlight --------------------------------------------------------------------------
+
+/// The highlights at the first `needle` of a file, in the project with the `extra` files, as
+/// `line:text`, with ` (write)` for a name that writes the value.
+fn highlights_in(extra: &[(&str, &str)], file: &str, needle: &str) -> Vec<String> {
+    with_files(extra, |usages, _| {
+        let index = usages.index(&root().join(file)).unwrap();
+        let text = index.current.text.as_str();
+        let offset = text.find(needle).expect("no needle");
+
+        highlights(usages, &index, offset).iter().map(|h| {
+            let line = text[..h.range.0].matches('\n').count() + 1;
+            format!("{line}:{}{}", &text[h.range.0..h.range.1], if h.write { " (write)" } else { "" })
+        }).collect()
+    })
+}
+
+#[test]
+fn the_highlights_of_a_state_are_its_declaration_its_php_names_and_its_twig_names() {
+    let count = ["10:count (write)", "14:count (write)"];
+    assert_eq!(highlights_in(&[], "src/Ui/TeamPage.phem", "count = 0"), count);
+    assert_eq!(highlights_in(&[], "src/Ui/TeamPage.phem", "count++"), count, "from a usage");
+}
+
+#[test]
+fn the_highlights_of_a_method_are_its_declaration_its_calls_and_its_handlers() {
+    let increment = ["12:increment (write)", "19:increment", "29:increment"];
+    assert_eq!(highlights_in(&[], "src/Ui/TeamPage.phem", "increment(): void"), increment);
+    assert_eq!(highlights_in(&[], "src/Ui/TeamPage.phem", "increment }}"), increment, "from a handler");
+}
+
+#[test]
+fn the_highlights_of_a_component_are_its_import_its_tags_and_its_closing_tags() {
+    // The declaration is in another file: only the names of this file.
+    assert_eq!(highlights_in(&[], "src/Ui/TeamPage.phem", "Layout title"), ["5:Layout", "27:Layout", "30:Layout", "30:Layout", "31:Layout"]);
+}
+
+#[test]
+fn the_highlights_of_a_prop_are_its_reads_and_its_writes() {
+    // The `title` attribute of the `<div>` is an HTML attribute, not the prop.
+    assert_eq!(highlights_in(&[CARD, DECK], CARD.0, "title = ''"), ["19:title (write)", "24:title", "30:title", "30:title"]);
+    assert_eq!(highlights_in(&[CARD, DECK], CARD.0, "text): Node"), ["36:text (write)", "38:text", "40:text"]);
+    assert_eq!(highlights_in(&[CARD, DECK], DECK.0, "title=\"Hello"), ["17:title"], "from an attribute of a tag");
+}
+
+#[test]
+fn no_declaration_has_no_highlights() {
+    assert!(highlights_in(&[], "src/Ui/TeamPage.phem", "final class").is_empty());
+    assert!(highlights_in(&[], "src/Ui/TeamPage.phem", "<button").is_empty());
 }
 
 // --- Rename --------------------------------------------------------------------------------------
