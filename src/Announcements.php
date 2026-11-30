@@ -15,22 +15,14 @@ namespace Phem;
 
 /**
  * Announces messages to screen readers after the response of an event, with no toast on the
- * screen: it sends an `announce` browser event (see Phem\BrowserEventDispatcher), and the
- * browser puts the message in a hidden live region (assets/dist/phem_announcer.js).
- *
- * A handler calls `$reply->announce()`. A component or a service that the handler calls gets this
- * class with autowiring (the `phem.announcements` service):
- *
- *     public function __construct(private readonly Announcements $announcements) {}
- *
- *     $this->announcements->announce('3 results');
- *
- * The messages follow the rules of the browser events: a handler that fails or that returns a
- * redirect announces none.
+ * screen. A handler calls `$reply->announce()`. A component or a service that the handler calls
+ * gets this class with autowiring.
  */
 final class Announcements
 {
-    /** The name of the browser event. */
+    /**
+     * The name of the browser event.
+     */
     public const EVENT = 'announce';
 
     public function __construct(
@@ -51,8 +43,8 @@ final class Announcements
     }
 
     /**
-     * The message of the detail of an `announce` event, as the browser reads it: `{message}`
-     * or a text. Null for a detail that the browser does not announce (an empty message).
+     * The message of the detail of an `announce` event, or null for a detail that the browser
+     * does not announce.
      */
     public static function messageOf(mixed $detail): ?string
     {

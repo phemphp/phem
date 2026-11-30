@@ -18,13 +18,13 @@ use Symfony\Component\HttpKernel\Controller\ValueResolverInterface;
 use Symfony\Component\HttpKernel\ControllerMetadata\ArgumentMetadata;
 
 /**
- * Gives a route value of a function page to the parameter with its name. The value is already
- * converted to the type of the parameter (see Phem\Path\PathResolver), and it is in the signed
- * state of the page. It goes before the EntityValueResolver of Doctrine (priority 110).
+ * Gives a route value of a function page to the parameter with its name.
  */
 final class PathValueResolver implements ValueResolverInterface
 {
-    /** @return iterable<mixed> */
+    /**
+     * @return iterable<mixed>
+     */
     public function resolve(Request $request, ArgumentMetadata $argument): iterable
     {
         $path = (array) $request->attributes->get(CallableArguments::PATH, []);

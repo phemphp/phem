@@ -17,16 +17,13 @@ use Phem\State\TreeShape;
 
 /**
  * The placeholders of the kept fibers (see Fiber::wrapped()) in the HTML of an event. A run of
- * placeholders with nothing between them, of fibers that were the next children of one parent in
- * the shape before the event, becomes one placeholder `<first>..<last>`: a list of 200 kept rows
- * sends one placeholder, not 200.
- *
- * The browser finds the fibers of a run in the shape that it has, the shape before the event (see
- * TreeShape): `first`, then the next children of its parent up to `last`.
+ * placeholders of the next children of one parent becomes one placeholder `<first>..<last>`.
  */
 final class KeptRuns
 {
-    /** Two placeholders or more with nothing between them. */
+    /**
+     * Two placeholders or more with nothing between them.
+     */
     private const RUN = '#(?:<template data-phem-keep="phem[0-9a-f]{12}"></template>){2,}#';
 
     private const PLACEHOLDER = '#<template data-phem-keep="(phem[0-9a-f]{12})\.\.(phem[0-9a-f]{12})"></template>#';
@@ -57,8 +54,8 @@ final class KeptRuns
     }
 
     /**
-     * The HTML with a placeholder for each fiber of each run, as the browser finds them. Null
-     * when the shape does not have a run.
+     * The HTML with a placeholder for each fiber of each run, or null when the shape does not
+     * have a run.
      */
     public function expand(string $html, TreeShape $before): ?string
     {

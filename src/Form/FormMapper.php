@@ -24,18 +24,13 @@ use Symfony\Component\Validator\Validator\ValidatorInterface;
 
 /**
  * Maps the form fields of an event to the object of a #[MapForm] parameter, and validates it
- * (see Phem\Attribute\MapForm). The fields are in nested arrays, as PHP makes them from a POST.
- * The Serializer reads them as the form path of the Symfony `#[MapRequestPayload]`: the `csv`
- * format converts the strings to the types of the properties, and an empty string to null for a
- * nullable property. It always collects the denormalization errors: they are errors of the form,
- * not exceptions.
- *
- * It keeps each object for its event: Phem\Handler\MapFormMiddleware maps the form before the
- * transaction, and Phem\Argument\MapFormValueResolver gives the same object to the handler.
+ * (see Phem\Attribute\MapForm).
  */
 final class FormMapper
 {
-    /** @var \WeakMap<Event, array<string, object>> */
+    /**
+     * @var \WeakMap<Event, array<string, object>>
+     */
     private \WeakMap $mapped;
 
     public function __construct(
@@ -81,8 +76,7 @@ final class FormMapper
                 $errors[$this->field($attribute->name, (string) $extra)] = $rejected;
             }
         } catch (ExtraAttributesException $e) {
-            // A field that the object has no property for, with `allow_extra_attributes: false`:
-            // there is no object to validate.
+            // An extra field with `allow_extra_attributes: false`: there is no object to validate.
             $rejected = Violations::rejected($this->validator);
             foreach ($e->getExtraAttributes() as $extra) {
                 $errors[$this->field($attribute->name, (string) $extra)] = $rejected;
@@ -131,7 +125,9 @@ final class FormMapper
         return \is_array($data[$name] ?? null) ? $data[$name] : [];
     }
 
-    /** The field of an error, as the Validation of the component keeps it: `dates.from`. */
+    /**
+     * The field of an error, as the Validation of the component keeps it: `dates.from`.
+     */
     private function field(?string $name, string $path): string
     {
         $field = Violations::field($path);

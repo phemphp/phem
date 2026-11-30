@@ -17,8 +17,7 @@ use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 
 /**
  * `data-phem-upload="direct"`: the browser sends the file to a storage, with the request of the
- * DirectUploader of the application. The start answers `{url, method, headers, token}`. The
- * handler gets a DirectFile.
+ * DirectUploader of the application. The handler gets a DirectFile.
  */
 final class DirectUploadMode implements UploadMode
 {

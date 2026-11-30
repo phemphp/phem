@@ -25,16 +25,8 @@ use Symfony\Contracts\Service\ServiceProviderInterface;
 
 /**
  * Limits the events of one handler with the `#[RateLimit]` attribute of Symfony 8.1 on its
- * method (`#[RateLimit('phem_search')] public function search(): void`).
- *
- * The handler id is in the JSON body of an event, so the `#[RateLimit]` of a page cannot tell
- * the handlers apart (see PageAttributesListener). This middleware reads the attribute of the
- * handler method, and the default key has the class and the method of the handler: the client
- * IP, the method and the path of the request, and `Class::method`. Over the limit, it throws a
- * TooManyRequestsHttpException (429 with Retry-After), and the handler does not run.
- *
- * A closure in `render()` has no method, so it has no limit of its own. A Closure or an
- * Expression key gets the arguments of the call in the markup (see HandlerContext).
+ * method (`#[RateLimit('phem_search')] public function search(): void`). A closure in `render()`
+ * has no method, so it has no limit of its own.
  */
 final class RateLimitMiddleware implements HandlerCallMiddleware
 {

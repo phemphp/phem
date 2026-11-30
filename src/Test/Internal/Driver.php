@@ -20,18 +20,21 @@ namespace Phem\Test\Internal;
  */
 interface Driver
 {
-    /** The first render: a full HTML document, or the HTML of a component. */
+    /**
+     * The first render: a full HTML document, or the HTML of a component.
+     */
     public function html(): string;
 
-    /** Whether html() is a full document (a page), not the HTML of a component. */
+    /**
+     * Whether html() is a full document (a page), not the HTML of a component.
+     */
     public function isDocument(): bool;
 
     /**
      * Runs the event handlers of one event, as the `phem` Stimulus controller sends it.
      *
      * @param list<string>                                         $handlers the handler ids: none for a `phem:live` event or a refresh, more than one for a load of many boundaries
-     * @param array<string, mixed>                                 $event    the DOM event (type, value, checked, key, form), and the
-     *                                                                       files of the form (`files`: [field name, path] pairs)
+     * @param array<string, mixed>                                 $event    the DOM event (type, value, checked, key, form), and the files of the form (`files`)
      * @param array<string, mixed>                                 $bound    the bound fields that changed: "<fiber>.<property>" => value
      * @param list<string>                                         $stale    the components whose element a push changed (see Phem\Rendering\Tree::markStale())
      * @param array{feed: string, token: string}|null              $item     the item of a feed around the element of the event (see Phem\Feed)
@@ -40,8 +43,7 @@ interface Driver
     public function dispatch(array $handlers, array $event, array $bound = [], array $stale = [], ?array $item = null, array $feeds = []): EventResult;
 
     /**
-     * The #[State] properties of a component, as the browser keeps them: the root component
-     * (the page, or the mounted component) by default.
+     * The #[State] properties of a component, as the browser keeps them.
      *
      * @param string|null $fiber the id of a fiber (its `data-phem-c`), or null for the root component
      *
@@ -55,9 +57,13 @@ interface Driver
      */
     public function url(): string;
 
-    /** The HTTP status of the last response: 200 for a component. */
+    /**
+     * The HTTP status of the last response: 200 for a component.
+     */
     public function status(): int;
 
-    /** The URL of the last redirect response, if any. */
+    /**
+     * The URL of the last redirect response, if any.
+     */
     public function redirect(): ?string;
 }

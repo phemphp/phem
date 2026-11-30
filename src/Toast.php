@@ -20,18 +20,19 @@ namespace Phem;
 final class Toast
 {
     /**
-     * @param ToastType|null $type     a type, or null for a toast with no type (no `data-type`)
-     * @param int|null       $duration the time on the screen in ms, `0` to keep the toast until its
-     *                                 close button, or null for the `duration` value of the controller
-     * @param string|null    $title    a short title above the message, or null for a toast with no title
-     * @param string|null    $id       the id of the toast: a toast with the id of a toast on the
-     *                                 screen updates it (Base UI `id`)
-     * @param string|null    $action   the label of the action button of the toast (Base UI `actionProps`)
-     * @param array<string, scalar|null> $data the fields of the `[data-phem-toast-data]` parts, and
-     *                                 the detail of the action (Base UI `data`)
-     * @param string|null    $anchor   the `id` of the element that the toast points to (Base UI
-     *                                 `positionerProps.anchor`)
-     * @param string|null    $viewport the `name` of the `phem-toast` element that shows the toast
+     * @param ToastType|null             $type     a type, or null for a toast with no type
+     * @param int|null                   $duration the time on the screen in ms, `0` to keep the
+     *                                             toast until its close button, or null for the
+     *                                             `duration` value of the controller
+     * @param string|null                $title    a short title above the message
+     * @param string|null                $id       a toast with the id of a toast on the screen
+     *                                             updates it
+     * @param string|null                $action   the label of the action button of the toast
+     * @param array<string, scalar|null> $data     the fields of the `[data-phem-toast-data]` parts,
+     *                                             and the detail of the action
+     * @param string|null                $anchor   the `id` of the element that the toast points to
+     * @param string|null                $viewport the `name` of the `phem-toast` element that shows
+     *                                             the toast
      */
     public function __construct(
         public readonly string $message,
@@ -48,10 +49,7 @@ final class Toast
 
     /**
      * Reads the detail of a `phem:toast` event as the controller does: the detail is the message,
-     * or an array with `message`, and an optional `type`, `duration`, `title`, `id`, `action`,
-     * `data`, `anchor` and `viewport`. A missing type, or a type that the controller does not know,
-     * is no type, and a title (an id, an action, an anchor, a viewport) that is empty or not a text
-     * is no title. Data keeps only the names with a scalar value (or null).
+     * or an array with `message` and the optional keys.
      *
      * @return self|null null when the controller shows no toast (no message, or an empty one)
      */
@@ -85,7 +83,6 @@ final class Toast
 
     /**
      * The data of the detail, as the controller reads it: the names with a scalar value or null.
-     * A list or another value is no data.
      *
      * @return array<string, scalar|null>
      */
@@ -98,7 +95,9 @@ final class Toast
         return array_filter($data, static fn (mixed $value, int|string $key): bool => \is_string($key) && (null === $value || \is_scalar($value)), \ARRAY_FILTER_USE_BOTH);
     }
 
-    /** A text of the detail: a string or a number that is not empty, or else null. */
+    /**
+     * A text of the detail: a string or a number that is not empty, or else null.
+     */
     private static function text(mixed $value): ?string
     {
         return (\is_string($value) || \is_int($value) || \is_float($value)) && '' !== trim((string) $value) ? trim((string) $value) : null;

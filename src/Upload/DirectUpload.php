@@ -14,9 +14,8 @@ declare(strict_types=1);
 namespace Phem\Upload;
 
 /**
- * The request that uploads a file from the browser to a storage (see DirectUploader): the browser
- * sends the file as the body, with these headers. The `key` names the file in the storage: the
- * handler gets it in DirectFile::$key.
+ * The request that uploads a file from the browser to a storage (see DirectUploader). The `key`
+ * names the file in the storage: the handler gets it in DirectFile::$key.
  */
 final class DirectUpload
 {

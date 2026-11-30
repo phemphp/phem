@@ -33,29 +33,29 @@ use Symfony\Contracts\Service\ResetInterface;
 use Twig\Template;
 
 /**
- * Renders component trees.
- *
- * The Renderer keeps the fibers: their ids, their props and slots, and the HTML of each pass.
- * A ComponentRenderer renders the body of each kind of component (class or function). The
- * template components render as plain Twig (TemplateComponentRenderer), with no fiber.
- *
- * While a tree renders, it is the current tree of the Renderer: the compiled templates call
- * back into it (through the Twig runtime) for nested components and event handlers.
+ * Renders component trees. The Renderer keeps the fibers: their ids, their props and slots, and
+ * the HTML of each pass.
  */
 final class Renderer implements ResetInterface
 {
     private ?Tree $tree = null;
     private ?RenderScope $scope = null;
     /**
-     * The owner of the components that render now (see Fiber::$owner): the fiber that renders,
-     * or the owner of the fiber whose slot renders. Null in the template of the page.
+     * The owner of the components that render now (see Fiber::$owner). Null in the template of
+     * the page.
      */
     private ?Fiber $owner = null;
-    /** The render pass now: each render(), rerender() and detached() starts one (see Phem\Slot). */
+    /**
+     * The render pass now: each render(), rerender() and detached() starts one (see Phem\Slot).
+     */
     private int $pass = 0;
-    /** The number of the passes so far: each pass has its own number. */
+    /**
+     * The number of the passes so far: each pass has its own number.
+     */
     private int $passes = 0;
-    /** The depth of the feed items that render now (see enterFeedItem()). */
+    /**
+     * The depth of the feed items that render now (see enterFeedItem()).
+     */
     private int $feedItems = 0;
 
     /**
@@ -91,8 +91,7 @@ final class Renderer implements ResetInterface
 
     /**
      * A new pass that renders only some fibers of the last pass, with their subtrees (see
-     * UpdateScope): each fiber renders again with what its parent gave it in the last pass.
-     * Its parent does not render.
+     * UpdateScope).
      *
      * @param list<Fiber> $fibers fibers of the last pass, with no fiber in the subtree of another
      */
@@ -111,8 +110,7 @@ final class Renderer implements ResetInterface
 
     /**
      * Renders a fiber of the last pass again, in the same pass, with what its parent gave it: a
-     * `<Suspense>` boundary of the stream of the page (see SuspenseStream). Its parent does not
-     * render: it has a placeholder for the fiber (see Fiber::$ownHtml).
+     * `<Suspense>` boundary of the stream of the page (see SuspenseStream).
      */
     public function resume(Tree $tree, Fiber $fiber): void
     {
@@ -136,9 +134,8 @@ final class Renderer implements ResetInterface
 
     /**
      * Renders markup outside the page, for a push (see Phem\Stream\Streams): a component in it
-     * renders with no fiber id, because the pages that get it have their own fibers. An event
-     * handler, a `phem:bind`, a `phem:loading` and a `<Suspense>` throw: they need a fiber of
-     * the page.
+     * renders with no fiber id. An event handler, a `phem:bind`, a `phem:loading` and a
+     * `<Suspense>` throw: they need a fiber of the page.
      */
     public function detached(Node $markup): string
     {
@@ -165,7 +162,9 @@ final class Renderer implements ResetInterface
         return $html;
     }
 
-    /** The render pass now (see Phem\Slot). */
+    /**
+     * The render pass now (see Phem\Slot).
+     */
     public function pass(): int
     {
         return $this->pass;
@@ -200,8 +199,8 @@ final class Renderer implements ResetInterface
     }
 
     /**
-     * Registers an event handler of the current fiber. Null outside a page. With `$callable`
-     * false, the handler gets an id, but no event can call it (see Tree::addHandler()).
+     * Registers an event handler of the current fiber (see Tree::addHandler()). Null outside a
+     * page.
      */
     public function addHandler(\Closure $handler, bool $callable = true): ?string
     {
@@ -212,9 +211,8 @@ final class Renderer implements ResetInterface
 
     /**
      * Registers a bound #[State] property of a component (`phem:bind={{ query }}`), or a path in
-     * it (`['filters', 'status']`), and returns its key (see Tree::addBind()). The owner is the
-     * component of the markup: the markup can render in a slot of another component, so it is not
-     * always the current component. Null outside a page.
+     * it, and returns its key (see Tree::addBind()). The owner is the component of the markup.
+     * Null outside a page.
      *
      * @param string|list<mixed> $target the property, or the property and the keys of a path
      *
@@ -283,8 +281,7 @@ final class Renderer implements ResetInterface
 
     /**
      * The validation error of a bound #[State] property of a component, or of a path in it
-     * (`phem:error={{ email }}`, and the `aria-*` attributes of `phem:bind`). Null when the
-     * field has no error, or when the component has no Validation property (see FieldErrors).
+     * (`phem:error={{ email }}`), or null (see FieldErrors).
      *
      * @param string|list<mixed> $target the property, or the property and the keys of a path
      */
@@ -304,8 +301,7 @@ final class Renderer implements ResetInterface
 
     /**
      * Renders markup in the current fiber, for a boundary (see Phem\Suspense). When the render
-     * throws, the fibers that it made are not in the tree (see Tree::drop()), with their state and
-     * their handlers, and the exception is the result: the boundary renders something else.
+     * throws, the fibers that it made are not in the tree, and the exception is the result.
      */
     public function catching(Html $markup): string|\Throwable
     {
@@ -326,19 +322,25 @@ final class Renderer implements ResetInterface
         }
     }
 
-    /** How the current tree loads the `<Suspense>` boundaries that show their fallback (see SuspenseLoad). */
+    /**
+     * How the current tree loads the `<Suspense>` boundaries that show their fallback.
+     */
     public function suspenseLoad(): SuspenseLoad
     {
         return $this->tree->suspense ?? SuspenseLoad::Event;
     }
 
-    /** Puts a `<Suspense>` boundary in the queue of the stream of the page (see Tree::defer()). */
+    /**
+     * Puts a `<Suspense>` boundary in the queue of the stream of the page (see Tree::defer()).
+     */
     public function defer(Fiber $fiber): void
     {
         $this->tree?->defer($fiber);
     }
 
-    /** The fiber of a component instance in the current tree (see Tree::fiberOf()). Null outside a page. */
+    /**
+     * The fiber of a component instance in the current tree. Null outside a page.
+     */
     public function fiberOf(object $instance): ?Fiber
     {
         return $this->tree?->fiberOf($instance);
@@ -369,8 +371,7 @@ final class Renderer implements ResetInterface
     }
 
     /**
-     * An item of a feed renders now, until leaveFeedItem(): a component in it throws. The items are
-     * not in the shape of the page, so a fiber in an item does not get its events and its state.
+     * An item of a feed renders now, until leaveFeedItem(): a component in it throws.
      */
     public function enterFeedItem(): void
     {
@@ -382,7 +383,9 @@ final class Renderer implements ResetInterface
         $this->feedItems = max(0, $this->feedItems - 1);
     }
 
-    /** The scope of a handler for `phem:loading` (see Tree::handlerScope()). */
+    /**
+     * The scope of a handler for `phem:loading` (see Tree::handlerScope()).
+     */
     public function handlerScope(\Closure $handler): ?string
     {
         $this->notDetached('a "phem:loading" or a "phem:progress"');
@@ -507,8 +510,7 @@ final class Renderer implements ResetInterface
     }
 
     /**
-     * Renders a fiber with the props, slots and caller that it has, and keeps its HTML. Its id,
-     * its parent and its place in the children of its parent do not change.
+     * Renders a fiber with the props, slots and caller that it has, and keeps its HTML.
      */
     private function renderFiber(Tree $tree, Fiber $fiber, ComponentDefinition $def): void
     {
@@ -546,8 +548,8 @@ final class Renderer implements ResetInterface
             $tree->pop();
         }
 
-        // One strtr() for all the children: a replace for each child reads the HTML one time for
-        // each child, so a list of components takes a time in the square of its length.
+        // One strtr() for all the children: with a replace for each child, a list of components
+        // takes a time in the square of its length.
         $placeholders = [];
         foreach ($fiber->children as $child) {
             $output = $child->output();
@@ -576,9 +578,7 @@ final class Renderer implements ResetInterface
     }
 
     /**
-     * Each feed of a component renders its element in each render (see Phem\Feed). The browser
-     * keeps the items, and mount() adds the first items one time only: a feed element that the
-     * browser does not have yet would show no items.
+     * Each feed of a component renders its element in each render (see Phem\Feed).
      *
      * @throws \LogicException when a feed of the component has no element in this render
      */
@@ -592,7 +592,9 @@ final class Renderer implements ResetInterface
         }
     }
 
-    /** The page and the document around the root element have no fiber id. */
+    /**
+     * The page and the document around the root element have no fiber id.
+     */
     private function holdRoot(Tree $tree, Fiber $fiber): void
     {
         $tree->rootFiber = $fiber;
@@ -613,12 +615,8 @@ final class Renderer implements ResetInterface
     }
 
     /**
-     * The slots that the caller gives: each block of its embedded template. They are not only
-     * the slots of the manifest: the props of a parent class that phemc does not see can be
-     * slots too. An unknown slot is a PropError of the props.
-     *
-     * A slot renders in the context of the caller, so the components in it belong to the owner
-     * of the fiber, not to the fiber (see Fiber::$owner).
+     * The slots that the caller gives: each block of its embedded template. The components in a
+     * slot belong to the owner of the fiber, not to the fiber (see Fiber::$owner).
      *
      * @return array<string, Html>
      */

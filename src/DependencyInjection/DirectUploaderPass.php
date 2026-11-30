@@ -18,14 +18,14 @@ use Symfony\Component\DependencyInjection\Compiler\CompilerPassInterface;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 
 /**
- * Finds the DirectUploader of the application for `data-phem-upload="direct"`: the service with
- * the id or the alias `Phem\Upload\DirectUploader`, or else the one autoconfigured service that
- * implements the interface. The `phem.direct_uploader` alias points to it. With no service, a
- * direct upload gets a 400.
+ * Finds the DirectUploader of the application for `data-phem-upload="direct"`. The
+ * `phem.direct_uploader` alias points to it.
  */
 final class DirectUploaderPass implements CompilerPassInterface
 {
-    /** The tag of the autoconfigured implementations. */
+    /**
+     * The tag of the autoconfigured implementations.
+     */
     public const TAG = 'phem.direct_uploader';
 
     public function process(ContainerBuilder $container): void

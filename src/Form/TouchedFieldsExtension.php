@@ -24,14 +24,6 @@ use Symfony\Component\Form\FormView;
 /**
  * The view of a form that an event submitted (see TouchedFieldsRequestHandler): it shows the
  * errors of the touched fields only, and it marks each touched widget with `data-phem-touched`.
- *
- * An error shows when the user touched the field where it comes from (its origin), also when it
- * bubbles to a parent. An error of the form itself (the CSRF token, the extra fields, a
- * constraint on the class) shows when the user touched all the fields: after a submit. The form
- * keeps all its errors: isValid() still checks all the fields.
- *
- * The browser sends the names of the marked fields with the next event of the form, so the
- * errors of these fields stay. A new form has no mark: the touched fields start again.
  */
 final class TouchedFieldsExtension extends AbstractTypeExtension
 {
@@ -78,7 +70,9 @@ final class TouchedFieldsExtension extends AbstractTypeExtension
         $view->vars['valid'] = [] === $errors && !array_any($view->children, static fn (FormView $child): bool => false === $child->vars['valid']);
     }
 
-    /** Whether the user touched each field of a form. A button is not a field. */
+    /**
+     * Whether the user touched each field of a form. A button is not a field.
+     */
     private static function touchesAll(FormInterface $form, TouchedFields $touched): bool
     {
         foreach ($form as $child) {
@@ -95,8 +89,7 @@ final class TouchedFieldsExtension extends AbstractTypeExtension
     }
 
     /**
-     * The full name of a form: `signup[address][city]`. The view has it too (`full_name`), but
-     * the origin of an error is a form, not a view.
+     * The full name of a form: `signup[address][city]`.
      */
     private static function name(FormInterface $form): string
     {

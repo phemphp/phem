@@ -62,7 +62,9 @@ final class EventResult
         return new self(reload: true, status: 409);
     }
 
-    /** An error response that the test can assert (for example 403). */
+    /**
+     * An error response that the test can assert (for example 403).
+     */
     public static function error(int $status): self
     {
         return new self(status: $status);

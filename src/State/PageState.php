@@ -16,11 +16,7 @@ namespace Phem\State;
 /**
  * The state that the browser keeps for a page: the state of each fiber, the route values of
  * the #[Path] props, the shape of the last render (see TreeShape), and the components with
- * #[Broadcast] of the first render (see Phem\Stream\Subscription). The events find the entities
- * again from the route values.
- *
- * In the signed JSON, the `_path` key keeps the route values, the `_tree` key keeps the shape and
- * the `_subscribed` key keeps the components (a fiber id starts with `phem`).
+ * #[Broadcast] of the first render (see Phem\Stream\Subscription).
  */
 final class PageState
 {
@@ -41,7 +37,9 @@ final class PageState
     ) {
     }
 
-    /** @param array<string, mixed> $data the decoded JSON */
+    /**
+     * @param array<string, mixed> $data the decoded JSON
+     */
     public static function fromArray(array $data): self
     {
         $values = \is_array($data[self::PATH_KEY] ?? null) ? $data[self::PATH_KEY] : [];
@@ -52,7 +50,9 @@ final class PageState
         return new self($data, $values, $shape, $subscribed);
     }
 
-    /** @return array<string, mixed> */
+    /**
+     * @return array<string, mixed>
+     */
     public function toArray(): array
     {
         return ([] !== $this->values ? [self::PATH_KEY => $this->values] : [])

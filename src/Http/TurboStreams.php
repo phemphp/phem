@@ -19,8 +19,7 @@ use Phem\State\TreeShape;
 
 /**
  * The Turbo Streams that morph the fibers that changed in the browser. Each stream replaces the
- * element with the fiber id (its root element or its `<phem-c>`), so a morph also changes the
- * attributes of the root element. A run of kept fibers has one placeholder (see KeptRuns).
+ * element with the fiber id (its root element or its `<phem-c>`).
  */
 final class TurboStreams
 {

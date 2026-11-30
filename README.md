@@ -41,7 +41,7 @@ function Document(string $title, Html $chidren): Node
                 <Root>{{ children }}</Root>
             </body>
         </html>
-    )
+    );
 }
 ```
 

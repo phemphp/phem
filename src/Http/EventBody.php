@@ -20,23 +20,25 @@ use Symfony\Component\HttpKernel\Exception\UnsupportedMediaTypeHttpException;
 
 /**
  * Reads the JSON of an event: the body, or the `_phem` part of a multipart body (an event with
- * files).
- *
- * The browser compresses a large JSON body with gzip (`Content-Encoding: gzip`), because it
- * keeps all the state of the page. The JSON has a maximum size (`phem.max_event_size`), for the
- * compressed body and for the JSON after the server unzips it. The server unzips in small parts
- * and stops at the limit, so a small body that unzips to a very large one (a "zip bomb") does
- * not use the memory.
+ * files). The JSON has a maximum size (`phem.max_event_size`), for the compressed body and for
+ * the JSON after the server unzips it.
  */
 final class EventBody
 {
-    /** The part of a multipart event with the JSON. */
+    /**
+     * The part of a multipart event with the JSON.
+     */
     public const PART = '_phem';
 
-    /** The compressed bytes that the server unzips at a time: the output of one part is at most about 1 MiB. */
+    /**
+     * The compressed bytes that the server unzips at a time: the output of one part is at most
+     * about 1 MiB.
+     */
     private const CHUNK = 1024;
 
-    /** @param int $maxSize the `phem.max_event_size` option: the maximum bytes of the JSON, 0 for no limit */
+    /**
+     * @param int $maxSize the `phem.max_event_size` option: the maximum bytes of the JSON, 0 for no limit
+     */
     public function __construct(private readonly int $maxSize = 1048576)
     {
     }

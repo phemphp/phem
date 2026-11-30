@@ -17,8 +17,7 @@ use Phem\RedirectTo;
 
 /**
  * The `mount()` of a page, or a function page, returned a Phem\RedirectTo: the render of the
- * page stops. The response of the page is a 302 (see Phem\Http\PageRenderer), and the answer of
- * an event sends the URL to the browser (see EventRenderer).
+ * page stops.
  *
  * @internal
  */

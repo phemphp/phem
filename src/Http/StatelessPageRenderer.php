@@ -20,10 +20,8 @@ use Phem\Rendering\SuspenseLoad;
 use Phem\Rendering\Tree;
 
 /**
- * Renders a page component as static HTML: with no state, no stream and no events. Its
- * `<Suspense>` boundaries render in the page, with no fallback. The page can render a document
- * with a `<Root>` (the `phem` controller starts with no state) or a plain HTML document. The
- * error pages use it (see ErrorPageRenderer); PageRenderer renders the pages of the routes.
+ * Renders a page component as static HTML: with no state, no stream and no events. The error
+ * pages use it (see ErrorPageRenderer).
  */
 final class StatelessPageRenderer
 {
@@ -37,8 +35,7 @@ final class StatelessPageRenderer
     /**
      * The HTML of the page, with the `<!DOCTYPE html>`.
      *
-     * @param array<string, mixed> $values the values of the parameters of the page, by name: the
-     *                                     page gets the ones that it declares
+     * @param array<string, mixed> $values the values of the parameters of the page, by name
      */
     public function html(string $page, array $values): string
     {

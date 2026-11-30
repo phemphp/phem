@@ -19,8 +19,7 @@ use Phem\Stream\Streams;
 
 /**
  * Drops the streams of an event handler that throws (see Phem\Stream\Streams). It runs outside
- * the transaction, so a commit that fails drops them too: the browsers do not show a change that
- * is not in the database.
+ * the transaction, so a commit that fails drops them too.
  */
 final class StreamsMiddleware implements HandlerMiddleware
 {

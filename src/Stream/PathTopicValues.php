@@ -19,12 +19,8 @@ use Phem\Metadata\ComponentMetadata;
 use Phem\Path\EntityFinder;
 
 /**
- * The values of the topic of one URL of a page (see Topics), from its #[Path] props.
- *
- * An entity prop is the identifier of its entity, not the route value: `/orders/{order}`,
- * `/orders/{id:order}` and `/o/{slug:order}` give the same topic for the same order, and the
- * publisher gives the entity (`toPage(OrderPage::class, ['order' => $order])`). A scalar prop
- * is its route value.
+ * The values of the topic of one URL of a page (see Topics), from its #[Path] props. An entity
+ * prop is the identifier of its entity, not the route value.
  */
 final class PathTopicValues
 {
@@ -39,8 +35,7 @@ final class PathTopicValues
     }
 
     /**
-     * The values as strings (see NameValues): an entity in an identifier (a derived identity) is
-     * its identifier too.
+     * The values as strings (see NameValues).
      *
      * @param array<array-key, mixed>             $values
      * @param \Closure(string, mixed): \Throwable $invalid the exception for a value with no string
@@ -53,8 +48,7 @@ final class PathTopicValues
     }
 
     /**
-     * The values of a page render: the identifier of each resolved entity, else the route value
-     * (also for an object of a custom PathValueConverter, which has no identifier).
+     * The values of a page render: the identifier of each resolved entity, else the route value.
      *
      * @param array<string, mixed> $values the route values of the page
      * @param array<string, mixed> $props  the resolved props of the page (see Phem\Path\PathResolver)

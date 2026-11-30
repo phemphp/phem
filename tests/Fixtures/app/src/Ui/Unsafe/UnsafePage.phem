@@ -12,7 +12,7 @@ use App\Ui\Common\Counter;
 use function App\Ui\Common\{Badge, Card, Tag};
 use function App\Ui\Layout\Document;
 
-// A function component that returns a string: it is text, as in React.
+// A function component that returns a string: it is text.
 #[Component]
 function PlainText(string $value): string {
     return $value;

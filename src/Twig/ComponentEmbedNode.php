@@ -20,14 +20,6 @@ use Twig\Node\Expression\AbstractExpression;
 /**
  * The embed form of `{% component %}`. The body is an embedded template whose blocks are the
  * children and the named slots.
- *
- * - A template component: the embedded template extends the component template, so its blocks
- *   override the slot blocks (real Twig inheritance, as with `embed`).
- * - A function or class component: the embedded template has no parent. The Renderer
- *   receives it and renders each block lazily as a Slot value.
- *
- * The blocks run `{% with _phem_caller only %}`, so they see the variables of the caller,
- * not the props of the component.
  */
 #[YieldReady]
 final class ComponentEmbedNode extends ComponentIncludeNode

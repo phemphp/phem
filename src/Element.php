@@ -14,11 +14,8 @@ declare(strict_types=1);
 namespace Phem;
 
 /**
- * A markup literal, like a React element: a template and its variables.
- *
- * phemc compiles `<div>{{ x }}</div>` to `new Element('file.0.twig', ['x' => $x])`. The value is
- * not rendered yet: the Renderer renders it when the component returns it, or when a
- * template prints it.
+ * A markup literal: a template and its variables. The value is not rendered yet: the Renderer
+ * renders it when the component returns it, or when a template prints it.
  */
 final class Element implements Node
 {

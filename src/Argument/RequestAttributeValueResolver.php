@@ -19,14 +19,13 @@ use Symfony\Component\HttpKernel\ControllerMetadata\ArgumentMetadata;
 
 /**
  * Gives an object that Phem makes for a handler call to a parameter with its class, at any
- * position: the Event (CallableArguments::EVENT) and the Reply (CallableArguments::REPLY). A
- * handler that does not need the object does not declare it.
+ * position.
  */
 final class RequestAttributeValueResolver implements ValueResolverInterface
 {
     /**
      * @param class-string $class     the class of the parameter
-     * @param string       $attribute the request attribute that holds the object (see CallableArguments)
+     * @param string       $attribute the request attribute that holds the object
      */
     public function __construct(
         private readonly string $class,
@@ -34,7 +33,9 @@ final class RequestAttributeValueResolver implements ValueResolverInterface
     ) {
     }
 
-    /** @return iterable<object> */
+    /**
+     * @return iterable<object>
+     */
     public function resolve(Request $request, ArgumentMetadata $argument): iterable
     {
         $value = $request->attributes->get($this->attribute);

@@ -28,24 +28,13 @@ use Symfony\Contracts\Service\ResetInterface;
 /**
  * Refreshes the pages and the components with #[Broadcast(on: ...)] after each flush of the
  * Doctrine ORM that inserts, updates or deletes their entities (see Phem\Stream\EntityRefreshes).
- *
- * - onFlush reads the unit of work. An update has its changed fields, and its changed
- *   collections. A deleted entity loses a generated identifier in the flush, so its targets come
- *   here. An inserted entity has no generated identifier yet: its targets come after the flush.
- *   The listener has a low priority, so the changes of the other onFlush listeners are there.
- * - postFlush refreshes the targets. The streams go to the hub at the end of the request (see
- *   Phem\Stream\Streams), and a handler that throws drops them (see
- *   Phem\Handler\StreamsMiddleware). A flush that throws has no postFlush: its targets go.
- * - Each entity manager has its own flushes, and a flush can start in the postFlush of another
- *   one (an audit log): each flush keeps its own targets.
- * - A flush in the render of a push refresh (an event with no handler) refreshes nothing: a
- *   render that writes a watched entity (a "last seen" date) would make two browsers refresh
- *   each other with no end.
- * - A DQL UPDATE or DELETE, or SQL, is not in the unit of work: it refreshes nothing.
+ * A DQL UPDATE or DELETE, or SQL, is not in the unit of work: it refreshes nothing.
  */
 final class EntityBroadcastListener implements ResetInterface
 {
-    /** @var array<int, list<array{0: list<PageStreams>, 1: list<object>}>> entity manager => its flushes: [targets, inserted entities] */
+    /**
+     * @var array<int, list<array{0: list<PageStreams>, 1: list<object>}>> entity manager => its flushes: [targets, inserted entities]
+     */
     private array $flushes = [];
     private bool $checked = false;
 
@@ -127,8 +116,7 @@ final class EntityBroadcastListener implements ResetInterface
 
     /**
      * The entities of the to-one associations of an entity, and the old entity of a changed
-     * association: the page of the old order refreshes too when a line moves to another order. A
-     * new entity of the same flush has no identifier yet, and no page shows it: it is not there.
+     * association.
      *
      * @param array<string, mixed> $changes the change set of an update: [old, new] for a field or a to-one association
      *
@@ -156,7 +144,9 @@ final class EntityBroadcastListener implements ResetInterface
         return $related;
     }
 
-    /** Whether the entity has no identifier yet: an insert of this flush, before the SQL. */
+    /**
+     * Whether the entity has no identifier yet: an insert of this flush, before the SQL.
+     */
     private static function isNew(EntityManagerInterface $manager, object $entity): bool
     {
         return [] === $manager->getClassMetadata($entity::class)->getIdentifierValues($entity);
@@ -187,7 +177,7 @@ final class EntityBroadcastListener implements ResetInterface
 
         foreach ($this->refreshes->entities() as $name => $entities) {
             foreach ($entities as $class => $fields) {
-                // An interface has no mapping: the entities that implement it have their own fields.
+                // An interface has no mapping: its entities have their own fields.
                 if (interface_exists($class)) {
                     continue;
                 }

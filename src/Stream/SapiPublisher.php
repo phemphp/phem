@@ -15,9 +15,7 @@ namespace Phem\Stream;
 
 /**
  * Publishes with mercure_publish() in a request of FrankenPHP, and with the HTTP API of the hub
- * in another SAPI, where mercure_publish() does not exist or does not work: a request of PHP-FPM
- * (with a standalone hub), or the CLI (a Messenger worker, a command, also `frankenphp php-cli`).
- * Phem uses it when the `phem.mercure.publisher_key` option is set.
+ * in another SAPI. Phem uses it when the `phem.mercure.publisher_key` option is set.
  */
 final class SapiPublisher implements StreamPublisher
 {

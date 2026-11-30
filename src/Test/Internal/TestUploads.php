@@ -19,9 +19,8 @@ use Symfony\Component\HttpFoundation\Response;
 
 /**
  * The uploads of a test event, as the `phem` Stimulus controller sends them before the event: the
- * files of an input with `data-phem-upload` go to Phem\Upload\UploadController, in chunks for
- * `chunked`. For `direct`, the test gets the URL of the storage, but it sends no file there: the
- * handler gets the DirectFile.
+ * files of an input with `data-phem-upload` go to Phem\Upload\UploadController. For `direct`, the
+ * test sends no file to the storage: the handler gets the DirectFile.
  *
  * @internal
  */
@@ -92,7 +91,9 @@ final class TestUploads
         return $parts;
     }
 
-    /** @return array<string, mixed>|int the JSON of an answer, or its status */
+    /**
+     * @return array<string, mixed>|int the JSON of an answer, or its status
+     */
     private static function answer(Response $response): array|int
     {
         if (200 !== $response->getStatusCode()) {

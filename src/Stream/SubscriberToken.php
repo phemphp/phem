@@ -15,12 +15,8 @@ namespace Phem\Stream;
 
 /**
  * The access token of a Mercure subscriber: a JWT (HS256, `typ: at+jwt`) that grants the
- * `subscribe` action on a list of topics, in the `authorization_details` claim of the modern
- * Mercure protocol. The hub checks the issuer (`iss`), the audience (`aud`, the URL of the hub)
- * and the expiry (`exp`), and it closes a subscription when its token expires.
- *
- * Each topic has its own expiry (a grant, see Subscription), in the `phem_exp` claim: the hub
- * ignores it. The token expires with its first topic.
+ * `subscribe` action on a list of topics. Each topic has its own expiry (a grant, see
+ * Subscription). The token expires with its first topic.
  */
 final class SubscriberToken
 {
@@ -39,8 +35,7 @@ final class SubscriberToken
     }
 
     /**
-     * Each topic expires in the time of a token from now: the topics of a page that passed its
-     * access rules.
+     * Each topic expires in the time of a token from now.
      *
      * @param list<string> $topics
      *
@@ -90,8 +85,7 @@ final class SubscriberToken
     }
 
     /**
-     * The topics of a valid token (see topics()) with their expiry. A topic with no expiry of
-     * its own expires with the token.
+     * The topics of a valid token (see topics()) with their expiry.
      *
      * @return array<string, int> topic => expiry (a Unix time)
      */
@@ -100,7 +94,9 @@ final class SubscriberToken
         return $this->claims($token, $audience, $subject)['grants'] ?? [];
     }
 
-    /** Whether a valid token lives for more than half of its time: it does not need a renewal. */
+    /**
+     * Whether a valid token lives for more than half of its time: it does not need a renewal.
+     */
     public function isFresh(string $token, string $audience, string $subject = 'phem'): bool
     {
         $claims = $this->claims($token, $audience, $subject);
@@ -108,13 +104,17 @@ final class SubscriberToken
         return null !== $claims && $this->isFreshExpiry($claims['exp']);
     }
 
-    /** Whether an expiry is more than half of the time of a token from now. */
+    /**
+     * Whether an expiry is more than half of the time of a token from now.
+     */
     public function isFreshExpiry(int $expiry): bool
     {
         return $expiry - time() > intdiv($this->ttl, 2);
     }
 
-    /** @return array{grants: array<string, int>, exp: int}|null */
+    /**
+     * @return array{grants: array<string, int>, exp: int}|null
+     */
     private function claims(string $token, string $audience, string $subject): ?array
     {
         $parts = explode('.', $token);
@@ -150,7 +150,9 @@ final class SubscriberToken
         return rtrim(strtr(base64_encode(hash_hmac('sha256', $data, $this->key, true)), '+/', '-_'), '=');
     }
 
-    /** @param array<string, mixed> $data */
+    /**
+     * @param array<string, mixed> $data
+     */
     private static function encode(array $data): string
     {
         return rtrim(strtr(base64_encode(json_encode($data, \JSON_THROW_ON_ERROR | \JSON_UNESCAPED_SLASHES | \JSON_UNESCAPED_UNICODE)), '+/', '-_'), '=');

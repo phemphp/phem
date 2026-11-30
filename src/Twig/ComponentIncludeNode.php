@@ -21,12 +21,6 @@ use Twig\Node\IncludeNode;
 
 /**
  * The include form of `{% component %}`.
- *
- * - A template component renders its template like `include ... only`, with the props and
- *   the parameter defaults as the context. There is no PHP call.
- * - A function or class component goes through the Renderer (services, state, handlers).
- *
- * Both call the PhemRuntime of the Twig environment.
  */
 #[YieldReady]
 class ComponentIncludeNode extends IncludeNode
@@ -72,13 +66,17 @@ class ComponentIncludeNode extends IncludeNode
         $compiler->raw(");\n");
     }
 
-    /** The slots of a function or class component: the embedded template, or null. */
+    /**
+     * The slots of a function or class component: the embedded template, or null.
+     */
     protected function addSlots(Compiler $compiler): void
     {
         $compiler->raw('null');
     }
 
-    /** The names of the slots that the caller gives to a template component. */
+    /**
+     * The names of the slots that the caller gives to a template component.
+     */
     protected function addSlotNames(Compiler $compiler): void
     {
     }

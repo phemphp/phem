@@ -15,10 +15,8 @@ namespace Phem\Upload;
 
 /**
  * Prepares the direct upload of a file from the browser to a storage, for example a presigned
- * `PUT` URL of S3. The file does not go through the server. An input with
- * `data-phem-upload="direct"` uses it, and the handler gets a DirectFile.
- *
- * The application implements it. Phem finds the service by this interface.
+ * `PUT` URL of S3. An input with `data-phem-upload="direct"` uses it, and the handler gets a
+ * DirectFile. The application implements it.
  */
 interface DirectUploader
 {

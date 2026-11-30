@@ -17,13 +17,8 @@ use Phem\Metadata\ComponentMetadata;
 use Phem\Validation;
 
 /**
- * Finds the validation error of a bound #[State] property, or of a path in it: the error of the
- * Validation property of the component, with the field name `<property>.<key>…` (see
- * StateValidator). The id of the error is `<fiber>-<field>-error`, with a `-` for each `.`:
- * `phem1a2b3c4d5e6f-address-city-error`. A field with other characters than letters, digits, `_`
- * and `.` gets a `-` for each run of them, and the hash of the field, so two fields never get the
- * same id: `rows['a-b'].name` → `…-rows-a-b-name-1f2e3d4c-error`. The id is unique in the page,
- * and the field and the error element get it with no id of the field.
+ * Finds the validation error of a bound #[State] property, or of a path in it. The id of the
+ * error is `<fiber>-<field>-error`, with a `-` for each `.`.
  */
 final class FieldErrors
 {
@@ -45,8 +40,8 @@ final class FieldErrors
         try {
             $validation = $this->metadata->validationProperty($component::class);
         } catch (\LogicException) {
-            // More than one Validation property: the events of the component report it (see
-            // StateValidator), and phemc too (E058). The render of the page does not fail.
+            // More than one Validation property: the events of the component report it, and
+            // phemc too (E058). The render of the page does not fail.
             return null;
         }
 

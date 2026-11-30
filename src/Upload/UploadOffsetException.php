@@ -14,8 +14,8 @@ declare(strict_types=1);
 namespace Phem\Upload;
 
 /**
- * A chunk that does not start at the end of the upload (see ChunkStore::append()): an earlier
- * chunk did not arrive, or it arrived two times. The browser sends again from `$offset`.
+ * A chunk that does not start at the end of the upload (see ChunkStore::append()). The browser
+ * sends again from `$offset`.
  */
 final class UploadOffsetException extends \RuntimeException
 {

@@ -19,8 +19,7 @@ use Phem\Reply;
 
 /**
  * Runs the event handlers of a `#[Transactional]` component, and the `#[Transactional]` handler
- * methods, in a transaction of the TransactionRunner (Doctrine ORM, when DoctrineBundle is installed). The other handlers run
- * without a transaction.
+ * methods, in a transaction of the TransactionRunner.
  */
 final class TransactionalMiddleware implements HandlerMiddleware
 {
@@ -42,9 +41,8 @@ final class TransactionalMiddleware implements HandlerMiddleware
     }
 
     /**
-     * The component of a handler is the object of its closure: a method (`$this->add(...)`) or
-     * a closure in `render()`. A handler that a parent passes as a prop runs with the parent.
-     * The attribute is on the class of the component, or on the method of the handler.
+     * The attribute is on the class of the component, or on the method of the handler. The
+     * component of a handler is the object of its closure.
      */
     private function isTransactional(\Closure $handler): bool
     {

@@ -14,18 +14,19 @@ declare(strict_types=1);
 namespace Phem\Handler;
 
 /**
- * The attributes of an event handler, for the middleware: the attributes of its method (a
- * first-class callable, `$this->save(...)`), or of its closure (`#[Validated] fn () => ...`).
- * ReflectionFunction gives both. It also gives the attributes of the parameters
- * (`save(#[MapForm] Draft $draft)`). It keeps the attributes of each method for the life of the
- * service.
+ * The attributes of an event handler, for the middleware: the attributes of its method or of
+ * its closure, and of its parameters.
  */
 final class HandlerAttributes
 {
-    /** @var array<string, list<object>> */
+    /**
+     * @var array<string, list<object>>
+     */
     private array $methods = [];
 
-    /** @var array<string, array<string, array{object, string}>> */
+    /**
+     * @var array<string, array<string, array{object, string}>>
+     */
     private array $parameters = [];
 
     /**
@@ -40,13 +41,17 @@ final class HandlerAttributes
         $function = new \ReflectionFunction($handler);
         $key = self::keyOf($function, $class);
         if (null !== $key && isset($this->methods[$key])) {
-            /** @var list<T> $cached */
+            /**
+             * @var list<T> $cached
+             */
             $cached = $this->methods[$key];
 
             return $cached;
         }
 
-        /** @var list<T> $attributes */
+        /**
+         * @var list<T> $attributes
+         */
         $attributes = array_map(static fn (\ReflectionAttribute $a): object => $a->newInstance(), $function->getAttributes($class));
         if (null !== $key) {
             $this->methods[$key] = $attributes;
@@ -57,7 +62,7 @@ final class HandlerAttributes
 
     /**
      * The parameters of a handler with an attribute: name => the attribute and the type of the
-     * parameter (a class name, or the type as PHP writes it).
+     * parameter.
      *
      * @template T of object
      *
@@ -70,7 +75,9 @@ final class HandlerAttributes
         $function = new \ReflectionFunction($handler);
         $key = self::keyOf($function, $class);
         if (null !== $key && isset($this->parameters[$key])) {
-            /** @var array<string, array{T, string}> $cached */
+            /**
+             * @var array<string, array{T, string}> $cached
+             */
             $cached = $this->parameters[$key];
 
             return $cached;
@@ -92,7 +99,9 @@ final class HandlerAttributes
         return $parameters;
     }
 
-    /** A method has one name. Two closures on one line have the same name: no cache for them. */
+    /**
+     * A method has one name. Two closures on one line have the same name: no cache for them.
+     */
     private static function keyOf(\ReflectionFunction $function, string $class): ?string
     {
         $scope = $function->getClosureScopeClass();

@@ -28,7 +28,7 @@ final class SourceMap
 
     /**
      * The `.phem` source and line of a line in a compiled template. The file is the path from the
-     * project root (`src/Ui/HomePage.phem`), and the path is the absolute path.
+     * project root, and the path is the absolute path.
      *
      * @return array{file: string, path: string, line: int}|null
      */

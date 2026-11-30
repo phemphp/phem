@@ -24,28 +24,19 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
  * Takes the uploads of the files of an input with `data-phem-upload`, before the event of the
- * files. The requests go to the URL of the page, as the events (see
- * Phem\Controller\EventController), so the access rules of the page apply to them. Each request
- * has the `X-Phem-Upload` header:
- *
- * - `X-Phem-Upload: start` with the JSON `{mode, name, type, size, …}` starts an upload in the
- *   UploadMode of its name (see ChunkedUploadMode and DirectUploadMode).
- * - `X-Phem-Upload: <id>` adds a chunk to a chunked upload (see ChunkedUploadMode::chunk()).
- *
- * When the server has the file, the answer has a `token` (see UploadToken). The event sends the
- * token in the place of the file (see UploadResolver).
- *
- * Against CSRF, the request has the `X-Phem-Upload` header and comes from the same origin.
- * Against a denial of service, a file has a maximum size (`phem.max_upload_size`), and so do a
- * chunk (`phem.upload_chunk_size`) and the uploads of the server together
- * (`phem.upload_dir_max_size`).
+ * files. The requests go to the URL of the page with the `X-Phem-Upload` header, so the access
+ * rules of the page apply to them.
  */
 final class UploadController
 {
-    /** The header of an upload request. */
+    /**
+     * The header of an upload request.
+     */
     public const HEADER = 'X-Phem-Upload';
 
-    /** The longest name or media type of a file. */
+    /**
+     * The longest name or media type of a file.
+     */
     private const MAX_NAME = 255;
 
     /**
@@ -89,7 +80,9 @@ final class UploadController
         return $response;
     }
 
-    /** @return array<string, mixed> */
+    /**
+     * @return array<string, mixed>
+     */
     private function start(Request $request): array
     {
         $data = json_decode($request->getContent(), true);

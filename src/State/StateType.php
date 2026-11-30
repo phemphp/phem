@@ -15,12 +15,13 @@ namespace Phem\State;
 
 /**
  * Keeps the values of the #[State] properties of a type in the JSON of the state (see
- * StateAccessor): a backed enum, a StateValue, or an object of a class. A property with another
- * type keeps its value as it is.
+ * StateAccessor): a backed enum, a StateValue, or an object of a class.
  */
 interface StateType
 {
-    /** Whether the #[State] properties of this type keep their values with it. */
+    /**
+     * Whether the #[State] properties of this type keep their values with it.
+     */
     public function supports(\ReflectionNamedType $type): bool;
 
     /**
@@ -31,6 +32,8 @@ interface StateType
      */
     public function toState(mixed $value, string $component, string $property): mixed;
 
-    /** The value of a property of this type for a value of toState() from the browser. */
+    /**
+     * The value of a property of this type for a value of toState() from the browser.
+     */
     public function fromState(\ReflectionNamedType $type, mixed $state): mixed;
 }

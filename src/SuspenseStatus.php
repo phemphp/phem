@@ -18,10 +18,16 @@ namespace Phem;
  */
 enum SuspenseStatus: string
 {
-    /** The fallback shows: the browser did not load the children yet. */
+    /**
+     * The fallback shows: the browser did not load the children yet.
+     */
     case Pending = 'pending';
-    /** The children show. */
+    /**
+     * The children show.
+     */
     case Loaded = 'loaded';
-    /** The render of the children threw: the error slot shows. */
+    /**
+     * The render of the children threw: the error slot shows.
+     */
     case Failed = 'failed';
 }

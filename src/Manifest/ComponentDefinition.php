@@ -30,7 +30,9 @@ final class ComponentDefinition
     ) {
     }
 
-    /** @param array<string, mixed> $data an entry of the `components` list of the manifest */
+    /**
+     * @param array<string, mixed> $data an entry of the `components` list of the manifest
+     */
     public static function fromArray(string $fqcn, array $data): self
     {
         $kind = (string) ($data['kind'] ?? '');

@@ -22,7 +22,7 @@ use Symfony\Component\HttpKernel\Exception\NearMissValueResolverException;
 
 /**
  * Gives a service to a parameter of a function page, as the Symfony ServiceValueResolver does
- * for a controller method. ComponentPass makes a locator for each function page.
+ * for a controller method.
  */
 final class ServiceValueResolver implements ValueResolverInterface
 {
@@ -33,7 +33,9 @@ final class ServiceValueResolver implements ValueResolverInterface
     {
     }
 
-    /** @return iterable<mixed> */
+    /**
+     * @return iterable<mixed>
+     */
     public function resolve(Request $request, ArgumentMetadata $argument): iterable
     {
         $page = $request->attributes->get(CallableArguments::SERVICES);

@@ -26,28 +26,14 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
 
 /**
  * Checks the `#[IsGranted]` attribute of Symfony on an event handler, as on a controller
- * method: on the handler method (`#[IsGranted('ROLE_EDITOR')] public function delete()`), on a
- * closure in `render()`, and on the class of a component for all its handlers. The attribute of
- * the class and the attribute of the handler both apply.
- *
- * The `#[IsGranted]` on the class of the page of the request is a rule of the page: it applies
- * to the page request and to its events (see PageAttributesListener), not here. A component test
- * of a page sets the page of its request, so it doesn't apply there, as the other access rules
- * of a page.
- *
- * When the access is denied, it throws an AccessDeniedException (the firewall gives a 403, or the
- * login), or an HttpException with the `statusCode` of the attribute, and the handler does not
- * run.
- *
- * As for a controller, `subject: 'item'` is the argument `$item` of the call in the markup
- * (`onClick={{ delete(item) }}`). The other arguments come after the middlewares, so a subject
- * that names another parameter of the handler is an error. A subject that names no parameter is
- * the property of the component with this name. A Closure and an
- * Expression get the arguments of the call (see HandlerContext).
+ * method: on the handler method, on a closure in `render()`, and on the class of a component
+ * for all its handlers.
  */
 final class IsGrantedMiddleware implements HandlerCallMiddleware
 {
-    /** @var array<class-string, list<IsGranted>> */
+    /**
+     * @var array<class-string, list<IsGranted>>
+     */
     private array $classes = [];
 
     public function __construct(
@@ -81,12 +67,7 @@ final class IsGrantedMiddleware implements HandlerCallMiddleware
 
     /**
      * The `#[IsGranted]` of the class of the component, not of the page of the request:
-     * PageAttributesListener checks it. A component with a route can be a tag in another page,
-     * so only the page of the request is skipped.
-     *
-     * The class is the class of the component, as the class of a controller for Symfony, also
-     * for a handler method of a parent class. A static closure has no component: its class is
-     * the class that declares it.
+     * PageAttributesListener checks it.
      *
      * @return list<IsGranted>
      */

@@ -15,7 +15,7 @@ namespace Phem\Binding;
 
 /**
  * A prop with a backed enum type: a string or an int value becomes a case, so
- * `<Button variant="outline">` gives `Variant::Outline`. A case and null stay as they are.
+ * `<Button variant="outline">` gives `Variant::Outline`.
  */
 final class EnumConverter implements PropConverter
 {

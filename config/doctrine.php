@@ -19,10 +19,6 @@ use Phem\Doctrine\DoctrineTransactionRunner;
 use Phem\Doctrine\EntityBroadcastListener;
 use Phem\Stream\EntityRefreshes;
 
-// The Doctrine ORM adapters. PhemBundle imports this file when DoctrineBundle is installed:
-// the #[Transactional] event handlers run in a transaction, the #[Path] props with an
-// entity type get their entity, a handler that captures an entity keeps its id, and a flush
-// refreshes the pages and the components with #[Broadcast(on: ...)] (see EntityBroadcastPass).
 return static function (ContainerConfigurator $container): void {
     $services = $container->services();
 

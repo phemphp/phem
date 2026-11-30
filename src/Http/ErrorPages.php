@@ -19,29 +19,26 @@ use Phem\Manifest\Manifest;
 /**
  * Chooses the error page of a failed request: a function with `#[ErrorPage]` (see
  * Phem\Attribute\ErrorPage). The page of the longest path that matches the request path wins,
- * then a page with the status wins over a page for all the statuses:
- *
- *     #[ErrorPage(404)]               // 404 at /missing
- *     #[ErrorPage]                    // 500 at /cart
- *     #[ErrorPage(path: '/admin')]    // 404 and 500 at /admin/users
- *
- * It reads the attributes of the error pages of the manifest once. An attribute must have a
- * status from 400 to 599, a path that starts with `/`, and no other page for its status at its
- * path. The choice skips an attribute that is not valid, so the other pages still show, and
- * check() reports it: ErrorPagesWarmer calls it when the container builds.
+ * then a page with the status wins over a page for all the statuses.
  */
 final class ErrorPages
 {
-    /** @var list<array{page: string, status: list<int>|null, path: string}>|null */
+    /**
+     * @var list<array{page: string, status: list<int>|null, path: string}>|null
+     */
     private ?array $pages = null;
-    /** @var list<string> */
+    /**
+     * @var list<string>
+     */
     private array $errors = [];
 
     public function __construct(private readonly Manifest $manifest)
     {
     }
 
-    /** The error page of a status at a request path, or null when no page matches it. */
+    /**
+     * The error page of a status at a request path, or null when no page matches it.
+     */
     public function find(int $status, string $path): ?string
     {
         $found = null;
@@ -74,13 +71,17 @@ final class ErrorPages
         }
     }
 
-    /** Whether the request path is in the section of an error page: `/admin` or `/admin/...`. */
+    /**
+     * Whether the request path is in the section of an error page: `/admin` or `/admin/...`.
+     */
     private static function within(string $path, string $section): bool
     {
         return '/' === $section || $path === $section || str_starts_with($path, $section.'/');
     }
 
-    /** @return list<array{page: string, status: list<int>|null, path: string}> */
+    /**
+     * @return list<array{page: string, status: list<int>|null, path: string}>
+     */
     private function pages(): array
     {
         if (null !== $this->pages) {
@@ -124,10 +125,14 @@ final class ErrorPages
         return $this->pages = $pages;
     }
 
-    /** @return array{page: string, status: list<int>|null, path: string} */
+    /**
+     * @return array{page: string, status: list<int>|null, path: string}
+     */
     private static function entry(string $page, ErrorPage $attribute): array
     {
-        /** @var array<mixed>|null $codes PHP does not check the items of the list */
+        /**
+         * @var array<mixed>|null $codes PHP does not check the items of the list
+         */
         $codes = null === $attribute->status ? null : (array) $attribute->status;
 
         $status = null === $codes ? null : [];

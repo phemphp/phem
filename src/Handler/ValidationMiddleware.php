@@ -20,10 +20,7 @@ use Phem\State\StateValidator;
 
 /**
  * Validates the component of a #[Validated] handler (a method, or a closure of `render()`), and
- * stops the event when the component has errors: the handler does not run (see
- * Phem\Attribute\Validated). The other handlers run with no validation. A submit of another
- * handler removes the errors that the handlers added (see Phem\Validation::withError()): the
- * handler finds them again.
+ * stops the event when the component has errors (see Phem\Attribute\Validated).
  */
 final class ValidationMiddleware implements HandlerMiddleware
 {

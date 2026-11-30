@@ -20,25 +20,14 @@ use Symfony\Component\Serializer\Normalizer\NormalizerInterface;
 
 /**
  * Encodes and decodes the objects of the #[State] properties: a draft of a form, a date, or any
- * other class that is not a StateValue or a backed enum. The Serializer gives the JSON value of
- * the object, and makes the object again from it on the next event:
- *
- *     final class ProductDraft
- *     {
- *         public string $name = '';
- *         public ?int $categoryId = null;
- *     }
- *
- *     #[State, Assert\Valid] public ProductDraft $draft;
- *
- * The state keeps only the public properties of the objects, also in the nested objects: not
- * the values of the getters. A Doctrine entity, at any depth, is an error: the state keeps a copy
- * of its fields, so it gets old, and the browser can read all of them. Keep a draft class in the
- * state, and the id of the entity.
+ * other class that is not a StateValue or a backed enum. The state keeps only the public
+ * properties of the objects, and a Doctrine entity, at any depth, is an error.
  */
 final class StateObjects
 {
-    /** @var array<class-string, bool> whether each class is a Doctrine entity */
+    /**
+     * @var array<class-string, bool> whether each class is a Doctrine entity
+     */
     private array $entityClasses = [];
 
     public function __construct(
@@ -49,8 +38,7 @@ final class StateObjects
 
     /**
      * The class of a #[State] property of this type, when it keeps an object with the
-     * Serializer: a class or an interface that is not a StateValue and not an enum. Null for
-     * another type.
+     * Serializer. Null for another type.
      *
      * @return class-string|null
      */
@@ -104,7 +92,7 @@ final class StateObjects
 
     /**
      * The public properties of an object, with the properties of its nested objects: the
-     * `attributes` of the Serializer. An object with no public property (a date) has none.
+     * `attributes` of the Serializer.
      *
      * @param \SplObjectStorage<object, null> $seen the objects of the path, against a cycle
      *

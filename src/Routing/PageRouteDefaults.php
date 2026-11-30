@@ -19,13 +19,6 @@ use Symfony\Component\Routing\Route;
 /**
  * The defaults of a page route, with the default values of the page: as for the parameters of a
  * controller, `{page}` and `#[Path] public int $page = 1` make `/blog` match with the value 1.
- *
- * - A mapped value (`{slug:post}`) gets the default of its prop.
- * - A default of the route comes first.
- * - Only a scalar, null or a backed enum (its value) can be a route default.
- * - Only the last route values of a path can be optional. A default value of another route value
- *   is not a route default, so a URL without this value is still an error
- *   (`/items/{id}/edit` and `int $id = 0` do not generate `/items/0/edit`).
  */
 final class PageRouteDefaults
 {

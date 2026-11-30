@@ -16,12 +16,9 @@ namespace Phem\Binding;
 use Phem\ClassList;
 
 /**
- * The props of a component tag with a spread, in one call: `<Inner x="1" {{ ...rest }} y={{ v }} />`
- * → `phem_props({'x': '1'}, rest, {'y': (v)})`.
- *
- * As in React, a later value replaces an earlier value of the same prop. Two values of `class`
- * (or of `className`) merge when one of them is a ClassList (see ClassList::merge()), so a
- * wrapper keeps its classes: `<Inner className={{ classes('x') }} {{ ...rest }} />`.
+ * The props of a component tag with a spread, in one call:
+ * `<Inner x="1" {{ ...rest }} y={{ v }} />` → `phem_props({'x': '1'}, rest, {'y': (v)})`. A later
+ * value replaces an earlier value of the same prop.
  */
 final class SpreadProps
 {

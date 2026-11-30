@@ -21,14 +21,6 @@ use Phem\Metadata\ContextMetadata;
 /**
  * Gives the components their contexts (see Phem\Attribute\Context and Phem\Attribute\Provide).
  *
- * The lookup walks up the fibers (Fiber::$parent: a slot renders in the fiber of the component
- * that prints it) and takes the nearest provider whose value is an instance of the type. It reads
- * the provider when the consumer renders: in the second pass of an event, a dirty consumer
- * renders without its parent, and it reads the value of its provider after the handler.
- *
- * A provider records what it provides before its children render, and whether it changed since
- * the pass before: then UpdateScope renders its consumers again, also under kept fibers.
- *
  * @internal
  */
 final class ContextResolver
@@ -37,7 +29,9 @@ final class ContextResolver
     {
     }
 
-    /** Writes the #[Context] properties of a class component. */
+    /**
+     * Writes the #[Context] properties of a class component.
+     */
     public function assign(object $component, Fiber $fiber): void
     {
         foreach ($this->metadata->properties($component::class) as $dependency) {
@@ -61,9 +55,7 @@ final class ContextResolver
     }
 
     /**
-     * Records the contexts that a fiber provides in this pass, before its children render. They
-     * changed when the fiber did not provide them in the pass before, when a value is the
-     * component itself or a mutable object, and when an enum or a readonly object is another one.
+     * Records the contexts that a fiber provides in this pass, before its children render.
      */
     public function provide(Fiber $fiber): void
     {
@@ -114,9 +106,8 @@ final class ContextResolver
     }
 
     /**
-     * Whether two provided values are the same: enums and scalars are the same when they are
-     * identical, and readonly objects when they have the same class and the same values. A mutable
-     * object is never the same: a handler can change it in place.
+     * Whether two provided values are the same. A mutable object is never the same: a handler can
+     * change it in place.
      */
     private static function same(mixed $a, mixed $b): bool
     {

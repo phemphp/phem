@@ -160,7 +160,7 @@ return static function (ContainerConfigurator $container): void {
             service('phem.object_identifier')->nullOnInvalid(),
         ]);
 
-    // The types of the #[State] properties (see StateType): the first that supports a type keeps its values.
+    // The types of the #[State] properties: the first that supports a type keeps its values.
     $services->set('phem.state_type.state_value', StateValueType::class)
         ->tag('phem.state_type', ['priority' => 20]);
 
@@ -285,8 +285,7 @@ return static function (ContainerConfigurator $container): void {
         ->args([service('phem.transaction_runner')->nullOnInvalid()])
         ->tag('phem.handler_middleware', ['priority' => -100]);
 
-    // The last one before the handler: a middleware that stops the event refreshes nothing. A
-    // commit that fails drops the refresh (see the streams middleware).
+    // The last one before the handler: a middleware that stops the event refreshes nothing.
     $services->set('phem.handler_middleware.broadcast', BroadcastMiddleware::class)
         ->args([
             service('phem.streams'),
@@ -664,8 +663,8 @@ return static function (ContainerConfigurator $container): void {
     $services->set('phem.event_body', EventBody::class)
         ->args([1048576]);
 
-    // The uploads of the inputs with `data-phem-upload`, before their event (see UploadController).
-    // The modes are in a locator: an event builds no DirectUploader.
+    // The uploads of the inputs with `data-phem-upload`, before their event. The modes are in a
+    // locator: an event builds no DirectUploader.
     $services->set('phem.upload_token', UploadToken::class)
         ->args(['%kernel.secret%']);
     $services->set('phem.chunk_store', ChunkStore::class)

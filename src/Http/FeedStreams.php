@@ -20,15 +20,7 @@ use Phem\Stream\TurboStream;
 
 /**
  * The Turbo Streams of the feeds of an event (see Phem\Feed): the changes of each feed element
- * that rendered in the last pass, in their order. The browser keeps the other items: the morph of
- * the component does not change the content of a feed element.
- *
- * - `append()` and `prepend()` give one stream for all their items, so the items keep their order.
- * - `update()` and the item of the event give a `replace` of the item, with a morph.
- * - `delete()` gives a `remove` of the item, and `reset()` an `update` of the feed element.
- *
- * A feed element that the browser does not have yet has its items in the HTML of its component
- * (see FeedContent::$inline), with no stream.
+ * that rendered in the last pass, in their order.
  */
 final class FeedStreams
 {

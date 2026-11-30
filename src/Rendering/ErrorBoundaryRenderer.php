@@ -21,13 +21,12 @@ use Psr\Log\LoggerInterface;
 
 /**
  * Renders an `<ErrorBoundary>` (see Phem\ErrorBoundary): the children, or the fallback when
- * their render throws. The boundary has no state, so each render (each pass of each event) tries
- * the children again.
+ * their render throws.
  */
 final class ErrorBoundaryRenderer implements ComponentRenderer
 {
     /**
-     * @param \Closure(): Renderer $renderer the Renderer that renders the fiber (it uses this renderer)
+     * @param \Closure(): Renderer $renderer the Renderer that renders the fiber
      */
     public function __construct(
         private readonly \Closure $renderer,

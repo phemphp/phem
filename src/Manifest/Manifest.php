@@ -19,11 +19,8 @@ use Phem\Suspense;
 
 /**
  * The output of `phemc build`: the components, the pages, the error pages, and the template line
- * map. It has the `.phem` sources of the application and of its Composer packages. Each page has
- * the name of its package (`''` for a page of the application).
- *
- * It loads the manifest and the compiled PHP files on first use, so an application without a
- * build can still boot (for example to run `cache:clear`).
+ * map. It loads the manifest and the compiled PHP files on first use, so an application without
+ * a build can still boot.
  *
  * @phpstan-type ManifestData array{
  *     version?: string,
@@ -36,15 +33,23 @@ use Phem\Suspense;
  */
 final class Manifest
 {
-    /** The Twig namespace of the compiled templates. */
+    /**
+     * The Twig namespace of the compiled templates.
+     */
     public const TEMPLATE_NAMESPACE = 'phemc';
 
-    /** @var ManifestData|null */
+    /**
+     * @var ManifestData|null
+     */
     private ?array $data = null;
     private ?string $twigSignature = null;
-    /** @var array<string, ComponentDefinition|null> */
+    /**
+     * @var array<string, ComponentDefinition|null>
+     */
     private array $definitions = [];
-    /** @var array<string, string>|null */
+    /**
+     * @var array<string, string>|null
+     */
     private ?array $replacements = null;
 
     public function __construct(private readonly string $buildDir)
@@ -93,7 +98,9 @@ final class Manifest
         return $this->definitions[$fqcn] = null !== $data ? ComponentDefinition::fromArray($fqcn, $data) : null;
     }
 
-    /** @return iterable<ComponentDefinition> */
+    /**
+     * @return iterable<ComponentDefinition>
+     */
     public function components(): iterable
     {
         foreach (array_keys($this->data()['components'] ?? []) as $fqcn) {
@@ -105,8 +112,7 @@ final class Manifest
 
     /**
      * The component that replaces a component in the tags (`#[Component(replaces: ...)]`), or
-     * null. phemc already resolves the tags of the `.phem` files: a Twig template of the app
-     * uses it.
+     * null.
      */
     public function replacement(string $fqcn): ?string
     {
@@ -122,15 +128,16 @@ final class Manifest
         return $this->replacements[ltrim($fqcn, '\\')] ?? null;
     }
 
-    /** @return list<string> all the page components: the components with a `#[Route]` attribute */
+    /**
+     * @return list<string> all the page components: the components with a `#[Route]` attribute
+     */
     public function pages(): array
     {
         return array_keys($this->data()['pages'] ?? []);
     }
 
     /**
-     * The functions with an `#[ErrorPage]` attribute: the pages of the HTTP errors. Only the
-     * application has error pages (see Phem\Http\ErrorPages).
+     * The functions with an `#[ErrorPage]` attribute: the pages of the HTTP errors.
      *
      * @return list<string>
      */
@@ -151,21 +158,25 @@ final class Manifest
         return array_keys(array_filter($this->data()['pages'] ?? [], static fn (string $of): bool => $of === $package));
     }
 
-    /** @return list<string> the Composer package names that have pages, without the application */
+    /**
+     * @return list<string> the Composer package names that have pages, without the application
+     */
     public function pagePackages(): array
     {
         return array_values(array_unique(array_filter($this->data()['pages'] ?? [], static fn (string $of): bool => '' !== $of)));
     }
 
-    /** @return list<string> the template names, without the Twig namespace */
+    /**
+     * @return list<string> the template names, without the Twig namespace
+     */
     public function templates(): array
     {
         return array_keys($this->data()['templates'] ?? []);
     }
 
     /**
-     * A hash of what Twig reads from the manifest when it compiles `{% component %}`: the kind,
-     * the template and the replaced component of each component. It is empty without a build.
+     * A hash of what Twig reads from the manifest when it compiles `{% component %}`. It is empty
+     * without a build.
      */
     public function twigSignature(): string
     {
@@ -187,15 +198,16 @@ final class Manifest
         return $this->twigSignature = hash('xxh128', serialize($parts));
     }
 
-    /** The Twig name of a compiled template: `@phemc/Page/index.0.twig`. */
+    /**
+     * The Twig name of a compiled template: `@phemc/Page/index.0.twig`.
+     */
     public static function templateName(string $template): string
     {
         return '@'.self::TEMPLATE_NAMESPACE.'/'.$template;
     }
 
     /**
-     * The `.phem` source of a compiled template. The source is a path from the project root
-     * (`src/Ui/HomePage.phem`, `vendor/acme/ui/components/Badge.phem`).
+     * The `.phem` source of a compiled template, as a path from the project root.
      *
      * @param string $template the template name, without the Twig namespace
      *
@@ -206,19 +218,25 @@ final class Manifest
         return $this->data()['templates'][$template] ?? null;
     }
 
-    /** @return list<string> the absolute paths of the compiled PHP files */
+    /**
+     * @return list<string> the absolute paths of the compiled PHP files
+     */
     public function phpFiles(): array
     {
         return array_map(fn (string $f): string => $this->buildDir.'/'.$f, $this->data()['files'] ?? []);
     }
 
-    /** Loads the compiled components (functions and classes). */
+    /**
+     * Loads the compiled components (functions and classes).
+     */
     public function load(): void
     {
         $this->data();
     }
 
-    /** @return ManifestData */
+    /**
+     * @return ManifestData
+     */
     private function data(): array
     {
         if (null !== $this->data) {

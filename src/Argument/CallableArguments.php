@@ -20,33 +20,33 @@ use Symfony\Component\HttpKernel\Controller\ArgumentResolver;
 use Symfony\Component\HttpKernel\Controller\ArgumentResolverInterface;
 
 /**
- * The arguments of a function page or of an event handler, as for a Symfony controller: the
- * Symfony argument resolver gives the Request, the services, `#[CurrentUser]`,
- * `#[MapQueryParameter]` and the other controller arguments.
- *
- * Phem gives the arguments of a handler call in the markup (see CallValueResolver), the event and
- * the reply of a handler (see RequestAttributeValueResolver), the object
- * of a #[MapForm] form (see MapFormValueResolver), the route values of a function page (see
- * PathValueResolver), and the services of a function page (see ServiceValueResolver).
- * The services of a method come from the Symfony locator of its class component (see
- * Phem\DependencyInjection\ComponentPass). The values go in the attributes of a copy of the
- * request, so the request of the page does not change.
+ * The arguments of a function page or of an event handler, as for a Symfony controller.
  */
 final class CallableArguments
 {
-    /** The request attribute of the event of a handler. */
+    /**
+     * The request attribute of the event of a handler.
+     */
     public const EVENT = '_phem_event';
 
-    /** The request attribute of the reply of a handler call. */
+    /**
+     * The request attribute of the reply of a handler call.
+     */
     public const REPLY = '_phem_reply';
 
-    /** The request attribute of the route values of a function page, by parameter name. */
+    /**
+     * The request attribute of the route values of a function page, by parameter name.
+     */
     public const PATH = '_phem_path';
 
-    /** The request attribute of the function page whose services the parameters get. */
+    /**
+     * The request attribute of the function page whose services the parameters get.
+     */
     public const SERVICES = '_phem_services';
 
-    /** The request attribute of the arguments of a handler call, by parameter name. */
+    /**
+     * The request attribute of the arguments of a handler call, by parameter name.
+     */
     public const CALL = '_phem_call';
 
     private readonly ArgumentResolverInterface $resolver;
@@ -64,7 +64,7 @@ final class CallableArguments
      * @param \Closure|callable-string $callable a handler, or the name of a function page
      * @param Request|null             $request  the request of the page or of the event, or null outside a request
      * @param array<string, mixed>     $path     the converted route values of a function page
-     * @param list<mixed>              $bound    the arguments of a handler call in the markup (see Phem\Handler\HandlerCall)
+     * @param list<mixed>              $bound    the arguments of a handler call in the markup
      *
      * @return list<mixed>
      *

@@ -33,8 +33,7 @@ final class HtmlList extends LazyHtml implements \IteratorAggregate
     }
 
     /**
-     * The list as an array, with its null and boolean items. A prop with the type `array` gets
-     * it (see wantsArray()).
+     * The list as an array, with its null and boolean items, for a prop with the type `array`.
      *
      * @return list<mixed>
      */
@@ -43,7 +42,9 @@ final class HtmlList extends LazyHtml implements \IteratorAggregate
         return $this->values ?? $this->items;
     }
 
-    /** Whether a prop of this type takes an array, but not an HtmlList (`array`, `?array`). */
+    /**
+     * Whether a prop of this type takes an array, but not an HtmlList (`array`, `?array`).
+     */
     public static function wantsArray(?\ReflectionType $type): bool
     {
         $array = false;
@@ -63,7 +64,9 @@ final class HtmlList extends LazyHtml implements \IteratorAggregate
         return $array;
     }
 
-    /** @return \ArrayIterator<int, Html> */
+    /**
+     * @return \ArrayIterator<int, Html>
+     */
     public function getIterator(): \ArrayIterator
     {
         return new \ArrayIterator($this->items);
@@ -71,7 +74,7 @@ final class HtmlList extends LazyHtml implements \IteratorAggregate
 
     /**
      * The list of a value with markup, or null for another value: a list with one Html item at
-     * least. As in React, a null or boolean item renders nothing, and a string or a number is text.
+     * least. A null or boolean item renders nothing, and a string or a number is text.
      *
      * @param (\Closure(): int)|null $pass the render pass now, or null to render one time only (see LazyHtml)
      */

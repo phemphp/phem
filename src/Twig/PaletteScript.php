@@ -18,17 +18,18 @@ use Twig\Markup;
 /**
  * The `palette_script()` Twig function: an inline script for the `<head>` that gives `<html>` the
  * palette of the user before the first paint (`data-palette`), from `localStorage`, else the
- * default. It gives `<html>` the names (`data-palettes`) and the default (`data-palette-default`)
- * for the `phem-palette` controller, and follows a choice in another tab.
- *
- *     {{ palette_script(['base', 'shadcn']) }}
+ * default. Example: `{{ palette_script(['base', 'shadcn']) }}`.
  */
 final class PaletteScript
 {
-    /** The key of the choice in `localStorage`: `new PhemStorage("palette")` in phem_palette.js. */
+    /**
+     * The key of the choice in `localStorage`: `new PhemStorage("palette")` in phem_palette.js.
+     */
     public const KEY = 'phem-palette';
 
-    /** A name goes in `data-palettes` (a list with spaces) and in CSS attribute selectors. */
+    /**
+     * A name goes in `data-palettes` (a list with spaces) and in CSS attribute selectors.
+     */
     private const NAME = '/^[a-z0-9][a-z0-9-]*$/';
 
     // %1$s is the list of the palettes, %2$s the default, %3$s the key.

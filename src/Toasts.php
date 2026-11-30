@@ -14,24 +14,16 @@ declare(strict_types=1);
 namespace Phem;
 
 /**
- * Shows toast messages after the response of an event: it sends a `phem:toast` browser event
- * (see Phem\BrowserEventDispatcher), and the `phem-toast` controller shows it.
- *
- * A handler calls `$reply->toast()`. A component or a service that the handler calls gets this class
- * with autowiring (the `phem.toasts` service):
- *
- *     public function __construct(private readonly Toasts $toasts) {}
- *
- *     $this->toasts->error('The schedule starts before it ends.');
- *     $this->toasts->success('The file is in your downloads.', title: 'Export complete');
- *
- * The toasts follow the rules of the browser events: a handler that fails or that returns a
- * redirect shows none. A toast shows only with the response of an event: a toast of a page
- * load does not show.
+ * Shows toast messages after the response of an event: it sends a `phem:toast` browser event (see
+ * Phem\BrowserEventDispatcher), and the `phem-toast` controller shows it. A handler calls
+ * `$reply->toast()`. A component or a service that the handler calls gets this class with
+ * autowiring: `$this->toasts->error('The schedule starts before it ends.')`.
  */
 final class Toasts
 {
-    /** The longest duration in ms: the browser runs a longer timer at once. */
+    /**
+     * The longest duration in ms: the browser runs a longer timer at once.
+     */
     public const MAX_DURATION = 2_147_483_647;
 
     public function __construct(
@@ -40,21 +32,22 @@ final class Toasts
     }
 
     /**
-     * @param ToastType|null $type a type, or null for a toast with no type (no `data-type`)
-     * @param int|null    $duration the time on the screen in ms (up to MAX_DURATION), `0` to keep
-     *                              the toast until its close button, or null for the `duration`
-     *                              value of the controller
-     * @param string|null $title    a short title above the message, or null for a toast with no title
-     * @param string|null $id       the id of the toast: a toast with the id of a toast on the screen
-     *                              updates it, and replays its `data-updated` animation
-     * @param string|null $action   the label of an action button: a click on it calls the `onCall`
-     *                              handler around the `phem-toast` element, with the `action`, the `id`
-     *                              and the `data` of the toast in `$e->detail`, and closes the toast
-     * @param array<string, scalar|null> $data the fields of the `[data-phem-toast-data]` parts of the
-     *                              template, and the data of the action
-     * @param string|null $anchor   the `id` of an element: the toast shows next to it
-     * @param string|null $viewport the `name` of the `phem-toast` element that shows the toast, or
-     *                              null for the element with no name
+     * @param ToastType|null             $type     a type, or null for a toast with no type
+     * @param int|null                   $duration the time on the screen in ms (up to
+     *                                             MAX_DURATION), `0` to keep the toast until its
+     *                                             close button, or null for the `duration` value of
+     *                                             the controller
+     * @param string|null                $title    a short title above the message
+     * @param string|null                $id       a toast with the id of a toast on the screen
+     *                                             updates it
+     * @param string|null                $action   the label of an action button: a click on it
+     *                                             calls the `onCall` handler around the
+     *                                             `phem-toast` element
+     * @param array<string, scalar|null> $data     the fields of the `[data-phem-toast-data]` parts
+     *                                             of the template, and the data of the action
+     * @param string|null                $anchor   the `id` of an element: the toast shows next to it
+     * @param string|null                $viewport the `name` of the `phem-toast` element that shows
+     *                                             the toast, or null for the element with no name
      *
      * @throws \InvalidArgumentException for an empty message, an empty title (id, action, anchor,
      *                                   viewport), data that is not a map of scalars, or a

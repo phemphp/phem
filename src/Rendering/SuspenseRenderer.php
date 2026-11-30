@@ -23,23 +23,13 @@ use Phem\SuspenseStatus;
 use Psr\Log\LoggerInterface;
 
 /**
- * Renders a `<Suspense>` boundary (see Phem\Suspense), by its status in the page state:
- *
- *  - pending: the fallback, in a `<phem-suspense>` element with the id of the load handler. The
- *    `phem` controller sends the load event when the page starts, or when the element comes
- *    into view (`data-phem-lazy`). The children do not render. In the render of a page, a
- *    boundary that is not `lazy` does not wait for the browser (see SuspenseLoad): the response
- *    streams it (SuspenseStream). In a mounted component of a test, its children render in it.
- *  - loaded: the children. When their render throws, the error slot replaces them, and the
- *    status is failed. Without an error slot, the exception goes on: the event fails. In a
- *    stream or in the page, the fallback stays: the browser loads it with an event, and this
- *    event fails.
- *  - failed: the error slot.
+ * Renders a `<Suspense>` boundary (see Phem\Suspense), by its status in the page state: the
+ * fallback (pending), the children (loaded), or the error slot (failed).
  */
 final class SuspenseRenderer implements ComponentRenderer
 {
     /**
-     * @param \Closure(): Renderer $renderer the Renderer that renders the fiber (it uses this renderer)
+     * @param \Closure(): Renderer $renderer the Renderer that renders the fiber
      */
     public function __construct(
         private readonly \Closure $renderer,

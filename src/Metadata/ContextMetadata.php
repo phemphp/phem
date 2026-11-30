@@ -22,21 +22,23 @@ use Phem\Binding\ComponentName;
 
 /**
  * The context attributes of the components: the #[Context] properties and parameters (what a
- * component reads), and the #[Provide] properties and classes (what a component provides). It
- * keeps the data for the life of the service.
- *
- * The key of a context is its declared type: one class, interface or enum, nullable or not. A
- * scalar, an array, `Closure`, `object`, `mixed` or a union type cannot be a key.
+ * component reads), and the #[Provide] properties and classes (what a component provides).
  */
 final class ContextMetadata
 {
-    /** @var array<string, array<string, ContextDependency>> */
+    /**
+     * @var array<string, array<string, ContextDependency>>
+     */
     private array $properties = [];
 
-    /** @var array<string, array<string, ContextDependency>> */
+    /**
+     * @var array<string, array<string, ContextDependency>>
+     */
     private array $parameters = [];
 
-    /** @var array<string, list<ProvidedContext>> */
+    /**
+     * @var array<string, list<ProvidedContext>>
+     */
     private array $provides = [];
 
     /**
@@ -150,9 +152,7 @@ final class ContextMetadata
     }
 
     /**
-     * Whether #[Provide] is on the class or on a parent class. PHP does not inherit the attributes
-     * of a class, but a base class gives its children the behavior of a provider, as it gives its
-     * props, its state and its handlers.
+     * Whether #[Provide] is on the class or on a parent class.
      *
      * @param \ReflectionClass<object> $class
      */
@@ -178,7 +178,9 @@ final class ContextMetadata
             throw new \LogicException(\sprintf('%s has the type "%s", but the key of a context is one class, interface or enum (nullable or not). Use an enum or a value object for a scalar, and provide the object that has a handler for a closure.', $what, $type ?? 'none'));
         }
 
-        /** @var class-string */
+        /**
+         * @var class-string
+         */
         $name = $type->getName();
 
         return $name;

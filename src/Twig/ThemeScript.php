@@ -17,27 +17,19 @@ use Twig\Markup;
 
 /**
  * The `theme_script()` Twig function: an inline script for the `<head>` of the document, which
- * sets the theme before the first paint, so a dark page does not flash white:
- *
- *     <head>
- *         {{ theme_script() }}
- *         {{ importmap('app') }}
- *     </head>
- *
- * The script reads the choice of the user (`light`, `dark` or `system`) from the `phem-theme` key
- * in `localStorage`, and gives `<html>` the theme: `data-theme="light"` or `data-theme="dark"`,
- * and the same `color-scheme`. With `system`, or with no choice, the theme follows the
- * `prefers-color-scheme` of the system, also when it changes. A choice in another tab changes the
- * theme too. The `phem-theme` controller (assets/dist/phem_theme_controller.js) stores the choice.
- *
- * `default` is the theme with no choice. The script gives it to `<html>` (`data-theme-default`),
- * for the controller. `nonce` is the nonce of a Content Security Policy.
+ * sets the theme before the first paint, so a dark page does not flash white. It reads the
+ * choice of the user (`light`, `dark` or `system`) from `localStorage`. `default` is the theme
+ * with no choice, and `nonce` is the nonce of a Content Security Policy.
  */
 final class ThemeScript
 {
-    /** The choices of the user, as in assets/dist/phem_theme.js. */
+    /**
+     * The choices of the user, as in assets/dist/phem_theme.js.
+     */
     public const THEMES = ['light', 'dark', 'system'];
-    /** The key of the choice in `localStorage`: `new PhemStorage("theme")` in phem_theme.js. */
+    /**
+     * The key of the choice in `localStorage`: `new PhemStorage("theme")` in phem_theme.js.
+     */
     public const KEY = 'phem-theme';
 
     // %1$s is the default theme, %2$s the list of the themes, %3$s the key.

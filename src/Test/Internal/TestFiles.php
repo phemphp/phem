@@ -18,10 +18,8 @@ use Symfony\Component\HttpFoundation\File\UploadedFile;
 
 /**
  * The files of a test event as the files of a request: UploadedFile objects, in the shape that
- * PHP gives them (`photos[]` gives a list, `scientist[photo]` an array).
- *
- * Each file is a copy in the temporary directory, so a handler that moves it does not move the
- * file of the test.
+ * PHP gives them (`photos[]` gives a list, `scientist[photo]` an array). Each file is a copy, so
+ * a handler that moves it does not move the file of the test.
  *
  * @internal
  */

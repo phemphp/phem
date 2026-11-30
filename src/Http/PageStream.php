@@ -25,22 +25,12 @@ use Symfony\Contracts\Translation\LocaleAwareInterface;
  * The streamed response of a page with `<Suspense>` boundaries to load (see PageRenderer): the
  * page first, with no state, then a chunk for each boundary (see SuspenseStream), then the state,
  * before the end of the body.
- *
- * The boundaries render after the kernel sent the headers, so they render as in the request: the
- * request is in the request stack, and the locale is the locale of the request. The session
- * starts before the headers, and it is open while the boundaries render (see
- * Phem\EventListener\PageStreamListener). It is saved after them.
- *
- * When the render of the boundaries throws, the page ends with no state:
- *
- *     <template data-phem-root-state data-phem-stream-error></template>
- *
- * The `phem` controller does not start: the page has no events. The logger gets the exception,
- * and in debug, the exception goes on after the page.
  */
 final class PageStream
 {
-    /** The request attribute of a page that streams (see Phem\EventListener\PageStreamListener). */
+    /**
+     * The request attribute of a page that streams (see Phem\EventListener\PageStreamListener).
+     */
     public const ATTRIBUTE = '_phem_stream';
 
     public function __construct(

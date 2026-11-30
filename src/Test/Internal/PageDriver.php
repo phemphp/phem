@@ -31,9 +31,7 @@ use Symfony\Component\HttpKernel\TerminableInterface;
 
 /**
  * Loads a page with the HTTP kernel, and sends its events to the URL of the page, as the
- * `phem` Stimulus controller does. The access rules of the page, the signature of the state,
- * and the session (its cookie) apply as in a browser. The pages of one browser share its
- * cookies (see CookieJar).
+ * `phem` Stimulus controller does.
  *
  * @internal
  */
@@ -43,7 +41,9 @@ final class PageDriver implements Driver
     private string $page = '';
     private string $state = '{}';
     private string $signature = '';
-    /** The size under which an event sends the state, as the `phem` controller does (see StateCache::inlineSize()). */
+    /**
+     * The size under which an event sends the state (see StateCache::inlineSize()).
+     */
     private int|float $inline = \INF;
     private int $status = 0;
     private ?string $redirect = null;
@@ -118,8 +118,7 @@ final class PageDriver implements Driver
         $files = TestUploads::others($files);
 
         // As the browser: only the signature of a large state, and the state again when the server
-        // does not have it. A small state and an event with files always go with the event.
-        // As the browser: the items of the feeds go next to the event.
+        // does not have it. The items of the feeds go next to the event.
         $extra = (null !== $item ? ['item' => $item] : []) + ([] !== $feeds ? ['feeds' => $feeds] : []);
         $response = $this->post($handlers, $event, $bound, $files, [] !== $files || [] !== $uploads || \strlen($this->state) < $this->inline, $stale, $extra, $uploads);
         if ([] === $files && [] === $uploads && 409 === $response->getStatusCode() && '{"state":"required"}' === $response->getContent()) {
@@ -157,8 +156,7 @@ final class PageDriver implements Driver
     }
 
     /**
-     * Posts an event to the URL that the browser shows, as the controller sends it. With files,
-     * the JSON is the `_phem` part of a multipart body.
+     * Posts an event to the URL that the browser shows, as the controller sends it.
      *
      * @param list<string>                      $handlers
      * @param array<string, mixed>              $event
@@ -217,10 +215,10 @@ final class PageDriver implements Driver
     }
 
     /**
-     * Handles a request as a server does, and keeps the cookies of the response in the browser. A server error
-     * throws its exception, so the test shows it with its trace.
+     * Handles a request as a server does, and keeps the cookies of the response in the browser. A
+     * server error throws its exception.
      *
-     * @return array{0: Request, 1: Response, 2: string} the request, the response and its content (the chunks of a streamed response)
+     * @return array{0: Request, 1: Response, 2: string} the request, the response and its content
      */
     private function send(Request $request): array
     {
@@ -255,9 +253,7 @@ final class PageDriver implements Driver
     }
 
     /**
-     * The page as the browser has it at the end of a stream (see Phem\Http\PageRenderer): each
-     * `<Suspense>` boundary of the stream in place of its fallback, and the state on the root
-     * element.
+     * The page as the browser has it at the end of a stream (see Phem\Http\PageRenderer).
      */
     private static function finishStream(string $html): string
     {
@@ -274,7 +270,7 @@ final class PageDriver implements Driver
         foreach ($document->querySelectorAll('template[data-phem-for]') as $template) {
             $target = $root->querySelector('[data-phem-c="'.$template->getAttribute('data-phem-for').'"]');
             if (null !== $target) {
-                // The HTML parses as the content of the parent of the fallback, as outerHTML of PHP 8.5.
+                // The HTML parses as the content of the parent of the fallback.
                 $container = $document->createElement($target->parentElement->localName ?? 'div');
                 $container->innerHTML = $template->innerHTML;
                 $target->replaceWith(...iterator_to_array($container->childNodes, false));
@@ -304,15 +300,21 @@ final class PageDriver implements Driver
         return $document->saveHtml();
     }
 
-    /** Writes the query of the #[Url] properties into the URL, as the browser does. */
+    /**
+     * Writes the query of the #[Url] properties into the URL, as the browser does.
+     */
     private function query(mixed $query): void
     {
-        /** @var array<string, string|list<string>|null> $values */
+        /**
+         * @var array<string, string|list<string>|null> $values
+         */
         $values = \is_array($query) && \is_array($query['values'] ?? null) ? $query['values'] : [];
         $this->url = UrlQuery::merge($this->url, $values);
     }
 
-    /** @return list<array{name: string, detail: mixed}> */
+    /**
+     * @return list<array{name: string, detail: mixed}>
+     */
     private static function events(mixed $events): array
     {
         if (!\is_array($events)) {
@@ -333,7 +335,7 @@ final class PageDriver implements Driver
 
     /**
      * The fibers in the Turbo Streams of an event, with a placeholder for each kept fiber of a run
-     * (see KeptRuns), in the shape of the state before the event.
+     * (see KeptRuns).
      *
      * @return array<string, string> fiber id => the new HTML of its element
      */
@@ -363,7 +365,8 @@ final class PageDriver implements Driver
             return ['', $streams];
         }
 
-        // A template of a morph has no `</template></turbo-stream>`: its kept components are empty templates.
+        // A template of a morph has no `</template></turbo-stream>`: its kept components are empty
+        // templates.
         $end = strpos($streams, $close, $last);
         if (false === $end) {
             return [$streams, ''];

@@ -23,15 +23,12 @@ use Symfony\Component\Routing\RouterInterface;
  * The keys that give the route values of each page, for PageUrlValues: the props and the names
  * of the route values, with the route value and the field of each one. For the route
  * `/products/{id:product}`, the key `product` gives the route value `id` from the field `id`.
- *
- * The map comes from the route collection, which is slow to load: a file of the cache directory
- * keeps it, with the resources of the routes (in debug mode, a change of a route builds it again).
- * The cache warmup writes it into the directory that it warms. Without a cache directory (the
- * tests), the map is built in memory.
  */
 final class PageUrlKeys implements CacheWarmerInterface
 {
-    /** @var array<string, array<string, list<array{string, ?string}>>>|null route name => key => list of [route value, field] */
+    /**
+     * @var array<string, array<string, list<array{string, ?string}>>>|null route name => key => list of [route value, field]
+     */
     private ?array $keys = null;
 
     private const FILE = '/phem/page_url_keys.php';
@@ -69,7 +66,9 @@ final class PageUrlKeys implements CacheWarmerInterface
         return [];
     }
 
-    /** @return array<string, array<string, list<array{string, ?string}>>> */
+    /**
+     * @return array<string, array<string, list<array{string, ?string}>>>
+     */
     private function load(): array
     {
         if (null === $this->cacheDir) {
@@ -91,7 +90,9 @@ final class PageUrlKeys implements CacheWarmerInterface
         $cache->write('<?php return '.var_export(self::build($routes), true).';'.\PHP_EOL, $routes->getResources());
     }
 
-    /** @return array<string, array<string, list<array{string, ?string}>>> */
+    /**
+     * @return array<string, array<string, list<array{string, ?string}>>>
+     */
     private static function build(RouteCollection $routes): array
     {
         $keys = [];
@@ -121,7 +122,9 @@ final class PageUrlKeys implements CacheWarmerInterface
         return $keys + $localized;
     }
 
-    /** @return array<string, list<array{string, ?string}>> */
+    /**
+     * @return array<string, list<array{string, ?string}>>
+     */
     private static function keys(Route $route): array
     {
         $mapping = (array) ($route->getDefault('_route_mapping') ?? []);

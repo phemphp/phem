@@ -22,23 +22,8 @@ use Symfony\Component\Serializer\Exception\ExceptionInterface;
  * Sets the values of the bound inputs (`<input phem:bind={{ query }} />`) on the #[State]
  * properties, after the first render of an event and before its handler.
  *
- * The browser sends the values that the user changed with the next event: `"<fiber>.<property>"
- * => value`. They are not signed, so the browser can send any value. Two rules keep this safe:
- *
- *  - only a property (or a path in it) that the first render binds gets a value (see
- *    Tree::addBind()), so the browser cannot set another #[State] property or add a key;
- *  - the value must fit the type of the property: a numeric string for an `int`, a case of a
- *    backed enum, a list of strings for an `array`. A value that does not fit is ignored, and
- *    the property keeps its value.
- *
- * A path (`phem:bind={{ filters.status }}`) sets a key that the array already has. A value in an
- * array has no declared type, so the type of its current value is the type (see convertLike()).
- * In an object (`phem:bind={{ draft.name }}`, see StateObjects), a path sets a public property
- * that can be written, and the declared type of the property is the type. A property whose type
- * is a class (a date) gets the value from the Serializer.
- *
- * The first render uses the old state, as the page in the browser does: the handler ids match,
- * and the second render shows the new values as a change.
+ * The values are not signed, so the browser can send any value: only a property (or a path in
+ * it) that the first render binds gets a value, and the value must fit the type of the property.
  */
 final class BoundValues
 {
@@ -100,8 +85,6 @@ final class BoundValues
     /**
      * Converts a value of the browser to the type of a current value, for a value in an array:
      * a string, an int, a float, a bool, or a backed enum. A null takes any value of the browser.
-     * A list takes a list of strings, converted to the type of its items when they all have one
-     * type (a list of ints stays a list of ints).
      *
      * @param-out mixed $out
      */
@@ -199,9 +182,7 @@ final class BoundValues
 
     /**
      * Converts a value of the browser to a declared type, as convert(). A class that the
-     * Serializer makes (a date, see StateObjects) gets the object of the value. A date is in the
-     * timezone of the current date: the field shows it in that timezone (see
-     * Phem\Dom\Attributes::bindValue()).
+     * Serializer makes (a date, see StateObjects) gets the object of the value.
      *
      * @param mixed $current the current value of the property
      *
@@ -218,6 +199,7 @@ final class BoundValues
             return false;
         }
 
+        // The timezone of the current date, as the field shows it. The key is
         // DateTimeNormalizer::TIMEZONE_KEY, with no error when the Serializer is not installed.
         $context = $current instanceof \DateTimeInterface ? ['datetime_timezone' => $current->getTimezone()] : [];
 
@@ -267,7 +249,7 @@ final class BoundValues
 
     /**
      * Sets a value of the browser at a property of an object, or at a path in it. The object
-     * changes in place: after the handlers, a changed object becomes a copy (see StateCopies).
+     * changes in place (see StateCopies).
      *
      * @param list<int|string> $path
      *
@@ -298,7 +280,9 @@ final class BoundValues
         return true;
     }
 
-    /** A property of an object that a bound value can set: public, not static, and not readonly. */
+    /**
+     * A property of an object that a bound value can set: public, not static, and not readonly.
+     */
     private static function writable(object $object, string $name): ?\ReflectionProperty
     {
         if (!property_exists($object, $name)) {
@@ -313,7 +297,9 @@ final class BoundValues
         return $property->isVirtual() && !$property->hasHook(\PropertyHookType::Set) ? null : $property;
     }
 
-    /** The type of a value in an array, for convertLike(). */
+    /**
+     * The type of a value in an array, for convertLike().
+     */
     private static function typeOf(mixed $value): ?string
     {
         return match (true) {
@@ -336,7 +322,9 @@ final class BoundValues
         return self::to($type, $value, true, $out) || self::to($type, $value, false, $out);
     }
 
-    /** @param-out mixed $out */
+    /**
+     * @param-out mixed $out
+     */
     private static function to(string $type, mixed $value, bool $exact, mixed &$out): bool
     {
         $ok = match ($type) {
@@ -372,7 +360,10 @@ final class BoundValues
         return null !== $out;
     }
 
-    /** A value that a form field gives: a scalar, null, or a list of strings (`<select multiple>`, checkboxes). */
+    /**
+     * A value that a form field gives: a scalar, null, or a list of strings (`<select multiple>`,
+     * checkboxes).
+     */
     private static function isBrowserValue(mixed $value): bool
     {
         if (\is_array($value)) {

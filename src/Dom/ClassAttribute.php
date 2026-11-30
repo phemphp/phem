@@ -18,10 +18,7 @@ use Twig\Markup;
 
 /**
  * Renders the `class` attribute of an element: `phem_class()`, the `class` of `phem_attrs()`,
- * and the `class` of `<Root>`.
- *
- * A ClassList and a `class` array (the same inputs, as in clsx) go through the ClassMerger. A
- * string renders as it is. Null, false and an empty list render no attribute.
+ * and the `class` of `<Root>`. A ClassList and a `class` array go through the ClassMerger.
  */
 final class ClassAttribute
 {

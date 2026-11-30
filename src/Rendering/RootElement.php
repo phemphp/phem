@@ -23,13 +23,13 @@ use Phem\Dom\TagName;
  * The root element of a page (see Phem\Root): the attributes of the `phem` Stimulus controller
  * around the content.
  *
- *     <div id="phem-root" data-controller="phem" data-action="…" data-phem-state-value="…" data-phem-signature-value="…" data-phem-query-value="…" data-phem-state-inline-value="…">…</div>
- *
  * @internal
  */
 final class RootElement
 {
-    /** The attributes that the application cannot change. */
+    /**
+     * The attributes that the application cannot change.
+     */
     private const OWN = ['data-phem-state-value' => true, 'data-phem-signature-value' => true, 'data-phem-query-value' => true, 'data-phem-state-inline-value' => true, 'data-phem-stream-value' => true, 'data-phem-streaming' => true];
 
     public function __construct(private readonly ClassAttribute $classes = new ClassAttribute())
@@ -40,7 +40,7 @@ final class RootElement
      * The `data-controller` and `data-action` values of the application come after the values of
      * Phem. The `id` is `phem-root` (null removes it).
      *
-     * @param array<string, mixed> $props the props of `<Root>`: `tag` and the attributes, as in a component (`className`, a `class` list, a ClassList)
+     * @param array<string, mixed> $props the props of `<Root>`: `tag` and the attributes, as in a component
      * @param string               $state the state attributes (see state()), or the token that PageRenderer replaces with them
      */
     public function render(array $props, string $state, string $content): string
@@ -84,8 +84,8 @@ final class RootElement
     /**
      * The state attributes of the root element.
      *
-     * @param array{values: array<string, string|array<array-key, mixed>|null>, push: list<string>}|null $query  the query of the #[Url] properties (see Phem\State\UrlQuery::of()), or null for none
-     * @param int|null                                                                                   $inline the size under which an event sends the state (see Phem\State\StateCache::inlineSize()), or null to send it always
+     * @param array{values: array<string, string|array<array-key, mixed>|null>, push: list<string>}|null $query  the query of the #[Url] properties, or null for none
+     * @param int|null                                                                                   $inline the size under which an event sends the state, or null to send it always
      */
     public static function state(string $state, string $signature, ?array $query = null, ?int $inline = null): string
     {

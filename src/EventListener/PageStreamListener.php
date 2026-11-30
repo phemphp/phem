@@ -19,12 +19,8 @@ use Symfony\Component\HttpKernel\Event\ResponseEvent;
 
 /**
  * The response of a page that streams its `<Suspense>` boundaries (see Phem\Http\PageStream),
- * after the session listener of Symfony:
- *
- *  - No cache keeps it: a cache keeps the content of a response, and a stream has none.
- *  - The session listener saved the session. A boundary can use the session after the headers,
- *    when the session cannot start any more: it starts again here, before the headers. The
- *    stream saves it at its end.
+ * after the session listener of Symfony: no cache keeps it, and the session starts again before
+ * the headers.
  */
 final class PageStreamListener
 {

@@ -22,42 +22,14 @@ use Symfony\Component\HttpFoundation\Request;
 
 /**
  * The connection of a page with #[Broadcast], or with a component with #[Broadcast], to the
- * Mercure hub.
- *
- * The root element of the page gets `data-phem-stream-value`: the URL of the hub with a `match`
- * parameter for each topic of the page (see Topics). The `phem` Stimulus controller opens one
- * EventSource to it. The components with #[Broadcast] are the components of the first render of
- * the page: the signed state keeps them (see PageState::$subscribed). An event renews the topic
- * of such a component only when it renders in the event (see rendered()): a component that does
- * not render did not pass the access rules of the request. A component that renders first in an
- * event gets no pushes until the page loads again.
- *
- * With a subscriber key, the updates are private, and the response sets the cookie of the hub
- * with an access token for the topics (see SubscriberToken). The page passed its access rules,
- * so the viewer can see what the server renders for its topics: they expire in the time of a
- * token (see SubscriberToken::grant()). A browser has one cookie for all its tabs: the token also
- * keeps the topics of a valid cookie of the request (the newest first, up to MAX_TOPICS), so an
- * older tab can connect again. A kept topic keeps its expiry: it did not pass the access rules in
- * this request (the viewer can have lost access to its page since), so only an event of its page
- * extends it. A kept topic that lived half of its time goes, so the token lives at least that
- * long. The subject of a token is a hash of the session id: after a logout or a login (a new
- * session), the topics of the old cookie are not kept. An event renews the token when it lived
- * half of its time, or when it lacks a topic. A streamed page sets the cookie before its
- * `<Suspense>` boundaries render (see Phem\Http\PageRenderer): a component of a boundary gets
- * its private updates after the first event that renders it.
- * With no key, the updates are public: the hub needs the `anonymous` directive.
- *
- * The audience of the token is the URL of the hub that the browser connects to. A relative hub
- * URL takes the scheme and the host of the request: behind a proxy that ends TLS, configure the
- * trusted proxies of Symfony, or give an absolute hub URL.
- *
- * With no publisher key, only a request of FrankenPHP publishes (see SapiPublisher). A page with
- * #[Broadcast] that renders in another SAPI (PHP-FPM, the Symfony CLI server) gets no updates:
- * the logger gets a warning.
+ * Mercure hub. With a subscriber key, the updates are private, and the response sets the cookie
+ * of the hub with an access token for the topics (see SubscriberToken).
  */
 final class Subscription
 {
-    /** The request attribute with the topics of the page, for the cookie (see cookie()). */
+    /**
+     * The request attribute with the topics of the page, for the cookie (see cookie()).
+     */
     public const ATTRIBUTE = '_phem_topics';
 
     private const MAX_TOPICS = 30;
@@ -73,7 +45,9 @@ final class Subscription
     ) {
     }
 
-    /** Whether the updates are private (see the class). */
+    /**
+     * Whether the updates are private (see the class).
+     */
     public function isPrivate(): bool
     {
         return null !== $this->tokens;
@@ -91,8 +65,7 @@ final class Subscription
 
     /**
      * The components with #[Broadcast] of the first render that rendered again in an event. Only
-     * they passed the access rules of the request (for example a component that renders for an
-     * admin only): the topics of the others keep their expiry in the token (see cookie()).
+     * they passed the access rules of the request: the topics of the others keep their expiry.
      *
      * @param list<string> $subscribed the components of the signed state (see PageState::$subscribed)
      *
@@ -128,8 +101,8 @@ final class Subscription
     }
 
     /**
-     * Asks for the cookie of the topics of a page in the response of the request (an event
-     * renews it). Returns the topics, or none when nothing subscribes.
+     * Asks for the cookie of the topics of a page in the response of the request. Returns the
+     * topics, or none when nothing subscribes.
      *
      * @param array<string, mixed> $values
      * @param list<string>         $components the components with #[Broadcast] of the page
@@ -201,7 +174,9 @@ final class Subscription
         return \is_string($id) && '' !== $id ? hash('xxh128', $id) : '';
     }
 
-    /** The URL of the hub as the browser connects to it: the audience of the token. */
+    /**
+     * The URL of the hub as the browser connects to it: the audience of the token.
+     */
     private function audience(Request $request): string
     {
         $url = strtok($this->hub, '?');

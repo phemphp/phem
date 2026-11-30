@@ -18,13 +18,9 @@ use Phem\Rendering\Tree;
 use Psr\Log\LoggerInterface;
 
 /**
- * Checks that the browser can send the state of a page back. After a miss of the state cache
- * (see StateCache), or with no cache, an event sends the full state in its body, and the body
- * has a maximum size (the `phem.max_event_size` option, see Phem\Http\EventBody). A larger state
- * renders, but its events fail with a 413 when the pool does not have it.
- *
- * In debug mode, the render of the page or of the event throws. In production, it logs an error:
- * the page works while the pool has its state.
+ * Checks that the browser can send the state of a page back: the body of an event has a maximum
+ * size (the `phem.max_event_size` option). A larger state throws in debug mode, and logs an error
+ * in production.
  */
 final class StateSizeLimit
 {
@@ -41,8 +37,7 @@ final class StateSizeLimit
 
     /**
      * The bytes of a state in the JSON body of an event: a JSON string, where each quote, each
-     * backslash and each line break takes one byte more. A text of StateJson::encode() has no
-     * other character that JSON escapes.
+     * backslash and each line break takes one byte more.
      */
     public static function bodySize(string $json): int
     {
@@ -76,7 +71,9 @@ final class StateSizeLimit
         $this->logger?->error($message, ['page' => $tree->page, 'size' => $size, 'max_event_size' => $this->maxEventSize]);
     }
 
-    /** @return array{string, int} the name of the largest entry of the state, and its body size */
+    /**
+     * @return array{string, int} the name of the largest entry of the state, and its body size
+     */
     private static function largest(string $json, Tree $tree): array
     {
         $key = '';

@@ -34,11 +34,12 @@ use Twig\Template;
 /**
  * The Twig runtime of the compiled templates: `{% component %}`, `phem_on()`, `phem_loading()`,
  * `phem_progress()`, `phem_bind()`, `phem_error()`, `phem_class()` and `phem_attrs()`.
- * The compiled code gets it with `$this->env->getRuntime(PhemRuntime::class)`.
  */
 final class PhemRuntime implements RuntimeExtensionInterface, ResetInterface
 {
-    /** @var array<int, FeedContent> the feed elements that render now, by object id of the feed */
+    /**
+     * @var array<int, FeedContent> the feed elements that render now, by object id of the feed
+     */
     private array $feeds = [];
 
     public function __construct(
@@ -50,7 +51,10 @@ final class PhemRuntime implements RuntimeExtensionInterface, ResetInterface
     ) {
     }
 
-    /** A render that threw before the end of a feed element leaves it here: the next request starts with none. */
+    /**
+     * A render that threw before the end of a feed element leaves it here: the next request starts
+     * with none.
+     */
     public function reset(): void
     {
         $this->feeds = [];
@@ -117,9 +121,9 @@ final class PhemRuntime implements RuntimeExtensionInterface, ResetInterface
     }
 
     /**
-     * The HTML of an item (the `{% apply %}` around the body of the loop): its element gets the id of
-     * the item and the signed item (see FeedItemToken). The feed element keeps it, and the loop
-     * gives no HTML: the items go in place of the marker of feedEnd(), or in their own streams.
+     * The HTML of an item (the `{% apply %}` around the body of the loop): its element gets the id
+     * of the item and the signed item (see FeedItemToken). The feed element keeps it, and the loop
+     * gives no HTML.
      */
     public function feedItem(string $html, Feed $feed, object $item): string
     {
@@ -141,7 +145,9 @@ final class PhemRuntime implements RuntimeExtensionInterface, ResetInterface
         return '';
     }
 
-    /** The end of a feed element: the marker of its items (see FeedContent). */
+    /**
+     * The end of a feed element: the marker of its items (see FeedContent).
+     */
     public function feedEnd(Feed $feed): Markup
     {
         $content = $this->feeds[spl_object_id($feed)] ?? null;
@@ -151,12 +157,9 @@ final class PhemRuntime implements RuntimeExtensionInterface, ResetInterface
     }
 
     /**
-     * `onClick={{ f }}` → `data-phem-on-click="<handler id>"`.
-     *
-     * `$off`: the values of the `disabled` attribute of a form control and of the `inert`
-     * attribute of the element (phemc gives them). When one of them renders the attribute, the
-     * browser sends no `click` (see DomEvents::sentToDisabled()), so no event can call the
-     * handler: an event for it runs no handler (see Tree::isOff()).
+     * `onClick={{ f }}` → `data-phem-on-click="<handler id>"`. `$off` has the values of the
+     * `disabled` and `inert` attributes of the element: when one of them renders the attribute,
+     * an event for the handler runs no handler (see Tree::isOff()).
      */
     public function on(string $event, mixed $handler, mixed ...$off): Markup
     {
@@ -188,8 +191,7 @@ final class PhemRuntime implements RuntimeExtensionInterface, ResetInterface
 
     /**
      * `phem:progress={{ save }}` → `data-phem-progress="<scope>" hidden`: while the files of a
-     * `save` event upload, the browser shows the element with the progress (the `value` of a
-     * `<progress>`, and the `--phem-progress` CSS property).
+     * `save` event upload, the browser shows the element with the progress.
      */
     public function progress(mixed $handler): Markup
     {
@@ -213,28 +215,8 @@ final class PhemRuntime implements RuntimeExtensionInterface, ResetInterface
 
     /**
      * `phem:bind={{ query }}` on a form field: the current value of the #[State] property, and
-     * `data-phem-bind="<fiber>.<property>"`. The browser sends the new value with the next event
-     * (see BoundValues). phemc gives the tag, the `type` and the `value` attributes of the field,
-     * and the component of the markup (`this`). For a path (`phem:bind={{ filters.status }}`),
-     * phemc gives the property and the keys: `['filters', 'status']`.
-     *
-     *  - a text input: `value="…"`, and for a hidden input also `data-phem-value="…"`: the
-     *    value of the server render, which the browser compares with;
-     *  - a checkbox: `checked` when the value is true, or when a list has the `value` of the
-     *    checkbox (a group of checkboxes, with `data-phem-bind-list`);
-     *  - a radio button: `checked` when the value is its `value`;
-     *  - a `<textarea>` and a `<select>`: only the attribute. phemc writes the text of the
-     *    `<textarea>`, and the `selected` of each `<option>` (see selected()).
-     *
-     * In a child component, `phem:bind={{ value }}` binds a Bound prop: the property of the parent.
-     * A null prop (`?Bound $value = null`, the tag of the child has no `phem:bind`) binds nothing:
-     * the field is a plain field, with only the `aria-describedby` of the markup and its own
-     * `value` (`checked` for a checkbox or a radio button): phemc gives it in `$fallback`. A bound
-     * field ignores it: the property gives the value.
-     *
-     * When the field has a validation error (see FieldErrors), it also gets `aria-invalid="true"`
-     * and the id of the error in `aria-describedby`, after the ids of the markup
-     * (`$describedBy`: phemc gives the `aria-describedby` of the field).
+     * `data-phem-bind="<fiber>.<property>"`. A null Bound prop binds nothing: the field is a plain
+     * field, with its own `value` (`$fallback`).
      *
      * @param string|list<mixed>|Bound|null $property
      */
@@ -314,9 +296,8 @@ final class PhemRuntime implements RuntimeExtensionInterface, ResetInterface
 
     /**
      * `phem:error={{ email }}`: the validation error of a bound #[State] property of the
-     * component of the markup (`this`), or of a Bound prop. phemc renders the element only when
-     * it is not null, with its id and its message. Null when the field has no error, or for a
-     * null Bound prop.
+     * component of the markup (`this`), or of a Bound prop. Null when the field has no error, or
+     * for a null Bound prop.
      *
      * @param string|list<mixed>|Bound|null $property
      */
@@ -346,8 +327,7 @@ final class PhemRuntime implements RuntimeExtensionInterface, ResetInterface
 
     /**
      * `className={{ x }}` → `class="…"`: a string, a `class` array or a ClassList (see
-     * ClassAttribute). phemc gives a quoted value with an expression as a list:
-     * `className="btn {{ extra }}"` → `phem_class(['btn', extra])`.
+     * ClassAttribute).
      */
     public function class(mixed $value): Markup
     {
@@ -356,15 +336,9 @@ final class PhemRuntime implements RuntimeExtensionInterface, ResetInterface
 
     /**
      * The attributes of an HTML element with a spread: `<button type="button" {{ ...rest }}>`
-     * → `phem_attrs({'type': 'button'}, rest)`. As in React, a later value replaces an earlier
-     * value of the same attribute. `onClick` (and the other `on*` names) binds a handler.
-     * Two values of `class` merge when one of them is a ClassList (see ClassList::merge()).
-     *
-     * A spread can contain data, so its names are not trusted: an invalid name is not rendered,
-     * and an `on*` name is never an inline script (`onclick="..."`), as in React. phemc writes
-     * the static `onclick="..."` of the markup outside of this call.
-     *
-     * The handlers of an inert element are not callable (see on()).
+     * → `phem_attrs({'type': 'button'}, rest)`. A later value replaces an earlier value of the
+     * same attribute. A spread can contain data, so its names are not trusted: an invalid name is
+     * not rendered, and an `on*` name is never an inline script (`onclick="..."`).
      */
     public function attrs(mixed ...$groups): Markup
     {
@@ -380,7 +354,9 @@ final class PhemRuntime implements RuntimeExtensionInterface, ResetInterface
         return $this->mergedAttrs($groups, true);
     }
 
-    /** @param array<mixed> $groups */
+    /**
+     * @param array<mixed> $groups
+     */
     private function mergedAttrs(array $groups, bool $control): Markup
     {
         $merged = [];

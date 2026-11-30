@@ -16,7 +16,9 @@ namespace Phem\State\Type;
 use Phem\State\StateType;
 use Phem\State\StateValue;
 
-/** A StateValue is its toState() in the JSON of the state, and its fromState() makes it again. */
+/**
+ * A StateValue is its toState() in the JSON of the state, and its fromState() makes it again.
+ */
 final class StateValueType implements StateType
 {
     public function supports(\ReflectionNamedType $type): bool

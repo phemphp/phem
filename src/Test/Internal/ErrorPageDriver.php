@@ -15,7 +15,7 @@ namespace Phem\Test\Internal;
 
 /**
  * The error page of an error, for a ComponentTester (see InteractsWithPhem::errorPage()). It
- * has no state and no events: its URL is the URL that failed.
+ * has no state and no events.
  *
  * @internal
  */

@@ -20,10 +20,6 @@ use Twig\Runtime\EscaperRuntime;
 /**
  * Makes Html (and LazyHtml) a safe class of the Twig escaper: `{{ children }}` prints the markup
  * without escaping, for all the escaping strategies.
- *
- * It decorates the configurator of the TwigBundle, which runs when the `twig` service is built.
- * MarkupResolver also calls safeHtml() on its Environment, so an Environment outside the
- * container prints Html too.
  */
 final class EnvironmentConfigurator
 {

@@ -19,8 +19,7 @@ namespace Phem\Dom;
 final class DomEvents
 {
     /**
-     * The DOM events that the `phem` Stimulus controller listens to. `phem:call` is the event that
-     * the JS code dispatches to call an `onCall` handler (`data-phem-on-call`).
+     * The DOM events that the `phem` Stimulus controller listens to.
      */
     public const LISTENED = [
         'click', 'dblclick', 'input', 'change', 'submit', 'keydown', 'keyup', 'focusin', 'focusout',
@@ -36,28 +35,35 @@ final class DomEvents
 
     /**
      * The DOM events that the browser never sends to a disabled form control or to an inert
-     * element: a user cannot click it, focus it or type in it. A disabled control still gets the
-     * pointer events, a `focusout` when it becomes disabled, and the events of the JS code: the
-     * controllers send `input` and `change` to the fields whose value they set, and `phem:call`.
+     * element.
      */
     private const NOT_SENT_TO_DISABLED = ['click', 'keydown', 'keyup', 'focusin', 'paste'];
 
-    /** React event names → DOM event names. */
+    /**
+     * Event names → DOM event names.
+     */
     private const ALIASES = ['doubleclick' => 'dblclick', 'focus' => 'focusin', 'blur' => 'focusout'];
 
-    /** The DOM event name of a React event name (`doubleclick` → `dblclick`). */
+    /**
+     * The DOM event name of an event name (`doubleclick` → `dblclick`).
+     */
     public static function name(string $event): string
     {
         return self::ALIASES[$event] ?? $event;
     }
 
-    /** Whether the browser can send this DOM event to a disabled form control or an inert element. */
+    /**
+     * Whether the browser can send this DOM event to a disabled form control or an inert element.
+     */
     public static function sentToDisabled(string $event): bool
     {
         return !\in_array($event, self::NOT_SENT_TO_DISABLED, true);
     }
 
-    /** The `data-action` value of the page root: `click->phem#dispatch … scroll->phem#dispatch:capture`. */
+    /**
+     * The `data-action` value of the page root:
+     * `click->phem#dispatch … scroll->phem#dispatch:capture`.
+     */
     public static function stimulusActions(): string
     {
         return implode(' ', array_map(static fn (string $a): string => $a.'->phem#dispatch'.(\in_array($a, self::CAPTURED, true) ? ':capture' : ''), self::LISTENED));

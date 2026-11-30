@@ -18,11 +18,7 @@ use Symfony\Component\HttpFoundation\Request;
 
 /**
  * The request that a handler gets (`Request $request`): a copy of the event request with the
- * form fields as its POST data, so a Symfony form reads them as a normal form submission
- * (`$form->handleRequest($request)`). The browser sends the event as JSON.
- *
- * An event of a form also gives the fields that the user touched (see Phem\Form\TouchedFields):
- * all the fields for a submit, and the fields that the browser sends for another event.
+ * form fields as its POST data, so a Symfony form reads them as a normal form submission.
  */
 final class EventRequest
 {

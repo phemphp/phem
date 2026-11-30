@@ -17,8 +17,8 @@ use Psr\Log\LoggerInterface;
 
 /**
  * Publishes to the Mercure hub of FrankenPHP with mercure_publish(): no HTTP request and no
- * publisher token. It needs a request of FrankenPHP (also in worker mode), with the `mercure`
- * directive in the same site of the Caddyfile.
+ * publisher token. It needs a request of FrankenPHP, with the `mercure` directive in the same
+ * site of the Caddyfile.
  */
 final class FrankenPhpPublisher implements StreamPublisher
 {
@@ -28,8 +28,7 @@ final class FrankenPhpPublisher implements StreamPublisher
     }
 
     /**
-     * Phem publishes at the end of the request, after the handler committed: an error does not
-     * fail the request, the logger gets it.
+     * An error does not fail the request: the logger gets it.
      */
     public function publish(array $topics, string $data, bool $private): void
     {

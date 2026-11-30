@@ -27,12 +27,7 @@ use Symfony\Component\HttpKernel\DataCollector\DataCollector;
 use Symfony\Component\VarDumper\Cloner\Data;
 
 /**
- * The Phem panel of the Symfony profiler, for a page request and for an event: the handler,
- * the bound values, the component tree with the state and the render time of each component,
- * the components that changed, the size of the state, and the transaction.
- *
- * The data comes from the Profile, from the request and from the response. It does not change
- * what the request does.
+ * The Phem panel of the Symfony profiler, for a page request and for an event.
  */
 final class PhemDataCollector extends DataCollector
 {
@@ -109,7 +104,9 @@ final class PhemDataCollector extends DataCollector
         $this->data = [];
     }
 
-    /** Whether the request was a page or an event of a page. */
+    /**
+     * Whether the request was a page or an event of a page.
+     */
     public function isPhem(): bool
     {
         return isset($this->data['page']);
@@ -132,7 +129,9 @@ final class PhemDataCollector extends DataCollector
         return $this->data['event'] ?? false;
     }
 
-    /** `rendered`, `redirect`, `reload`, `state_required`, `rate_limited` or `error`. */
+    /**
+     * `rendered`, `redirect`, `reload`, `state_required`, `rate_limited` or `error`.
+     */
     public function getOutcome(): ?string
     {
         return $this->data['outcome'] ?? null;
@@ -148,13 +147,17 @@ final class PhemDataCollector extends DataCollector
         return $this->data['status'] ?? 0;
     }
 
-    /** @return array{id: string|null, name?: string, file?: string|null, line?: int|null, time?: float, exception?: string|null}|null */
+    /**
+     * @return array{id: string|null, name?: string, file?: string|null, line?: int|null, time?: float, exception?: string|null}|null
+     */
     public function getHandler(): ?array
     {
         return $this->data['handler'] ?? null;
     }
 
-    /** Whether the event has only bound values (`phem:live`), with no handler. */
+    /**
+     * Whether the event has only bound values (`phem:live`), with no handler.
+     */
     public function isLive(): bool
     {
         return $this->data['live'] ?? false;
@@ -170,7 +173,10 @@ final class PhemDataCollector extends DataCollector
         return $this->data['bound_count'] ?? 0;
     }
 
-    /** Whether the browser sent the full state (null for a page): it did not, when the StateCache had it. */
+    /**
+     * Whether the browser sent the full state (null for a page): it did not, when the StateCache
+     * had it.
+     */
     public function isStateSent(): ?bool
     {
         return $this->data['state_sent'] ?? null;
@@ -196,31 +202,41 @@ final class PhemDataCollector extends DataCollector
         return $this->data['browser_event_count'] ?? 0;
     }
 
-    /** @return list<string> */
+    /**
+     * @return list<string>
+     */
     public function getWarnings(): array
     {
         return $this->data['warnings'] ?? [];
     }
 
-    /** @return list<string> the components whose element a push changed, that the event rendered again */
+    /**
+     * @return list<string> the components whose element a push changed, that the event rendered again
+     */
     public function getStale(): array
     {
         return $this->data['stale'] ?? [];
     }
 
-    /** @return list<array{topics: list<string>, names: list<string>, data: string, private: bool}> the updates that the request published to the Mercure hub */
+    /**
+     * @return list<array{topics: list<string>, names: list<string>, data: string, private: bool}> the updates that the request published to the Mercure hub
+     */
     public function getStreams(): array
     {
         return $this->data['streams'] ?? [];
     }
 
-    /** @return array{committed: bool, time: float}|null */
+    /**
+     * @return array{committed: bool, time: float}|null
+     */
     public function getTransaction(): ?array
     {
         return $this->data['transaction'] ?? null;
     }
 
-    /** @return list<array{label: string, main: bool, pass: int, fibers: int, time: float}> */
+    /**
+     * @return list<array{label: string, main: bool, pass: int, fibers: int, time: float}>
+     */
     public function getPasses(): array
     {
         return $this->data['passes'] ?? [];
@@ -236,7 +252,9 @@ final class PhemDataCollector extends DataCollector
         return array_values(array_filter($this->getPasses(), static fn (array $p): bool => $p['main']));
     }
 
-    /** The render time of all the passes, in milliseconds. */
+    /**
+     * The render time of all the passes, in milliseconds.
+     */
     public function getRenderTime(): float
     {
         return array_sum(array_column($this->getPasses(), 'time'));
@@ -252,7 +270,9 @@ final class PhemDataCollector extends DataCollector
         return $this->data['fibers'] ?? [];
     }
 
-    /** The number of fibers that rendered in the last pass of the page tree. */
+    /**
+     * The number of fibers that rendered in the last pass of the page tree.
+     */
     public function getRenderedCount(): int
     {
         $passes = $this->getMainPasses();
@@ -265,7 +285,9 @@ final class PhemDataCollector extends DataCollector
         return \count(array_filter($this->getFibers(), static fn (array $f): bool => $f['changed']));
     }
 
-    /** @return array{size: int, gzip: int}|null the size of the signed JSON of the state, and its gzip size */
+    /**
+     * @return array{size: int, gzip: int}|null the size of the signed JSON of the state, and its gzip size
+     */
     public function getState(): ?array
     {
         return $this->data['state'] ?? null;
@@ -281,7 +303,9 @@ final class PhemDataCollector extends DataCollector
         }
     }
 
-    /** @return array<string, mixed> the JSON of an event response */
+    /**
+     * @return array<string, mixed> the JSON of an event response
+     */
     private static function answer(Response $response): array
     {
         $content = $response->getContent();
@@ -298,7 +322,9 @@ final class PhemDataCollector extends DataCollector
         return \is_array($data) ? $data : [];
     }
 
-    /** @param array<string, mixed> $answer */
+    /**
+     * @param array<string, mixed> $answer
+     */
     private static function outcome(bool $event, Response $response, array $answer, ?\Throwable $exception): string
     {
         if (429 === $response->getStatusCode()) {

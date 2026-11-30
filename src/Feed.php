@@ -14,40 +14,20 @@ declare(strict_types=1);
 namespace Phem;
 
 /**
- * A list whose items live in the browser only: a chat, a feed, a log or an infinite scroll. The
- * items are not in the state, and a later event does not load them again.
- *
- * A class component has a public `Feed` property with no attribute, and the markup shows it with
- * `phem:feed`. Phem sets a new feed on each new instance. `mount()` adds the first items, and a
- * handler adds, changes or removes items: the response has a Turbo Stream for each change, and the
- * browser keeps the other items.
- *
- *     #[Component]
- *     final class ChatRoom
- *     {
- *         public Feed $messages;
- *
- *         public function mount(): void
- *         {
- *             $this->messages->append(...$this->chat->latest(50));
- *         }
- *
- *         public function remove(Message $message): void
- *         {
- *             $this->chat->remove($message);
- *             $this->messages->delete($message);
- *         }
- *     }
- *
- * An item is an entity: Phem identifies it with its class and its identifier (see
- * Phem\Handler\ObjectIdentifier), and loads it again for an event from inside the item.
+ * A list whose items live in the browser only: a chat, a feed, a log or an infinite scroll. A
+ * class component has a public `Feed` property with no attribute, and the markup shows it with
+ * `phem:feed`. `mount()` adds the first items, and a handler adds, changes or removes items.
  */
 final class Feed
 {
-    /** @var list<array{0: 'append'|'prepend'|'update'|'delete'|'reset', 1: list<object>}> the changes of this request, in their order */
+    /**
+     * @var list<array{0: 'append'|'prepend'|'update'|'delete'|'reset', 1: list<object>}> the changes of this request, in their order
+     */
     private array $operations = [];
 
-    /** @var list<object> the items that the browser sent back with the event (see Phem\Rendering\FeedBinder) */
+    /**
+     * @var list<object> the items that the browser sent back with the event
+     */
     private array $loaded = [];
 
     /**
@@ -59,38 +39,50 @@ final class Feed
     {
     }
 
-    /** Adds items at the end of the list, in their order. An item that is in the list already moves to the end. */
+    /**
+     * Adds items at the end of the list, in their order. An item that is in the list already
+     * moves to the end.
+     */
     public function append(object ...$items): void
     {
         $this->add('append', $items);
     }
 
-    /** Adds items at the start of the list, in their order. An item that is in the list already moves to the start. */
+    /**
+     * Adds items at the start of the list, in their order. An item that is in the list already
+     * moves to the start.
+     */
     public function prepend(object ...$items): void
     {
         $this->add('prepend', $items);
     }
 
-    /** Renders an item of the list again, in its place. */
+    /**
+     * Renders an item of the list again, in its place.
+     */
     public function update(object $item): void
     {
         $this->add('update', [$item]);
     }
 
-    /** Removes an item from the list. */
+    /**
+     * Removes an item from the list.
+     */
     public function delete(object $item): void
     {
         $this->add('delete', [$item]);
     }
 
-    /** Replaces all the items of the list. */
+    /**
+     * Replaces all the items of the list.
+     */
     public function reset(object ...$items): void
     {
         $this->operations[] = ['reset', array_values($items)];
     }
 
     /**
-     * @internal an item that the browser sent back with the event: it renders, so the handlers of the item are found
+     * @internal an item that the browser sent back with the event
      */
     public function load(object $item): void
     {
@@ -147,7 +139,7 @@ final class Feed
     }
 
     /**
-     * @internal the items of a new list in the browser, in their order: the list starts empty, and the changes go in their order
+     * @internal the items of a new list in the browser, in their order
      *
      * @return list<object>
      */

@@ -54,53 +54,23 @@ use Symfony\Component\HttpKernel\Exception\UnsupportedMediaTypeHttpException;
 
 /**
  * `POST <page URL>` with the `X-Phem-Event` header: runs an event handler of the page.
- *
  * The events go to the URL of the page, so the access rules of the page apply to them too
- * (see PageLoader). The page comes from the route, not from the browser.
- *
- * The `phem` Stimulus controller sends the signature of the state of the page, the handler id
- * (or the ids of the `<Suspense>` boundaries that load together), and the values of the bound inputs that changed (see BoundValues). The server finds the state
- * of the signature in the StateCache. When the cache does not have it, the server answers 409
- * with `{"state": "required"}` before the handler runs, and the browser sends the event again
- * with its full state. An event with files always sends its full state. The server renders the path to
- * the handler with that state, sets the bound values, runs the handler, renders the components
- * that can change (see EventRenderer), and answers with Turbo Streams that morph the components
- * that changed, the entries of the state that changed and the new signature (see StateJson),
- * the query of the #[Url] properties (see UrlQuery), and the
- * browser events of the handler (see BrowserEventDispatcher). The browser also sends the components whose element a push changed: they render again (see EventRenderer).
- * When the handler, or the `mount()` of the page, returns a Phem\RedirectTo or a
- * RedirectResponse, the server answers with its URL, its headers and its cookies, and the browser
- * visits the URL. When the render of a refresh (an event with no handler, after a push) throws a
- * 401, 403, 404 or 410 HTTP exception (an entity went away), the server answers 409 with
- * `{"reload": true}`: the browser loads the page again, and shows the error page.
- *
- * An event with the files of a form is `multipart/form-data` (see EventBody). The handler
- * gets them as UploadedFile objects (see Event::$files). PHP removes a file that the handler does
- * not move at the end of the request. The files of an input with `data-phem-upload` go before
- * the event, in chunks or to a storage (see UploadController): the event has their tokens, and
- * the handler gets their files too (see UploadResolver).
- *
- * Against CSRF, an event has the `X-Phem-Event` header (a cross-site request with it needs a CORS
- * preflight), it is JSON, or multipart with files, and it comes from the same origin
- * (`Sec-Fetch-Site`, or `Origin`).
- *
- * Against a denial of service, the JSON has a maximum size (`phem.max_event_size`, also after
- * the server unzips a gzip body, see EventBody) and a maximum depth (see EventPayload), and the
- * files of an event have a maximum size together (`phem.max_upload_size`). The state is in the
- * JSON, so the size limit is also a limit for the state.
+ * (see PageLoader).
  */
 final class EventController
 {
-    /** The header of an event request. */
+    /**
+     * The header of an event request.
+     */
     public const HEADER = 'X-Phem-Event';
 
-    /** The statuses of a render that load the page again after a refresh: the page cannot render for this user now. */
+    /**
+     * The statuses of a render that load the page again after a refresh.
+     */
     private const GONE = [401, 403, 404, 410];
 
     /**
-     * The headers of a redirect response that are not for the answer of the event. A
-     * RedirectResponse always sets its own Content-Type. Its Cache-Control goes with the answer:
-     * the default one is the same as the default of the answer.
+     * The headers of a redirect response that are not for the answer of the event.
      */
     private const REDIRECT_HEADERS = ['location', 'content-type', 'date'];
 
@@ -178,7 +148,7 @@ final class EventController
         $page = (string) $request->attributes->get('_phem_page');
         $data = $this->codec->decode($json, $payload->signature, $page, $request);
         if (null === $data) {
-            // The state is not valid any more (a new build, a new secret, too old, or another session).
+            // The state is not valid any more: a new build or secret, too old, or another session.
             return self::reload();
         }
 
@@ -207,8 +177,7 @@ final class EventController
         try {
             $outcome = $this->events->run($tree, $payload->handlers, $payload->bound, $this->dispatcher, static fn (): Event => Event::fromArray($payload->event, $uploads->files), $payload->stale, EventRequest::of($request, $payload->event));
         } catch (HttpExceptionInterface $e) {
-            // A refresh (an event with no handler, after a push) of a page that this user cannot
-            // see now: the browser loads the page again, and shows the error page of the server.
+            // A refresh of a page that this user cannot see now: the browser loads the page again.
             if ([] !== $payload->handlers || !\in_array($e->getStatusCode(), self::GONE, true)) {
                 throw $e;
             }
@@ -225,8 +194,7 @@ final class EventController
         }
 
         if (null !== $outcome->redirect) {
-            // The browser visits the URL: the page does not render again, and the browser
-            // events of the handler are dropped (the new page has other listeners).
+            // The browser visits the URL: the page does not render, and its events are dropped.
             return self::redirect($outcome->redirect);
         }
 
@@ -242,8 +210,7 @@ final class EventController
         $this->cache->save($signature, $next);
 
         $query = $this->url->of($tree);
-        // Only the entries of the state that changed, or a patch of them: the browser has the state
-        // of this event.
+        // Only the entries of the state that changed: the browser has the state of this event.
         $changes = (object) StateJson::changes($json, $next);
         // The morphs go first: a feed stream can change an element of a morph (see FeedStreams).
         $data = ['streams' => $this->streams->updates($tree->changedFibers(), $tree->shape).$this->feeds->of($tree), 'changes' => $changes, 'signature' => $signature, 'query' => ['values' => (object) $query['values'], 'push' => $query['push']], 'events' => $this->dispatcher->dispatched()];
@@ -269,7 +236,7 @@ final class EventController
 
     /**
      * A POST request of the page URL that is not an event: the page renders when its route
-     * accepts POST, as before the event route.
+     * accepts POST.
      */
     private function notAnEvent(Request $request): Response
     {
@@ -282,9 +249,7 @@ final class EventController
     }
 
     /**
-     * Whether the files are larger than `phem.max_upload_size` together. A file with an upload
-     * error (larger than `upload_max_filesize` of PHP) does not count: the handler gets it, so a
-     * form can show the error (`#[Assert\File]`).
+     * Whether the files are larger than `phem.max_upload_size` together.
      *
      * @param array<mixed> $files the files of the request, in their PHP shape
      */
@@ -294,8 +259,7 @@ final class EventController
     }
 
     /**
-     * The answer of a redirect: its URL, with the headers and the cookies of the redirect response
-     * (for example the headers of a Phem\RedirectTo).
+     * The answer of a redirect: its URL, with the headers and the cookies of the redirect response.
      */
     private static function redirect(RedirectResponse $response): JsonResponse
     {
@@ -314,11 +278,8 @@ final class EventController
     }
 
     /**
-     * The URL of a redirect: a relative URL, or an `http:` or `https:` URL.
-     *
-     * The browser goes to the URL with a Turbo visit, which sets `window.location` for a URL that
-     * it cannot visit. Thus a `javascript:` URL (for example from a `?next=` value) would run
-     * as a script. A Location header never runs it.
+     * The URL of a redirect: a relative URL, or an `http:` or `https:` URL. The Turbo visit of the
+     * browser would run a `javascript:` URL as a script.
      *
      * @throws \UnexpectedValueException for another scheme
      */
@@ -340,12 +301,8 @@ final class EventController
 
     /**
      * An answer to the `phem` controller, which reads it with fetch() and JSON.parse() only.
-     *
-     * The JSON has no HEX escapes (the defaults of JsonResponse): they make a JSON safe in an HTML
-     * `<script>`, and this JSON is never in HTML. With them, each `"` of the signed state and each
-     * `<` of the streams take 6 bytes (`\u0022`), so the response is about two times larger. The
-     * `nosniff` header stops a browser that reads the response as HTML, so a `<script>` in a
-     * string of the JSON cannot run.
+     * The JSON has no HEX escapes: it is never in HTML, and the `nosniff` header stops a browser
+     * that reads the response as HTML.
      *
      * @param array<string, mixed> $data
      */

@@ -19,12 +19,7 @@ use Dom\Text as TextNode;
 
 /**
  * The texts of the `phem:announce` elements of a page, as the browser compares them before and
- * after the morph of an event of the user (assets/dist/phem_announce_changes.js): the browser
- * announces each text that no such element showed before.
- *
- * The text is the text that a screen reader reads: with no `hidden` or `aria-hidden="true"`
- * content, and with no `<template>`, `<script>` or `<style>`. An element in another
- * `phem:announce` element is part of the text of the outer element.
+ * after the morph of an event of the user (assets/dist/phem_announce_changes.js).
  *
  * @internal
  */
@@ -60,8 +55,7 @@ final class AnnounceTexts
     }
 
     /**
-     * The texts of after that were not in before. A text that shows two times is new when it
-     * showed only one time before.
+     * The texts of after that were not in before.
      *
      * @param list<string> $before
      * @param list<string> $after
@@ -85,7 +79,9 @@ final class AnnounceTexts
         return $added;
     }
 
-    /** The text of the element with no hidden content. */
+    /**
+     * The text of the element with no hidden content.
+     */
     private static function spokenText(Element $element): string
     {
         $text = '';

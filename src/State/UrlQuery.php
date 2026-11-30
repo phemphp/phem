@@ -21,17 +21,8 @@ use Phem\Rendering\Tree;
 /**
  * The #[Url] properties in the query string of the page URL (see Phem\Attribute\Url).
  *
- * The first render of a page reads them from the query string (read()). Each render gives the
- * query of the page (of()): the browser writes it into the URL. Only the first render reads the
- * URL: in an event, the signed state has the values, and the URL only shows them.
- *
- * The query string comes from the user, as a bound value (see BoundValues). A value must fit
+ * The query string comes from the user, as a bound value (see BoundValues): a value must fit
  * the type of the property, or it is ignored and the property keeps its value.
- *
- * An array with keys (a map) is nested in the query string: `filters[status]=open`. The query
- * has only the keys with a value other than the default value (or the `except` value), and the
- * first render sets only the keys that the array has after mount(), as a `phem:bind` path does:
- * the type of the current value is the type of the key.
  *
  * @phpstan-type QueryValue string|list<string>|array<array-key, mixed>
  */
@@ -67,9 +58,8 @@ final class UrlQuery
 
     /**
      * The query of the #[Url] properties of the fibers that rendered in the last pass: the value
-     * of each key, or null to remove the key (the value is the `except` value, or the default
-     * value of the property), and the keys that add an entry to the browser history when they
-     * change. The browser keeps the keys of the other fibers: their state did not change.
+     * of each key, or null to remove the key, and the keys that add an entry to the browser
+     * history when they change.
      *
      * @return array{values: array<string, QueryValue|null>, push: list<string>}
      *
@@ -133,7 +123,6 @@ final class UrlQuery
     /**
      * Writes the query of the #[Url] properties into a URL, as the `phem` Stimulus controller
      * does: a key keeps its place, a new key goes at the end, and the other keys do not change.
-     * A list is `key[]=a&key[]=b`, and a map is `key[a]=1&key[b]=2`.
      *
      * @param array<string, QueryValue|null> $values key => value, or null to remove the key
      */
@@ -204,7 +193,7 @@ final class UrlQuery
 
     /**
      * The value with no key in the query string: the `except` value of the property, or its
-     * default value with no `except`. A property with neither has none: it always has a key.
+     * default value with no `except`.
      *
      * @return QueryValue|null
      */
@@ -219,8 +208,6 @@ final class UrlQuery
 
     /**
      * A value without its parts that are equal to the base value: null when all of it is equal.
-     * A map keeps only its keys with another value, so `?filters[status]=open` and not all the
-     * keys of the filters.
      *
      * @param QueryValue $value
      * @param QueryValue $base
@@ -249,9 +236,7 @@ final class UrlQuery
     }
 
     /**
-     * Sets the values of the query string on a map, only at the keys that the map has. The type
-     * of the current value is the type of the key, as for a `phem:bind` path. A value that does
-     * not fit is ignored, and the key keeps its value.
+     * Sets the values of the query string on a map, only at the keys that the map has.
      *
      * @param array<array-key, mixed> $current
      *
@@ -352,7 +337,9 @@ final class UrlQuery
         return [$name.'='.self::encodeComponent((string) $value)];
     }
 
-    /** As encodeURIComponent() in the browser. */
+    /**
+     * As encodeURIComponent() in the browser.
+     */
     private static function encodeComponent(string $s): string
     {
         return strtr(rawurlencode($s), ['%21' => '!', '%27' => "'", '%28' => '(', '%29' => ')', '%2A' => '*']);

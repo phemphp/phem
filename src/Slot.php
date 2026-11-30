@@ -15,11 +15,7 @@ namespace Phem;
 
 /**
  * Children (or a named slot) passed to a component. It renders on first use, with the
- * context of the caller, like `props.children` in React.
- *
- * It renders one time in each render pass of the Renderer (see LazyHtml): a component can print
- * the slot of its parent (`<Root>{{ children }}</Root>`), and when it renders again in a later
- * pass of an event, the components of the slot render again in it.
+ * context of the caller.
  */
 final class Slot extends LazyHtml
 {

@@ -19,9 +19,7 @@ use Phem\Reply;
 /**
  * A middleware that needs the arguments of the call of the handler in the markup:
  * `onClick={{ delete(item) }}` gives `['item' => $item]` to `delete(Item $item)`.
- *
- * HandlerInvoker calls handleCall() in place of handle(). The other arguments (the services, the
- * Request, a #[MapForm] object) come after the middlewares, so they are not in the list.
+ * HandlerInvoker calls handleCall() in place of handle().
  */
 interface HandlerCallMiddleware extends HandlerMiddleware
 {

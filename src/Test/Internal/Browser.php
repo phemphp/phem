@@ -17,8 +17,6 @@ use Phem\Test\ComponentTester;
 
 /**
  * One browser of a test: its cookies, and its pages (see Phem\Test\InteractsWithPhem::visit()).
- * As the tabs of a browser, its pages share the cookies. A page opens a relative URL from its own
- * URL, as a link does.
  *
  * @internal
  */
@@ -60,7 +58,9 @@ final class Browser
         return $cookies;
     }
 
-    /** The cookies of the browser, for the requests of its pages. */
+    /**
+     * The cookies of the browser, for the requests of its pages.
+     */
     public function jar(): CookieJar
     {
         return $this->cookies;
@@ -68,8 +68,7 @@ final class Browser
 
     /**
      * A URL as a link of a page opens it: an absolute URL as it is, and a relative URL on the
-     * scheme, the host and the path of the page. A page with a relative URL has the host of
-     * Request::create(): the URL stays relative.
+     * scheme, the host and the path of the page.
      */
     private static function resolve(string $from, string $uri): string
     {

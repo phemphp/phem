@@ -56,46 +56,6 @@ use function Symfony\Component\DependencyInjection\Loader\Configurator\tagged_lo
 
 /**
  * Integrates `.phem` components in a Symfony application.
- *
- *     # config/packages/phem.yaml (all options are optional)
- *     phem:
- *         build_dir: '%kernel.project_dir%/var/phem'
- *         secret: '%kernel.secret%'
- *         state_max_age: 3600        # seconds; 0 for no limit
- *         state_bind_session: true
- *         state_cache: true          # keep the signed states in the cache.phem.state pool
- *         state_cache_min_size: 4096 # bytes; a smaller state goes with each event, not in the pool
- *         max_event_size: 1048576    # bytes; 0 for no limit
- *         max_upload_size: 8388608   # bytes; 0 for no limit
- *         upload_chunk_size: 2097152 # bytes of a chunk of data-phem-upload="chunked"
- *         upload_dir: '%kernel.project_dir%/var/phem_uploads'
- *         upload_dir_max_size: 1073741824 # bytes of the pending chunked uploads; 0 for no limit
- *         upload_dir_max_files: 1000 # pending chunked uploads; 0 for no limit
- *         suspense_stream: true      # stream the <Suspense> boundaries in the response of the page
- *         show_exceptions: ~         # the page of the exception, not the #[ErrorPage]; ~ is %kernel.debug%
- *         mercure:
- *             subscriber_key: ~      # private updates, with an access token for each page
- *             publisher_key: ~       # publish with the HTTP API of the hub: PHP-FPM, a worker
- *             publish_url: ~         # the URL of the hub for the server
- *
- *     # config/routes.yaml: the routes of the pages are in the routing.controllers resource
- *     # (see Phem\Routing\ControllersLoader)
- *     controllers:
- *         resource: routing.controllers
- *
- * A page is a class component with `#[Page]` (or `#[Route]`). It renders the document of the
- * application (`<html>`, `<head>`, `<body>`): a component that renders the page content in a
- * `<Root>` (see Phem\Root). The client (the
- * `phem` Stimulus controller and its CSS) is a Symfony UX package in assets/: with AssetMapper,
- * its files are in the `phemjs` namespace, and StimulusBundle loads the controller
- * from the `assets/controllers.json` of the application.
- *
- * Extension points (autoconfigured services):
- *
- * - a Phem\Path\PathValueConverter converts the route values of other #[Path] prop types;
- * - a Phem\Handler\HandlerMiddleware runs code around the event handlers;
- * - the `phem.object_identifier` service (a Phem\Handler\ObjectIdentifier) identifies the
- *   objects that the handlers capture (Doctrine entities, when DoctrineBundle is installed).
  */
 final class PhemBundle extends AbstractBundle
 {
@@ -148,7 +108,8 @@ final class PhemBundle extends AbstractBundle
                 $theme = [...$css->names, ...$theme];
             }
 
-            // A theme turns off the precompiled class map of TailwindMerge: give it only when it has names.
+            // A theme turns off the precompiled class map of TailwindMerge: give it only when it
+            // has names.
             $container->services()
                 ->set('phem.class_merger.tailwind.merge', TailwindMerge::class)
                     ->args([array_filter(['prefix' => $tailwind['prefix'], 'theme' => array_filter($theme)]), null !== $tailwind['cache'] ? service($tailwind['cache']) : null])
@@ -200,7 +161,7 @@ final class PhemBundle extends AbstractBundle
             ->arg(3, null !== $mercure['subscriber_key']);
 
         if (null !== $mercure['publisher_key']) {
-            // mercure_publish() in a request of FrankenPHP, the HTTP API of the hub in another SAPI.
+            // mercure_publish() in a FrankenPHP request, the HTTP API of the hub in another SAPI.
             $container->services()
                 ->set('phem.stream_publisher.hub', HubPublisher::class)
                     ->args([service('http_client'), $mercure['publish_url'], $mercure['publisher_key'], $mercure['issuer'], service('logger')->nullOnInvalid()])
@@ -212,15 +173,14 @@ final class PhemBundle extends AbstractBundle
         }
 
         if ($builder->getParameter('kernel.debug')) {
-            // As React StrictMode: render the full page after each event, and warn when a kept
-            // component changed (a render() that is not pure).
+            // Render the full page after each event, and warn when a kept component changed (a
+            // render() that is not pure).
             $container->services()->set('phem.skipped_render_check', SkippedRenderCheck::class)
                 ->args([service('phem.renderer'), service('logger')->nullOnInvalid()]);
             $container->services()->get('phem.event_renderer')
                 ->arg(6, service('phem.skipped_render_check'));
 
-            // The Phem panel of the Symfony profiler (see PhemDataCollector). The data collector
-            // is used only when the profiler is enabled (framework.profiler).
+            // The Phem panel of the Symfony profiler (see PhemDataCollector).
             $container->services()
                 ->set('phem.profile', Profile::class)
                     ->args([service('debug.stopwatch')->nullOnInvalid()])
@@ -257,8 +217,8 @@ final class PhemBundle extends AbstractBundle
         }
 
         if (class_exists(RateLimit::class) && interface_exists(RateLimiterFactoryInterface::class)) {
-            // The #[RateLimit] attribute of Symfony 8.1 on a handler method (the limiters of
-            // framework.rate_limiter). Before the transaction, so a limited event does not open one.
+            // The #[RateLimit] attribute of Symfony 8.1 on a handler method. Before the
+            // transaction, so a limited event does not open one.
             $container->services()->set('phem.handler_middleware.rate_limit', RateLimitMiddleware::class)
                 ->args([tagged_locator('rate_limiter', 'name'), service('controller.expression_language')->nullOnInvalid(), service('request_stack')])
                 ->tag('phem.handler_middleware', ['priority' => 100]);
@@ -279,8 +239,8 @@ final class PhemBundle extends AbstractBundle
 
     public function prependExtension(ContainerConfigurator $container, ContainerBuilder $builder): void
     {
-        // The pool of StateCache. The application can change its adapter (Redis or APCu in
-        // production) and its lifetime in framework.cache.pools.
+        // The pool of StateCache. The application can change its adapter and its lifetime in
+        // framework.cache.pools.
         $builder->prependExtensionConfig('framework', [
             'cache' => [
                 'pools' => [StateCache::POOL => ['adapter' => 'cache.app', 'default_lifetime' => 3600]],

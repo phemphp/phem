@@ -20,12 +20,6 @@ use Symfony\Component\HttpFoundation\Request;
 /**
  * The live validation of a Symfony form: it keeps the touched fields of the event that submitted
  * a root form, for its view. It decorates the request handler of FrameworkBundle.
- *
- * The request of an event of a form has its touched fields (see Phem\Http\EventRequest). The
- * form keeps all its errors, so isValid() checks all the fields: the browser chooses the touched
- * fields, and it cannot skip a constraint or the CSRF token. Only the view hides the errors of
- * the other fields (see TouchedFieldsExtension). A request that is not an event of a form works
- * as before.
  */
 final readonly class TouchedFieldsRequestHandler implements RequestHandlerInterface
 {
@@ -50,7 +44,9 @@ final readonly class TouchedFieldsRequestHandler implements RequestHandlerInterf
         return $this->inner->isFileUpload($data);
     }
 
-    /** The error of a file upload, as the inner handler gives it (see FileType). */
+    /**
+     * The error of a file upload, as the inner handler gives it (see FileType).
+     */
     public function getUploadFileError(mixed $data): ?int
     {
         return method_exists($this->inner, 'getUploadFileError') ? $this->inner->getUploadFileError($data) : null;

@@ -14,20 +14,11 @@ declare(strict_types=1);
 namespace Phem\Stream;
 
 /**
- * The changes of a feed in the other browsers (see Phem\Feed and PageStreams::feed()):
+ * The changes of a feed in the other browsers (see Phem\Feed and PageStreams::feed()), as
+ * `toComponent(ChatRoom::class, ['room' => $room])->feed('messages')->append($message)`.
  *
- *     $this->streams->toComponent(ChatRoom::class, ['room' => $room])
- *         ->feed('messages')
- *         ->append($message);
- *
- * The push has no markup. It has the signed item, and each browser that shows the feed sends it
- * back with a refresh: its server renders the item in the feed, and the handlers of the item work.
  * Phem does not check if each user may see the item: push it only to the instances whose users
  * may see it (the key of toComponent()), or check access in the markup of the item.
- *
- * A `delete()` removes the element of the item in the browser, with no request. In an event
- * request, the browser that sent the event skips a component that the event rendered: its handler
- * changed the feed already (see SenderToken).
  */
 final class FeedPush
 {
@@ -43,7 +34,9 @@ final class FeedPush
     ) {
     }
 
-    /** Adds items at the end of the feed, in their order. */
+    /**
+     * Adds items at the end of the feed, in their order.
+     */
     public function append(object ...$items): self
     {
         foreach ($items as $item) {
@@ -53,10 +46,12 @@ final class FeedPush
         return $this;
     }
 
-    /** Adds items at the start of the feed, in their order. */
+    /**
+     * Adds items at the start of the feed, in their order.
+     */
     public function prepend(object ...$items): self
     {
-        // Each item goes at the start: the last item goes first, so the items keep their order.
+        // The last item goes first, so the items keep their order.
         foreach (array_reverse($items) as $item) {
             $this->add('prepend', $item);
         }
@@ -64,13 +59,17 @@ final class FeedPush
         return $this;
     }
 
-    /** Renders an item of the feed again, in its place. */
+    /**
+     * Renders an item of the feed again, in its place.
+     */
     public function update(object $item): self
     {
         return $this->add('update', $item);
     }
 
-    /** Removes an item from the feed. */
+    /**
+     * Removes an item from the feed.
+     */
     public function delete(object $item): self
     {
         return $this->add('delete', $item);

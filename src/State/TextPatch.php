@@ -16,19 +16,15 @@ namespace Phem\State;
 /**
  * The changes from one text to a new text, in the parts between their commas: a list of splices
  * `[index, count, ...parts]`. A splice removes `count` parts of the old text at `index`, and puts
- * the new parts there. The splices are in the order of their indexes, and they do not overlap.
- *
- * An event response sends a patch of an entry of the state, and not all its text, when the patch
- * is shorter (see StateJson::changes()): the shape is a long list, and an event changes only some
- * of its hashes; a large #[State] value (a list of items) often changes in one item only. The
- * browser applies the patch to the JSON text of the entry with no JSON encoder, so its text is
- * the text that the server signed.
+ * the new parts there.
  */
 final class TextPatch
 {
     private const SEPARATOR = ',';
 
-    /** @return list<list<int|string>> */
+    /**
+     * @return list<list<int|string>>
+     */
     public static function diff(string $old, string $new): array
     {
         $a = explode(self::SEPARATOR, $old);
@@ -37,8 +33,7 @@ final class TextPatch
         $m = \count($b);
 
         if ($n === $m) {
-            // The same number of parts (in the shape: the same fibers, other hashes): a splice for
-            // each run of parts that changed.
+            // The same number of parts: a splice for each run of parts that changed.
             $patch = [];
             for ($i = 0; $i < $n; ++$i) {
                 if ($a[$i] === $b[$i]) {
@@ -54,8 +49,7 @@ final class TextPatch
             return $patch;
         }
 
-        // Another number of parts (a fiber more or less): one splice between the common start and
-        // the common end.
+        // Another number of parts: one splice between the common start and the common end.
         $prefix = 0;
         while ($prefix < min($n, $m) && $a[$prefix] === $b[$prefix]) {
             ++$prefix;

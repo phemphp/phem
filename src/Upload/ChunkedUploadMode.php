@@ -22,18 +22,18 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
  * `data-phem-upload="chunked"`: the browser sends the file to the server in chunks (see
- * ChunkStore). The start answers `{id, offset, chunkSize}`, and each chunk `{offset}`. The
- * last answer has the token. The handler gets an UploadedFile.
- *
- * The browser sends a `fingerprint` of the file (a hash of its first and last bytes) with the
- * start: an upload continues only for a file with the same fingerprint.
+ * ChunkStore). The handler gets an UploadedFile.
  */
 final class ChunkedUploadMode implements UploadMode
 {
-    /** The header with the offset of a chunk. */
+    /**
+     * The header with the offset of a chunk.
+     */
     public const OFFSET_HEADER = 'X-Phem-Upload-Offset';
 
-    /** The longest fingerprint of a file. */
+    /**
+     * The longest fingerprint of a file.
+     */
     private const MAX_FINGERPRINT = 128;
 
     public function __construct(
@@ -51,8 +51,7 @@ final class ChunkedUploadMode implements UploadMode
             $fingerprint = null;
         }
 
-        // An empty file has no bytes to send: its token is all the upload, and it takes no place in
-        // the store until its event.
+        // An empty file has no bytes to send: its token is all the upload.
         if (0 === $size) {
             return ['offset' => 0, 'token' => $this->tokens->sign(['mode' => 'chunked', 'empty' => true, 'name' => $name, 'type' => $type, 'size' => 0])];
         }
@@ -68,7 +67,9 @@ final class ChunkedUploadMode implements UploadMode
         return $this->progress($id, $offset, $size) + ['id' => $id, 'chunkSize' => $this->chunkSize];
     }
 
-    /** The step `X-Phem-Upload: <id>` with `X-Phem-Upload-Offset`: adds the chunk of the body. */
+    /**
+     * The step `X-Phem-Upload: <id>` with `X-Phem-Upload-Offset`: adds the chunk of the body.
+     */
     public function chunk(string $id, Request $request): JsonResponse
     {
         $info = $this->store->info($id);
@@ -123,8 +124,7 @@ final class ChunkedUploadMode implements UploadMode
     }
 
     /**
-     * The id of the empty file of a token in the store, for its event: the same token gives the
-     * same id.
+     * The id of the empty file of a token in the store: the same token gives the same id.
      *
      * @param array<string, mixed> $token
      */

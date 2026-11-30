@@ -18,40 +18,23 @@ use Phem\State\StateValue;
 /**
  * The live validation of a class component: the fields that the user touched, and the first
  * error of each touched field. A #[State] property of this type turns it on:
- *
- *     #[State] public Validation $validation;
- *
- * Phem sets the property. An event touches the bound fields that the user changed. After the
- * handlers, Phem validates the #[Assert] constraints of the #[State] properties (see
- * Phem\State\StateValidator). A #[Validated] handler touches all the fields first, and it does
- * not run when there are errors (see Phem\Attribute\Validated).
- *
- * A field is a property (`email`), or a path in an array property (`address.city`). The error of
- * a constraint on the class, with no path, is the error of the empty field (`error('')`).
- *
- * It also shows the errors of the last #[MapForm] form of the component (see
- * Phem\Attribute\MapForm). They are not errors of the #[State] properties: each map of the form
- * replaces them, and a valid form removes them.
- *
- * A handler can add its own error to a field, for an error that no constraint finds (a name that
- * the database has already): see withError().
- *
- * The value is immutable: a change gives a new Validation. To remove the touched fields and the
- * errors (for example after a save that clears the form), set a new one:
- * `$this->validation = new Validation();`.
- *
- * The state keeps it as `{"touched": [...], "groups": [...], "errors": {...}, "form": {...}, "added": {...}}`.
+ * `#[State] public Validation $validation;`. The value is immutable: a change gives a new
+ * Validation.
  */
 final readonly class Validation implements StateValue
 {
     /**
      * @param list<string>                $touched  the fields that the user changed
-     * @param non-empty-list<string>|null $groups   the groups of the last #[Validated] handler: all the fields are touched. Null before it
+     * @param non-empty-list<string>|null $groups   the groups of the last #[Validated] handler, or
+     *                                              null before it
      * @param array<string, string>       $errors   the first error of each touched field
-     * @param array<string, string>       $form     the first error of each field of the last #[MapForm] form
-     * @param array<string, string>       $added    the error of each field that a handler added (see withError())
-     * @param list<string>                $rejected the fields whose value of the browser did not fit the type, in this request (not in the state)
-     * @param array<string, mixed>|null   $fields   the values of the #[State] properties that the errors are for, in this request (not in the state)
+     * @param array<string, string>       $form     the first error of each field of the last
+     *                                              #[MapForm] form
+     * @param array<string, string>       $added    the error of each field that a handler added
+     * @param list<string>                $rejected the fields whose value of the browser did not
+     *                                              fit the type, in this request
+     * @param array<string, mixed>|null   $fields   the values of the #[State] properties that the
+     *                                              errors are for, in this request
      */
     public function __construct(
         private array $touched = [],
@@ -74,10 +57,7 @@ final readonly class Validation implements StateValue
     }
 
     /**
-     * Whether the field has an error (see error()). A template checks it before it shows the
-     * error:
-     *
-     *     {% if validation.hasError('email') %}<p>{{ validation.error('email') }}</p>{% endif %}
+     * Whether the field has an error (see error()).
      */
     public function hasError(string $field): bool
     {
@@ -108,23 +88,19 @@ final readonly class Validation implements StateValue
         return self::related($field, $this->touched);
     }
 
-    /** Whether no field has an error: no touched field, no field of the form, and no error of a handler. */
+    /**
+     * Whether no field has an error.
+     */
     public function valid(): bool
     {
         return [] === $this->errors && [] === $this->form && [] === $this->added;
     }
 
     /**
-     * Adds the error of a handler to a field: an error that no constraint finds, for example a
-     * name that the database has already. The field shows it as the error of a constraint
-     * (`phem:bind`, `phem:error`, error(), hasError(), errors() and valid()). It goes before the error of the
-     * constraints of the field:
-     *
-     *     $this->validation = $this->validation->withError('name', 'This name is taken.');
-     *
-     * The error goes when the user changes the field (or a parent or a field of its path), on the
-     * next submit of a handler, or with a new Validation. The other events and validations keep
-     * it. The error of the empty field (the class) goes only on a submit or with a new Validation.
+     * Adds the error of a handler to a field, for an error that no constraint finds:
+     * `$this->validation = $this->validation->withError('name', 'This name is taken.');`. The
+     * error goes when the user changes the field, on the next submit of a handler, or with a new
+     * Validation.
      */
     public function withError(string $field, string $message): self
     {
@@ -134,8 +110,7 @@ final readonly class Validation implements StateValue
     /**
      * Touches fields: their errors show after the next validation. For example, an `onBlur`
      * handler touches a field that the user leaves with no change:
-     *
-     *     $touchEmail = fn () => $this->validation = $this->validation->touch('email');
+     * `$this->validation = $this->validation->touch('email')`.
      */
     public function touch(string ...$fields): self
     {
@@ -143,8 +118,7 @@ final readonly class Validation implements StateValue
     }
 
     /**
-     * Removes the errors of the handlers (see withError()) of the fields that the user changed:
-     * the field, a parent of its path, or a field in it.
+     * Removes the errors of the handlers (see withError()) of the fields that the user changed.
      *
      * @internal
      */
@@ -184,8 +158,7 @@ final readonly class Validation implements StateValue
     }
 
     /**
-     * Touches all the fields, and keeps the groups for the next validations. The errors of the
-     * handlers go: the handler finds them again.
+     * Touches all the fields, and keeps the groups for the next validations.
      *
      * @param list<string> $groups no group is the default group
      *
@@ -197,8 +170,7 @@ final readonly class Validation implements StateValue
     }
 
     /**
-     * The errors of a validation of the fields: only the errors of the touched fields stay. The
-     * errors of the form and of the handlers stay too.
+     * The errors of a validation of the fields: only the errors of the touched fields stay.
      *
      * @param array<string, string> $errors the first error of each field
      * @param array<string, mixed>  $fields the values that the validation checked
@@ -211,8 +183,8 @@ final readonly class Validation implements StateValue
     }
 
     /**
-     * The errors of a map of the form (see Phem\Attribute\MapForm): they replace the errors of
-     * the last map. No error removes them.
+     * The errors of a map of the form (see Phem\Attribute\MapForm): they replace the errors of the
+     * last map.
      *
      * @param array<string, string> $errors the first error of each field
      *
@@ -228,8 +200,8 @@ final readonly class Validation implements StateValue
     }
 
     /**
-     * Whether the touched fields have an error, or a handler added one. The errors of the form do
-     * not count: a #[Validated] handler validates the #[State] properties.
+     * Whether no touched field has an error, and no handler added one. The errors of the form do
+     * not count.
      *
      * @internal
      */
@@ -278,15 +250,16 @@ final readonly class Validation implements StateValue
         return $this->rejected;
     }
 
-    /** @return array{touched?: list<string>, groups?: non-empty-list<string>, errors?: array<string, string>, form?: array<string, string>, added?: array<string, string>} */
+    /**
+     * @return array{touched?: list<string>, groups?: non-empty-list<string>, errors?: array<string, string>, form?: array<string, string>, added?: array<string, string>}
+     */
     public function toState(): array
     {
         return array_filter(['touched' => $this->touched, 'groups' => $this->groups, 'errors' => $this->errors, 'form' => $this->form, 'added' => $this->added], static fn (?array $v): bool => null !== $v && [] !== $v);
     }
 
     /**
-     * The value of toState() again. A value with another form gives an empty validation: the
-     * state is signed, so only an old state has one.
+     * The value of toState() again. A value with another form gives an empty validation.
      */
     public static function fromState(mixed $state): static
     {

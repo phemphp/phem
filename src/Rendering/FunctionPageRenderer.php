@@ -22,16 +22,13 @@ use Symfony\Component\HttpFoundation\RequestStack;
 
 /**
  * Renders a function page or an error page: a call with the arguments of a Symfony controller
- * (see CallableArguments). A page is not a tag, so it has no props: its parameters get the route
- * values (the props of its fiber, converted by Phem\Path\PathResolver), the Request, the
- * services, and the other controller arguments.
- *
- * In an event, the page renders again with the request of the event (`POST`, the same route
- * values). A page that returns a Phem\RedirectTo does not render (see PageRedirect).
+ * (see CallableArguments).
  */
 final class FunctionPageRenderer implements ComponentRenderer
 {
-    /** @var array<string, int>|null */
+    /**
+     * @var array<string, int>|null
+     */
     private ?array $pages = null;
 
     public function __construct(

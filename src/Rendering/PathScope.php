@@ -17,11 +17,7 @@ use Phem\State\TreeShape;
 
 /**
  * The first pass of an event: only the fibers on the paths from the page to the targets render.
- * They give the handler and the bound properties. The other fibers are kept.
- *
- * The target of the handler is the fiber that registered it. The target of a bound value is
- * the component of its property, with its full subtree: the field can render in a child of the
- * component, or in the slot of another component.
+ * The other fibers are kept.
  *
  * @internal
  */

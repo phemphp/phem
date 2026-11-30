@@ -963,7 +963,7 @@ impl<'a> Lowerer<'a> {
     }
 
     /// The attributes of an element with a spread, in one call: `<a x="1" {{ ...rest }} y={{ v }}>`
-    /// → `phem_attrs({'x': '1'}, rest, {'y': (v)})`. A later value replaces an earlier one, as in React.
+    /// → `phem_attrs({'x': '1'}, rest, {'y': (v)})`. A later value replaces an earlier one.
     /// `last`: the entries of a last group, after the attributes of the markup. Returns the
     /// groups of the markup.
     fn merged_attrs(&mut self, attrs: &[Attr], last: &[String], out: &mut String) -> Vec<String> {

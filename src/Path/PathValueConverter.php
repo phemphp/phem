@@ -16,9 +16,8 @@ namespace Phem\Path;
 /**
  * Converts a route value to the type of its #[Path] prop.
  *
- * A service that implements this interface is a converter (it is autoconfigured with the
- * `phem.path_converter` tag). The first converter that supports a prop converts its value.
- * The built-in converters have the priority -100, so the converters of an application go first.
+ * A service that implements this interface is a converter. The first converter that supports a
+ * prop converts its value.
  */
 interface PathValueConverter
 {

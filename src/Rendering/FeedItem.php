@@ -14,14 +14,15 @@ declare(strict_types=1);
 namespace Phem\Rendering;
 
 /**
- * An item of a feed that the browser sends with an event (see FeedBinder): the item of the element
- * that sent the event, or an item that a push gives to the feed (see Phem\Stream\FeedPush).
+ * An item of a feed that the browser sends with an event (see FeedBinder).
  *
  * @internal
  */
 final class FeedItem
 {
-    /** The id of a feed element: the fiber id and the name of the feed property. */
+    /**
+     * The id of a feed element: the fiber id and the name of the feed property.
+     */
     public const FEED_ID = '/\A(phem[0-9a-f]{12})-([A-Za-z_][A-Za-z0-9_]*)\z/';
 
     /**

@@ -17,8 +17,7 @@ use Phem\Html;
 use Phem\Manifest\ComponentDefinition;
 
 /**
- * Renders the body of one kind of fiber component (tag `phem.component_renderer`). The
- * Renderer keeps the fibers; a ComponentRenderer only makes the output of one render.
+ * Renders the body of one kind of fiber component (tag `phem.component_renderer`).
  */
 interface ComponentRenderer
 {
@@ -27,7 +26,7 @@ interface ComponentRenderer
     /**
      * @param array<string, Html> $slots
      *
-     * @return mixed the output of the component: markup (a Node, or a list of them), a string (text: it is escaped), or null
+     * @return mixed markup (a Node, or a list of them), a string (text: it is escaped), or null
      */
     public function render(Fiber $fiber, array $slots): mixed;
 }

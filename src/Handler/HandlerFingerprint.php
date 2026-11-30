@@ -14,14 +14,8 @@ declare(strict_types=1);
 namespace Phem\Handler;
 
 /**
- * The fingerprint of an event handler: its function (class, method or closure, with its line),
- * the values that it captures (`fn () => $this->remove($id)`), and the arguments of a handler
- * call in the markup (`onClick={{ remove(id) }}`, see HandlerCall).
- *
- * A handler id contains it, so the id comes from what the handler does, not from its position
- * in the render. When the data changes between the render and the click (another user removes
- * a row), the other rows keep their ids, and the id of a removed row is not found (409): the
- * click never runs another handler.
+ * The fingerprint of an event handler: its function, the values that it captures, and the
+ * arguments of a handler call in the markup (see HandlerCall). A handler id contains it.
  */
 final class HandlerFingerprint
 {
@@ -48,7 +42,9 @@ final class HandlerFingerprint
         return substr(hash('xxh128', serialize($data)), 0, 12);
     }
 
-    /** A value with only scalars and arrays: an object becomes its class and its identity. */
+    /**
+     * A value with only scalars and arrays: an object becomes its class and its identity.
+     */
     private function normalize(mixed $value, int $depth): mixed
     {
         return match (true) {

@@ -2169,7 +2169,7 @@ export default class PhemController extends Controller {
     }
 
     switch (event.type) {
-      // React's onChange fires on each key for text inputs. The onChange of a form gets each key of
+      // onChange fires on each key of a text input. The onChange of a form gets each key of
       // its text fields too, but not of a `phem:live` field: it sends its own events, and the form
       // gets its native change.
       case "input": {

@@ -15,43 +15,26 @@ namespace Phem;
 
 /**
  * Sends browser events with the response of an event: after the morph, the browser dispatches
- * a `CustomEvent` named `phem:<name>`, with the detail. It starts on the root of the component
- * of the handler (the element with its fiber id, or the root element of the page) and bubbles up to `window`.
- * Stimulus controllers and plain JS listen to it on an ancestor (`data-action="phem:saved->chart#reload"`)
- * or on `window` (`data-action="phem:saved@window->chart#reload"`).
- *
- * A handler sends them with its reply (see Phem\Reply), and the reply sends them with this
- * dispatcher:
- *
- *     public function save(Reply $reply): void
- *     {
- *         $reply->dispatch('saved', ['id' => $this->order->id]);
- *     }
- *
- * For a toast message, use `$reply->toast()` or Phem\Toasts: they dispatch a `toast` event.
- *
- * It is also a service (`phem.browser_event_dispatcher`), so a component or a service that the
- * handler calls can get it with autowiring. The reply of each handler sends to the same object.
- *
- * The events go in their order. A handler that fails or that returns a redirect sends none.
- * The events of the render before the handler are not sent.
+ * a `CustomEvent` named `phem:<name>`, with the detail. A handler sends them with its reply (see
+ * Phem\Reply). A handler that fails or that returns a redirect sends none.
  */
 final class BrowserEventDispatcher
 {
     /**
-     * The names of the events that the browser uses itself: it dispatches `phem:done`, ..., and
-     * a `phem:call` of the JS code calls an `onCall` handler.
+     * The names of the events that the browser uses itself.
      */
     private const RESERVED = ['call', 'before-queue', 'queue', 'send', 'receive', 'done', 'error', 'rate-limited', 'upload-progress', 'clear-files'];
 
-    /** @var list<array{name: string, detail: mixed}> */
+    /**
+     * @var list<array{name: string, detail: mixed}>
+     */
     private array $dispatched = [];
 
     /**
-     * @param string $name   letters, digits and `_ - . :`, and not a name of the browser (`done`, `error`, ...)
+     * @param string $name   letters, digits and `_ - . :`, and not a name of the browser (`done`)
      * @param mixed  $detail a value that JSON can encode
      *
-     * @throws \InvalidArgumentException for a name that is not valid or reserved, or a detail that JSON cannot encode
+     * @throws \InvalidArgumentException for a name or a detail that is not valid
      */
     public function dispatch(string $name, mixed $detail = null): void
     {

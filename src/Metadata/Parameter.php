@@ -27,9 +27,13 @@ final class Parameter
         public readonly bool $hasDefault,
         public readonly bool $nullable,
         public readonly bool $variadic,
-        /** A #[Context] parameter: the context gives it, not the props (see ContextMetadata). */
+        /**
+         * A #[Context] parameter: the context gives it, not the props (see ContextMetadata).
+         */
         public readonly bool $context = false,
-        /** The declared type: a PropConverter converts a prop value to it. */
+        /**
+         * The declared type: a PropConverter converts a prop value to it.
+         */
         public readonly ?\ReflectionType $type = null,
     ) {
     }

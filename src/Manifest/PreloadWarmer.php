@@ -17,15 +17,14 @@ use Symfony\Component\Filesystem\Path;
 use Symfony\Component\HttpKernel\CacheWarmer\CacheWarmerInterface;
 
 /**
- * Adds the compiled components to the OPcache preload of Symfony.
- *
- * In production, `config/preload.php` loads the `.preload.php` file of the container. This
- * warmer writes `phem-preload.php` in the build directory, and Symfony adds it to that file. It
- * loads the `autoload.php` of the phemc output.
+ * Adds the compiled components to the OPcache preload of Symfony: it writes `phem-preload.php`
+ * in the build directory.
  */
 final class PreloadWarmer implements CacheWarmerInterface
 {
-    /** The file in the build directory of the kernel. */
+    /**
+     * The file in the build directory of the kernel.
+     */
     public const FILE = 'phem-preload.php';
 
     public function __construct(

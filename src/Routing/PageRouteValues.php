@@ -17,15 +17,13 @@ use Symfony\Component\Routing\Route;
 use Symfony\Component\Routing\RouterInterface;
 
 /**
- * The props of a page that get a route value, from the routes of the page (see PageLoader). A
- * function page gets the services and the Request in its parameters too, and only its routes
- * tell the route values apart.
- *
- * It reads the route collection once, when it needs it first.
+ * The props of a page that get a route value, from the routes of the page (see PageLoader).
  */
 final class PageRouteValues
 {
-    /** @var array<string, list<string>>|null page => prop names */
+    /**
+     * @var array<string, list<string>>|null page => prop names
+     */
     private ?array $pages = null;
 
     public function __construct(

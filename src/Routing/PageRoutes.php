@@ -22,32 +22,14 @@ use Symfony\Component\Routing\RouteCollection;
 
 /**
  * The last step of the routes of the application: the routes of the pages, after the imports
- * changed them (a prefix, a host, a localized prefix or host, a name prefix). See
- * PageRoutesLoader.
- *
- * A route of a route file whose controller is a page is a page route, as a `#[Page]` route:
- *
- *     blog:
- *         path: /blog/{page}
- *         controller: App\Ui\BlogPage
- *
- * The controller can be a parameter (`'%app.blog_page%'`). A page with only such routes gets the
- * name of the page as an alias of its first route, as the first `#[Page]` route (see
- * PageLoader). A page of the application with a `#[Page]` with no path needs such a route.
- *
- * Each route value of such a route needs a #[Path] property or a parameter (see
- * PageRouteCheck). PageLoader checks the `#[Page]` routes before the imports.
- *
- * The events of a page go to the URL of the page (`POST`, see EventController), so the access
- * rules of the page (`access_control`, the firewall, the host and the condition of the route)
- * apply to them too. Each page route gets an event route (`phem_event.<name>`) with the same
- * path and the `POST` method. It comes first, so a page route without methods does not take
- * the events. A request that it matches has the name of the page route (`_route`), so the
- * access rules on the route name (`access_control: [{route: ...}]`) apply to the events too.
+ * changed them (see PageRoutesLoader). Each page route gets an event route
+ * (`phem_event.<name>`) with the same path and the `POST` method.
  */
 final class PageRoutes
 {
-    /** The prefix of the event route names: `phem_event.app_page_counter`. */
+    /**
+     * The prefix of the event route names: `phem_event.app_page_counter`.
+     */
     public const EVENT_ROUTE = 'phem_event';
 
     private const PAGE_CONTROLLER = 'phem.controller.page';

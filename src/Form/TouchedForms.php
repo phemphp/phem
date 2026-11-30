@@ -18,12 +18,13 @@ use Symfony\Contracts\Service\ResetInterface;
 
 /**
  * The touched fields of each root form that an event submitted (see
- * TouchedFieldsRequestHandler), for the view of the form (see TouchedFieldsExtension). A form
- * that goes away takes its entry with it.
+ * TouchedFieldsRequestHandler), for the view of the form (see TouchedFieldsExtension).
  */
 final class TouchedForms implements ResetInterface
 {
-    /** @var \WeakMap<FormInterface, TouchedFields> */
+    /**
+     * @var \WeakMap<FormInterface, TouchedFields>
+     */
     private \WeakMap $forms;
 
     public function __construct()
@@ -36,7 +37,9 @@ final class TouchedForms implements ResetInterface
         $this->forms[$root] = $touched;
     }
 
-    /** The touched fields of the root of a form, or null when no event submitted it. */
+    /**
+     * The touched fields of the root of a form, or null when no event submitted it.
+     */
     public function of(FormInterface $form): ?TouchedFields
     {
         return $this->forms[$form->getRoot()] ?? null;

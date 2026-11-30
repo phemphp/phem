@@ -14,23 +14,26 @@ declare(strict_types=1);
 namespace Phem\Upload;
 
 /**
- * The signed reference of a file that the browser uploaded before its event: a chunked upload
- * (see ChunkStore) or a direct upload (see DirectUploader). The event sends the token, not the
- * file. The browser cannot change a token, and a token expires after MAX_AGE seconds.
- *
- * A token is `<base64url JSON>.<base64url HMAC>`. The JSON has the data and the expiry time.
+ * The signed reference of a file that the browser uploaded before its event. The browser cannot
+ * change a token, and a token expires after MAX_AGE seconds.
  */
 final class UploadToken
 {
-    /** The seconds that a token lives: the event must come in this time. */
+    /**
+     * The seconds that a token lives: the event must come in this time.
+     */
     public const MAX_AGE = 86400;
 
-    /** @param string $secret the key of the HMAC (`phem.secret`) */
+    /**
+     * @param string $secret the key of the HMAC (`phem.secret`)
+     */
     public function __construct(private readonly string $secret)
     {
     }
 
-    /** @param array<string, scalar> $data */
+    /**
+     * @param array<string, scalar> $data
+     */
     public function sign(array $data): string
     {
         $payload = self::encode(json_encode([...$data, 'exp' => time() + self::MAX_AGE], \JSON_THROW_ON_ERROR));

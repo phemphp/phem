@@ -19,26 +19,9 @@ use Phem\Routing\PageRouteValues;
 use Symfony\Contracts\Service\ResetInterface;
 
 /**
- * The Mercure topics of the pages and the components with #[Broadcast] (a class or a function):
- *
- * - `phem:<page>`: all the URLs of the page;
- * - `phem:<page>?<route values>`: the URL of the page with these route values
- *   (`phem:App\Ui\Scientist\ScientistPage?id=42`), for a page with route values;
- * - `phem:*`: all the pages with #[Broadcast] (see Streams::everywhere());
- * - `phem:<component>`: all the pages that render the component (`phem:App\Ui\Mail\Inbox`).
- *
+ * The Mercure topics of the pages and the components with #[Broadcast] (a class or a function).
  * The browser, the access token and the hub see only an HMAC of the name of a page topic, with
- * the secret of Phem (`phem:` and 22 base64url characters): not the class names of the
- * application, and not the route values. name() gives the name back, for the profiler.
- *
- * The values of a URL are the #[Path] props of the page (see PathTopicValues): an entity prop is
- * the identifier of its entity, so all the routes of the page give the same topic for the same
- * entity (`{order}`, `{id:order}` and `{slug:order}` give `order[id]=42`). A scalar prop is its
- * route value.
- *
- * A page with #[Broadcast(on: ...)] and more than one #[Path] prop also subscribes to a topic for
- * each entity prop alone (`phem:<page>?order[id]=42`): a change of one entity selects these URLs
- * (see EntityRefreshes). With one prop, this is the topic of the URL.
+ * the secret of Phem (`phem:` and 22 base64url characters).
  */
 final class Topics implements ResetInterface
 {
@@ -46,7 +29,9 @@ final class Topics implements ResetInterface
 
     private const PREFIX = 'phem:';
 
-    /** @var array<string, string> topic => its name, for the topics of this request */
+    /**
+     * @var array<string, string> topic => its name, for the topics of this request
+     */
     private array $names = [];
     private readonly PathTopicValues $values;
 
@@ -66,7 +51,9 @@ final class Topics implements ResetInterface
         $this->values = $values ?? new PathTopicValues($metadata);
     }
 
-    /** The name of a topic of this request (`phem:App\Ui\GuestbookPage`), or the topic. */
+    /**
+     * The name of a topic of this request (`phem:App\Ui\GuestbookPage`), or the topic.
+     */
     public function name(string $topic): string
     {
         return $this->names[$topic] ?? $topic;
@@ -79,7 +66,7 @@ final class Topics implements ResetInterface
 
     /**
      * The topics of a page render: the topics of the page when it has #[Broadcast], and the
-     * topic of each component of the page with #[Broadcast]. None when nothing has #[Broadcast].
+     * topic of each component of the page with #[Broadcast].
      *
      * @param array<string, mixed> $values     the #[Path] route values of the request
      * @param list<string>         $components the components of the page with #[Broadcast] (see components())
@@ -96,7 +83,7 @@ final class Topics implements ResetInterface
                 $url = $this->values->ofRender($values, $props);
                 $topics[] = $this->scoped($page, $url);
 
-                // One entity selects the URLs of a page with more #[Path] props (see EntityRefreshes).
+                // One entity selects the URLs of a page with more #[Path] props.
                 if (\count($url) > 1 && [] !== $this->metadata->entityBroadcasts($page)) {
                     foreach ($this->values->entities($props) as $name) {
                         if (\array_key_exists($name, $url)) {
@@ -175,8 +162,7 @@ final class Topics implements ResetInterface
     }
 
     /**
-     * The topic of the URLs of a page with an entity in one #[Path] prop: the URL of a page with
-     * one #[Path] prop, else the topic of this prop alone (see ofPage()).
+     * The topic of the URLs of a page with an entity in one #[Path] prop.
      *
      * @internal see EntityRefreshes
      */
@@ -206,7 +192,9 @@ final class Topics implements ResetInterface
         return $this->topic(self::PREFIX.$component);
     }
 
-    /** Whether a page or a component has #[Broadcast] (see ComponentMetadata::broadcasts()). */
+    /**
+     * Whether a page or a component has #[Broadcast] (see ComponentMetadata::broadcasts()).
+     */
     public function broadcasts(string $name): bool
     {
         return $this->metadata->broadcasts($name);
@@ -230,13 +218,17 @@ final class Topics implements ResetInterface
         return array_intersect_key($paths, array_flip($this->routes->of($page)));
     }
 
-    /** @param array<string, mixed> $values */
+    /**
+     * @param array<string, mixed> $values
+     */
     private function scoped(string $page, array $values): string
     {
         return $this->topic(self::PREFIX.$page.'?'.http_build_query($this->normalize($values), '', '&', \PHP_QUERY_RFC3986));
     }
 
-    /** The topic of a name: an HMAC of 128 bits (see the class). */
+    /**
+     * The topic of a name: an HMAC of 128 bits (see the class).
+     */
     private function topic(string $name): string
     {
         $topic = self::PREFIX.NameHash::of($this->secret, $name);

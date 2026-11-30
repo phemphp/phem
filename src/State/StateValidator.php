@@ -21,18 +21,6 @@ use Symfony\Component\Validator\Validator\ValidatorInterface;
 /**
  * Validates the #[Assert] constraints of a component with a Validation property (see
  * Phem\Validation), and keeps the first error of each touched field in it.
- *
- * An event touches the bound fields (touch()), then its handlers run, then the components whose
- * state changed validate (settle()): the errors are for the values after the handlers. A
- * #[Validated] handler validates before it runs (submit()). A validation runs only when its
- * errors are not for the current values: a submit with errors does not validate two times. The
- * errors that a handler added (Validation::withError()) stay until the user changes the field or
- * the next submit (submit() and submitted()).
- *
- * It validates all the component, not only the changed field: a constraint on two fields (a
- * #[Assert\Callback] that compares two passwords) updates the error of the other field too. The
- * path of a violation is the path of a bound field: `address[city]` becomes `address.city`. A
- * bound value that does not fit the type gets the error "This value is not valid.".
  */
 final class StateValidator
 {
@@ -45,8 +33,7 @@ final class StateValidator
 
     /**
      * Touches the bound fields that the user changed, and removes the errors that a handler added
-     * to them (see Validation::withError()). A component with no Validation property does
-     * nothing.
+     * to them (see Validation::withError()).
      *
      * @param array<string, bool> $fields field => whether its value fit the type: a property, or a path (`address.city`)
      */
@@ -64,8 +51,7 @@ final class StateValidator
 
     /**
      * Validates a component after the handlers of an event, when its errors are not for its
-     * current values. A component with no Validation property, or with no touched field, does
-     * nothing.
+     * current values.
      */
     public function settle(object $component): void
     {
@@ -97,8 +83,7 @@ final class StateValidator
 
     /**
      * Removes the errors that the handlers added before a submit of a handler with no
-     * #[Validated]: the handler finds them again. A component with no Validation property does
-     * nothing.
+     * #[Validated]: the handler finds them again.
      */
     public function submitted(object $component): void
     {
@@ -154,8 +139,7 @@ final class StateValidator
     }
 
     /**
-     * The JSON values of the #[State] properties, but the Validation: the errors are for them. A
-     * JSON value shows a change in place of an object too (see StateObjects).
+     * The JSON values of the #[State] properties, but the Validation: the errors are for them.
      *
      * @return array<string, mixed>
      */

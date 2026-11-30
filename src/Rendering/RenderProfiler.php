@@ -14,14 +14,12 @@ declare(strict_types=1);
 namespace Phem\Rendering;
 
 /**
- * Measures the render of each fiber (see Phem\Profiler\Profile). The Renderer uses it only in
- * debug mode: without one, a render has no cost.
+ * Measures the render of each fiber (see Phem\Profiler\Profile).
  */
 interface RenderProfiler
 {
     /**
-     * Runs the render of one fiber. The child fibers render in it, so the time of a fiber
-     * includes the time of its children.
+     * Runs the render of one fiber. The time of a fiber includes the time of its children.
      *
      * @param \Closure(): void $render renders the fiber in the current pass of the tree
      */

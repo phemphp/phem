@@ -15,22 +15,18 @@ namespace Phem\DependencyInjection;
 
 /**
  * The custom names of the `@theme` blocks of a Tailwind CSS v4 entry file, by theme key of
- * tailwind-merge-php (`--text-caption: 0.875rem;` gives `text: [caption]`). The bundle reads them
- * when the container builds (`phem.class_merger.tailwind.css`).
- *
- * It also reads the files of the relative imports (`@import "./theme.css";`). A sub-property
- * (`--text-caption--line-height`) is not a name. The `color` and `font` keys of tailwind-merge
- * already take any name, so the reader does not collect them.
+ * tailwind-merge-php (`--text-caption: 0.875rem;` gives `text: [caption]`).
  */
 final class TailwindTheme
 {
     /**
-     * The theme keys of tailwind-merge-php. They are also the namespaces of the theme variables
-     * of Tailwind CSS v4 (`--text-*`, `--font-weight-*`).
+     * The theme keys of tailwind-merge-php.
      */
     public const KEYS = ['animate', 'aspect', 'blur', 'breakpoint', 'color', 'container', 'drop-shadow', 'ease', 'font', 'font-weight', 'inset-shadow', 'leading', 'perspective', 'radius', 'shadow', 'spacing', 'text', 'text-shadow', 'tracking'];
 
-    /** The keys of tailwind-merge that take any name. */
+    /**
+     * The keys of tailwind-merge that take any name.
+     */
     private const ANY_NAME = ['color', 'font'];
 
     /**

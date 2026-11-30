@@ -18,9 +18,6 @@ use Phem\Form\TouchedFieldsRequestHandler;
 use Phem\Form\TouchedForms;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 
-// The live validation of a Symfony form: an event of a form shows the errors of the touched
-// fields only. With no framework.form, FrameworkBundle has no request handler, and the form
-// extensions are not used.
 return static function (ContainerConfigurator $container): void {
     $services = $container->services();
 

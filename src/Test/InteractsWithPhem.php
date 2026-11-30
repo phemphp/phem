@@ -44,31 +44,16 @@ use Symfony\Contracts\Service\ResetInterface;
  * Tests the components and the pages of an application, with no browser. Use it in a
  * KernelTestCase (`framework.test: true`):
  *
- *     final class CounterTest extends KernelTestCase
- *     {
- *         use InteractsWithPhem;
- *
- *         public function testIncrement(): void
- *         {
- *             $this->mount(Counter::class, ['label' => 'Clicks'])
- *                 ->click('button')
- *                 ->assertSee('Clicks 1 times')
- *                 ->assertState('count', 1);
- *         }
- *
- *         public function testPage(): void
- *         {
- *             $this->visit('/counters')
- *                 ->click('button')
- *                 ->assertSee('Clicked 1 times');
- *         }
- *     }
+ *     $this->mount(Counter::class)->click('button')->assertState('count', 1);
+ *     $this->visit('/counters')->click('button')->assertSee('Clicked 1 times');
  *
  * @phpstan-require-extends KernelTestCase
  */
 trait InteractsWithPhem
 {
-    /** Whether visit() set the web mode of the Symfony runtime (see resetPhemRuntimeMode()). */
+    /**
+     * Whether visit() set the web mode of the Symfony runtime (see resetPhemRuntimeMode()).
+     */
     private bool $phemRuntimeModeSet = false;
 
     /**
@@ -117,14 +102,12 @@ trait InteractsWithPhem
     /**
      * Loads a page with the HTTP kernel. Its events go to the URL of the page, as from the
      * browser: the access rules of the page and the signature of the state apply. Each call is a
-     * new browser, with only the cookies that you give. The cookies of the responses (the
-     * session) go with the next requests, and to the pages that ComponentTester::visit() opens in
-     * the same browser:
+     * new browser, with only the cookies that you give:
      *
      *     $this->visit('/bag', cookies: ['currency' => 'EUR'])->assertSee('0,00 €');
      *
      * @param array<string, string> $server  more server values and headers for each request (`HTTP_ACCEPT_LANGUAGE`)
-     * @param array<string, string> $cookies name => value: cookies of the browser for the host of the URL, for all its paths
+     * @param array<string, string> $cookies name => value: cookies of the browser for the host of the URL
      */
     protected function visit(string $uri, array $server = [], array $cookies = []): ComponentTester
     {
@@ -142,12 +125,10 @@ trait InteractsWithPhem
 
     /**
      * Renders the error page of an error at a URL (see Phem\Attribute\ErrorPage), as the preview
-     * at `/_error/{code}` does: the debug mode of the test does not show the exception. An int is
-     * the status of an HttpException. With no error page for the status and the URL, the page of
-     * Symfony renders. An error page has no events:
+     * at `/_error/{code}` does. An int is the status of an HttpException. An error page has no
+     * events:
      *
-     *     $this->errorPage(404, '/admin/missing')->assertStatus(404)->assertSee('Back to the admin');
-     *     $this->errorPage(new \RuntimeException('Boom.'), '/cart')->assertStatus(500)->assertDontSee('Boom.');
+     *     $this->errorPage(404, '/admin/missing')->assertSee('Back to the admin');
      */
     protected function errorPage(int|\Throwable $error, string $uri = '/'): ComponentTester
     {
@@ -175,7 +156,9 @@ trait InteractsWithPhem
         return new ComponentTester(new ErrorPageDriver($exception->getAsString(), $exception->getStatusCode(), $uri));
     }
 
-    /** Removes the web mode of the Symfony runtime that visit() set. */
+    /**
+     * Removes the web mode of the Symfony runtime that visit() set.
+     */
     #[After]
     public function resetPhemRuntimeMode(): void
     {

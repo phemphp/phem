@@ -17,27 +17,30 @@ use Phem\Bound;
 use Twig\Markup;
 
 /**
- * Renders the HTML attributes of the compiled markup, as React does: boolean attributes, a
- * `style` object, and the `key` of an element. ClassAttribute renders the `class` attribute.
+ * Renders the HTML attributes of the compiled markup: boolean attributes, a `style` object, and
+ * the `key` of an element. ClassAttribute renders the `class` attribute.
  */
 final class Attributes
 {
-    /** React prop names → HTML attribute names. */
+    /**
+     * Prop names → HTML attribute names.
+     */
     public const ALIASES = ['className' => 'class', 'htmlFor' => 'for'];
 
     /**
-     * The attributes that take the text "true" or "false" (lowercase), as in React: a boolean
-     * value is not a boolean attribute for them. Also `aria-*` and `data-*`.
+     * The attributes that take the text "true" or "false" (lowercase). Also `aria-*` and `data-*`.
      */
     private const BOOLEANISH = ['autoreverse', 'contenteditable', 'draggable', 'externalresourcesrequired', 'focusable', 'preservealpha', 'spellcheck', 'value'];
 
     /**
-     * The attributes with a URL that the browser opens or sends a form to, as in React: a
-     * `javascript:` URL in them runs as a script (see attr()).
+     * The attributes with a URL that the browser opens or sends a form to: a `javascript:` URL in
+     * them runs as a script (see attr()).
      */
     private const URLS = ['action', 'formaction', 'href', 'src', 'xlink:href'];
 
-    /** Unitless CSS properties (camelCase), as in React. */
+    /**
+     * Unitless CSS properties (camelCase).
+     */
     private const UNITLESS = [
         'animationIterationCount', 'aspectRatio', 'columnCount', 'columns', 'flex', 'flexGrow', 'flexShrink',
         'fontWeight', 'gridColumn', 'gridRow', 'lineClamp', 'lineHeight', 'opacity', 'order', 'orphans',
@@ -49,7 +52,9 @@ final class Attributes
         return htmlspecialchars($s, \ENT_QUOTES | \ENT_SUBSTITUTE, 'UTF-8');
     }
 
-    /** The HTML attribute name of a prop name (`className` → `class`). */
+    /**
+     * The HTML attribute name of a prop name (`className` → `class`).
+     */
     public static function name(string $name): string
     {
         return self::ALIASES[$name] ?? $name;
@@ -60,7 +65,9 @@ final class Attributes
         return new Markup(null === $key ? '' : 'data-phem-key="'.self::e((string) $key).'"', 'UTF-8');
     }
 
-    /** Adds `data-phem-key` to the first element of an HTML fragment. */
+    /**
+     * Adds `data-phem-key` to the first element of an HTML fragment.
+     */
     public static function keyed(string $html, string $key): string
     {
         if (1 !== preg_match('/^\s*<[a-zA-Z][\w:-]*/', $html, $m)) {
@@ -72,7 +79,7 @@ final class Attributes
 
     /**
      * Whether an attribute name is valid HTML: no space, quote, `<`, `>`, `/`, `=` or control
-     * character, which could end the name and start another attribute.
+     * character.
      */
     public static function isValidName(string $name): bool
     {
@@ -80,10 +87,8 @@ final class Attributes
     }
 
     /**
-     * An attribute with an invalid name (see isValidName()) is not rendered, as in React. A URL
-     * attribute (`href`, `src`, `action`, `formAction`, `xlink:href`) with a `javascript:` URL is
-     * not rendered either: the URL can come from data (the website of a user), and a click would
-     * run it as a script.
+     * An attribute with an invalid name (see isValidName()) is not rendered. A URL attribute with
+     * a `javascript:` URL is not rendered either: a click would run it as a script.
      */
     public static function attr(string $name, mixed $value): Markup
     {
@@ -112,9 +117,8 @@ final class Attributes
     }
 
     /**
-     * `phem:debounce={{ 300 }}` → `data-phem-debounce="300"`, and the same for `phem:throttle`: the
-     * browser waits before it sends the events of the element. `phem:debounce={{ 'blur' }}` sends
-     * them on blur only. Null or false renders nothing.
+     * `phem:debounce={{ 300 }}` → `data-phem-debounce="300"`, and the same for `phem:throttle`.
+     * Null or false renders nothing.
      */
     public static function timing(string $kind, mixed $value): Markup
     {
@@ -136,7 +140,7 @@ final class Attributes
     /**
      * The modifier directives that render the same on an element and in a spread
      * (`{{ ...rest }}`): `phem:debounce` → `data-phem-debounce="300"`, and the others. Returns
-     * null for another name. A new modifier needs only its entry in modifiers().
+     * null for another name.
      */
     public static function modifier(string $name, mixed $value): ?Markup
     {
@@ -145,7 +149,9 @@ final class Attributes
         return null === $render ? null : $render($value);
     }
 
-    /** @return array<string, \Closure(mixed): Markup> */
+    /**
+     * @return array<string, \Closure(mixed): Markup>
+     */
     private static function modifiers(): array
     {
         static $modifiers = null;
@@ -178,9 +184,8 @@ final class Attributes
     }
 
     /**
-     * `phem:keep-scroll` → `data-phem-keep-scroll`: the item in view of the scroll element stays at
-     * its place in each render. `'end'` → `data-phem-keep-scroll="end"`: the element also stays at
-     * its end. Null or false renders nothing.
+     * `phem:keep-scroll` → `data-phem-keep-scroll`, and `'end'` → `data-phem-keep-scroll="end"`.
+     * Null or false renders nothing.
      */
     public static function keepScroll(mixed $mode): Markup
     {
@@ -193,9 +198,8 @@ final class Attributes
     }
 
     /**
-     * `phem:poll={{ 30000 }}` → `data-phem-poll="30000"`: the browser sends the `onPoll` event of
-     * the element at this interval, in milliseconds, while the tab is visible. Null or false
-     * renders nothing: the element does not poll.
+     * `phem:poll={{ 30000 }}` → `data-phem-poll="30000"`: the interval of the `onPoll` event of
+     * the element, in milliseconds. Null or false renders nothing.
      */
     public static function poll(mixed $interval): Markup
     {
@@ -246,9 +250,8 @@ final class Attributes
 
     /**
      * The text of a bound value in a form field (`phem:bind`): a string, a number, the value of a
-     * backed enum, or '' for null. A bool is '1' or ''. A date has the format of the `type` of
-     * the input, in the timezone of the date: `Y-m-d` for `date`, `Y-m-d\TH:i` for `datetime-local`,
-     * `H:i` for `time`, `Y-m` for `month`, `o-\WW` for `week`, and ATOM for another type.
+     * backed enum, or '' for null. A date has the format of the `type` of the input, in the
+     * timezone of the date.
      */
     public static function bindValue(mixed $value, mixed $type = null): string
     {
@@ -332,8 +335,8 @@ final class Attributes
     }
 
     /**
-     * Whether a CSS value is one value: no `;`, `{` or `}` outside of quotes and parentheses
-     * (`url("data:image/png;base64,...")` is valid), and the quotes and parentheses are closed.
+     * Whether a CSS value is one value: no `;`, `{` or `}` outside of quotes and parentheses, and
+     * the quotes and parentheses are closed.
      */
     private static function isCssValue(string $value): bool
     {

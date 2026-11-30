@@ -17,21 +17,8 @@ use Phem\Rendering\Tree;
 
 /**
  * The shape of the last render of a page: for each fiber, the id of its parent, the hash of its
- * own HTML (the HTML without the content of its child fibers, see Fiber::$ownHtml), and whether
- * it read a context (a consumer, see Phem\Rendering\ContextResolver).
- *
- * The browser keeps it in the signed state. With it, an event knows the render from before the
- * handler with no second render, and it knows the path from the page to a fiber.
- *
- * A fiber around the root element (see Fiber::$holdsRoot) has no hash: it is not in the
- * browser, and its HTML has the random token of the root element.
- *
- * In the state, the shape is one string (see encode()), because each event sends it again: the
- * fibers from the page down, in their order, separated by a comma. Each fiber is its id, its
- * hash, and its depth (0 for the page). The parent of a fiber is the last fiber before it with
- * one less depth. The id is the 48 bits of the fiber id (see Fiber::idOf()) and the hash is 48
- * bits, each in 8 base64url characters. A fiber with no hash has no hash characters. A consumer
- * ends with `c`.
+ * own HTML (see Fiber::$ownHtml), and whether it read a context (a consumer). The browser keeps
+ * it in the signed state.
  */
 final class TreeShape
 {
@@ -39,11 +26,17 @@ final class TreeShape
 
     private const CONSUMER = 'c';
 
-    /** @var array<string, list<string>>|null parent id => child ids */
+    /**
+     * @var array<string, list<string>>|null parent id => child ids
+     */
     private ?array $children = null;
-    /** @var array<string, string>|null fiber id => the id of the next child of its parent */
+    /**
+     * @var array<string, string>|null fiber id => the id of the next child of its parent
+     */
     private ?array $next = null;
-    /** @var array<string, true>|null the consumers and their ancestors */
+    /**
+     * @var array<string, true>|null the consumers and their ancestors
+     */
     private ?array $toConsumers = null;
 
     /**
@@ -54,8 +47,7 @@ final class TreeShape
     }
 
     /**
-     * The shape of the page after the last pass of a tree. A fiber that did not render in that
-     * pass keeps the hash of the shape before (see Tree::page()).
+     * The shape of the page after the last pass of a tree.
      */
     public static function of(Tree $tree): self
     {
@@ -88,8 +80,7 @@ final class TreeShape
         $ancestors = [];
 
         foreach (explode(',', $data) as $entry) {
-            // 8 characters of id, 8 characters of hash or none, the depth (8 digits or less), then
-            // `c` for a consumer.
+            // 8 characters of id, 8 characters of hash or none, the depth, then `c` for a consumer.
             $consumer = str_ends_with($entry, self::CONSUMER);
             if ($consumer) {
                 $entry = substr($entry, 0, -1);
@@ -114,7 +105,8 @@ final class TreeShape
     }
 
     /**
-     * The shape as one string, for the state (see the class).
+     * The shape as one string, for the state: the fibers from the page down, in their order,
+     * separated by a comma. Each fiber is its id, its hash, and its depth (0 for the page).
      */
     public function encode(): string
     {
@@ -137,21 +129,24 @@ final class TreeShape
         return self::toBase64(substr(hash('xxh3', $html, true), 0, 6));
     }
 
-    /** The hash of the own HTML of a fiber in the last render, or null. */
+    /**
+     * The hash of the own HTML of a fiber in the last render, or null.
+     */
     public function hashOf(string $id): ?string
     {
         return $this->fibers[$id][1] ?? null;
     }
 
-    /** Whether a fiber read a context in the last render. */
+    /**
+     * Whether a fiber read a context in the last render.
+     */
     public function isConsumer(string $id): bool
     {
         return $this->fibers[$id][2] ?? false;
     }
 
     /**
-     * Whether a fiber is a consumer or has one in its subtree, in the last render: a change of a
-     * context above it must render it (see Phem\Rendering\UpdateScope).
+     * Whether a fiber is a consumer or has one in its subtree, in the last render.
      */
     public function leadsToConsumer(string $id): bool
     {
@@ -167,7 +162,9 @@ final class TreeShape
         return isset($this->toConsumers[$id]);
     }
 
-    /** The id of the parent of a fiber in the last render, or null for the page or an unknown fiber. */
+    /**
+     * The id of the parent of a fiber in the last render, or null for the page or an unknown fiber.
+     */
     public function parentOf(string $id): ?string
     {
         return $this->fibers[$id][0] ?? null;
@@ -178,7 +175,9 @@ final class TreeShape
         return isset($this->fibers[$id]);
     }
 
-    /** The fiber with no parent: the page. */
+    /**
+     * The fiber with no parent: the page.
+     */
     public function root(): ?string
     {
         foreach ($this->fibers as $id => [$parent]) {
@@ -202,7 +201,9 @@ final class TreeShape
         return $this->children[$id] ?? [];
     }
 
-    /** The next child of the parent of a fiber, in their order, or null. */
+    /**
+     * The next child of the parent of a fiber, in their order, or null.
+     */
     public function nextSiblingOf(string $id): ?string
     {
         if (null === $this->next) {
@@ -233,7 +234,9 @@ final class TreeShape
         return array_reverse($path);
     }
 
-    /** @param list<string> $entries */
+    /**
+     * @param list<string> $entries
+     */
     private function encodeFrom(string $id, int $depth, array &$entries): void
     {
         if (1 !== preg_match('/\A'.self::FIBER_PREFIX.'([0-9a-f]{12})\z/', $id, $m)) {

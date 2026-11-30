@@ -22,23 +22,32 @@ use Symfony\Contracts\Service\ResetInterface;
 /**
  * Keeps what Phem did in one request, for the profiler panel (see PhemDataCollector): the
  * render of each fiber in each pass, the event handler, its transaction, and the pushed streams.
- *
- * Phem uses it only in debug mode. With the Stopwatch, the render passes, the handler and the
- * transaction also show in the Performance panel of the profiler.
  */
 final class Profile implements RenderProfiler, ResetInterface
 {
-    /** @var array<int, Tree> the trees, in the order of their first render */
+    /**
+     * @var array<int, Tree> the trees, in the order of their first render
+     */
     private array $trees = [];
-    /** @var list<array{tree: int, pass: int, depth: int, fiber: string, fqcn: string, parent: string|null, time: float, own: float}> */
+    /**
+     * @var list<array{tree: int, pass: int, depth: int, fiber: string, fqcn: string, parent: string|null, time: float, own: float}>
+     */
     private array $renders = [];
-    /** @var list<array{int, float}> the renders that run: [their index in the renders, the time of their children] */
+    /**
+     * @var list<array{int, float}> the renders that run: [their index in the renders, the time of their children]
+     */
     private array $stack = [];
-    /** @var array{name: string, file: string|null, line: int|null, time: float, exception: string|null}|null */
+    /**
+     * @var array{name: string, file: string|null, line: int|null, time: float, exception: string|null}|null
+     */
     private ?array $handler = null;
-    /** @var array{committed: bool, time: float}|null */
+    /**
+     * @var array{committed: bool, time: float}|null
+     */
     private ?array $transaction = null;
-    /** @var list<array{topics: list<string>, names: list<string>, data: string, private: bool}> the published updates (see ProfiledStreamPublisher) */
+    /**
+     * @var list<array{topics: list<string>, names: list<string>, data: string, private: bool}> the published updates (see ProfiledStreamPublisher)
+     */
     private array $streams = [];
 
     public function __construct(private readonly ?Stopwatch $stopwatch = null)
@@ -142,13 +151,17 @@ final class Profile implements RenderProfiler, ResetInterface
         $this->streams[] = ['topics' => $topics, 'names' => $names, 'data' => $data, 'private' => $private];
     }
 
-    /** @return list<array{topics: list<string>, names: list<string>, data: string, private: bool}> */
+    /**
+     * @return list<array{topics: list<string>, names: list<string>, data: string, private: bool}>
+     */
     public function streams(): array
     {
         return $this->streams;
     }
 
-    /** @return list<Tree> the trees that rendered, in their order */
+    /**
+     * @return list<Tree> the trees that rendered, in their order
+     */
     public function trees(): array
     {
         return array_values($this->trees);
@@ -156,8 +169,7 @@ final class Profile implements RenderProfiler, ResetInterface
 
     /**
      * The renders of a tree, in their order. The time is in milliseconds: `time` with the
-     * children, `own` without them. The depth is 0 for a fiber that renders first in its pass
-     * (the page, or a fiber that renders again after an event).
+     * children, `own` without them.
      *
      * @return list<array{pass: int, depth: int, fiber: string, fqcn: string, parent: string|null, time: float, own: float}>
      */
@@ -175,13 +187,17 @@ final class Profile implements RenderProfiler, ResetInterface
         return $out;
     }
 
-    /** @return array{name: string, file: string|null, line: int|null, time: float, exception: string|null}|null */
+    /**
+     * @return array{name: string, file: string|null, line: int|null, time: float, exception: string|null}|null
+     */
     public function handled(): ?array
     {
         return $this->handler;
     }
 
-    /** @return array{committed: bool, time: float}|null */
+    /**
+     * @return array{committed: bool, time: float}|null
+     */
     public function transacted(): ?array
     {
         return $this->transaction;
@@ -197,7 +213,9 @@ final class Profile implements RenderProfiler, ResetInterface
         $this->streams = [];
     }
 
-    /** `Counter::add()`, or `Counter closure` for a closure in render(). */
+    /**
+     * `Counter::add()`, or `Counter closure` for a closure in render().
+     */
     private static function nameOf(\ReflectionFunction $function): string
     {
         $class = $function->getClosureScopeClass()?->getShortName();

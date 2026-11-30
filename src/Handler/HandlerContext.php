@@ -19,11 +19,8 @@ use Symfony\Component\HttpFoundation\Request;
 
 /**
  * The values of an event handler for a Closure or an Expression in an attribute, as Symfony
- * gives them for a controller: the controller is the component, and the arguments are the
- * arguments of the call in the markup (see HandlerCallMiddleware).
- *
- * A Closure gets `($arguments, $request, $component)`. An Expression gets `args`, `request`
- * and `this`.
+ * gives them for a controller. A Closure gets `($arguments, $request, $component)`, and an
+ * Expression gets `args`, `request` and `this`.
  */
 final class HandlerContext
 {
@@ -37,7 +34,9 @@ final class HandlerContext
     ) {
     }
 
-    /** @param array<string, mixed> $arguments */
+    /**
+     * @param array<string, mixed> $arguments
+     */
     public static function of(\Closure $handler, array $arguments, ?Request $request): self
     {
         return new self($arguments, $request, new \ReflectionFunction($handler)->getClosureThis());

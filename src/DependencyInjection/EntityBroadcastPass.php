@@ -21,12 +21,7 @@ use Symfony\Component\DependencyInjection\ContainerBuilder;
 
 /**
  * Gives Phem\Stream\EntityRefreshes the pages and the components of the manifest with
- * #[Broadcast(on: ...)]. With none, it removes the Doctrine listener of the refreshes: a flush
- * has no work for it.
- *
- * It runs after ComponentPass, which loads the compiled classes and functions. A class component
- * is a service, so a change of its attributes rebuilds the container. A function is not: the
- * pass watches the compiled file of each function.
+ * #[Broadcast(on: ...)]. With none, it removes the Doctrine listener of the refreshes.
  */
 final class EntityBroadcastPass implements CompilerPassInterface
 {
@@ -71,8 +66,7 @@ final class EntityBroadcastPass implements CompilerPassInterface
     }
 
     /**
-     * Whether a page or a component has #[Broadcast] with entities. An invalid `on` counts: the
-     * listener tells the error at the first flush (see Phem\Doctrine\EntityBroadcastListener).
+     * Whether a page or a component has #[Broadcast] with entities. An invalid `on` counts.
      */
     private static function hasEntities(ComponentMetadata $metadata, string $name): bool
     {

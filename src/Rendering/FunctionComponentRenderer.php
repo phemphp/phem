@@ -20,9 +20,6 @@ use Phem\Manifest\ComponentKind;
 /**
  * Renders a function component: a call with the props (and slots) and the contexts (see
  * ContextResolver) as named arguments.
- *
- * A template component is also a function. In a template, `{% component %}` renders it as
- * plain Twig (TemplateComponentRenderer); as the root of a page, its function renders here.
  */
 final class FunctionComponentRenderer implements ComponentRenderer
 {

@@ -20,13 +20,13 @@ use Symfony\Component\DependencyInjection\Definition;
 
 /**
  * In the tests (`framework.test: true`), the streams go to a MemoryPublisher: a test runs with
- * no Mercure hub, and a ComponentTester gets the updates of its page (see
- * Phem\Test\ComponentTester::receive()). The pages with #[Broadcast] get their updates in each
- * SAPI: no warning (see Phem\Stream\Subscription).
+ * no Mercure hub.
  */
 final class TestPublisherPass implements CompilerPassInterface
 {
-    /** The service of the MemoryPublisher. A decorator (the profiler) does not hide it. */
+    /**
+     * The service of the MemoryPublisher.
+     */
     public const ID = 'phem.test.stream_publisher';
 
     public function process(ContainerBuilder $container): void

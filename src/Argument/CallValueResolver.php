@@ -19,13 +19,13 @@ use Symfony\Component\HttpKernel\ControllerMetadata\ArgumentMetadata;
 
 /**
  * Gives an argument of a handler call in the markup (`onClick={{ pickReason(r) }}`, see
- * Phem\Handler\HandlerCall) to its parameter. The value comes from the render, as it is: an enum
- * case stays an enum case, and an entity stays an entity. It goes before the other resolvers, so
- * a parameter with the type Event or an entity class gets the value of the call.
+ * Phem\Handler\HandlerCall) to its parameter.
  */
 final class CallValueResolver implements ValueResolverInterface
 {
-    /** @return iterable<mixed> */
+    /**
+     * @return iterable<mixed>
+     */
     public function resolve(Request $request, ArgumentMetadata $argument): iterable
     {
         $call = (array) $request->attributes->get(CallableArguments::CALL, []);

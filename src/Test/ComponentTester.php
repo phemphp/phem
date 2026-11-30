@@ -34,33 +34,27 @@ use PHPUnit\Framework\Assert;
 /**
  * A rendered component or page in a test, with the actions of a user and assertions.
  *
- *     $this->mount(Counter::class, ['label' => 'Clicks'])
- *         ->click('button')
- *         ->assertSee('Clicks 1 times')
- *         ->assertState('count', 1);
+ *     $this->mount(Counter::class)->click('button')->assertState('count', 1);
  *
- * The tester keeps the HTML in a DOM, as a browser does. An action finds the element with a
- * CSS selector, and sends the event as the `phem` Stimulus controller does: the handler of the
- * element or of its closest ancestor, the value of the element, and the fields of a form. The
- * answer morphs the components that changed. An action fails when no handler gets the event,
- * or when the element is disabled: a browser would do nothing.
- *
- * Get one from InteractsWithPhem: mount() for a component, visit() for a page.
+ * An action finds the element with a CSS selector. It fails when no handler gets the event, or
+ * when the element is disabled. Get one from InteractsWithPhem: mount() for a component,
+ * visit() for a page.
  */
 final class ComponentTester
 {
-    /** The DOM events that send the fields of the form of their element. */
+    /**
+     * The DOM events that send the fields of the form of their element.
+     */
     private const FORM_EVENTS = ['submit', 'change', 'input', 'click'];
 
     /**
-     * The events that only the element with the handler gets, not an element in it: a scroll does
-     * not bubble, and the browser makes `visible` and `poll` for the element itself.
+     * The events that only the element with the handler gets, not an element in it.
      */
     private const OWN_EVENTS = ['scroll', 'visible', 'poll'];
 
     /**
      * The events that the browser sends with no action of the user: they do not announce. The
-     * same list as BROWSER_EVENTS in assets/dist/phem_controller.js (a test checks it).
+     * same list as BROWSER_EVENTS in assets/dist/phem_controller.js.
      */
     private const BROWSER_EVENTS = ['load', 'poll', 'visible'];
 
@@ -70,7 +64,9 @@ final class ComponentTester
     private int $status;
     private ?string $redirect;
     private bool $reload = false;
-    /** @var list<array{name: string, detail: mixed}> */
+    /**
+     * @var list<array{name: string, detail: mixed}>
+     */
     private array $dispatched = [];
     /**
      * The new texts of the `phem:announce` elements after the last action (see AnnounceTexts).
@@ -79,16 +75,14 @@ final class ComponentTester
      */
     private array $announced = [];
     /**
-     * The bound fields (`phem:bind`) that the user changed, as the browser keeps them until the
-     * next event: key => the fields of the key, with a function that gives back the server value.
+     * The bound fields (`phem:bind`) that the user changed: key => the fields of the key, with a
+     * function that gives back the server value.
      *
      * @var array<string, list<array{0: Element, 1: \Closure(): void}>>
      */
     private array $edited = [];
     /**
-     * The files that the user selected in the file inputs: input => paths. As in a browser, the
-     * files belong to the element: the morph keeps them when it keeps the element (see
-     * moveFiles()), and a handler that calls `$reply->clearFiles()` empties them.
+     * The files that the user selected in the file inputs: input => paths.
      *
      * @var \SplObjectStorage<Element, list<string>>
      */
@@ -108,17 +102,19 @@ final class ComponentTester
     private array $feedItems = [];
     /**
      * The events of this page with refreshes (see Phem\Stream\SenderToken): the token => the ids
-     * of the fibers that the event rendered. A refresh with the token does not render them again.
+     * of the fibers that the event rendered.
      *
      * @var array<string, array<string, true>>
      */
     private array $sent = [];
-    /** The number of the published updates that the page saw. */
+    /**
+     * The number of the published updates that the page saw.
+     */
     private int $seen;
 
     /**
-     * @param Browser|null                                                     $browser the browser of a page (for visit(), followRedirect() and cookies())
-     * @param \Closure(): list<array{topics: list<string>, data: string}>|null $updates the published updates (see Phem\Stream\MemoryPublisher)
+     * @param Browser|null                                                     $browser the browser of a page
+     * @param \Closure(): list<array{topics: list<string>, data: string}>|null $updates the published updates
      *
      * @internal use InteractsWithPhem::mount() or InteractsWithPhem::visit()
      */
@@ -152,13 +148,9 @@ final class ComponentTester
     /**
      * Presses a keyboard shortcut on the page (`phem:shortcut`): the `key` of the browser event
      * (`k`, `Escape`), with the modifiers that the user holds (`ctrl`, `shift`, `alt`, `meta`, or
-     * `mod`). As in the browser, the first element with the shortcut that is not disabled, hidden
-     * or inert gets a click:
-     *
-     *     ->shortcut('k', ['mod'])
-     *
-     * A field gets the focus in the browser, and no event: here, nothing happens. A link with no
-     * `onClick` opens its page in the browser: here, nothing happens too.
+     * `mod`). The first element with the shortcut that is not disabled, hidden or inert gets a
+     * click: `->shortcut('k', ['mod'])`. Nothing happens for a field, or for a link with no
+     * `onClick`.
      *
      * @param list<string> $modifiers
      */
@@ -189,9 +181,8 @@ final class ComponentTester
     /**
      * Changes the value of a field (`onChange`, `onInput`), as a user does: types a text, checks a
      * checkbox (true or false) or a radio button (true, or the value of a button of its group),
-     * or selects options (a value, or a list of values for `<select multiple>`).
-     *
-     * As in React, `onChange` of a text field gets each change, not only the last one.
+     * or selects options (a value, or a list of values for `<select multiple>`). `onChange` of a
+     * text field gets each change, not only the last one.
      *
      * @param string|int|float|bool|list<string> $value
      */
@@ -235,7 +226,7 @@ final class ComponentTester
      *
      *     ->upload('input[name=photo]', __DIR__.'/ada.jpg')->submit()->assertSee('ada.jpg')
      *
-     * The handler gets a copy of each file, so it can move it. An empty list removes the files.
+     * An empty list removes the files.
      *
      * @param string|list<string> $paths more than one path for `<input type="file" multiple>`
      */
@@ -287,11 +278,10 @@ final class ComponentTester
     }
 
     /**
-     * Drops files on an element (`onDrop`), as a user does. The handler gets them in `$e->files`:
+     * Drops files on an element (`onDrop`), as a user does. The handler gets them in `$e->files`,
+     * and the dropped text in `$e->text`:
      *
      *     ->drop('.dropzone', [__DIR__.'/ada.jpg', __DIR__.'/bob.jpg'])->assertSee('2 photos')
-     *
-     * The handler gets a copy of each file, so it can move it, and the dropped text in `$e->text`.
      *
      * @param string|list<string> $paths
      */
@@ -301,11 +291,10 @@ final class ComponentTester
     }
 
     /**
-     * Pastes files in an element (`onPaste`), as a user does. The handler gets them in `$e->files`:
+     * Pastes files in an element (`onPaste`), as a user does. The handler gets them in
+     * `$e->files`, and the pasted text in `$e->text`:
      *
      *     ->paste('textarea', __DIR__.'/screenshot.png')->assertSee('screenshot.png')
-     *
-     * The handler gets the pasted text in `$e->text`: `->paste('input', text: 'https://…')`.
      *
      * @param string|list<string> $paths
      */
@@ -343,7 +332,7 @@ final class ComponentTester
      * Calls the `onCall` handler of an element, as JS code does with a `phem:call` event. The
      * handler gets the detail in `$e->detail`:
      *
-     *     ->call('ul.board', ['card' => 12, 'column' => 3, 'index' => 0])->assertSee('Card 12 in Done')
+     *     ->call('ul.board', ['card' => 12, 'column' => 3])->assertSee('Card 12 in Done')
      *
      * @param mixed $detail a value that JSON can encode, as the detail of a `CustomEvent`
      */
@@ -409,7 +398,9 @@ final class ComponentTester
         return $this->fireOn($this->enabled($selector), $selector, $type, $event);
     }
 
-    /** @param array<string, mixed> $event values that replace the values of the element */
+    /**
+     * @param array<string, mixed> $event values that replace the values of the element
+     */
     private function fireOn(Element $element, string $selector, string $type, array $event): self
     {
         $data = $this->event($element, $type) ?? Assert::fail(\sprintf('The element "%s" has no handler for the "%s" event.', $selector, $type));
@@ -419,11 +410,10 @@ final class ComponentTester
     }
 
     /**
-     * Loads the `<Suspense>` boundaries that show their fallback, as the browser does when `lazy`
-     * boundaries come into view, or when the stream of a boundary failed: one load event for all
-     * of them. The page shows the other boundaries as at the end of its stream. A
-     * selector loads only one boundary: the boundary of the element (an element in its fallback,
-     * or the boundary). Loaded children can have boundaries too: call load() again.
+     * Loads the `<Suspense>` boundaries that show their fallback, as the browser does: one load
+     * event for all of them. A selector loads only one boundary: the boundary of the element (an
+     * element in its fallback, or the boundary). Loaded children can have boundaries too: call
+     * load() again.
      *
      *     ->assertSee('Loading the report')->load()->assertSee('Rows 3')
      */
@@ -447,10 +437,7 @@ final class ComponentTester
     /**
      * Gets the pushes of other requests (see Phem\Stream\Streams), as the `phem` Stimulus
      * controller does: the updates of the topics of the page since its render or the last
-     * receive(). A stream in the root element marks the component around its target as stale, and
-     * the next event sends it. A `refresh()` sends one event with no handler. Before an `append`
-     * or a `prepend`, an element of the target with the id of a new element is removed. A page
-     * with #[Broadcast], or with a component with #[Broadcast], only:
+     * receive(). A page with #[Broadcast], or with a component with #[Broadcast], only:
      *
      *     $other = $this->visit('/guestbook');
      *     $this->visit('/guestbook')->fill('textarea', 'Hi')->click('button');
@@ -498,14 +485,12 @@ final class ComponentTester
 
     /**
      * Opens a URL in the browser of this page, as a new tab (a page only). The pages of one
-     * browser share its cookies (the session) and its server values, and each page gets its
-     * pushes apart. A relative URL opens from the URL of this page, as a link does. The cookies
-     * that you give go to the browser first, for the host of the URL:
+     * browser share its cookies (the session) and its server values. A relative URL opens from
+     * the URL of this page, as a link does.
      *
-     *     $staff = $this->visit('/login')->submit('form', [...])->followRedirect();
      *     $orders = $staff->visit('/admin/orders', cookies: ['view' => 'compact']);
      *
-     * @param array<string, string> $cookies name => value: more cookies of the browser for the host of the URL, for all its paths
+     * @param array<string, string> $cookies name => value: more cookies of the browser for the host of the URL
      */
     public function visit(string $uri, array $cookies = []): self
     {
@@ -514,8 +499,7 @@ final class ComponentTester
 
     /**
      * The cookies that the browser of this page sends to its URL now (a page only): name =>
-     * value, sorted by name. They include the cookies that the responses of the other pages of
-     * the browser set.
+     * value, sorted by name.
      *
      *     $this->visit('/login')->submit('form', [...])->cookies(); // ['PHPSESSID' => '...']
      *
@@ -526,7 +510,9 @@ final class ComponentTester
         return $this->browser()->cookies($this->driver->url());
     }
 
-    /** Opens the URL of the last redirect (a page only). */
+    /**
+     * Opens the URL of the last redirect (a page only).
+     */
     public function followRedirect(): self
     {
         if (null === $this->redirect) {
@@ -538,7 +524,9 @@ final class ComponentTester
 
     // --- Values ----------------------------------------------------------------------------
 
-    /** The HTML: the document of a page, or the HTML of a component. */
+    /**
+     * The HTML: the document of a page, or the HTML of a component.
+     */
     public function html(): string
     {
         $body = $this->document->body;
@@ -546,13 +534,17 @@ final class ComponentTester
         return $this->driver->isDocument() || null === $body ? $this->document->saveHtml() : $body->innerHTML;
     }
 
-    /** The text in the body, with the white space of the HTML as one space. */
+    /**
+     * The text in the body, with the white space of the HTML as one space.
+     */
     public function text(): string
     {
         return Text::normalize($this->document->body->textContent ?? '');
     }
 
-    /** The DOM of the HTML. Change it only as a user does. */
+    /**
+     * The DOM of the HTML. Change it only as a user does.
+     */
     public function document(): HTMLDocument
     {
         return $this->document;
@@ -639,11 +631,9 @@ final class ComponentTester
     }
 
     /**
-     * Asserts the value of a #[State] property of the page, or of the mounted component.
-     *
-     * With `$in`, the property is of a child component: the closest component with state around
-     * the element that matches this CSS selector, as in the DOM of the browser. With no such
-     * component, it is the page, or the mounted component.
+     * Asserts the value of a #[State] property of the page, or of the mounted component. With
+     * `$in`, the property is of a child component: the closest component with state around the
+     * element that matches this CSS selector.
      *
      *     ->assertState('on', true, in: '#toggle')
      */
@@ -674,7 +664,9 @@ final class ComponentTester
         return $this;
     }
 
-    /** Asserts the HTTP status of the last response (the page, or the last event). */
+    /**
+     * Asserts the HTTP status of the last response (the page, or the last event).
+     */
     public function assertStatus(int $status): self
     {
         Assert::assertSame($status, $this->status, 'The status of the last response.');
@@ -737,9 +729,7 @@ final class ComponentTester
      * Asserts that the last action showed a toast with this message (see Phem\Toasts). With
      * `$type`, the toast has this type too. With `$title`, it has this title too.
      *
-     *     ->assertToast('Saved')
      *     ->assertToast('No stock', ToastType::Error)
-     *     ->assertToast('The file is in your downloads.', title: 'Export complete')
      */
     public function assertToast(string $message, ?ToastType $type = null, ?string $title = null): self
     {
@@ -810,11 +800,7 @@ final class ComponentTester
      * Sends events in their order, as the queue of the `phem` Stimulus controller does, and
      * morphs the components that changed.
      *
-     * Each event sends the bound fields that changed. After the morph, a field that the morph
-     * did not render again gets the server value back, as in a browser: the server did not take
-     * its value, or the value is the same.
-     *
-     * @param array{0: string|list<string>|null, 1: array<string, mixed>, 2?: list<Element>} ...$events handler id (null for `phem:live`, a list for a load of many boundaries), DOM event, and the file inputs whose files it sends
+     * @param array{0: string|list<string>|null, 1: array<string, mixed>, 2?: list<Element>} ...$events handler id (null for `phem:live`, a list for a load), DOM event, and the file inputs whose files it sends
      */
     private function send(array ...$events): self
     {
@@ -831,7 +817,7 @@ final class ComponentTester
             [$handler, $event] = $data;
             $bound = array_map(self::boundValue(...), array_map(static fn (array $fields): array => array_column($fields, 0), $this->edited));
             $stale = array_keys($this->stale);
-            // As the browser: at most EventPayload::MAX_FEEDS items, and the next refresh sends the others.
+            // At most EventPayload::MAX_FEEDS items: the next refresh sends the others.
             $feeds = \array_slice($this->feedItems, 0, EventPayload::MAX_FEEDS);
             // As the browser: the item of a feed goes next to the event, not in it.
             $item = $event['item'] ?? null;
@@ -863,7 +849,7 @@ final class ComponentTester
             }
 
             $this->morph($result);
-            // As the browser, after the morph: the changes of the feeds (see Phem\Http\FeedStreams).
+            // After the morph: the changes of the feeds (see Phem\Http\FeedStreams).
             $this->streams($result->streams, false);
 
             foreach ($this->edited as $fields) {
@@ -896,8 +882,7 @@ final class ComponentTester
 
     /**
      * Renders Turbo Streams: of a push, or of the feeds of an event (see Phem\Http\FeedStreams).
-     * A push marks the component around each target as stale. Returns whether a stream is a refresh
-     * of a component of the page.
+     * Returns whether a stream is a refresh of a component of the page.
      */
     private function streams(string $data, bool $push): bool
     {
@@ -963,10 +948,9 @@ final class ComponentTester
     }
 
     /**
-     * A change of a feed in another request (see Phem\Stream\FeedPush), as in the browser: a
-     * deleted item leaves the page, and a new or a changed item goes back with the refresh of the
-     * components that show the feed. A push of an event of this page skips a component that the
-     * event rendered.
+     * A change of a feed in another request (see Phem\Stream\FeedPush): a deleted item leaves the
+     * page, and a new or a changed item goes back with the refresh of the components that show
+     * the feed.
      */
     private function markFeed(Element $stream): bool
     {
@@ -996,9 +980,7 @@ final class ComponentTester
 
     /**
      * Marks the components of a refresh as stale: the component around the target, the components
-     * of the `targets` selector, or the content of the page for a refresh with neither. As in the
-     * browser, a refresh of an event of this page (`data-phem-sender`) skips a component that the
-     * event rendered with all the components in it.
+     * of the `targets` selector, or the content of the page for a refresh with neither.
      */
     private function markRefresh(Element $stream): bool
     {
@@ -1023,8 +1005,7 @@ final class ComponentTester
     }
 
     /**
-     * Whether the event rendered the component and all the components in it: a refresh of it
-     * renders nothing new.
+     * Whether the event rendered the component and all the components in it.
      *
      * @param array<string, true>|null $rendered the fibers that the event of the refresh rendered
      */
@@ -1043,7 +1024,10 @@ final class ComponentTester
         return true;
     }
 
-    /** Marks the component around an element as stale. Returns false when the element is not in a component. */
+    /**
+     * Marks the component around an element as stale. Returns false when the element is not in a
+     * component.
+     */
     private function markStale(?Element $element): bool
     {
         $component = $element?->closest('[data-phem-c]');
@@ -1057,8 +1041,8 @@ final class ComponentTester
     }
 
     /**
-     * The nodes of an HTML fragment, in the document of the page. The HTML parses as the content of
-     * its parent element: a `<tr>` in a `<tbody>`, an `<option>` in a `<select>`.
+     * The nodes of an HTML fragment, in the document of the page. The HTML parses as the content
+     * of its parent element.
      *
      * @return list<\Dom\Node>
      */
@@ -1078,8 +1062,7 @@ final class ComponentTester
                 Assert::fail(\sprintf('The event updates the component "%s", but the page has no element with this fiber id.', $id));
             }
 
-            // A component that did not render again is a placeholder: as in the browser, the
-            // morph keeps its element.
+            // A component that did not render again is a placeholder: the morph keeps its element.
             $kept = [];
             preg_match_all('/<template data-phem-keep="([^"]+)"><\/template>/', $html, $ids);
             foreach ($ids[1] as $kid) {
@@ -1159,7 +1142,9 @@ final class ComponentTester
         }
     }
 
-    /** The element with a fiber id: the root element of the component, or its `<phem-c>`. */
+    /**
+     * The element with a fiber id: the root element of the component, or its `<phem-c>`.
+     */
     private function component(string $id): ?Element
     {
         return $this->document->querySelector('[data-phem-c="'.$id.'"]');
@@ -1173,7 +1158,7 @@ final class ComponentTester
      */
     private function event(Element $target, string $type, ?Element $submitter = null): ?array
     {
-        // React's onChange gets each key of a text field, also the onChange of its form. A
+        // `onChange` gets each key of a text field, also the `onChange` of its form. A
         // `phem:live` field sends its own events, and the form gets its native change.
         $textChange = static fn (Element $e): bool => self::isTextLike($e) || ('form' === $e->localName && self::isTextLike($target) && !$target->hasAttribute('data-phem-live'));
         $element = match ($type) {
@@ -1218,8 +1203,8 @@ final class ComponentTester
     }
 
     /**
-     * The closest element with a handler for the event, in the root element of the page. As in
-     * the browser, `phem:stop` keeps the events of an element from the handlers around it.
+     * The closest element with a handler for the event, in the root element of the page.
+     * `phem:stop` keeps the events of an element from the handlers around it.
      */
     private function handlerElement(Element $target, string $type): ?Element
     {
@@ -1253,8 +1238,7 @@ final class ComponentTester
 
     /**
      * The fiber id of the closest component with state around an element (its `data-phem-c`),
-     * or null for the root component. A component with no #[State] property
-     * (a `<Root>`, a function component) is not a match.
+     * or null for the root component.
      */
     private function fiberOf(string $selector): ?string
     {
@@ -1270,8 +1254,9 @@ final class ComponentTester
         return null;
     }
 
-    /** The element of a selector: the test fails when no element matches. */
-    /** Clicks an element: its `onClick`, and the `onSubmit` of the form of a submit button. */
+    /**
+     * Clicks an element: its `onClick`, and the `onSubmit` of the form of a submit button.
+     */
     private function clickElement(Element $element, string $label): self
     {
         $form = self::formOf($element);
@@ -1286,9 +1271,9 @@ final class ComponentTester
     }
 
     /**
-     * Whether the shortcut of an element runs, as in the browser: it is not disabled, hidden or
-     * inert, and not in a closed `<dialog>` or in the content of a closed `<details>`. While a
-     * modal dialog is open, only its elements run: here, an open dialog is modal.
+     * Whether the shortcut of an element runs: it is not disabled, hidden or inert, and not in a
+     * closed `<dialog>` or in the content of a closed `<details>`. Here, an open dialog is modal:
+     * only its elements run.
      */
     private function canRunShortcut(Element $element): bool
     {
@@ -1311,12 +1296,17 @@ final class ComponentTester
         return null === $top || $top->contains($element);
     }
 
-    /** @param list<string> $modifiers */
+    /**
+     * @param list<string> $modifiers
+     */
     private static function keyName(string $key, array $modifiers): string
     {
         return implode('+', [...$modifiers, $key]);
     }
 
+    /**
+     * The element of a selector: the test fails when no element matches.
+     */
     private function element(string $selector): Element
     {
         return $this->document->querySelector($selector) ?? Assert::fail(\sprintf('No element matches "%s". %s', $selector, $this->context()));
@@ -1414,7 +1404,9 @@ final class ComponentTester
         $this->edited[$key] = array_values(array_map(static fn (Element $f): array => [$f, self::snapshot($f)], $fields));
     }
 
-    /** @return \Closure(): void gives back the value that the field has now */
+    /**
+     * @return \Closure(): void gives back the value that the field has now
+     */
     private static function snapshot(Element $field): \Closure
     {
         $value = $field->getAttribute('value');
@@ -1467,7 +1459,9 @@ final class ComponentTester
         };
     }
 
-    /** @param string|int|float|bool|list<string> $value */
+    /**
+     * @param string|int|float|bool|list<string> $value
+     */
     private function fillField(Element $form, string $name, string|int|float|bool|array $value): void
     {
         $fields = array_values(array_filter(
@@ -1505,7 +1499,9 @@ final class ComponentTester
         Assert::fail(\sprintf('The radio group "%s" has no button with the value "%s".', $selector, $value));
     }
 
-    /** @return list<Element> */
+    /**
+     * @return list<Element>
+     */
     private function radioGroup(Element $radio): array
     {
         $name = $radio->getAttribute('name');
@@ -1518,7 +1514,9 @@ final class ComponentTester
         return iterator_to_array($scope->querySelectorAll('input[type="radio"][name="'.addcslashes($name, '"\\').'"]'), false);
     }
 
-    /** The form that a submit button submits. */
+    /**
+     * The form that a submit button submits.
+     */
     private static function formOf(Element $element): ?Element
     {
         $submits = match ($element->localName) {
@@ -1547,7 +1545,7 @@ final class ComponentTester
 
     /**
      * The controls of a form that match a selector, in the order of the page, as `form.elements`
-     * has them: also the controls outside the form with its id in their `form` attribute.
+     * has them.
      *
      * @return list<Element>
      */
@@ -1608,7 +1606,7 @@ final class ComponentTester
 
     /**
      * The names of the touched fields of a form (`data-phem-touched`), as the `phem` Stimulus
-     * controller sends them: the server marks them, and a change marks its field.
+     * controller sends them.
      *
      * @return list<string>
      */
@@ -1635,9 +1633,8 @@ final class ComponentTester
     }
 
     /**
-     * The files of the file inputs of a form as [name, path, mode] triples, as `new FormData(form)`
-     * has them (see fileInputs()). The mode is the `data-phem-upload` of the input: a file with no
-     * mode is a [name, path] pair.
+     * The files of the file inputs of a form as [name, path, mode] triples (see fileInputs()). A
+     * file with no `data-phem-upload` mode is a [name, path] pair.
      *
      * @param list<Element> $inputs
      *
@@ -1687,11 +1684,7 @@ final class ComponentTester
 
     /**
      * After a morph: moves the files of the replaced file inputs to the new inputs that the
-     * morph matches with them, as in a browser, where idiomorph keeps the element of the input
-     * and its files. An input with an id matches the new input with the same id. An input with no
-     * id matches the new input at its position among the inputs with its name. The other new
-     * inputs have no files. With no new nodes (a push that is not a morph), the files of the
-     * replaced inputs go away.
+     * morph matches with them (the same id, or the same position among the inputs with its name).
      *
      * @param list<array{0: Element, 1: int}> $old   the file inputs before the morph, with their position (see positions())
      * @param list<\Dom\Node>                 $nodes the new HTML, in the page
@@ -1752,7 +1745,9 @@ final class ComponentTester
         return $positions;
     }
 
-    /** The value of an element, as `el.value` in the browser; null for an element without a value. */
+    /**
+     * The value of an element, as `el.value` in the browser; null for an element without a value.
+     */
     private static function valueOf(Element $element): ?string
     {
         return match ($element->localName) {
@@ -1764,7 +1759,9 @@ final class ComponentTester
         };
     }
 
-    /** @return list<Element> the selected options; the first option of a single select without one */
+    /**
+     * @return list<Element> the selected options; the first option of a single select without one
+     */
     private static function selectedOptions(Element $select): array
     {
         $options = iterator_to_array($select->querySelectorAll('option'), false);
@@ -1793,7 +1790,9 @@ final class ComponentTester
             || ('input' === $element->localName && \in_array(strtolower($element->getAttribute('type') ?? 'text'), self::TEXT_INPUTS, true));
     }
 
-    /** @param string|int|float|bool|list<string> $value */
+    /**
+     * @param string|int|float|bool|list<string> $value
+     */
     private static function scalar(string|int|float|bool|array $value, string $selector): string
     {
         if (\is_array($value) || \is_bool($value)) {
@@ -1813,13 +1812,17 @@ final class ComponentTester
         return array_column(array_filter($this->dispatched, static fn (array $e): bool => $name === $e['name']), 'detail');
     }
 
-    /** The names of the browser events of the last action, for the message of a failed assertion. */
+    /**
+     * The names of the browser events of the last action, for the message of a failed assertion.
+     */
     private function dispatchedNames(): string
     {
         return [] === $this->dispatched ? '' : \sprintf(' (it dispatched "%s")', implode('", "', array_unique(array_column($this->dispatched, 'name'))));
     }
 
-    /** The browser of a page: a mounted component has none. */
+    /**
+     * The browser of a page: a mounted component has none.
+     */
     private function browser(): Browser
     {
         return $this->browser ?? Assert::fail('A mounted component has no browser: use InteractsWithPhem::visit() to test a page.');

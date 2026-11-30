@@ -18,9 +18,6 @@ use TalesFromADev\TailwindMerge\TailwindMergeInterface;
 /**
  * A ClassMerger for Tailwind CSS v4 (`tales-from-a-dev/tailwind-merge-php`): a later class removes
  * the earlier classes of the same group, so `px-2` and then `px-4` gives `px-4`.
- *
- * The service is shared, so the in-memory cache of TailwindMerge stays between the requests of a
- * worker.
  */
 final class TailwindClassMerger implements ClassMerger
 {

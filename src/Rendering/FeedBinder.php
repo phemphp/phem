@@ -20,22 +20,7 @@ use Phem\Stream\BroadcastKeys;
 
 /**
  * Gives a new instance of a class component its feeds (see Phem\Feed): a new feed for each feed
- * property (bind(), before mount()), and then the items that the browser sent for the fiber (see
- * FeedItem and load(), after the state of the instance).
- *
- * The browser sends the signed item (see FeedItemToken). The binder checks it with the scope of
- * the instance, the class of the component and the name of the feed, and loads the item again
- * (see EntityFinder):
- *
- * - The item of the event renders in the feed, so the handlers of the item are found. Its scope is
- *   the page, its route values and the fiber id: an item of another instance (a message of another
- *   room) is not valid.
- * - The item of a push goes in the feed with its change (`append`, `prepend` or `update`). Its
- *   scope is the broadcast key of the push: the instance must have this key (see BroadcastKeys).
- *
- * An item that is not in the database any more, or that is not valid for the instance, does not
- * render: the event does not find its handler, and the page loads again (409), as for a row that
- * another user removed.
+ * property, and then the items that the browser sent for the fiber (see FeedItem).
  *
  * @internal
  */
@@ -49,7 +34,9 @@ final class FeedBinder
     ) {
     }
 
-    /** Sets a new feed on each feed property of a new instance, before its `mount()`. */
+    /**
+     * Sets a new feed on each feed property of a new instance, before its `mount()`.
+     */
     public function bind(object $component): void
     {
         foreach ($this->metadata->feedProperties($component::class) as $property) {

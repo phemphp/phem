@@ -21,7 +21,6 @@ use Twig\Source;
 
 /**
  * Points errors in compiled templates to the `.phem` source: `src/Ui/HomePage.phem` at line 12.
- * The Symfony error page and the console then show the `.phem` file and line.
  */
 final class SourceMapListener
 {

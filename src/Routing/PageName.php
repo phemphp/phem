@@ -15,8 +15,7 @@ namespace Phem\Routing;
 
 /**
  * The name of a page from its component: a class name (`ScientistPage::class`), or the
- * first-class callable of a function page (`ScientistPage(...)`, with `use function`). A function
- * has no `::class`, so its callable gives its name.
+ * first-class callable of a function page (`ScientistPage(...)`, with `use function`).
  */
 final class PageName
 {

@@ -19,7 +19,9 @@ namespace Phem\Binding;
  */
 final class EnumCase
 {
-    /** @var array<class-string<\BackedEnum>, bool> */
+    /**
+     * @var array<class-string<\BackedEnum>, bool>
+     */
     private static array $intBacked = [];
 
     /**

@@ -17,15 +17,13 @@ namespace Phem\Rendering;
  * A member of a component class that phemc does not see: a property or a method of a parent
  * class outside the .phem sources.
  *
- * phemc compiles `{{ title }}` in such a class to `Member::read($this, 'title', self::class)`:
- * the value of the property, else the method as a closure, else null. The member is read in the
- * scope of the class of the markup, as `$this->title` there.
- *
  * @internal
  */
 final class Member
 {
     /**
+     * The value of the property, else the method as a closure, else null.
+     *
      * @param class-string $scope the class that declares the markup
      */
     public static function read(object $component, string $name, string $scope): mixed

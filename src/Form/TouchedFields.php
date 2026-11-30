@@ -16,20 +16,20 @@ namespace Phem\Form;
 use Symfony\Component\HttpFoundation\Request;
 
 /**
- * The fields of a Symfony form that the user touched, by their full name (`signup[email]`). An
- * event of a form gives them to the copy of its request (see Phem\Http\EventRequest): a submit
- * touches all the fields, and another event touches the fields that the browser sends.
- *
- * A name ends with no `[]`: `signup[tags][]` is `signup[tags]`. A touched field touches its
- * parents and its children: `signup[birthday][year]` touches `signup[birthday]`, and
- * `signup[tags]` touches `signup[tags][0]`.
+ * The fields of a Symfony form that the user touched, by their full name (`signup[email]`). A
+ * touched field touches its parents and its children: `signup[birthday][year]` touches
+ * `signup[birthday]`.
  */
 final readonly class TouchedFields
 {
-    /** The attribute of the request of an event of a form that keeps its touched fields. */
+    /**
+     * The attribute of the request of an event of a form that keeps its touched fields.
+     */
     public const string REQUEST_ATTRIBUTE = '_phem_touched';
 
-    /** The HTML attribute that marks a touched field (see TouchedFieldsExtension). */
+    /**
+     * The HTML attribute that marks a touched field (see TouchedFieldsExtension).
+     */
     public const string MARK = 'data-phem-touched';
 
     /**
@@ -63,7 +63,7 @@ final readonly class TouchedFields
 
     /**
      * Touches all the fields of the forms that a handler submits with this request, as a submit
-     * does: for example a handler that saves the form on the click of a button.
+     * does.
      *
      *     $this->form->handleRequest(TouchedFields::touchAll($request));
      */
@@ -74,13 +74,17 @@ final readonly class TouchedFields
         return $request;
     }
 
-    /** Whether the user touched all the fields: the form was submitted. */
+    /**
+     * Whether the user touched all the fields: the form was submitted.
+     */
     public function isAll(): bool
     {
         return null === $this->names;
     }
 
-    /** Whether the user touched a field, one of its parents, or one of its children. */
+    /**
+     * Whether the user touched a field, one of its parents, or one of its children.
+     */
     public function touches(string $name): bool
     {
         if (null === $this->names) {

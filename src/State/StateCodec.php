@@ -20,12 +20,8 @@ use Symfony\Component\HttpFoundation\Request;
  * only for its page component, and only for a time (the maximum age).
  *
  * A signature does not make a state trusted: the browser can send back any state that the
- * server signed for the page before (an older state, or the state of another visitor). Keep
- * limits and security decisions in the database or the session, not in #[State]. With
- * `bind_session`, a signature is valid only for the session that it was made for.
- *
- * The signature is `<issued at>.<HMAC>`. The HMAC covers the page, the time, the session (with
- * `bind_session`) and the JSON.
+ * server signed for the page before. Keep limits and security decisions in the database or the
+ * session, not in #[State].
  */
 final class StateCodec
 {
@@ -60,7 +56,9 @@ final class StateCodec
         return [$json, $issuedAt.'.'.$this->sign($json, $page, $issuedAt, $request)];
     }
 
-    /** @return array<string, mixed>|null null when the signature is not valid, or too old */
+    /**
+     * @return array<string, mixed>|null null when the signature is not valid, or too old
+     */
     public function decode(string $json, string $signature, string $page, ?Request $request = null): ?array
     {
         [$issuedAt, $mac] = explode('.', $signature, 2) + [1 => ''];
@@ -78,9 +76,8 @@ final class StateCodec
     }
 
     /**
-     * Whether a signature is older than the maximum age. The time is in the signature, so the
-     * server can know it before it has the JSON. A value that is not a signature is not too old:
-     * decode() rejects it.
+     * Whether a signature is older than the maximum age. A value that is not a signature is not
+     * too old: decode() rejects it.
      */
     public function isTooOld(string $signature): bool
     {

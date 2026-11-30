@@ -17,10 +17,8 @@ use Phem\Handler\ObjectIdentifier;
 
 /**
  * The values of a name of a topic or a key (see Topics and BroadcastKeys) as strings, with their
- * keys in order: the page and the publisher get the same name for `42` and `"42"`.
- *
- * An enum is its value. With an ObjectIdentifier, an entity is its identifier (not its class: a
- * Doctrine proxy and its entity give the same name).
+ * keys in order: the page and the publisher get the same name for `42` and `"42"`. An enum is
+ * its value. With an ObjectIdentifier, an entity is its identifier.
  */
 final class NameValues
 {
@@ -45,7 +43,9 @@ final class NameValues
         return $values;
     }
 
-    /** @param \Closure(string, mixed): \Throwable $invalid */
+    /**
+     * @param \Closure(string, mixed): \Throwable $invalid
+     */
     private function value(mixed $value, string $key, \Closure $invalid): mixed
     {
         return match (true) {

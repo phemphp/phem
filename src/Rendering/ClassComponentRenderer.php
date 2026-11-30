@@ -24,14 +24,7 @@ use Phem\State\UrlQuery;
 
 /**
  * Renders a class component. The first time a fiber renders in a request, the factory makes its
- * instance, and the props, the contexts and the feeds go into it (see ContextResolver and
- * FeedBinder). A Validation property gets a new Validation. Then the state that the browser sent back is restored;
- * without one, `mount()` initializes it, and the query string of the page request sets the
- * #[Url] properties (see Phem\Attribute\Url). The `mount()` of a page can return a
- * Phem\RedirectTo: the page does not render (see PageRedirect). Each render writes the props and
- * the contexts again and calls `render()`.
- * When a readonly prop changes, a new instance replaces the old one and keeps its state. A
- * readonly slot or markup counts as a change in each render.
+ * instance. Each render writes the props and the contexts again and calls `render()`.
  */
 final class ClassComponentRenderer implements ComponentRenderer
 {
@@ -90,8 +83,7 @@ final class ClassComponentRenderer implements ComponentRenderer
             $this->contexts->assign($component, $fiber);
 
             if ($this->metadata->mountsEachRender($fiber->fqcn)) {
-                // No state in the browser: mount() reads its data again in each render (for
-                // example after a handler of the same event changed it).
+                // No state in the browser: mount() reads its data again in each render.
                 $this->mount($component, $fiber);
             }
         }
@@ -104,8 +96,7 @@ final class ClassComponentRenderer implements ComponentRenderer
     }
 
     /**
-     * Calls `mount()`. The `mount()` of a page can return a RedirectTo: the render of the page
-     * stops (see PageRedirect).
+     * Calls `mount()`.
      *
      * @throws PageRedirect when the `mount()` of the page returns a RedirectTo
      */

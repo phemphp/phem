@@ -27,19 +27,12 @@ use Twig\TemplateWrapper;
 
 /**
  * Renders markup values: an Element becomes Html that renders on first use, and a list of
- * markup becomes an HtmlList.
- * Other values do not change.
- *
- * With the render pass of the Renderer, the markup renders one time in each pass (see
- * Phem\LazyHtml): a component that renders alone in a later pass of an event can print the
- * markup values of its parent again (a slot), and their components render again in it.
+ * markup becomes an HtmlList. Other values do not change.
  */
 final class MarkupResolver implements ResetInterface
 {
     /**
-     * The templates of the markup literals of this request, by name. Environment::render() makes
-     * the cache key and the class of the template again for each call: a list of 5000 rows has
-     * 5000 calls for one template.
+     * The templates of the markup literals of this request, by name.
      *
      * @var array<string, TemplateWrapper>
      */
@@ -50,12 +43,14 @@ final class MarkupResolver implements ResetInterface
         EnvironmentConfigurator::safeHtml($twig);
     }
 
-    /** @param (\Closure(): int)|null $pass the render pass now, or null to render one time only */
+    /**
+     * @param (\Closure(): int)|null $pass the render pass now, or null to render one time only
+     */
     public function resolve(mixed $value, ?\Closure $pass = null): mixed
     {
         if ($value instanceof Element) {
-            // The markup renders when a template prints it. Thus the markup of a branch that does
-            // not show (`{{ on ? yes : no }}`) mounts no component and adds no handler.
+            // The markup renders when a template prints it: the markup of a branch that does not
+            // show mounts no component and adds no handler.
             return new LazyHtml(fn (): string => $this->template($value->template)->render($this->items($value->vars, $pass)), $pass);
         }
 
@@ -69,9 +64,8 @@ final class MarkupResolver implements ResetInterface
     }
 
     /**
-     * The items of an array, with their markup resolved. Only an Element or an array can contain
-     * markup. An array whose items do not change is the same array: the data of a page (for
-     * example its rows) is not copied for each element that gets it.
+     * The items of an array, with their markup resolved. An array whose items do not change is
+     * the same array.
      *
      * @param array<array-key, mixed> $items
      * @param (\Closure(): int)|null  $pass
@@ -99,8 +93,7 @@ final class MarkupResolver implements ResetInterface
     }
 
     /**
-     * The HTML of the output of a component. As in React, a string is text: it is escaped.
-     * Only markup (Html, or other Twig Markup) prints as HTML.
+     * The HTML of the output of a component. A string is text: it is escaped.
      *
      * @param (\Closure(): int)|null $pass the render pass now, or null to render one time only
      */
@@ -109,7 +102,9 @@ final class MarkupResolver implements ResetInterface
         return self::stringify($this->resolve($value, $pass));
     }
 
-    /** A new request can have new templates (after a phemc build in debug mode). */
+    /**
+     * A new request can have new templates (after a phemc build in debug mode).
+     */
     public function reset(): void
     {
         $this->templates = [];

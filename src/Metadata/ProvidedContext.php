@@ -29,7 +29,9 @@ final class ProvidedContext
     ) {
     }
 
-    /** The context that the component provides now: null when the property has no value yet. */
+    /**
+     * The context that the component provides now: null when the property has no value yet.
+     */
     public function valueOf(object $component): mixed
     {
         if (null === $this->property) {

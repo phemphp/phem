@@ -18,8 +18,7 @@ use Phem\Handler\HandlerMiddleware;
 use Phem\Reply;
 
 /**
- * Keeps the handler of an event in the Profile: its name, its time and its exception. It is
- * outside the transaction, so the time includes the commit.
+ * Keeps the handler of an event in the Profile: its name, its time and its exception.
  */
 final class ProfilerMiddleware implements HandlerMiddleware
 {

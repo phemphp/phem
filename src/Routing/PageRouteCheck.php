@@ -19,13 +19,7 @@ use Symfony\Component\Routing\Route;
 /**
  * Checks the route values of a page route: each route value (`{id}`, or a `defaults` key) needs
  * the #[Path] property with the same name, or the parameter with the same name of a function
- * page. The keys that start with `_` are not route values. As for the Doctrine controller
- * arguments, `{slug:post}` maps the value `slug` to the entity prop `post`, so `post` needs an
- * entity type.
- *
- * PageLoader checks a `#[Page]` route before the imports: the values of an import (a
- * `/{tenant}` prefix, a host, the defaults) are not values of the page. PageRoutes checks a route
- * of a route file.
+ * page.
  */
 final class PageRouteCheck
 {

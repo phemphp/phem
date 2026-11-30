@@ -8,14 +8,20 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+## 0.10.2 (2026-11-24)
+
 - phem requires `twig/twig` 3.31.1 or higher, the security release of Twig. Twig 3.31 also
   refuses a spread (`...`) outside a sequence, a mapping and the arguments of a call. phemc
   compiles a spread of attributes to a call, so the templates of phem do not change.
+
+## 0.10.1 (2026-11-23)
 
 - A required `phem-toggle` with an `<input type="hidden">` (a native `<button>`, or an
   `unchecked-value`) stops the submit of a `phem-form` while it is not checked. The browser does
   not validate a hidden input, so the toggle gives `phem-form` and `phem-field` a `valueMissing`
   error with the message of the browser for a required checkbox.
+
+## 0.10.0 (2026-11-23)
 
 - **Breaking** `phem-tabs` no longer supports a tab that is a link (`<a href>`). A bar of links to
   pages is not a tab list: use a `<nav>` with `aria-current="page"`, or `phem-navigation-menu`.
@@ -97,13 +103,21 @@ that break the code of an application start with **Breaking**.
   control with a spread uses the new `phem_control_attrs()`. A click on a control that the server
   rendered disabled and that a script enabled does nothing. See "A disabled element has no
   handler" in `docs/security.md`.
+
+## 0.9.0 (2026-11-23)
+
 - New `phem-palette` controller and `palette_script()` Twig function: the user picks a named palette (a set of colors) next to the light and the dark theme. `{{ palette_script(['base', 'contrast']) }}` in the `<head>` gives `<html>` the stored palette before the first paint (`data-palette`), and a `phem-palette#choose` picker stores the choice in `localStorage`. See "Let the user pick a palette" in `docs/controllers.md`. The language server completes `palette_script()`.
+
+## 0.8.0 (2026-11-22)
 
 - **Breaking** The `#[Async]` event handlers are removed: `Phem\Attribute\Async`, the
   `Phem\Async\*` classes (`Promise`, `AsyncHandlerMessage` and the others), the Messenger handler
   of the worker and `ComponentTester::settle()`. phemc does not report E054 and E055 any more.
   `symfony/messenger` is no longer a suggested package. Run the slow work in your own Messenger
   message handler, and push its result with `Streams`.
+
+## 0.7.0 (2026-11-21)
+
 - An inline `phem-combobox` list (no `popup` part) in a `<dialog>` starts again when the dialog
   closes (its `close` event, after the close animation of `phem-dialog`), as Base UI unmounts the
   popup: the input gets its default value, the filter shows the items of that text, the highlight
@@ -152,10 +166,16 @@ that break the code of an application start with **Breaking**.
   writes the label of the item in the input. The `input` and `change` events go after the event
   of the click, so the server searches the label. An `onClick` handler of the item does not have
   to set the text of the input.
+
+## 0.6.1 (2026-11-21)
+
 - `phemc mcp` has the `--project <dir>` option: the project root, for an agent that starts the
   server in another directory (for example Cursor and VS Code, with `${workspaceFolder}`). The new
   doc "Connect a coding agent to the MCP server" (`docs/mcp-server.md`) shows the setup for Claude
   Code, Cursor, VS Code, Codex and a container.
+
+## 0.6.0 (2026-11-20)
+
 - The website has `/llms-full.txt`: all the docs in one file, in the order of the navigation,
   without the changelog. `/llms.txt` links to it.
 - The check hook of the Claude Code plugin checks only the files of the project of the session:
@@ -323,6 +343,9 @@ that break the code of an application start with **Breaking**.
   closing popup showed all the items again, with no highlight. Escape after a text with no match
   also showed all the items. The next open filters again. An item that the filter hid also gets
   its `data-selected` and `aria-selected` now.
+
+## 0.5.0 (2026-11-18)
+
 - **Breaking**: The reply of a handler moves from `Phem\Event` to the new `Phem\Reply` class. A
   handler declares `Reply $reply`, at any position, alone or with `Event $e`, and calls
   `$reply->toast()`, `$reply->announce()`, `$reply->refresh()`, `$reply->clearFiles()` and
@@ -383,6 +406,9 @@ that break the code of an application start with **Breaking**.
   `--nested-drawers` for a drawer): `0` when no dialog is open in it, as in Base UI. Before, it
   inherited the value of the dialog around it, so a stack style moved and scaled the two dialogs
   in the same way, and the dialog in front covered the dialog behind.
+
+## 0.4.11 (2026-11-18)
+
 - `phem:lock` disables the element of a handler while its event runs:
   `<button onClick={{ submit }} phem:lock>`. At the event, the browser gives the element
   `aria-disabled="true"` at once, before the request goes. The element keeps the focus and sends
@@ -395,6 +421,9 @@ that break the code of an application start with **Breaking**.
   `--<name>-panel-height` and `--<name>-panel-width` variables at the end of the close. Before,
   a panel with `hidden="until-found"` kept its size in px, and got its open height again as an
   empty block after the close.
+
+## 0.4.10 (2026-11-17)
+
 - Fixes of the popups, the menu and the toasts:
   - The morph of an event keeps the `trigger-id` value of `phem-popover`, `phem-menu`,
     `phem-tooltip` and `phem-dialog`, and the attributes of a detached trigger
@@ -495,6 +524,9 @@ that break the code of an application start with **Breaking**.
   `phem-collapsible` with `data-phem-collapsible-hidden-until-found`, has `hidden="until-found"`
   when it is closed, as the `hiddenUntilFound` prop of a Base UI panel. Before, only the
   `hiddenUntilFound` value of the root did this.
+
+## 0.4.9 (2026-11-17)
+
 - **Breaking**: `$e->toast()`, `Toasts::show()` and `new Toast()` give a toast with no type by
   default, as in Base UI: the toast gets no `data-type`. Before, the default was
   `ToastType::Info`. Give `ToastType::Info`, or call `Toasts::info()`, for an info toast.
@@ -710,6 +742,9 @@ that break the code of an application start with **Breaking**.
 - The trigger of an open `phem-dialog` gets `aria-controls`.
 - A press on the backdrop of a `phem-dialog` does not move the focus to the page. After an open
   with the keyboard, the trigger gets the focus back with its focus ring.
+
+## 0.4.8 (2026-11-16)
+
 - Escape on a `phem-popover` gives the focus back to the trigger only when the focus is in the
   popup. Before, Escape on a preview card that the pointer opened focused the link, and the
   keyboard focus then opened the card again after its delay.
@@ -725,9 +760,13 @@ that break the code of an application start with **Breaking**.
   error. In a field with a part of the server, an `error` part with no `data-match` no longer
   shows, so a message does not show two times.
 
+## 0.4.7 (2026-11-16)
+
 - A field of the application in the popup of a `phem-combobox` (an input, a textarea, a select,
   editable content) gets the focus of a mouse press again. v0.4.6 kept the focus in the input of
   the combobox for each press in the popup.
+
+## 0.4.6 (2026-11-16)
 
 - `phem-combobox` keeps the focus in the input on each press in the popup: on the space around the
   items, on a group label, and on a list with `tabindex="-1"`. Before, only a press on an item kept
@@ -735,6 +774,8 @@ that break the code of an application start with **Breaking**.
 - The arrow of a popup with a border points at the center of the anchor. `phem_position.js` gives
   the `left` or the `top` of the arrow from the padding box of the popup. Before, the value was
   from the border box, so a border of 1 px moved the arrow 1 px.
+
+## 0.4.5 (2026-11-16)
 
 - The open animation of a popup in the top layer runs. `phem-popover`, `phem-tooltip`, `phem-menu`,
   `phem-select`, `phem-combobox` and `phem-dialog` give the popup `data-open` and
@@ -748,6 +789,9 @@ that break the code of an application start with **Breaking**.
   element when no toast remains, as Base UI. Before, with the CSS
   `height: var(--toast-frontmost-height, var(--toast-height))`, the first toast after the last
   dismiss had a height of 0.
+
+## 0.4.4 (2026-11-16)
+
 - **Breaking** `phem-tooltip` is only visual, as the Tooltip of Base UI v1.9.0: the popup gets no
   `role="tooltip"`, and the trigger gets no `aria-describedby`. For a description that a screen
   reader reads, give the popup an `id` and `role="tooltip"`, and give the trigger
@@ -805,6 +849,9 @@ that break the code of an application start with **Breaking**.
   `phem-collapsible` gets `data-starting-style` and `data-ending-style`. Enter toggles a switch
   of `phem-toggle`. The viewport of `phem-scroll-area` gets `tabindex="0"` only when it scrolls.
   See docs/controllers.md.
+
+## 0.4.3 (2026-11-15)
+
 - **Breaking** `phem-accordion` does not move the focus between the triggers with the arrow keys
   by default, as the accordion pattern of the ARIA Authoring Practices says now (and Base UI
   v1.9.0). Set `data-phem-accordion-roving-focus-value="true"` for the arrow keys, Home and End.
@@ -824,6 +871,9 @@ that break the code of an application start with **Breaking**.
   click. The position has the `collision-padding-inline` and `flip` values. `phem-field`
   validates on Enter in an `<input>` control. A limited toast gets `inert`, and the title, the
   description and the close button of a toast get `data-type`. See docs/controllers.md.
+
+## 0.4.2 (2026-11-15)
+
 - **Breaking** The default markup of a toast has a content part (`[data-phem-toast-content]`)
   around its text: the description is not a child of the toast root now. A CSS rule such as
   `[data-phem-toast] > [data-phem-toast-description]` does not match. A template of the app does
@@ -841,6 +891,9 @@ that break the code of an application start with **Breaking**.
   and sends `phem-menu:change` with `{ checked, value }`. The state stays after the morph of an
   event, unless the server render gives a new `aria-checked`. An item with an `onClick` handler
   takes its state from the server, as before. See docs/controllers.md.
+
+## 0.4.1 (2026-11-15)
+
 - Accessibility fixes of the controllers, from the browser tests of a Base UI kit. `phem-toggle`
   links a `<span role="checkbox">` or `role="switch"` to the `<label>` around it
   (`aria-labelledby`, or `ariaLabelledByElements` when the label has no id), so a screen reader
@@ -858,6 +911,9 @@ that break the code of an application start with **Breaking**.
   the label of a bound field pointed to an id that was gone (`for="phem-key:bind:…"`), and so did
   the `aria-controls` of the number field buttons and the `aria-activedescendant` of a combobox
   with keyed items. `phem_number.js` uses the `link()` of `phem_aria.js`. See docs/controllers.md.
+
+## 0.4.0 (2026-11-15)
+
 - Fixes after a review of the new controllers. `phem-combobox` with an inline `mode` sends the
   text of the user for a bound input, not the label of the highlighted item (a field can give
   phem its value in `phemValue`). A state that a controller changes in the click of an event is
@@ -1052,6 +1108,9 @@ that break the code of an application start with **Breaking**.
   the item in the input and sends its `input` and `change` events, and the text stays through
   the morph. The popup gets `aria-busy` while an event of the input runs. The server filter does
   not change. See docs/controllers.md.
+
+## 0.3.26 (2026-11-14)
+
 - **Breaking** A named slot tag is now `<Card.footer>`, not `<Card:footer>`. `phemc` gives E013
   for the old form, with the new name in the hint. The compiled Twig does not change.
 - A named slot can be a prop with markup: `<Card footer={{ <em>Saved</em> }} />` is the same as
@@ -1060,6 +1119,9 @@ that break the code of an application start with **Breaking**.
   also works. The compiler checks a slot prop as a slot tag (variables, feeds, `phem:error`). A
   slot that the tag gives two times, or a slot tag outside its component tag, is E013. Markup in
   a prop that is not an `Html` slot stays E031. See docs/syntax.md.
+
+## 0.3.24 (2026-11-13)
+
 - `phem:announce` on an element tells a screen reader its new text after the morph of an event
   of the user, also in a component with no handler, such as a grid with no `#[State]` that loads
   its data in `mount()`. The browser announces each text of these elements that the answer
@@ -1069,10 +1131,16 @@ that break the code of an application start with **Breaking**.
   in another `phem:announce` element is part of the outer text.
   `ComponentTester::assertAnnounced()` also sees these texts. `phemc` gives E032 for a text value
   of `phem:announce`. See docs/events.md.
+
+## 0.3.22 (2026-11-13)
+
 - **Security** The `#[IsGranted]` on the class of a component now applies to a handler method
   of a parent class. A subject of `#[IsGranted]` that names a parameter of the handler must come
   from the call in the markup: before, it fell back to a component property with the same name,
   and the voter checked another object than the handler used.
+
+## 0.3.21 (2026-11-12)
+
 - The `#[IsGranted]` attribute of Symfony protects one event handler: on a handler method, on a
   closure in `render()`, or on the class of a component for all its handlers. The attribute of
   the class and of the method both apply. The subject is the argument of the call in the markup
@@ -1092,6 +1160,9 @@ that break the code of an application start with **Breaking**.
   makes its route value optional, as for a Symfony controller: `#[Page('/blog/{page}')]` and
   `#[Path] public int $page = 1` match `/blog`. Only the last route values of a path can be
   optional. A requirement without a placeholder name is an error. See docs/pages.md.
+
+## 0.3.20 (2026-11-12)
+
 - `data-phem-sync-tabs-value="true"` on the `<Root>` element refreshes the other tabs of the same
   page in the browser after an event of the user, with a `BroadcastChannel`: no `#[Broadcast]`
   and no Mercure hub. A hidden tab refreshes when it becomes visible. A page that comes back from
@@ -1164,6 +1235,8 @@ that break the code of an application start with **Breaking**.
   one event: a "select all" of 100 checkboxes queues one event, with one `phem:done`, not 100.
 - After the morph, a bound field that gets the server value again (a value that the server did
   not take) dispatches `phem:reset`, so the built-in controllers show the new value.
+
+## 0.3.18 (2026-11-10)
 
 - Scroll and screen-reader support after a morph. `phem:scroll-into-view` on an element that an
   event adds (a new comment) scrolls the browser to it after the morph of an event of the user,
@@ -1411,7 +1484,7 @@ that break the code of an application start with **Breaking**.
 
 - Fix: after an event, a kept component with slots showed old HTML when its owner rendered again
   and the slots read an object that the handler changed in place (an entity). The slots now
-  belong to the component that gives them, as in React: a component with slots renders again each
+  belong to the component that gives them: a component with slots renders again each
   time that its owner renders. A component with props only is still kept when it gets the same
   objects. Before, only a function component with a body of one `return <markup>;` (a template
   component) rendered its slots again: a statement in the body, for example `$x = ...;`, made the
@@ -1472,7 +1545,7 @@ that break the code of an application start with **Breaking**.
   marks the touched fields with `data-phem-touched`, and a submit touches all of them.
   `TouchedFields::touchAll($request)` does the same for a handler of another event (a save with
   a click). Phem decorates the request handler of the forms when `symfony/form` is installed.
-- **Breaking:** `onChange` on a `<form>` gets each key of its text fields, as in React. Before, it
+- **Breaking:** `onChange` on a `<form>` gets each key of its text fields. Before, it
   got the native `change` event only (when the user left the field). Add
   `phem:debounce={{ 'blur' }}` to keep the old behavior. A `phem:live` field still sends its own
   events.

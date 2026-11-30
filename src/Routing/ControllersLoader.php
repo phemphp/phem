@@ -19,15 +19,6 @@ use Symfony\Component\Routing\RouteCollection;
 
 /**
  * The `routing.controllers` resource: the routes of the controllers, and the routes of the pages.
- *
- * The `config/routes.yaml` file of a Symfony application (7.4 and later) imports this resource,
- * so a page needs no import of its own, as a controller with a `#[Route]` attribute:
- *
- *     controllers:
- *         resource: routing.controllers
- *
- * It decorates the loader of Symfony. An application without this resource imports the pages
- * with the `phem` type (see PageLoader).
  */
 final class ControllersLoader implements LoaderInterface
 {

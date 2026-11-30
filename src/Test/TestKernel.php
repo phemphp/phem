@@ -25,38 +25,19 @@ use Symfony\Component\Routing\Loader\Configurator\RoutingConfigurator;
 use Symfony\UX\StimulusBundle\StimulusBundle;
 
 /**
- * A Symfony application to test the `.phem` components of a Composer package.
- *
- * The test application is in `tests/app/src`: its pages and components use the components of
- * the package. When the kernel boots, it compiles the test application and the package with
- * phemc, one time in each test run. The project dir is the Symfony default: the directory of
- * the `composer.json` above the file of the kernel, so for a package it is the root of the
- * package.
- *
- *     // tests/Kernel.php
- *     final class Kernel extends \Phem\Test\TestKernel
- *     {
- *     }
- *
- *     <!-- phpunit.xml.dist -->
- *     <php>
- *         <server name="KERNEL_CLASS" value="Acme\Ui\Tests\Kernel"/>
- *     </php>
- *
- * Use InteractsWithPhem in a KernelTestCase to mount the components and visit the pages.
- * Override sourceDir() for another directory of the test application, and buildDir() for
- * another directory of the phemc output (it is also the `phem.build_dir` option). To add bundles,
- * configuration or routes, override registerBundles(), configureContainer() or
- * configureRoutes(), and call the parent method.
- *
- * phemc is the PHEMC_BIN environment variable, `vendor/bin/phemc` of the project, or `phemc` in
- * the PATH. Without phemc, the test is skipped.
+ * A Symfony application to test the `.phem` components of a Composer package:
+ * `final class Kernel extends \Phem\Test\TestKernel {}` in `tests/Kernel.php`, as the
+ * KERNEL_CLASS of PHPUnit. When the kernel boots, it compiles the test application
+ * (`tests/app/src`) and the package with phemc, one time in each test run. Without phemc, the
+ * test is skipped.
  */
 abstract class TestKernel extends Kernel
 {
     use MicroKernelTrait;
 
-    /** @var array<string, true> the project dirs that phemc compiled in this process */
+    /**
+     * @var array<string, true> the project dirs that phemc compiled in this process
+     */
     private static array $built = [];
 
     public function registerBundles(): iterable
@@ -71,13 +52,18 @@ abstract class TestKernel extends Kernel
         parent::boot();
     }
 
-    /** The `.phem` sources of the test application, relative to the project dir. */
+    /**
+     * The `.phem` sources of the test application, relative to the project dir.
+     */
     protected function sourceDir(): string
     {
         return 'tests/app/src';
     }
 
-    /** The phemc output (`phemc build --out`, and the `phem.build_dir` option), relative to the project dir. */
+    /**
+     * The phemc output (`phemc build --out`, and the `phem.build_dir` option), relative to the
+     * project dir.
+     */
     protected function buildDir(): string
     {
         return 'var/phem';
@@ -101,7 +87,9 @@ abstract class TestKernel extends Kernel
         $routes->import('routing.controllers');
     }
 
-    /** Compiles the project with phemc, one time in each process. */
+    /**
+     * Compiles the project with phemc, one time in each process.
+     */
     private function compileSources(): void
     {
         $projectDir = $this->getProjectDir();

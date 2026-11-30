@@ -17,20 +17,14 @@ use Phem\Rendering\RootTag;
 use Twig\Markup;
 
 /**
- * The checked tag of a `<Dynamic>` element (see Phem\Dynamic). phemc checks it once in a
- * variable, and uses the variable for the open tag and for the end tag:
- *
- *     {% set _phem_tag_0 = phem_tag(tag) %}<{{ _phem_tag_0 }} ...>{{ phem_end_tag(_phem_tag_0, content) }}
- *
- * The tag can come from data, so it is checked: a valid name (see TagName), and not an element
- * of self::UNSAFE.
+ * The checked tag of a `<Dynamic>` element (see Phem\Dynamic). The tag can come from data, so it
+ * is checked: a valid name (see TagName), and not an element of self::UNSAFE.
  */
 final class DynamicTag implements \Stringable
 {
     /**
      * The elements that a tag from a value cannot make: the text of `<script>` and `<style>` runs
-     * or applies with no escape, and the attributes of the others load a document or a resource
-     * (`<iframe srcdoc>`, `<object data>`, `<base href>`), also from a spread.
+     * or applies with no escape, and the attributes of the others load a document or a resource.
      */
     private const UNSAFE = ['base' => true, 'embed' => true, 'frame' => true, 'frameset' => true, 'iframe' => true, 'link' => true, 'meta' => true, 'object' => true, 'script' => true, 'style' => true];
 
@@ -40,7 +34,9 @@ final class DynamicTag implements \Stringable
     ) {
     }
 
-    /** The checked tag: `phem_tag(tag)`. */
+    /**
+     * The checked tag: `phem_tag(tag)`.
+     */
     public static function of(mixed $tag): self
     {
         if (!TagName::isValid($tag)) {

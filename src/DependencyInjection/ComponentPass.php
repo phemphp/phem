@@ -34,18 +34,7 @@ use Symfony\Component\HttpFoundation\Session\SessionInterface;
 
 /**
  * Registers each `#[Component]` class of the phemc manifest as a service: autowired,
- * autoconfigured, and not shared (each component instance is a new object). The
- * ContainerComponentFactory gets them through a service locator.
- *
- * An application can define a component service itself (for example to bind an argument);
- * the pass keeps that definition and only makes it not shared.
- *
- * The methods of a class component get services as arguments, as the actions of a controller:
- * the `controller.service_arguments` tag makes a Symfony locator for each public method (see
- * Phem\Argument\CallableArguments). A function page gets a locator of its parameters too (see
- * Phem\Argument\ServiceValueResolver).
- *
- * In debug mode, the container is rebuilt when `phemc build` writes a new manifest.
+ * autoconfigured, and not shared (each component instance is a new object).
  */
 final class ComponentPass implements CompilerPassInterface
 {
@@ -67,7 +56,7 @@ final class ComponentPass implements CompilerPassInterface
         if ($manifest->exists()) {
             $container->addResource(new FileResource($manifestFile));
 
-            // The manifest also loads the classes: they must exist for autowiring. They are not PSR-4 classes.
+            // The manifest also loads the classes (not PSR-4): they must exist for autowiring.
             foreach ($manifest->components() as $def) {
                 if (ComponentKind::ClassComponent !== $def->kind) {
                     continue;
@@ -107,9 +96,7 @@ final class ComponentPass implements CompilerPassInterface
 
     /**
      * The services of the parameters of a function page, as RegisterControllerArgumentLocatorsPass
-     * makes them for a controller method: a parameter with a class or interface type, or with
-     * `#[Autowire]` (a service, a parameter or an expression). `#[Target]` picks a named service. The other value resolvers give the
-     * Request, the session, the event, and the exception of an error page.
+     * makes them for a controller method.
      *
      * @return array<string, Reference>
      */
@@ -127,7 +114,7 @@ final class ComponentPass implements CompilerPassInterface
                     continue;
                 }
 
-                // A parameter or an expression: a service that returns the value, as for a controller.
+                // A parameter or an expression: a service that returns the value.
                 $services[$p->name] = new Reference($id = '.value.'.$container->hash($value));
                 $container->register($id, 'mixed')->setFactory('current')->addArgument([$value]);
 

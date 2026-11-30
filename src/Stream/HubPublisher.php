@@ -18,12 +18,7 @@ use Symfony\Contracts\HttpClient\HttpClientInterface;
 
 /**
  * Publishes to a Mercure hub with its HTTP API: a POST with a publisher token, for a process
- * with no FrankenPHP request (a request of PHP-FPM, a Messenger worker, a command, see
- * SapiPublisher).
- *
- * The token is a JWT (HS256, `typ: at+jwt`) of the modern Mercure protocol: it grants the
- * `publish` action on all the topics, for one minute. The hub needs the publisher key in the
- * issuer of Phem: `issuer phem { publisher { jwt <key> } }` in the Caddyfile.
+ * with no FrankenPHP request (see SapiPublisher).
  */
 final class HubPublisher implements StreamPublisher
 {
@@ -44,7 +39,7 @@ final class HubPublisher implements StreamPublisher
     }
 
     /**
-     * As FrankenPhpPublisher: an error does not fail the work that published, the logger gets it.
+     * An error does not fail the work that published: the logger gets it.
      */
     public function publish(array $topics, string $data, bool $private): void
     {
@@ -86,7 +81,9 @@ final class HubPublisher implements StreamPublisher
         return $header.'.'.$claims.'.'.$signature;
     }
 
-    /** @param array<string, mixed> $data */
+    /**
+     * @param array<string, mixed> $data
+     */
     private static function encode(array $data): string
     {
         return rtrim(strtr(base64_encode(json_encode($data, \JSON_THROW_ON_ERROR | \JSON_UNESCAPED_SLASHES | \JSON_UNESCAPED_UNICODE)), '+/', '-_'), '=');

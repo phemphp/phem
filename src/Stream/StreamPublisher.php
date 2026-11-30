@@ -15,7 +15,7 @@ namespace Phem\Stream;
 
 /**
  * Sends an update to the subscribers of its topics (the Mercure hub of FrankenPHP, see
- * FrankenPhpPublisher). The tests keep the updates (see MemoryPublisher).
+ * FrankenPhpPublisher).
  */
 interface StreamPublisher
 {

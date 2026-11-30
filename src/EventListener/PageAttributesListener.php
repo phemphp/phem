@@ -19,15 +19,14 @@ use Symfony\Component\Routing\Attribute\Route;
 
 /**
  * Gives the attributes of a page component (a class or a function) to the controller of its
- * requests, as for a controller method: `#[IsGranted]`, `#[Cache]` and the other controller attributes of
- * Symfony apply to the page (PageController) and to its events (EventController).
- *
- * Without it, Symfony reads the attributes of PageController, and it ignores the attributes of
- * the page.
+ * requests: `#[IsGranted]`, `#[Cache]` and the other controller attributes of Symfony apply to
+ * the page and to its events.
  */
 final class PageAttributesListener
 {
-    /** @var array<string, array<class-string, list<object>>> */
+    /**
+     * @var array<string, array<class-string, list<object>>>
+     */
     private array $attributes = [];
 
     public function onKernelController(ControllerEvent $event): void
@@ -54,7 +53,9 @@ final class PageAttributesListener
         $event->setController($event->getController(), $attributes);
     }
 
-    /** @return array<class-string, list<object>> */
+    /**
+     * @return array<class-string, list<object>>
+     */
     private function attributesOf(string $page): array
     {
         if (isset($this->attributes[$page])) {

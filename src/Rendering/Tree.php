@@ -16,47 +16,62 @@ namespace Phem\Rendering;
 use Phem\State\TreeShape;
 
 /**
- * The fibers of one page for one request.
- *
- * The server needs no state between requests. The browser keeps the state of all fibers and the
- * shape of the last render (signed), and an event gives them to the server (or the server finds
- * them in the StateCache); a Tree starts from them. For an event, the Renderer
- * renders the fibers on the path to the handler, runs the handler, renders the fibers that can
- * change, and the tree reports which fibers changed since the last render (see EventRenderer).
+ * The fibers of one page for one request. A Tree starts from the state of all fibers and the
+ * shape of the last render, which the browser keeps.
  */
 final class Tree
 {
     public int $pass = 0;
-    /** The fiber of the `<Root>` of the last pass (see Phem\Root). */
+    /**
+     * The fiber of the `<Root>` of the last pass (see Phem\Root).
+     */
     public ?Fiber $rootFiber = null;
 
-    /** @var array<string, Fiber> */
+    /**
+     * @var array<string, Fiber>
+     */
     private array $fibers = [];
     private int $rootIndex = 0;
-    /** @var list<Fiber> */
+    /**
+     * @var list<Fiber>
+     */
     private array $stack = [];
-    /** @var array<string, \Closure> */
+    /**
+     * @var array<string, \Closure>
+     */
     private array $handlers = [];
-    /** @var array<string, int> handler id => the number of handlers with this id */
+    /**
+     * @var array<string, int> handler id => the number of handlers with this id
+     */
     private array $handlerCounts = [];
-    /** @var array<string, true> the ids of the handlers that no event can call: their element is disabled or inert */
+    /**
+     * @var array<string, true> the ids of the handlers that no event can call
+     */
     private array $offHandlers = [];
-    /** @var array<string, array{string, string, list<int|string>}> the bound properties of the pass: key => [fiber id, property, path] */
+    /**
+     * @var array<string, array{string, string, list<int|string>}> the bound properties of the pass: key => [fiber id, property, path]
+     */
     private array $binds = [];
     private ?string $rootToken = null;
-    /** @var array<string, true> the stale fibers: they render with their full subtree, and their HTML always goes to the browser */
+    /**
+     * @var array<string, true> the stale fibers (see markStale())
+     */
     private array $stale = [];
-    /** @var list<Fiber> the `<Suspense>` boundaries that wait for the stream of the page (see defer()) */
+    /**
+     * @var list<Fiber> the `<Suspense>` boundaries that wait for the stream of the page (see defer())
+     */
     private array $deferred = [];
-    /** @var array<string, true> the ids of all the boundaries that defer() got */
+    /**
+     * @var array<string, true> the ids of all the boundaries that defer() got
+     */
     private array $deferredIds = [];
 
     /**
      * @param string                              $page      the page component, or '' for a tree without a page
      * @param array<string, array<string, mixed>> $state     fiber id => state that the browser sent back
      * @param array<string, mixed>                $props     the props of the page: its #[Path] route values (an entity for an entity prop)
-     * @param array<string, mixed>                $values    the route values of the #[Path] props, as the route gives them (an identifier or criteria for an entity prop)
-     * @param array<array-key, mixed>             $query     the query string of the page request, for the #[Url] properties of a new fiber (see Phem\State\UrlQuery)
+     * @param array<string, mixed>                $values    the route values of the #[Path] props, as the route gives them
+     * @param array<array-key, mixed>             $query     the query string of the page request, for the #[Url] properties
      * @param TreeShape                           $shape     the shape of the last render, in the browser
      * @param bool                                $detached  a tree outside a page, for the markup of a push (see Renderer::detached())
      * @param SuspenseLoad                        $suspense  how the `<Suspense>` boundaries that show their fallback load
@@ -77,9 +92,7 @@ final class Tree
 
     /**
      * Breaks the links between the fibers. A fiber and its parent point to each other, so with no
-     * break only the cycle collector of PHP frees the fibers of a request, with their components
-     * and their HTML: a worker keeps them in memory until the collector runs, and each run reads
-     * them all.
+     * break only the cycle collector of PHP frees the fibers of a request.
      */
     public function __destruct()
     {
@@ -91,7 +104,7 @@ final class Tree
 
     /**
      * Puts a `<Suspense>` boundary in the queue of the stream of the page (see SuspenseStream). A
-     * boundary goes in the queue one time only: when its stream fails, it keeps its fallback.
+     * boundary goes in the queue one time only.
      */
     public function defer(Fiber $fiber): void
     {
@@ -104,8 +117,7 @@ final class Tree
     }
 
     /**
-     * The next boundary in the queue of the stream that is still in the page, or null. A boundary
-     * in the fallback of a boundary that loaded before it is not in the page any more.
+     * The next boundary in the queue of the stream that is still in the page, or null.
      */
     public function nextDeferred(): ?Fiber
     {
@@ -118,16 +130,18 @@ final class Tree
         return null;
     }
 
-    /** Whether boundaries wait for the stream of the page. */
+    /**
+     * Whether boundaries wait for the stream of the page.
+     */
     public function hasDeferred(): bool
     {
         return [] !== $this->deferred;
     }
 
     /**
-     * Marks fibers as stale: their element in the browser is not the last render, because a push
-     * changed it (see Phem\Stream\Streams). A stale fiber renders with its full subtree, and
-     * its HTML goes to the browser also when its hash did not change (see changedFibers()).
+     * Marks fibers as stale: a push changed their element in the browser (see
+     * Phem\Stream\Streams). A stale fiber renders with its full subtree, and its HTML goes to the
+     * browser also when its hash did not change.
      */
     public function markStale(string ...$ids): void
     {
@@ -139,7 +153,9 @@ final class Tree
         return isset($this->stale[$id]);
     }
 
-    /** Whether a fiber or one of its ancestors is stale (see markStale()). */
+    /**
+     * Whether a fiber or one of its ancestors is stale (see markStale()).
+     */
     public function refreshes(Fiber $fiber): bool
     {
         if ([] === $this->stale) {
@@ -155,7 +171,9 @@ final class Tree
         return false;
     }
 
-    /** Starts a render pass. */
+    /**
+     * Starts a render pass.
+     */
     public function begin(): void
     {
         ++$this->pass;
@@ -186,7 +204,9 @@ final class Tree
         return $this->fibers[$id] = $fiber;
     }
 
-    /** The index of the next component at the root of the tree. */
+    /**
+     * The index of the next component at the root of the tree.
+     */
     public function nextRootIndex(): int
     {
         return $this->rootIndex++;
@@ -209,12 +229,8 @@ final class Tree
 
     /**
      * Registers an event handler of the current fiber. Its id is stable between requests: the
-     * fiber and the fingerprint of the handler (see HandlerFingerprint), not its position. Only
-     * handlers with the same fingerprint (the same method twice) get a number in their order.
-     *
-     * With `$callable` false, the handler gets its id but no event can call it: its element is
-     * disabled or inert, so the browser sends no event for it (see PhemRuntime::on()). An event
-     * for it runs nothing (see isOff()).
+     * fiber and the fingerprint of the handler (see HandlerFingerprint), not its position. With
+     * `$callable` false, the handler gets its id but no event can call it (see isOff()).
      */
     public function addHandler(\Closure $handler, string $fingerprint, bool $callable = true): string
     {
@@ -246,9 +262,7 @@ final class Tree
     }
 
     /**
-     * Whether the last pass gave this handler id to a disabled or inert element: the event is
-     * a click that the browser queued before the morph that disabled the element, or a request
-     * that a user wrote by hand.
+     * Whether the last pass gave this handler id to a disabled or inert element.
      */
     public function isOff(string $id): bool
     {
@@ -257,9 +271,8 @@ final class Tree
 
     /**
      * Registers a bound #[State] property of a fiber (`phem:bind={{ query }}`), the current fiber
-     * by default, or a path in it (`phem:bind={{ filters.status }}`). Its key is
-     * "<fiber>.<property>", with a JSON key in brackets for each segment of the path
-     * (`<fiber>.rows[3]["name"]`): the browser sends the new value with this key (see BoundValues).
+     * by default, or a path in it. Its key is "<fiber>.<property>", with a JSON key in brackets
+     * for each segment of the path (`<fiber>.rows[3]["name"]`).
      *
      * @param list<int|string> $path
      */
@@ -288,14 +301,12 @@ final class Tree
     }
 
     /**
-     * The fiber of a component instance. It can be a fiber of an earlier pass: a fiber that does
-     * not render again keeps its instance (for example the owner of markup in a slot).
+     * The fiber of a component instance. It can be a fiber of an earlier pass.
      */
     public function fiberOf(object $instance): ?Fiber
     {
-        // Each `phem:bind` asks for the fiber of its component: most often the current fiber, or
-        // a fiber above it for markup in a slot. Each fiber has its own instance (see
-        // ContainerComponentFactory), so the first match is the fiber.
+        // Most often the current fiber, or a fiber above it for markup in a slot. Each fiber has
+        // its own instance, so the first match is the fiber.
         for ($i = \count($this->stack) - 1; $i >= 0; --$i) {
             if ($this->stack[$i]->instance === $instance) {
                 return $this->stack[$i];
@@ -313,7 +324,7 @@ final class Tree
 
     /**
      * Removes a fiber and its subtree from the tree, with the handlers and the bound properties
-     * of this pass: their render threw, so the page does not show them (see Renderer::catching()).
+     * of this pass (see Renderer::catching()).
      */
     public function drop(Fiber $fiber): void
     {
@@ -331,8 +342,7 @@ final class Tree
 
     /**
      * Removes the handlers and the bound properties that a fiber registered in this pass, with
-     * the ones of its subtree: the fiber renders again in the same pass (see Renderer::resume()),
-     * and its handlers get the same ids again.
+     * the ones of its subtree (see Renderer::resume()).
      */
     public function forget(Fiber $fiber): void
     {
@@ -371,7 +381,9 @@ final class Tree
         return $this->state[$id] ?? null;
     }
 
-    /** @return list<Fiber> the fibers that rendered in the last pass (not the kept ones) */
+    /**
+     * @return list<Fiber> the fibers that rendered in the last pass (not the kept ones)
+     */
     public function rendered(): array
     {
         return array_values(array_filter($this->fibers, fn (Fiber $f): bool => $f->pass === $this->pass && !$f->kept));
@@ -379,9 +391,7 @@ final class Tree
 
     /**
      * The fibers of the page after the last pass, from the page down, in their order: fiber id =>
-     * [the parent id, the fiber when it rendered in the last pass]. A fiber that did not render
-     * (kept, or not under a fiber that rendered) is as in the shape of the last render, with its
-     * children.
+     * [the parent id, the fiber when it rendered in the last pass].
      *
      * @return array<string, array{0: string|null, 1: Fiber|null}>
      */
@@ -403,10 +413,8 @@ final class Tree
 
     /**
      * The fibers to update after an event: the fibers that rendered in the last pass and whose own
-     * HTML is not the HTML of the last render (see TreeShape), and the stale fibers (see
-     * markStale()), with no such ancestor. The fibers
-     * around the root element (see Fiber::$holdsRoot) are not in the browser: a change of the page
-     * markup inside the root is a change of the root fiber.
+     * HTML is not the HTML of the last render (see TreeShape), and the stale fibers, with no such
+     * ancestor.
      *
      * @return list<Fiber>
      */
@@ -414,8 +422,7 @@ final class Tree
     {
         $changed = [];
         foreach ($this->rendered() as $f) {
-            // A fiber that the shape does not know (a state from before the shape) compares with
-            // the pass before.
+            // A fiber that the shape does not know compares with the pass before.
             $before = $this->shape->hashOf($f->id) ?? (isset($f->ownHtml[$this->pass - 1]) ? TreeShape::hash($f->ownHtml[$this->pass - 1]) : null);
             if (!$f->holdsRoot && (isset($this->stale[$f->id]) || TreeShape::hash($f->ownHtml[$this->pass] ?? '') !== $before)) {
                 $changed[$f->id] = $f;
@@ -436,7 +443,9 @@ final class Tree
         return $out;
     }
 
-    /** Whether a fiber rendered in this pass, under the fibers of this pass up to the page. */
+    /**
+     * Whether a fiber rendered in this pass, under the fibers of this pass up to the page.
+     */
     private function inPage(Fiber $fiber): bool
     {
         for ($f = $fiber; null !== $f->parent; $f = $f->parent) {
@@ -448,7 +457,9 @@ final class Tree
         return $f->pass === $this->pass;
     }
 
-    /** @param array<string, array{0: string|null, 1: Fiber|null}> $out */
+    /**
+     * @param array<string, array{0: string|null, 1: Fiber|null}> $out
+     */
     private function collect(string $id, ?string $parent, array &$out): void
     {
         $fiber = $this->fibers[$id] ?? null;

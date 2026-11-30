@@ -17,23 +17,13 @@ use Phem\Metadata\ComponentMetadata;
 
 /**
  * The refreshes of an entity change for the pages and the components with
- * #[Broadcast(on: ...)] (see Phem\Attribute\Broadcast). A Doctrine listener gives it the changes
- * of a flush (see Phem\Doctrine\EntityBroadcastListener).
- *
- * A page or a component gets a refresh when the entity is an instance of a class of its `on`
- * (a Doctrine proxy too), and, for an update with a field list, when one of these fields changed:
- *
- * - A page refreshes the URLs where a #[Path] prop has the entity, or one of its related
- *   entities (`$line->order` for a `#[Path] Order $order`). With no such prop, all its URLs.
- * - A component refreshes the instances where a #[BroadcastKey] prop has the entity or a related
- *   entity. With no such prop, all its instances.
- *
- * of() returns the targets and queues nothing: the listener refreshes them after the flush. A
- * deleted entity loses a generated identifier in the flush, so the topics come before it.
+ * #[Broadcast(on: ...)] (see Phem\Attribute\Broadcast).
  */
 final class EntityRefreshes
 {
-    /** @var array<class-string, list<array{0: string, 1: list<string>}>> entity class => [the page or the component, its fields] */
+    /**
+     * @var array<class-string, list<array{0: string, 1: list<string>}>> entity class => [the page or the component, its fields]
+     */
     private array $matches = [];
 
     /**
@@ -63,7 +53,9 @@ final class EntityRefreshes
         return $entities;
     }
 
-    /** Whether a page or a component has a class of `on` that the entity is an instance of. */
+    /**
+     * Whether a page or a component has a class of `on` that the entity is an instance of.
+     */
     public function watches(object $entity): bool
     {
         return [] !== $this->matches($entity);
@@ -177,7 +169,9 @@ final class EntityRefreshes
         return array_values(array_unique([...$fields, ...$of]));
     }
 
-    /** Whether a prop of this type can have the entity: a class type of the entity, also in a union. */
+    /**
+     * Whether a prop of this type can have the entity: a class type of the entity, also in a union.
+     */
     private static function fits(?\ReflectionType $type, object $entity): bool
     {
         return match (true) {

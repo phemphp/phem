@@ -16,26 +16,15 @@ namespace Phem\Handler;
 use Phem\Attribute\MapForm;
 
 /**
- * A handler call with arguments in the markup: `onClick={{ pickReason(r) }}`
- * (`phem_call(pickReason, [r])`). The call does not run during the render: it gives a closure
- * that keeps the handler and the arguments.
- *
- * The arguments are values of the render, not of the browser. The handler id has the fingerprint
- * of the arguments (see HandlerFingerprint), and the event renders the path to the handler again
- * to find it. Thus the browser sends only the id, and it cannot change an argument: an id with
- * other arguments is not found (409).
- *
- * The closure has the object of the handler, so the owner of the handler stays the same (see
- * Phem\Rendering\EventRenderer). The arguments go to the first parameters of the handler. The
- * other parameters get the event, the services and the other controller arguments (see
- * HandlerInvoker). A call of a call adds its arguments after the arguments of the first call.
+ * A handler call with arguments in the markup: `onClick={{ pickReason(r) }}`. The call does not
+ * run during the render: it gives a closure that keeps the handler and the arguments.
  */
 final class HandlerCall
 {
     /**
      * @param list<mixed> $arguments
      *
-     * @return \Closure|null null for no handler (an optional prop), as `onClick={{ null }}`
+     * @return \Closure|null null for no handler (an optional prop)
      */
     public static function bind(mixed $handler, array $arguments): ?\Closure
     {
@@ -79,8 +68,7 @@ final class HandlerCall
     }
 
     /**
-     * A #[MapForm] parameter gets the form of the event (see Phem\Attribute\MapForm): an argument
-     * of the call can't give it. The error shows at the render, not at the first valid submit.
+     * A #[MapForm] parameter gets the form of the event: an argument of the call can't give it.
      */
     private static function checkMapForm(\Closure $target, int $count): void
     {

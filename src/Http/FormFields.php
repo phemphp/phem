@@ -15,12 +15,13 @@ namespace Phem\Http;
 
 /**
  * The form fields of an event, in their order. The browser sends [name, value] pairs, so a name
- * can have more than one value (`<select multiple>`, checkboxes). A hash of name => value also
- * works.
+ * can have more than one value (`<select multiple>`, checkboxes).
  */
 final class FormFields
 {
-    /** @return list<array{string, string}> */
+    /**
+     * @return list<array{string, string}>
+     */
     public static function of(mixed $form): array
     {
         if (!\is_array($form)) {

@@ -23,16 +23,13 @@ use Symfony\Component\HttpKernel\Exception\HttpException;
 /**
  * Gives the files of the uploads of an event to its handler. The event has a `_phem_uploads[]`
  * part for each file that the browser uploaded before the event (see UploadController), with the
- * JSON `{field, token}`. The field is the name of the file input, as for a file part.
- *
- * The UploadMode of the token gives the file. An UploadedFile goes in the files of the request at
- * its field, so a Symfony form gets it as a regular file. Another file (a DirectFile) is only in
- * `$e->files`. The files of the event, with its uploads, have a maximum size together
- * (`phem.max_upload_size`).
+ * JSON `{field, token}`.
  */
 final class UploadResolver
 {
-    /** The multipart parts of the uploads of an event. */
+    /**
+     * The multipart parts of the uploads of an event.
+     */
     public const PART = '_phem_uploads';
 
     /**
@@ -65,7 +62,7 @@ final class UploadResolver
         try {
             foreach ($parts as $part) {
                 [$field, $data, $mode] = $this->upload($part);
-                // Before file(): a file that it makes goes away with the others when the event fails.
+                // Before file(): a file that it makes goes away with the others on a failure.
                 $uploads[] = [$mode, $data];
                 $file = $mode->file($data);
                 $size += (int) ($file instanceof UploadedFile ? $file->getSize() : $file->size);

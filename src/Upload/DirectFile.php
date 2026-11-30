@@ -15,10 +15,10 @@ namespace Phem\Upload;
 
 /**
  * A file that the browser uploaded to a storage before its event (see DirectUploader). The handler
- * gets it in `$e->files`, as it gets an UploadedFile. The file is not on the server.
+ * gets it in `$e->files`.
  *
  * The browser sent the file, so check it before you keep it: the storage has the real size and
- * type. The key comes from DirectUploader::prepare(): the browser cannot change it.
+ * type.
  */
 final class DirectFile
 {

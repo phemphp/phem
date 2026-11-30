@@ -18,9 +18,7 @@ use Symfony\Component\HttpKernel\CacheWarmer\CacheWarmerInterface;
 
 /**
  * Checks the `#[ErrorPage]` attributes (see ErrorPages::check()), so an attribute that is not
- * valid fails the build, not the first error in production. It is not optional: Symfony runs it
- * after each build of the container (in the debug mode, a new phemc build) and in
- * `cache:warmup`.
+ * valid fails the build, not the first error in production.
  */
 final class ErrorPagesWarmer implements CacheWarmerInterface
 {

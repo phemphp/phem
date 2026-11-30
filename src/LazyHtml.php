@@ -15,11 +15,6 @@ namespace Phem;
 
 /**
  * Markup that renders on first use: markup that is never printed renders no component.
- *
- * It renders one time in each render pass of the Renderer (`$pass`): a component that renders
- * alone in a later pass of an event can print the same markup again (a slot of its parent, or a
- * prop), and the components of the markup render again in it. Thus they get the contexts of the
- * new pass, and they stay in the tree of the page.
  */
 class LazyHtml extends Html
 {

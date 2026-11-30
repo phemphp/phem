@@ -18,10 +18,16 @@ namespace Phem\Manifest;
  */
 enum ComponentKind: string
 {
-    /** A `#[Component]` class: a service with props, state and a `render()` method. */
+    /**
+     * A `#[Component]` class: a service with props, state and a `render()` method.
+     */
     case ClassComponent = 'class';
-    /** A PHP function: it gets its props as arguments. */
+    /**
+     * A PHP function: it gets its props as arguments.
+     */
     case FunctionComponent = 'function';
-    /** Markup only: it renders as plain Twig, with no PHP call. */
+    /**
+     * Markup only: it renders as plain Twig, with no PHP call.
+     */
     case TemplateComponent = 'template';
 }

@@ -16,9 +16,7 @@ namespace Phem;
 /**
  * A #[State] property of a parent component, passed to a child component with `phem:bind`:
  * `<TextField phem:bind={{ query }} />`. The child declares a prop of this type, and binds a
- * form field to it: `<input phem:bind={{ value }} />`. The field shows the value of the parent
- * property, and the next event sets the parent property (see BoundValues). The child keeps no
- * copy of the value.
+ * form field to it: `<input phem:bind={{ value }} />`.
  */
 final readonly class Bound
 {

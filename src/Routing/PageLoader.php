@@ -26,40 +26,6 @@ use Symfony\Component\Routing\RouteCollection;
 
 /**
  * The routes of the pages and the event endpoint.
- *
- * A page is a component with the `#[Page]` attribute: a class, or a function (a class component
- * can also have the Symfony `#[Route]` attribute; phemc lists them in the manifest). It renders
- * its document, with a `<Root>` (see Phem\Root). The attribute works as on a controller: path
- * (or localized paths), name, requirements, defaults, methods, host, schemes, condition,
- * priority, env and aliases. Without a name, the route name comes from the component:
- * `App\Ui\CounterPage` → `app_ui_counterpage`. The first route of a page also has the name of the
- * page as an alias: `$urlGenerator->generate(CounterPage::class)`, `path('App\\Ui\\CounterPage')`, and
- * Phem\RedirectTo use it. A `#[Page]` with no path has no route here: its routes are in the
- * route files of the application (see PageRoutes).
- *
- * A route value (`{id}`, or a `defaults` key) goes to the #[Path] property with the same name,
- * or to the parameter with the same name of a function page. As for the parameters of a
- * controller, the default value of the prop or the parameter makes its route value optional
- * (see PageRouteDefaults).
- *
- * Each route value needs a #[Path] property or a parameter (see PageRouteCheck). The check
- * comes before the imports: the values of an import (a `/{tenant}` prefix) are not values of
- * the page. The event routes of the pages come after the imports (see PageRoutes).
- *
- * The `routing.controllers` resource of the application routes has the pages of the application
- * (see ControllersLoader). An application without this resource imports them:
- *
- *     phem:
- *         resource: .
- *         type: phem
- *
- * The pages of a Composer package are not in this resource. The application imports them with
- * the name of the package, for example with a prefix:
- *
- *     acme_ui:
- *         resource: acme/ui
- *         type: phem
- *         prefix: /ui
  */
 final class PageLoader extends Loader
 {
@@ -114,7 +80,10 @@ final class PageLoader extends Loader
         return 'phem' === $type;
     }
 
-    /** `App\Ui\CounterPage` → `app_ui_counterpage` (the Symfony convention for an invokable controller). */
+    /**
+     * `App\Ui\CounterPage` → `app_ui_counterpage` (the Symfony convention for an invokable
+     * controller).
+     */
     public static function routeName(string $page): string
     {
         return strtolower(str_replace('\\', '_', $page));
@@ -134,9 +103,8 @@ final class PageLoader extends Loader
 
         $pages = $this->manifest->pagesOf($resource);
 
-        // An installed package with no pages in the build: the build is older than the package
-        // (after `composer require`, before `phemc build`). Its routes come with the next build,
-        // because the manifest is a resource of the routes.
+        // An installed package with no pages in the build: the build is older than the package.
+        // Its routes come with the next build.
         if ([] === $pages && !(class_exists(InstalledVersions::class) && InstalledVersions::isInstalled($resource))) {
             $packages = $this->manifest->pagePackages();
 

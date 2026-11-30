@@ -21,8 +21,6 @@ use Twig\Source;
 
 /**
  * Loads the templates that phemc compiled, as `@phemc/<file>.<n>.twig`.
- *
- * The directory exists only after the first `phemc build`, so the loader opens it on first use.
  */
 final class TemplateLoader implements LoaderInterface
 {

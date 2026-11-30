@@ -24,15 +24,8 @@ use Phem\State\TreeShape;
 use Psr\Log\LoggerInterface;
 
 /**
- * The dev-mode check of a pure render(), as React StrictMode: after an event, renders the full
- * page again with the new state, and reports each kept fiber whose HTML is not the HTML in the
- * browser. Its render() reads data that is not a prop or state (a service, the time, a global),
- * so the event showed old data.
- *
- * A class component with a plain property that is not readonly (for example a form that a
- * handler sets) is not checked: a handler of an earlier event can have set it.
- *
- * The check doubles the work of an event: Phem uses it only with `kernel.debug`.
+ * The dev-mode check of a pure render(): after an event, renders the full page again with the
+ * new state, and reports each kept fiber whose HTML is not the HTML in the browser.
  */
 final class SkippedRenderCheck
 {
@@ -54,8 +47,7 @@ final class SkippedRenderCheck
         try {
             $this->renderer->render($full);
         } catch (PageRedirect) {
-            // The page redirects now, but the event did not render it: the event does not
-            // redirect, as with no check. There is no HTML to compare.
+            // The page redirects now, but the event did not render it: no HTML to compare.
             return [];
         }
 

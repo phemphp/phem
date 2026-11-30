@@ -22,8 +22,7 @@ use Symfony\Component\HttpKernel\ControllerMetadata\ArgumentMetadata;
 
 /**
  * Gives the object of the form of the event to a #[MapForm] parameter of a handler (see
- * Phem\Attribute\MapForm). Phem\Handler\MapFormMiddleware maps it first: the handler gets the
- * same object.
+ * Phem\Attribute\MapForm).
  */
 final class MapFormValueResolver implements ValueResolverInterface
 {
@@ -31,7 +30,9 @@ final class MapFormValueResolver implements ValueResolverInterface
     {
     }
 
-    /** @return iterable<object> */
+    /**
+     * @return iterable<object>
+     */
     public function resolve(Request $request, ArgumentMetadata $argument): iterable
     {
         $attribute = $argument->getAttributesOfType(MapForm::class)[0] ?? null;

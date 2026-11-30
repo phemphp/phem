@@ -1,4 +1,4 @@
-//! `render()` is pure, as in React: its output depends only on the props and the state. An event
+//! `render()` is pure: its output depends only on the props and the state. An event
 //! renders only the components that can change, so a component that reads other data shows old
 //! data. This check reports the PHP code of a `render()` method or of a function component that
 //! reads other data: a service of the constructor, a static property, a superglobal, or the clock

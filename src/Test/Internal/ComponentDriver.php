@@ -41,11 +41,7 @@ use Symfony\Contracts\Service\ResetInterface;
 
 /**
  * Renders a component with its props, in the process of the test, and runs its events as the
- * EventController does: each event makes the components again, restores the signed state,
- * renders, sets the bound values, runs the handler, renders again, and morphs the components that changed.
- *
- * There is no HTTP request: the access rules of a page do not apply. The services are reset
- * before each event, as between two requests.
+ * EventController does. There is no HTTP request: the access rules of a page do not apply.
  *
  * @internal
  */
@@ -53,7 +49,9 @@ final class ComponentDriver implements Driver
 {
     private Tree $tree;
     private string $html;
-    /** The state of the last render, after a JSON round trip, as the browser keeps it. */
+    /**
+     * The state of the last render, after a JSON round trip, as the browser keeps it.
+     */
     private PageState $state;
     private ?string $redirect = null;
     private string $url = '/';
@@ -78,7 +76,8 @@ final class ComponentDriver implements Driver
         private readonly ?UploadResolver $resolver = null,
     ) {
         $this->state = new PageState();
-        // As the end of the stream of a page: the `<Suspense>` boundaries that are not lazy show their children.
+        // As the end of the stream of a page: the `<Suspense>` boundaries that are not lazy show
+        // their children.
         $this->tree = new Tree($this->component, props: $this->props, suspense: SuspenseLoad::Inline);
 
         $this->html = $this->within($this->request('GET'), function (Request $request): string {
@@ -228,7 +227,7 @@ final class ComponentDriver implements Driver
         $request = Request::create('/', $method, server: 'POST' === $method ? ['CONTENT_TYPE' => 'application/json'] : []);
 
         // A mounted page is the page of the request, as in the kernel: its #[IsGranted] is a rule
-        // of the page, and the rules of a page don't apply here (see Phem\Handler\IsGrantedMiddleware).
+        // of the page, and these rules do not apply here (see Phem\Handler\IsGrantedMiddleware).
         if (class_exists($this->component) && [] !== new \ReflectionClass($this->component)->getAttributes(Route::class, \ReflectionAttribute::IS_INSTANCEOF)) {
             $request->attributes->set('_phem_page', $this->component);
         }
@@ -260,7 +259,9 @@ final class ComponentDriver implements Driver
         }
     }
 
-    /** Sends a request of an upload to the UploadController, as the HTTP kernel does. */
+    /**
+     * Sends a request of an upload to the UploadController, as the HTTP kernel does.
+     */
     private function upload(Request $request): Response
     {
         try {

@@ -16,10 +16,9 @@ namespace Phem\Http;
 use Symfony\Component\HttpFoundation\Request;
 
 /**
- * Whether the browser sent a request from a page of the same origin (against CSRF, see
- * Phem\Controller\EventController and Phem\Upload\UploadController). Without the
- * `Sec-Fetch-Site` and `Origin` headers, the client is not a browser, and a CSRF attack
- * needs one.
+ * Whether the browser sent a request from a page of the same origin (against CSRF). Without the
+ * `Sec-Fetch-Site` and `Origin` headers, the client is not a browser, and a CSRF attack needs
+ * one.
  */
 final class SameOrigin
 {

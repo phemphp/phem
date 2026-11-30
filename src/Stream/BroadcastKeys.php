@@ -22,27 +22,20 @@ use Phem\Rendering\Fiber;
 
 /**
  * The keys of the instances of a component with #[Broadcast]: the element with the fiber id of
- * each instance has them in `data-phem-broadcast`, and a refresh with no target selects them (see
- * PageStreams::refresh()).
- *
- * - The key of the component: all its instances.
- * - With #[BroadcastKey] on props or properties, the key of the instance: the component and the
- *   values of these keys after the render (see NameValues). An entity is its identifier, an enum
- *   is its value. A class component can mark any property, also a private one that mount() sets.
- * - With #[Broadcast(on: ...)] and more than one key prop, the key of each entity key prop alone:
- *   a change of one entity selects these instances (see EntityRefreshes). With one key prop,
- *   this is the key of the instance.
- *
- * A key is an HMAC with the secret of Phem, as a topic (see NameHash): the page does not show the
- * class names or the values of the props.
+ * each instance has them in `data-phem-broadcast`, and a refresh with no target selects them.
+ * A key is an HMAC with the secret of Phem, as a topic (see NameHash).
  */
 final class BroadcastKeys
 {
     public const ATTRIBUTE = 'data-phem-broadcast';
 
-    /** @var array<string, list<string>|null> component => the key props, or null with no #[Broadcast] */
+    /**
+     * @var array<string, list<string>|null> component => the key props, or null with no #[Broadcast]
+     */
     private array $props = [];
-    /** @var array<string, string> component => the key of all its instances */
+    /**
+     * @var array<string, string> component => the key of all its instances
+     */
     private array $components = [];
     private readonly NameValues $values;
 
@@ -59,9 +52,7 @@ final class BroadcastKeys
 
     /**
      * The keys of a fiber for its `data-phem-broadcast`: the key of its component, and the key
-     * of the instance when it has #[BroadcastKey] props or properties. A replacement also has the keys of the
-     * component that it replaces (`#[Component(replaces: ...)]`), with the same props. None when
-     * the components have no #[Broadcast].
+     * of the instance when it has #[BroadcastKey] props or properties.
      *
      * @return list<string>
      */
@@ -82,7 +73,7 @@ final class BroadcastKeys
             $values = $this->valuesOf($fiber, $component);
             $keys[] = $this->instance($component, $values);
 
-            // One entity selects the instances of a component with more key props (see EntityRefreshes).
+            // One entity selects the instances of a component with more key props.
             if (\count($values) > 1 && [] !== $this->metadata->entityBroadcasts($component)) {
                 foreach ($values as $name => $value) {
                     if (\is_object($value) && null !== $this->objects?->identify($value)) {
@@ -96,8 +87,7 @@ final class BroadcastKeys
     }
 
     /**
-     * The key of the instances with an entity in one key prop: the key of the instance of a
-     * component with one key prop, else the key of this prop alone (see ofFiber()).
+     * The key of the instances with an entity in one key prop.
      *
      * @internal see EntityRefreshes
      */
@@ -107,14 +97,10 @@ final class BroadcastKeys
     }
 
     /**
-     * The values of the keys of a fiber: the properties of a class component after its render
-     * (also a private one, null when it has no value), or the props that the parent gave a
-     * function component, with the default values of its
-     * parameters. A prop with no value is null. For the keys of the component that the fiber
-     * replaces, a prop that the replacement takes in its rest prop has the value that the parent
-     * gave, or the default value in the original.
+     * The values of the keys of a fiber: the properties of a class component after its render, or
+     * the props that the parent gave a function component. A prop with no value is null.
      *
-     * @param string|null $component the component of the key props: the component of the fiber, or the component that it replaces
+     * @param string|null $component the component of the fiber, or the component that it replaces
      *
      * @return array<string, mixed>
      */
@@ -135,7 +121,9 @@ final class BroadcastKeys
         return $values;
     }
 
-    /** The value of a property after the render, also a private one, or null when it has none. */
+    /**
+     * The value of a property after the render, also a private one, or null when it has none.
+     */
     private static function read(object $instance, string $name): mixed
     {
         $property = new \ReflectionProperty($instance, $name);
@@ -143,7 +131,9 @@ final class BroadcastKeys
         return $property->isInitialized($instance) ? $property->getValue($instance) : null;
     }
 
-    /** The default value of a prop of a component: a parameter of a function, or a #[Prop] property. */
+    /**
+     * The default value of a prop of a component: a parameter of a function, or a #[Prop] property.
+     */
     private function defaultOf(string $component, string $name): mixed
     {
         if (\function_exists($component)) {
@@ -155,7 +145,9 @@ final class BroadcastKeys
         return null !== $property && $property->hasDefaultValue() ? $property->getDefaultValue() : null;
     }
 
-    /** The key of all the instances of a component. */
+    /**
+     * The key of all the instances of a component.
+     */
     public function ofComponent(string $component): string
     {
         return $this->components[$component] ??= NameHash::of($this->secret, 'broadcast:'.$component);
@@ -192,9 +184,8 @@ final class BroadcastKeys
      *
      * @return list<string>|null
      *
-     * @throws \LogicException when a #[BroadcastKey] is not on a component with #[Broadcast], on a
-     *                         parameter of a function component that is not a prop, or on a property
-     *                         that has no value in each render
+     * @throws \LogicException when a #[BroadcastKey] is not on a component with #[Broadcast], not
+     *                         on a prop, or on a property that has no value in each render
      */
     public function props(string $component): ?array
     {
@@ -250,7 +241,9 @@ final class BroadcastKeys
         }
     }
 
-    /** @param array<string, mixed> $values the values of all the key props */
+    /**
+     * @param array<string, mixed> $values the values of all the key props
+     */
     private function instance(string $component, array $values): string
     {
         $normalized = $this->values->normalize($values, static fn (string $name, mixed $value): \Throwable => new \LogicException(\sprintf('The key prop "%s" of the component "%s" is a "%s": a key prop is a scalar, an enum, an array of them, or an entity.', $name, $component, get_debug_type($value))));

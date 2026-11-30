@@ -16,13 +16,12 @@ namespace Phem\Rendering;
 use Psr\Container\ContainerInterface;
 
 /**
- * Class components are services: the container makes a new instance for each fiber (the
- * constructor gets the dependencies).
+ * Class components are services: the container makes a new instance for each fiber.
  */
 final class ContainerComponentFactory implements ComponentFactory
 {
     /**
-     * @param ContainerInterface $components class component FQCN => service (not shared), set by ComponentPass
+     * @param ContainerInterface $components class component FQCN => service (not shared)
      */
     public function __construct(private readonly ContainerInterface $components)
     {

@@ -19,8 +19,7 @@ use Phem\Handler\TransactionRunner;
 
 /**
  * Runs a handler in a transaction of the default entity manager. `wrapInTransaction()` flushes
- * and commits after the handler. When the handler throws, it rolls back and closes the entity
- * manager (DoctrineBundle resets it for the next request).
+ * and commits after the handler, and rolls back when the handler throws.
  */
 final class DoctrineTransactionRunner implements TransactionRunner
 {

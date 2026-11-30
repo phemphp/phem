@@ -17,17 +17,7 @@ use Phem\Handler\ObjectIdentifier;
 
 /**
  * The route values of a page URL, from the values of its props. For the route
- * `/products/{id:product}`, `['product' => $product]` gives `['id' => 42]`:
- *
- * - the key of a prop with a route value becomes the name of the route value;
- * - a mapped object (`{id:product}`, `{slug:post.slug}`) gives the value of its field: an
- *   identifier of the ObjectIdentifier (Doctrine), a public property, or a getter. A prop with
- *   two route values (`/{year:post.year}/{slug:post}`) gives the two;
- * - an object of a route value with no mapping (`{product}`) gives its identifier;
- * - a backed enum gives its value, also in the query string.
- *
- * A route value name passes as it is (`['id' => 42]`). The other values go to the query string.
- * PageUrlKeys gives the keys of the route values of each page.
+ * `/products/{id:product}`, `['product' => $product]` gives `['id' => 42]`.
  */
 final class PageUrlValues
 {

@@ -73,8 +73,8 @@ final class TwigFunctionsTest extends TestCase
     }
 
     /**
-     * A `javascript:` URL from data in a URL attribute runs as a script on a click, as React
-     * blocks it: in a spread and in a single attribute.
+     * A `javascript:` URL from data in a URL attribute runs as a script on a click. Phem blocks
+     * it in a spread and in a single attribute.
      */
     #[DataProvider('scriptUrls')]
     public function testUrlAttributeOfDataRunsNoScript(string $name, string $url): void

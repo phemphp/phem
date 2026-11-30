@@ -16,9 +16,8 @@ namespace Phem\Rendering;
 use Phem\Handler\ObjectIdentifier;
 
 /**
- * The identity of an item of a feed (see Phem\Feed): its class and its identifier (see
- * ObjectIdentifier), and the id of its element in the browser. The id is the id of the feed
- * element and the identifier values: `phem0123456789ab-messages-41`.
+ * The identity of an item of a feed (see Phem\Feed): its class and its identifier, and the id of
+ * its element in the browser.
  *
  * @internal
  */
@@ -30,12 +29,11 @@ final class FeedIdentity
     }
 
     /**
-     * The class and the identifier of an item. A value of the identifier is a scalar, or a
-     * Stringable object (a UUID) as its string.
+     * The class and the identifier of an item.
      *
      * @return array{0: class-string, 1: array<string, int|float|string|bool>}
      *
-     * @throws \LogicException when the item has no identifier, or a value of its identifier is another object (an association)
+     * @throws \LogicException when the item has no identifier, or a value of it is an association
      */
     public function of(string $feed, object $item): array
     {
@@ -57,8 +55,7 @@ final class FeedIdentity
     }
 
     /**
-     * The key of an item in the id of its element: the value of its identifier, or a hash of a
-     * composite identifier or of a value with other characters than a CSS identifier has.
+     * The key of an item in the id of its element: the value of its identifier, or a hash.
      */
     public function key(string $feed, object $item): string
     {
@@ -72,7 +69,9 @@ final class FeedIdentity
         return $key;
     }
 
-    /** The id of the element of an item: the id of the feed element and the key of the item. */
+    /**
+     * The id of the element of an item: the id of the feed element and the key of the item.
+     */
     public function elementId(string $feedId, string $feed, object $item): string
     {
         return $feedId.'-'.$this->key($feed, $item);

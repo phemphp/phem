@@ -15,28 +15,22 @@ namespace Phem\State;
 
 /**
  * The JSON text of a page state: a JSON object with one entry on each line, in the order of the
- * keys (see PageState for the keys).
- *
- *     {
- *     "_tree":"…",
- *     "phem0123456789ab":{"count":1}
- *     }
- *
- * An event response sends only the entries that changed (see changes()), and a patch of an
- * entry that changed only a bit (see TextPatch). The browser splits its text into entries, sets
- * the changes, and joins the entries again (see apply()): it never encodes a value again, so the
- * text that it sends back is the text that the server signed.
- * json_encode() writes no line break in a value (it escapes it in a string), so each line break
- * is between two entries.
+ * keys (see PageState for the keys). The browser never encodes a value again, so the text that
+ * it sends back is the text that the server signed.
  */
 final class StateJson
 {
     private const FLAGS = \JSON_THROW_ON_ERROR | \JSON_UNESCAPED_SLASHES | \JSON_UNESCAPED_UNICODE | \JSON_PRESERVE_ZERO_FRACTION;
 
-    /** The characters of a key: the browser reads a key with no JSON decoder, and sorts the keys as PHP does. */
+    /**
+     * The characters of a key: the browser reads a key with no JSON decoder, and sorts the keys
+     * as PHP does.
+     */
     private const KEY = '/^[A-Za-z0-9_]+$/D';
 
-    /** @param array<array-key, mixed> $state */
+    /**
+     * @param array<array-key, mixed> $state
+     */
     public static function encode(array $state): string
     {
         $entries = [];
@@ -78,12 +72,8 @@ final class StateJson
 
     /**
      * The entries of a new state that are not the same in the state before it: key => the JSON
-     * text of its value, or null for an entry that the new state does not have. A state before
-     * with another form counts as empty, as in the browser: the changes have all the entries.
-     *
-     * An entry that is in the two states gets a patch of its JSON text (see TextPatch), when the
-     * patch is shorter than the text in the JSON of the response: the shape, and a large #[State]
-     * value of which only a part changed.
+     * text of its value, a patch of it when the patch is shorter (see TextPatch), or null for an
+     * entry that the new state does not have.
      *
      * @param string $after a text of encode()
      *
@@ -139,7 +129,9 @@ final class StateJson
         return self::join($entries);
     }
 
-    /** @param array<array-key, string> $entries key => JSON text */
+    /**
+     * @param array<array-key, string> $entries key => JSON text
+     */
     private static function join(array $entries): string
     {
         if ([] === $entries) {

@@ -25,10 +25,14 @@ use Phem\State\Type\StateValueType;
  */
 final class StateAccessor
 {
-    /** @var iterable<StateType> */
+    /**
+     * @var iterable<StateType>
+     */
     private readonly iterable $types;
 
-    /** @var array<string, StateType|null> "<class>::<property>" => its type, or null for a value as it is */
+    /**
+     * @var array<string, StateType|null> "<class>::<property>" => its type, or null for a value as it is
+     */
     private array $typeOf = [];
 
     /**
@@ -64,8 +68,7 @@ final class StateAccessor
 
     /**
      * Sets the initial StateValue on each uninitialized or null StateValue property of a new
-     * component (for example a Phem\Validation): the component does not write it. The state of
-     * the browser replaces it (see restore()).
+     * component (for example a Phem\Validation).
      */
     public function initialize(object $component): void
     {
@@ -78,9 +81,9 @@ final class StateAccessor
 
     /**
      * Sets the values of the state that the browser sent back: a StateType makes the value of
-     * its properties again (a backed enum becomes a case again).
+     * its properties again.
      *
-     * @param array<string, mixed> $state the state that the browser sent back
+     * @param array<string, mixed> $state
      */
     public function restore(object $component, array $state): void
     {
@@ -95,7 +98,9 @@ final class StateAccessor
         }
     }
 
-    /** The StateType of a property: the first that supports its type. Null for a property with no single named type. */
+    /**
+     * The StateType of a property: the first that supports its type, or null.
+     */
     private function typeOf(\ReflectionProperty $property): ?StateType
     {
         $key = $property->class.'::'.$property->getName();
@@ -119,8 +124,7 @@ final class StateAccessor
 
     /**
      * The state of the fibers of the page, the route values of the page, and the shape of the
-     * tree. A fiber that did not render in the last pass keeps the state that the browser sent:
-     * a fiber whose state changes renders (see UpdateScope).
+     * tree. A fiber that did not render in the last pass keeps the state that the browser sent.
      *
      * @param list<string> $subscribed the components with #[Broadcast] of the first render (see PageState)
      */

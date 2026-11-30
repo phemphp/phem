@@ -20,13 +20,8 @@ use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 
 /**
  * The URL of a page, from its component: a class name, or the first-class callable of a function
- * page (`ScientistPage(...)`). The route loader gives the first route of each page an alias with
- * the name of the page (see PageLoader), so the Symfony URL generator finds it.
- *
- * The values are by prop or by route value: PageUrlValues gives the route value of a prop, and
- * the identifier of an entity (`['product' => $product]` for `/products/{id:product}`). The values
- * that are not route values go to the query string. The markup links with `path(ProductPage)`
- * and `url(ProductPage)`: phemc compiles them to `phem_path()` and `phem_url()`.
+ * page (`ScientistPage(...)`). The values are by prop or by route value (see PageUrlValues), and
+ * the values that are not route values go to the query string.
  */
 final class PageUrlGenerator
 {
@@ -70,7 +65,7 @@ final class PageUrlGenerator
 
     /**
      * The absolute URL of a page (`https://example.com/scientists/5`), as the Twig `url()` gives
-     * it: `url(ProductPage, {...}, true)` in markup gives a URL with no scheme (`//example.com/...`).
+     * it: `url(ProductPage, {...}, true)` in markup gives a URL with no scheme.
      *
      * @param array<string, mixed> $values the values by prop or by route value, and the query string
      */
@@ -79,7 +74,9 @@ final class PageUrlGenerator
         return $this->generate($page, $values, $schemeRelative ? UrlGeneratorInterface::NETWORK_PATH : UrlGeneratorInterface::ABSOLUTE_URL);
     }
 
-    /** The redirect response of a RedirectTo. */
+    /**
+     * The redirect response of a RedirectTo.
+     */
     public function redirect(RedirectTo $redirect): RedirectResponse
     {
         return new RedirectResponse($this->generate($redirect->page, $redirect->values), headers: $redirect->headers);

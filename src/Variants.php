@@ -16,26 +16,8 @@ namespace Phem;
 /**
  * The classes of the variants of a component, as in cva: the base classes, the classes of each
  * value of each axis, and the classes of a combination of values (a compound variant).
- *
- *     static $recipe = variants(
- *         base: 'px-4 py-2',
- *         variants: [
- *             'tone' => ['primary' => 'bg-blue-500 text-white', 'outline' => 'border border-blue-500'],
- *             'size' => ['sm' => 'text-sm', 'lg' => 'text-lg'],
- *         ],
- *         compound: [
- *             [['tone' => Tone::Outline, 'size' => Size::Lg], 'border-2'],
- *         ],
- *     );
- *
- *     return $recipe->apply(tone: $tone, size: $size);
- *
- * The values are enum props, so the PHP defaults of the props are the default variants. A backed
- * enum gives its value, a pure enum its name, and a bool 'true' or 'false'. The result is a
- * ClassList, so the classes of the caller merge into it (see ClassList::merge()).
- *
- * The recipe is strict, so a mistake doesn't silently lose classes: an axis or a value that isn't
- * in the recipe is an error. Give a value that has no classes an empty string.
+ * `$recipe->apply(tone: $tone, size: $size)` gives a ClassList. The recipe is strict: an axis or
+ * a value that isn't in the recipe is an error.
  */
 final readonly class Variants
 {
@@ -92,8 +74,7 @@ final readonly class Variants
     }
 
     /**
-     * A compound variant is a pair: the conditions and the classes. A condition is one value or
-     * a list of values (one of them must match).
+     * A compound variant is a pair: the conditions and the classes.
      *
      * @return array{array<string, list<string>>, mixed}
      */

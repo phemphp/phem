@@ -14,24 +14,16 @@ declare(strict_types=1);
 namespace Phem\Dom;
 
 /**
- * The keys of `phem:key="Enter"` (only they send the `onKeyDown` or `onKeyUp` event of the
- * element) and of `phem:shortcut="mod+k"`. The keys are separated by spaces, each with its
- * modifiers: `Enter`, `ctrl+s`, `shift+Enter`, `mod+k`, `Space`. A key is the `key` of the browser
- * event: one character, or a name such as `Enter`, `Escape` or `ArrowUp`. The key `+` is `+` or
- * `ctrl++`. The names have no case.
- *
- * `mod` is the Command key (`meta`) on a Mac, and `ctrl` on the other systems. It does not go
- * with `ctrl` or `meta` in one key. Here, with no system, `mod` matches `ctrl` or `meta`.
- *
- * The modifiers must match, as in the `phem` controller: `Enter` does not match Shift+Enter.
- * Shift is free for a character that is not a letter, such as `?`, which needs Shift on some
- * keyboards.
+ * The keys of `phem:key="Enter"` and of `phem:shortcut="mod+k"`. The keys are separated by
+ * spaces, each with its modifiers: `Enter`, `ctrl+s`, `shift+Enter`, `mod+k`, `Space`.
  */
 final class KeyFilter
 {
     public const MODIFIERS = ['ctrl', 'shift', 'alt', 'meta'];
 
-    /** The modifiers that the keys can have: also `mod`. */
+    /**
+     * The modifiers that the keys can have: also `mod`.
+     */
     private const KEY_MODIFIERS = [...self::MODIFIERS, 'mod'];
 
     /**

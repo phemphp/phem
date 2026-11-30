@@ -16,9 +16,8 @@ namespace Phem\Path;
 use Phem\Binding\ComponentName;
 
 /**
- * An entity prop gets the entity of its route value from the EntityFinder (Doctrine ORM, when
- * DoctrineBundle is installed): an identifier goes to `find()`, and criteria (field => value,
- * from `{slug:post}`) go to `findOneBy()`.
+ * An entity prop gets the entity of its route value from the EntityFinder: an identifier goes to
+ * `find()`, and criteria (field => value, from `{slug:post}`) go to `findOneBy()`.
  */
 final class EntityPathConverter implements PathValueConverter
 {

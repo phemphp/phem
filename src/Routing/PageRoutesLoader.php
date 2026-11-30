@@ -18,9 +18,8 @@ use Symfony\Component\Config\Loader\LoaderResolverInterface;
 use Symfony\Component\Routing\RouteCollection;
 
 /**
- * Decorates the `routing.loader` service: the loader of the router, which loads all the routes
- * of the application one time. The imports of the route files use the loaders of the resolver,
- * so PageRoutes sees the routes after all the imports.
+ * Decorates the `routing.loader` service (the loader of the router), so PageRoutes sees the
+ * routes after all the imports.
  */
 final class PageRoutesLoader implements LoaderInterface
 {

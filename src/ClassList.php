@@ -14,17 +14,9 @@ declare(strict_types=1);
 namespace Phem;
 
 /**
- * A mergeable `class` value: `classes('px-4 py-2')` in markup, `Phem\classes(...)` in PHP.
- *
- * When one of two values of `class` (or `className`) is a ClassList, the result is a ClassList
- * with the earlier classes and then the later classes (see merge()). So a component keeps its
- * default classes, and the classes of the caller merge into them:
- *
- *     <button className={{ classes('px-4 py-2 bg-blue-500') }} {{ ...rest }} />
- *
- * The classes merge only when the attribute renders: Phem\Dom\ClassAttribute gives them to the
- * ClassMerger of the application, so the later class wins a conflict (`px-2` and then `px-4`
- * gives `px-4` with the Tailwind merger).
+ * A mergeable `class` value: `classes('px-4 py-2')` in markup, `Phem\classes(...)` in PHP. A
+ * component keeps its default classes, and the classes of the caller merge into them:
+ * `<button className={{ classes('px-4 py-2 bg-blue-500') }} {{ ...rest }} />`.
  */
 final readonly class ClassList
 {
@@ -36,9 +28,8 @@ final readonly class ClassList
     }
 
     /**
-     * The inputs are as in clsx: strings (split on white space), lists, nested lists, maps of
-     * conditions (`['active' => $isActive]` keeps `active` when the value is true), other
-     * ClassList values, and null or false (no class).
+     * The inputs are as in clsx: strings, lists, maps of conditions (`['active' => $isActive]`),
+     * other ClassList values, and null or false (no class).
      */
     public static function of(mixed ...$inputs): self
     {
@@ -50,7 +41,7 @@ final readonly class ClassList
 
     /**
      * Two values of the same `class` attribute or prop: a ClassList with the classes of both
-     * when one of them is a ClassList. Else the later value, as in React.
+     * when one of them is a ClassList. Else the later value.
      */
     public static function merge(mixed $earlier, mixed $later): mixed
     {

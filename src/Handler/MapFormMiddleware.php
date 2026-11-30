@@ -23,9 +23,8 @@ use Phem\ToastType;
 
 /**
  * Maps the form of the event for each #[MapForm] parameter of a handler, before the handler and
- * its transaction (see Phem\Attribute\MapForm). When an object is not valid, the handler does not
- * run: the errors go to the Validation property of the component, or the first error with a
- * message goes to an error toast when the component has none. A valid form removes the errors of the last map.
+ * its transaction (see Phem\Attribute\MapForm). When an object is not valid, the handler does
+ * not run.
  */
 final class MapFormMiddleware implements HandlerMiddleware
 {

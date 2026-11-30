@@ -23,36 +23,17 @@ use Symfony\Contracts\Service\ResetInterface;
 /**
  * Pushes Turbo Streams to the open pages with #[Broadcast], or with a component with
  * #[Broadcast], through the Mercure hub:
+ * `$streams->toPage(GuestbookPage::class)->prepend('entries', <li>{{ entry.message }}</li>)`.
  *
- *     public function __construct(private readonly Streams $streams) {}
- *
- *     public function sign(Event $e): void
- *     {
- *         $entry = $this->entries->add($this->name, $this->message);
- *         $this->streams->toPage(GuestbookPage::class)
- *             ->prepend('entries', <li id="entry-{{ entry.id }}">{{ entry.message }}</li>)
- *             ->refresh('stats');
- *     }
- *
- * - toPage() names a page (a class name, or `GuestbookPage(...)` for a function page): all its URLs,
- *   or one URL with its route values. A page or a component with #[Broadcast(on: ...)] needs
- *   no stream for the changes of its entities (see EntityRefreshes). toComponent() names a
- *   component with #[Broadcast]: all the pages that render it. A class component with
- *   #[Broadcast] refreshes itself after its handlers (see Phem\Handler\BroadcastMiddleware).
- *   everywhere() names all the pages with #[Broadcast] (for a part of the layout).
- * - The markup renders at once, outside the page, so it shows the data of now. It is plain
- *   markup: a component in it renders with no fiber id, and an event handler or a `phem:bind`
- *   throws. For interactive content, use refresh(): each browser renders the component of the
- *   target again with a normal event, with its own state and its access rules, as after
- *   Reply::refresh(): a component with no #[State] reads its data again in mount().
- * - The streams go to the hub at the end of the request (see flush()), after the transaction of
- *   the event: a refresh reads the new data. When an event handler throws, its streams are
- *   dropped (see Phem\Handler\StreamsMiddleware).
- * - The same markup goes to all the viewers of the page: do not push data for one user only.
+ * The markup is plain markup: an event handler or a `phem:bind` in it throws, so use refresh()
+ * for interactive content. The same markup goes to all the viewers of the page: do not push data
+ * for one user only.
  */
 final class Streams implements ResetInterface
 {
-    /** @var list<array{0: string, 1: TurboStream}> [topic, stream] */
+    /**
+     * @var list<array{0: string, 1: TurboStream}> [topic, stream]
+     */
     private array $queue = [];
 
     public function __construct(
@@ -69,10 +50,8 @@ final class Streams implements ResetInterface
 
     /**
      * The streams to a page: to all its URLs, or with all its route values to one URL
-     * (`toPage(ScientistPage::class, ['id' => 42])`). An entity prop takes the entity, also a
-     * Doctrine reference (`toPage(OrderPage::class, ['order' => $order])`): all the routes of the
-     * page give the same URL topic (see PathTopicValues). A function page is its first-class
-     * callable (`toPage(GuestbookPage(...))`).
+     * (`toPage(OrderPage::class, ['order' => $order])`). An entity prop takes the entity, also a
+     * Doctrine reference. A function page is its first-class callable.
      *
      * @param class-string|string|\Closure $page
      * @param array<string, mixed>         $values
@@ -83,11 +62,10 @@ final class Streams implements ResetInterface
     }
 
     /**
-     * The streams to a component with #[Broadcast]: to all the pages that render it
-     * (`toComponent(Inbox::class)`, or `toComponent(Inbox(...))` for a function component).
-     * refresh() with no target renders its instances again: all of them, or with the values of
-     * all its key props only the instances with these values
-     * (`toComponent(LikeButton::class, ['post' => $post])`, see Phem\Attribute\Broadcast).
+     * The streams to a component with #[Broadcast]: to all the pages that render it. refresh()
+     * with no target renders its instances again: all of them, or with the values of all its key
+     * props only the instances with these values
+     * (`toComponent(LikeButton::class, ['post' => $post])`).
      *
      * @param class-string|string|\Closure $component
      * @param array<string, mixed>         $key       the values of the key props
@@ -99,17 +77,18 @@ final class Streams implements ResetInterface
         return new PageStreams($this, $this->topics->toComponent($name), [] !== $key ? $this->keys->ofInstance($name, $key) : $this->keys->ofComponent($name), $name);
     }
 
-    /** The streams to all the pages with #[Broadcast]. */
+    /**
+     * The streams to all the pages with #[Broadcast].
+     */
     public function everywhere(): PageStreams
     {
         return new PageStreams($this, Topics::EVERYWHERE);
     }
 
     /**
-     * Publishes the streams that wait, one update for each topic, in their order, with no
-     * refresh two times in a topic. Phem calls it at the end of a request, of a command, and of a
-     * message of a Messenger worker (see Phem\EventListener\StreamListener): call it in another
-     * long process.
+     * Publishes the streams that wait, one update for each topic, in their order. Phem calls it
+     * at the end of a request, of a command, and of a message of a Messenger worker: call it in
+     * another long process.
      */
     public function flush(): void
     {
@@ -138,7 +117,8 @@ final class Streams implements ResetInterface
     }
 
     /**
-     * A refresh and an item of a feed of an event request get the token of the event (see SenderToken).
+     * A refresh and an item of a feed of an event request get the token of the event (see
+     * SenderToken).
      *
      * @internal see PageStreams
      */
@@ -167,7 +147,9 @@ final class Streams implements ResetInterface
         return [$this->feedIdentity->key($feed, $item), $tokens->sign(FeedItemToken::pushScope($key), $component, $feed, $class, $identifier)];
     }
 
-    /** @internal see PageStreams */
+    /**
+     * @internal see PageStreams
+     */
     public function render(Node $markup): string
     {
         return $this->renderer->detached($markup);
@@ -183,7 +165,9 @@ final class Streams implements ResetInterface
         return \count($this->queue);
     }
 
-    /** @internal see Phem\Handler\StreamsMiddleware */
+    /**
+     * @internal see Phem\Handler\StreamsMiddleware
+     */
     public function rollback(int $mark): void
     {
         $this->queue = \array_slice($this->queue, 0, $mark);

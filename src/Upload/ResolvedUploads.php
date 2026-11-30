@@ -30,8 +30,7 @@ final class ResolvedUploads
     }
 
     /**
-     * Ends the uploads after the event, as PHP removes an uploaded file at the end of the
-     * request. A file that the handler moved stays.
+     * Ends the uploads after the event. A file that the handler moved stays.
      */
     public function release(): void
     {

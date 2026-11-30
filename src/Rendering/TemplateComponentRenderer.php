@@ -29,10 +29,7 @@ final class TemplateComponentRenderer
 
     /**
      * With children or slots, $template is the embedded template of the caller, and its
-     * blocks are the slots. The slots are props, so the template can test them
-     * (`{% if footer %}`) and a required slot is given. The component template (the parent of
-     * $template) renders, not $template: its slot blocks print the slot props, so each slot
-     * renders once. With block inheritance, a slot that the template tests renders two times.
+     * blocks are the slots.
      *
      * @param array<string, mixed>   $props
      * @param array<string, mixed>   $caller the Twig context of the caller (for slots)

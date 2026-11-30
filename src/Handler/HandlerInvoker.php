@@ -20,12 +20,7 @@ use Symfony\Component\HttpFoundation\Request;
 
 /**
  * Runs an event handler through the HandlerMiddleware chain. The first middleware is the
- * outermost one. At the end of the chain, the handler gets its arguments as a Symfony
- * controller (see CallableArguments): the arguments of its call in the markup (see HandlerCall),
- * the event, the reply, the request, the services.
- *
- * The middlewares get the handler of a call, not the closure of the call: they read the
- * attributes and the object of the handler.
+ * outermost one.
  */
 final class HandlerInvoker
 {

@@ -19,14 +19,9 @@ use Phem\LazyHtml;
 use Twig\Markup;
 
 /**
- * Compares what a parent gives a fiber in two passes, as React compares props with `Object.is`:
- * the same scalars and arrays, the same objects (identity), a closure with the same fingerprint
- * and the same `$this`, and markup with the same HTML. Lazy markup (a slot, markup that renders a
- * component) is the same only when it is the same object.
- *
- * An object that a handler changes in place (an entity) is the same object: the fibers that get
- * it as a prop do not render again. The slots are not props: they render again with their owner
- * (see UpdateScope).
+ * Compares what a parent gives a fiber in two passes: the same scalars and arrays, the same
+ * objects (identity), a closure with the same fingerprint and the same `$this`, and markup with
+ * the same HTML.
  *
  * @internal
  */

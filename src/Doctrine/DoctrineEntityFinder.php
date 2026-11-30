@@ -20,8 +20,7 @@ use Phem\Path\EntityFinder;
 
 /**
  * Finds the entities of the `#[Path]` props with the entity manager of their class, as the
- * Doctrine `EntityValueResolver` does for controller arguments: an identifier goes to `find()`,
- * and criteria go to `findOneBy()`.
+ * Doctrine `EntityValueResolver` does for controller arguments.
  */
 final class DoctrineEntityFinder implements EntityFinder
 {

@@ -70,8 +70,7 @@ final class PropBinder
     }
 
     /**
-     * The context of a template component: the props, then the parameter defaults. As in a
-     * PHP call, the variadic parameter (`...$rest`) gets the props that no parameter takes.
+     * The context of a template component: the props, then the parameter defaults.
      *
      * @param array<string, mixed> $props
      * @param array<string, Html>  $slots
@@ -104,11 +103,8 @@ final class PropBinder
     }
 
     /**
-     * Whether a readonly prop of a class component that is set gets another value: assign()
-     * cannot write it, so the component needs a new instance.
-     *
-     * Markup that renders on first use (a slot, a markup literal) counts as another value: to
-     * compare it, it must render before render(), so its components get other fiber ids.
+     * Whether a readonly prop of a class component that is set gets another value, so the
+     * component needs a new instance.
      *
      * @param array<string, mixed> $props
      * @param array<string, Html>  $slots
@@ -135,9 +131,8 @@ final class PropBinder
     }
 
     /**
-     * Writes the props (and slots) into a class component. A missing prop gets its default,
-     * and the rest prop gets the props that no other prop takes. A readonly prop that is set
-     * keeps its value (see changesReadonly()).
+     * Writes the props (and slots) into a class component. A readonly prop that is set keeps
+     * its value (see changesReadonly()).
      *
      * @param array<string, mixed> $props
      * @param array<string, Html>  $slots
@@ -178,7 +173,7 @@ final class PropBinder
 
     /**
      * Whether a readonly prop gets another value. Markup that renders on first use counts as
-     * another value, and a hash (the rest prop) differs when one of its values differs.
+     * another value.
      */
     private static function differs(mixed $old, mixed $new): bool
     {
@@ -197,7 +192,9 @@ final class PropBinder
         return $old !== $new;
     }
 
-    /** The value of a prop for its type: each converter gets the value of the one before. */
+    /**
+     * The value of a prop for its type: each converter gets the value of the one before.
+     */
     private function convert(?\ReflectionType $type, mixed $value, string $component, string $prop): mixed
     {
         foreach ($this->converters as $converter) {

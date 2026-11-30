@@ -19,13 +19,6 @@ use Phem\Rendering\Tree;
 /**
  * Gives a new object to each object of a #[State] property (see StateObjects) that changed in
  * place in an event, as a change of an array gives a new array.
- *
- * The bound values and the handlers change the object of the first pass: a handler of a child
- * that got it as a prop, or a handler that got it as an argument, changes the state too. After
- * them, an object whose JSON value changed becomes a copy (renew()). So the second pass sees
- * another object, and a child that gets it as a prop renders again (see
- * Phem\Rendering\InputsComparator). An object that did not change stays the same object: the
- * child is kept.
  */
 final class StateCopies
 {
@@ -61,8 +54,7 @@ final class StateCopies
     }
 
     /**
-     * Replaces each object that changed in place with a copy. An object that a handler replaced
-     * is already another object.
+     * Replaces each object that changed in place with a copy.
      *
      * @param array<string, array<string, object>> $objects the objects of objects()
      * @param array<string, array<string, mixed>>  $before  the JSON values before the event: fiber id => property => value (see StateAccessor::export())

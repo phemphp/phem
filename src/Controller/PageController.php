@@ -19,9 +19,6 @@ use Symfony\Component\HttpFoundation\Response;
 
 /**
  * Renders a page (server-side) with its document (see Phem\Root).
- *
- * The route loader gives each `#[Route]` of a page component a route with the `_phem_page`
- * (component) attribute.
  */
 final class PageController
 {

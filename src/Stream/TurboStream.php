@@ -17,19 +17,17 @@ use Phem\Dom\Attributes;
 
 /**
  * One Turbo Stream of a push (see PageStreams), or of the feeds of an event (see
- * Phem\Http\FeedStreams): an action on the element with the `target` id,
- * or on the elements of the `targets` CSS selector.
- *
- * `refresh` is the action of Phem (`phem-refresh`): it has no content. The browser renders the
- * component of the target again with a normal event (see the `phem` Stimulus controller). A
- * refresh with no target renders the content of the root element again.
+ * Phem\Http\FeedStreams): an action on the element with the `target` id, or on the elements of
+ * the `targets` CSS selector. `refresh` is the action of Phem (`phem-refresh`): it has no content.
  *
  * @internal
  */
 final class TurboStream
 {
     public const REFRESH = 'phem-refresh';
-    /** The action of Phem for an item of a feed (see FeedPush): it has no content. */
+    /**
+     * The action of Phem for an item of a feed (see FeedPush): it has no content.
+     */
     public const FEED = 'phem-feed';
 
     /**
@@ -38,7 +36,7 @@ final class TurboStream
      * @param string|null           $content the HTML of the template, or null for `remove` and REFRESH
      * @param bool                  $morph   `method="morph"` (for `replace` and `update`)
      * @param bool                  $many    the target is a CSS selector (`targets`)
-     * @param string|null           $sender  the token of the event of a refresh: its browser does not refresh the fibers that the event rendered (see SenderToken)
+     * @param string|null           $sender  the token of the event of a refresh (see SenderToken)
      * @param array<string, string> $data    the `data-*` attributes, with no prefix (for FEED)
      */
     public function __construct(
@@ -52,7 +50,9 @@ final class TurboStream
     ) {
     }
 
-    /** The stream with the token of the event that sends it (see SenderToken). */
+    /**
+     * The stream with the token of the event that sends it (see SenderToken).
+     */
     public function withSender(string $token): self
     {
         return new self($this->action, $this->target, $this->content, $this->morph, $this->many, $token, $this->data);

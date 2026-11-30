@@ -18,7 +18,9 @@ namespace Phem\Path;
  */
 interface EntityFinder
 {
-    /** Whether the class is an entity that this finder can find. */
+    /**
+     * Whether the class is an entity that this finder can find.
+     */
     public function supports(string $class): bool;
 
     /**

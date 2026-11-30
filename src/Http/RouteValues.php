@@ -16,15 +16,14 @@ namespace Phem\Http;
 use Symfony\Component\HttpFoundation\Request;
 
 /**
- * The route values of a page request, by prop name.
- *
- * As for the Doctrine controller arguments, `{slug:post}` gives the `post` entity prop the
- * criteria `['slug' => value]`, and `{name:post.title}` gives it `['title' => value]`. A null
- * value (the default of an optional route value) gives the prop null.
+ * The route values of a page request, by prop name. As for the Doctrine controller arguments,
+ * `{slug:post}` gives the `post` entity prop the criteria `['slug' => value]`.
  */
 final class RouteValues
 {
-    /** @return array<string, mixed> */
+    /**
+     * @return array<string, mixed>
+     */
     public static function fromRequest(Request $request): array
     {
         $values = (array) $request->attributes->get('_route_params', []);

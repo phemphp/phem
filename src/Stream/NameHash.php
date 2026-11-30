@@ -19,7 +19,9 @@ namespace Phem\Stream;
  */
 final class NameHash
 {
-    /** @param string $secret the key of the HMAC (`phem.secret`) */
+    /**
+     * @param string $secret the key of the HMAC (`phem.secret`)
+     */
     public static function of(string $secret, string $name): string
     {
         return rtrim(strtr(base64_encode(substr(hash_hmac('sha256', $name, $secret, true), 0, 16)), '+/', '-_'), '=');

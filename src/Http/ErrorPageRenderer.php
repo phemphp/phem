@@ -28,26 +28,13 @@ use Symfony\Component\Routing\RequestContext;
 
 /**
  * The HTML of an HTTP error: the error page of the application (see ErrorPages). It decorates
- * the HTML error renderer of Symfony, outside the Twig renderer, so the order is: the Phem error
- * page, the Twig template (`@Twig/Exception/error404.html.twig`), the page of Symfony. The
- * status and the headers of the error stay (a `Retry-After`, an `Allow`).
- *
- * The inner renderer renders the error:
- * - when `phem.show_exceptions` is true (`%kernel.debug%` by default): the page of the
- *   exception. The `showException` attribute of the request wins, so the preview at
- *   `/_error/{code}` shows the error page;
- * - for a Phem event: the browser does not show the body of a failed event (`phem:error`);
- * - when no error page matches the status and the path;
- * - in production, when the error page throws: an error page must not fail. In debug, the
- *   exception goes on, so the bug of the page shows.
- *
- * The path of the request chooses the page. The preview has the path of its own route, so its
- * `path` query parameter gives the section: `/_error/404?path=/admin`. With no request
- * (`error:dump`), the page renders for a GET of `/` at the host of the router.
+ * the HTML error renderer of Symfony, outside the Twig renderer.
  */
 final class ErrorPageRenderer implements ErrorRendererInterface
 {
-    /** The route of the preview of Symfony (`/_error/{code}`). */
+    /**
+     * The route of the preview of Symfony (`/_error/{code}`).
+     */
     private const string PREVIEW_ROUTE = '_preview_error';
 
     public function __construct(
@@ -109,8 +96,7 @@ final class ErrorPageRenderer implements ErrorRendererInterface
     }
 
     /**
-     * The status of the error, as FlattenException::createFromThrowable() gives it. The page is
-     * known before the FlattenException is made: with no page, only the inner renderer makes one.
+     * The status of the error, as FlattenException::createFromThrowable() gives it.
      */
     private static function status(\Throwable $exception): int
     {
@@ -121,7 +107,10 @@ final class ErrorPageRenderer implements ErrorRendererInterface
         };
     }
 
-    /** The path that chooses the page: the path of the request, or the `path` query parameter of the preview. */
+    /**
+     * The path that chooses the page: the path of the request, or the `path` query parameter of
+     * the preview.
+     */
     private function path(?Request $request): string
     {
         $main = $this->requests->getMainRequest();
@@ -143,7 +132,9 @@ final class ErrorPageRenderer implements ErrorRendererInterface
         return $type instanceof \ReflectionNamedType && !$type->isBuiltin() && !is_a(FlattenException::class, $type->getName(), true) ? $exception : $error;
     }
 
-    /** A GET of `/` at the scheme, the host and the port of the router (`framework.router.default_uri`). */
+    /**
+     * A GET of `/` at the scheme, the host and the port of the router.
+     */
     private function rootRequest(): Request
     {
         if (null === $this->context) {

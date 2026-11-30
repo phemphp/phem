@@ -22,12 +22,7 @@ use Twig\Node\Expression\FunctionExpression;
 /**
  * `phem_constant('App\\OrderStatus::Cancelled')`: phemc compiles `OrderStatus.Cancelled` in
  * markup to it. Twig compiles it to the PHP constant (`\App\OrderStatus::Cancelled`), so a case
- * or a constant that does not exist is an error when the template compiles: at the cache warmup,
- * not when a page renders. phemc checks only the enums of the `.phem` files.
- *
- * Twig checks the freshness of the template, not of the class. In debug mode, the template reads
- * the constant when it renders (`read()`), so a case that a change of the class removes gives the
- * same error, not a PHP error on a stale template.
+ * or a constant that does not exist is an error when the template compiles.
  */
 final class ConstantFunction extends FunctionExpression
 {
@@ -63,7 +58,9 @@ final class ConstantFunction extends FunctionExpression
         $compiler->raw('\\'.$name);
     }
 
-    /** The constant, in debug mode: the class can change after the template compiles. */
+    /**
+     * The constant, in debug mode: the class can change after the template compiles.
+     */
     public static function read(string $name): mixed
     {
         if (!\defined($name)) {

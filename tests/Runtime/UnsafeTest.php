@@ -38,7 +38,7 @@ final class UnsafeTest extends TestCase
     }
 
     /**
-     * A `javascript:` URL from data runs as a script when the user clicks the element. React
+     * A `javascript:` URL from data runs as a script when the user clicks the element. Phem
      * blocks it in a URL attribute (`href`, `src`, `action`, `formAction`, ...), also with
      * another case, spaces at the ends, or a tab in the scheme, as the browser parses the URL.
      */

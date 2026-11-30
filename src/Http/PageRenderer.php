@@ -34,26 +34,7 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
  * Renders a page component (server-side) with its signed state. The page renders its document:
- * a component of the application with a `<Root>` (see Phem\Root). The query string of the
- * request sets the #[Url] properties, and the root element tells the browser their query (see
- * Phem\State\UrlQuery). The signed state goes to the StateCache, so the first event of the page
- * can send only its signature. A page with #[Broadcast], or with a component with #[Broadcast],
- * connects to the Mercure hub (see Phem\Stream\Subscription).
- *
- * A `<Suspense>` boundary that is not `lazy` loads in the response of the page (see
- * SuspenseLoad). The response streams the page first, with the fallbacks and with no state, then
- * a chunk for each boundary, then the state (see PageStream):
- *
- *     <template data-phem-root-state data-phem-state-value="…" data-phem-signature-value="…"></template>
- *
- * The `phem` controller starts when the browser has the full page: it sets these attributes on
- * the root element (`data-phem-streaming`). The cookie of the Mercure hub goes with the headers,
- * so it has the topics of the components of the page before the boundaries. A Turbo visit reads
- * the full response before it shows the page: it gets the fallbacks with no stream, and the
- * browser loads the boundaries with an event.
- *
- * PageController uses it for the page routes. The browser sends the events of a page to the URL
- * of the page, and only a page route (a `#[Page]` on the component) runs them.
+ * a component of the application with a `<Root>` (see Phem\Root).
  */
 final class PageRenderer
 {
@@ -74,7 +55,7 @@ final class PageRenderer
 
     /**
      * The response of the page: its HTML with the `<!DOCTYPE html>`, streamed when it has
-     * `<Suspense>` boundaries to load (see the class). A 302 when the `mount()` of the page, or
+     * `<Suspense>` boundaries to load (see PageStream). A 302 when the `mount()` of the page, or
      * the function page, returns a Phem\RedirectTo.
      *
      * @throws NotFoundHttpException when a #[Path] prop gets no value (for example no entity)
@@ -111,7 +92,9 @@ final class PageRenderer
         return $this->stream->response($tree, $request, "<!DOCTYPE html>\n".str_replace($tree->rootToken(), 'data-phem-streaming', $html), fn (): string => $this->stateAttributes($tree, $request));
     }
 
-    /** The state attributes of the root element, after the render of the tree. */
+    /**
+     * The state attributes of the root element, after the render of the tree.
+     */
     private function stateAttributes(Tree $tree, Request $request): string
     {
         $subscribed = $this->subscription?->components($tree) ?? [];

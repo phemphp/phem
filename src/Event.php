@@ -17,44 +17,31 @@ use Phem\Http\FormFields;
 
 /**
  * The event that a handler receives (`onClick={{ handleClick }}` → `handleClick(Event $e)`).
- *
- * The event is an argument of the handler as the others (see Phem\Argument\CallableArguments):
- * the handler declares it at any position, or not at all. A handler that needs the request
- * declares `Request $request`: it has the form fields as its POST data (see
- * Phem\Http\EventRequest).
- *
- * The event is a value: it has only the input of the event. A handler that replies (a toast, a
- * browser event, a refresh) declares `Reply $reply` (see Phem\Reply).
+ * The handler declares it at any position, or not at all. The event has only the input of the
+ * event: a handler that replies declares `Reply $reply` (see Phem\Reply).
  */
 final class Event
 {
     /**
      * The name of the multipart parts of the files of a `drop` or a `paste` (`_phem_files[]`).
-     * The handler gets them as a list in `$files`.
      */
     public const FILES = '_phem_files';
 
-    /** The events whose files are a list in `$files` (see FILES). */
+    /**
+     * The events whose files are a list in `$files` (see FILES).
+     */
     private const DATA_TRANSFERS = ['drop', 'paste'];
 
     /**
-     * @param array<string, mixed>    $form   the fields of the form of the element (a submit, a change
-     *                                        or a click of an element in a form): name => value,
-     *                                        or the list of values of a name with more than one value.
-     *                                        A #[MapForm] parameter gets them as a typed object
-     *                                        (see Phem\Attribute\MapForm)
+     * @param array<string, mixed>    $form   the fields of the form of the element: name => value,
+     *                                        or the list of values of a name
      * @param array<array-key, mixed> $files  the files of the form, for `submit`: name => an
-     *                                        UploadedFile, in the shape of `$request->files->all()`
-     *                                        (`photos[]` gives a list). For `drop` and `paste`:
-     *                                        the list of the dropped or pasted files. PHP removes
-     *                                        a file that the handler does not move at the end
-     *                                        of the request.
+     *                                        UploadedFile. For `drop` and `paste`: the list of
+     *                                        the dropped or pasted files
      * @param string|null             $text   the text of a `drop` or a `paste` (`text/plain`), or
-     *                                        an empty string. A paste fires before the browser
-     *                                        puts the text in the field: `$value` is the old value
-     * @param mixed                   $detail the detail of a `call` (`onCall`): the JSON value that
-     *                                        the JS code puts in the `phem:call` event. The browser
-     *                                        makes it, so the handler must check it, as `$value`
+     *                                        an empty string
+     * @param mixed                   $detail the detail of a `call` (`onCall`). The browser makes
+     *                                        it, so the handler must check it, as `$value`
      */
     public function __construct(
         public readonly string $type,
@@ -74,8 +61,7 @@ final class Event
      */
     public static function fromArray(array $data, array $files = []): self
     {
-        // Append each value to the list of its name: a copy of the list for each value takes
-        // quadratic time for a body with many fields of the same name.
+        // Append to the list of each name: a copy of the list for each value takes quadratic time.
         $values = [];
         foreach (FormFields::of($data['form'] ?? null) as [$name, $value]) {
             $values[$name][] = $value;

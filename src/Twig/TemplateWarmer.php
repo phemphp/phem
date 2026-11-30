@@ -19,8 +19,6 @@ use Twig\Environment;
 
 /**
  * Compiles all phemc templates into the Twig cache, so no template is parsed at runtime.
- *
- * `cache:warmup` runs it, and `phem:warmup` (which `phemc build` calls) runs it alone.
  */
 final class TemplateWarmer implements CacheWarmerInterface
 {
@@ -44,7 +42,9 @@ final class TemplateWarmer implements CacheWarmerInterface
         return [];
     }
 
-    /** @return int the number of templates */
+    /**
+     * @return int the number of templates
+     */
     public function compile(): int
     {
         $n = 0;

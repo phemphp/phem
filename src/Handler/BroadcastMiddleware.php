@@ -22,23 +22,7 @@ use Phem\Stream\Streams;
 
 /**
  * Refreshes a class component with #[Broadcast] in the other browsers after its event handler
- * (see Phem\Attribute\Broadcast): Streams::toComponent() with the values of its key props, and
- * refresh() with no target.
- *
- * - With #[Broadcast] on some handler methods of the class, only these handlers refresh it, and
- *   the class needs no #[Broadcast] (see ComponentMetadata::broadcasts()). A closure of render()
- *   that calls such a method needs #[Broadcast] too: the middleware cannot see the call.
- * - With #[Broadcast(handlers: false)] on the class, no handler refreshes it: the component gets
- *   the streams of other requests only (see ComponentMetadata::receivesOnly()).
- * - The component of a handler is the object of its closure, as for #[Transactional]: a handler
- *   that a parent passes as a prop refreshes the parent. A function component has no object,
- *   and a page has no instances on other pages: they do not refresh.
- * - It is the last middleware before the handler: a middleware that stops the event refreshes
- *   nothing. A handler that throws refreshes nothing, and a commit that fails drops the refresh
- *   (see StreamsMiddleware).
- * - The refresh of an event has its SenderToken (see Streams): the browser that sent the event
- *   does not render the component of the handler again, the event rendered it already. Its
- *   other instances render again.
+ * (see Phem\Attribute\Broadcast).
  */
 final class BroadcastMiddleware implements HandlerMiddleware
 {
@@ -73,11 +57,10 @@ final class BroadcastMiddleware implements HandlerMiddleware
 
     /**
      * Whether the handler refreshes its component: the component has #[Broadcast], and the
-     * handler has it too when some handler methods have it. A closure of render() has no method
-     * name: it needs its own #[Broadcast] (`#[Broadcast] fn () => $this->like($id)`).
+     * handler has it too when some handler methods have it.
      *
      * @throws \LogicException when a closure has #[Broadcast], and its component does not broadcast
-     *                         or has #[Broadcast(handlers: false)], or when it has #[Broadcast(handlers: false)]
+     *                         or has #[Broadcast(handlers: false)]
      */
     private function broadcasts(object $component, \ReflectionFunction $handler): bool
     {

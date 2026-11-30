@@ -21,7 +21,9 @@ namespace Phem\Test\Internal;
  */
 final class StreamTopics
 {
-    /** @return list<string> */
+    /**
+     * @return list<string>
+     */
     public static function of(string $url): array
     {
         $topics = [];

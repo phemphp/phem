@@ -23,8 +23,8 @@ use Symfony\Component\HttpFoundation\File\UploadedFile;
 final class FileTree
 {
     /**
-     * The size of the uploaded files of a tree, together. A file with an upload error (larger
-     * than `upload_max_filesize` of PHP) has no content: it does not count.
+     * The size of the uploaded files of a tree, together. A file with an upload error does not
+     * count.
      *
      * @param array<mixed> $tree
      */

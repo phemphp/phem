@@ -25,7 +25,7 @@ final class EventOutcome
 {
     /**
      * @param list<string> $warnings   the warnings of the dev-mode check (see SkippedRenderCheck)
-     * @param bool         $clearFiles whether a handler took the files of the form (see Phem\Reply::clearFiles())
+     * @param bool         $clearFiles whether a handler took the files of the form
      */
     private function __construct(
         public readonly bool $reload = false,
@@ -35,19 +35,25 @@ final class EventOutcome
     ) {
     }
 
-    /** The handler is not in the page any more (for example after a deploy). */
+    /**
+     * The handler is not in the page any more (for example after a deploy).
+     */
     public static function reload(): self
     {
         return new self(reload: true);
     }
 
-    /** The handler returned a RedirectResponse: the page does not render again. */
+    /**
+     * The handler returned a RedirectResponse: the page does not render again.
+     */
     public static function redirect(RedirectResponse $response): self
     {
         return new self(redirect: $response);
     }
 
-    /** @param list<string> $warnings */
+    /**
+     * @param list<string> $warnings
+     */
     public static function rendered(array $warnings = [], bool $clearFiles = false): self
     {
         return new self(warnings: $warnings, clearFiles: $clearFiles);

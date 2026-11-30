@@ -26,41 +26,8 @@ use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
 
 /**
- * Runs an event on a tree, as React renders after a state change:
- *
- * 1. The first pass renders only the fibers on the paths from the page to the fiber of the
- *    handler, and the subtrees of the components of the bound values (see PathScope). It gives
- *    the handler and the bound properties.
- * 2. The bound values go into their #[State] properties, and the handler runs. A #[State]
- *    object that changed in place becomes a copy (see StateCopies). The components with a
- *    Validation property touch the changed fields before the handler, and validate after it
- *    (see StateValidator).
- * 3. The second pass renders the dirty fibers and their subtrees, and keeps a child that cannot
- *    change (see UpdateScope). A dirty fiber is the owner of the handler (the `$this` of the
- *    handler closure, or the fiber that registered it), or a fiber whose state changed.
- *
- * A load event can have the handlers of many `<Suspense>` boundaries: the two passes are for all
- * of them, and the handlers run in their order.
- *
- * The browser also sends the stale fibers: the components whose element a push changed (see
- * Phem\Stream\Streams). They render in the two passes with their full subtree, and their HTML
- * goes to the browser (see Tree::markStale()). An event with no handler and only stale fibers is
- * a refresh. When a stale fiber is not in the page any more, its closest ancestor that rendered is
- * stale: the push changed the HTML of that ancestor.
- *
- * A handler that the last render gave to a disabled or inert element does not run (see
- * Tree::isOff()): the browser sends no click to such an element, so the event is a click that
- * waited in the queue of the browser, or a request that a user wrote by hand.
- *
- * The render from before the handler is the shape that the browser sent (see TreeShape): the
- * tree compares the second pass with it. When the shape does not know a fiber of the paths, or
- * when the handler calls Reply::refresh(), the full page renders, in the two passes.
- *
- * A page that mounts in each render (no #[State]), or a function page, can return a
- * Phem\RedirectTo when it renders in an event: the browser visits the URL (see PageRedirect).
- * The page renders in the first pass, before the handler: a redirect there stops the event, and
- * the handler does not run. In the second pass, the page renders only when it is dirty (the
- * handler is a method of the page) or when the full page renders.
+ * Runs an event on a tree: the first pass renders the paths to the handler (see PathScope), the
+ * handler runs, and the second pass renders the dirty fibers (see UpdateScope).
  */
 final class EventRenderer
 {
@@ -78,13 +45,12 @@ final class EventRenderer
     }
 
     /**
-     * @param list<string>            $handlers   the handler ids: none for an event with only bound values (`phem:live`) or a refresh, more than one for a load of many boundaries
-     * @param array<array-key, mixed> $bound      the bound values: "<fiber>.<property>" => value (see BoundValues)
-     * @param BrowserEventDispatcher  $dispatcher it gets only the browser events of the handlers: the
-     *                                            Reply of each handler sends to it
-     * @param \Closure(): Event       $event      makes the event that the handlers get: once, and only for an event with a handler
+     * @param list<string>            $handlers   the handler ids: none for an event with only bound values or a refresh
+     * @param array<array-key, mixed> $bound      the bound values: "<fiber>.<property>" => value
+     * @param BrowserEventDispatcher  $dispatcher it gets only the browser events of the handlers
+     * @param \Closure(): Event       $event      makes the event that the handlers get
      * @param list<string>            $stale      the ids of the stale fibers (see Tree::markStale())
-     * @param Request|null            $request    the request that the handlers get (see Phem\Http\EventRequest)
+     * @param Request|null            $request    the request that the handlers get
      */
     public function run(Tree $tree, array $handlers, array $bound, BrowserEventDispatcher $dispatcher, \Closure $event, array $stale = [], ?Request $request = null): EventOutcome
     {
@@ -108,8 +74,7 @@ final class EventRenderer
 
         $closures = [];
         foreach ($handlers as $handler) {
-            // The element of the handler is disabled or inert now: the event runs no handler,
-            // and the page stays as it is.
+            // The element of the handler is disabled or inert now: the handler does not run.
             if ($tree->isOff($handler)) {
                 continue;
             }
@@ -137,8 +102,7 @@ final class EventRenderer
         $clearFiles = false;
         $e = null;
         foreach ($closures as $closure) {
-            // All the handlers get the same event. Each handler call has its own reply, with the
-            // dispatcher of the event.
+            // All the handlers get the same event. Each handler call has its own reply.
             $e ??= $event();
             $reply = new Reply($dispatcher);
             $result = $this->renderer->dispatch($tree, $closure, $e, $reply, $request);
@@ -167,8 +131,7 @@ final class EventRenderer
     }
 
     /**
-     * Sets the bound values, and touches them in the components with a Validation property (see
-     * StateValidator).
+     * Sets the bound values, and touches them in the components with a Validation property.
      *
      * @param array<array-key, mixed> $bound
      *
@@ -190,7 +153,7 @@ final class EventRenderer
 
     /**
      * Validates the components with a Validation property whose state changed in the event, or
-     * that got a bound value, after the handlers: the errors are for the new values.
+     * that got a bound value, after the handlers.
      *
      * @param array<string, array<string, mixed>> $before
      * @param array<string, true>                 $touched
@@ -211,13 +174,13 @@ final class EventRenderer
 
     /**
      * Renders the paths to the handlers, to the components of the bound values and to the stale
-     * fibers (see the class).
+     * fibers.
      *
      * @param list<string>            $handlers
      * @param array<array-key, mixed> $bound
      * @param list<string>            $stale
      *
-     * @return bool false when the full page rendered (the shape does not know a fiber of the paths)
+     * @return bool false when the full page rendered
      */
     private function firstPass(Tree $tree, array $handlers, array $bound, array $stale): bool
     {
@@ -239,8 +202,7 @@ final class EventRenderer
     }
 
     /**
-     * Marks as stale the closest ancestor that rendered of each stale fiber that did not render:
-     * the push changed the HTML of the ancestor, and the fiber is not in it any more.
+     * Marks as stale the closest ancestor that rendered of each stale fiber that did not render.
      *
      * @param list<string> $stale
      */
@@ -282,8 +244,7 @@ final class EventRenderer
 
     /**
      * The fibers that render again: the fibers whose state changed, the owner of each handler, and
-     * the stale fibers. An owner is always dirty: a handler can change a property that is not
-     * state (a form).
+     * the stale fibers.
      *
      * @param array<string, array<string, mixed>> $before
      * @param array<string, \Closure>             $closures handler id => handler

@@ -16,25 +16,19 @@ namespace Phem\Upload;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
 
 /**
- * The files of the chunked uploads, in a directory of the server (`phem.upload_dir`). The browser
- * sends a large file in chunks, one request each, so a file can be larger than `post_max_size`.
- * After a network error, or a reload of the page, the upload continues at the end of the
- * last chunk that arrived.
- *
- * Each upload has a random id of 32 hex characters, and two files: `<id>.part` with the bytes,
- * and `<id>.json` with the name, the media type, the size and the fingerprint that the browser
- * declared. All the servers of an application must share the directory. The store removes the
- * uploads that did not change for MAX_AGE seconds when a new upload starts, and the uploads that
- * got no chunk for IDLE_AGE seconds. Against a full disk, the uploads in the store have a maximum
- * size together (`phem.upload_dir_max_size`), where each one counts at least one chunk, and a
- * maximum number (`phem.upload_dir_max_files`).
+ * The files of the chunked uploads, in a directory of the server (`phem.upload_dir`). All the
+ * servers of an application must share the directory.
  */
 final class ChunkStore
 {
-    /** The seconds that an upload with no new chunk stays (the same as an UploadToken). */
+    /**
+     * The seconds that an upload with no new chunk stays (the same as an UploadToken).
+     */
     public const MAX_AGE = UploadToken::MAX_AGE;
 
-    /** The seconds that an upload with no chunk at all stays: a start with no bytes reserves nothing for long. */
+    /**
+     * The seconds that an upload with no chunk at all stays.
+     */
     public const IDLE_AGE = 900;
 
     private const ID = '/^[0-9a-f]{32}$/';
@@ -159,8 +153,7 @@ final class ChunkStore
     }
 
     /**
-     * An empty file for the event of an empty upload (see ChunkedUploadMode). remove() removes it
-     * after the event, and purge() after IDLE_AGE seconds when the event did not end.
+     * An empty file for the event of an empty upload (see ChunkedUploadMode).
      */
     public function empty(string $id, string $name, string $type): UploadedFile
     {
@@ -180,13 +173,17 @@ final class ChunkStore
         return new UploadedFile($this->path($id), $name, '' !== $type ? $type : null, \UPLOAD_ERR_OK, true);
     }
 
-    /** The file with the bytes of the upload. */
+    /**
+     * The file with the bytes of the upload.
+     */
     public function path(string $id): string
     {
         return $this->dir.'/'.$id.'.part';
     }
 
-    /** Removes the upload, after its event. A handler that moved the file keeps it. */
+    /**
+     * Removes the upload, after its event. A handler that moved the file keeps it.
+     */
     public function remove(string $id): void
     {
         if (1 !== preg_match(self::ID, $id)) {
@@ -227,7 +224,9 @@ final class ChunkStore
         return [$pending, $count];
     }
 
-    /** The size that an upload counts in the maximum size: at least the minimum size. */
+    /**
+     * The size that an upload counts in the maximum size: at least the minimum size.
+     */
     private function cost(int $size): int
     {
         return max($size, $this->minSize);

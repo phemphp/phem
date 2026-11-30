@@ -14,10 +14,9 @@ declare(strict_types=1);
 namespace Phem;
 
 /**
- * Rendered markup. Twig prints it without escaping (Phem\Twig\EnvironmentConfigurator makes it a
- * safe class of the escaper).
- * A markup literal in PHP (`$content = <AdminPanel />;`) is an Element. It becomes Html when it
- * passes to a component as a prop or a slot.
+ * Rendered markup. Twig prints it without escaping. A markup literal in PHP
+ * (`$content = <AdminPanel />;`) is an Element: it becomes Html when it passes to a component as
+ * a prop or a slot.
  */
 class Html implements Node, \Stringable, \Countable, \JsonSerializable
 {

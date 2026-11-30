@@ -18,8 +18,7 @@ use Phem\Html;
 
 /**
  * The validation error of a bound field (see FieldErrors). `phem:error={{ email }}` renders the
- * element with this id and this message. The bound field gets the same id in its
- * `aria-describedby`.
+ * element with this id and this message.
  */
 final readonly class FieldError
 {
@@ -29,7 +28,9 @@ final readonly class FieldError
     ) {
     }
 
-    /** The escaped message, for the `children` prop of a component. */
+    /**
+     * The escaped message, for the `children` prop of a component.
+     */
     public function html(): Html
     {
         return new Html(Attributes::e($this->message));

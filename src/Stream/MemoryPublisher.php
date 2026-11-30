@@ -14,12 +14,13 @@ declare(strict_types=1);
 namespace Phem\Stream;
 
 /**
- * Keeps the updates in memory, for the tests (`framework.test: true`): a ComponentTester of a
- * page gets the updates of its topics with receive() (see Phem\Test\ComponentTester).
+ * Keeps the updates in memory, for the tests (`framework.test: true`).
  */
 final class MemoryPublisher implements StreamPublisher
 {
-    /** @var list<array{topics: list<string>, data: string, private: bool, time: float}> */
+    /**
+     * @var list<array{topics: list<string>, data: string, private: bool, time: float}>
+     */
     private array $updates = [];
 
     public function publish(array $topics, string $data, bool $private): void
@@ -28,8 +29,7 @@ final class MemoryPublisher implements StreamPublisher
     }
 
     /**
-     * The updates in their order, from the first one, with the time when they were published (in
-     * seconds, see Phem\Test\BrowserHub).
+     * The updates in their order, with the time when they were published (in seconds).
      *
      * @return list<array{topics: list<string>, data: string, private: bool, time: float}>
      */

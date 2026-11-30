@@ -15,7 +15,9 @@ namespace Phem\State\Type;
 
 use Phem\State\StateType;
 
-/** A backed enum is its value in the JSON of the state: it becomes a case again. */
+/**
+ * A backed enum is its value in the JSON of the state: it becomes a case again.
+ */
 final class BackedEnumType implements StateType
 {
     public function supports(\ReflectionNamedType $type): bool

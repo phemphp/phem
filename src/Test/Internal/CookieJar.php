@@ -19,21 +19,25 @@ use Symfony\Component\HttpFoundation\Response;
 
 /**
  * The cookies of one browser: all the pages of the browser share them, as the tabs of a browser
- * do (see Phem\Test\ComponentTester::visit()). As a browser, it sends a cookie only to its host
- * (or to its `Domain` and its subdomains) and to its `Path`, before it expires. It sends a
- * `Secure` cookie only on HTTPS and on `localhost`.
+ * do (see Phem\Test\ComponentTester::visit()).
  *
  * @internal
  */
 final class CookieJar
 {
-    /** The hosts where a browser sends a `Secure` cookie on plain HTTP too. */
+    /**
+     * The hosts where a browser sends a `Secure` cookie on plain HTTP too.
+     */
     private const SECURE_HOSTS = ['localhost', '127.0.0.1', '[::1]'];
 
-    /** @var array<string, array{cookie: Cookie, host: string, hostOnly: bool}> by name, host and path */
+    /**
+     * @var array<string, array{cookie: Cookie, host: string, hostOnly: bool}> by name, host and path
+     */
     private array $cookies = [];
 
-    /** Keeps the cookies of the response, and removes the cookies that it clears. */
+    /**
+     * Keeps the cookies of the response, and removes the cookies that it clears.
+     */
     public function keep(Request $request, Response $response): void
     {
         foreach ($response->headers->getCookies() as $cookie) {
@@ -55,8 +59,7 @@ final class CookieJar
 
     /**
      * Keeps cookies that the test gives, as a server sets them for a URL: on the host of the URL
-     * only, for all its paths, until the end of the browser. As in a browser, a `__Secure-` or a
-     * `__Host-` cookie is `Secure`: it goes on HTTPS and on `localhost` only.
+     * only, for all its paths, until the end of the browser.
      *
      * @param array<array-key, mixed> $cookies name => value
      *
@@ -90,7 +93,7 @@ final class CookieJar
 
     /**
      * The cookies that the browser sends to a URL: name => value. With two cookies of the same
-     * name, the cookie with the longer path wins, as the browser sends it first.
+     * name, the cookie with the longer path wins.
      *
      * @return array<string, string>
      */
@@ -116,13 +119,17 @@ final class CookieJar
         return $cookies;
     }
 
-    /** @param array{cookie: Cookie, host: string, hostOnly: bool} $entry */
+    /**
+     * @param array{cookie: Cookie, host: string, hostOnly: bool} $entry
+     */
     private static function hostMatches(array $entry, string $host): bool
     {
         return $host === $entry['host'] || (!$entry['hostOnly'] && str_ends_with($host, '.'.$entry['host']));
     }
 
-    /** The path of the URL is the path of the cookie, or a path below it (RFC 6265, 5.1.4). */
+    /**
+     * The path of the URL is the path of the cookie, or a path below it (RFC 6265, 5.1.4).
+     */
     private static function pathMatches(string $cookie, string $path): bool
     {
         if ($cookie === $path || '/' === $cookie) {
@@ -132,7 +139,9 @@ final class CookieJar
         return str_starts_with($path, $cookie) && (str_ends_with($cookie, '/') || '/' === $path[\strlen($cookie)]);
     }
 
-    /** A cookie with a date expires at that date. A session cookie (no date) stays. */
+    /**
+     * A cookie with a date expires at that date. A session cookie (no date) stays.
+     */
     private static function expired(Cookie $cookie): bool
     {
         return 0 !== $cookie->getExpiresTime() && $cookie->getExpiresTime() < time();

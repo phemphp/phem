@@ -15,14 +15,16 @@ namespace Phem\Dom;
 
 /**
  * The check of a tag name from a value (`<Root tag>`, `<Dynamic tag>`): an HTML element name,
- * with letters, digits and `-`. A name that starts with `phem-` is an element of Phem (the
- * `<phem-c>` of a fiber, the `<phem-suspense>` of a fallback), so the application cannot use it.
+ * with letters, digits and `-`. A name that starts with `phem-` is an element of Phem, so the
+ * application cannot use it.
  *
  * @internal
  */
 final class TagName
 {
-    /** @phpstan-assert-if-true =string $tag */
+    /**
+     * @phpstan-assert-if-true =string $tag
+     */
     public static function isValid(mixed $tag): bool
     {
         return \is_string($tag) && 1 === preg_match('/\A[a-z][a-z0-9-]*\z/i', $tag) && 0 !== stripos($tag, 'phem-');

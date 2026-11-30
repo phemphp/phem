@@ -32,60 +32,93 @@ use Phem\Validation;
 
 /**
  * The reflection data of the components: the parameters of a function component, the #[Prop]
- * and #[State] properties of a class component, and its #[Broadcast]. It keeps the data for the life of the
- * service.
+ * and #[State] properties of a class component, and its #[Broadcast].
  */
 final class ComponentMetadata
 {
-    /** @var array<string, array<string, Parameter>> */
+    /**
+     * @var array<string, array<string, Parameter>>
+     */
     private array $parameters = [];
 
-    /** @var array<string, bool> */
+    /**
+     * @var array<string, bool>
+     */
     private array $broadcasts = [];
 
-    /** @var array<string, list<string>> */
+    /**
+     * @var array<string, list<string>>
+     */
     private array $broadcastHandlers = [];
 
-    /** @var array<string, bool> */
+    /**
+     * @var array<string, bool>
+     */
     private array $receivesOnly = [];
 
-    /** @var array<string, array<string, ?\ReflectionType>> name => key prop => type */
+    /**
+     * @var array<string, array<string, ?\ReflectionType>> name => key prop => type
+     */
     private array $broadcastKeys = [];
 
-    /** @var array<string, array<class-string, list<string>>> */
+    /**
+     * @var array<string, array<class-string, list<string>>>
+     */
     private array $entityBroadcasts = [];
 
-    /** @var array<string, bool> */
+    /**
+     * @var array<string, bool>
+     */
     private array $components = [];
 
-    /** @var array<string, string|null> */
+    /**
+     * @var array<string, string|null>
+     */
     private array $replaces = [];
 
-    /** @var array<string, array<string, \ReflectionProperty>> */
+    /**
+     * @var array<string, array<string, \ReflectionProperty>>
+     */
     private array $props = [];
 
-    /** @var array<string, ?\ReflectionProperty> */
+    /**
+     * @var array<string, ?\ReflectionProperty>
+     */
     private array $rests = [];
 
-    /** @var array<string, list<\ReflectionProperty>> */
+    /**
+     * @var array<string, list<\ReflectionProperty>>
+     */
     private array $states = [];
 
-    /** @var array<string, list<array{\ReflectionProperty, class-string<StateValue>}>> */
+    /**
+     * @var array<string, list<array{\ReflectionProperty, class-string<StateValue>}>>
+     */
     private array $stateValues = [];
 
-    /** @var array<string, list<\ReflectionProperty>> */
+    /**
+     * @var array<string, list<\ReflectionProperty>>
+     */
     private array $feeds = [];
 
-    /** @var array<string, list<array{\ReflectionProperty, class-string}>> */
+    /**
+     * @var array<string, list<array{\ReflectionProperty, class-string}>>
+     */
     private array $stateObjects = [];
 
-    /** @var array<string, ?\ReflectionProperty> */
+    /**
+     * @var array<string, ?\ReflectionProperty>
+     */
     private array $validations = [];
 
-    /** @var array<string, array<string, ?\ReflectionType>> */
+    /**
+     * @var array<string, array<string, ?\ReflectionType>>
+     */
     private array $paths = [];
 
-    /** @var array<string, array<string, array{0: \ReflectionProperty, 1: Url}>> */
+    /**
+     * @var array<string, array<string, array{0: \ReflectionProperty, 1: Url}>>
+     */
     private array $urls = [];
 
     /**
@@ -113,8 +146,7 @@ final class ComponentMetadata
 
     /**
      * The props of a class component: its #[Prop] properties, and the #[Path] properties of a
-     * page. A prop is public, not static, not promoted, and not #[State]. The rest prop is not
-     * in the list (see restProp()).
+     * page. The rest prop is not in the list (see restProp()).
      *
      * @param class-string $class
      *
@@ -240,8 +272,8 @@ final class ComponentMetadata
     }
 
     /**
-     * The #[State] property of the type Validation of a class component: it turns on the live
-     * validation (see Phem\Validation). Null when the component has none.
+     * The #[State] property of the type Validation of a class component (see Phem\Validation),
+     * or null when the component has none.
      *
      * @param class-string $class
      *
@@ -263,7 +295,7 @@ final class ComponentMetadata
 
     /**
      * Whether a name is a component that is not a page: it has #[Component] and no #[Page]. An
-     * abstract class is not a component: its children declare it.
+     * abstract class is not a component.
      */
     public function isComponent(string $name): bool
     {
@@ -279,7 +311,9 @@ final class ComponentMetadata
         return $this->components[$name] = [] !== $reflection->getAttributes(Component::class) && [] === $reflection->getAttributes(Page::class);
     }
 
-    /** The component that a component replaces (`#[Component(replaces: ...)]`), or null. */
+    /**
+     * The component that a component replaces (`#[Component(replaces: ...)]`), or null.
+     */
     public function replaces(string $name): ?string
     {
         if (\array_key_exists($name, $this->replaces)) {
@@ -293,9 +327,8 @@ final class ComponentMetadata
     }
 
     /**
-     * Whether a page or a component gets the streams of other requests (see
-     * Phem\Attribute\Broadcast): it has #[Broadcast], or a class component has #[Broadcast] on a
-     * handler method.
+     * Whether a page or a component gets the streams of other requests: it has #[Broadcast], or a
+     * class component has #[Broadcast] on a handler method (see Phem\Attribute\Broadcast).
      *
      * @throws \LogicException when a handler method has #[Broadcast], and its class is not a component
      * @throws \LogicException when #[Broadcast(handlers: false)] is not on a class component, or
@@ -312,7 +345,7 @@ final class ComponentMetadata
             return $this->broadcasts[$name] = false;
         }
 
-        // Before the attribute of the class: a page with #[Broadcast] has no handler that refreshes it.
+        // Before the attribute of the class: no handler refreshes a page with #[Broadcast].
         $handlers = $reflection instanceof \ReflectionClass ? $this->broadcastHandlers($reflection->getName()) : [];
         if ([] !== $handlers && !$this->isComponent($name)) {
             throw new \LogicException(\sprintf('The method "%s::%s()" has #[Broadcast], but "%s" is not a component: only a handler of a class component refreshes its component. Put #[Broadcast] on the page itself.', $name, $handlers[0], $name));
@@ -389,7 +422,7 @@ final class ComponentMetadata
 
     /**
      * The entities of #[Broadcast(on: ...)] of a page or a component, with the fields that
-     * refresh it after an update (see Phem\Attribute\Broadcast::entities()). None with no `on`.
+     * refresh it after an update (see Phem\Attribute\Broadcast::entities()).
      *
      * @return array<class-string, list<string>>
      *
@@ -465,7 +498,9 @@ final class ComponentMetadata
         return true;
     }
 
-    /** The name of a handler for an error: a method, or a closure of render(). */
+    /**
+     * The name of a handler for an error: a method, or a closure of render().
+     */
     private static function handlerName(\ReflectionFunctionAbstract $handler): string
     {
         return $handler instanceof \ReflectionMethod ? \sprintf('The method "%s::%s()"', $handler->class, $handler->getName()) : \sprintf('A handler closure of "%s"', $handler->getClosureScopeClass()?->getName() ?? $handler->getName());
@@ -473,7 +508,7 @@ final class ComponentMetadata
 
     /**
      * The "handlers" argument of a #[Broadcast], from the arguments of the attribute, with no
-     * instance of it: this runs for the handler of each event.
+     * instance of it.
      *
      * @param array<array-key, mixed> $arguments
      */
@@ -484,9 +519,7 @@ final class ComponentMetadata
 
     /**
      * Whether mount() of a class component runs each time that the component renders: the class
-     * has a mount() and no #[State] property. The browser keeps no state for it, so mount() reads
-     * its data again (for example from a repository). A class with a feed (see Phem\Feed) mounts
-     * one time: the browser keeps its items.
+     * has a mount(), no #[State] property and no feed (see Phem\Feed).
      */
     public function mountsEachRender(string $class): bool
     {
@@ -495,7 +528,7 @@ final class ComponentMetadata
 
     /**
      * The feed properties of a class component (see Phem\Feed): the public properties whose type
-     * is Feed. Phem sets them, so they have no attribute and are not readonly.
+     * is Feed.
      *
      * @return list<\ReflectionProperty>
      *
@@ -614,8 +647,7 @@ final class ComponentMetadata
 
     /**
      * The default values of the #[Path] properties of a class page, or of the parameters of a
-     * function page. As for the parameters of a controller, they make the route values optional
-     * (see Phem\Routing\PageLoader).
+     * function page: they make the route values optional (see Phem\Routing\PageLoader).
      *
      * @return array<string, mixed> name => default value
      */
@@ -640,7 +672,10 @@ final class ComponentMetadata
         return $out;
     }
 
-    /** Whether a query string can hold a value of this type: no type, a scalar, a backed enum, an array, or a union of them. */
+    /**
+     * Whether a query string can hold a value of this type: no type, a scalar, a backed enum, an
+     * array, or a union of them.
+     */
     private static function fitsQuery(?\ReflectionType $type): bool
     {
         return match (true) {
@@ -651,7 +686,10 @@ final class ComponentMetadata
         };
     }
 
-    /** Whether a property of this type can get an array: no type, `array`, `iterable`, `mixed`, or a union with one. */
+    /**
+     * Whether a property of this type can get an array: no type, `array`, `iterable`, `mixed`, or
+     * a union with one.
+     */
     private static function acceptsArray(?\ReflectionType $type): bool
     {
         return match (true) {

@@ -18,11 +18,7 @@ use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
 /**
  * A mode of `data-phem-upload`: how the browser sends a file before its event. The service has
- * the `phem.upload_mode` tag with the name of the mode (`chunked`, `direct`), as the attribute
- * has it.
- *
- * The browser starts the upload (see UploadController), and the event sends the token of the
- * file in its place (see UploadResolver).
+ * the `phem.upload_mode` tag with the name of the mode (`chunked`, `direct`).
  */
 interface UploadMode
 {
@@ -51,7 +47,7 @@ interface UploadMode
     public function file(array $token): UploadedFile|DirectFile;
 
     /**
-     * Ends the upload after its event, as PHP removes an uploaded file at the end of the request.
+     * Ends the upload after its event.
      *
      * @param array<string, mixed> $token
      */

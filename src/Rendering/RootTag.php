@@ -15,32 +15,25 @@ namespace Phem\Rendering;
 
 /**
  * Finds the root element of the HTML of a fiber: the HTML is one element, with only whitespace
- * around it. The fiber id goes on this element (see Fiber::wrapped()), so a component in a
- * `<table>`, a `<tr>` or a `<select>` has no `<phem-c>`.
- *
- * The HTML comes from the compiled markup, so its tags are balanced. The scan counts the open and
- * the close tags, and skips the comments, the attribute values and the raw text of a `<script>`, a
- * `<style>`, a `<textarea>` and a `<title>`.
+ * around it. The fiber id goes on this element (see Fiber::wrapped()).
  *
  * @internal
  */
 final class RootTag
 {
-    /** The void elements of HTML: they have no end tag. */
+    /**
+     * The void elements of HTML: they have no end tag.
+     */
     public const VOID = ['area' => true, 'base' => true, 'br' => true, 'col' => true, 'embed' => true, 'hr' => true, 'img' => true, 'input' => true, 'link' => true, 'meta' => true, 'source' => true, 'track' => true, 'wbr' => true];
     private const RAW_TEXT = ['script' => true, 'style' => true, 'textarea' => true, 'title' => true];
     private const WHITESPACE = " \t\n\r\f";
 
     /**
      * The root element of the HTML, or null when the HTML is not one element or when its root is
-     * another fiber (a `<phem-c>`, an element with a fiber id, or a placeholder).
+     * another fiber. The scan reads `$own` when it is given: the same HTML with a short
+     * placeholder for each child fiber (see Fiber::$ownHtml).
      *
-     * The scan reads `$own` when it is given: the same HTML with a short placeholder for each child
-     * fiber (see Fiber::$ownHtml). The HTML of a fiber contains the HTML of all its subtree, so a
-     * scan of it for each fiber reads a deep tree again for each ancestor. The open tag of the root
-     * element comes before the children, so the end of its attributes is the same in the two texts.
-     *
-     * @return array{0: string, 1: int}|null the element with no whitespace around it, and the end of the attributes of its open tag
+     * @return array{0: string, 1: int}|null the element, and the end of the attributes of its open tag
      */
     public static function find(string $html, ?string $own = null): ?array
     {
@@ -128,7 +121,9 @@ final class RootTag
         return [strtolower($m[2]), '/' === $m[1], $end, '/' === $html[$end - 2]];
     }
 
-    /** The offset of the next tag after an offset, after the comments and the text. */
+    /**
+     * The offset of the next tag after an offset, after the comments and the text.
+     */
     private static function next(string $html, int $offset): ?int
     {
         while (false !== $offset = strpos($html, '<', $offset)) {
