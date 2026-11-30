@@ -33,6 +33,8 @@ dependencies {
             local(phpstormPath)
         }
         bundledPlugin("org.jetbrains.plugins.textmate")
+        bundledPlugin("com.jetbrains.php")
+        bundledModule("intellij.platform.debugger")
         pluginVerifier()
     }
 }

@@ -2,6 +2,10 @@
 
 ## 0.8.0
 
+- Breakpoints in `.phem` files. A breakpoint in the PHP code of a `.phem` file stops in its
+  compiled PHP, and the debugger shows the `.phem` file. The plugin reads the map of
+  `.xdebug/phem.map`, which `phemc build` writes.
+
 - Twig extensions and routes of the app. The completion, the hover and go to definition of the
   Twig filters, functions and tests show the methods with `#[AsTwigFilter]`, `#[AsTwigFunction]`
   and `#[AsTwigTest]`. `path('` completes the routes of the `#[Route]` controllers.

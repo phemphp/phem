@@ -75,13 +75,14 @@ var/phem/
 ├── manifest.php, manifest.json    components, pages and template line map
 └── autoload.php                   requires all the compiled PHP files
 var/cache/<env>/twig/              the Twig cache, filled by the warmup
+.xdebug/phem.map                   the .phem file of each compiled PHP file, for Xdebug
 ```
 
 Each markup literal becomes `new \Phem\Element('Ui/HomePage.0.twig', [...])` in the PHP code, and its template has the Twig name `@phemc/Ui/HomePage.0.twig`. The manifest lists each component (its kind, source, props, slots and `replaces` target), each page, and the `.phem` file and line of each template.
 
 `var/phem/` isn’t a cache. It holds the compiled code of the application, it’s the same for all environments, and only `phemc build` writes it. `cache:clear` and `rm -rf var/cache` leave it in place. Don’t commit it.
 
-The compiled PHP keeps the line numbers of the `.phem` file, and its first line names the source (`<?php /* compiled by phemc from src/Ui/Report/Tally.phem; do not edit */`). Because the manifest maps each template back to its `.phem` file and line, the Symfony error page and the console show `src/<file>.phem` (or `vendor/<package>/…` for a package) for an error in markup.
+The compiled PHP keeps the line numbers of the `.phem` file, and its first line names the source (`<?php /* compiled by phemc from src/Ui/Report/Tally.phem; do not edit */`). Because the manifest maps each template back to its `.phem` file and line, the Symfony error page and the console show `src/<file>.phem` (or `vendor/<package>/…` for a package) for an error in markup. Because `.xdebug/phem.map` maps each compiled PHP file to its `.phem` file, a breakpoint in a `.phem` file stops in its compiled PHP (see [Set breakpoints with Xdebug](debugging.md#set-breakpoints-with-xdebug)).
 
 ### `phemc check`
 

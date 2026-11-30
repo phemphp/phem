@@ -82,6 +82,8 @@ Rust.
 - **Go to Symbol in Workspace** (`Cmd+T`) finds the components and the pages of the project,
   by their name (`team` finds `TeamPage`) or by the path of a page (`/team`).
 - **Twig comments.** `Cmd+/` adds `{# ... #}` in markup.
+- **Breakpoints** in the PHP code of a `.phem` file, with Xdebug 3.5 or later. See
+  [Debugging](#debugging).
 
 On Windows and Linux, use `Ctrl` instead of `Cmd`.
 
@@ -104,6 +106,35 @@ autoload files to find your classes, so run `composer install` first.
 The server restarts when you change a `phem.phemc` setting. To hide the usage counts, set
 `"editor.codeLens": false`. The extension turns on `editor.linkedEditing` for the `.phem` files.
 To turn it off, set `"[phem]": { "editor.linkedEditing": false }`.
+
+## Debugging
+
+You can set a breakpoint in the PHP code of a `.phem` file, for example in the handler of an
+event. Xdebug runs the compiled PHP in `var/phem/php/`, and `phemc build` writes the map of these
+files to their `.phem` files in `.xdebug/phem.map`. Xdebug 3.5 or later reads this map, so the
+debugger stops in the `.phem` file.
+
+1. Install the [PHP Debug](https://marketplace.visualstudio.com/items?itemName=xdebug.php-debug)
+   extension.
+2. Turn on the path map of Xdebug in the `php.ini` of your development environment:
+
+   ```ini
+   xdebug.mode=debug
+   xdebug.path_mapping=1
+   ```
+
+3. Add a `Listen for Xdebug` configuration to `.vscode/launch.json`:
+
+   ```json
+   {
+       "name": "Listen for Xdebug",
+       "type": "php",
+       "request": "launch",
+       "port": 9003
+   }
+   ```
+
+A breakpoint in the markup or in the Twig code does not stop. Only the PHP code runs.
 
 ## Troubleshooting
 

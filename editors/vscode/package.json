@@ -41,6 +41,11 @@
         "onLanguage:phem"
     ],
     "contributes": {
+        "breakpoints": [
+            {
+                "language": "phem"
+            }
+        ],
         "languages": [
             {
                 "id": "phem",

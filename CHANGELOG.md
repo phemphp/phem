@@ -8,6 +8,19 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- Breakpoints in `.phem` files. `phemc build` writes `.xdebug/phem.map` in the project root: the
+  `.phem` file of each compiled PHP file, for the native path map of Xdebug 3.5. With
+  `xdebug.path_mapping=1`, a breakpoint in the PHP code of a `.phem` file stops in its compiled
+  PHP, and the debugger shows the `.phem` file:
+
+  ```text
+  ./var/phem/php/Ui/Counter.php = ./src/Ui/Counter.phem
+  ```
+
+  The build also writes `.xdebug/.gitignore` when the directory has none, so Git ignores the map.
+  The VS Code extension accepts breakpoints in `.phem` files, and the PhpStorm plugin reads the
+  map to set them.
+
 - Twig extensions and routes of the app in the language server. The completion, the hover, go
   to definition and the signature help of the Twig filters, functions and tests also show the
   methods with `#[AsTwigFilter]`, `#[AsTwigFunction]` and `#[AsTwigTest]`, and go to the method.

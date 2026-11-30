@@ -2,6 +2,10 @@
 
 ## 0.14.0
 
+- Breakpoints in `.phem` files. With Xdebug 3.5 or later and `xdebug.path_mapping=1`, a
+  breakpoint in the PHP code of a `.phem` file stops in its compiled PHP, and the debugger shows
+  the `.phem` file.
+
 - Twig extensions and routes of the app. The completion, the hover and go to definition of the
   Twig filters, functions and tests show the methods with `#[AsTwigFilter]`, `#[AsTwigFunction]`
   and `#[AsTwigTest]`. `path('` completes the routes of the `#[Route]` controllers.

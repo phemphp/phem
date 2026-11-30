@@ -210,6 +210,17 @@ Thus a project cannot make PhpStorm run an executable.
 
 When you change a path or the source directory, the plugin restarts the server.
 
+## Debugging
+
+You can set a breakpoint in the PHP code of a `.phem` file, for example in the handler of an
+event. Xdebug runs the compiled PHP in `var/phem/php/`, and `phemc build` writes the map of these
+files to their `.phem` files in `.xdebug/phem.map`. The plugin reads this map: it sets the
+breakpoint in the compiled PHP, and the debugger shows the `.phem` file.
+
+Use the usual Xdebug setup of PhpStorm (**Settings > PHP > Debug** and **Settings > PHP >
+Servers**). The plugin needs no settings. A breakpoint in the markup or in the Twig code does not
+stop. Only the PHP code runs.
+
 ## Language server
 
 The plugin uses the LSP API of the IntelliJ Platform (`com.intellij.platform.lsp`). PhpStorm 2026.2

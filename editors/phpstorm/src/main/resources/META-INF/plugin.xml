@@ -59,6 +59,8 @@
                 adds its closing tag.</li>
             <li><b>Linked tag names:</b> when you change the name of an open tag, the plugin
                 changes the name of its closing tag, and the reverse.</li>
+            <li><b>Breakpoints:</b> in the PHP code of a <code>.phem</code> file. The debugger stops
+                in the compiled PHP and shows the <code>.phem</code> file.</li>
         </ul>
 
         <h3>Requirements</h3>
@@ -77,6 +79,8 @@
     <depends>com.intellij.modules.platform</depends>
     <depends>com.intellij.modules.lsp</depends>
     <depends>org.jetbrains.plugins.textmate</depends>
+    <!-- Breakpoints in .phem files: only in an IDE with the PHP debugger. -->
+    <depends optional="true" config-file="phem-php.xml">com.jetbrains.php</depends>
 
     <extensions defaultExtensionNs="com.intellij">
         <textmate.bundleProvider implementation="phem.intellij.PhemTextMateBundleProvider"/>

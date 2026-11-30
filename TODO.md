@@ -10,18 +10,7 @@ The gaps of the language server (`compiler/crates/phemc-lsp`), the VS Code exten
 The items are in the order of their value. A change of the language server needs a release of
 the two plugins.
 
-### 1. Breakpoints in `.phem` files
-
-- **Gap:** `package.json` has no `breakpoints` contribution, so VS Code does not accept a
-  breakpoint in a `.phem` file. Xdebug runs the compiled PHP in `var/phem/php/`, which has the
-  same line numbers as the `.phem` file.
-- **Example:** a breakpoint on a line of `increment()` in `src/Ui/Counter.phem` stops the event
-  that calls the handler.
-- **To analyze:** this needs a design. Find how the PHP debug adapter can map
-  `var/phem/php/Ui/Counter.php` to `src/Ui/Counter.phem`, in VS Code and in PhpStorm. Not tested
-  yet.
-
-### 2. Tailwind CSS and Emmet
+### 1. Tailwind CSS and Emmet
 
 - **Gap:** the Tailwind CSS extension and Emmet do not know the `phem` language, so `className`
   has no class completion and an abbreviation does not expand.
@@ -38,7 +27,7 @@ the two plugins.
   decide between a README section and `configurationDefaults` in `package.json`. Emmet must not
   expand in the PHP code. Not tested yet.
 
-### 3. Open the compiled output
+### 2. Open the compiled output
 
 - **Gap:** no command opens the compiled Twig or PHP of a `.phem` file.
 - **Example:** the command **Phem: Open Compiled Template** in `src/Ui/Counter.phem` opens its
@@ -46,7 +35,7 @@ the two plugins.
 - **To analyze:** the manifest of the build maps each template to its `.phem` file. A component
   can have more than one template.
 
-### 4. Other language server features
+### 3. Other language server features
 
 - **Gap:** the server has no folding ranges, no document highlight, no semantic tokens and no
   formatting.
@@ -55,7 +44,7 @@ the two plugins.
 - **To analyze:** each feature alone. Document highlight can use the search of find references (`Usages` in `references.rs`). The
   formatting is the largest part: it needs a formatter for the markup and for the Twig code.
 
-### 5. Other editors
+### 4. Other editors
 
 - **Gap:** `docs/compiler.md` documents `phemc lsp`, but it has no config example for an editor
   without a plugin.
@@ -64,7 +53,7 @@ the two plugins.
 - **To analyze:** test each config in its editor before the docs show it. These editors also
   need the TextMate grammar or a Tree-sitter grammar for the highlighting.
 
-### 6. Routes of the YAML files and of the bundles
+### 5. Routes of the YAML files and of the bundles
 
 - **Gap:** `path('` completes only the routes of the `.phem` pages and of the `#[Route]`
   controllers of the `.php` files.

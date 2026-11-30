@@ -1,0 +1,5 @@
+<idea-plugin>
+    <extensions defaultExtensionNs="com.intellij.php">
+        <debug.templateLanguage implementation="phem.intellij.debug.PhemTemplatePathMapper"/>
+    </extensions>
+</idea-plugin>

@@ -58,6 +58,8 @@ impl SourceInput {
 #[derive(Clone, Debug)]
 pub struct FileOutput {
     pub rel: String,
+    /// The path of the `.phem` file from the project root (`src/Ui/HomePage.phem`).
+    pub path: String,
     /// `php/<rel without .phem>.php`
     pub php_path: String,
     pub php: String,
@@ -376,7 +378,7 @@ fn emit_file(input: &SourceInput, lexed: &Lexed, info: &FileInfo, reg: &Registry
     php.push_str(&src[last..]);
 
     let stem = input.rel.strip_suffix(".phem").unwrap_or(&input.rel);
-    (FileOutput { rel: input.rel.clone(), php_path: format!("php/{stem}.php"), php, templates }, diags)
+    (FileOutput { rel: input.rel.clone(), path: input.path.clone(), php_path: format!("php/{stem}.php"), php, templates }, diags)
 }
 
 /// Whether a markup literal is in the `render()` method of a class.

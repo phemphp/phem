@@ -186,6 +186,7 @@ fn main() -> ExitCode {
 
 mod knowledge;
 mod mcp;
+mod xdebug;
 
 /// The source roots of the project in the current directory: the app and the packages, and the
 /// examples of the packages in `examples_of`.
@@ -440,7 +441,11 @@ fn build(args: &BuildArgs) -> Result<bool> {
         return Ok(false);
     };
 
-    let written = write_output(args, &project)?;
+    let mut written = write_output(args, &project)?;
+
+    // A breakpoint in a `.phem` file stops in its compiled PHP.
+    written += xdebug::write_map(Path::new("."), &args.out, &project.files)?;
+
     eprintln!(
         "phemc: compiled {files}, {} template(s), {} page(s); {written} file(s) changed, {warnings} warning(s) in {} ms",
         project.manifest.templates.len(),
