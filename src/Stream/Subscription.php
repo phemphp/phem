@@ -146,8 +146,11 @@ final class Subscription
 
         // A browser keeps a Secure cookie only from a secure origin: HTTPS, or localhost.
         $secure = $request->isSecure() || \in_array($request->getHost(), ['localhost', '127.0.0.1', '[::1]', '::1'], true) || str_ends_with($request->getHost(), '.localhost');
+        // A prefixed cookie must be Secure: the browser rejects it on plain HTTP, so it is not sent.
         if (!$secure && (str_starts_with($this->cookie, '__Secure-') || str_starts_with($this->cookie, '__Host-'))) {
-            $this->logger?->warning('The browser rejects the cookie "{cookie}" of the Mercure hub on "{host}" (plain HTTP): set phem.mercure.cookie_name and the `cookie_name` of the hub to a name with no "__Secure-" prefix, or use HTTPS.', ['cookie' => $this->cookie, 'host' => $request->getHost()]);
+            $this->logger?->warning('The browser rejects the cookie "{cookie}" of the Mercure hub on "{host}" (plain HTTP), so phem does not send it: set phem.mercure.cookie_name and the `cookie_name` of the hub to a name with no "__Secure-" prefix, or use HTTPS.', ['cookie' => $this->cookie, 'host' => $request->getHost()]);
+
+            return null;
         }
 
         return Cookie::create($this->cookie)

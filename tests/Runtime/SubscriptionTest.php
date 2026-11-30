@@ -181,7 +181,7 @@ final class SubscriptionTest extends TestCase
         self::assertNotNull($subscription->cookie($request), 'it lived more than half of its time');
     }
 
-    public function testTheCookieIsSecureOnHttpsAndOnLocalhostOnly(): void
+    public function testAPrefixedCookieIsSentOnHttpsAndOnLocalhostOnly(): void
     {
         $logger = new class extends AbstractLogger {
             /** @var list<string> */
@@ -202,8 +202,13 @@ final class SubscriptionTest extends TestCase
 
         self::assertTrue($cookie('http://localhost:8080/')?->isSecure());
         self::assertSame([], $logger->messages);
-        self::assertFalse($cookie('http://app.test/')?->isSecure());
+        self::assertNull($cookie('http://app.test/'), 'the browser rejects a __Secure- cookie on plain HTTP');
         self::assertStringContainsString('set phem.mercure.cookie_name', implode(' ', $logger->messages));
+
+        $subscription = new Subscription(new Topics(), new SubscriberToken(self::KEY), cookie: 'mercure_access_token');
+        $request = Request::create('http://app.test/');
+        $subscription->renew(Broadcasting::class, [], $request);
+        self::assertFalse($subscription->cookie($request)?->isSecure(), 'a cookie with no prefix works on plain HTTP');
     }
 
     public function testThePageWarnsWhenOnlyFrankenPhpPublishesAndTheServerIsAnother(): void

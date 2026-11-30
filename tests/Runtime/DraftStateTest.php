@@ -17,6 +17,8 @@ use Phem\State\StateJson;
 use Phem\Tests\Fixtures\Renders;
 use Phem\Tests\Fixtures\TestKernel;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\HttpFoundation\Request;
+use Twig\Error\RuntimeError;
 
 /**
  * A draft object in a #[State] property (see Phem\State\StateObjects and the `draft` fixture
@@ -124,18 +126,18 @@ final class DraftStateTest extends TestCase
 
     public function testAPathCannotGoIntoAnEnum(): void
     {
-        $response = $this->request('GET', '/draft-enum-path');
+        $error = $this->renderError('/draft-enum-path');
 
-        self::assertSame(500, $response->getStatusCode());
-        self::assertStringContainsString('is the enum Phem\Tests\Fixtures\Size. Bind the enum itself', (string) $response->getContent());
+        self::assertInstanceOf(\LogicException::class, $error);
+        self::assertStringContainsString('is the enum Phem\Tests\Fixtures\Size. Bind the enum itself', $error->getMessage());
     }
 
     public function testAPathGoesIntoAnObjectOnlyInAPropertyOfAClass(): void
     {
-        $response = $this->request('GET', '/draft-array-object');
+        $error = $this->renderError('/draft-array-object');
 
-        self::assertSame(500, $response->getStatusCode());
-        self::assertStringContainsString('is a Phem\Tests\Fixtures\PetDraft object. A path goes into an object only in a property whose type is a class', (string) $response->getContent());
+        self::assertInstanceOf(\LogicException::class, $error);
+        self::assertStringContainsString('is a Phem\Tests\Fixtures\PetDraft object. A path goes into an object only in a property whose type is a class', $error->getMessage());
     }
 
     public function testAnUnchangedDraftKeepsTheChild(): void
@@ -153,6 +155,21 @@ final class DraftStateTest extends TestCase
 
         self::assertStringContainsString('Give a name.', $data['streams']);
         self::assertStringContainsString('Too short.', $data['streams']);
+    }
+
+    /**
+     * The error of a page that fails while Twig renders it, with no error page around it. Twig
+     * wraps the error in a RuntimeError.
+     */
+    private function renderError(string $uri): ?\Throwable
+    {
+        try {
+            $this->fixtureKernel()->handle(Request::create($uri), catch: false);
+        } catch (RuntimeError $e) {
+            return $e->getPrevious();
+        }
+
+        self::fail(\sprintf('The page "%s" renders with no error.', $uri));
     }
 
     /** @return array<string, mixed> the state of the PetForm component */

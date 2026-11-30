@@ -8,6 +8,19 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- Fix: the Mercure cookie on plain HTTP with Symfony 8.2. On a plain HTTP host that is not
+  `localhost`, a page with `#[Broadcast]` sends no `__Secure-` or `__Host-` cookie and logs a
+  warning. Before, Symfony 8.2 threw an exception there, also with the default
+  `phem.mercure.cookie_name`. The browser rejects such a cookie on plain HTTP, so set a name with
+  no prefix for this host:
+
+  ```yaml
+  # config/packages/phem.yaml
+  phem:
+      mercure:
+          cookie_name: 'mercure_access_token'
+  ```
+
 - Twig 4. `phem/phem` requires `twig/twig` `^3.31.1|^4.0`, so an app can install Twig 3 or Twig
   4. A new GitHub Actions workflow (`Tests`) runs PHPUnit with each version:
 
