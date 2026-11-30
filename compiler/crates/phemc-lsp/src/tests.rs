@@ -51,6 +51,38 @@ return array(
     ("vendor/phem/phem/tests/HtmlTest.php", "<?php\n"),
     ("src/Repository/TodoRepository.php", "<?php\n"),
     (
+        "src/Controller/ExportController.php",
+        r"<?php
+namespace App\Controller;
+
+use function App\Ui\Common\Initials;
+
+final class ExportController
+{
+    public function __invoke(): string
+    {
+        // Initials of 'Initials'.
+        return Initials('Ada') . \App\Ui\Common\Initials('Bob');
+    }
+}
+",
+    ),
+    (
+        "src/Model/Draft.php",
+        r"<?php
+namespace App\Model;
+
+use App\Ui\Editor;
+
+final class Draft extends Editor
+{
+    public function save(): void
+    {
+    }
+}
+",
+    ),
+    (
         "src/Ui/Common/Layout.phem",
         r"<?phem
 namespace App\Ui\Common;
@@ -1752,7 +1784,7 @@ fn references_in(extra: &[(&str, &str)], file: &str, needle: &str) -> Vec<String
         let target = target_at(&index, offset).expect("no declaration");
 
         usages.find(&[target]).remove(0).iter().map(|r| {
-            let text = &usages.index(&r.file).unwrap().current.text;
+            let text = &index.source(&r.file).unwrap().text;
             let line = text[..r.range.0].matches('\n').count() + 1;
             format!("{}:{line}:{}", r.file.strip_prefix(root()).unwrap().display(), &text[r.range.0..r.range.1])
         }).collect()
@@ -1773,7 +1805,14 @@ fn the_references_of_a_tag_are_the_references_of_its_component() {
 
 #[test]
 fn the_references_of_a_plain_function_are_its_calls() {
-    assert_eq!(references_of("src/Ui/Common/Layout.phem", "Initials("), ["src/Ui/TeamPage.phem:24:Initials"]);
+    assert_eq!(references_of("src/Ui/Common/Layout.phem", "Initials("), ["src/Ui/TeamPage.phem:24:Initials", "src/Controller/ExportController.php:11:Initials", "src/Controller/ExportController.php:11:\\App\\Ui\\Common\\Initials"]);
+}
+
+#[test]
+fn the_references_in_a_php_file_are_after_the_phem_files() {
+    // Not the import, the comment and the string.
+    let refs = references_of("src/Ui/TeamPage.phem", "Initials('Ada')");
+    assert_eq!(&refs[1..], ["src/Controller/ExportController.php:11:Initials", "src/Controller/ExportController.php:11:\\App\\Ui\\Common\\Initials"]);
 }
 
 #[test]
@@ -1841,7 +1880,7 @@ fn renamed_in(extra: &[(&str, &str)], file: &str, needle: &str, new_name: &str) 
         for edit in edits.iter().rev() {
             let name = edit.file.strip_prefix(root()).unwrap().display().to_string();
             if files.last().is_none_or(|(last, _)| *last != name) {
-                files.push((name, usages.index(&edit.file).unwrap().current.text.clone()));
+                files.push((name, index.source(&edit.file).unwrap().text.clone()));
             }
 
             files.last_mut().unwrap().1.replace_range(edit.range.0..edit.range.1, &edit.text);
@@ -1947,11 +1986,14 @@ fn a_function_rename_changes_its_calls() {
     assert_eq!(
         files,
         [
+            // The import and the calls of a `.php` file, not its comment and its string.
+            changed("src/Controller/ExportController.php", fixture("src/Controller/ExportController.php").replace("\\Initials;", "\\Letters;").replace("return Initials(", "return Letters(").replace("Common\\Initials(", "Common\\Letters(")),
             changed("src/Ui/Common/Layout.phem", fixture("src/Ui/Common/Layout.phem").replace("function Initials(", "function Letters(")),
             changed("src/Ui/TeamPage.phem", USER.replace("Initials", "Letters")),
         ]
     );
-    assert!(files[1].1.contains("$short = Letters('Ada');"));
+    assert!(files[2].1.contains("$short = Letters('Ada');"));
+    assert!(files[0].1.contains("// Initials of 'Initials'."), "{}", files[0].1);
 }
 
 #[test]
@@ -2120,17 +2162,21 @@ fn a_rename_is_refused() {
 
     // The declaration is in a `.php` file.
     let lab = ("src/Ui/Lab.phem", "<?phem\nnamespace App\\Ui;\n\nuse App\\Model\\{Named, Scientist};\n\nfinal class Chemist extends Scientist\n{\n    public function isFamous(): bool\n    {\n        return true;\n    }\n}\n\nfinal class Label implements Named\n{\n    public function displayName(): string\n    {\n        return '';\n    }\n}\n");
-    assert_eq!(refused(&[lab], lab.0, "Scientist\n", "Person"), "`Scientist` is in `src/Model/Scientist.php`: the rename changes only the `.phem` files of the project");
-    assert_eq!(prepared_in(&[lab], lab.0, "Scientist\n").unwrap_err(), "`Scientist` is in `src/Model/Scientist.php`: the rename changes only the `.phem` files of the project");
+    assert_eq!(refused(&[lab], lab.0, "Scientist\n", "Person"), "`Scientist` is in `src/Model/Scientist.php`: the rename changes only the declarations of the `.phem` files of the project");
+    assert_eq!(prepared_in(&[lab], lab.0, "Scientist\n").unwrap_err(), "`Scientist` is in `src/Model/Scientist.php`: the rename changes only the declarations of the `.phem` files of the project");
 
     // Phem and PHP call the method by its name.
     assert_eq!(refused(&[], "src/Ui/TeamPage.phem", "render()", "show"), "Phem and PHP call `render()` by its name: it cannot have another name");
     assert_eq!(refused(&[], "src/Ui/Common/Counter.phem", "__construct", "make"), "Phem and PHP call `__construct()` by its name: it cannot have another name");
 
     // A parent class or an interface outside the `.phem` files declares the method.
-    assert_eq!(refused(&[lab], lab.0, "isFamous", "isKnown"), "`App\\Model\\Scientist` declares `isFamous()` in `src/Model/Scientist.php`: the rename changes only the `.phem` files of the project");
-    assert_eq!(refused(&[lab], lab.0, "displayName", "title"), "`App\\Model\\Named` declares `displayName()` in `src/Model/Named.php`: the rename changes only the `.phem` files of the project");
+    assert_eq!(refused(&[lab], lab.0, "isFamous", "isKnown"), "`App\\Model\\Scientist` declares `isFamous()` in `src/Model/Scientist.php`: the rename changes only the declarations of the `.phem` files of the project");
+    assert_eq!(refused(&[lab], lab.0, "displayName", "title"), "`App\\Model\\Named` declares `displayName()` in `src/Model/Named.php`: the rename changes only the declarations of the `.phem` files of the project");
     assert!(prepared_in(&[lab], lab.0, "isFamous").is_err(), "also before the new name");
+
+    // A child class of a `.php` file overrides the method.
+    let editor = ("src/Ui/Editor.phem", "<?phem\nnamespace App\\Ui;\n\nclass Editor\n{\n    public function save(): void\n    {\n    }\n}\n");
+    assert_eq!(refused(&[editor], editor.0, "save", "store"), "`App\\Model\\Draft` declares `save()` in `src/Model/Draft.php`: the rename changes only the declarations of the `.phem` files of the project");
 
     // The new name.
     for name in ["", "2x", "a-b", "a b", "Shéll"] {
@@ -2204,7 +2250,7 @@ fn a_declaration_of_a_package_is_not_renamed() {
     let project = Project::load(&dir);
     let (text, offset) = cursor(&format!("{PAGE}use function Acme\\Ui\\Badge;\n\nfunction HomePage()\n{{\n    return <Ba‸dge label=\"x\" />;\n}}\n"));
     let index = Index::new(&project, Source::new(dir.join("src/Ui/HomePage.phem"), text));
-    assert_eq!(crate::rename::prepare(&index, offset).unwrap_err(), "`Badge` is in `vendor/acme/ui/components/Badge.phem`: the rename changes only the `.phem` files of the project");
+    assert_eq!(crate::rename::prepare(&index, offset).unwrap_err(), "`Badge` is in `vendor/acme/ui/components/Badge.phem`: the rename changes only the declarations of the `.phem` files of the project");
 
     std::fs::remove_dir_all(dir).unwrap();
 }

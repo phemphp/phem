@@ -44,7 +44,7 @@ pub struct ClassCache {
 }
 
 impl ClassCache {
-    fn source(&self, file: &Path) -> Option<Rc<Source>> {
+    pub fn source(&self, file: &Path) -> Option<Rc<Source>> {
         let mtime = std::fs::metadata(file).ok()?.modified().ok();
         if let Some((m, s)) = self.files.borrow().get(file) {
             if *m == mtime && mtime.is_some() {

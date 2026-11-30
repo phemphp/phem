@@ -6,8 +6,9 @@
 //! method of its parent and child classes, and a page changes its default route names in the
 //! Twig code.
 //!
-//! The rename changes only `.phem` files. It does not change a name in a string or a comment, and
-//! it does not rename a file.
+//! The declaration must be in a `.phem` file of the project. The rename changes its names in the
+//! `.phem` and the `.php` files of the project, not in the files of a package. It does not change
+//! a name in a string or a comment, and it does not rename a file.
 
 use crate::classes::{Found, Index, MemberKind};
 use crate::complete::rel;
@@ -17,6 +18,7 @@ use crate::project::{route_name, routes_of, SymbolKind};
 use crate::references::{called_by_name, has_word, in_twig_string, target_at, DeclKind, Declaration, Usages};
 use crate::resolve::Location;
 use crate::types::resolve_name;
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 /// The declaration to rename, and the byte range of its name at the cursor.
@@ -109,7 +111,7 @@ pub fn prepare(index: &Index, offset: usize) -> Result<Option<Target>, String> {
     let Some(kind) = kind_of(index, &declaration) else { return Ok(None) };
     let file = &declaration.location.file;
     if is_outside(index, file) {
-        return Err(format!("`{}` is in `{}`: the rename changes only the `.phem` files of the project", declaration.name, rel(index.root(), file)));
+        return Err(format!("`{}` is in `{}`: the rename changes only the declarations of the `.phem` files of the project", declaration.name, rel(index.root(), file)));
     }
 
     // A tag of a replaced component renders its replacement: also with its props.
@@ -175,8 +177,8 @@ pub fn edits(usages: &Usages, index: &Index, offset: usize, new_name: &str) -> R
         edits.extend(route_edits(usages, &declaration, fqn, new_name));
     }
 
-    // A file of a package does not change.
-    edits.retain(|e| !is_outside(index, &e.file));
+    // A file of a package does not change. A `.php` file of the project changes.
+    edits.retain(|e| index.project.package_file(&e.file).is_none());
     edits.sort_by(|a, b| (&a.file, a.range).cmp(&(&b.file, b.range)));
     edits.dedup();
 
@@ -277,7 +279,7 @@ fn family(usages: Option<&Usages>, index: &Index, class: &str, name: &str) -> Re
         let cls = found.class();
         if let Some(m) = cls.methods.iter().find(|m| m.name.eq_ignore_ascii_case(name)) {
             if is_outside(index, &found.source.file) {
-                return Err(format!("`{}` declares `{}()` in `{}`: the rename changes only the `.phem` files of the project", cls.fqn, m.name, rel(index.root(), &found.source.file)));
+                return Err(format!("`{}` declares `{}()` in `{}`: the rename changes only the declarations of the `.phem` files of the project", cls.fqn, m.name, rel(index.root(), &found.source.file)));
             }
 
             let location = Location { file: found.source.file.clone(), offset: m.offset };
@@ -293,10 +295,11 @@ fn family(usages: Option<&Usages>, index: &Index, class: &str, name: &str) -> Re
     Ok(list)
 }
 
-/// The classes of the `.phem` sources that extend, implement or use `fqn`.
+/// The classes of the `.phem` and the `.php` files that extend, implement or use `fqn`. A class of
+/// a `.php` file then refuses the rename (see [`family`]).
 fn children(usages: &Usages, fqn: &str) -> Vec<String> {
     let mut list = Vec::new();
-    for source in usages.sources() {
+    for source in usages.sources_with(short_name(fqn)) {
         for cls in &source.parsed.classes {
             let mut names = cls.extends.iter().chain(&cls.implements).chain(&cls.traits);
             if names.any(|n| resolve_name(&source.parsed, n).is_some_and(|p| p.eq_ignore_ascii_case(fqn))) {
@@ -346,7 +349,8 @@ fn conflict(usages: &Usages, index: &Index, kind: &Kind, declaration: &Declarati
 
     // A file with the new name has another symbol with this name: an import, or a symbol of its
     // namespace that it uses.
-    for source in usages.sources().iter().filter(|s| files.contains(&s.file.as_path())) {
+    let files: BTreeSet<&Path> = files.iter().copied().collect();
+    for source in files.into_iter().filter_map(|f| index.source(f)) {
         let parsed = &source.parsed;
         let file = rel(index.root(), &source.file);
         let imported = kinds.iter().flat_map(|(kind, _)| imports_of(parsed, *kind)).find(|i| i.alias.eq_ignore_ascii_case(new_name) && !i.fqn.eq_ignore_ascii_case(fqn));
@@ -382,7 +386,7 @@ fn method_conflict(usages: &Usages, index: &Index, declaration: &Declaration, me
     }
 
     // A child class that gets the method of the family, with its own method with the new name.
-    for source in usages.sources() {
+    for source in usages.sources_with(new_name) {
         for cls in source.parsed.classes.iter().filter(|c| c.methods.iter().any(|m| m.name.eq_ignore_ascii_case(new_name))) {
             let inherited = index.member(&cls.fqn, &declaration.name, Some(MemberKind::Method));
             if inherited.is_some_and(|m| methods.iter().any(|f| f.declaration.location == Location { file: m.file.clone(), offset: m.offset })) {

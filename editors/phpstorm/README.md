@@ -18,7 +18,7 @@ The plugin gives:
     attribute (W004), the old slot syntax `<Card:footer>` (E013), a void element that is not
     self-closed (E004), and the copy of a property (H001);
   - rename (`Shift`+`F6`) of components, functions, classes, methods, properties, props, slots,
-    constants and enum cases, in the `.phem` files;
+    constants and enum cases, in the `.phem` and the `.php` files;
   - go to definition;
   - find usages of the components, the functions, the methods, the properties, the props, the
     constants and the enum cases, and a usage count above each component, function and method
@@ -45,8 +45,9 @@ Above each component, function, and method of a `.phem` file, a usage count (`2 
 the number of usages. Click it to see the usages in a popup. Click a usage to go to its file and
 position. A page, `render()`, and the magic methods (`__construct()`) have no usage count.
 
-The server finds the usages in the `.phem` files of the project. It does not search the `.php`
-files.
+The server finds the usages in the `.phem` and the `.php` files of the project, but not in
+`vendor/` and `var/`. It reads the `.php` files on disk: save a `.php` file before a rename, or its
+edits can go to the wrong place.
 
 ## Requirements
 

@@ -11,7 +11,7 @@ use crate::classes::ClassCache;
 use crate::decl::{builtin_components, has_attr, parse, Attribute, Component, Parsed};
 use phemc_sources::SourceRoot;
 use regex::Regex;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::LazyLock;
@@ -66,6 +66,9 @@ pub struct Project {
     pub root: PathBuf,
     symbols: BTreeMap<(SymbolKind, String), Symbol>,
     pub phem: BTreeMap<PathBuf, Rc<Parsed>>,
+    /// The `.php` files of the project (not of `vendor/`), where the references search too. A new
+    /// or a deleted `.php` file loads the project again.
+    pub php: BTreeSet<PathBuf>,
     pub classes: ClassCache,
     /// The PSR-4 directories of the index, with no symbolic links: a directory of a package that
     /// `vendor/` links to (a Composer path repository) is the directory of the package.
@@ -76,7 +79,7 @@ pub struct Project {
 
 impl Project {
     pub fn load(root: &Path) -> Self {
-        let mut p = Project { root: root.to_path_buf(), symbols: BTreeMap::new(), phem: BTreeMap::new(), classes: ClassCache::default(), dirs: vec![], packages: vec![] };
+        let mut p = Project { root: root.to_path_buf(), symbols: BTreeMap::new(), phem: BTreeMap::new(), php: BTreeSet::new(), classes: ClassCache::default(), dirs: vec![], packages: vec![] };
         let vendor = phemc_sources::vendor_dir(root);
         if vendor.join("composer/autoload_psr4.php").exists() {
             p.load_vendor(&vendor);
@@ -84,7 +87,7 @@ impl Project {
             p.load_composer_json();
         }
 
-        p.walk_phem(root, true);
+        p.walk_sources(root, true);
         p.load_packages();
 
         p
@@ -243,9 +246,9 @@ impl Project {
         }
     }
 
-    /// Finds the `.phem` files of the project. A subdirectory with its own `composer.json` file is
-    /// another project.
-    fn walk_phem(&mut self, dir: &Path, top: bool) {
+    /// Finds the `.phem` and the `.php` files of the project. A subdirectory with its own
+    /// `composer.json` file is another project.
+    fn walk_sources(&mut self, dir: &Path, top: bool) {
         if !top && dir.join("composer.json").exists() {
             return;
         }
@@ -256,10 +259,12 @@ impl Project {
             let path = entry.path();
             if entry.file_type().is_ok_and(|t| t.is_dir()) {
                 if !SKIP_DIRS.contains(&name.as_str()) && !name.starts_with('.') {
-                    self.walk_phem(&path, false);
+                    self.walk_sources(&path, false);
                 }
             } else if name.ends_with(".phem") {
                 self.update_phem(&path, None);
+            } else if name.ends_with(".php") {
+                self.php.insert(path);
             }
         }
     }

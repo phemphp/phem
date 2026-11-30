@@ -1,8 +1,8 @@
 //! The references of a declaration: the tags of a component, the calls of a function, the calls
 //! and the Twig handlers of a method, and the PHP names, the Twig names and the attributes of a
-//! property (a prop too), a constant and an enum case, in the `.phem` files of a project. Each
-//! name with the name of the declaration is a candidate: it is a reference when the resolver of
-//! the definition ([`symbol_at`]) resolves it to the declaration.
+//! property (a prop too), a constant and an enum case, in the `.phem` and the `.php` files of a
+//! project. Each name with the name of the declaration is a candidate: it is a reference when the
+//! resolver of the definition ([`symbol_at`]) resolves it to the declaration.
 //!
 //! The rename uses the same search for each name in the code ([`Usages::occurrences`]): an import,
 //! a closing tag and a slot tag also have the name.
@@ -131,7 +131,8 @@ pub fn target_at(index: &Index, offset: usize) -> Option<Declaration> {
     declarations(&source.parsed, &location.file).into_iter().find(|d| d.location == location)
 }
 
-/// The `.phem` sources of a project, where the references are.
+/// The sources of a project, where the references are: the `.phem` files, and the `.php` files
+/// that have the name of a declaration.
 pub struct Usages<'p> {
     project: &'p Project,
     sources: Vec<Rc<Source>>,
@@ -171,19 +172,27 @@ impl<'p> Usages<'p> {
         Some(Index::new(self.project, source.clone()).with_open(self.open.clone()))
     }
 
-    /// The sources, in the order of the files.
+    /// The `.phem` sources, in the order of the files.
     pub fn sources(&self) -> &[Rc<Source>] {
         &self.sources
     }
 
-    /// The references of each declaration, in the order of the files.
+    /// The `.phem` sources, then the `.php` files that have the word `name` (in any letter case).
+    pub fn sources_with(&self, name: &str) -> Vec<Rc<Source>> {
+        let names = HashMap::from([(name.to_ascii_lowercase(), vec![])]);
+
+        self.sources.iter().cloned().chain(self.php_sources(&names)).collect()
+    }
+
+    /// The references of each declaration: in the `.phem` files, then in the `.php` files, each
+    /// in the order of the files.
     pub fn find(&self, targets: &[Declaration]) -> Vec<Vec<Reference>> {
         let words: Vec<(&str, &Location)> = targets.iter().map(|t| (t.name.as_str(), &t.location)).collect();
 
         self.search(&words, is_usage).into_iter().map(|list| list.into_iter().map(|m| Reference { file: m.file, range: m.symbol }).collect()).collect()
     }
 
-    /// Each name that resolves to each declaration, in the order of the files: also in an import,
+    /// Each name that resolves to each declaration, in the order of [`Usages::find`]: also in an import,
     /// a closing tag and a slot tag. The range is the word with the name of the declaration, so a
     /// qualified name (`\App\Ui\Common\Layout`) has only its last part. A route name
     /// (`path('login')`) is not a name of its page: see [`in_twig_string`].
@@ -202,8 +211,8 @@ impl<'p> Usages<'p> {
     }
 
     /// The words of the sources that resolve to a location, for each pair of a word and a
-    /// location, in the order of the files. `candidate` filters the words before the resolver
-    /// runs: it gets the source and the byte range of the word.
+    /// location: in the `.phem` files, then in the `.php` files. `candidate` filters the words
+    /// before the resolver runs: it gets the source and the byte range of the word.
     fn search(&self, words: &[(&str, &Location)], candidate: impl Fn(&Source, usize, usize) -> bool) -> Vec<Vec<Match>> {
         let mut found = vec![Vec::new(); words.len()];
         let mut names: HashMap<String, Vec<usize>> = HashMap::new();
@@ -211,11 +220,11 @@ impl<'p> Usages<'p> {
             names.entry(word.to_ascii_lowercase()).or_default().push(i);
         }
 
-        for source in &self.sources {
+        for source in self.sources.iter().cloned().chain(self.php_sources(&names)) {
             let index = Index::new(self.project, source.clone()).with_open(self.open.clone());
             for (start, end) in words_of(&source.text) {
                 let Some(list) = names.get(&source.text[start..end].to_ascii_lowercase()) else { continue };
-                if !candidate(source, start, end) {
+                if !candidate(&source, start, end) {
                     continue;
                 }
 
@@ -228,6 +237,19 @@ impl<'p> Usages<'p> {
         }
 
         found
+    }
+
+    /// The `.php` files of the project with one of the `names` (in lower case), in the order of
+    /// the files. The search parses only these files: most `.php` files do not have the name.
+    fn php_sources<'a>(&'a self, names: &'a HashMap<String, Vec<usize>>) -> impl Iterator<Item = Rc<Source>> + 'a {
+        self.project.php.iter().filter_map(move |file| {
+            let text = std::fs::read_to_string(file).ok()?.to_ascii_lowercase();
+            if !names.keys().any(|name| text.contains(name.as_str())) {
+                return None;
+            }
+
+            self.project.classes.source(file)
+        })
     }
 }
 

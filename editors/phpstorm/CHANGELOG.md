@@ -2,6 +2,11 @@
 
 ## 0.8.0
 
+- Find references and rename also search the `.php` files of the project. A call of a function
+  of a `.phem` file in a controller (`Initials('Ada')`) is a usage, and the rename changes it and
+  its `use function` import. The server reads the `.php` files on disk: save them before a
+  rename.
+
 - Find references and rename for properties, props, slots, class constants and enum cases. A
   prop has its PHP names (`$this->title`), its Twig names (`{{ title }}`) and the attributes of
   the tags (`<Card title="Hello" />`). A slot also has its slot tags (`<Layout.footer>`).

@@ -54,8 +54,9 @@ Rust.
 - **Rename** (`F2`) of components, functions, classes, methods, properties, props, slots,
   constants and enum cases, at the declaration or at a usage. It changes the tags, the closing
   tags, the slot tags, the attributes, the imports, the PHP names, the Twig names and the Twig
-  handlers in the `.phem` files. A method changes with its overrides, and a page changes its
-  default route name in `path('...')`.
+  handlers in the `.phem` files, and the PHP names and the imports in the `.php` files of the
+  project. A method changes with its overrides, and a page changes its default route name in
+  `path('...')`.
 - **Auto import.** When you accept a component, a class or a function, the extension adds the
   `use` statement.
 - **Go to definition** (`F12` or `Cmd`+click) on components, slots, props, PHP symbols, Twig
@@ -102,9 +103,11 @@ Twig and HTML support in these files.
 - The members of the PHP built-in classes (`DateTime`, `ArrayObject`, ...) do not show.
 - Generic types are not read. For example, `@extends ServiceEntityRepository<Scientist>` does not
   make `find()` return a `Scientist`. Add a `@return` or `@var` tag instead.
-- Find references searches only `.phem` files, not `.php` files.
-- Rename changes only `.phem` files. It does not change a `.php` file that uses the name, or a
-  name in a string or a comment, and it does not rename the file.
+- Find references and rename work only on a declaration of a `.phem` file. They find the usages
+  in the `.phem` and the `.php` files of the project, but not in `vendor/` and `var/`.
+- The server reads the `.php` files on disk. Save a `.php` file before a rename, or its edits can
+  go to the wrong place.
+- Rename does not change a name in a string or a comment, and it does not rename the file.
 
 ## Links
 
