@@ -61,6 +61,9 @@ Rust.
   `use` statement.
 - **Go to definition** (`F12` or `Cmd`+click) on components, slots, props, PHP symbols, Twig
   variables, event handlers and route names.
+- **Signature help** in the arguments of a call: the parameters of a PHP function or method, of
+  a Twig handler (`onClick={{ remove(1, |) }}`) and of a Twig function or filter
+  (`path('app_home', |)`). The parameter of the argument at the cursor is in bold.
 - **Hover** with signatures, props, and the docs of Twig, HTML elements and HTML attributes.
 - **Find references** (`Shift+F12`) for components, functions, methods, properties, props,
   slots, constants and enum cases. A usage count (`2 usages`) shows above each component,

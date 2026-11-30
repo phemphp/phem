@@ -8,6 +8,11 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- The language server gives the signature help (`textDocument/signatureHelp`): in the arguments
+  of a call, the editor shows the parameters and marks the parameter of the argument at the
+  cursor. It works for a PHP call (`$this->remove(`, `new Scientist(`), a Twig handler call
+  (`onClick={{ remove(1, |) }}`), a method of a Twig variable, and a Twig function or filter
+  (`path('app_home', |)`). A named argument marks its parameter.
 - The language server finds the references in the `.php` files of the project too, and the
   rename changes them. A call of a function of a `.phem` file in a controller
   (`Initials('Ada')`) is a usage. The declaration must still be in a `.phem` file, and a `.php`

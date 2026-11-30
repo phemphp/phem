@@ -11,6 +11,7 @@ use crate::references::{counted, declaration_at, target_at, Reference, Usages};
 use crate::rename;
 use crate::resolve::symbol_at;
 use crate::scanner::scan;
+use crate::signature::signature_at;
 use crate::sources::Sources;
 use crate::symbols::{document_symbols, Outline, OutlineKind};
 use lsp_types as lsp;
@@ -190,6 +191,7 @@ impl<W: Write> Server<W> {
             }
             "textDocument/completion" => self.completion(parse(params)?),
             "textDocument/hover" => self.hover(parse(params)?),
+            "textDocument/signatureHelp" => self.signature_help(parse(params)?),
             "textDocument/definition" => self.definition(parse(params)?),
             "textDocument/references" => self.references(parse(params)?),
             "textDocument/codeLens" => self.code_lens(parse(params)?),
@@ -269,6 +271,10 @@ impl<W: Write> Server<W> {
                 ..Default::default()
             }),
             hover_provider: Some(lsp::HoverProviderCapability::Simple(true)),
+            signature_help_provider: Some(lsp::SignatureHelpOptions {
+                trigger_characters: Some(vec!["(".into(), ",".into()]),
+                ..Default::default()
+            }),
             definition_provider: Some(lsp::OneOf::Left(true)),
             references_provider: Some(lsp::OneOf::Left(true)),
             code_lens_provider: Some(lsp::CodeLensOptions { resolve_provider: Some(false) }),
@@ -621,6 +627,30 @@ impl<W: Write> Server<W> {
         json!(hover.flatten())
     }
 
+    /// The signature of the call at the cursor, with its active parameter.
+    fn signature_help(&mut self, params: lsp::SignatureHelpParams) -> Value {
+        let pos = params.text_document_position_params;
+        let help = self.with_index(&pos.text_document.uri, |index, text| {
+            let signature = signature_at(index, offset_of(text, pos.position))?;
+            let callable = signature.callable;
+
+            // The client counts the offsets of a label in UTF-16 code units.
+            let utf16 = |at: usize| callable.label[..at].encode_utf16().count() as u32;
+            let parameters = callable.params.iter().map(|p| lsp::ParameterInformation { label: lsp::ParameterLabel::LabelOffsets([utf16(p.range.0), utf16(p.range.1)]), documentation: None }).collect();
+            let documentation = (!callable.doc.is_empty()).then(|| lsp::Documentation::MarkupContent(lsp::MarkupContent { kind: lsp::MarkupKind::Markdown, value: callable.doc.clone() }));
+            // A missing index is the first parameter: an argument too many gets an index after the
+            // last parameter, so the editor marks no parameter.
+            let active = Some(signature.active.unwrap_or(callable.params.len()) as u32);
+
+            Some(lsp::SignatureHelp {
+                signatures: vec![lsp::SignatureInformation { label: callable.label.clone(), documentation, parameters: Some(parameters), active_parameter: active }],
+                active_signature: Some(0),
+                active_parameter: active,
+            })
+        });
+        json!(help.flatten())
+    }
+
     fn definition(&mut self, params: lsp::GotoDefinitionParams) -> Value {
         let pos = params.text_document_position_params;
         let link_support = self.link_support;
@@ -939,6 +969,39 @@ mod tests {
         }
 
         list
+    }
+
+    #[test]
+    fn answers_a_signature_help_request() {
+        let dir = crate::tests::temp_dir();
+        std::fs::write(dir.join("composer.json"), "{}").unwrap();
+        std::fs::create_dir_all(dir.join("src")).unwrap();
+        let file = dir.join("src/index.phem");
+        let text = "<?phem\nnamespace App;\n\n/** Say it. */\nfunction say(string $mark = '♥', int $times = 1): string\n{\n    return say('x', 2, 3);\n}\n";
+        std::fs::write(&file, text).unwrap();
+        let uri = lsp::Url::from_file_path(&file).unwrap();
+
+        let mut server = Server::new(Vec::new());
+        let at = |id: i64, character: u32| json!({"jsonrpc": "2.0", "id": id, "method": "textDocument/signatureHelp", "params": {"textDocument": {"uri": uri}, "position": {"line": 6, "character": character}}});
+        for m in [json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"capabilities": {}}}), at(2, 20), at(3, 23), at(4, 8)] {
+            server.handle(m);
+        }
+
+        let out = responses(&server.out);
+        assert_eq!(out[0]["result"]["capabilities"]["signatureHelpProvider"]["triggerCharacters"], json!(["(", ","]));
+
+        // The offsets of the label are in UTF-16 units: `♥` is 3 bytes and 1 unit.
+        let help = &out[1]["result"];
+        assert_eq!(help["signatures"][0]["label"], "say(string $mark = '♥', int $times = 1): string");
+        assert_eq!(help["signatures"][0]["parameters"], json!([{"label": [4, 22]}, {"label": [24, 38]}]));
+        assert_eq!(help["signatures"][0]["documentation"], json!({"kind": "markdown", "value": "Say it."}));
+        assert_eq!(help["activeParameter"], 1);
+
+        // An argument too many marks no parameter, and no call gives no signature.
+        assert_eq!(out[2]["result"]["activeParameter"], 2);
+        assert_eq!(out[3]["result"], Value::Null);
+
+        std::fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]

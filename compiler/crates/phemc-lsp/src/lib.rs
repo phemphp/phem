@@ -1,10 +1,11 @@
 //! The language server of `.phem` files. It gives the diagnostics of the compiler as the user
-//! types, with their quick fixes, and the completion, the definition, the references, the rename,
-//! the hover, and the outline of a tolerant parser that reads incomplete files.
+//! types, with their quick fixes, and the completion, the signature help, the definition, the references,
+//! the rename, the hover, and the outline of a tolerant parser that reads incomplete files.
 //!
 //! `phemc lsp` runs it. The `phem-lsp` binary runs it too: the editors bundle that binary,
 //! compiled to WebAssembly (`wasm32-wasip1`), and run it with Node.
 
+mod callable;
 mod check;
 mod classes;
 mod complete;
@@ -21,6 +22,7 @@ mod resolve;
 mod scanner;
 mod scope;
 mod server;
+mod signature;
 mod sources;
 mod symbols;
 mod twig;

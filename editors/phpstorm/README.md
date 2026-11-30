@@ -24,6 +24,8 @@ The plugin gives:
     constants and the enum cases, and a usage count above each component, function and method
     (see [Usages](#usages));
   - hover (quick documentation);
+  - parameter info (`Cmd`+`P` or `Ctrl`+`P`) in the arguments of a call: a PHP function or
+    method, a Twig handler (`onClick={{ remove(1, |) }}`), a Twig function or a Twig filter;
   - the structure view and the breadcrumbs (document symbols).
 
 ## Usages
@@ -198,7 +200,7 @@ When you change a setting, the plugin restarts the server.
 The plugin uses the LSP API of the IntelliJ Platform (`com.intellij.platform.lsp`). PhpStorm 2026.2
 has this API, and it supports all the features of the Phem server: diagnostics, completion
 (with snippets, `additionalTextEdits`, `completionItem/resolve`, and trigger characters), go to
-definition, references, rename, code actions, code lenses, hover, and document symbols. Thus the plugin does not need LSP4IJ or another plugin.
+definition, references, rename, code actions, code lenses, hover, signature help, and document symbols. Thus the plugin does not need LSP4IJ or another plugin.
 
 The plugin starts one server for each project, when you open the first `.phem` file. The plugin
 sends the language id `phem` and these `initializationOptions`:

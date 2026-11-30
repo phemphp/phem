@@ -2,6 +2,11 @@
 
 ## 0.8.0
 
+- Parameter info in the arguments of a call: the parameters of a PHP function or method
+  (`$this->remove(`, `new Scientist(`), of a Twig handler (`onClick={{ remove(1, |) }}`), of a
+  method of a Twig variable, and of a Twig function or filter (`path('app_home', |)`). The
+  editor marks the parameter of the argument at the cursor, also for a named argument.
+
 - Find references and rename also search the `.php` files of the project. A call of a function
   of a `.phem` file in a controller (`Initials('Ada')`) is a usage, and the rename changes it and
   its `use function` import. The server reads the `.php` files on disk: save them before a

@@ -1,5 +1,6 @@
 //! The symbol at an offset, for go to definition and hover.
 
+use crate::callable::Callable;
 use crate::classes::{Found, Index, Member, MemberKind};
 use crate::complete::rel;
 use crate::controllers::{self, Part};
@@ -47,6 +48,8 @@ pub struct Symbol {
     pub location: Option<Location>,
     /// Markdown.
     pub hover: Option<String>,
+    /// The signature of a function or a method, for a call.
+    pub call: Option<Callable>,
 }
 
 fn code(lang: &str, text: &str) -> String {
@@ -132,7 +135,7 @@ impl Resolver<'_, '_> {
     fn tag(&self, name: &str, start: usize, end: usize) -> Option<Symbol> {
         if name.starts_with(|c: char| c.is_ascii_lowercase()) && !name.contains('.') {
             let (doc, _) = data::element(name)?;
-            return Some(Symbol { range: (start, end), location: None, hover: Some(format!("{}\n\n{doc}", code("html", &format!("<{name}>")))) });
+            return Some(Symbol { call: None, range: (start, end), location: None, hover: Some(format!("{}\n\n{doc}", code("html", &format!("<{name}>")))) });
         }
 
         let dot = name.find('.');
@@ -153,7 +156,7 @@ impl Resolver<'_, '_> {
             let replaces = if target.fqn != comp.fqn { format!(", the replacement of `{}`", comp.fqn) } else { String::new() };
             let location = self.prop_decl(target, slot).and_then(|offset| self.location(target.file.as_ref()?, offset));
             let hover = format!("{}\n\nSlot of `{}`{replaces}{}", code("php", &format!("?Html ${slot}")), target.fqn, self.defined_in(target.file.as_deref()));
-            return Some(Symbol { range: (start + dot + 1, end), location, hover: Some(hover) });
+            return Some(Symbol { call: None, range: (start + dot + 1, end), location, hover: Some(hover) });
         }
 
         let range = (start, start + comp_name.len());
@@ -163,14 +166,14 @@ impl Resolver<'_, '_> {
             Some(r) if !self.inside(r, &comp.fqn) => {
                 let location = r.file.as_ref().zip(r.offset).and_then(|(f, o)| self.location(f, o));
                 let hover = format!("{}\n\n---\n\nReplaces `{}`:\n\n{}", self.component_hover(r), comp.fqn, self.component_hover(comp));
-                return Some(Symbol { range, location, hover: Some(hover) });
+                return Some(Symbol { call: None, range, location, hover: Some(hover) });
             }
             Some(r) => format!("{}\n\nReplaced by `{}` in the other tags", self.component_hover(comp), r.fqn),
             None => self.component_hover(comp),
         };
 
         let location = comp.file.as_ref().zip(comp.offset).and_then(|(f, o)| self.location(f, o));
-        Some(Symbol { range, location, hover: Some(hover) })
+        Some(Symbol { call: None, range, location, hover: Some(hover) })
     }
 
     /// The replacement of a component, with the rules of the compiler (E017): one replacement, in
@@ -272,7 +275,7 @@ impl Resolver<'_, '_> {
             if is_slot(comp, name) {
                 let location = self.prop_decl(comp, name).and_then(|o| self.location(comp.file.as_ref()?, o));
                 let hover = format!("{}\n\nSlot of `{}`{replaces}{}", code("php", &format!("?Html ${name}")), comp.fqn, self.defined_in(comp.file.as_deref()));
-                return Some(Symbol { range, location, hover: Some(hover) });
+                return Some(Symbol { call: None, range, location, hover: Some(hover) });
             }
 
             let prop = comp.props.iter().find(|p| p.name == name)?;
@@ -290,11 +293,11 @@ impl Resolver<'_, '_> {
                 if prop.required { " (required)" } else { "" },
                 self.defined_in(comp.file.as_deref())
             );
-            return Some(Symbol { range, location, hover: Some(hover) });
+            return Some(Symbol { call: None, range, location, hover: Some(hover) });
         }
 
         if name.len() > 2 && name.starts_with("on") && name.as_bytes()[2].is_ascii_uppercase() {
-            return Some(Symbol { range, location: None, hover: Some(format!("{}\n\n{EVENT_DOC}", code("html", name))) });
+            return Some(Symbol { call: None, range, location: None, hover: Some(format!("{}\n\n{EVENT_DOC}", code("html", name))) });
         }
 
         if let Some(symbol) = self.controller_attr(name, range) {
@@ -307,7 +310,7 @@ impl Resolver<'_, '_> {
             _ => data::attributes_for(tag).contains(&name).then(|| format!("<{tag}> attribute")),
         })?;
 
-        Some(Symbol { range, location: None, hover: Some(format!("{}\n\n{doc}", code("html", name))) })
+        Some(Symbol { call: None, range, location: None, hover: Some(format!("{}\n\n{doc}", code("html", name))) })
     }
 
     /// `data-controller`, or an attribute of a built-in controller: a part or a value.
@@ -322,7 +325,7 @@ impl Resolver<'_, '_> {
             controllers::hover(controller, Some(&part), None)
         };
 
-        Some(Symbol { range, location: None, hover: Some(hover) })
+        Some(Symbol { call: None, range, location: None, hover: Some(hover) })
     }
 
     /// A word of a quoted attribute value: the name of a built-in controller in
@@ -338,7 +341,7 @@ impl Resolver<'_, '_> {
             controllers::hover(controller, Some(&Part::Target), Some(target))
         };
 
-        Some(Symbol { range, location: None, hover: Some(hover) })
+        Some(Symbol { call: None, range, location: None, hover: Some(hover) })
     }
 
     fn twig(&self, ctx: &TwigContext, end: usize) -> Option<Symbol> {
@@ -354,7 +357,7 @@ impl Resolver<'_, '_> {
             let name = &t[quote + 1..close];
             let route = self.index.project.routes(self.file(), &self.index.current.parsed).into_iter().find(|r| r.name == name)?;
             let hover = format!("{}\n\nThe route of `{}`{}", code("php", &format!("#[Page('{}')]", route.path)), route.fqn, self.defined_in(Some(&route.file)));
-            return Some(Symbol { range: (quote + 1, quote + 1 + name.len()), location: self.location(&route.file, route.offset), hover: Some(hover) });
+            return Some(Symbol { call: None, range: (quote + 1, quote + 1 + name.len()), location: self.location(&route.file, route.offset), hover: Some(hover) });
         }
 
         let expr = &t[ctx.start..end];
@@ -372,17 +375,17 @@ impl Resolver<'_, '_> {
                 _ => return None,
             };
 
-            return Some(Symbol { range, location: None, hover: Some(format!("{}\n\n{doc}", code("twig", &format!("{{% {word} %}}")))) });
+            return Some(Symbol { call: None, range, location: None, hover: Some(format!("{}\n\n{doc}", code("twig", &format!("{{% {word} %}}")))) });
         }
 
         if FILTER_HEAD.is_match(head) {
             let f = data::filter(word)?;
-            return Some(Symbol { range, location: None, hover: Some(format!("{}\n\n{}", code("twig", &format!("|{}", f.1)), f.2)) });
+            return Some(Symbol { call: Callable::parse(f.1, f.2), range, location: None, hover: Some(format!("{}\n\n{}", code("twig", &format!("|{}", f.1)), f.2)) });
         }
 
         if TEST_HEAD.is_match(head) {
             let test = data::test(word)?;
-            return Some(Symbol { range, location: None, hover: Some(format!("{}\n\n{}", code("twig", &format!("is {word}")), test.2)) });
+            return Some(Symbol { call: None, range, location: None, hover: Some(format!("{}\n\n{}", code("twig", &format!("is {word}")), test.2)) });
         }
 
         let env = TwigEnv::new(self.index, ctx.literal, ctx.start - 2);
@@ -391,7 +394,7 @@ impl Resolver<'_, '_> {
             if let Some(MarkupClass::Class(fqn, found)) = markup_class(self.index, &env, &m[1]) {
                 if word == "cases" && found.class().kind == "enum" {
                     let hover = format!("{}\n\nThe cases of `{fqn}`, in order.", code("php", &format!("{fqn}::cases(): array")));
-                    return Some(Symbol { range, location: None, hover: Some(hover) });
+                    return Some(Symbol { call: None, range, location: None, hover: Some(hover) });
                 }
 
                 return Some(self.member_result(&self.index.member(&fqn, word, Some(MemberKind::Constant))?, range));
@@ -402,7 +405,7 @@ impl Resolver<'_, '_> {
             if attr.kind == AttrKind::Key {
                 let key = attr.key?;
                 let hover = format!("{}\n\n{}", code("twig", word), key.doc.unwrap_or("Array key"));
-                return Some(Symbol { range, location: key.offset.and_then(|o| self.location(self.file(), o)), hover: Some(hover) });
+                return Some(Symbol { call: None, range, location: key.offset.and_then(|o| self.location(self.file(), o)), hover: Some(hover) });
             }
 
             return Some(self.member_result(&attr.member?, range));
@@ -420,13 +423,13 @@ impl Resolver<'_, '_> {
         }
         if call && v.is_none() {
             if let Some(f) = data::function(word) {
-                return Some(Symbol { range, location: None, hover: Some(format!("{}\n\n{}", code("twig", f.1), f.2)) });
+                return Some(Symbol { call: Callable::parse(f.1, f.2), range, location: None, hover: Some(format!("{}\n\n{}", code("twig", f.1), f.2)) });
             }
         }
 
         let Some(v) = v else {
             let f = data::function(word)?;
-            return Some(Symbol { range, location: None, hover: Some(format!("{}\n\n{}", code("twig", f.1), f.2)) });
+            return Some(Symbol { call: Callable::parse(f.1, f.2), range, location: None, hover: Some(format!("{}\n\n{}", code("twig", f.1), f.2)) });
         };
 
         if let Some(m) = &v.member {
@@ -442,13 +445,15 @@ impl Resolver<'_, '_> {
         };
 
         let ty = if v.type_text.is_empty() { String::new() } else { format!("{} ", v.type_text) };
-        Some(Symbol { range, location: v.offset.and_then(|o| self.location(&v.file, o)), hover: Some(format!("{}\n\n{kind}", code("php", &format!("{ty}${}", v.name)))) })
+        Some(Symbol { call: None, range, location: v.offset.and_then(|o| self.location(&v.file, o)), hover: Some(format!("{}\n\n{kind}", code("php", &format!("{ty}${}", v.name)))) })
     }
 
     fn member_result(&self, m: &Member, range: (usize, usize)) -> Symbol {
         let doc = if m.doc.is_empty() { String::new() } else { format!("\n\n{}", m.doc) };
         let hover = format!("{}{doc}\n\n`{}`{}", code("php", m.signature.trim()), m.owner, self.defined_in(Some(&m.file)));
-        Symbol { range, location: self.location(&m.file, m.offset), hover: Some(hover) }
+        let call = (m.kind == MemberKind::Method).then(|| Callable::method(&m.name, m));
+
+        Symbol { call, range, location: self.location(&m.file, m.offset), hover: Some(hover) }
     }
 
     fn class_result(&self, fqn: &str, range: (usize, usize)) -> Option<Symbol> {
@@ -466,7 +471,7 @@ impl Resolver<'_, '_> {
         let summary = doc_tags(&cls.doc).summary;
         let summary = if summary.is_empty() { String::new() } else { format!("\n\n{summary}") };
         let hover = format!("{}{summary}{}", code("php", &sig), self.defined_in(Some(&found.source.file)));
-        Some(Symbol { range, location: self.location(&found.source.file, cls.offset), hover: Some(hover) })
+        Some(Symbol { call: None, range, location: self.location(&found.source.file, cls.offset), hover: Some(hover) })
     }
 
     fn function_result(&self, found: &Found, range: (usize, usize)) -> Symbol {
@@ -474,10 +479,12 @@ impl Resolver<'_, '_> {
         let tags = doc_tags(&f.doc);
         let ret = if tags.ret.is_empty() { &f.return_type } else { &tags.ret };
         let ret = if ret.is_empty() { String::new() } else { format!(": {ret}") };
-        let params = f.params.iter().map(param_text).collect::<Vec<_>>().join(", ");
+        let params: Vec<String> = f.params.iter().map(param_text).collect();
         let summary = if tags.summary.is_empty() { String::new() } else { format!("\n\n{}", tags.summary) };
-        let hover = format!("{}{summary}{}", code("php", &format!("function {}({params}){ret}", f.fqn)), self.defined_in(Some(&found.source.file)));
-        Symbol { range, location: self.location(&found.source.file, f.offset), hover: Some(hover) }
+        let hover = format!("{}{summary}{}", code("php", &format!("function {}({}){ret}", f.fqn, params.join(", "))), self.defined_in(Some(&found.source.file)));
+        let call = Callable::new(&f.name, &params, &ret, &tags.summary);
+
+        Symbol { call: Some(call), range, location: self.location(&found.source.file, f.offset), hover: Some(hover) }
     }
 
     fn php(&self, end: usize) -> Option<Symbol> {
@@ -532,7 +539,7 @@ impl Resolver<'_, '_> {
             let v = scope.var(name)?;
             let ty = if v.type_text.is_empty() { String::new() } else { format!("{} ", v.type_text) };
             let kind = if v.kind == crate::scope::VarKind::Param { "Parameter" } else { "Local variable" };
-            return Some(Symbol { range, location: self.location(self.file(), v.offset), hover: Some(format!("{}\n\n{kind}", code("php", &format!("{ty}${}", v.name)))) });
+            return Some(Symbol { call: None, range, location: self.location(self.file(), v.offset), hover: Some(format!("{}\n\n{kind}", code("php", &format!("{ty}${}", v.name)))) });
         }
 
         // A name in a use statement: use Foo\Bar; use function Foo\bar;
@@ -580,6 +587,14 @@ impl Resolver<'_, '_> {
         }
 
         let fqn = resolve_name(&self.index.current.parsed, name)?;
-        self.class_result(&fqn, range)
+        let mut symbol = self.class_result(&fqn, range)?;
+
+        // `new Scientist(`: the constructor.
+        if call && ends_with_word(before, b"new") {
+            let short = fqn.rsplit('\\').next().unwrap_or(&fqn);
+            symbol.call = Some(self.index.member(&fqn, "__construct", Some(MemberKind::Method)).map_or_else(|| Callable::new(short, &[], "", ""), |m| Callable::method(short, &m)));
+        }
+
+        Some(symbol)
     }
 }

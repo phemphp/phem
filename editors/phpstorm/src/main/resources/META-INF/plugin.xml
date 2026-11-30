@@ -39,6 +39,8 @@
                 attributes, handlers (<code>onClick={{ like }}</code>), and route names.</li>
             <li><b>Quick Documentation:</b> signatures and props, and the docs of Twig, HTML elements,
                 and HTML attributes.</li>
+            <li><b>Parameter Info:</b> the parameters of a PHP call, a Twig handler
+                (<code>onClick={{ remove(1, |) }}</code>), and a Twig function or filter.</li>
             <li><b>Find Usages and usage counts:</b> the tags of a component, the calls of a function,
                 and the calls and Twig handlers of a method. A count (<code>2 usages</code>) shows
                 above each declaration.</li>

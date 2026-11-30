@@ -2385,3 +2385,70 @@ fn a_class_name_in_markup_goes_to_the_class_and_its_case() {
 
     assert!(hover(&at_page(&def("<p>{% for s in Status.ca‸ses() %}{% endfor %}</p>"))).contains("The cases of `App\\Model\\Status`"));
 }
+
+// --- Signature help ------------------------------------------------------------------------------
+
+/// The label of the signature at the cursor, with the active parameter in brackets.
+fn signature(source: &str) -> Option<String> {
+    let (text, offset) = cursor(source);
+    let project = Project::load(root());
+    let index = Index::new(&project, Source::new(root().join("src/Ui/HomePage.phem"), text));
+    let s = crate::signature::signature_at(&index, offset)?;
+    let c = &s.callable;
+
+    Some(match s.active.map(|a| c.params[a].range) {
+        Some((start, end)) => format!("{}[{}]{}", &c.label[..start], &c.label[start..end], &c.label[end..]),
+        None => c.label.clone(),
+    })
+}
+
+fn sig(markup: &str, body: &str) -> Option<String> {
+    signature(&def_fn(markup, body))
+}
+
+#[test]
+fn signature_help_for_php_calls() {
+    let body = |call: &str| format!("    {call}\n");
+    assert_eq!(sig("<p />", &body("$s->like(|);")).as_deref(), Some("like([int $n = 1]): static"));
+    assert_eq!(sig("<p />", &body("$repo->find(|")).as_deref(), Some("find([int $id]): ?Scientist"));
+    assert_eq!(sig("<p />", &body("Scientist::create('a', |);")).as_deref(), Some("create(string $name): self"), "an argument too many");
+    assert_eq!(sig("<p />", &body("$x = new Scientist('Ada', |);")).as_deref(), Some("Scientist(string $name, [string $profession], int $likes = 0)"));
+    assert_eq!(sig("<p />", &body("$x = new Scientist(likes: |);")).as_deref(), Some("Scientist(string $name, string $profession, [int $likes = 0])"), "a named argument");
+    assert_eq!(sig("<p />", &body("$x = \\App\\Ui\\Common\\Initials(|);")).as_deref(), Some("Initials([string $name]): string"));
+
+    // The commas of an array, a nested call and a string do not count.
+    assert_eq!(sig("<p />", &body("$x = new Scientist(['a', 'b'], $repo->find('c,d'), |);")).as_deref(), Some("Scientist(string $name, string $profession, [int $likes = 0])"));
+    assert_eq!(sig("<p />", &body("$repo->find($s->like(|));")).as_deref(), Some("like([int $n = 1]): static"));
+    assert_eq!(sig("<p />", &body("$repo->find($s->like(1)|);")).as_deref(), Some("find([int $id]): ?Scientist"));
+    assert_eq!(sig("<p />", &body("$repo->find([|]);")).as_deref(), Some("find([int $id]): ?Scientist"), "in an array argument");
+    assert_eq!(sig("<p />", &body("$repo->find((1 + |));")).as_deref(), Some("find([int $id]): ?Scientist"), "in parentheses");
+
+    // No call.
+    for code in ["if (|) {}", "$repo->find(1);|", "$repo->find(fn () => {|", "$x = '$repo->find(|';", "$repo->missing(|"] {
+        assert_eq!(sig("<p />", &body(code)), None, "{code}");
+    }
+}
+
+#[test]
+fn signature_help_for_twig_calls() {
+    assert_eq!(sig("<p>{{ path('app_home', |) }}</p>", "").as_deref(), Some("path(name, [parameters = []], relative = false)"));
+    assert_eq!(sig("<p>{{ path('app_|') }}</p>", "").as_deref(), Some("path([name], parameters = [], relative = false)"), "in a string");
+    assert_eq!(sig("<p>{{ path('x', {a: 1, |}) }}</p>", "").as_deref(), Some("path(name, [parameters = []], relative = false)"), "in a hash");
+    assert_eq!(sig("<p>{{ url('x', schemeRelative: |) }}</p>", "").as_deref(), Some("url(name, parameters = [], [schemeRelative = false])"));
+    assert_eq!(sig("<p>{{ max(1, 2, 3, |) }}</p>", "").as_deref(), Some("max([...values])"), "a variadic parameter");
+    assert_eq!(sig("<p>{{ s.name|split(‸) }}</p>", "").as_deref(), Some("split([delimiter], limit = null)"), "a filter");
+    assert_eq!(sig("<p>{{ s.like(|) }}</p>", "").as_deref(), Some("like([int $n = 1]): static"), "a method of a variable");
+    assert_eq!(sig("<p>{{ s.name|upper(‸) }}</p>", ""), None, "a filter without arguments");
+    assert_eq!(sig("<p>{{ path('x') }}|</p>", ""), None);
+}
+
+#[test]
+fn signature_help_for_a_handler() {
+    let src = "<?phem\nnamespace App\\Ui;\n\nuse Phem\\Attribute\\Component;\n\n#[Component]\nfinal class Todos\n{\n    /** Remove a todo. */\n    public function remove(int $id, bool $force = false): void\n    {\n    }\n\n    public function render()\n    {\n        return <button onClick={{ remove(1, |) }}>x</button>;\n    }\n}\n";
+    assert_eq!(signature(src).as_deref(), Some("remove(int $id, [bool $force = false]): void"));
+
+    let (text, offset) = cursor(src);
+    let project = Project::load(root());
+    let index = Index::new(&project, Source::new(root().join("src/Ui/HomePage.phem"), text));
+    assert_eq!(crate::signature::signature_at(&index, offset).unwrap().callable.doc, "Remove a todo.");
+}
