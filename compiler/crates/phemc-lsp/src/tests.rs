@@ -8,6 +8,7 @@ use crate::imports::Insert;
 use crate::project::Project;
 use crate::references::{counted, target_at, Usages};
 use crate::resolve::{symbol_at, Symbol};
+use crate::semantic_tokens::{semantic_tokens, DEFAULT_LIBRARY, READONLY};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::OnceLock;
@@ -2728,4 +2729,118 @@ fn skeleton_namespace_from_psr4() {
     // Outside the PSR-4 directories, the skeleton has no namespace.
     let r = run_in("|", "templates/Counter.phem");
     assert!(r.get("component").snippet.as_deref().unwrap().starts_with("<?phem\n\nuse Phem\\\\Attribute\\\\Component;"));
+}
+
+const COUNTER: (&str, &str) = (
+    "src/Ui/Common/Counter.phem",
+    r#"<?phem
+namespace App\Ui\Common;
+
+use Phem\Attribute\{Component, Prop, State};
+use Phem\Node;
+use Phem\Root;
+
+#[Component]
+final class Counter
+{
+    #[Prop] public string $label = 'Clicked';
+    #[State] public int $count = 0;
+
+    public function increment(): void
+    {
+        ++$this->count;
+    }
+
+    public function render(): Node
+    {
+        $total = $this->count;
+
+        return (
+            <Card title={{ label }} status={{ Status.Open }}>
+                {% for step in [1, Card.SIZE] %}
+                    <button onClick={{ increment }} aria-label="Add">{{ label }} {{ count|number_format }} {{ step }} {{ total }}</button>
+                {% endfor %}
+                <Missing />
+                <Root tag="span">{{ path('home') }} {{ max(count, 1) }}</Root>
+            </Card>
+        );
+    }
+}
+
+#[Component]
+function Badge(string $text): Node
+{
+    return <Chip text={{ text }} />;
+}
+"#,
+);
+
+/// The semantic tokens of a file, in the project with the `extra` files, as
+/// `line:text type`, with ` +lib` for a default library and ` +readonly`.
+fn tokens_in(extra: &[(&str, &str)], file: &str) -> Vec<String> {
+    with_files(extra, |usages, _| {
+        let index = usages.index(&root().join(file)).unwrap();
+        let text = index.current.text.as_str();
+
+        semantic_tokens(&index)
+            .iter()
+            .map(|t| {
+                let line = text[..t.range.0].matches('\n').count() + 1;
+                let lib = if t.modifiers & DEFAULT_LIBRARY != 0 { " +lib" } else { "" };
+                let readonly = if t.modifiers & READONLY != 0 { " +readonly" } else { "" };
+
+                format!("{line}:{} {:?}{lib}{readonly}", &text[t.range.0..t.range.1], t.ty)
+            })
+            .collect()
+    })
+}
+
+#[test]
+fn the_semantic_tokens_tell_what_each_name_of_the_markup_is() {
+    let tokens = tokens_in(&[CARD, COUNTER], COUNTER.0);
+
+    // The declaration of a `{% for %}` variable has no symbol: the grammar colors it.
+    assert_eq!(
+        tokens,
+        [
+            "24:Card Class",
+            "24:title Property",
+            "24:label Property",
+            "24:status Property",
+            "24:Status Enum",
+            "24:Open EnumMember",
+            "25:Card Class",
+            "25:SIZE Property +readonly",
+            "26:onClick Event",
+            "26:increment Method",
+            "26:label Property",
+            "26:count Property",
+            "26:number_format Function +lib",
+            "26:step Variable",
+            "26:total Variable",
+            "29:Root Class +lib",
+            "29:tag Property",
+            "29:path Function +lib",
+            "29:max Function +lib",
+            "29:count Property",
+            "29:Root Class +lib",
+            "30:Card Class",
+            "38:Chip Class",
+            "38:text Property",
+            "38:text Parameter",
+        ]
+    );
+}
+
+#[test]
+fn the_semantic_tokens_leave_the_php_code_the_html_and_the_unknown_names_to_the_grammar() {
+    let tokens = tokens_in(&[CARD, COUNTER], COUNTER.0);
+
+    // The PHP code (`$total`, `$this->count`), the HTML element and attribute (`button`,
+    // `aria-label`), the Twig tags, the route name and an unknown component.
+    for name in ["button", "aria", "for", "endfor", "home", "Missing", "increment(): void"] {
+        assert!(!tokens.iter().any(|t| t.split(' ').next().unwrap().ends_with(&format!(":{name}"))), "{name}: {tokens:?}");
+    }
+
+    assert!(!tokens.iter().any(|t| t.starts_with("11:") || t.starts_with("16:") || t.starts_with("21:")), "{tokens:?}");
 }

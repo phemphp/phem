@@ -11,7 +11,8 @@
 //! - the controllers: the `data-controller` value of each element that is open at the end of the
 //!   text;
 //! - the elements that are open at the end of the text, and the pairs of tags that the text
-//!   closes (for the tag editing).
+//!   closes (for the tag editing);
+//! - the block comments, and the names of the markup.
 
 use phemc_syntax::php::{OPEN_TAG, PHP_OPEN_TAG};
 
@@ -77,6 +78,10 @@ pub struct Scan {
     /// The byte ranges of the closed block comments: `/* */` in the PHP code, `<!-- -->` and
     /// `{# #}` in the markup.
     pub comments: Vec<(usize, usize)>,
+    /// The byte ranges of the names of the markup, in the order of the text: the tag names
+    /// (`Card.footer`, `Common\Card`), the attribute names, and the names of the Twig code that
+    /// are not in a string.
+    pub names: Vec<(usize, usize)>,
 }
 
 /// An element with an open tag `<name ...>`.
@@ -490,6 +495,7 @@ impl Scanner<'_> {
         let n = self.name_at();
         let name = self.text(self.i, self.i + n);
         self.open.push(Element { name: name.clone(), start: name_start, end: None, controller: String::new() });
+        self.out.names.push((name_start, name_start + n));
         self.i += n;
         if self.i >= self.t.len() {
             return Err(self.eof(Context::TagName { partial: name, start: name_start }));
@@ -553,6 +559,7 @@ impl Scanner<'_> {
                 .count();
             if n > 0 {
                 let attr = self.text(self.i, self.i + n);
+                self.out.names.push((self.i, self.i + n));
                 self.i += n;
                 if self.i >= self.t.len() {
                     return Err(self.eof(Context::Attr { tag: name, attrs, partial: attr }));
@@ -572,6 +579,7 @@ impl Scanner<'_> {
         let start = self.i;
         let n = self.name_at();
         let name = self.text(self.i, self.i + n);
+        self.out.names.push((start, start + n));
         self.i += n;
         let expected = tags.last().cloned();
         if self.i >= self.t.len() {
@@ -664,6 +672,7 @@ impl Scanner<'_> {
             let n = self.word_len(|c| c.is_ascii_alphabetic() || c == b'_', |c| c.is_ascii_alphanumeric() || c == b'_');
             if n > 0 {
                 last = Last::Word(self.text(self.i, self.i + n).to_lowercase());
+                self.out.names.push((self.i, self.i + n));
                 self.i += n;
                 continue;
             }

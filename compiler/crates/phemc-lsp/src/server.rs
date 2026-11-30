@@ -15,6 +15,7 @@ use crate::references::{counted, declaration_at, target_at, Reference, Usages};
 use crate::rename;
 use crate::resolve::symbol_at;
 use crate::scanner::scan;
+use crate::semantic_tokens::{semantic_tokens, TokenType, MODIFIERS};
 use crate::signature::signature_at;
 use crate::sources::Sources;
 use crate::symbols::{document_symbols, Outline, OutlineKind};
@@ -224,6 +225,7 @@ impl<W: Write> Server<W> {
             "textDocument/rename" => return self.rename(parse(params)?),
             "textDocument/linkedEditingRange" => self.linked_editing_range(parse(params)?),
             "textDocument/foldingRange" => self.folding_range(parse(params)?),
+            "textDocument/semanticTokens/full" => self.semantic_tokens(parse(params)?),
             TWIG_DELIMITERS => self.twig_delimiters(parse(params)?),
             CLOSING_TAG => self.closing_tag(parse(params)?),
             COMPILED_FILES => return self.compiled_files(parse(params)?),
@@ -316,6 +318,15 @@ impl<W: Write> Server<W> {
             rename_provider: Some(rename_provider),
             linked_editing_range_provider: Some(lsp::LinkedEditingRangeServerCapabilities::Simple(true)),
             folding_range_provider: Some(lsp::FoldingRangeProviderCapability::Simple(true)),
+            semantic_tokens_provider: Some(lsp::SemanticTokensServerCapabilities::SemanticTokensOptions(lsp::SemanticTokensOptions {
+                legend: lsp::SemanticTokensLegend {
+                    token_types: TokenType::LEGEND.iter().map(|t| lsp::SemanticTokenType::new(t)).collect(),
+                    token_modifiers: MODIFIERS.iter().map(|m| lsp::SemanticTokenModifier::new(m)).collect(),
+                },
+                full: Some(lsp::SemanticTokensFullOptions::Bool(true)),
+                range: None,
+                work_done_progress_options: Default::default(),
+            })),
             ..Default::default()
         };
 
@@ -918,6 +929,27 @@ impl<W: Write> Server<W> {
         json!(folds.iter().map(|f| lsp::FoldingRange { start_line: f.start, end_line: f.end, kind: kind(f.kind), ..Default::default() }).collect::<Vec<_>>())
     }
 
+    /// The semantic tokens of a document, encoded as the protocol wants: each token is relative
+    /// to the token before it.
+    fn semantic_tokens(&mut self, params: lsp::SemanticTokensParams) -> Value {
+        let tokens = self.with_index(&params.text_document.uri, |index, text| {
+            let mut data = Vec::new();
+            let mut last = lsp::Position { line: 0, character: 0 };
+            for token in semantic_tokens(index) {
+                let start = position(text, token.range.0);
+                let length = text[token.range.0..token.range.1].encode_utf16().count() as u32;
+                let delta_start = if start.line == last.line { start.character - last.character } else { start.character };
+
+                data.push(lsp::SemanticToken { delta_line: start.line - last.line, delta_start, length, token_type: token.ty as u32, token_modifiers_bitset: token.modifiers });
+                last = start;
+            }
+
+            data
+        });
+
+        json!(lsp::SemanticTokens { result_id: None, data: tokens.unwrap_or_default() })
+    }
+
     /// The names of the tag pair at the cursor: a change of one name also changes the other.
     fn linked_editing_range(&mut self, params: lsp::LinkedEditingRangeParams) -> Value {
         let p = params.text_document_position_params;
@@ -1221,6 +1253,32 @@ mod tests {
 
         assert_eq!(answer(4), "</p>");
         assert_eq!(answer(5), Value::Null, "after `♥`: no open tag ends there");
+    }
+
+    #[test]
+    fn answers_the_semantic_tokens_in_utf16_units() {
+        let uri = lsp::Url::from_file_path(std::env::temp_dir().join("phem-tokens/src/Deck.phem")).unwrap();
+        let text = "<?phem\nuse Phem\\Attribute\\Component;\n#[Component]\nfunction Card(string $title) { return <p>♥ {{ title }}</p>; }\n#[Component]\nfunction Deck(string $name) { return <Card title={{ name }} />; }\n";
+
+        let mut server = Server::new(Vec::new());
+        for m in [
+            json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"capabilities": {}}}),
+            json!({"jsonrpc": "2.0", "method": "textDocument/didOpen", "params": {"textDocument": {"uri": uri, "languageId": "phem", "version": 1, "text": text}}}),
+            json!({"jsonrpc": "2.0", "id": 2, "method": "textDocument/semanticTokens/full", "params": {"textDocument": {"uri": uri}}}),
+        ] {
+            server.handle(m);
+        }
+
+        let out = responses(&server.out);
+        let provider = &out[0]["result"]["capabilities"]["semanticTokensProvider"];
+        assert_eq!(provider["legend"]["tokenTypes"], json!(TokenType::LEGEND));
+        assert_eq!(provider["legend"]["tokenModifiers"], json!(MODIFIERS));
+        assert_eq!(provider["full"], true);
+
+        // Each token: the line and the start relative to the token before it, the length, the
+        // type and the modifiers. `♥` is 3 bytes and 1 unit.
+        let data = out.iter().find(|m| m["id"] == 2).unwrap()["result"]["data"].clone();
+        assert_eq!(data, json!([3, 46, 5, 6, 0, 2, 38, 4, 0, 0, 0, 5, 5, 3, 0, 0, 9, 4, 6, 0]));
     }
 
     #[test]

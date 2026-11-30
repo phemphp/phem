@@ -63,6 +63,11 @@ Rust.
 - **Folding** of the elements, the components, the slot tags, the Twig blocks (`{% for %}` to
   `{% endfor %}`), the classes, the methods, the functions, the `use` imports, the block comments
   and the regions (`// region` to `// endregion`).
+- **Semantic highlighting** of the markup: a tag that resolves to a component, the props of a
+  component tag, the events (`onClick`), and the Twig names that are props, states, methods,
+  parameters, variables, enum cases and Twig functions get the colors of your theme. An unknown
+  tag keeps the color of the grammar. The theme must enable the semantic highlighting
+  (`editor.semanticHighlighting.enabled`).
 - **Rename** (`F2`) of components, functions, classes, methods, properties, props, slots,
   constants and enum cases, at the declaration or at a usage. It changes the tags, the closing
   tags, the slot tags, the attributes, the imports, the PHP names, the Twig names and the Twig

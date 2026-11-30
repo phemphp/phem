@@ -2,6 +2,11 @@
 
 ## 0.14.0
 
+- Semantic highlighting of the markup. A tag that resolves to a component, the props of a
+  component tag, the events (`onClick`), and the Twig names that are props, states, methods,
+  parameters, variables, enum cases and Twig functions get the colors of the theme. Before, the
+  grammar colored each capitalized tag as a component and each Twig name as a variable.
+
 - Folding of the elements, the components, the slot tags, the Twig blocks
   (`{% for %}` to `{% endfor %}`), the classes, the methods, the functions, the `use` imports,
   the block comments and the regions (`// region` to `// endregion`).

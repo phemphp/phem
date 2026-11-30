@@ -301,7 +301,7 @@ struct Match {
 }
 
 /// The byte ranges of the names (`[A-Za-z_][A-Za-z0-9_]*`) of a text.
-fn words_of(text: &str) -> Vec<(usize, usize)> {
+pub fn words_of(text: &str) -> Vec<(usize, usize)> {
     let t = text.as_bytes();
     let is_word = |c: u8| c.is_ascii_alphanumeric() || c == b'_';
 

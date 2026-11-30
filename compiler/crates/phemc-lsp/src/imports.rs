@@ -111,9 +111,10 @@ pub fn use_edit(text: &str, parsed: &Parsed, kind: UseKind, fqn: &str) -> Insert
     Insert { offset: 0, text: format!("{statement}\n\n") }
 }
 
-/// The component of a tag name, with the rules of phemc.
-pub fn resolve_component<'a>(parsed: &Parsed, components: &'a [Component], tag: &str) -> Option<&'a Component> {
-    let by_fqn = |fqn: &str| components.iter().find(|c| c.fqn.eq_ignore_ascii_case(fqn));
+/// The component of a tag name, with the rules of phemc. The list can have the components
+/// (`Component`) or the components with their files (`FileComponent`).
+pub fn resolve_component<'a, C: AsRef<Component>>(parsed: &Parsed, components: &'a [C], tag: &str) -> Option<&'a C> {
+    let by_fqn = |fqn: &str| components.iter().find(|c| c.as_ref().fqn.eq_ignore_ascii_case(fqn));
     if let Some(fqn) = tag.strip_prefix('\\') {
         return by_fqn(fqn);
     }

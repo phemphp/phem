@@ -7,7 +7,7 @@
 //! caches the lookups of the request.
 
 use crate::decl::{param_text, parse, ClassConst, Method, Param, Parsed};
-use crate::project::{Project, SymbolKind};
+use crate::project::{FileComponent, Project, SymbolKind};
 use crate::scanner::code_of;
 use crate::types::{resolve_name, to_type, Type, TypeCtx};
 use phemc_syntax::doc::doc_tags;
@@ -126,6 +126,7 @@ pub struct Index<'a> {
     pub current: Rc<Source>,
     open: Rc<HashMap<PathBuf, Rc<Source>>>,
     members: RefCell<HashMap<(String, String), Rc<Vec<Member>>>>,
+    components: OnceCell<Vec<FileComponent>>,
 }
 
 fn method_signature(m: &Method, return_text: &str) -> String {
@@ -137,7 +138,12 @@ fn method_signature(m: &Method, return_text: &str) -> String {
 
 impl<'a> Index<'a> {
     pub fn new(project: &'a Project, current: Rc<Source>) -> Self {
-        Index { project, current, open: Rc::default(), members: RefCell::new(HashMap::new()) }
+        Index { project, current, open: Rc::default(), members: RefCell::new(HashMap::new()), components: OnceCell::new() }
+    }
+
+    /// The components that the current source can use, read one time for the index.
+    pub fn components(&self) -> &[FileComponent] {
+        self.components.get_or_init(|| self.project.components(&self.current.file, &self.current.parsed))
     }
 
     /// The same index, where the `open` sources replace their files on disk.

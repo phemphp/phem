@@ -8,6 +8,14 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- The language server gives the semantic tokens (`textDocument/semanticTokens/full`) of the
+  markup: a tag that resolves to a component, a prop or a slot of a component tag, an event
+  attribute, and the Twig names that are props, states, methods, parameters, variables,
+  constants, enum cases, classes, functions and Twig filters, functions or tests. The editor
+  colors them with its theme. An unknown tag, the HTML and the PHP code keep the colors of the
+  TextMate grammar (see [`phemc lsp`](docs/compiler.md#phemc-lsp)). The hover, the references
+  and the rename are also faster on a file with many component tags.
+
 - The language server gives the folding ranges (`textDocument/foldingRange`) of the elements,
   the components, the slot tags, the Twig blocks (`{% for %}` to `{% endfor %}`), the classes,
   the methods, the functions, the `use` imports, the block comments and the regions

@@ -1,6 +1,6 @@
 //! The language server of `.phem` files. It gives the diagnostics of the compiler as the user
 //! types, with their quick fixes, and the completion, the signature help, the definition, the references,
-//! the rename, the document highlight, the folding ranges, the tag editing, the hover, the outline, the workspace symbols of a tolerant parser that reads incomplete files.
+//! the rename, the document highlight, the folding ranges, the semantic tokens, the tag editing, the hover, the outline, the workspace symbols of a tolerant parser that reads incomplete files.
 //! It also finds the compiled files of a `.phem` file in the build directory.
 //!
 //! `phemc lsp` runs it. The `phem-lsp` binary runs it too: the editors bundle that binary,
@@ -26,6 +26,7 @@ mod rename;
 mod resolve;
 mod scanner;
 mod scope;
+mod semantic_tokens;
 mod server;
 mod signature;
 mod skeleton;

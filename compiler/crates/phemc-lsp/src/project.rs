@@ -68,6 +68,12 @@ pub struct FileComponent {
     pub file: Option<PathBuf>,
 }
 
+impl AsRef<Component> for FileComponent {
+    fn as_ref(&self) -> &Component {
+        &self.component
+    }
+}
+
 impl std::ops::Deref for FileComponent {
     type Target = Component;
 

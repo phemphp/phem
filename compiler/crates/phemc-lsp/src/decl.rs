@@ -296,6 +296,12 @@ pub struct Component {
     pub doc: Option<&'static str>,
 }
 
+impl AsRef<Component> for Component {
+    fn as_ref(&self) -> &Component {
+        self
+    }
+}
+
 #[derive(Clone, Debug, Default)]
 pub struct Parsed {
     pub namespace: String,

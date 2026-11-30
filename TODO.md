@@ -12,10 +12,9 @@ the two plugins.
 
 ### 1. Other language server features
 
-- **Gap:** the server has no semantic tokens and no formatting. (The document highlight and the
-  folding ranges are done.)
-- **To analyze:** each feature alone. The formatting is the largest part: it needs a formatter
-  for the markup and for the Twig code.
+- **Gap:** the server has no formatting. (The document highlight, the folding ranges and the
+  semantic tokens are done.)
+- **To analyze:** the formatting needs a formatter for the markup and for the Twig code.
 
 ### 2. Other editors
 

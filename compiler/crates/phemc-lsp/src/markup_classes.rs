@@ -47,5 +47,5 @@ fn in_sources(found: &Found) -> bool {
 /// A component of the project with this FQCN and kind. The list of the components is built only
 /// for a name that the file does not import.
 fn is_component(index: &Index, fqn: &str, kind: ComponentKind) -> bool {
-    index.project.components(&index.current.file, &index.current.parsed).iter().any(|c| c.kind == kind && c.fqn.eq_ignore_ascii_case(fqn))
+    index.components().iter().any(|c| c.kind == kind && c.fqn.eq_ignore_ascii_case(fqn))
 }
