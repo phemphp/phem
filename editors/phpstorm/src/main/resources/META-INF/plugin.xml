@@ -48,6 +48,8 @@
                 above each declaration.</li>
             <li><b>Highlight Usages in File:</b> the caret on a declaration or a usage highlights its
                 names in the file. An assignment in the PHP code has the color of a write.</li>
+            <li><b>Code folding:</b> elements, components, Twig blocks (<code>{% for %}</code>),
+                classes, methods, functions, <code>use</code> imports and comments.</li>
             <li><b>Rename:</b> components, functions, classes and methods, in the
                 <code>.phem</code> files: the tags, the slot tags, the imports, the PHP names and
                 the Twig handlers.</li>

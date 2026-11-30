@@ -12,9 +12,8 @@ the two plugins.
 
 ### 1. Other language server features
 
-- **Gap:** the server has no folding ranges, no semantic tokens and no formatting. (The document
-  highlight is done.)
-- **Example:** a fold closes an element, a `{% for %}` block or a method.
+- **Gap:** the server has no semantic tokens and no formatting. (The document highlight and the
+  folding ranges are done.)
 - **To analyze:** each feature alone. The formatting is the largest part: it needs a formatter
   for the markup and for the Twig code.
 

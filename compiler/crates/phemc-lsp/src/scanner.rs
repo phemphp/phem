@@ -74,6 +74,9 @@ pub struct Scan {
     /// The elements that close with a closing tag of the same name, in the order of the closing
     /// tags.
     pub pairs: Vec<TagPair>,
+    /// The byte ranges of the closed block comments: `/* */` in the PHP code, `<!-- -->` and
+    /// `{# #}` in the markup.
+    pub comments: Vec<(usize, usize)>,
 }
 
 /// An element with an open tag `<name ...>`.
@@ -227,6 +230,16 @@ impl Scanner<'_> {
         Err(self.eof(context))
     }
 
+    /// Moves past a comment from `open` to `close`, and records it when it is closed.
+    fn comment(&mut self, open: &str, close: &str, context: Context) -> Step {
+        let start = self.i;
+        self.i += open.len();
+        self.skip_to(close, context)?;
+
+        self.out.comments.push((start, self.i));
+        Ok(())
+    }
+
     /// Runs `f` and records the range that it reads as a mask, also when the scan stops in it.
     fn mask(&mut self, start: usize, f: impl FnOnce(&mut Self) -> Step) -> Step {
         let result = f(self);
@@ -291,7 +304,7 @@ impl Scanner<'_> {
             }
 
             if self.starts_with("/*") {
-                self.mask(start, |s| s.skip_to("*/", Context::Php { string: false, comment: true }))?;
+                self.mask(start, |s| s.comment("/*", "*/", Context::Php { string: false, comment: true }))?;
                 continue;
             }
 
@@ -407,7 +420,7 @@ impl Scanner<'_> {
             let c = self.t[self.i];
             if c == b'<' {
                 if self.starts_with("<!--") {
-                    self.skip_to("-->", Context::Comment)?;
+                    self.comment("<!--", "-->", Context::Comment)?;
                     continue;
                 }
 
@@ -448,8 +461,7 @@ impl Scanner<'_> {
                         continue;
                     }
                     Some(b'#') => {
-                        self.i += 2;
-                        self.skip_to("#}", Context::Comment)?;
+                        self.comment("{#", "#}", Context::Comment)?;
                         continue;
                     }
                     _ => {}
@@ -514,8 +526,7 @@ impl Scanner<'_> {
             }
 
             if self.starts_with("{#") {
-                self.i += 2;
-                self.skip_to("#}", Context::Comment)?;
+                self.comment("{#", "#}", Context::Comment)?;
                 continue;
             }
 
@@ -768,6 +779,14 @@ mod tests {
     #[test]
     fn ignores_braces_in_php_code_strings_and_comments() {
         assert!(delimiters("<?phem\n$a = '{{ x }}'; // {{ y }}\nif ($a) { if ($b) { f(); }}\n").is_empty());
+    }
+
+    #[test]
+    fn records_the_closed_block_comments() {
+        // Not a line comment, a comment in a string, or a comment that is not closed.
+        let text = "<?phem\n/* a */ // b\n$s = '/* c */';\n$x = <p>{# d #}<!-- e --><a title={# f #}></a></p>;\n/* g";
+        let comments: Vec<&str> = scan(text).comments.iter().map(|&(s, e)| &text[s..e]).collect();
+        assert_eq!(comments, ["/* a */", "{# d #}", "<!-- e -->", "{# f #}"]);
     }
 
     #[test]

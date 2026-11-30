@@ -8,6 +8,12 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- The language server gives the folding ranges (`textDocument/foldingRange`) of the elements,
+  the components, the slot tags, the Twig blocks (`{% for %}` to `{% endfor %}`), the classes,
+  the methods, the functions, the `use` imports, the block comments and the regions
+  (`// region` to `// endregion`). The last line of an element, a block or a body stays visible
+  (see [`phemc lsp`](docs/compiler.md#phemc-lsp)).
+
 - The language server gives the document highlight (`textDocument/documentHighlight`): the
   cursor on a component, a function, a method, a property, a prop, a constant or an enum case
   highlights its names in the current file, in the PHP code, the markup and the Twig code. The

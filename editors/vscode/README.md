@@ -60,6 +60,9 @@ Rust.
   function, a method, a property, a prop, a slot, a constant or an enum case. The editor
   highlights its declaration, its tags, its imports, its PHP names, its Twig names and its Twig
   handlers. An assignment in the PHP code (`$this->count++`) has the color of a write.
+- **Folding** of the elements, the components, the slot tags, the Twig blocks (`{% for %}` to
+  `{% endfor %}`), the classes, the methods, the functions, the `use` imports, the block comments
+  and the regions (`// region` to `// endregion`).
 - **Rename** (`F2`) of components, functions, classes, methods, properties, props, slots,
   constants and enum cases, at the declaration or at a usage. It changes the tags, the closing
   tags, the slot tags, the attributes, the imports, the PHP names, the Twig names and the Twig

@@ -2,6 +2,11 @@
 
 ## 0.14.0
 
+- Folding of the elements, the components, the slot tags, the Twig blocks
+  (`{% for %}` to `{% endfor %}`), the classes, the methods, the functions, the `use` imports,
+  the block comments and the regions (`// region` to `// endregion`).
+  Before, the folds followed the indentation.
+
 - Highlight of the names of a declaration in the file. The cursor on a component, a function, a
   method, a property, a prop, a constant or an enum case highlights its declaration, its tags,
   its imports, its PHP names, its Twig names and its Twig handlers. An assignment in the PHP

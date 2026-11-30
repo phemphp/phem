@@ -6,7 +6,9 @@ use crate::check;
 use crate::classes::{Index, Source};
 use crate::compiled::compiled;
 use crate::complete::{complete, ItemKind};
+use crate::decl::parse;
 use crate::fixes;
+use crate::folding::{folding_ranges, FoldKind};
 use crate::highlight::highlights;
 use crate::project::{find_root, installer_root, Project};
 use crate::references::{counted, declaration_at, target_at, Reference, Usages};
@@ -221,6 +223,7 @@ impl<W: Write> Server<W> {
             "textDocument/prepareRename" => return self.prepare_rename(parse(params)?),
             "textDocument/rename" => return self.rename(parse(params)?),
             "textDocument/linkedEditingRange" => self.linked_editing_range(parse(params)?),
+            "textDocument/foldingRange" => self.folding_range(parse(params)?),
             TWIG_DELIMITERS => self.twig_delimiters(parse(params)?),
             CLOSING_TAG => self.closing_tag(parse(params)?),
             COMPILED_FILES => return self.compiled_files(parse(params)?),
@@ -312,6 +315,7 @@ impl<W: Write> Server<W> {
             code_action_provider: Some(lsp::CodeActionProviderCapability::Simple(true)),
             rename_provider: Some(rename_provider),
             linked_editing_range_provider: Some(lsp::LinkedEditingRangeServerCapabilities::Simple(true)),
+            folding_range_provider: Some(lsp::FoldingRangeProviderCapability::Simple(true)),
             ..Default::default()
         };
 
@@ -897,6 +901,21 @@ impl<W: Write> Server<W> {
         let Some(doc) = file_of(&params.uri).and_then(|f| self.docs.get(&f)) else { return json!([]) };
         let ranges: Vec<_> = scan(&doc.text).delimiters.into_iter().map(|(s, e)| range(&doc.text, s, e)).collect();
         json!(ranges)
+    }
+
+    /// The folding ranges of a document. They need only its text, not the project.
+    fn folding_range(&mut self, params: lsp::FoldingRangeParams) -> Value {
+        let Some(doc) = file_of(&params.text_document.uri).and_then(|f| self.docs.get(&f)) else { return json!([]) };
+
+        let kind = |kind: FoldKind| match kind {
+            FoldKind::Region => None,
+            FoldKind::Imports => Some(lsp::FoldingRangeKind::Imports),
+            FoldKind::Comment => Some(lsp::FoldingRangeKind::Comment),
+            FoldKind::Marker => Some(lsp::FoldingRangeKind::Region),
+        };
+        let folds = folding_ranges(&doc.text, &parse(&doc.text), &scan(&doc.text));
+
+        json!(folds.iter().map(|f| lsp::FoldingRange { start_line: f.start, end_line: f.end, kind: kind(f.kind), ..Default::default() }).collect::<Vec<_>>())
     }
 
     /// The names of the tag pair at the cursor: a change of one name also changes the other.
@@ -1956,6 +1975,40 @@ mod tests {
 
         // No declaration at `return`.
         assert_eq!(out.iter().find(|m| m["id"] == 3).unwrap()["result"], Value::Null);
+
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn answers_the_folding_ranges_of_a_document() {
+        let dir = crate::tests::temp_dir();
+        let page = dir.join("index.phem");
+        let text = "<?phem\nuse A\\B;\nuse A\\C;\n\n/*\n * Home.\n */\nfunction Home()\n{\n    return <div>\n        <p>a</p>\n    </div>;\n}\n";
+        let uri = lsp::Url::from_file_path(&page).unwrap();
+
+        let mut server = Server::new(Vec::new());
+        let input = [
+            json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"capabilities": {}}}),
+            json!({"jsonrpc": "2.0", "method": "textDocument/didOpen", "params": {"textDocument": {"uri": uri, "languageId": "phem", "version": 1, "text": text}}}),
+            json!({"jsonrpc": "2.0", "id": 2, "method": "textDocument/foldingRange", "params": {"textDocument": {"uri": uri}}}),
+        ];
+        let bytes: String = input.into_iter().map(frame).collect();
+        let mut reader = BufReader::new(bytes.as_bytes());
+        while let Some(m) = read_message(&mut reader).unwrap() {
+            server.handle(m);
+        }
+
+        let out = responses(&server.out);
+        assert_eq!(out[0]["result"]["capabilities"]["foldingRangeProvider"], true);
+        assert_eq!(
+            out.iter().find(|m| m["id"] == 2).unwrap()["result"],
+            json!([
+                {"startLine": 1, "endLine": 2, "kind": "imports"},
+                {"startLine": 4, "endLine": 6, "kind": "comment"},
+                {"startLine": 8, "endLine": 11},
+                {"startLine": 9, "endLine": 10},
+            ])
+        );
 
         std::fs::remove_dir_all(dir).unwrap();
     }
