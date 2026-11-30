@@ -1174,7 +1174,7 @@ mod tests {
         let answer = |id: i64| out.iter().find(|m| m["id"] == id).unwrap();
         assert_eq!(out[0]["result"]["capabilities"]["renameProvider"], json!({"prepareProvider": true}));
         assert_eq!(answer(2)["result"], json!({"range": {"start": {"line": 8, "character": 9}, "end": {"line": 8, "character": 15}}, "placeholder": "Layout"}));
-        assert_eq!(answer(3)["result"], Value::Null, "a prop");
+        assert_eq!(answer(3)["result"]["placeholder"], "title", "a prop");
         assert_eq!(answer(6)["result"]["placeholder"], "TeamPage");
 
         let edit = |line: u32, start: u32| json!({"range": {"start": {"line": line, "character": start}, "end": {"line": line, "character": start + 6}}, "newText": "Shell"});

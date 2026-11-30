@@ -8,6 +8,11 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- The language server finds the references of the properties, the props, the slots, the class
+  constants and the enum cases, and renames them. A prop has its PHP names (`$this->title`), its
+  Twig names (`{{ title }}`) and the attributes of the tags (`<Card title="Hello" />`). A slot
+  also has its slot tags (`<Layout.footer>`).
+
 ## 0.11.0 (2026-11-30)
 
 - The language server resolves a name in a group import to its own symbol: in

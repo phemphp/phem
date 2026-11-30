@@ -17,22 +17,29 @@ The plugin gives:
   - quick fixes (`Alt`+`Enter`): the `use` import of an unknown component (E010) or of an
     attribute (W004), the old slot syntax `<Card:footer>` (E013), a void element that is not
     self-closed (E004), and the copy of a property (H001);
-  - rename (`Shift`+`F6`) of components, functions, classes and methods, in the `.phem` files;
+  - rename (`Shift`+`F6`) of components, functions, classes, methods, properties, props, slots,
+    constants and enum cases, in the `.phem` files;
   - go to definition;
-  - find usages of the components, the functions, and the methods, and a usage count above
-    each declaration (see [Usages](#usages));
+  - find usages of the components, the functions, the methods, the properties, the props, the
+    constants and the enum cases, and a usage count above each component, function and method
+    (see [Usages](#usages));
   - hover (quick documentation);
   - the structure view and the breadcrumbs (document symbols).
 
 ## Usages
 
-**Find Usages** (`Alt+F7`) and **Show Usages** (`Cmd+Alt+F7`) on a component, a function, or a
-method show where the project uses it:
+**Find Usages** (`Alt+F7`) and **Show Usages** (`Cmd+Alt+F7`) on a component, a function, a
+method, a property, a prop, a constant or an enum case show where the project uses it:
 
 - a component: its tags (`<Card />`). The closing tags, the slot tags, and the imports do not
   count;
 - a function: its calls;
-- a method: its calls (`$this->increment()`) and the Twig handlers (`onClick={{ increment }}`).
+- a method: its calls (`$this->increment()`) and the Twig handlers (`onClick={{ increment }}`);
+- a property or a prop: its PHP names (`$this->title`), its Twig names (`{{ title }}`) and the
+  attributes of the tags (`<Card title="Hello" />`). A slot also has its slot tags
+  (`<Layout.footer>`);
+- a constant or an enum case: its PHP names (`Status::Open`) and its Twig names
+  (`{{ Status.Open }}`).
 
 Above each component, function, and method of a `.phem` file, a usage count (`2 usages`) shows
 the number of usages. Click it to see the usages in a popup. Click a usage to go to its file and

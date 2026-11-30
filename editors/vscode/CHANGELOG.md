@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.14.0
+
+- Find references and rename for properties, props, slots, class constants and enum cases. A
+  prop has its PHP names (`$this->title`), its Twig names (`{{ title }}`) and the attributes of
+  the tags (`<Card title="Hello" />`). A slot also has its slot tags (`<Layout.footer>`).
+
 ## 0.13.0
 
 - A name in a group import goes to its own symbol: in

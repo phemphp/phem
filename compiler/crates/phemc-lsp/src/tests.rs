@@ -1640,6 +1640,80 @@ final class TeamPage
 }
 ";
 
+/// A class component with props, a constant and an enum, a function component, and a page that
+/// uses them.
+const CARD: (&str, &str) = (
+    "src/Ui/Common/Card.phem",
+    r#"<?phem
+namespace App\Ui\Common;
+
+use Phem\Attribute\{Component, Prop};
+use Phem\Node;
+
+enum Status: string
+{
+    case Open = 'open';
+    case Closed = 'closed';
+}
+
+#[Component]
+final class Card
+{
+    public const SIZE = 3;
+    public const LIMIT = 9;
+
+    #[Prop] public string $title = '';
+    #[Prop] public Status $status = Status::Open;
+
+    public function label(): string
+    {
+        return $this->title . self::SIZE . Status::Open->value;
+    }
+
+    public function render()
+    {
+        return (
+            <div title={{ title }} data-closed={{ Status.Closed }}>{{ title }}</div>
+        );
+    }
+}
+
+#[Component]
+function Chip(string $text): Node
+{
+    $shown = $text;
+
+    return (<span>{{ text }} {{ shown }}</span>);
+}
+"#,
+);
+
+const DECK: (&str, &str) = (
+    "src/Ui/DeckPage.phem",
+    r#"<?phem
+namespace App\Ui;
+
+use App\Ui\Common\{Card, Status};
+use Phem\Attribute\Page;
+use Phem\Node;
+
+use function App\Ui\Common\Chip;
+
+#[Page('/deck')]
+function DeckPage(): Node
+{
+    $size = Card::SIZE;
+
+    return (
+        <div>
+            <Card title="Hello" status={{ Status.Open }} />
+            <Chip text="New" />
+        </div>
+    );
+}
+"#,
+);
+
 /// The project with the `USER` page, and its usages.
 fn with_usages<T>(f: impl FnOnce(&Usages, &Path) -> T) -> T {
     with_files(&[], f)
@@ -1663,16 +1737,22 @@ fn with_files<T>(extra: &[(&str, &str)], f: impl FnOnce(&Usages, &Path) -> T) ->
     f(&usages, &file)
 }
 
-/// The references of the declaration at the first `needle` of a file, as `file:text`.
+/// The references of the declaration at the first `needle` of a file, as `file:line:text`.
 fn references_of(file: &str, needle: &str) -> Vec<String> {
-    with_usages(|usages, team| {
+    references_in(&[], file, needle)
+}
+
+/// The references of the declaration at the first `needle` of a file, in the project with the
+/// `extra` files, as `file:line:text`.
+fn references_in(extra: &[(&str, &str)], file: &str, needle: &str) -> Vec<String> {
+    with_files(extra, |usages, _| {
         let path = root().join(file);
         let index = usages.index(&path).unwrap();
         let offset = index.current.text.find(needle).expect("no needle");
         let target = target_at(&index, offset).expect("no declaration");
 
         usages.find(&[target]).remove(0).iter().map(|r| {
-            let text = if r.file == team { USER.to_string() } else { std::fs::read_to_string(&r.file).unwrap() };
+            let text = &usages.index(&r.file).unwrap().current.text;
             let line = text[..r.range.0].matches('\n').count() + 1;
             format!("{}:{line}:{}", r.file.strip_prefix(root()).unwrap().display(), &text[r.range.0..r.range.1])
         }).collect()
@@ -1701,6 +1781,34 @@ fn the_references_of_a_method_are_its_calls_and_its_handlers() {
     assert_eq!(references_of("src/Ui/TeamPage.phem", "increment(): void"), ["src/Ui/TeamPage.phem:19:increment", "src/Ui/TeamPage.phem:29:increment"]);
     assert_eq!(references_of("src/Ui/TeamPage.phem", "increment();"), ["src/Ui/TeamPage.phem:19:increment", "src/Ui/TeamPage.phem:29:increment"]);
     assert!(references_of("src/Ui/TeamPage.phem", "reset").is_empty());
+}
+
+#[test]
+fn the_references_of_a_prop_are_its_attributes_and_its_names() {
+    let refs = |needle: &str| references_in(&[CARD, DECK], CARD.0, needle);
+    // Not the HTML attribute `title` of the `<div>`.
+    let title = ["src/Ui/Common/Card.phem:24:title", "src/Ui/Common/Card.phem:30:title", "src/Ui/Common/Card.phem:30:title", "src/Ui/DeckPage.phem:17:title"];
+    assert_eq!(refs("title = ''"), title, "`$this->title` and `{{ title }}`, and the attribute of a tag");
+    assert_eq!(refs("title . self"), title, "from a usage");
+    assert_eq!(references_in(&[CARD, DECK], DECK.0, "title=\"Hello"), title, "from an attribute");
+
+    // A prop of a function component: its variable, its Twig name and its attribute.
+    assert_eq!(refs("text): Node"), ["src/Ui/Common/Card.phem:38:$text", "src/Ui/Common/Card.phem:40:text", "src/Ui/DeckPage.phem:18:text"]);
+}
+
+#[test]
+fn the_references_of_a_constant_and_a_case_are_their_php_and_twig_names() {
+    let refs = |needle: &str| references_in(&[CARD, DECK], CARD.0, needle);
+    assert_eq!(refs("SIZE ="), ["src/Ui/Common/Card.phem:24:SIZE", "src/Ui/DeckPage.phem:13:SIZE"]);
+    assert_eq!(refs("Open ="), ["src/Ui/Common/Card.phem:20:Open", "src/Ui/Common/Card.phem:24:Open", "src/Ui/DeckPage.phem:17:Open"]);
+    assert_eq!(refs("Closed ="), ["src/Ui/Common/Card.phem:30:Closed"]);
+    assert!(refs("LIMIT =").is_empty());
+}
+
+#[test]
+fn the_references_of_a_slot_are_its_slot_tags_and_its_names() {
+    // The opening slot tag, not the closing one.
+    assert_eq!(references_of("src/Ui/Common/Layout.phem", "footer = null"), ["src/Ui/Common/Layout.phem:10:footer", "src/Ui/TeamPage.phem:30:footer"]);
 }
 
 #[test]
@@ -1946,6 +2054,41 @@ fn a_class_rename_keeps_the_labels_and_the_enum_cases() {
 }
 
 #[test]
+fn a_prop_rename_changes_the_property_the_twig_names_and_the_attributes() {
+    // Not the HTML attribute `title` of the `<div>`.
+    let card = CARD.1.replace("$title", "$heading").replace("this->title", "this->heading").replace("{{ title }}", "{{ heading }}");
+    let deck = DECK.1.replace("title=", "heading=");
+    let expected = [changed(CARD.0, card), changed(DECK.0, deck)];
+    assert_eq!(renamed_in(&[CARD, DECK], CARD.0, "title = ''", "heading").unwrap(), expected);
+    assert_eq!(renamed_in(&[CARD, DECK], DECK.0, "title=", "heading").unwrap(), expected, "from an attribute");
+}
+
+#[test]
+fn a_prop_rename_of_a_function_component_changes_its_variable() {
+    let card = CARD.1.replace("$text", "$label").replace("{{ text }}", "{{ label }}");
+    let deck = DECK.1.replace("text=", "label=");
+    assert_eq!(renamed_in(&[CARD, DECK], CARD.0, "text): Node", "label").unwrap(), [changed(CARD.0, card), changed(DECK.0, deck)]);
+}
+
+#[test]
+fn a_slot_rename_changes_the_slot_tags() {
+    let layout = std::fs::read_to_string(root().join("src/Ui/Common/Layout.phem")).unwrap().replace("$footer", "$aside").replace("{{ footer }}", "{{ aside }}");
+    let team = USER.replace("Layout.footer", "Layout.aside");
+    assert_eq!(renamed("src/Ui/Common/Layout.phem", "footer = null", "aside").unwrap(), [changed("src/Ui/Common/Layout.phem", layout), changed("src/Ui/TeamPage.phem", team)]);
+}
+
+#[test]
+fn a_constant_and_a_case_rename_change_the_php_and_twig_names() {
+    let card = CARD.1.replace("case Open", "case Active").replace("Status::Open", "Status::Active");
+    let deck = DECK.1.replace("Status.Open", "Status.Active");
+    assert_eq!(renamed_in(&[CARD, DECK], CARD.0, "Open =", "Active").unwrap(), [changed(CARD.0, card), changed(DECK.0, deck)]);
+
+    let card = CARD.1.replace("SIZE", "WIDTH");
+    let deck = DECK.1.replace("SIZE", "WIDTH");
+    assert_eq!(renamed_in(&[CARD, DECK], DECK.0, "SIZE;", "WIDTH").unwrap(), [changed(CARD.0, card), changed(DECK.0, deck)], "from a usage");
+}
+
+#[test]
 fn a_page_rename_keeps_a_route_name_that_is_the_name_of_the_page() {
     // The route has a `name:` argument.
     let login = ("src/Ui/Auth/Login.phem", "<?phem\nnamespace App\\Ui\\Auth;\n\nuse Phem\\Attribute\\Page;\n\n#[Page('/login', name: 'login')]\nfunction Login()\n{\n    return <a href={{ path('login') }}>a</a>;\n}\n");
@@ -2031,13 +2174,28 @@ fn a_rename_is_refused() {
     assert_eq!(refused(&[frame], frame.0, "Frame;", "Shell"), "`Frame` is an alias of `App\\Ui\\Common\\Layout`: change it in the `use` statement");
 
     // Another component replaces the component in the tags.
-    let plates = ("src/Ui/Plates.phem", "<?phem\nnamespace App\\Ui;\n\nuse Phem\\Attribute\\Component;\n\n#[Component]\nfunction Plate()\n{\n    return <div />;\n}\n\n#[Component(replaces: Plate::class)]\nfunction MyPlate()\n{\n    return <b />;\n}\n\nfunction Table()\n{\n    return <Plate />;\n}\n");
-    assert_eq!(refused(&[plates], plates.0, "Plate()", "Dish"), "`App\\Ui\\MyPlate` replaces `App\\Ui\\Plate` in the tags: the rename cannot change them");
+    let plates = ("src/Ui/Plates.phem", "<?phem\nnamespace App\\Ui;\n\nuse Phem\\Attribute\\Component;\n\n#[Component]\nfunction Plate(int $size = 1)\n{\n    return <div />;\n}\n\n#[Component(replaces: Plate::class)]\nfunction MyPlate()\n{\n    return <b />;\n}\n\nfunction Table()\n{\n    return <Plate />;\n}\n");
+    assert_eq!(refused(&[plates], plates.0, "Plate(int", "Dish"), "`App\\Ui\\MyPlate` replaces `App\\Ui\\Plate` in the tags: the rename cannot change them");
     assert_eq!(refused(&[plates], plates.0, "Plate />", "Dish"), "`App\\Ui\\MyPlate` replaces `App\\Ui\\Plate` in the tags: the rename cannot change them");
     assert_eq!(renamed_in(&[plates], plates.0, "MyPlate()", "OurPlate").unwrap(), [changed(plates.0, plates.1.replace("MyPlate", "OurPlate"))], "the replacement has its own name");
 
+    // A property, a constant, a case or a prop gets a name that the class or the function has.
+    assert_eq!(refused(&[CARD], CARD.0, "title = ''", "status"), "`App\\Ui\\Common\\Card` already has a property `$status`");
+    assert_eq!(refused(&[CARD], CARD.0, "Open =", "Closed"), "`App\\Ui\\Common\\Status` already has a case `Closed`");
+    assert_eq!(refused(&[CARD], CARD.0, "SIZE =", "LIMIT"), "`App\\Ui\\Common\\Card` already has a constant `LIMIT`");
+    assert_eq!(refused(&[], "src/Ui/Common/Layout.phem", "title, ?Html", "footer"), "`Layout()` already has a parameter `$footer`");
+    assert_eq!(refused(&[CARD], CARD.0, "text): Node", "shown"), "`Chip()` already has a variable `$shown`");
+    assert_eq!(refused(&[CARD], CARD.0, "title = ''", "this"), "`$this` is a reserved variable of PHP");
+    assert_eq!(refused(&[CARD], CARD.0, "SIZE =", "class"), "`class` is a reserved name: `Name::class` is the name of the class");
+
+    // Phem gives the content of a tag to `children`.
+    assert_eq!(refused(&[], "src/Ui/Common/Layout.phem", "children = null", "content"), "Phem gives the content of a tag to the `children` slot: it cannot have another name");
+
+    // A prop of a replaced component.
+    assert_eq!(refused(&[plates], plates.0, "size = 1", "width"), "`App\\Ui\\MyPlate` replaces `App\\Ui\\Plate` in the tags: the rename cannot change them");
+
     // No declaration at the cursor.
-    assert_eq!(refused(&[], "src/Ui/TeamPage.phem", "title=x", "name"), "no function, class or method has its name here");
+    assert_eq!(refused(&[], "src/Ui/TeamPage.phem", "$short =", "name"), "no declaration has its name here");
 }
 
 #[test]
@@ -2076,20 +2234,22 @@ fn a_rename_changes_no_file_of_a_package() {
 }
 
 #[test]
-fn no_rename_at_a_prop_a_slot_or_an_html_tag() {
+fn no_rename_at_a_local_variable_or_an_html_tag() {
     let none = |needle: &str| assert_eq!(prepared_in(&[], "src/Ui/TeamPage.phem", needle), Ok(None), "{needle}");
-    none("title=x");
-    none("footer><Avatar");
     none("button onClick");
+    none("onClick");
     none("$short =");
     none("short }}");
-    none("this->count");
-    none("count++");
     none("Attribute\\{Component");
     none("namespace");
 
-    // A declaration, a tag, and the component part of a slot tag.
+    // A declaration, a tag, the component part and the slot part of a slot tag, a prop, and a
+    // property.
     let name = |needle: &str| prepared_in(&[], "src/Ui/TeamPage.phem", needle).unwrap();
+    assert_eq!(name("title=x").as_deref(), Some("title"));
+    assert_eq!(name("footer><Avatar").as_deref(), Some("footer"));
+    assert_eq!(name("count++").as_deref(), Some("count"));
+    assert_eq!(name("count = 0").as_deref(), Some("count"));
     assert_eq!(name("increment(): void").as_deref(), Some("increment"));
     assert_eq!(name("increment }}").as_deref(), Some("increment"));
     assert_eq!(name("Layout title=x").as_deref(), Some("Layout"));

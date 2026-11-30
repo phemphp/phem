@@ -51,17 +51,19 @@ Rust.
 - **Quick fixes** (`Cmd`+`.` or `Ctrl`+`.`): add the `use` import of an unknown component (E010)
   or of an attribute (W004), change the old slot syntax `<Card:footer>` to `<Card.footer>`
   (E013), self-close a void element (E004), and remove the copy of a property (H001).
-- **Rename** (`F2`) of components, functions, classes and methods, at the declaration or at a
-  usage. It changes the tags, the closing tags, the slot tags, the imports, the PHP names and the
-  Twig handlers in the `.phem` files. A method changes with its overrides, and a page changes its
+- **Rename** (`F2`) of components, functions, classes, methods, properties, props, slots,
+  constants and enum cases, at the declaration or at a usage. It changes the tags, the closing
+  tags, the slot tags, the attributes, the imports, the PHP names, the Twig names and the Twig
+  handlers in the `.phem` files. A method changes with its overrides, and a page changes its
   default route name in `path('...')`.
 - **Auto import.** When you accept a component, a class or a function, the extension adds the
   `use` statement.
 - **Go to definition** (`F12` or `Cmd`+click) on components, slots, props, PHP symbols, Twig
   variables, event handlers and route names.
 - **Hover** with signatures, props, and the docs of Twig, HTML elements and HTML attributes.
-- **Find references** (`Shift+F12`) for components, functions and methods. A usage count
-  (`2 usages`) shows above each declaration. Click it to see the usages.
+- **Find references** (`Shift+F12`) for components, functions, methods, properties, props,
+  slots, constants and enum cases. A usage count (`2 usages`) shows above each component,
+  function and method. Click it to see the usages.
 - **Outline** (`Cmd+Shift+O`) with the namespace, the components, the pages and the classes.
 - **Twig comments.** `Cmd+/` adds `{# ... #}` in markup.
 

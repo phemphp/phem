@@ -1,8 +1,10 @@
-//! The rename of a function (a function component too), a class, or a method that a `.phem` file
-//! of the project declares. The edits change the declaration and each name that the references
-//! engine resolves to it ([`Usages::occurrences`]): tags, closing tags, slot tags, imports, PHP
-//! names and Twig handlers. A method changes with the same method of its parent and child
-//! classes, and a page changes its default route names in the Twig code.
+//! The rename of a function (a function component too), a class, a method, a property (a prop of
+//! a class component too), a constant, an enum case, or a prop of a function component that a
+//! `.phem` file of the project declares. The edits change the declaration and each name that the
+//! references engine resolves to it ([`Usages::occurrences`]): tags, closing tags, slot tags,
+//! attributes, imports, PHP names, Twig names and Twig handlers. A method changes with the same
+//! method of its parent and child classes, and a page changes its default route names in the
+//! Twig code.
 //!
 //! The rename changes only `.phem` files. It does not change a name in a string or a comment, and
 //! it does not rename a file.
@@ -12,7 +14,7 @@ use crate::complete::rel;
 use crate::decl::{join_name, namespace_of, short_name, UseKind};
 use crate::imports::imports_of;
 use crate::project::{route_name, routes_of, SymbolKind};
-use crate::references::{called_by_name, has_word, in_twig_string, target_at, Declaration, Usages};
+use crate::references::{called_by_name, has_word, in_twig_string, target_at, DeclKind, Declaration, Usages};
 use crate::resolve::Location;
 use crate::types::resolve_name;
 use std::path::{Path, PathBuf};
@@ -38,6 +40,23 @@ enum Kind {
     Class { fqn: String, component: bool },
     /// A method of the class `class`.
     Method { class: String },
+    /// A property of the class `class`, and its component when it is a prop or a slot.
+    Property { class: String, component: Option<String> },
+    /// A constant or an enum case of the class `class`.
+    Constant { class: String },
+    /// A prop or a slot of the function component `function`.
+    Prop { function: String },
+}
+
+impl Kind {
+    /// The component that has the declaration as a prop or a slot.
+    fn component(&self) -> Option<&str> {
+        match self {
+            Kind::Property { component, .. } => component.as_deref(),
+            Kind::Prop { function } => Some(function),
+            _ => None,
+        }
+    }
 }
 
 /// A method declaration and its class.
@@ -47,8 +66,8 @@ struct MethodDecl {
 }
 
 /// The declaration to rename at `offset` of the current source, or `None` when no declaration has
-/// its name there (a prop, a slot, an HTML tag, a variable). An error is a refusal, with the
-/// message for the user.
+/// its name there (an HTML tag, a local variable, a Twig function). An error is a refusal, with
+/// the message for the user.
 pub fn prepare(index: &Index, offset: usize) -> Result<Option<Target>, String> {
     let text = index.current.text.as_str();
     let mut offset = offset.min(text.len());
@@ -93,10 +112,21 @@ pub fn prepare(index: &Index, offset: usize) -> Result<Option<Target>, String> {
         return Err(format!("`{}` is in `{}`: the rename changes only the `.phem` files of the project", declaration.name, rel(index.root(), file)));
     }
 
-    if let Kind::Function { fqn, .. } | Kind::Class { fqn, .. } = &kind {
-        if let Some(replacement) = components.iter().find(|c| c.replaces.as_deref() == Some(fqn.as_str()) && c.fqn != *fqn) {
+    // A tag of a replaced component renders its replacement: also with its props.
+    let owner = match &kind {
+        Kind::Function { fqn, .. } | Kind::Class { fqn, .. } => Some(fqn.as_str()),
+        _ => kind.component(),
+    };
+
+    if let Some(fqn) = owner {
+        if let Some(replacement) = components.iter().find(|c| c.replaces.as_deref() == Some(fqn) && c.fqn != fqn) {
             return replaced(&replacement.fqn, fqn);
         }
+    }
+
+    // The content of a tag goes to the `children` slot by its name.
+    if kind.component().is_some() && declaration.name == "children" {
+        return Err("Phem gives the content of a tag to the `children` slot: it cannot have another name".into());
     }
 
     if let Kind::Method { class } = &kind {
@@ -113,7 +143,7 @@ pub fn prepare(index: &Index, offset: usize) -> Result<Option<Target>, String> {
 /// The edits that rename the declaration at `offset` of the current source to `new_name`, in the
 /// order of the files. An error is a refusal, with the message for the user.
 pub fn edits(usages: &Usages, index: &Index, offset: usize, new_name: &str) -> Result<Vec<Edit>, String> {
-    let Some(Target { declaration, .. }) = prepare(index, offset)? else { return Err("no function, class or method has its name here".into()) };
+    let Some(Target { declaration, .. }) = prepare(index, offset)? else { return Err("no declaration has its name here".into()) };
     let Some(kind) = kind_of(index, &declaration) else { return Ok(vec![]) };
     check_name(new_name, &kind)?;
     if new_name == declaration.name {
@@ -174,21 +204,25 @@ fn kind_of(index: &Index, declaration: &Declaration) -> Option<Kind> {
     let offset = declaration.location.offset;
     let is_component = |fqn: &str| parsed.components.iter().any(|c| c.fqn == fqn);
 
-    if let Some(f) = parsed.functions.iter().find(|f| f.offset == offset) {
-        return Some(Kind::Function { fqn: f.fqn.clone(), component: is_component(&f.fqn) });
-    }
+    match declaration.kind {
+        DeclKind::Function => parsed.functions.iter().find(|f| f.offset == offset).map(|f| Kind::Function { fqn: f.fqn.clone(), component: is_component(&f.fqn) }),
+        DeclKind::Prop => parsed.functions.iter().find(|f| f.params.iter().any(|p| p.offset == offset)).map(|f| Kind::Prop { function: f.fqn.clone() }),
+        DeclKind::Class => parsed.classes.iter().find(|c| c.offset == offset).map(|c| Kind::Class { fqn: c.fqn.clone(), component: is_component(&c.fqn) }),
+        DeclKind::Method => parsed.classes.iter().find(|c| c.methods.iter().any(|m| m.offset == offset)).map(|c| Kind::Method { class: c.fqn.clone() }),
+        DeclKind::Property => {
+            let cls = parsed.classes.iter().find(|c| c.properties.iter().any(|p| p.offset == offset))?;
+            let comp = parsed.components.iter().find(|c| c.fqn == cls.fqn);
+            let name = &declaration.name;
+            let prop = comp.filter(|c| c.props.iter().any(|p| p.name == *name) || c.slots.contains(name) || (name == "children" && c.children));
 
-    for cls in &parsed.classes {
-        if cls.offset == offset {
-            return Some(Kind::Class { fqn: cls.fqn.clone(), component: is_component(&cls.fqn) });
+            Some(Kind::Property { class: cls.fqn.clone(), component: prop.map(|c| c.fqn.clone()) })
         }
+        DeclKind::Constant | DeclKind::Case => {
+            let cls = parsed.classes.iter().find(|c| c.constants.iter().any(|k| k.offset == offset))?;
 
-        if cls.methods.iter().any(|m| m.offset == offset) {
-            return Some(Kind::Method { class: cls.fqn.clone() });
+            Some(Kind::Constant { class: cls.fqn.clone() })
         }
     }
-
-    None
 }
 
 /// The new name is a PHP name. A component starts with an uppercase letter (a tag with a
@@ -203,7 +237,9 @@ fn check_name(new_name: &str, kind: &Kind) -> Result<(), String> {
     let (component, class) = match kind {
         Kind::Function { component, .. } => (*component, false),
         Kind::Class { component, .. } => (*component, true),
-        Kind::Method { .. } => return Ok(()),
+        Kind::Property { .. } | Kind::Prop { .. } if new_name == "this" => return Err("`$this` is a reserved variable of PHP".into()),
+        Kind::Constant { .. } if new_name.eq_ignore_ascii_case("class") => return Err("`class` is a reserved name: `Name::class` is the name of the class".into()),
+        _ => return Ok(()),
     };
 
     if component && !new_name.starts_with(|c: char| c.is_ascii_uppercase()) {
@@ -245,7 +281,7 @@ fn family(usages: Option<&Usages>, index: &Index, class: &str, name: &str) -> Re
             }
 
             let location = Location { file: found.source.file.clone(), offset: m.offset };
-            list.push(MethodDecl { class: cls.fqn.clone(), declaration: Declaration { name: m.name.clone(), location } });
+            list.push(MethodDecl { class: cls.fqn.clone(), declaration: Declaration { name: m.name.clone(), kind: DeclKind::Method, location } });
         }
 
         queue.extend(parents(&found));
@@ -279,6 +315,14 @@ fn conflict(usages: &Usages, index: &Index, kind: &Kind, declaration: &Declarati
         Kind::Function { fqn, component } => (fqn, UseKind::Function, *component),
         Kind::Class { fqn, component } => (fqn, UseKind::Class, *component),
         Kind::Method { .. } => return method_conflict(usages, index, declaration, methods, new_name),
+        Kind::Property { class, .. } => return index.member(class, new_name, Some(MemberKind::Property)).map(|m| format!("`{}` already has a property `${}`", m.owner, m.name)),
+        Kind::Constant { class } => {
+            // The same constant with other letter cases.
+            let other = index.member(class, new_name, Some(MemberKind::Constant)).filter(|m| (Location { file: m.file.clone(), offset: m.offset }) != declaration.location)?;
+
+            return Some(format!("`{}` already has a {} `{}`", other.owner, if other.enum_case { "case" } else { "constant" }, other.name));
+        }
+        Kind::Prop { function } => return prop_conflict(index, declaration, function, new_name),
     };
 
     // The namespace has a function or a class with the new name.
@@ -348,6 +392,25 @@ fn method_conflict(usages: &Usages, index: &Index, declaration: &Declaration, me
     }
 
     None
+}
+
+/// Why a function component cannot get a parameter with the new name: it has a parameter or a
+/// variable with this name already.
+fn prop_conflict(index: &Index, declaration: &Declaration, function: &str, new_name: &str) -> Option<String> {
+    let source = index.source(&declaration.location.file)?;
+    let f = source.parsed.functions.iter().find(|f| f.fqn == function)?;
+    let short = short_name(function);
+    if f.params.iter().any(|p| p.name == new_name) {
+        return Some(format!("`{short}()` already has a parameter `${new_name}`"));
+    }
+
+    // A variable of the body: `$new_name`, not `$new_names`.
+    let (start, end) = f.body?;
+    let body = &source.text[start..end];
+    let variable = format!("${new_name}");
+    let used = body.match_indices(&variable).any(|(i, _)| !body[i + variable.len()..].starts_with(|c: char| c.is_ascii_alphanumeric() || c == '_'));
+
+    used.then(|| format!("`{short}()` already has a variable `${new_name}`"))
 }
 
 /// The edits of the default route names of a page in the Twig code: `path('app_ui_teampage')`.

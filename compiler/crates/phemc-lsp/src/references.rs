@@ -1,7 +1,8 @@
-//! The references of a declaration: the tags of a component, the calls of a function, and the
-//! calls and the Twig handlers of a method, in the `.phem` files of a project. Each name with the
-//! name of the declaration is a candidate: it is a reference when the resolver of the definition
-//! ([`symbol_at`]) resolves it to the declaration.
+//! The references of a declaration: the tags of a component, the calls of a function, the calls
+//! and the Twig handlers of a method, and the PHP names, the Twig names and the attributes of a
+//! property (a prop too), a constant and an enum case, in the `.phem` files of a project. Each
+//! name with the name of the declaration is a candidate: it is a reference when the resolver of
+//! the definition ([`symbol_at`]) resolves it to the declaration.
 //!
 //! The rename uses the same search for each name in the code ([`Usages::occurrences`]): an import,
 //! a closing tag and a slot tag also have the name.
@@ -15,18 +16,40 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
-/// A declaration of a function (a function component too), a class, or a method.
+/// What a declaration declares.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum DeclKind {
+    /// A function, a function component too.
+    Function,
+    Class,
+    Method,
+    /// A property of a class: a prop, a slot and a state of a class component too.
+    Property,
+    /// A constant of a class.
+    Constant,
+    /// A case of an enum.
+    Case,
+    /// A parameter of a function component: a prop or a slot.
+    Prop,
+}
+
+/// A declaration of a function, a class, a method, a property, a constant, an enum case, or a
+/// prop of a function component.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Declaration {
     pub name: String,
-    /// The place of the name.
+    pub kind: DeclKind,
+    /// The place of the declaration: the place that the resolver gives. For a property and a
+    /// parameter, it is the `$` before the name.
     pub location: Location,
 }
 
 impl Declaration {
-    /// The byte range of the name.
+    /// The byte range of the name, without the `$` of a variable.
     pub fn range(&self) -> (usize, usize) {
-        (self.location.offset, self.location.offset + self.name.len())
+        let start = self.location.offset + usize::from(matches!(self.kind, DeclKind::Property | DeclKind::Prop));
+
+        (start, start + self.name.len())
     }
 }
 
@@ -39,20 +62,32 @@ pub struct Reference {
 
 /// The declarations of a parsed file, in the order of the file.
 pub fn declarations(parsed: &Parsed, file: &Path) -> Vec<Declaration> {
-    let at = |name: &str, offset| Declaration { name: name.to_string(), location: Location { file: file.to_path_buf(), offset } };
+    let at = |name: &str, kind, offset| Declaration { name: name.to_string(), kind, location: Location { file: file.to_path_buf(), offset } };
 
-    let mut list: Vec<Declaration> = parsed.functions.iter().map(|f| at(&f.name, f.offset)).collect();
+    let mut list: Vec<Declaration> = Vec::new();
+    for f in &parsed.functions {
+        list.push(at(&f.name, DeclKind::Function, f.offset));
+
+        // The props and the slots of a function component.
+        let Some(comp) = parsed.components.iter().find(|c| c.fqn == f.fqn) else { continue };
+        let props = f.params.iter().filter(|p| comp.props.iter().any(|prop| prop.name == p.name) || comp.slots.contains(&p.name) || (p.name == "children" && comp.children));
+        list.extend(props.map(|p| at(&p.name, DeclKind::Prop, p.offset)));
+    }
+
     for cls in &parsed.classes {
-        list.push(at(&cls.name, cls.offset));
-        list.extend(cls.methods.iter().map(|m| at(&m.name, m.offset)));
+        list.push(at(&cls.name, DeclKind::Class, cls.offset));
+        list.extend(cls.methods.iter().map(|m| at(&m.name, DeclKind::Method, m.offset)));
+        list.extend(cls.properties.iter().map(|p| at(&p.name, DeclKind::Property, p.offset)));
+        list.extend(cls.constants.iter().map(|c| at(&c.name, if c.is_case { DeclKind::Case } else { DeclKind::Constant }, c.offset)));
     }
 
     list.sort_by_key(|d| d.location.offset);
     list
 }
 
-/// The declarations that get a usage count. A page has no count (the router renders it), and
-/// `render()` and the magic methods have no count (Phem and PHP call them).
+/// The declarations that get a usage count: the functions, the classes and the methods. A page
+/// has no count (the router renders it), and `render()` and the magic methods have no count
+/// (Phem and PHP call them).
 pub fn counted(parsed: &Parsed, file: &Path) -> Vec<Declaration> {
     let pages: Vec<String> = routes_of(parsed, file).into_iter().map(|r| r.fqn).collect();
     let page_offsets: Vec<usize> = parsed
@@ -64,7 +99,11 @@ pub fn counted(parsed: &Parsed, file: &Path) -> Vec<Declaration> {
         .map(|(_, offset)| offset)
         .collect();
 
-    declarations(parsed, file).into_iter().filter(|d| !page_offsets.contains(&d.location.offset) && !called_by_name(&d.name)).collect()
+    declarations(parsed, file)
+        .into_iter()
+        .filter(|d| matches!(d.kind, DeclKind::Function | DeclKind::Class | DeclKind::Method))
+        .filter(|d| !page_offsets.contains(&d.location.offset) && !called_by_name(&d.name))
+        .collect()
 }
 
 /// Whether Phem or PHP calls a method by its name: `render()` and the magic methods
@@ -238,8 +277,9 @@ fn words_of(text: &str) -> Vec<(usize, usize)> {
     list
 }
 
-/// Whether a name is a usage. An import, a closing tag (`</Name>`), and a slot tag
-/// (`<Name.slot>`) are not usages: they go with a usage, or they only make a usage possible.
+/// Whether a name is a usage. An import, a closing tag (`</Name>`, `</Name.slot>`), and the
+/// component part of a slot tag (`<Name.slot>`) are not usages: they go with a usage, or they
+/// only make a usage possible. The slot part of an opening slot tag is a usage of the slot.
 fn is_usage(source: &Source, start: usize, end: usize) -> bool {
     let t = source.text.as_bytes();
     if source.parsed.uses.iter().any(|u| u.start <= start && end <= u.end) {
@@ -251,6 +291,14 @@ fn is_usage(source: &Source, start: usize, end: usize) -> bool {
     let before = &t[..name_start];
     if before.ends_with(b"</") {
         return false;
+    }
+
+    // The slot part of a closing slot tag: `</Layout.footer>`.
+    if before.ends_with(b".") {
+        let tag = name_start - 1 - before[..name_start - 1].iter().rev().take_while(|&&c| c.is_ascii_alphanumeric() || c == b'_' || c == b'\\').count();
+        if t[..tag].ends_with(b"</") {
+            return false;
+        }
     }
 
     let slot = t.get(end) == Some(&b'.');
