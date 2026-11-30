@@ -2,6 +2,10 @@
 
 ## 0.14.0
 
+- Tailwind CSS in `.phem` files. The extension adds `phem` to `tailwindCSS.includeLanguages`,
+  so the Tailwind CSS IntelliSense extension completes, shows and checks the classes in
+  `className`, also in `className={{ classes('px-4') }}`. The README shows how to turn on Emmet.
+
 - Breakpoints in `.phem` files. With Xdebug 3.5 or later and `xdebug.path_mapping=1`, a
   breakpoint in the PHP code of a `.phem` file stops in its compiled PHP, and the debugger shows
   the `.phem` file.

@@ -107,6 +107,31 @@ The server restarts when you change a `phem.phemc` setting. To hide the usage co
 `"editor.codeLens": false`. The extension turns on `editor.linkedEditing` for the `.phem` files.
 To turn it off, set `"[phem]": { "editor.linkedEditing": false }`.
 
+## Tailwind CSS and Emmet
+
+The [Tailwind CSS IntelliSense](https://marketplace.visualstudio.com/items?itemName=bradlc.vscode-tailwindcss)
+extension works in `.phem` files with no setup. The Phem extension adds `phem` to
+`tailwindCSS.includeLanguages`. You get the completion, the hover and the lint of the classes in
+`className`, also in the strings of a Twig expression:
+
+```php
+<button className="px-4 py-2 bg-blue-500">…</button>
+<button className={{ classes('px-4 py-2 bg-blue-500') }} {{ ...rest }}>…</button>
+<button className={{ ['btn text-sm', {'font-bold': active}] }}>…</button>
+```
+
+The classes in the PHP code (`Phem\classes('px-4')`) get no completion.
+
+Emmet is off in `.phem` files. To turn it on, add this to your settings:
+
+```json
+"emmet.includeLanguages": { "phem": "html" }
+```
+
+Then `div.card` and `ul>li` expand in the markup. Emmet reads the whole file as HTML, so it also
+shows suggestions in the PHP code: `label` suggests `<label></label>`, and `foo.bar` suggests
+`<foo class="bar"></foo>`.
+
 ## Debugging
 
 You can set a breakpoint in the PHP code of a `.phem` file, for example in the handler of an

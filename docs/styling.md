@@ -79,3 +79,7 @@ A toast part with a `class` attribute gets no default style from `phem.css`: its
 ```
 
 To change the `.phem-error` message, load your CSS after `phem.css`, or use a selector with a higher specificity.
+
+## Tailwind classes in VS Code
+
+The Phem extension for VS Code turns on the [Tailwind CSS IntelliSense](https://marketplace.visualstudio.com/items?itemName=bradlc.vscode-tailwindcss) extension in `.phem` files. You get the completion, the hover and the lint of the classes in `className`, also in `className={{ classes('px-4 py-2') }}` and in a list. The classes in the PHP code (`Phem\classes()`) get no completion. To turn on Emmet too, see [Tailwind CSS and Emmet](../editors/vscode/README.md#tailwind-css-and-emmet).

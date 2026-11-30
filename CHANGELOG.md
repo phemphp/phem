@@ -8,6 +8,16 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- Tailwind CSS in `.phem` files in VS Code. The VS Code extension adds `phem` to
+  `tailwindCSS.includeLanguages`, so the Tailwind CSS IntelliSense extension completes, shows
+  and checks the classes in `className`, also in `className={{ classes('px-4 py-2') }}`:
+
+  ```php
+  <button className={{ classes('px-4 py-2 bg-│') }} {{ ...rest }}>
+  ```
+
+  The README of the extension shows how to turn on Emmet.
+
 - Breakpoints in `.phem` files. `phemc build` writes `.xdebug/phem.map` in the project root: the
   `.phem` file of each compiled PHP file, for the native path map of Xdebug 3.5. With
   `xdebug.path_mapping=1`, a breakpoint in the PHP code of a `.phem` file stops in its compiled

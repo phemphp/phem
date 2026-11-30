@@ -102,6 +102,9 @@
         "configurationDefaults": {
             "[phem]": {
                 "editor.linkedEditing": true
+            },
+            "tailwindCSS.includeLanguages": {
+                "phem": "html"
             }
         },
         "grammars": [
