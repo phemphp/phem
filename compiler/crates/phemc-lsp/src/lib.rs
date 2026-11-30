@@ -23,6 +23,7 @@ mod scanner;
 mod scope;
 mod server;
 mod signature;
+mod skeleton;
 mod sources;
 mod symbols;
 mod tags;

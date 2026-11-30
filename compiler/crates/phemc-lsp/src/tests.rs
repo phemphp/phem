@@ -2452,3 +2452,70 @@ fn signature_help_for_a_handler() {
     let index = Index::new(&project, Source::new(root().join("src/Ui/HomePage.phem"), text));
     assert_eq!(crate::signature::signature_at(&index, offset).unwrap().callable.doc, "Remove a todo.");
 }
+
+#[test]
+fn skeletons_of_an_empty_file() {
+    let r = run_in("|", "src/Ui/Common/Counter.phem");
+    assert_eq!(r.labels(), ["component", "class component", "page"]);
+    assert!(r.items.iter().all(|i| i.kind == ItemKind::Snippet && i.range == (0, 0)));
+
+    assert_eq!(
+        r.get("component").snippet.as_deref(),
+        Some("<?phem\n\nnamespace App\\\\Ui\\\\Common;\n\nuse Phem\\\\Attribute\\\\Component;\nuse Phem\\\\Node;\n\n#[Component]\nfunction ${1:Counter}(): Node\n{\n    return (\n        <div>$0</div>\n    );\n}\n")
+    );
+    assert_eq!(
+        r.get("class component").snippet.as_deref(),
+        Some("<?phem\n\nnamespace App\\\\Ui\\\\Common;\n\nuse Phem\\\\Attribute\\\\Component;\nuse Phem\\\\Node;\n\n#[Component]\nfinal class ${1:Counter}\n{\n    public function render(): Node\n    {\n        return (\n            <div>$0</div>\n        );\n    }\n}\n")
+    );
+    assert_eq!(
+        r.get("page").snippet.as_deref(),
+        Some("<?phem\n\nnamespace App\\\\Ui\\\\Common;\n\nuse Phem\\\\Attribute\\\\Page;\nuse Phem\\\\Node;\n\n#[Page('${2:/counter}')]\nfinal class ${1:CounterPage}\n{\n    public function render(): Node\n    {\n        return (\n            <div>$0</div>\n        );\n    }\n}\n")
+    );
+}
+
+#[test]
+fn skeletons_replace_one_word() {
+    let r = run_in("comp|", "src/Ui/Counter.phem");
+    assert_eq!(r.get("component").range, (0, 4));
+
+    // The cursor in the word.
+    let r = run_in("co|mp", "src/Ui/Counter.phem");
+    assert_eq!(r.get("page").range, (0, 4));
+
+    // The file keeps its line break at the end.
+    let r = run_in("|\n", "src/Ui/Counter.phem");
+    assert!(r.get("component").snippet.as_deref().unwrap().ends_with("    );\n}"));
+}
+
+#[test]
+fn skeletons_only_in_a_file_without_code() {
+    for source in ["<?phem\n|", "<|", "  |", "comp |", "|<?phem"] {
+        let r = run_in(source, "src/Ui/Counter.phem");
+        assert!(r.find("component").is_none(), "{source:?}");
+    }
+}
+
+#[test]
+fn skeleton_names_and_paths() {
+    let page = |file: &str| run_in("|", file).get("page").snippet.clone().unwrap();
+
+    assert!(page("src/Ui/TeamPage.phem").contains("#[Page('${2:/team}')]\nfinal class ${1:TeamPage}\n"));
+    assert!(page("src/Ui/TeamMembers.phem").contains("#[Page('${2:/team-members}')]\nfinal class ${1:TeamMembersPage}\n"));
+
+    let component = |file: &str| run_in("|", file).get("component").snippet.clone().unwrap();
+    assert!(component("src/Ui/card.phem").contains("function ${1:Card}()"));
+    assert!(component("src/Ui/my-card.phem").contains("function ${1:Name}()"));
+}
+
+#[test]
+fn skeleton_namespace_from_psr4() {
+    let project = Project::load(root());
+    assert_eq!(project.namespace_of(&root().join("src/Ui/Common/Counter.phem")).as_deref(), Some("App\\Ui\\Common"));
+    assert_eq!(project.namespace_of(&root().join("src/Counter.phem")).as_deref(), Some("App"));
+    assert_eq!(project.namespace_of(&root().join("src/my-dir/Counter.phem")), None);
+    assert_eq!(project.namespace_of(&root().join("templates/Counter.phem")), None);
+
+    // Outside the PSR-4 directories, the skeleton has no namespace.
+    let r = run_in("|", "templates/Counter.phem");
+    assert!(r.get("component").snippet.as_deref().unwrap().starts_with("<?phem\n\nuse Phem\\\\Attribute\\\\Component;"));
+}

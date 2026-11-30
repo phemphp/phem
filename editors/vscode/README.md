@@ -48,6 +48,9 @@ Rust.
   `path('...')`. For the built-in controllers: the names in `data-controller`, the
   `data-phem-<controller>-target` attributes and their parts, and the
   `data-phem-<controller>-<name>-value` attributes. The hover shows their docs.
+- **Skeletons** of a new file: in an empty `.phem` file, the completion shows `component`,
+  `class component` and `page`, with the namespace of the PSR-4 directory and the name of the
+  file.
 - **Quick fixes** (`Cmd`+`.` or `Ctrl`+`.`): add the `use` import of an unknown component (E010)
   or of an attribute (W004), change the old slot syntax `<Card:footer>` to `<Card.footer>`
   (E013), self-close a void element (E004), and remove the copy of a property (H001).

@@ -14,6 +14,9 @@ The plugin gives:
   - diagnostics, as you type;
   - completion, with snippets and `use` imports, also for the values of a backed enum prop and
     for the built-in controllers (`data-controller`, the parts and the values);
+  - the skeletons of a new file: in an empty `.phem` file, the completion shows `component`,
+    `class component` and `page`, with the namespace of the PSR-4 directory and the name of
+    the file;
   - quick fixes (`Alt`+`Enter`): the `use` import of an unknown component (E010) or of an
     attribute (W004), the old slot syntax `<Card:footer>` (E013), a void element that is not
     self-closed (E004), and the copy of a property (H001);

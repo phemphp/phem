@@ -10,34 +10,7 @@ The gaps of the language server (`compiler/crates/phemc-lsp`), the VS Code exten
 The items are in the order of their value. A change of the language server needs a release of
 the two plugins.
 
-### 1. Skeleton of a new file
-
-- **Gap:** `package.json` has no `snippets`, and the completion gives nothing in an empty
-  `.phem` file.
-- **Example:** in an empty `src/Ui/Common/Counter.phem`, the item `component` writes:
-
-  ```php
-  <?phem
-
-  namespace App\Ui\Common;
-
-  use Phem\Attribute\Component;
-  use Phem\Node;
-
-  #[Component]
-  function Counter(): Node
-  {
-      return (
-          <div>|</div>
-      );
-  }
-  ```
-
-- **To analyze:** the server reads the Composer autoload map (`parse_autoload_map()` in
-  `project.rs`), so it can write the namespace and the name from the path of the file. Decide
-  the list of the skeletons: a function component, a class component, a page.
-
-### 2. Workspace symbols
+### 1. Workspace symbols
 
 - **Gap:** the server has no `workspaceSymbolProvider`. `Cmd+T` in VS Code and
   **Go to Symbol** in PhpStorm do not find a component or a page.
@@ -46,7 +19,7 @@ the two plugins.
 - **To analyze:** the project index already has the components and the routes
   (`Project::components()`, `Project::routes()`).
 
-### 3. Twig extensions and routes of the application
+### 2. Twig extensions and routes of the application
 
 - **Gap:** the Twig filters, functions and tests are a fixed list in `data.rs` (Twig and the
   Symfony bridge). `path('...')` completes only the routes of the pages (`routes_of()` in
@@ -62,7 +35,7 @@ the two plugins.
   and the `#[Route]` attributes of the `.php` files of the source directory. The routes of the
   YAML files and of the bundles are a second step.
 
-### 4. Breakpoints in `.phem` files
+### 3. Breakpoints in `.phem` files
 
 - **Gap:** `package.json` has no `breakpoints` contribution, so VS Code does not accept a
   breakpoint in a `.phem` file. Xdebug runs the compiled PHP in `var/phem/php/`, which has the
@@ -73,7 +46,7 @@ the two plugins.
   `var/phem/php/Ui/Counter.php` to `src/Ui/Counter.phem`, in VS Code and in PhpStorm. Not tested
   yet.
 
-### 5. Tailwind CSS and Emmet
+### 4. Tailwind CSS and Emmet
 
 - **Gap:** the Tailwind CSS extension and Emmet do not know the `phem` language, so `className`
   has no class completion and an abbreviation does not expand.
@@ -90,7 +63,7 @@ the two plugins.
   decide between a README section and `configurationDefaults` in `package.json`. Emmet must not
   expand in the PHP code. Not tested yet.
 
-### 6. Open the compiled output
+### 5. Open the compiled output
 
 - **Gap:** no command opens the compiled Twig or PHP of a `.phem` file.
 - **Example:** the command **Phem: Open Compiled Template** in `src/Ui/Counter.phem` opens its
@@ -98,7 +71,7 @@ the two plugins.
 - **To analyze:** the manifest of the build maps each template to its `.phem` file. A component
   can have more than one template.
 
-### 7. Other language server features
+### 6. Other language server features
 
 - **Gap:** the server has no folding ranges, no document highlight, no semantic tokens and no
   formatting.
@@ -107,7 +80,7 @@ the two plugins.
 - **To analyze:** each feature alone. Document highlight can use the search of find references (`Usages` in `references.rs`). The
   formatting is the largest part: it needs a formatter for the markup and for the Twig code.
 
-### 8. Other editors
+### 7. Other editors
 
 - **Gap:** `docs/compiler.md` documents `phemc lsp`, but it has no config example for an editor
   without a plugin.

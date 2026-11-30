@@ -21,6 +21,8 @@
                 copy of a property.</li>
             <li><b>Completion:</b>
                 <ul>
+                    <li>the skeletons of a new file: <code>component</code>,
+                        <code>class component</code> and <code>page</code>;</li>
                     <li>component tags, with the required props and the <code>use</code> import;</li>
                     <li>props, named slots (<code>&lt;Card.footer&gt;</code>), and closing tags;</li>
                     <li>the values of a backed enum prop (<code>&lt;Button variant="..." /&gt;</code>);</li>

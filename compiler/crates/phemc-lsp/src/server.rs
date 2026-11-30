@@ -910,6 +910,7 @@ fn completion_kind(kind: ItemKind) -> lsp::CompletionItemKind {
         ItemKind::Keyword => lsp::CompletionItemKind::KEYWORD,
         ItemKind::Value => lsp::CompletionItemKind::VALUE,
         ItemKind::EnumMember => lsp::CompletionItemKind::ENUM_MEMBER,
+        ItemKind::Snippet => lsp::CompletionItemKind::SNIPPET,
     }
 }
 

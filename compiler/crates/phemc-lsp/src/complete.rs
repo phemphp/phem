@@ -31,6 +31,7 @@ pub enum ItemKind {
     Keyword,
     Value,
     EnumMember,
+    Snippet,
 }
 
 #[derive(Clone, Debug)]
@@ -53,7 +54,7 @@ pub struct Item {
 }
 
 impl Item {
-    fn new(label: impl Into<String>, kind: ItemKind, range: (usize, usize), sort_text: impl Into<String>) -> Self {
+    pub(crate) fn new(label: impl Into<String>, kind: ItemKind, range: (usize, usize), sort_text: impl Into<String>) -> Self {
         Item {
             label: label.into(),
             kind,
@@ -69,12 +70,12 @@ impl Item {
         }
     }
 
-    fn detail(mut self, detail: impl Into<String>) -> Self {
+    pub(crate) fn detail(mut self, detail: impl Into<String>) -> Self {
         self.detail = detail.into();
         self
     }
 
-    fn doc(mut self, doc: Option<String>) -> Self {
+    pub(crate) fn doc(mut self, doc: Option<String>) -> Self {
         self.documentation = doc;
         self
     }
@@ -84,12 +85,12 @@ impl Item {
         self
     }
 
-    fn snippet(mut self, text: impl Into<String>) -> Self {
+    pub(crate) fn snippet(mut self, text: impl Into<String>) -> Self {
         self.snippet = Some(text.into());
         self
     }
 
-    fn filter(mut self, text: impl Into<String>) -> Self {
+    pub(crate) fn filter(mut self, text: impl Into<String>) -> Self {
         self.filter_text = Some(text.into());
         self
     }
@@ -245,6 +246,11 @@ pub fn complete(index: &Index, offset: usize, trigger: Option<char>) -> Vec<Item
     let mut offset = offset.min(text.len());
     while !text.is_char_boundary(offset) {
         offset -= 1;
+    }
+
+    // A new file gets the skeletons only.
+    if let Some(items) = crate::skeleton::skeletons(index.project, &index.current.file, text, offset) {
+        return items;
     }
 
     Completer { index, text, offset, trigger }.run()

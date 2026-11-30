@@ -2,6 +2,12 @@
 
 ## 0.8.0
 
+- Skeletons of a new file. In an empty `.phem` file, the completion shows `component`,
+  `class component` and `page`. Each skeleton writes the `<?phem` tag, the namespace of the
+  PSR-4 directory of the file (`src/Ui/Common/Counter.phem` is in `App\Ui\Common`), the
+  imports, and the name of the file. A page gets the `Page` suffix and a path in kebab case
+  (`TeamMembers.phem` gives `TeamMembersPage` with `/team-members`).
+
 - Linked tag names. When you change the name of an open tag, the plugin changes the name of its
   closing tag, and the reverse: `<div>...</div>` becomes `<section>...</section>`. It works for
   an HTML element, a component (`<Card>`) and a slot tag (`<Card.footer>`). One undo reverts the

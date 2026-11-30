@@ -73,13 +73,15 @@ pub struct Project {
     /// The PSR-4 directories of the index, with no symbolic links: a directory of a package that
     /// `vendor/` links to (a Composer path repository) is the directory of the package.
     dirs: Vec<PathBuf>,
+    /// The PSR-4 prefixes and their directories, as the autoload map gives them.
+    psr4: Vec<(String, PathBuf)>,
     /// The `.phem` roots of the installed packages.
     packages: Vec<SourceRoot>,
 }
 
 impl Project {
     pub fn load(root: &Path) -> Self {
-        let mut p = Project { root: root.to_path_buf(), symbols: BTreeMap::new(), phem: BTreeMap::new(), php: BTreeSet::new(), classes: ClassCache::default(), dirs: vec![], packages: vec![] };
+        let mut p = Project { root: root.to_path_buf(), symbols: BTreeMap::new(), phem: BTreeMap::new(), php: BTreeSet::new(), classes: ClassCache::default(), dirs: vec![], psr4: vec![], packages: vec![] };
         let vendor = phemc_sources::vendor_dir(root);
         if vendor.join("composer/autoload_psr4.php").exists() {
             p.load_vendor(&vendor);
@@ -132,6 +134,30 @@ impl Project {
         }
     }
 
+    /// The PSR-4 namespace of a file: the prefix of the deepest directory that has the file, and
+    /// the subdirectories (`src/Ui/Common/Counter.phem` is in `App\Ui\Common`). `None` outside the
+    /// PSR-4 directories, in the global namespace, or for a directory that is not a PHP name.
+    pub fn namespace_of(&self, file: &Path) -> Option<String> {
+        let dir = file.parent()?;
+        let (prefix, inner) = self
+            .psr4
+            .iter()
+            .filter_map(|(prefix, base)| Some((prefix, dir.strip_prefix(base.components().collect::<PathBuf>()).ok()?)))
+            .min_by_key(|(_, inner)| inner.components().count())?;
+
+        let mut parts: Vec<String> = prefix.split('\\').filter(|p| !p.is_empty()).map(String::from).collect();
+        for part in inner.components() {
+            let part = part.as_os_str().to_str()?;
+            if !is_identifier(part) {
+                return None;
+            }
+
+            parts.push(part.to_string());
+        }
+
+        (!parts.is_empty()).then(|| parts.join("\\"))
+    }
+
     /// Whether the class index reads a file of this directory. The path has no symbolic links.
     pub fn indexes(&self, real_dir: &Path) -> bool {
         self.dirs.iter().any(|d| real_dir.starts_with(d))
@@ -149,6 +175,7 @@ impl Project {
             for dir in dirs {
                 let is_vendor = dir.starts_with(vendor);
                 self.add_dir(&dir);
+                self.psr4.push((prefix.clone(), dir.clone()));
                 self.walk_psr4(&dir, &prefix, is_vendor, &mut counter);
             }
         }
@@ -187,6 +214,7 @@ impl Project {
                 for dir in dirs {
                     let dir = self.root.join(dir);
                     self.add_dir(&dir);
+                    self.psr4.push((prefix.clone(), dir.clone()));
                     self.walk_psr4(&dir, prefix, false, &mut counter);
                 }
             }

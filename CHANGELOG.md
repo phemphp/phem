@@ -8,6 +8,29 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- Skeletons of a new file in the language server. In an empty `.phem` file, the completion shows
+  `component`, `class component` and `page`. Each skeleton writes the `<?phem` tag, the
+  namespace of the PSR-4 directory of the file, the imports, and the name of the file:
+
+  ```php
+  <?phem
+
+  namespace App\Ui\Common;
+
+  use Phem\Attribute\Component;
+  use Phem\Node;
+
+  #[Component]
+  function Counter(): Node
+  {
+      return (
+          <div>|</div>
+      );
+  }
+  ```
+
+  A page gets the `Page` suffix and a path in kebab case (`TeamMembers.phem` gives
+  `#[Page('/team-members')] final class TeamMembersPage`).
 - The language server gives the tag editing. It links the name of an open tag and the name of
   its closing tag (`textDocument/linkedEditingRange`), also for a component (`<Card>`) and a
   slot tag (`<Card.footer>`): a change of one name also changes the other. The new

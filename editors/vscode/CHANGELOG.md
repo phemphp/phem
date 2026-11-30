@@ -2,6 +2,12 @@
 
 ## 0.14.0
 
+- Skeletons of a new file. In an empty `.phem` file, the completion shows `component`,
+  `class component` and `page`. Each skeleton writes the `<?phem` tag, the namespace of the
+  PSR-4 directory of the file (`src/Ui/Common/Counter.phem` is in `App\Ui\Common`), the
+  imports, and the name of the file. A page gets the `Page` suffix and a path in kebab case
+  (`TeamMembers.phem` gives `TeamMembersPage` with `/team-members`).
+
 - Tag editing. When you type the `>` of an open tag, the extension adds the closing tag:
   `<Card.footer>` becomes `<Card.footer>|</Card.footer>`. It adds nothing in PHP code (`->`), in
   Twig code, in an attribute value and after a void element (`<br>`). The new setting
