@@ -5,6 +5,7 @@ import com.intellij.openapi.options.BoundConfigurable
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.ui.DialogPanel
 import com.intellij.ui.dsl.builder.AlignX
+import com.intellij.ui.dsl.builder.bindSelected
 import com.intellij.ui.dsl.builder.bindText
 import com.intellij.ui.dsl.builder.panel
 
@@ -34,6 +35,13 @@ class PhemConfigurable(private val project: Project) : BoundConfigurable("Phem")
                     .comment("The <code>node</code> executable for the bundled server. Empty: <code>node</code> from PATH.")
             }
         }
+        group("Editor") {
+            row {
+                checkBox("Add the closing tag")
+                    .bindSelected(settings::autoClosingTags)
+                    .comment("When you type the <code>&gt;</code> of an open tag, add its closing tag: <code>&lt;div&gt;</code> becomes <code>&lt;div&gt;&lt;/div&gt;</code>.")
+            }
+        }
         group("Project") {
             row("Source directory:") {
                 textField()
@@ -45,7 +53,12 @@ class PhemConfigurable(private val project: Project) : BoundConfigurable("Phem")
     }
 
     override fun apply() {
+        val server = Triple(settings.phemcPath, settings.nodePath, projectSettings.sourceDir)
         super.apply()
-        PhemLspIntegrationProvider.restartAll()
+
+        // Only the settings of the server need a restart.
+        if (server != Triple(settings.phemcPath, settings.nodePath, projectSettings.sourceDir)) {
+            PhemLspIntegrationProvider.restartAll()
+        }
     }
 }

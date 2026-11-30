@@ -10,22 +10,20 @@ The gaps of the language server (`compiler/crates/phemc-lsp`), the VS Code exten
 The items are in the order of their value. A change of the language server needs a release of
 the two plugins.
 
-### 1. Tag editing in PhpStorm
+### 1. Linked tag editing in PhpStorm
 
-- **Gap:** the server gives the tag editing (`textDocument/linkedEditingRange` and the
-  `phem/closingTag` request), but only the VS Code extension uses it. The LSP API of PhpStorm
-  2026.2 (`com.intellij.platform.lsp`) has no linked editing, and the plugin does not send
-  `phem/closingTag`.
+- **Gap:** the PhpStorm plugin adds the closing tag, but a change of the name of a tag does not
+  change the name of its closing tag. The LSP API of PhpStorm 2026.2
+  (`com.intellij.platform.lsp`) has no linked editing, so the plugin does not use
+  `textDocument/linkedEditingRange`. VS Code has it.
 - **Example:**
 
   ```html
-  <div>|            <!-- proposal: the editor adds </div> -->
   <div|></div>      <!-- proposal: a change of the name also changes the closing tag -->
   ```
 
-- **To analyze:** a `TypedHandlerDelegate` on `>` that sends `phem/closingTag` to the server of
-  the project, and inserts the tag after the caret. The linked edit needs its own code in the
-  plugin, or a newer LSP API.
+- **To analyze:** check a newer LSP API first. Without it, the plugin needs its own code: a
+  document listener that asks the server for the linked ranges and changes the other name.
 
 ### 2. Skeleton of a new file
 

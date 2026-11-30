@@ -2,6 +2,12 @@
 
 ## 0.8.0
 
+- The closing tag. When you type the `>` of an open tag, the plugin adds its closing tag:
+  `<Card.footer>` becomes `<Card.footer>|</Card.footer>`. It adds nothing in PHP code (`->`), in
+  Twig code, in an attribute value and after a void element (`<br>`). The new setting
+  **Add the closing tag** (**Settings > Languages & Frameworks > Phem**) turns it off. A change
+  of a setting that is not a path or the source directory does not restart the server.
+
 - Parameter info in the arguments of a call: the parameters of a PHP function or method
   (`$this->remove(`, `new Scientist(`), of a Twig handler (`onClick={{ remove(1, |) }}`), of a
   method of a Twig variable, and of a Twig function or filter (`path('app_home', |)`). The

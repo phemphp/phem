@@ -21,6 +21,9 @@ class PhemSettings : SimplePersistentStateComponent<PhemSettings.Options>(Option
 
         /** The `node` executable for the bundled server. Empty: `node` from PATH. */
         var nodePath by string("")
+
+        /** Add the closing tag after the user types the `>` of an open tag. */
+        var autoClosingTags by property(true)
     }
 
     var phemcPath: String
@@ -30,6 +33,10 @@ class PhemSettings : SimplePersistentStateComponent<PhemSettings.Options>(Option
     var nodePath: String
         get() = state.nodePath.orEmpty().trim()
         set(value) { state.nodePath = value.trim() }
+
+    var autoClosingTags: Boolean
+        get() = state.autoClosingTags
+        set(value) { state.autoClosingTags = value }
 
     companion object {
         fun getInstance(): PhemSettings = service()

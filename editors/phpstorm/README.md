@@ -26,7 +26,10 @@ The plugin gives:
   - hover (quick documentation);
   - parameter info (`Cmd`+`P` or `Ctrl`+`P`) in the arguments of a call: a PHP function or
     method, a Twig handler (`onClick={{ remove(1, |) }}`), a Twig function or a Twig filter;
-  - the structure view and the breadcrumbs (document symbols).
+  - the structure view and the breadcrumbs (document symbols);
+  - the closing tag: when you type the `>` of an open tag, the plugin adds its closing tag
+    (`<Card.footer>` becomes `<Card.footer>|</Card.footer>`). A void element (`<br>`) gets no
+    closing tag, and PHP code (`->`) and Twig code get nothing.
 
 ## Usages
 
@@ -188,12 +191,13 @@ Open **Settings > Languages & Frameworks > Phem**.
 |------------------|-------------|---------|---------------------------------------------------------------------------------------------------------------------|
 | phemc path       | Application | Empty   | The path of a `phemc` binary. When you set it, the plugin runs `phemc lsp`. When it is empty, the plugin runs the bundled server. |
 | Node.js path     | Application | Empty   | The `node` executable for the bundled server. When it is empty, the plugin uses `node` from `PATH`.                 |
+| Add the closing tag | Application | On   | Add the closing tag when you type the `>` of an open tag.                                                           |
 | Source directory | Project     | `src`   | The directory of the `.phem` files, relative to the project root (the nearest directory with `composer.json`).      |
 
 The plugin keeps the paths of the executables in the application settings, not in the project.
 Thus a project cannot make PhpStorm run an executable.
 
-When you change a setting, the plugin restarts the server.
+When you change a path or the source directory, the plugin restarts the server.
 
 ## Language server
 
@@ -201,6 +205,11 @@ The plugin uses the LSP API of the IntelliJ Platform (`com.intellij.platform.lsp
 has this API, and it supports all the features of the Phem server: diagnostics, completion
 (with snippets, `additionalTextEdits`, `completionItem/resolve`, and trigger characters), go to
 definition, references, rename, code actions, code lenses, hover, signature help, and document symbols. Thus the plugin does not need LSP4IJ or another plugin.
+
+The plugin also sends the custom request `phem/closingTag` of the server (see
+`PhemLanguageServer`), for the closing tag. The API has no linked editing
+(`textDocument/linkedEditingRange`): a change of the name of a tag does not change the name of
+its closing tag.
 
 The plugin starts one server for each project, when you open the first `.phem` file. The plugin
 sends the language id `phem` and these `initializationOptions`:

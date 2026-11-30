@@ -13,6 +13,7 @@ import com.intellij.platform.lsp.api.ProjectWideLspClientDescriptor
 import com.intellij.platform.lsp.api.customization.LspCodeLensCustomizer
 import com.intellij.platform.lsp.api.customization.LspCustomization
 import com.intellij.util.EnvironmentUtil
+import org.eclipse.lsp4j.services.LanguageServer
 import java.io.File
 import java.nio.charset.StandardCharsets
 import java.nio.file.Files
@@ -56,6 +57,9 @@ class PhemLspClientDescriptor(project: Project) : ProjectWideLspClientDescriptor
     override fun isSupportedFile(file: VirtualFile): Boolean = PhemPlugin.isPhemFile(file)
 
     override fun getLanguageId(file: VirtualFile): String = PhemPlugin.LANGUAGE_ID
+
+    /** Adds the custom requests of the server (see [PhemLanguageServer]). */
+    override val lsp4jServerClass: Class<out LanguageServer> = PhemLanguageServer::class.java
 
     override fun createCommandLine(): GeneralCommandLine {
         val settings = PhemSettings.getInstance()

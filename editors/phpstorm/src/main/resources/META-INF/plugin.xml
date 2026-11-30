@@ -51,6 +51,8 @@
                 slots, pages with their paths, and classes with their members.</li>
             <li><b>Twig comments:</b> <b>Comment with Line Comment</b> writes <code>{# ... #}</code>
                 in markup.</li>
+            <li><b>Closing tags:</b> when you type the <code>&gt;</code> of an open tag, the plugin
+                adds its closing tag.</li>
         </ul>
 
         <h3>Requirements</h3>
@@ -74,6 +76,7 @@
         <textmate.bundleProvider implementation="phem.intellij.PhemTextMateBundleProvider"/>
         <fileIconProvider implementation="phem.intellij.PhemFileIconProvider" order="first"/>
         <platform.lsp.integrationProvider implementation="phem.intellij.PhemLspIntegrationProvider"/>
+        <typedHandler implementation="phem.intellij.PhemClosingTagHandler"/>
         <projectConfigurable parentId="language"
                              id="phem.settings"
                              displayName="Phem"
