@@ -88,7 +88,7 @@ class PhemLspClientDescriptor(project: Project) : ProjectWideLspClientDescriptor
     }
 
     override fun createInitializationOptions(): Any =
-        mapOf("sourceDir" to PhemProjectSettings.getInstance(project).sourceDir)
+        PhemProjectSettings.getInstance(project).let { mapOf("sourceDir" to it.sourceDir, "buildDir" to it.buildDir) }
 
     /** Finds an executable by its path, or by its name in PATH. */
     private fun executable(command: String, label: String): String {

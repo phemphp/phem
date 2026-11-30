@@ -4,6 +4,7 @@
 
 use crate::check;
 use crate::classes::{Index, Source};
+use crate::compiled::compiled;
 use crate::complete::{complete, ItemKind};
 use crate::fixes;
 use crate::project::{find_root, installer_root, Project};
@@ -29,6 +30,14 @@ pub const TWIG_DELIMITERS: &str = "phem/twigDelimiters";
 /// The custom request that returns the closing tag to add at a position, after the user types the
 /// `>` of an open tag, or `null`.
 pub const CLOSING_TAG: &str = "phem/closingTag";
+
+/// The custom request that returns the compiled files of a document at a position: its PHP file,
+/// and its Twig templates with the template of the markup at the position.
+pub const COMPILED_FILES: &str = "phem/compiledFiles";
+
+/// The build directory of `phemc build`, relative to the project root: the default of the
+/// `buildDir` initialization option.
+const BUILD_DIR: &str = "var/phem";
 
 /// The command of a usage count (a code lens). The client shows the references. The arguments
 /// are the URI of the document, the position of the declaration, and the locations of the
@@ -104,6 +113,8 @@ struct Server<W: Write> {
     out: W,
     /// The source roots of the projects.
     sources: Sources,
+    /// The build directory of `phemc build`, relative to the project root or absolute.
+    build_dir: String,
     /// The root of the first workspace folder: the fallback for a file outside a project.
     workspace: Option<PathBuf>,
     docs: HashMap<PathBuf, Document>,
@@ -130,6 +141,7 @@ impl<W: Write> Server<W> {
         Server {
             out,
             sources: Sources::new("src"),
+            build_dir: BUILD_DIR.to_string(),
             workspace: None,
             docs: HashMap::new(),
             projects: HashMap::new(),
@@ -209,6 +221,7 @@ impl<W: Write> Server<W> {
             "textDocument/linkedEditingRange" => self.linked_editing_range(parse(params)?),
             TWIG_DELIMITERS => self.twig_delimiters(parse(params)?),
             CLOSING_TAG => self.closing_tag(parse(params)?),
+            COMPILED_FILES => return self.compiled_files(parse(params)?),
             _ => return Err((-32601, format!("unknown method `{method}`"))),
         };
 
@@ -257,6 +270,10 @@ impl<W: Write> Server<W> {
     fn initialize(&mut self, params: lsp::InitializeParams) -> Value {
         if let Some(dir) = params.initialization_options.as_ref().and_then(|o| o.get("sourceDir")).and_then(Value::as_str) {
             self.sources = Sources::new(dir);
+        }
+
+        if let Some(dir) = params.initialization_options.as_ref().and_then(|o| o.get("buildDir")).and_then(Value::as_str).filter(|d| !d.trim().is_empty()) {
+            self.build_dir = dir.trim().to_string();
         }
 
         #[allow(deprecated)]
@@ -871,6 +888,44 @@ impl<W: Write> Server<W> {
         let Some(doc) = file_of(&params.text_document.uri).and_then(|f| self.docs.get(&f)) else { return Value::Null };
 
         json!(closing_tag(&doc.text, offset_of(&doc.text, params.position)))
+    }
+
+    /// The compiled files of a document. The project that compiles the file has them: the project
+    /// that installs its package, else the project of the file. The PHP file keeps the line
+    /// numbers of the `.phem` file, so its line is the line of the position.
+    fn compiled_files(&mut self, params: lsp::TextDocumentPositionParams) -> Result<Value, (i64, String)> {
+        let failed = |message: &str| (REQUEST_FAILED, message.to_string());
+        let Some(file) = file_of(&params.text_document.uri).filter(|f| f.extension().is_some_and(|e| e == "phem")) else {
+            return Err(failed("Not a .phem file."));
+        };
+
+        let text = match self.docs.get(&file) {
+            Some(doc) => doc.text.clone(),
+            None => std::fs::read_to_string(&file).unwrap_or_default(),
+        };
+
+        let root = self.root_of(&file);
+        self.sources.of(&root);
+        let mut compiling = self.sources.compiling(&file);
+        compiling.sort();
+        let project = if compiling.is_empty() || compiling.contains(&root) { root } else { compiling.remove(0) };
+        let Some(key) = self.sources.key(&project, &file) else {
+            return Err(failed("This file is not in a source directory of the project."));
+        };
+
+        let build = project.join(&self.build_dir);
+        let output = compiled(&build, &self.build_dir, &key, &text, offset_of(&text, params.position)).map_err(|m| failed(&m))?;
+        let uri = |path: &Path| lsp::Url::from_file_path(path).ok();
+        let templates: Vec<Value> = output
+            .templates
+            .iter()
+            .map(|t| json!({ "uri": uri(&t.path), "name": t.name, "line": t.line, "current": t.current }))
+            .collect();
+
+        Ok(json!({
+            "php": output.php.as_deref().map(|p| json!({ "uri": uri(p), "line": params.position.line })),
+            "templates": templates,
+        }))
     }
 }
 
@@ -1697,6 +1752,54 @@ mod tests {
     fn open(file: &Path) -> Value {
         let text = std::fs::read_to_string(file).unwrap();
         json!({"jsonrpc": "2.0", "method": "textDocument/didOpen", "params": {"textDocument": {"uri": lsp::Url::from_file_path(file).unwrap(), "languageId": "phem", "version": 1, "text": text}}})
+    }
+
+    #[test]
+    fn answers_the_compiled_files_request() {
+        let dir = crate::tests::temp_dir();
+        let (badge, home) = app_with_badge(&dir);
+        let build = dir.join("build");
+        std::fs::create_dir_all(build.join("php/vendor/acme/ui")).unwrap();
+        std::fs::write(build.join("php/index.php"), "").unwrap();
+        std::fs::write(build.join("php/vendor/acme/ui/Badge.php"), "").unwrap();
+        std::fs::write(build.join("manifest.json"), r#"{"templates": {"index.0.twig": {"source": "src/index.phem", "line": 8}, "vendor/acme/ui/Badge.0.twig": {"source": "vendor/acme/ui/components/Badge.phem", "line": 9}}}"#).unwrap();
+
+        let at = |id: i64, file: &Path, line: u32| {
+            json!({"jsonrpc": "2.0", "id": id, "method": COMPILED_FILES, "params": {"textDocument": {"uri": lsp::Url::from_file_path(file).unwrap()}, "position": {"line": line, "character": 12}}})
+        };
+        let initialize = |build_dir: &str| {
+            json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"capabilities": {}, "rootUri": lsp::Url::from_file_path(&dir).unwrap(), "initializationOptions": {"buildDir": build_dir}}})
+        };
+
+        let mut server = Server::new(Vec::new());
+        feed(&mut server, vec![initialize("build"), open(&home), at(2, &home, 7), at(3, &badge, 8), at(4, &home, 3)]);
+
+        let out = responses(&server.out);
+        let answer = |id: i64| out.iter().find(|m| m["id"] == id).unwrap().clone();
+        let uri = |path: &str| json!(lsp::Url::from_file_path(build.join(path)).unwrap());
+
+        // The PHP file keeps the line of the position. The template of the markup at the position
+        // is the current one.
+        assert_eq!(
+            answer(2)["result"],
+            json!({"php": {"uri": uri("php/index.php"), "line": 7}, "templates": [{"uri": uri("templates/index.0.twig"), "name": "index.0.twig", "line": 7, "current": true}]})
+        );
+
+        // A package file has the key of the package in the build of the app.
+        assert_eq!(answer(3)["result"]["php"]["uri"], uri("php/vendor/acme/ui/Badge.php"));
+        assert_eq!(answer(3)["result"]["templates"][0]["name"], "vendor/acme/ui/Badge.0.twig");
+
+        // Outside the markup, no template is the current one.
+        assert_eq!(answer(4)["result"]["templates"][0]["current"], false);
+
+        // With the default build dir, the editor shows the message of the error.
+        let mut server = Server::new(Vec::new());
+        feed(&mut server, vec![json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"capabilities": {}, "rootUri": lsp::Url::from_file_path(&dir).unwrap()}}), at(2, &home, 7)]);
+
+        let out = responses(&server.out);
+        assert_eq!(out[1]["error"], json!({"code": REQUEST_FAILED, "message": "No build output in `var/phem`. Run `phemc build`."}));
+
+        std::fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]

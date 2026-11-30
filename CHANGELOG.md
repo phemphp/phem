@@ -8,6 +8,13 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- The language server gives the compiled files of a `.phem` file: the new `phem/compiledFiles`
+  request returns its compiled PHP and its Twig templates, with the template of the markup at
+  the cursor. The new `buildDir` initialization option (default `var/phem`) is the build
+  directory of `phemc build`. The VS Code extension and the PhpStorm plugin use it for the new
+  commands **Open Compiled Template** and **Open Compiled PHP** (see
+  [Open the compiled output](docs/debugging.md#open-the-compiled-output)).
+
 - Fix: the Mercure cookie on plain HTTP with Symfony 8.2. On a plain HTTP host that is not
   `localhost`, a page with `#[Broadcast]` sends no `__Secure-` or `__Host-` cookie and logs a
   warning. Before, Symfony 8.2 threw an exception there, also with the default

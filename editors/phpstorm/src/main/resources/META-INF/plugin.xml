@@ -61,6 +61,10 @@
                 changes the name of its closing tag, and the reverse.</li>
             <li><b>Breakpoints:</b> in the PHP code of a <code>.phem</code> file. The debugger stops
                 in the compiled PHP and shows the <code>.phem</code> file.</li>
+            <li><b>Compiled output:</b> <b>Open Compiled Template</b> opens the Twig template of the
+                markup at the caret, and <b>Open Compiled PHP</b> opens the compiled PHP at the line
+                of the caret. They are in the <b>Go To</b> menu of the editor and in the
+                <b>Navigate</b> menu.</li>
         </ul>
 
         <h3>Requirements</h3>
@@ -71,7 +75,8 @@
         <h3>Settings</h3>
         <p>
             Open <b>Settings | Languages &amp; Frameworks | Phem</b> to set the source directory of
-            the <code>.phem</code> files (default: <code>src</code>), the Node.js path, and the
+            the <code>.phem</code> files (default: <code>src</code>), the build directory of
+            <code>phemc build</code> (default: <code>var/phem</code>), the Node.js path, and the
             <code>phemc</code> path.
         </p>
     ]]></description>
@@ -93,4 +98,20 @@
                              displayName="Phem"
                              instance="phem.intellij.PhemConfigurable"/>
     </extensions>
+
+    <actions>
+        <group id="phem.CompiledOutput">
+            <separator/>
+            <action id="phem.OpenCompiledTemplate"
+                    class="phem.intellij.PhemOpenCompiledTemplateAction"
+                    text="Open Compiled Template"
+                    description="Open the Twig template of the markup at the caret, in the build directory of phemc build"/>
+            <action id="phem.OpenCompiledPhp"
+                    class="phem.intellij.PhemOpenCompiledPhpAction"
+                    text="Open Compiled PHP"
+                    description="Open the compiled PHP of the .phem file at the line of the caret"/>
+            <add-to-group group-id="EditorPopupMenu.GoTo" anchor="last"/>
+            <add-to-group group-id="GoToMenu" anchor="last"/>
+        </group>
+    </actions>
 </idea-plugin>

@@ -39,7 +39,10 @@ The plugin gives:
     (`<Card.footer>` becomes `<Card.footer>|</Card.footer>`). A void element (`<br>`) gets no
     closing tag, and PHP code (`->`) and Twig code get nothing;
   - the linked tag names: when you change the name of an open tag, the plugin changes the name
-    of its closing tag, and the reverse (`<div>...</div>` becomes `<section>...</section>`).
+    of its closing tag, and the reverse (`<div>...</div>` becomes `<section>...</section>`);
+  - the compiled output: **Open Compiled Template** opens the Twig template of the markup at the
+    caret, and **Open Compiled PHP** opens the compiled PHP at the line of the caret. They are in
+    the **Go To** menu of the editor and in the **Navigate** menu. Run `phemc build` first.
 
 ## Usages
 
@@ -204,11 +207,12 @@ Open **Settings > Languages & Frameworks > Phem**.
 | Add the closing tag | Application | On   | Add the closing tag when you type the `>` of an open tag.                                                           |
 | Change the closing tag with the open tag | Application | On | Change the name of the closing tag when you change the name of the open tag, and the reverse.               |
 | Source directory | Project     | `src`   | The directory of the `.phem` files, relative to the project root (the nearest directory with `composer.json`).      |
+| Build directory  | Project     | `var/phem` | The build directory of `phemc build` (`--out`), relative to the project root. The **Open Compiled** actions open its files. |
 
 The plugin keeps the paths of the executables in the application settings, not in the project.
 Thus a project cannot make PhpStorm run an executable.
 
-When you change a path or the source directory, the plugin restarts the server.
+When you change a path, the source directory or the build directory, the plugin restarts the server.
 
 ## Debugging
 
@@ -228,8 +232,9 @@ has this API, and it supports all the features of the Phem server: diagnostics, 
 (with snippets, `additionalTextEdits`, `completionItem/resolve`, and trigger characters), go to
 definition, references, rename, code actions, code lenses, hover, signature help, document symbols, and workspace symbols. Thus the plugin does not need LSP4IJ or another plugin.
 
-The plugin also sends the custom request `phem/closingTag` of the server (see
-`PhemLanguageServer`), for the closing tag. The API has no linked editing, so the plugin sends
+The plugin also sends the custom requests `phem/closingTag` (for the closing tag) and
+`phem/compiledFiles` (for the **Open Compiled** actions) of the server (see
+`PhemLanguageServer`). The API has no linked editing, so the plugin sends
 the `textDocument/linkedEditingRange` request itself (see `PhemLinkedTagEditing`). When the
 caret goes into the name of a tag, the plugin gets the two names. At the end of a command that
 changes one name, it changes the other name in the same command, so one undo reverts the two
@@ -239,7 +244,7 @@ The plugin starts one server for each project, when you open the first `.phem` f
 sends the language id `phem` and these `initializationOptions`:
 
 ```json
-{ "sourceDir": "src" }
+{ "sourceDir": "src", "buildDir": "var/phem" }
 ```
 
 The plugin starts the server in one of two modes. Both modes use stdio.

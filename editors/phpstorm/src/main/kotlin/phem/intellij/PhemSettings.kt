@@ -57,14 +57,22 @@ class PhemProjectSettings : SimplePersistentStateComponent<PhemProjectSettings.O
     class Options : BaseState() {
         /** The source directory of the `.phem` files, relative to the project root. */
         var sourceDir by string(DEFAULT_SOURCE_DIR)
+
+        /** The build directory of `phemc build`, relative to the project root. */
+        var buildDir by string(DEFAULT_BUILD_DIR)
     }
 
     var sourceDir: String
         get() = state.sourceDir?.trim()?.ifEmpty { null } ?: DEFAULT_SOURCE_DIR
         set(value) { state.sourceDir = value.trim().ifEmpty { DEFAULT_SOURCE_DIR } }
 
+    var buildDir: String
+        get() = state.buildDir?.trim()?.ifEmpty { null } ?: DEFAULT_BUILD_DIR
+        set(value) { state.buildDir = value.trim().ifEmpty { DEFAULT_BUILD_DIR } }
+
     companion object {
         const val DEFAULT_SOURCE_DIR = "src"
+        const val DEFAULT_BUILD_DIR = "var/phem"
 
         fun getInstance(project: Project): PhemProjectSettings = project.service()
     }

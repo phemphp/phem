@@ -74,8 +74,44 @@
                 "command": "phem.restartServer",
                 "title": "Restart Language Server",
                 "category": "Phem"
+            },
+            {
+                "command": "phem.openCompiledTemplate",
+                "title": "Open Compiled Template",
+                "category": "Phem",
+                "enablement": "editorLangId == phem"
+            },
+            {
+                "command": "phem.openCompiledPhp",
+                "title": "Open Compiled PHP",
+                "category": "Phem",
+                "enablement": "editorLangId == phem"
             }
         ],
+        "menus": {
+            "commandPalette": [
+                {
+                    "command": "phem.openCompiledTemplate",
+                    "when": "editorLangId == phem"
+                },
+                {
+                    "command": "phem.openCompiledPhp",
+                    "when": "editorLangId == phem"
+                }
+            ],
+            "editor/context": [
+                {
+                    "command": "phem.openCompiledTemplate",
+                    "when": "editorLangId == phem",
+                    "group": "navigation@90"
+                },
+                {
+                    "command": "phem.openCompiledPhp",
+                    "when": "editorLangId == phem",
+                    "group": "navigation@91"
+                }
+            ]
+        },
         "configuration": {
             "title": "Phem",
             "properties": {
@@ -96,6 +132,12 @@
                     "default": "src",
                     "scope": "resource",
                     "markdownDescription": "The source directory of the `.phem` files, relative to the project root (the directory with `composer.json`). The server checks the files of this directory as you type."
+                },
+                "phem.phemc.buildDir": {
+                    "type": "string",
+                    "default": "var/phem",
+                    "scope": "resource",
+                    "markdownDescription": "The build directory of `phemc build` (its `--out` option, and the `phem.build_dir` option of the bundle), relative to the project root. The commands **Phem: Open Compiled Template** and **Phem: Open Compiled PHP** open the files of this directory."
                 }
             }
         },

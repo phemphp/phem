@@ -2,6 +2,12 @@
 
 ## 0.8.0
 
+- Open the compiled output. **Open Compiled Template** opens the Twig template of the markup at
+  the caret. Outside the markup, a popup shows the templates of the file. **Open Compiled PHP**
+  opens the compiled PHP at the line of the caret. The actions are in the **Go To** menu of the
+  editor and in the **Navigate** menu. The new project setting **Build directory** (default
+  `var/phem`) is the build directory of `phemc build`.
+
 - Breakpoints in `.phem` files. A breakpoint in the PHP code of a `.phem` file stops in its
   compiled PHP, and the debugger shows the `.phem` file. The plugin reads the map of
   `.xdebug/phem.map`, which `phemc build` writes.

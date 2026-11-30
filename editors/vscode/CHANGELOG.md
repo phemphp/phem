@@ -2,6 +2,12 @@
 
 ## 0.14.0
 
+- Open the compiled output. **Phem: Open Compiled Template** opens the Twig template of the
+  markup at the cursor. Outside the markup, a quick pick shows the templates of the file.
+  **Phem: Open Compiled PHP** opens the compiled PHP at the line of the cursor. The commands are
+  in the command palette and in the context menu of the editor. The new setting
+  `phem.phemc.buildDir` (default `var/phem`) is the build directory of `phemc build`.
+
 - Tailwind CSS in `.phem` files. The extension adds `phem` to `tailwindCSS.includeLanguages`,
   so the Tailwind CSS IntelliSense extension completes, shows and checks the classes in
   `className`, also in `className={{ classes('px-4') }}`. The README shows how to turn on Emmet.

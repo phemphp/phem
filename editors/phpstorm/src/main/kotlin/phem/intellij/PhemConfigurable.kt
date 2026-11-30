@@ -54,16 +54,25 @@ class PhemConfigurable(private val project: Project) : BoundConfigurable("Phem")
                     .align(AlignX.FILL)
                     .comment("The directory of the <code>.phem</code> files, relative to the project root (the nearest directory with <code>composer.json</code>).")
             }
+            row("Build directory:") {
+                textField()
+                    .bindText(projectSettings::buildDir)
+                    .align(AlignX.FILL)
+                    .comment("The build directory of <code>phemc build</code> (its <code>--out</code> option), relative to the project root. <b>Open Compiled Template</b> and <b>Open Compiled PHP</b> open its files.")
+            }
         }
     }
 
     override fun apply() {
-        val server = Triple(settings.phemcPath, settings.nodePath, projectSettings.sourceDir)
+        val server = serverSettings()
         super.apply()
 
         // Only the settings of the server need a restart.
-        if (server != Triple(settings.phemcPath, settings.nodePath, projectSettings.sourceDir)) {
+        if (server != serverSettings()) {
             PhemLspIntegrationProvider.restartAll()
         }
     }
+
+    private fun serverSettings(): List<String> =
+        listOf(settings.phemcPath, settings.nodePath, projectSettings.sourceDir, projectSettings.buildDir)
 }

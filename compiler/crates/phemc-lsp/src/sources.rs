@@ -100,6 +100,24 @@ impl Sources {
         }
     }
 
+    /// The key of a file in the build of a project (`Ui/Counter.phem`, see `SourceInput::rel`), or
+    /// `None` when no root of the project has the file. The innermost root has the file: the build
+    /// skips the dirs of the other roots.
+    pub fn key(&mut self, project: &Path, file: &Path) -> Option<String> {
+        let (root, inner) = self
+            .of(project)
+            .roots
+            .iter()
+            .filter_map(|root| {
+                let inner = file.strip_prefix(&root.dir).ok().or_else(|| root.real_dir.as_ref().and_then(|d| file.strip_prefix(d).ok()))?;
+
+                Some((root, inner))
+            })
+            .min_by_key(|(_, inner)| inner.components().count())?;
+
+        Some(format!("{}{}", root.prefix, inner.to_string_lossy().replace('\\', "/")))
+    }
+
     /// Forgets the roots: after a Composer change.
     pub fn clear(&mut self) {
         self.projects.clear();

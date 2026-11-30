@@ -65,6 +65,33 @@ The debugger stops in `var/phem/php/Ui/Counter.php` and shows `src/Ui/Counter.ph
 
 A breakpoint in the markup or in the Twig code doesn’t stop: the markup is a Twig template, and its lines are blank lines in the compiled PHP.
 
+## Open the compiled output
+
+To see what the compiler wrote for a `.phem` file, open its compiled files from the editor. Run `phemc build` first (or `phemc watch`): the editor reads the files of the build directory, `var/phem/`.
+
+- **Open Compiled Template** opens the Twig template of the markup at the cursor.
+- **Open Compiled PHP** opens the compiled PHP at the line of the cursor. The compiled PHP keeps the line numbers of the `.phem` file.
+
+For example, put the cursor in the markup of `CounterPage::render()`:
+
+```php
+// src/Ui/Counter/CounterPage.phem
+public function render(): Node
+{
+    return (
+        <Document title="Counter">
+            <output id="count">{{ count }}</output>   {# the cursor is here #}
+        </Document>
+    );
+}
+```
+
+**Open Compiled Template** opens `var/phem/templates/Ui/Counter/CounterPage.1.twig`. A file has one template for each markup, in the order of the file: `CounterPage.0.twig` is the markup of the first `render()` of the file. When the cursor is not in markup, the editor shows the templates of the file, with the line of their markup, and you select one. **Open Compiled PHP** opens `var/phem/php/Ui/Counter/CounterPage.php`.
+
+In VS Code, run the commands from the command palette (**Phem: Open Compiled Template** and **Phem: Open Compiled PHP**) or from the context menu of the editor. In PhpStorm, they are in the **Go To** menu of the editor and in the **Navigate** menu. When you build to another directory (`phemc build --out` and `phem.build_dir`), set the build directory in the editor too: the `phem.phemc.buildDir` setting in VS Code, or **Build directory** in the Phem settings of PhpStorm.
+
+The compiled files show the build of the last `phemc build`. A change that you did not build yet is not in them.
+
 ## Render a page from the console
 
 `bin/console phem:render [path]` prints the HTML of the page at `path` (`/` by default) without a server. It exits with code 1 when the response isn’t successful. It doesn’t catch errors, so the console shows them with the `.phem` location.
