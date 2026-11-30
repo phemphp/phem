@@ -41,6 +41,11 @@ class PhemConfigurable(private val project: Project) : BoundConfigurable("Phem")
                     .bindSelected(settings::autoClosingTags)
                     .comment("When you type the <code>&gt;</code> of an open tag, add its closing tag: <code>&lt;div&gt;</code> becomes <code>&lt;div&gt;&lt;/div&gt;</code>.")
             }
+            row {
+                checkBox("Change the closing tag with the open tag")
+                    .bindSelected(settings::linkedTagEditing)
+                    .comment("When you change the name of an open tag, change the name of its closing tag, and the reverse: <code>&lt;div&gt;&lt;/div&gt;</code> becomes <code>&lt;section&gt;&lt;/section&gt;</code>.")
+            }
         }
         group("Project") {
             row("Source directory:") {

@@ -2,6 +2,12 @@
 
 ## 0.8.0
 
+- Linked tag names. When you change the name of an open tag, the plugin changes the name of its
+  closing tag, and the reverse: `<div>...</div>` becomes `<section>...</section>`. It works for
+  an HTML element, a component (`<Card>`) and a slot tag (`<Card.footer>`). One undo reverts the
+  two names. The new setting **Change the closing tag with the open tag**
+  (**Settings > Languages & Frameworks > Phem**) turns it off.
+
 - The closing tag. When you type the `>` of an open tag, the plugin adds its closing tag:
   `<Card.footer>` becomes `<Card.footer>|</Card.footer>`. It adds nothing in PHP code (`->`), in
   Twig code, in an attribute value and after a void element (`<br>`). The new setting

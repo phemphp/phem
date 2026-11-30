@@ -53,6 +53,8 @@
                 in markup.</li>
             <li><b>Closing tags:</b> when you type the <code>&gt;</code> of an open tag, the plugin
                 adds its closing tag.</li>
+            <li><b>Linked tag names:</b> when you change the name of an open tag, the plugin
+                changes the name of its closing tag, and the reverse.</li>
         </ul>
 
         <h3>Requirements</h3>
@@ -77,6 +79,7 @@
         <fileIconProvider implementation="phem.intellij.PhemFileIconProvider" order="first"/>
         <platform.lsp.integrationProvider implementation="phem.intellij.PhemLspIntegrationProvider"/>
         <typedHandler implementation="phem.intellij.PhemClosingTagHandler"/>
+        <editorFactoryListener implementation="phem.intellij.PhemLinkedTagEditing"/>
         <projectConfigurable parentId="language"
                              id="phem.settings"
                              displayName="Phem"

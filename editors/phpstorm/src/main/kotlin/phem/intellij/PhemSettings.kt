@@ -24,6 +24,9 @@ class PhemSettings : SimplePersistentStateComponent<PhemSettings.Options>(Option
 
         /** Add the closing tag after the user types the `>` of an open tag. */
         var autoClosingTags by property(true)
+
+        /** Change the name of the closing tag with the name of the open tag, and the reverse. */
+        var linkedTagEditing by property(true)
     }
 
     var phemcPath: String
@@ -37,6 +40,10 @@ class PhemSettings : SimplePersistentStateComponent<PhemSettings.Options>(Option
     var autoClosingTags: Boolean
         get() = state.autoClosingTags
         set(value) { state.autoClosingTags = value }
+
+    var linkedTagEditing: Boolean
+        get() = state.linkedTagEditing
+        set(value) { state.linkedTagEditing = value }
 
     companion object {
         fun getInstance(): PhemSettings = service()
