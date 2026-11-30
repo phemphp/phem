@@ -60,8 +60,9 @@ Build a new app from scratch using Phem. See [Create your first Phem app](docs/q
 
 ## Editor support
 
-The Phem language server (`phemc lsp`) gives diagnostics as you type, completion, go to
-definition, find references, hover and the outline of `.phem` files. These plugins use it:
+The Phem language server (`phemc lsp`) gives diagnostics as you type, quick fixes, completion,
+go to definition, find references, rename, hover and the outline of `.phem` files. These plugins
+use it:
 
 - [VS Code](editors/vscode/README.md): install the `yceruto.phem` extension from the
   Marketplace. It includes the server, so you do not need `phemc`, PHP or Rust.

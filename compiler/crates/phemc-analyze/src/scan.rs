@@ -34,9 +34,8 @@ pub struct FileInfo {
     /// `export default` keywords (not PHP; the compiler reports them).
     pub export_defaults: Vec<Span>,
     /// Attributes with a known short name (`Page`, `Route`, `Component`, `State`, `Prop`, `Path`,
-    /// `Context`, `Provide`) that resolve to another class: (short name, expected name, resolved
-    /// name, span).
-    pub foreign_attrs: Vec<(String, &'static str, String, Span)>,
+    /// `Context`, `Provide`) that resolve to another class.
+    pub foreign_attrs: Vec<ForeignAttr>,
     /// For each markup literal (by index), the function or method that contains it.
     pub markup_scopes: Vec<MarkupScope>,
     /// For each markup literal (by index), whether it is the value of a `return` statement:
@@ -91,6 +90,22 @@ impl FileInfo {
     pub fn is_dynamic(&self, name: &str) -> bool {
         self.resolve_component(name) == crate::DYNAMIC
     }
+}
+
+/// An attribute with the short name of a Phem attribute that resolves to another class (usually
+/// a missing `use ...;`).
+#[derive(Clone, Debug)]
+pub struct ForeignAttr {
+    /// The short name: `Component`.
+    pub short: String,
+    /// The Phem attribute with this short name: `Phem\Attribute\Component`.
+    pub expected: &'static str,
+    /// The class that the name resolves to.
+    pub resolved: String,
+    pub span: Span,
+    /// The source has the short name (`#[Component]`, not `#[\App\Component]`): an import of
+    /// the expected attribute solves it.
+    pub written_short: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -878,20 +893,43 @@ fn parse_enum(toks: &Toks, at: usize, ns: &str) -> (EnumDecl, usize) {
 fn case_value(toks: &Toks, at: usize) -> Option<String> {
     let negative = toks.is_op(at, "-");
     let at = if negative { at + 1 } else { at };
-    if !toks.is_op(at + 1, ";") {
+    if !toks.is_op(at + 1, ";") || !matches!(toks.t.get(at)?.kind, TokKind::Number | TokKind::Str) {
         return None;
     }
 
-    let raw = toks.text(at);
-    let inner = raw.get(1..raw.len().saturating_sub(1)).unwrap_or_default();
-    match toks.t.get(at)?.kind {
-        // The canonical text of the int, as the runtime compares it: no `-0`, no leading zero.
-        TokKind::Number if raw.bytes().all(|b| b.is_ascii_digit()) && (raw == "0" || !raw.starts_with('0')) => Some(if negative && raw != "0" { format!("-{raw}") } else { raw.to_string() }),
-        TokKind::Str if !negative && raw.starts_with('\'') => Some(inner.replace("\\\\", "\u{0}").replace("\\'", "'").replace('\u{0}', "\\")),
-        // A double-quoted string with no escape and no variable.
-        TokKind::Str if !negative && raw.starts_with('"') && !inner.contains(['\\', '$']) => Some(inner.to_string()),
-        _ => None,
+    case_literal(&format!("{}{}", if negative { "-" } else { "" }, toks.text(at)))
+}
+
+/// The value of a case as a string, when its text is a literal: `'a'`, `"a"`, `3`, `-1`. `raw` is
+/// the text of the value, as written. None for another value (`self::P`, `'a' . 'b'`).
+pub fn case_literal(raw: &str) -> Option<String> {
+    let raw = raw.trim();
+    let negative = raw.starts_with('-');
+    let raw = raw.strip_prefix('-').map_or(raw, str::trim_start);
+
+    // The canonical text of the int, as the runtime compares it: no `-0`, no leading zero.
+    if !raw.is_empty() && raw.bytes().all(|b| b.is_ascii_digit()) {
+        return (raw == "0" || !raw.starts_with('0')).then(|| if negative && raw != "0" { format!("-{raw}") } else { raw.to_string() });
     }
+
+    let quote = raw.chars().next().filter(|c| matches!(c, '\'' | '"'))?;
+    if negative || raw.len() < 2 || !raw.ends_with(quote) {
+        return None;
+    }
+
+    let inner = &raw[1..raw.len() - 1];
+    if quote == '"' {
+        // A double-quoted string with no escape and no variable.
+        return (!inner.contains(['\\', '$', '"'])).then(|| inner.to_string());
+    }
+
+    // One string: each quote in it has an escape.
+    let unescaped = inner.replace("\\\\", "\u{0}").replace("\\'", "\u{1}");
+    if unescaped.contains('\'') {
+        return None;
+    }
+
+    Some(unescaped.replace('\u{1}', "'").replace('\u{0}', "\\"))
 }
 
 /// The default value of a property, as written: from the token `from` to the `;`, the `,` or the
@@ -1087,7 +1125,7 @@ fn check_attrs(info: &mut FileInfo, attrs: &[(String, Span)]) {
 
         let resolved = info.resolve_class(a);
         if resolved != expected {
-            info.foreign_attrs.push((short.to_string(), expected, resolved, *span));
+            info.foreign_attrs.push(ForeignAttr { short: short.to_string(), expected, resolved, span: *span, written_short: a == short });
         }
     }
 }
@@ -1508,5 +1546,24 @@ final class Link {
         let def = &crate::components(&f)[0];
         assert_eq!(def.props, ["label", "title"], "a rest prop is not a named prop");
         assert!(def.rest);
+    }
+
+    #[test]
+    fn the_literal_value_of_a_case() {
+        let value = |raw: &str| case_literal(raw);
+        assert_eq!(value("'a'").as_deref(), Some("a"));
+        assert_eq!(value("\"a\"").as_deref(), Some("a"));
+        assert_eq!(value(r"'it\'s'").as_deref(), Some("it's"));
+        assert_eq!(value(r"'a\\b'").as_deref(), Some(r"a\b"));
+        assert_eq!(value("3").as_deref(), Some("3"));
+        assert_eq!(value(" -1 ").as_deref(), Some("-1"));
+        assert_eq!(value("-0").as_deref(), Some("0"));
+        assert_eq!(value("03"), None);
+        assert_eq!(value("\"a$b\""), None);
+        assert_eq!(value("self::P"), None);
+        assert_eq!(value("'a' . 'b'"), None);
+        assert_eq!(value("-'a'"), None);
+        assert_eq!(value("1.5"), None);
+        assert_eq!(value(""), None);
     }
 }

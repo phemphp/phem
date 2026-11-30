@@ -15,6 +15,24 @@ pub struct Fix {
     pub title: String,
     /// The text that replaces each span, in source order.
     pub edits: Vec<(Span, String)>,
+    /// The symbols that the fix imports. The compiler names the symbol, and the editor makes the
+    /// edit: it knows where a `use` statement goes.
+    pub imports: Vec<Import>,
+}
+
+/// A symbol that a fix imports with a `use` statement.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Import {
+    pub kind: ImportKind,
+    pub fqn: String,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ImportKind {
+    /// `use App\Ui\Card;`
+    Class,
+    /// `use function App\Ui\Card;`
+    Function,
 }
 
 /// A compiler message attached to a source span.
@@ -26,22 +44,24 @@ pub struct Diagnostic {
     pub span: Span,
     pub label: Option<String>,
     pub help: Option<String>,
-    pub fix: Option<Fix>,
+    /// The quick fixes: more than one when the compiler finds more than one solution (two
+    /// components with the name of an unknown tag).
+    pub fixes: Vec<Fix>,
     /// The span is code that does nothing: the editors fade it.
     pub unnecessary: bool,
 }
 
 impl Diagnostic {
     pub fn error(code: &'static str, message: impl Into<String>, span: Span) -> Self {
-        Self { severity: Severity::Error, code, message: message.into(), span, label: None, help: None, fix: None, unnecessary: false }
+        Self { severity: Severity::Error, code, message: message.into(), span, label: None, help: None, fixes: vec![], unnecessary: false }
     }
 
     pub fn warning(code: &'static str, message: impl Into<String>, span: Span) -> Self {
-        Self { severity: Severity::Warning, code, message: message.into(), span, label: None, help: None, fix: None, unnecessary: false }
+        Self { severity: Severity::Warning, code, message: message.into(), span, label: None, help: None, fixes: vec![], unnecessary: false }
     }
 
     pub fn hint(code: &'static str, message: impl Into<String>, span: Span) -> Self {
-        Self { severity: Severity::Hint, code, message: message.into(), span, label: None, help: None, fix: None, unnecessary: false }
+        Self { severity: Severity::Hint, code, message: message.into(), span, label: None, help: None, fixes: vec![], unnecessary: false }
     }
 
     pub fn with_label(mut self, label: impl Into<String>) -> Self {
@@ -54,8 +74,9 @@ impl Diagnostic {
         self
     }
 
+    /// Adds a quick fix.
     pub fn with_fix(mut self, fix: Fix) -> Self {
-        self.fix = Some(fix);
+        self.fixes.push(fix);
         self
     }
 

@@ -12,7 +12,12 @@ The plugin gives:
 - A file icon for `.phem` files.
 - Language features from the Phem language server:
   - diagnostics, as you type;
-  - completion, with snippets and `use` imports;
+  - completion, with snippets and `use` imports, also for the values of a backed enum prop and
+    for the built-in controllers (`data-controller`, the parts and the values);
+  - quick fixes (`Alt`+`Enter`): the `use` import of an unknown component (E010) or of an
+    attribute (W004), the old slot syntax `<Card:footer>` (E013), a void element that is not
+    self-closed (E004), and the copy of a property (H001);
+  - rename (`Shift`+`F6`) of components, functions, classes and methods, in the `.phem` files;
   - go to definition;
   - find usages of the components, the functions, and the methods, and a usage count above
     each declaration (see [Usages](#usages));
@@ -185,7 +190,7 @@ When you change a setting, the plugin restarts the server.
 The plugin uses the LSP API of the IntelliJ Platform (`com.intellij.platform.lsp`). PhpStorm 2026.2
 has this API, and it supports all the features of the Phem server: diagnostics, completion
 (with snippets, `additionalTextEdits`, `completionItem/resolve`, and trigger characters), go to
-definition, references, code lenses, hover, and document symbols. Thus the plugin does not need LSP4IJ or another plugin.
+definition, references, rename, code actions, code lenses, hover, and document symbols. Thus the plugin does not need LSP4IJ or another plugin.
 
 The plugin starts one server for each project, when you open the first `.phem` file. The plugin
 sends the language id `phem` and these `initializationOptions`:

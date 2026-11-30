@@ -220,6 +220,9 @@ pub struct ClassConst {
     pub name: String,
     /// `const` or `case`.
     pub is_case: bool,
+    /// The value of a case of a backed enum, when it is a literal (`'outline'` → `outline`, see
+    /// `phemc_analyze::case_literal`).
+    pub value: Option<String>,
     pub visibility: String,
     pub doc: String,
     pub offset: usize,
@@ -345,6 +348,42 @@ fn visibility_of(modifiers: &[String]) -> String {
 
 fn compact(s: &str) -> String {
     s.chars().filter(|c| !c.is_whitespace()).collect()
+}
+
+/// PHP code with no comments: `'b' /* c */` is `'b' `. A string keeps its text.
+fn without_comments(code: &str) -> String {
+    let mut out = String::new();
+    let mut rest = code;
+    while let Some(c) = rest.chars().next() {
+        // A string, to its closing quote: a `\` keeps the next character.
+        if c == '\'' || c == '"' {
+            let mut end = rest.len();
+            let mut chars = rest.char_indices().skip(1);
+            while let Some((i, d)) = chars.next() {
+                if d == '\\' {
+                    chars.next();
+                } else if d == c {
+                    end = i + 1;
+                    break;
+                }
+            }
+
+            out.push_str(&rest[..end]);
+            rest = &rest[end..];
+            continue;
+        }
+
+        if rest.starts_with("/*") {
+            rest = rest.find("*/").map_or("", |i| &rest[i + 2..]);
+        } else if rest.starts_with("//") || c == '#' {
+            rest = rest.find('\n').map_or("", |i| &rest[i..]);
+        } else {
+            out.push(c);
+            rest = &rest[c.len_utf8()..];
+        }
+    }
+
+    out
 }
 
 impl Parser<'_> {
@@ -949,8 +988,15 @@ impl Parser<'_> {
         let doc = doc_before(self.text, member_start);
         let mut expect_name = true;
         let mut last: Option<Token> = None;
+        // The offset after the `=` of a case: the tokens are of the masked code, which has no
+        // strings, so the value comes from the text.
+        let mut value_start: Option<usize> = None;
         while let Some(tok) = self.peek(0).cloned() {
             if tok.v == ";" || tok.v == "}" {
+                if let (Some(start), Some(case)) = (value_start, cls.constants.last_mut()) {
+                    case.value = phemc_analyze::case_literal(&without_comments(&self.text[start..tok.start]));
+                }
+
                 if tok.v == ";" {
                     self.k += 1;
                 }
@@ -971,8 +1017,9 @@ impl Parser<'_> {
 
             if expect_name && (tok.v == "=" || is_case) {
                 if let Some(l) = last.take() {
-                    cls.constants.push(ClassConst { name: l.v, is_case, visibility: visibility_of(modifiers), doc: doc.clone(), offset: l.start });
+                    cls.constants.push(ClassConst { name: l.v, is_case, value: None, visibility: visibility_of(modifiers), doc: doc.clone(), offset: l.start });
                     expect_name = false;
+                    value_start = (is_case && tok.v == "=").then_some(tok.end);
                 }
             }
 
@@ -983,7 +1030,7 @@ impl Parser<'_> {
 
         if expect_name && is_case {
             if let Some(l) = last {
-                cls.constants.push(ClassConst { name: l.v, is_case, visibility: "public".into(), doc, offset: l.start });
+                cls.constants.push(ClassConst { name: l.v, is_case, value: None, visibility: "public".into(), doc, offset: l.start });
             }
         }
     }
@@ -1437,5 +1484,16 @@ mod tests {
     fn reads_a_docblock_before_attributes() {
         let text = "<?php\n/** The doc. */\n#[A(1)]\nfinal class X {}\n";
         assert_eq!(parse(text).classes[0].doc, "/** The doc. */");
+    }
+
+    #[test]
+    fn the_cases_of_a_backed_enum_have_their_values() {
+        let src = "<?php\nenum Variant: string\n{\n    const P = 'p';\n    case Primary = 'primary';\n    case Semi = 'a;b';\n    case Quote = \"it's\";\n    case Computed = self::P;\n    case Joined = 'a' . 'b';\n    case Noted = 'n' /* a; b */;\n    case Hash = /* '#' */ '#'; // c\n}\n\nenum Level: int\n{\n    case Low = 1;\n    case Below = -1;\n    case Octal = 03;\n}\n\nenum Size\n{\n    case Small;\n}\n";
+        let parsed = parse(src);
+        let values = |i: usize| parsed.classes[i].constants.iter().filter(|c| c.is_case).map(|c| (c.name.as_str(), c.value.as_deref())).collect::<Vec<_>>();
+        assert_eq!(values(0), [("Primary", Some("primary")), ("Semi", Some("a;b")), ("Quote", Some("it's")), ("Computed", None), ("Joined", None), ("Noted", Some("n")), ("Hash", Some("#"))]);
+        assert_eq!(values(1), [("Low", Some("1")), ("Below", Some("-1")), ("Octal", None)]);
+        assert_eq!(values(2), [("Small", None)]);
+        assert_eq!(parsed.classes[0].constants[0].value, None, "a constant has no value");
     }
 }

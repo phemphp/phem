@@ -1480,7 +1480,7 @@ fn copies(body: &str) -> Vec<(String, Option<String>)> {
         .flat_map(|f| &f.diags)
         .filter(|d| d.code == "H001")
         .map(|d| {
-            let fixed = d.fix.as_ref().map(|fix| {
+            let fixed = d.fixes.first().map(|fix| {
                 let mut out = text.clone();
                 for (span, new) in fix.edits.iter().rev() {
                     out.replace_range(span.start..span.end, new);
@@ -1492,6 +1492,95 @@ fn copies(body: &str) -> Vec<(String, Option<String>)> {
             (d.message.clone(), fixed)
         })
         .collect()
+}
+
+/// The text after the edits of a fix.
+fn apply_fix(text: &str, fix: &phemc_syntax::Fix) -> String {
+    let mut out = text.to_string();
+    for (span, new) in fix.edits.iter().rev() {
+        out.replace_range(span.start..span.end, new);
+    }
+
+    out
+}
+
+#[test]
+fn the_old_slot_syntax_has_a_fix() {
+    let fixed = |markup: &str| {
+        let src = format!("<?phem\nnamespace App;\nuse Phem\\Attribute\\Component;\nuse Phem\\Html;\n#[Component]\nfunction Card(?Html $children = null, ?Html $footer = null) {{ return <div>{{{{ children }}}}{{{{ footer }}}}</div>; }}\nfunction Home() {{ return {markup}; }}\n");
+        let (_, diags) = compile(vec![SourceInput::app("Card.phem", src.clone())]);
+        let d = diags.iter().flat_map(|f| &f.diags).find(|d| d.code == "E013").expect("E013");
+        assert_eq!(d.fixes.len(), 1);
+        assert!(d.fixes[0].imports.is_empty());
+
+        let out = apply_fix(&src, &d.fixes[0]);
+        let home = out[out.find("function Home").unwrap()..].trim_end().to_string();
+
+        (d.fixes[0].title.clone(), home)
+    };
+    let expected = |markup: &str| ("Change to `<Card.footer>`".to_string(), format!("function Home() {{ return {markup}; }}"));
+
+    // In the tag of the component, outside it, and self-closed.
+    assert_eq!(fixed("<Card><Card:footer><em>Saved</em></Card:footer></Card>"), expected("<Card><Card.footer><em>Saved</em></Card.footer></Card>"));
+    assert_eq!(fixed("<div><Card:footer>Saved</Card:footer></div>"), expected("<div><Card.footer>Saved</Card.footer></div>"));
+    assert_eq!(fixed("<Card><Card:footer /></Card>"), expected("<Card><Card.footer /></Card>"));
+}
+
+#[test]
+fn an_unknown_component_has_an_import_fix() {
+    use phemc_syntax::ImportKind::{Class, Function};
+
+    const COMMON: &str = "<?phem\nnamespace App\\Ui\\Common;\nuse Phem\\Attribute\\{Component, Page};\n#[Component]\nfunction Card() { return <div />; }\n#[Component]\nfinal class Panel { public function render() { return <div />; } }\n#[Page('/about')]\nfunction About() { return <div />; }\n";
+    const OTHER: &str = "<?phem\nnamespace App\\Other;\nuse Phem\\Attribute\\Component;\n#[Component]\nfunction Card() { return <b />; }\n";
+
+    // The import fixes of the E010 of the tag: the title, the kind and the name.
+    let fixes = |tag: &str, decls: &str, files: &[&str]| {
+        let home = format!("<?phem\nnamespace App\\Ui;\n{decls}function Home() {{ return <{tag} />; }}\n");
+        let mut inputs = vec![SourceInput::app("Ui/Home.phem", home)];
+        inputs.extend(files.iter().enumerate().map(|(i, text)| SourceInput::app(format!("Lib/File{i}.phem"), *text)));
+
+        let (_, diags) = compile(inputs);
+        let d = diags.iter().flat_map(|f| &f.diags).find(|d| d.code == "E010").unwrap_or_else(|| panic!("no E010 for <{tag}>")).clone();
+        assert!(d.fixes.iter().all(|f| f.edits.is_empty() && f.imports.len() == 1), "{:?}", d.fixes);
+
+        d.fixes.iter().map(|f| (f.title.clone(), f.imports[0].kind, f.imports[0].fqn.clone())).collect::<Vec<_>>()
+    };
+    let fix = |kind, fqn: &str| (format!("Import `{fqn}`"), kind, fqn.to_string());
+
+    assert_eq!(fixes("Card", "", &[COMMON]), [fix(Function, "App\\Ui\\Common\\Card")], "a function component");
+    assert_eq!(fixes("Panel", "", &[COMMON]), [fix(Class, "App\\Ui\\Common\\Panel")], "a class component");
+    assert_eq!(fixes("Root", "", &[COMMON]), [fix(Class, "Phem\\Root")], "a built-in component");
+    assert_eq!(fixes("Card", "", &[COMMON, OTHER]), [fix(Function, "App\\Other\\Card"), fix(Function, "App\\Ui\\Common\\Card")], "two candidates, in sorted order");
+
+    assert_eq!(fixes("Parts\\Card", "", &[COMMON]), [], "a qualified tag");
+    assert_eq!(fixes("Card", "function Card() { return <p />; }\n", &[COMMON]), [], "a plain function needs `#[Component]`");
+    assert_eq!(fixes("Missing", "", &[COMMON]), [], "no component has the name");
+    assert_eq!(fixes("About", "", &[COMMON]), [], "a page is not a tag");
+    assert_eq!(fixes("Panel", "use function App\\Old\\Panel;\n", &[COMMON]), [], "a function import has the name of the tag");
+}
+
+#[test]
+fn a_foreign_attribute_has_an_import_fix() {
+    let fixes = |attr: &str| {
+        let src = format!("<?phem\nnamespace App\\Ui;\n#[{attr}]\nfunction Card() {{ return <div />; }}\n");
+        let (_, diags) = compile(vec![SourceInput::app("Ui/Card.phem", src)]);
+        let d = diags.iter().flat_map(|f| &f.diags).find(|d| d.code == "W004").expect("W004").clone();
+
+        d.fixes
+    };
+
+    let import = phemc_syntax::Import { kind: phemc_syntax::ImportKind::Class, fqn: "Phem\\Attribute\\Component".into() };
+    assert_eq!(fixes("Component"), [phemc_syntax::Fix { title: "Import `Phem\\Attribute\\Component`".into(), edits: vec![], imports: vec![import] }]);
+    assert_eq!(fixes("\\App\\Component"), [], "an import does not change a qualified name");
+}
+
+#[test]
+fn a_void_element_has_a_fix_in_the_file() {
+    let src = "<?phem\nnamespace App;\nfunction Home() { return <p>One<br>Two</p>; }\n";
+    let (_, diags) = compile(vec![SourceInput::app("Home.phem", src)]);
+    let d = diags.iter().flat_map(|f| &f.diags).find(|d| d.code == "E004").expect("E004");
+    assert_eq!(d.fixes[0].title, "Self-close `<br />`");
+    assert_eq!(apply_fix(src, &d.fixes[0]), src.replace("<br>", "<br />"));
 }
 
 #[test]

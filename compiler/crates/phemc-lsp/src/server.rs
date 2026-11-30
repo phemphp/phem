@@ -5,8 +5,10 @@
 use crate::check;
 use crate::classes::{Index, Source};
 use crate::complete::{complete, ItemKind};
+use crate::fixes;
 use crate::project::{find_root, installer_root, Project};
 use crate::references::{counted, declaration_at, target_at, Reference, Usages};
+use crate::rename;
 use crate::resolve::symbol_at;
 use crate::scanner::scan;
 use crate::sources::Sources;
@@ -26,7 +28,11 @@ pub const TWIG_DELIMITERS: &str = "phem/twigDelimiters";
 /// references.
 pub const SHOW_REFERENCES: &str = "phem.showReferences";
 
-const TRIGGER_CHARACTERS: &[&str] = &["<", "\\", ":", "/", ".", ">", "|", "$", "%", "'", "\""];
+/// The error code of a request that the server refuses (`RequestFailed`): the editor shows the
+/// message.
+const REQUEST_FAILED: i64 = -32803;
+
+const TRIGGER_CHARACTERS: &[&str] = &["<", "\\", ":", "/", ".", ">", "|", "$", "%", "'", "\"", "-"];
 
 /// Runs the server on stdin and stdout until the client sends `exit`.
 pub fn run() -> std::io::Result<()> {
@@ -83,6 +89,8 @@ struct QuickFix {
     title: String,
     diagnostic: lsp::Diagnostic,
     edits: Vec<lsp::TextEdit>,
+    /// The only fix of its diagnostic: the editor applies it with its shortcut.
+    preferred: bool,
 }
 
 struct Server<W: Write> {
@@ -103,6 +111,8 @@ struct Server<W: Write> {
     /// The last error of the source roots that the user saw, for each project.
     root_errors: HashMap<PathBuf, String>,
     link_support: bool,
+    /// The client asks `textDocument/prepareRename` before a rename.
+    prepare_support: bool,
     watch_registration: bool,
     next_id: i64,
     shutdown: bool,
@@ -122,6 +132,7 @@ impl<W: Write> Server<W> {
             fixes: HashMap::new(),
             root_errors: HashMap::new(),
             link_support: false,
+            prepare_support: false,
             watch_registration: false,
             next_id: 0,
             shutdown: false,
@@ -184,6 +195,8 @@ impl<W: Write> Server<W> {
             "textDocument/codeLens" => self.code_lens(parse(params)?),
             "textDocument/documentSymbol" => self.document_symbol(parse(params)?),
             "textDocument/codeAction" => self.code_action(parse(params)?),
+            "textDocument/prepareRename" => return self.prepare_rename(parse(params)?),
+            "textDocument/rename" => return self.rename(parse(params)?),
             TWIG_DELIMITERS => self.twig_delimiters(parse(params)?),
             _ => return Err((-32601, format!("unknown method `{method}`"))),
         };
@@ -240,7 +253,14 @@ impl<W: Write> Server<W> {
         self.workspace = folder.as_ref().and_then(file_of);
         let caps = &params.capabilities;
         self.link_support = caps.text_document.as_ref().and_then(|t| t.definition.as_ref()).and_then(|d| d.link_support).unwrap_or(false);
+        self.prepare_support = caps.text_document.as_ref().and_then(|t| t.rename.as_ref()).and_then(|r| r.prepare_support).unwrap_or(false);
         self.watch_registration = caps.workspace.as_ref().and_then(|w| w.did_change_watched_files.as_ref()).and_then(|d| d.dynamic_registration).unwrap_or(false);
+
+        let rename_provider = if self.prepare_support {
+            lsp::OneOf::Right(lsp::RenameOptions { prepare_provider: Some(true), work_done_progress_options: Default::default() })
+        } else {
+            lsp::OneOf::Left(true)
+        };
 
         let capabilities = lsp::ServerCapabilities {
             text_document_sync: Some(lsp::TextDocumentSyncCapability::Kind(lsp::TextDocumentSyncKind::FULL)),
@@ -254,6 +274,7 @@ impl<W: Write> Server<W> {
             code_lens_provider: Some(lsp::CodeLensOptions { resolve_provider: Some(false) }),
             document_symbol_provider: Some(lsp::OneOf::Left(true)),
             code_action_provider: Some(lsp::CodeActionProviderCapability::Simple(true)),
+            rename_provider: Some(rename_provider),
             ..Default::default()
         };
 
@@ -475,9 +496,11 @@ impl<W: Write> Server<W> {
                         ..Default::default()
                     };
 
-                    if let Some(fix) = &d.fix {
-                        let edits = fix.edits.iter().map(|(span, new_text)| lsp::TextEdit { range: range(&f.text, span.start, span.end), new_text: new_text.clone() }).collect();
-                        fixes.push(QuickFix { title: fix.title.clone(), diagnostic: diagnostic.clone(), edits });
+                    let text_fixes = fixes::text_fixes(&f.text, d);
+                    let preferred = text_fixes.len() == 1;
+                    for fix in text_fixes {
+                        let edits = fix.edits.into_iter().map(|((start, end), new_text)| lsp::TextEdit { range: range(&f.text, start, end), new_text }).collect();
+                        fixes.push(QuickFix { title: fix.title, diagnostic: diagnostic.clone(), edits, preferred });
                     }
 
                     diagnostics.push(diagnostic);
@@ -542,7 +565,7 @@ impl<W: Write> Server<W> {
                     kind: Some(lsp::CodeActionKind::QUICKFIX),
                     diagnostics: Some(vec![f.diagnostic.clone()]),
                     edit: Some(lsp::WorkspaceEdit { changes: Some(HashMap::from([(p.text_document.uri.clone(), f.edits.clone())])), ..Default::default() }),
-                    is_preferred: Some(true),
+                    is_preferred: Some(f.preferred),
                     ..Default::default()
                 })
             })
@@ -649,6 +672,64 @@ impl<W: Write> Server<W> {
             Some(list.iter().filter_map(|r| location_of(index, r)).collect::<Vec<_>>())
         });
         json!(result.flatten())
+    }
+
+    /// The name to rename at a position: its range and its text. `null` when no declaration has
+    /// its name there, and an error when the server refuses the rename.
+    fn prepare_rename(&mut self, params: lsp::TextDocumentPositionParams) -> Result<Value, (i64, String)> {
+        // The open documents, as for the rename: a declaration in a document with changes has
+        // the offsets of its text.
+        let target = self.with_usages(&params.text_document.uri, |_, index| {
+            let text = index.current.text.as_str();
+            let target = rename::prepare(index, offset_of(text, params.position))?;
+
+            Ok(target.map(|t| json!({ "range": range(text, t.range.0, t.range.1), "placeholder": text[t.range.0..t.range.1] })))
+        });
+
+        match target {
+            Some(Ok(target)) => Ok(json!(target)),
+            Some(Err(message)) => Err((REQUEST_FAILED, message)),
+            None => Ok(Value::Null),
+        }
+    }
+
+    /// The edits of a rename, in all the `.phem` files of the project. An error when the server
+    /// refuses the rename.
+    fn rename(&mut self, params: lsp::RenameParams) -> Result<Value, (i64, String)> {
+        let pos = params.text_document_position;
+        let edits = self.with_usages(&pos.text_document.uri, |usages, index| {
+            let edits = rename::edits(usages, index, offset_of(&index.current.text, pos.position), &params.new_name)?;
+
+            // The ranges come from the text of each source.
+            let list = edits.into_iter().filter_map(|e| {
+                let source = index.source(&e.file)?;
+
+                Some((e.file, lsp::TextEdit { range: range(&source.text, e.range.0, e.range.1), new_text: e.text }))
+            });
+
+            Ok(list.collect::<Vec<_>>())
+        });
+
+        let edits: Vec<(PathBuf, lsp::TextEdit)> = match edits {
+            Some(Ok(edits)) => edits,
+            Some(Err(message)) => return Err((REQUEST_FAILED, message)),
+            None => return Ok(Value::Null),
+        };
+
+        let mut changes: HashMap<lsp::Url, Vec<lsp::TextEdit>> = HashMap::new();
+        for (file, edit) in edits {
+            // An open document has the URI of the client.
+            let uri = match self.docs.get(&file) {
+                Some(d) => Some(d.uri.clone()),
+                None => lsp::Url::from_file_path(&file).ok(),
+            };
+
+            if let Some(uri) = uri {
+                changes.entry(uri).or_default().push(edit);
+            }
+        }
+
+        Ok(json!(lsp::WorkspaceEdit { changes: Some(changes), ..Default::default() }))
     }
 
     /// A usage count above each function, class, and method of a document.
@@ -939,6 +1020,7 @@ mod tests {
         let actions = &out.iter().find(|m| m["id"] == 2).unwrap()["result"];
         assert_eq!(actions[0]["title"], "Read `lines` in the markup");
         assert_eq!(actions[0]["kind"], "quickfix");
+        assert_eq!(actions[0]["isPreferred"], true);
         assert_eq!(actions[0]["diagnostics"][0]["code"], "H001");
         assert_eq!(
             actions[0]["edit"]["changes"][uri.as_str()],
@@ -951,6 +1033,168 @@ mod tests {
         assert_eq!(out.iter().find(|m| m["id"] == 4).unwrap()["result"], json!([]));
 
         std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    /// Opens the files of a new project (the first one is the open document), checks it, and
+    /// asks the code actions at the start of `needle` in the document. Returns the published
+    /// diagnostics of the document and the actions.
+    fn code_actions(files: &[(&str, &str)], needle: &str) -> (Value, Value) {
+        let dir = crate::tests::temp_dir();
+        std::fs::write(dir.join("composer.json"), "{}").unwrap();
+        for (name, text) in files {
+            std::fs::create_dir_all(dir.join(name).parent().unwrap()).unwrap();
+            std::fs::write(dir.join(name), text).unwrap();
+        }
+
+        let (name, text) = files[0];
+        let uri = lsp::Url::from_file_path(dir.join(name)).unwrap();
+        let at = position(text, text.find(needle).expect("no needle"));
+
+        let mut server = Server::new(Vec::new());
+        server.handle(json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"capabilities": {}}}));
+        server.handle(json!({"jsonrpc": "2.0", "method": "textDocument/didOpen", "params": {"textDocument": {"uri": uri, "languageId": "phem", "version": 1, "text": text}}}));
+        server.check_dirty();
+        server.handle(json!({"jsonrpc": "2.0", "id": 2, "method": "textDocument/codeAction", "params": {"textDocument": {"uri": uri}, "range": {"start": at, "end": at}, "context": {"diagnostics": []}}}));
+
+        let out = responses(&server.out);
+        let published = out.iter().find(|m| m["method"] == "textDocument/publishDiagnostics" && m["params"]["uri"] == json!(uri)).expect("no diagnostics");
+        let actions = out.iter().find(|m| m["id"] == 2).unwrap()["result"].clone();
+        std::fs::remove_dir_all(dir).unwrap();
+
+        (published["params"]["diagnostics"].clone(), json!({ "uri": uri, "actions": actions }))
+    }
+
+    #[test]
+    fn publishes_an_import_fix_for_an_unknown_component() {
+        let home = "<?phem\nnamespace App\\Ui;\n\nuse Phem\\Node;\n\nfunction Home(): Node\n{\n    return <Card title=\"News\" />;\n}\n";
+        let card = "<?phem\nnamespace App\\Ui\\Common;\n\nuse Phem\\Attribute\\Component;\n\n#[Component]\nfunction Card(string $title = '')\n{\n    return <div>{{ title }}</div>;\n}\n";
+        let other = "<?phem\nnamespace App\\Other;\n\nuse Phem\\Attribute\\Component;\n\n#[Component]\nfinal class Card\n{\n    public function render()\n    {\n        return <b />;\n    }\n}\n";
+
+        let (diagnostics, result) = code_actions(&[("src/Ui/Home.phem", home), ("src/Ui/Common/Card.phem", card)], "Card title");
+        assert_eq!(diagnostics[0]["code"], "E010");
+        let actions = &result["actions"];
+        assert_eq!(actions.as_array().unwrap().len(), 1);
+        assert_eq!(actions[0]["title"], "Import `App\\Ui\\Common\\Card`");
+        assert_eq!(actions[0]["kind"], "quickfix");
+        assert_eq!(actions[0]["isPreferred"], true);
+        assert_eq!(actions[0]["diagnostics"][0]["code"], "E010");
+        assert_eq!(
+            actions[0]["edit"]["changes"][result["uri"].as_str().unwrap()],
+            json!([{"range": {"start": {"line": 3, "character": 14}, "end": {"line": 3, "character": 14}}, "newText": "\n\nuse function App\\Ui\\Common\\Card;"}])
+        );
+
+        // Two components with the name: two fixes, and none is the preferred one.
+        let (_, result) = code_actions(&[("src/Ui/Home.phem", home), ("src/Ui/Common/Card.phem", card), ("src/Other/Card.phem", other)], "Card title");
+        let actions = result["actions"].as_array().unwrap();
+        let titles: Vec<_> = actions.iter().map(|a| (a["title"].as_str().unwrap(), a["isPreferred"].as_bool().unwrap())).collect();
+        assert_eq!(titles, [("Import `App\\Other\\Card`", false), ("Import `App\\Ui\\Common\\Card`", false)]);
+        let class_import = &actions[0]["edit"]["changes"][result["uri"].as_str().unwrap()][0]["newText"];
+        assert_eq!(class_import, "use App\\Other\\Card;\n", "a class component");
+    }
+
+    #[test]
+    fn publishes_an_import_fix_for_an_attribute() {
+        let card = "<?phem\nnamespace App\\Ui;\n\n#[Component]\nfunction Card()\n{\n    return <div />;\n}\n";
+        let (diagnostics, result) = code_actions(&[("src/Ui/Card.phem", card)], "Component");
+        assert_eq!(diagnostics[0]["code"], "W004");
+        assert_eq!(result["actions"][0]["title"], "Import `Phem\\Attribute\\Component`");
+        assert_eq!(
+            result["actions"][0]["edit"]["changes"][result["uri"].as_str().unwrap()],
+            json!([{"range": {"start": {"line": 1, "character": 17}, "end": {"line": 1, "character": 17}}, "newText": "\n\nuse Phem\\Attribute\\Component;"}])
+        );
+    }
+
+    #[test]
+    fn publishes_a_fix_for_a_void_element() {
+        let home = "<?phem\nnamespace App;\n\nfunction Home()\n{\n    return <p>One<br>Two</p>;\n}\n";
+        let (diagnostics, result) = code_actions(&[("src/Home.phem", home)], "<br>");
+        assert_eq!(diagnostics[0]["code"], "E004");
+        let actions = &result["actions"];
+        assert_eq!(actions[0]["title"], "Self-close `<br />`");
+        assert_eq!(actions[0]["isPreferred"], true);
+        assert_eq!(
+            actions[0]["edit"]["changes"][result["uri"].as_str().unwrap()],
+            json!([{"range": {"start": {"line": 5, "character": 20}, "end": {"line": 5, "character": 21}}, "newText": " />"}])
+        );
+    }
+
+    #[test]
+    fn publishes_a_fix_for_the_old_slot_syntax() {
+        let home = "<?phem\nnamespace App;\n\nuse Phem\\Attribute\\Component;\nuse Phem\\Html;\n\n#[Component]\nfunction Card(?Html $footer = null)\n{\n    return <div>{{ footer }}</div>;\n}\n\nfunction Home()\n{\n    return <Card><Card:footer>Saved</Card:footer></Card>;\n}\n";
+        let (diagnostics, result) = code_actions(&[("src/Home.phem", home)], "Card:footer");
+        assert_eq!(diagnostics[0]["code"], "E013");
+        let actions = &result["actions"];
+        assert_eq!(actions[0]["title"], "Change to `<Card.footer>`");
+        assert_eq!(
+            actions[0]["edit"]["changes"][result["uri"].as_str().unwrap()],
+            json!([
+                {"range": {"start": {"line": 14, "character": 18}, "end": {"line": 14, "character": 29}}, "newText": "Card.footer"},
+                {"range": {"start": {"line": 14, "character": 37}, "end": {"line": 14, "character": 48}}, "newText": "Card.footer"},
+            ])
+        );
+    }
+
+    #[test]
+    fn answers_rename_with_a_workspace_edit() {
+        let dir = crate::tests::temp_dir();
+        std::fs::write(dir.join("composer.json"), "{}").unwrap();
+        std::fs::create_dir_all(dir.join("src/Ui/Common")).unwrap();
+        let layout = dir.join("src/Ui/Common/Layout.phem");
+        let layout_text = "<?phem\nnamespace App\\Ui\\Common;\n\nuse Phem\\Attribute\\Component;\nuse Phem\\Html;\n\n#[Component]\nfunction Layout(string $title, ?Html $children = null, ?Html $footer = null)\n{\n    return <main>{{ children }}{{ footer }}</main>;\n}\n";
+        std::fs::write(&layout, layout_text).unwrap();
+        let page = dir.join("src/Ui/TeamPage.phem");
+        let text = "<?phem\nnamespace App\\Ui;\n\nuse function App\\Ui\\Common\\Layout;\n\nfunction TeamPage()\n{\n    return (\n        <Layout title=\"Team\">\n            <Layout.footer><em>Saved</em></Layout.footer>\n        </Layout>\n    );\n}\n";
+        std::fs::write(&page, text).unwrap();
+
+        // The URI of the client for the open document: `%50` is `P`.
+        let uri = lsp::Url::parse(&lsp::Url::from_file_path(&page).unwrap().as_str().replace("TeamPage", "Team%50age")).unwrap();
+        assert_eq!(file_of(&uri), Some(page.clone()));
+        let layout_uri = lsp::Url::from_file_path(&layout).unwrap();
+        let at = |needle: &str| json!({"textDocument": {"uri": uri}, "position": position(text, text.find(needle).unwrap())});
+        let rename = |needle: &str, name: &str| {
+            let mut params = at(needle);
+            params["newName"] = json!(name);
+            params
+        };
+
+        let mut server = Server::new(Vec::new());
+        for message in [
+            json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"capabilities": {"textDocument": {"rename": {"prepareSupport": true}}}}}),
+            json!({"jsonrpc": "2.0", "method": "textDocument/didOpen", "params": {"textDocument": {"uri": uri, "languageId": "phem", "version": 1, "text": text}}}),
+            json!({"jsonrpc": "2.0", "id": 2, "method": "textDocument/prepareRename", "params": at("Layout title")}),
+            json!({"jsonrpc": "2.0", "id": 3, "method": "textDocument/prepareRename", "params": at("title=")}),
+            json!({"jsonrpc": "2.0", "id": 4, "method": "textDocument/rename", "params": rename("Layout title", "Shell")}),
+            json!({"jsonrpc": "2.0", "id": 5, "method": "textDocument/rename", "params": rename("Layout title", "shell")}),
+            json!({"jsonrpc": "2.0", "id": 6, "method": "textDocument/prepareRename", "params": at("TeamPage")}),
+        ] {
+            server.handle(message);
+        }
+
+        let out = responses(&server.out);
+        let answer = |id: i64| out.iter().find(|m| m["id"] == id).unwrap();
+        assert_eq!(out[0]["result"]["capabilities"]["renameProvider"], json!({"prepareProvider": true}));
+        assert_eq!(answer(2)["result"], json!({"range": {"start": {"line": 8, "character": 9}, "end": {"line": 8, "character": 15}}, "placeholder": "Layout"}));
+        assert_eq!(answer(3)["result"], Value::Null, "a prop");
+        assert_eq!(answer(6)["result"]["placeholder"], "TeamPage");
+
+        let edit = |line: u32, start: u32| json!({"range": {"start": {"line": line, "character": start}, "end": {"line": line, "character": start + 6}}, "newText": "Shell"});
+        let changes = answer(4)["result"]["changes"].as_object().unwrap();
+        assert_eq!(changes.len(), 2, "{changes:?}");
+        assert_eq!(changes[layout_uri.as_str()], json!([edit(7, 9)]));
+        assert_eq!(changes[uri.as_str()], json!([edit(3, 27), edit(8, 9), edit(9, 13), edit(9, 43), edit(10, 10)]), "the URI of the open document");
+
+        // A refused rename is an error with its message.
+        assert_eq!(answer(5)["error"], json!({"code": -32803, "message": "the name of a component starts with an uppercase letter: `<shell>` is an HTML element"}));
+        assert!(answer(5).get("result").is_none());
+
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn a_client_without_prepare_support_gets_a_plain_rename_provider() {
+        let mut server = Server::new(Vec::new());
+        server.handle(json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"capabilities": {}}}));
+        assert_eq!(responses(&server.out)[0]["result"]["capabilities"]["renameProvider"], true);
     }
 
     #[test]

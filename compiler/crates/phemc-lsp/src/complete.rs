@@ -1,14 +1,17 @@
 //! The completion engine. It returns plain items; the server turns them into LSP items.
 
 use crate::classes::{Index, Member, MemberKind};
+use crate::controllers::{self, Controller, Part};
 use crate::data;
-use crate::decl::{short_name, ComponentKind, Prop, UseKind};
+use crate::decl::{short_name, ClassConst, ComponentKind, Prop, UseKind};
 use crate::imports::{import_for, resolve_component, Insert};
 use crate::markup_classes::{markup_class, MarkupClass};
 use crate::project::{FileComponent, Symbol, SymbolKind};
 use crate::scanner::{scan, Context, TwigContext};
 use crate::scope::{chain_start, Scope};
 use crate::twig::{AttrKind, TwigEnv, VarSource};
+use crate::types::{is_builtin, resolve_name};
+use phemc_syntax::doc::doc_tags;
 use phemc_syntax::php::OPEN_TAG;
 use regex::Regex;
 use std::path::Path;
@@ -140,14 +143,21 @@ fn is_word_byte(c: u8) -> bool {
     c.is_ascii_alphanumeric() || c == b'_'
 }
 
+/// A tag of a component: `<Card>`, `<\App\Ui\Card>`. A slot tag (`<Card.footer>`) is not one.
+fn is_component_tag(tag: &str) -> bool {
+    tag.trim_start_matches('\\').starts_with(|c: char| c.is_ascii_uppercase()) && !tag.contains('.')
+}
+
 /// The length of the word that starts at `offset`.
 fn word_after(text: &str, offset: usize) -> usize {
     text.as_bytes()[offset.min(text.len())..].iter().take_while(|&&c| is_word_byte(c)).count()
 }
 
-fn prop_snippet(prop: &Prop, n: usize) -> String {
+/// The snippet of a prop. A string prop writes a quoted value. `quoted`: the prop takes a quoted
+/// value too (a backed enum prop takes the value of a case).
+fn prop_snippet(prop: &Prop, n: usize, quoted: bool) -> String {
     let t = prop.ty.strip_prefix('?').unwrap_or(&prop.ty);
-    if t.eq_ignore_ascii_case("string") {
+    if quoted || t.eq_ignore_ascii_case("string") {
         format!("{}=\"${{{n}}}\"", esc(&prop.name))
     } else {
         format!("{}={{{{ ${{{n}}} }}}}", esc(&prop.name))
@@ -194,6 +204,8 @@ macro_rules! re {
     };
 }
 
+// `data-controller="..."` in the rest of a tag: a literal value, with no Twig code.
+re!(LATER_CONTROLLERS, r#"(?:^|\s)data-controller=["']([^"'{]*)["']"#);
 re!(NAME_ONLY, r"^[\w:\\.\-]*([ \t]+[\w{]|\s*/?>)");
 re!(USE_PART, r"(?i)^\s*use\s+(?:(function|const)\s+)?\\?((?:\w+\\)*)(\w*)$");
 re!(USE_KIND_ONLY, r"(?i)^\s*use\s+(function|const)$");
@@ -280,7 +292,7 @@ impl<'a, 'p> Completer<'a, 'p> {
     }
 
     /// A trigger character is also an operator. It opens the list only in its own context: `->`,
-    /// `{%`, `</`, `<Tag`, and `$` in PHP.
+    /// `{%`, `</`, `<Tag`, `$` in PHP, and `-` in an attribute (`data-phem-`, `phem-`).
     fn trigger_fits(&self, context: &Context) -> bool {
         let mut from = self.offset.saturating_sub(2);
         while !self.text.is_char_boundary(from) {
@@ -294,12 +306,14 @@ impl<'a, 'p> Completer<'a, 'p> {
             Some('/') => matches!(context, Context::CloseTag { .. }),
             Some('<') => matches!(context, Context::TagName { .. }),
             Some('$') => matches!(context, Context::Php { .. }),
+            Some('-') => matches!(context, Context::Attr { .. } | Context::AttrValue { .. }),
             _ => true,
         }
     }
 
     fn run(&self) -> Vec<Item> {
-        let Some(context) = scan(&self.text[..self.offset]).context else { return vec![] };
+        let scanned = scan(&self.text[..self.offset]);
+        let Some(context) = scanned.context else { return vec![] };
         if !self.trigger_fits(&context) {
             return vec![];
         }
@@ -313,12 +327,25 @@ impl<'a, 'p> Completer<'a, 'p> {
                 items
             }
             Context::CloseTag { partial: Some(_), start, expected: Some(expected) } => self.close_tag(*start, expected),
-            Context::Attr { tag, attrs, partial } => self.attrs(tag, attrs, partial),
+            Context::Attr { tag, attrs, partial } => self.attrs(tag, attrs, partial, &self.controllers(scanned.controllers)),
             Context::AttrValue { tag, attr: Some(attr), quote } => self.attr_values(tag, attr, *quote),
             Context::Twig(ctx) => self.twig(ctx),
             Context::Php { string: false, comment: false } => self.php(),
             _ => vec![],
         }
+    }
+
+    /// The `data-controller` values of the open elements, with the value of the tag when it is
+    /// after the cursor: the scan stops at the cursor. The rest of the tag ends before the next
+    /// `<` or `>`.
+    fn controllers(&self, mut scanned: Vec<String>) -> Vec<String> {
+        let rest = &self.text[self.offset..];
+        let rest = &rest[..rest.find(['<', '>']).unwrap_or(rest.len())];
+        if let (Some(own), Some(later)) = (scanned.last_mut().filter(|own| own.is_empty()), LATER_CONTROLLERS.captures(rest)) {
+            *own = later[1].to_string();
+        }
+
+        scanned
     }
 
     fn name_only(&self, end: usize) -> bool {
@@ -356,7 +383,7 @@ impl<'a, 'p> Completer<'a, 'p> {
             let mut snippet = esc(&name);
             if !name_only {
                 for (n, prop) in comp.props.iter().filter(|p| p.required).enumerate() {
-                    snippet += &format!(" {}", prop_snippet(prop, n + 1));
+                    snippet += &format!(" {}", prop_snippet(prop, n + 1, self.prop_cases(comp, prop).is_some()));
                 }
                 snippet += &if comp.children || !comp.slots.is_empty() { format!(">$0</{}>", esc(&name)) } else { " />$0".to_string() };
             }
@@ -424,9 +451,12 @@ impl<'a, 'p> Completer<'a, 'p> {
         vec![Item::new(expected, ItemKind::Property, (start, end), "0").detail("Close the element").insert(format!("{expected}{close}"))]
     }
 
-    /// The props of a component, or the attributes of an HTML element.
-    fn attrs(&self, tag: &str, present: &[String], partial: &str) -> Vec<Item> {
-        let range = (self.offset - partial.len(), self.after_word());
+    /// The props of a component, or the attributes of an HTML element. `controllers` has the
+    /// `data-controller` value of the tag (the last one) and of the elements around it.
+    fn attrs(&self, tag: &str, present: &[String], partial: &str, controllers: &[String]) -> Vec<Item> {
+        // The name of an attribute also has `-` and `:` (`data-phem-dialog-target`, `phem:bind`).
+        let (_, end) = self.word(|c| is_word_byte(c) || matches!(c, b'-' | b':'));
+        let range = (self.offset - partial.len(), end);
         let mut items: Vec<Item> = Vec::new();
         let mut add = |name: &str, snippet: String, detail: &str, sort: String, doc: Option<&str>| {
             if !present.iter().any(|p| p == name) {
@@ -434,11 +464,12 @@ impl<'a, 'p> Completer<'a, 'p> {
             }
         };
 
-        let is_component = tag.trim_start_matches('\\').starts_with(|c: char| c.is_ascii_uppercase());
-        if is_component && !tag.contains('.') {
-            let components: Vec<_> = self.components().into_iter().map(|c| c.component).collect();
+        // The attributes with a list of values: the list opens after the item.
+        let mut with_values: Vec<String> = Vec::new();
+        if is_component_tag(tag) {
             let mut has_id = false;
-            if let Some(comp) = resolve_component(&self.index.current.parsed, &components, tag) {
+            let components = self.components();
+            if let Some(comp) = self.component_of(&components, tag) {
                 has_id = comp.props.iter().any(|p| p.name == "id");
                 for prop in &comp.props {
                     let detail = format!(
@@ -448,7 +479,12 @@ impl<'a, 'p> Completer<'a, 'p> {
                         prop.default.as_ref().map_or(String::new(), |d| format!(" = {d}")),
                         if prop.required { " (required)" } else { "" }
                     );
-                    add(&prop.name, prop_snippet(prop, 1), &detail, format!("{}{}", if prop.required { '0' } else { '1' }, prop.name), None);
+
+                    let backed_enum = self.prop_cases(comp, prop).is_some();
+                    add(&prop.name, prop_snippet(prop, 1, backed_enum), &detail, format!("{}{}", if prop.required { '0' } else { '1' }, prop.name), None);
+                    if backed_enum {
+                        with_values.push(prop.name.clone());
+                    }
                 }
 
                 // A named slot takes markup as a prop: `footer={{ <em>Saved</em> }}`.
@@ -463,6 +499,10 @@ impl<'a, 'p> Completer<'a, 'p> {
             if has_id {
                 let (name, snippet, detail, doc) = ERROR_ATTRIBUTE;
                 add(name, snippet.to_string(), detail, format!("2{name}"), Some(doc));
+            }
+
+            for item in items.iter_mut().filter(|i| with_values.contains(&i.label)) {
+                item.retrigger = true;
             }
 
             return items;
@@ -504,12 +544,132 @@ impl<'a, 'p> Completer<'a, 'p> {
             add(name, format!("{name}=\"${{1}}\""), "ARIA attribute", format!("4{name}"), None);
         }
 
+        // The built-in controllers. Stimulus reads a value only on the element of its controller,
+        // so the values are those of the controllers of this tag. A part can be in another file
+        // than its controller: each `-target` attribute shows, and those of the controllers of
+        // this tag and of the elements around it come first.
+        let own = controllers.last().map_or(vec![], |value| built_in(value));
+        for controller in &own {
+            for (value, ty) in controller.values {
+                let name = controller.value_attribute(value);
+                let doc = controllers::hover(controller, Some(&Part::Value(value, ty)), None);
+                add(&name, format!("{name}=\"${{1}}\""), &format!("{ty} value of {}", controller.name), format!("1{name}"), Some(&doc));
+            }
+        }
+
+        let in_scope: Vec<&Controller> = controllers.iter().flat_map(|value| built_in(value)).collect();
+        for controller in controllers::CONTROLLERS.iter().filter(|c| !c.targets.is_empty()) {
+            let name = controller.target_attribute();
+            let rank = if in_scope.iter().any(|c| c.name == controller.name) { '1' } else { '5' };
+            let doc = controllers::hover(controller, Some(&Part::Target), None);
+            add(&name, format!("{name}=\"${{1}}\""), &format!("Part (target) of {}", controller.name), format!("{rank}{name}"), Some(&doc));
+            with_values.push(name);
+        }
+
+        for item in items.iter_mut().filter(|i| with_values.contains(&i.label)) {
+            item.retrigger = true;
+        }
+
         items
     }
 
-    /// `attr="...`: the values of an enumerated HTML attribute.
+    /// `data-controller="...` and `data-phem-dialog-target="...`: the names of the built-in
+    /// controllers, and the parts of a controller. The value is a list with spaces: the names
+    /// that it has do not show again. `None` for another attribute.
+    fn controller_values(&self, attr: &str, quote: usize) -> Option<Vec<Item>> {
+        let (start, end) = self.word(|c| c.is_ascii_alphanumeric() || c == b'-');
+        let range = (start.max(quote + 1), end);
+
+        // The other names of the value, up to its closing quote.
+        let close = self.text.as_bytes()[quote] as char;
+        let value_end = self.text[end..].find([close, '\n']).map_or(self.text.len(), |i| end + i);
+        let present: Vec<&str> = self.text[quote + 1..range.0].split_whitespace().chain(self.text[end..value_end].split_whitespace()).collect();
+
+        if attr == "data-controller" {
+            let items = controllers::CONTROLLERS.iter().filter(|c| !present.contains(&c.name)).enumerate().map(|(i, c)| {
+                Item::new(c.name, ItemKind::Value, range, format!("{i:03}")).detail(c.summary).doc(Some(controllers::hover(c, None, None))).insert(c.name)
+            });
+
+            return Some(items.collect());
+        }
+
+        let (controller, Part::Target) = controllers::attribute(attr)? else { return None };
+        let items = controller.targets.iter().filter(|t| !present.contains(t)).enumerate().map(|(i, target)| {
+            let doc = controllers::hover(controller, Some(&Part::Target), Some(target));
+
+            Item::new(*target, ItemKind::Value, range, format!("{i:03}")).detail(format!("part of {}", controller.name)).doc(Some(doc)).insert(*target)
+        });
+
+        Some(items.collect())
+    }
+
+    /// The component of a tag name, with its file.
+    fn component_of<'c>(&self, components: &'c [FileComponent], tag: &str) -> Option<&'c FileComponent> {
+        let plain: Vec<_> = components.iter().map(|c| c.component.clone()).collect();
+        let found = resolve_component(&self.index.current.parsed, &plain, tag)?;
+
+        components.iter().find(|c| c.fqn == found.fqn)
+    }
+
+    /// The enum and the cases of a backed enum prop (see `Index::backed_cases()`). The type names
+    /// one class, nullable or not (`Variant`, `?Variant`, `Variant|null`), and the name resolves
+    /// in the file that declares the prop: the rules of E018 of the compiler.
+    fn prop_cases(&self, comp: &FileComponent, prop: &Prop) -> Option<(String, Vec<ClassConst>)> {
+        let mut parts = prop.ty.trim_start_matches('?').split('|').filter(|t| !t.eq_ignore_ascii_case("null"));
+        let ty = parts.next().filter(|t| !t.is_empty() && !t.contains(['&', '(']))?;
+        if parts.next().is_some() || is_builtin(ty) {
+            return None;
+        }
+
+        let source = self.index.source(comp.file.as_ref()?)?;
+        let fqn = resolve_name(&source.parsed, ty)?;
+        let cases = self.index.backed_cases(&fqn)?;
+
+        Some((fqn, cases))
+    }
+
+    /// `variant="...` on a component tag: the values of the cases of a backed enum prop, in the
+    /// order of the enum.
+    fn prop_values(&self, tag: &str, attr: &str, quote: usize) -> Vec<Item> {
+        let components = self.components();
+        let Some(comp) = self.component_of(&components, tag) else { return vec![] };
+        let Some(prop) = comp.props.iter().find(|p| p.name == attr) else { return vec![] };
+        let Some((fqn, cases)) = self.prop_cases(comp, prop) else { return vec![] };
+
+        // The value, up to the closing quote (or the end of the word).
+        let close = self.text.as_bytes()[quote];
+        let end = self.offset + self.text.as_bytes()[self.offset..].iter().take_while(|&&c| c != close && !c.is_ascii_whitespace() && !matches!(c, b'<' | b'>')).count();
+        let name = short_name(&fqn);
+
+        cases
+            .iter()
+            .enumerate()
+            .map(|(i, case)| {
+                let value = case.value.as_deref().unwrap_or_default();
+                let doc = Some(doc_tags(&case.doc).summary).filter(|d| !d.is_empty());
+
+                Item::new(value, ItemKind::EnumMember, (quote + 1, end), format!("{i:03}")).detail(format!("{name}::{}", case.name)).doc(doc).insert(value)
+            })
+            .collect()
+    }
+
+    /// `attr="...`: the values of a backed enum prop of a component, or the values of an
+    /// enumerated HTML attribute.
     fn attr_values(&self, tag: &str, attr: &str, quote: usize) -> Vec<Item> {
-        if !tag.starts_with(|c: char| c.is_ascii_lowercase()) || self.text[quote + 1..self.offset].contains(['{', '}']) {
+        // A value with Twig code is not a literal value.
+        if self.text[quote + 1..self.offset].contains(['{', '}']) {
+            return vec![];
+        }
+
+        if let Some(items) = self.controller_values(attr, quote) {
+            return items;
+        }
+
+        if is_component_tag(tag) {
+            return self.prop_values(tag, attr, quote);
+        }
+
+        if !tag.starts_with(|c: char| c.is_ascii_lowercase()) {
             return vec![];
         }
 
@@ -999,6 +1159,11 @@ impl<'a, 'p> Completer<'a, 'p> {
 
         items
     }
+}
+
+/// The built-in controllers of a `data-controller` value: a list of names with spaces.
+fn built_in(value: &str) -> Vec<&'static Controller> {
+    value.split_whitespace().filter_map(controllers::find).collect()
 }
 
 fn use_kind(word: Option<&str>) -> SymbolKind {

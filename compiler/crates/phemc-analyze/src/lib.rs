@@ -7,11 +7,11 @@ mod scan;
 
 pub use copies::{copies, Copy};
 pub use purity::HELP as PURE_RENDER_HELP;
-pub use scan::{scan, Class, EnumDecl, FileInfo, Func, MarkupScope, Param, Prop, Replaces, RouteDecl, Toks};
+pub use scan::{case_literal, scan, Class, EnumDecl, FileInfo, ForeignAttr, Func, MarkupScope, Param, Prop, Replaces, RouteDecl, Toks};
 
 use phemc_syntax::diag::codes;
 use phemc_syntax::php::Lexed;
-use phemc_syntax::{Diagnostic, Span};
+use phemc_syntax::{Diagnostic, Fix, Import, ImportKind, Span};
 use serde::Serialize;
 use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 
@@ -621,11 +621,15 @@ pub fn check(file: &FileInfo, src: &str, lexed: &Lexed) -> Vec<Diagnostic> {
     diags.extend(check_broadcast(file));
     diags.extend(check_validated(file));
 
-    for (short, expected, resolved, span) in &file.foreign_attrs {
-        diags.push(
-            Diagnostic::warning(codes::FOREIGN_ATTRIBUTE, format!("`#[{short}]` resolves to `{resolved}`, not to `{expected}`"), *span)
-                .with_help(format!("add `use {expected};`")),
-        );
+    for ForeignAttr { short, expected, resolved, span, written_short } in &file.foreign_attrs {
+        let mut d = Diagnostic::warning(codes::FOREIGN_ATTRIBUTE, format!("`#[{short}]` resolves to `{resolved}`, not to `{expected}`"), *span).with_help(format!("add `use {expected};`"));
+
+        // An import changes only a short name: `#[\App\Component]` stays the other class.
+        if *written_short {
+            d = d.with_fix(Fix { title: format!("Import `{expected}`"), edits: vec![], imports: vec![Import { kind: ImportKind::Class, fqn: expected.to_string() }] });
+        }
+
+        diags.push(d);
     }
 
     // E068: PHP cannot declare a class or a function with a reserved word as its name.
@@ -922,7 +926,7 @@ const RESERVED_WORDS: &[&str] = &[
 const RESERVED_TYPES: &[&str] = &["bool", "false", "float", "int", "iterable", "mixed", "never", "null", "object", "parent", "self", "string", "true", "void"];
 
 /// The kind of a reserved name, or none. PHP ignores the case.
-fn reserved_name(name: &str, class: bool) -> Option<&'static str> {
+pub fn reserved_name(name: &str, class: bool) -> Option<&'static str> {
     let lower = name.to_ascii_lowercase();
     if RESERVED_WORDS.contains(&lower.as_str()) {
         return Some("a reserved word");

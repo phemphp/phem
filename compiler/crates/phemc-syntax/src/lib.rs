@@ -10,5 +10,5 @@ pub mod markup;
 pub mod php;
 pub mod span;
 
-pub use diag::{Diagnostic, Fix, Severity};
+pub use diag::{Diagnostic, Fix, Import, ImportKind, Severity};
 pub use span::Span;

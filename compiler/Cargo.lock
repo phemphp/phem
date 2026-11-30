@@ -770,6 +770,7 @@ name = "phemc-lsp"
 version = "0.10.2"
 dependencies = [
  "lsp-types",
+ "phemc-analyze",
  "phemc-codegen",
  "phemc-sources",
  "phemc-syntax",

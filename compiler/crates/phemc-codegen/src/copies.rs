@@ -83,5 +83,5 @@ fn fix(copy: &Copy, markups: &Markups, method: &str, class: &Class, class_names:
         }
     }
 
-    Some(Fix { title: format!("Read `{}` in the markup", copy.prop), edits })
+    Some(Fix { title: format!("Read `{}` in the markup", copy.prop), edits, imports: vec![] })
 }

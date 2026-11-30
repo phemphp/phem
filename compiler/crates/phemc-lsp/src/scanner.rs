@@ -7,7 +7,9 @@
 //! - the context of the end of the text (the cursor, when the text is the part of the document
 //!   before the cursor);
 //! - the masks: the byte ranges that are not PHP code (strings, comments, and markup literals);
-//! - the delimiters: the byte ranges of the Twig delimiters in markup (`{{`, `}}`, `{%`, `%}`).
+//! - the delimiters: the byte ranges of the Twig delimiters in markup (`{{`, `}}`, `{%`, `%}`);
+//! - the controllers: the `data-controller` value of each element that is open at the end of the
+//!   text.
 
 use phemc_syntax::php::{OPEN_TAG, PHP_OPEN_TAG};
 
@@ -60,11 +62,17 @@ pub struct Scan {
     pub context: Option<Context>,
     pub masks: Vec<(usize, usize)>,
     pub delimiters: Vec<(usize, usize)>,
+    /// The literal value of `data-controller` of each element that is open at the end of the
+    /// text, the innermost last. The value is empty for an element with no `data-controller`, or
+    /// with Twig code in its value. In an `Attr` or an `AttrValue` context, the last entry is the
+    /// current tag.
+    pub controllers: Vec<String>,
 }
 
 pub fn scan(text: &str) -> Scan {
-    let mut s = Scanner { t: text.as_bytes(), i: 0, out: Scan::default(), literal: None };
+    let mut s = Scanner { t: text.as_bytes(), i: 0, out: Scan::default(), literal: None, controllers: Vec::new() };
     let _ = s.php();
+    s.out.controllers = s.controllers;
     s.out
 }
 
@@ -133,6 +141,8 @@ struct Scanner<'a> {
     out: Scan,
     /// The start of the current markup literal.
     literal: Option<usize>,
+    /// One entry for each open element: its `data-controller` value (see `Scan::controllers`).
+    controllers: Vec<String>,
 }
 
 impl Scanner<'_> {
@@ -349,8 +359,18 @@ impl Scanner<'_> {
         (t.get(k) == Some(&b'\n')).then_some((k + 1, id))
     }
 
-    /// Reads one markup literal. The current character is the `<` of its root.
+    /// Reads one markup literal. The current character is the `<` of its root. At the end of the
+    /// literal, its elements are not open: their entries go away.
     fn markup(&mut self) -> Step {
+        let open = self.controllers.len();
+        self.elements()?;
+        self.controllers.truncate(open);
+
+        Ok(())
+    }
+
+    /// Reads the elements of one markup literal, up to the end of its root.
+    fn elements(&mut self) -> Step {
         let mut tags: Vec<String> = Vec::new();
         loop {
             if self.i >= self.t.len() {
@@ -427,6 +447,7 @@ impl Scanner<'_> {
     /// for a self-closing tag.
     fn open_tag(&mut self) -> Step<Option<String>> {
         self.i += 1;
+        self.controllers.push(String::new());
         let name_start = self.i;
         let n = self.name_at();
         let name = self.text(self.i, self.i + n);
@@ -449,6 +470,7 @@ impl Scanner<'_> {
 
             if self.starts_with("/>") {
                 self.i += 2;
+                self.controllers.pop();
                 return Ok(None);
             }
 
@@ -467,8 +489,19 @@ impl Scanner<'_> {
             }
 
             if c == b'"' || c == b'\'' {
-                let context = Context::AttrValue { tag: name.clone(), attr: attrs.last().cloned(), quote: self.i };
+                let quote = self.i;
+                let context = Context::AttrValue { tag: name.clone(), attr: attrs.last().cloned(), quote };
                 self.skip_quoted(context)?;
+
+                // The controllers of the element: a literal value, with no Twig code.
+                let is_value = quote > 0 && self.t[quote - 1] == b'=';
+                if is_value && attrs.last().is_some_and(|a| a == "data-controller") {
+                    let value = self.text(quote + 1, self.i - 1);
+                    if let Some(entry) = self.controllers.last_mut().filter(|_| !value.contains('{')) {
+                        *entry = value;
+                    }
+                }
+
                 continue;
             }
 
@@ -504,7 +537,10 @@ impl Scanner<'_> {
         }
 
         self.skip_to(">", Context::CloseTag { partial: None, start, expected })?;
-        tags.pop();
+        if tags.pop().is_some() {
+            self.controllers.pop();
+        }
+
         Ok(())
     }
 
@@ -656,6 +692,43 @@ mod tests {
                 (at("%}</p>"), "%}"),
             ]
         );
+    }
+
+    fn controllers(text: &str) -> Vec<String> {
+        scan(&format!("<?phem\nreturn {text}")).controllers
+    }
+
+    #[test]
+    fn keeps_the_controllers_of_the_open_elements() {
+        // The current tag is the last entry, in its attributes and in a value.
+        assert_eq!(controllers("<div data-controller=\"phem-dialog\" "), ["phem-dialog"]);
+        assert_eq!(controllers("<div data-controller=\"phem-dialog phem-toast\" id=\"a"), ["phem-dialog phem-toast"]);
+        assert_eq!(controllers("<div data-controller='phem-dialog' data-x"), ["phem-dialog"]);
+        assert_eq!(controllers("<div data-controller=\"phem-dia"), [""], "the value has no end");
+        assert_eq!(controllers("<div "), [""]);
+
+        // Two levels of elements, the innermost last.
+        assert_eq!(controllers("<div data-controller=\"phem-dialog\"><section><button data-controller=\"phem-tooltip\" "), ["phem-dialog", "", "phem-tooltip"]);
+        assert_eq!(controllers("<div data-controller=\"phem-dialog\"><p>text"), ["phem-dialog", ""]);
+
+        // A closed element and a self-closed element are not open.
+        assert_eq!(controllers("<div data-controller=\"phem-dialog\"><p data-controller=\"phem-tooltip\">a</p><button "), ["phem-dialog", ""]);
+        assert_eq!(controllers("<div data-controller=\"phem-dialog\"><input data-controller=\"phem-autofocus\" /><button "), ["phem-dialog", ""]);
+        assert_eq!(controllers("<div data-controller=\"phem-dialog\"><script>a < b</script><button "), ["phem-dialog", ""]);
+
+        // A markup literal in Twig code: its elements are in the elements around it.
+        assert_eq!(controllers("<div data-controller=\"phem-menu\">{{ ok ? <a data-controller=\"phem-tooltip\" "), ["phem-menu", "phem-tooltip"]);
+        assert_eq!(controllers("<div data-controller=\"phem-menu\">{{ ok ? <a data-controller=\"phem-tooltip\" /> : <b "), ["phem-menu", ""]);
+        assert_eq!(controllers("<div data-controller=\"phem-menu\">{{ ok ? <a data-controller=\"phem-tooltip\">x</a> : '' }}<b "), ["phem-menu", ""]);
+
+        // A value with Twig code is not a literal value.
+        assert_eq!(controllers("<div data-controller=\"{{ name }}\" "), [""]);
+        assert_eq!(controllers("<div data-controller=\"phem-{{ name }}\" "), [""]);
+        assert_eq!(controllers("<div data-controller={{ name }} "), [""]);
+
+        // After the literal, no element is open.
+        assert_eq!(controllers("<div data-controller=\"phem-dialog\"><p /></div>;\n$a = 1"), Vec::<String>::new());
+        assert_eq!(controllers("<div data-controller=\"phem-dialog\"></div>;\nreturn <p "), [""]);
     }
 
     #[test]

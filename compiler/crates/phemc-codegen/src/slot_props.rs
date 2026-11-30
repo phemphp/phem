@@ -98,6 +98,7 @@ fn move_slot_props(info: &FileInfo, reg: &Registry, e: &mut Element) {
             span: a.span,
             start_tag: a.span,
             from_prop: true,
+            close_name_span: None,
         }));
     }
 

@@ -16,10 +16,17 @@
                 the JavaScript and CSS of <code>&lt;script&gt;</code> and <code>&lt;style&gt;</code>.</li>
             <li><b>Diagnostics as you type:</b> the errors and warnings of the compiler, also for
                 unsaved changes.</li>
+            <li><b>Quick fixes:</b> add the <code>use</code> import of an unknown component or of an
+                attribute, change the old slot syntax, self-close a void element, and remove the
+                copy of a property.</li>
             <li><b>Completion:</b>
                 <ul>
                     <li>component tags, with the required props and the <code>use</code> import;</li>
                     <li>props, named slots (<code>&lt;Card.footer&gt;</code>), and closing tags;</li>
+                    <li>the values of a backed enum prop (<code>&lt;Button variant="..." /&gt;</code>);</li>
+                    <li>the built-in controllers: the <code>data-controller</code> values, the
+                        <code>data-phem-*-target</code> attributes with their parts, and the
+                        <code>data-phem-*-value</code> attributes;</li>
                     <li>HTML elements and attributes, Phem events (<code>onClick</code>), and Phem
                         attributes (<code>phem:loading</code>, <code>phem:bind</code>, <code>phem:feed</code>, ...);</li>
                     <li>Twig variables, attributes, filters, tests, functions, tags, and route names
@@ -35,6 +42,9 @@
             <li><b>Find Usages and usage counts:</b> the tags of a component, the calls of a function,
                 and the calls and Twig handlers of a method. A count (<code>2 usages</code>) shows
                 above each declaration.</li>
+            <li><b>Rename:</b> components, functions, classes and methods, in the
+                <code>.phem</code> files: the tags, the slot tags, the imports, the PHP names and
+                the Twig handlers.</li>
             <li><b>Structure view and breadcrumbs:</b> the namespace, components with their props and
                 slots, pages with their paths, and classes with their members.</li>
             <li><b>Twig comments:</b> <b>Comment with Line Comment</b> writes <code>{# ... #}</code>

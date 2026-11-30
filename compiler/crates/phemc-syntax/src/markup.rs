@@ -5,7 +5,7 @@
 //! nodes, so that each branch must contain balanced elements.
 
 use crate::diag::codes;
-use crate::{Diagnostic, Span};
+use crate::{Diagnostic, Fix, Span};
 
 pub const VOID_ELEMENTS: &[&str] = &[
     "area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr",
@@ -79,6 +79,9 @@ pub struct Element {
     /// A slot tag that phemc made from a slot prop: `footer={{ <em>Saved</em> }}` is
     /// `<Card.footer>{{ <em>Saved</em> }}</Card.footer>` (see phemc-codegen `slot_props`).
     pub from_prop: bool,
+    /// The name in the closing tag (`</name>`). `None` for a self-closed element, a raw text
+    /// element (`<script>`), and a slot tag from a slot prop.
+    pub close_name_span: Option<Span>,
 }
 
 impl Element {
@@ -324,6 +327,7 @@ impl<'a> Parser<'a> {
                 span: start_tag,
                 start_tag,
                 from_prop: false,
+                close_name_span: None,
             }));
         }
 
@@ -331,15 +335,18 @@ impl<'a> Parser<'a> {
             return Err(self
                 .err(codes::VOID_NOT_CLOSED, format!("the void element `<{name}>` must be self-closed"), start_tag)
                 .with_label("not closed")
-                .with_help(format!("write `<{name} ... />`")));
+                .with_help(format!("write `<{name} ... />`"))
+                .with_fix(self.self_close_fix(&name, start_tag)));
         }
 
+        let mut close_name_span = None;
         let children = if !is_component_name(&name) && RAW_TEXT_ELEMENTS.contains(&lower.as_str()) {
             self.parse_raw_text(&name, start_tag)?
         } else {
             let (children, term) = self.parse_children()?;
             match term {
-                Some(Term::Close { name: close, .. }) if close == name => {}
+                // The name starts after the `</` of the closing tag.
+                Some(Term::Close { name: close, span }) if close == name => close_name_span = Some(Span::new(span.start + 2, span.start + 2 + close.len())),
                 Some(Term::Close { name: close, span }) => {
                     return Err(self
                         .err(codes::MISMATCHED_CLOSE, format!("expected `</{name}>`, found `</{close}>`"), span)
@@ -366,7 +373,23 @@ impl<'a> Parser<'a> {
             span: Span::new(start, self.pos),
             start_tag,
             from_prop: false,
+            close_name_span,
         }))
+    }
+
+    /// The fix of a void element that is not self-closed (E004): `<br>` becomes `<br />`. The
+    /// closing tag that follows the start tag (`<br></br>`) goes away.
+    fn self_close_fix(&self, name: &str, start_tag: Span) -> Fix {
+        let gt = start_tag.end - 1;
+        let spaced = gt > 0 && self.b[gt - 1].is_ascii_whitespace();
+        let mut edits = vec![(Span::new(gt, start_tag.end), if spaced { "/>" } else { " />" }.to_string())];
+
+        let close = format!("</{name}>");
+        if self.src[start_tag.end..].starts_with(&close) {
+            edits.push((Span::new(start_tag.end, start_tag.end + close.len()), String::new()));
+        }
+
+        Fix { title: format!("Self-close `<{name} />`"), edits, imports: vec![] }
     }
 
     fn misplaced_tag(&self, tag: &Tag, open: &str, open_span: Span) -> Diagnostic {
@@ -998,6 +1021,42 @@ mod tests {
     fn spread_attribute() {
         let Node::Element(e) = parse("<Card {{ ...props }} />") else { panic!() };
         assert!(matches!(&e.attrs[0].kind, AttrKind::Spread(x) if x.code().trim() == "props"));
+    }
+
+    #[test]
+    fn a_void_element_has_a_self_close_fix() {
+        let fixed = |s: &str| {
+            let d = parse_err(s);
+            assert_eq!(d.code, codes::VOID_NOT_CLOSED);
+            assert_eq!(d.fixes.len(), 1);
+
+            let mut out = s.to_string();
+            for (span, new) in d.fixes[0].edits.iter().rev() {
+                out.replace_range(span.start..span.end, new);
+            }
+
+            (d.fixes[0].title.clone(), out)
+        };
+
+        assert_eq!(fixed("<p>One<br>Two</p>"), ("Self-close `<br />`".to_string(), "<p>One<br />Two</p>".to_string()));
+        assert_eq!(fixed("<p>One<br >Two</p>").1, "<p>One<br />Two</p>");
+        assert_eq!(fixed("<input type=\"text\">"), ("Self-close `<input />`".to_string(), "<input type=\"text\" />".to_string()));
+        assert_eq!(fixed("<p><br></br></p>").1, "<p><br /></p>", "the closing tag goes away");
+        assert_eq!(fixed("<img\n    src=\"a\"\n>").1, "<img\n    src=\"a\"\n/>");
+    }
+
+    #[test]
+    fn an_element_has_the_span_of_its_closing_name() {
+        let src = "<Card:footer><em>Saved</em></Card:footer>";
+        let Node::Element(e) = parse(src) else { panic!() };
+        let span = e.close_name_span.expect("a closing name");
+        assert_eq!(&src[span.start..span.end], "Card:footer");
+        assert_eq!(span.start, src.rfind("Card").unwrap());
+
+        for src in ["<Card:footer />", "<script>a</script>"] {
+            let Node::Element(e) = parse(src) else { panic!() };
+            assert_eq!(e.close_name_span, None, "{src}");
+        }
     }
 
     #[test]

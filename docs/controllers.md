@@ -68,6 +68,8 @@ Each element of a pattern is a part: a Stimulus target with a name, such as `tri
 </div>
 ```
 
+The editors complete the controller names in `data-controller`, the parts and the `-value` attributes, and show their docs on hover.
+
 The controller adds the roles and the ARIA attributes of the pattern, such as `role="dialog"`, `aria-expanded` and `aria-controls`. An attribute that your markup gives stays. A controller gives no `id` to a part. The morph of an event matches the elements by their id, and removes an id that the server render does not have. When an ARIA attribute must point to a part with no `id`, the controller uses an element reference of ARIA, such as `ariaControlsElements`. The browser then shows the attribute with an empty value, for example `aria-controls=""`. When the part has an `id`, the attribute gets the id.
 
 ### State in data attributes

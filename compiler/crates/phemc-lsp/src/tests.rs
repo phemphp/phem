@@ -287,6 +287,69 @@ final class GalleryPage
 }
 ",
     ),
+    (
+        "src/Ui/Common/Button.phem",
+        r"<?phem
+namespace App\Ui\Common;
+
+use Phem\Attribute\{Component, Prop};
+
+enum Variant: string
+{
+    /** The main action. */
+    case Primary = 'primary';
+    case Outline = 'outline';
+}
+
+enum Level: int
+{
+    case Low = 1;
+    case High = 3;
+}
+
+enum Computed: string
+{
+    const P = 'p';
+
+    case A = self::P;
+}
+
+enum Size
+{
+    case Small;
+    case Large;
+}
+
+#[Component]
+function Button(string $label = '', Variant $variant = Variant::Primary, ?Level $level = null, ?Computed $computed = null, ?Size $size = null)
+{
+    return <button>{{ label }}</button>;
+}
+
+#[Component]
+final class Badge
+{
+    #[Prop] public Variant|null $variant = null;
+
+    public function render()
+    {
+        return <b />;
+    }
+}
+",
+    ),
+    (
+        "src/Enum/Tone.php",
+        r"<?php
+namespace App\Enum;
+
+enum Tone: string
+{
+    case Calm = 'calm';
+    case Loud = 'loud';
+}
+",
+    ),
 ];
 
 /// The root of the fixture project, made once for all the tests.
@@ -496,7 +559,7 @@ fn use_statements_complete_namespaces_and_symbols() {
     assert_eq!(r.labels(), ["slugify"]);
 
     let r = run(&format!("{PAGE}use function App\\Ui\\Common\\|\n"));
-    assert_eq!(r.sorted(), ["Avatar", "Initials", "Layout"], "the components and the plain functions");
+    assert_eq!(r.sorted(), ["Avatar", "Button", "Initials", "Layout"], "the components and the plain functions");
 }
 
 #[test]
@@ -853,6 +916,204 @@ fn the_values_of_an_enumerated_attribute() {
     assert!(run(&html_fn("<input type=\"{{ |")).items.iter().all(|i| i.kind != ItemKind::Value));
 }
 
+// --- Completion: the built-in controllers ---------------------------------------------------------
+
+#[test]
+fn data_controller_shows_the_built_in_controllers() {
+    let r = run(&html_fn("<div data-controller=\"phem-|\">"));
+    assert_eq!(r.items.len(), 40);
+    assert_eq!(r.labels()[..3], ["phem-accordion", "phem-autofocus", "phem-avatar"]);
+    let dialog = r.get("phem-dialog");
+    assert_eq!((dialog.kind, dialog.detail.as_str(), dialog.insert.as_deref()), (ItemKind::Value, "opens a native `<dialog>` as a modal", Some("phem-dialog")));
+    assert!(dialog.documentation.as_ref().unwrap().contains("https://phem.dev/controllers#open-a-modal-dialog"));
+    assert_eq!(r.slice(dialog.range), "phem-", "the range replaces the word");
+
+    // The value is a list: a name that it has does not show again.
+    let r = run(&html_fn("<div data-controller=\"phem-dialog phem-|\">"));
+    assert!(r.find("phem-dialog").is_none() && r.find("phem-toast").is_some());
+    assert_eq!(r.slice(r.get("phem-toast").range), "phem-");
+    let r = run(&html_fn("<div data-controller=\"| phem-dialog\">"));
+    assert!(r.find("phem-dialog").is_none() && r.find("phem-toast").is_some());
+    assert_eq!(r.slice(r.get("phem-toast").range), "");
+
+    // Also on a component (its rest prop takes the attribute), and not in a value with Twig code.
+    assert!(run(&button_fn("<Button data-controller=\"|\" />")).find("phem-tooltip").is_some());
+    assert!(run(&html_fn("<div data-controller=\"{{ name }} |\">")).items.is_empty());
+}
+
+#[test]
+fn a_controller_element_shows_its_values() {
+    let r = run(&html_fn("<div data-controller=\"phem-dialog\" |>"));
+    let open = r.get("data-phem-dialog-open-value");
+    assert_eq!((snippet(open), open.detail.as_str(), open.sort_text.as_str()), ("data-phem-dialog-open-value=\"${1}\"", "Boolean value of phem-dialog", "1data-phem-dialog-open-value"));
+    assert!(open.documentation.as_ref().unwrap().contains("`open` value of `phem-dialog` (Boolean)"));
+    assert!(r.find("data-phem-dialog-swipe-direction-value").is_some());
+    assert!(r.find("data-phem-popover-open-value").is_none(), "Stimulus reads a value only on the element of its controller");
+
+    // Two controllers on the tag, and a value that is there already.
+    let r = run(&html_fn("<div data-controller=\"phem-dialog phem-popover\" data-phem-dialog-open-value=\"true\" |>"));
+    assert!(r.find("data-phem-popover-open-value").is_some() && r.find("data-phem-popover-side-value").is_some());
+    assert!(r.find("data-phem-dialog-open-value").is_none() && r.find("data-phem-dialog-modal-value").is_some());
+
+    // The controllers of the tag are after the cursor.
+    let r = run(&html_fn("<div | data-controller=\"phem-dialog\">"));
+    assert!(r.find("data-phem-dialog-open-value").is_some());
+    assert_eq!(r.get("data-phem-dialog-target").sort_text, "1data-phem-dialog-target");
+    assert!(run(&html_fn("<div |><p data-controller=\"phem-dialog\">")).find("data-phem-dialog-open-value").is_none(), "another tag");
+    assert!(run(&html_fn("<div | data-controller=\"{{ name }}\">")).items.iter().all(|i| !i.label.ends_with("-value")), "Twig code");
+
+    // Not the values of a controller of an element around the tag.
+    let r = run(&html_fn("<div data-controller=\"phem-dialog\"><button |"));
+    assert!(r.find("data-phem-dialog-open-value").is_none());
+    assert!(run(&html_fn("<div |")).items.iter().all(|i| !i.label.ends_with("-value")));
+}
+
+#[test]
+fn an_element_shows_the_target_attributes() {
+    let r = run(&html_fn("<div data-controller=\"phem-dialog\"><section><button |"));
+    let dialog = r.get("data-phem-dialog-target");
+    let popover = r.get("data-phem-popover-target");
+    assert_eq!((snippet(dialog), dialog.detail.as_str()), ("data-phem-dialog-target=\"${1}\"", "Part (target) of phem-dialog"));
+    assert_eq!((dialog.sort_text.as_str(), popover.sort_text.as_str()), ("1data-phem-dialog-target", "5data-phem-popover-target"));
+    assert!(dialog.sort_text < popover.sort_text, "the controllers of the elements around the tag come first");
+    assert!(dialog.retrigger && popover.retrigger, "the list of the parts opens");
+    assert!(r.find("data-phem-confirm-target").is_none(), "a controller with no part");
+
+    // The controller of the tag is also in scope. A closed element is not.
+    let r = run(&html_fn("<div data-controller=\"phem-popover\" |"));
+    assert_eq!(r.get("data-phem-popover-target").sort_text, "1data-phem-popover-target");
+    let r = run(&html_fn("<div><p data-controller=\"phem-popover\">a</p><button |"));
+    assert_eq!(r.get("data-phem-popover-target").sort_text, "5data-phem-popover-target");
+
+    // The item replaces the whole name at the cursor.
+    let r = run(&html_fn("<div data-controller=\"phem-dialog\" data-phem-|dialog-target>"));
+    assert_eq!(r.slice(r.get("data-phem-dialog-target").range), "data-phem-dialog-target");
+
+    // Not on a component.
+    assert!(run(&button_fn("<Button |")).find("data-phem-dialog-target").is_none());
+}
+
+#[test]
+fn a_target_attribute_shows_the_parts() {
+    let r = run(&html_fn("<button data-phem-dialog-target=\"|\">"));
+    assert_eq!(r.labels(), ["trigger", "popup", "viewport", "backdrop", "close", "title", "description", "content", "payload", "swipeArea"]);
+    let popup = r.get("popup");
+    assert_eq!((popup.kind, popup.detail.as_str(), popup.insert.as_deref()), (ItemKind::Value, "part of phem-dialog", Some("popup")));
+
+    // `phem-context-menu` extends `phem-menu`: it has its parts.
+    let menu = run(&html_fn("<div data-phem-menu-target=\"|\">"));
+    assert_eq!(run(&html_fn("<div data-phem-context-menu-target=\"|\">")).labels(), menu.labels());
+    assert!(menu.find("groupLabel").is_some());
+
+    // A part that the value has does not show again.
+    let r = run(&html_fn("<button data-phem-dialog-target=\"trigger clo|\">"));
+    assert!(r.find("trigger").is_none());
+    assert_eq!(r.slice(r.get("close").range), "clo");
+
+    assert!(run(&html_fn("<button data-phem-missing-target=\"|\">")).items.is_empty());
+    assert!(run(&html_fn("<button data-phem-dialog-open-value=\"|\">")).items.is_empty(), "the values of a value are not in the list");
+}
+
+#[test]
+fn a_minus_opens_the_list_only_in_an_attribute() {
+    let trig = |source: &str| run_with(source, "src/Ui/HomePage.phem", Some('-'));
+    assert!(trig(&format!("{PAGE}function f($a, $b)\n{{\n    return $a-|\n}}\n")).items.is_empty(), "PHP code");
+    assert!(trig(&twig_fn("", "{{ s.likes -|")).items.is_empty(), "Twig code");
+    assert!(trig(&html_fn("<div><p>a-|")).items.is_empty(), "text");
+
+    assert!(trig(&html_fn("<div data-controller=\"phem-|\">")).find("phem-dialog").is_some());
+    assert!(trig(&html_fn("<div data-controller=\"phem-dialog\" data-phem-|")).find("data-phem-dialog-open-value").is_some());
+}
+
+// --- Completion: the values of a backed enum prop -------------------------------------------------
+
+const BUTTON_USES: &str = "<?phem\nnamespace App\\Ui;\n\nuse App\\Ui\\Common\\Badge;\n\nuse function App\\Ui\\Common\\Button;\n\n";
+
+fn button_fn(markup: &str) -> String {
+    format!("{BUTTON_USES}function HomePage()\n{{\n    return {markup};\n}}\n")
+}
+
+/// A page with a component that has a prop of an enum of a PHP file.
+fn tone_fn(markup: &str) -> String {
+    format!("{PAGE}use App\\Enum\\Tone;\nuse Phem\\Attribute\\Component;\n\n#[Component]\nfunction Note(Tone $tone)\n{{\n    return <p />;\n}}\n\nfunction HomePage()\n{{\n    return {markup};\n}}\n")
+}
+
+#[test]
+fn the_values_of_a_backed_enum_prop() {
+    let r = run(&button_fn("<Button label=\"Save\" variant=\"|\" className=\"w-full\" />"));
+    assert_eq!(r.labels(), ["primary", "outline"], "in the order of the enum");
+    let outline = r.get("outline");
+    assert_eq!((outline.kind, outline.detail.as_str(), outline.insert.as_deref()), (ItemKind::EnumMember, "Variant::Outline", Some("outline")));
+    assert_eq!(r.slice(outline.range), "");
+    assert_eq!(r.get("primary").documentation.as_deref(), Some("The main action."));
+    assert_eq!(outline.documentation, None);
+
+    let r = run(&button_fn("<Button variant=\"out|\" />"));
+    assert_eq!(r.slice(r.get("outline").range), "out");
+    let r = run(&button_fn("<Button variant=\"o|ut\" />"));
+    assert_eq!(r.slice(r.get("outline").range), "out", "up to the closing quote");
+
+    let r = run(&button_fn("<Button level=\"|\" />"));
+    assert_eq!(r.labels(), ["1", "3"]);
+    assert_eq!(r.get("3").detail, "Level::High");
+
+    // A nullable type of a class component.
+    assert_eq!(run(&button_fn("<Badge variant=\"|\" />")).labels(), ["primary", "outline"]);
+}
+
+#[test]
+fn no_values_for_other_props() {
+    for (markup, why) in [
+        ("<Button size=\"|\" />", "a pure enum"),
+        ("<Button computed=\"|\" />", "a case with a computed value"),
+        ("<Button label=\"|\" />", "a string prop"),
+        ("<Button tone=\"|\" />", "an unknown prop"),
+        ("<Missing variant=\"|\" />", "an unknown component"),
+        ("<Button variant=\"x{{ v }}|\" />", "a value with Twig code"),
+        ("<Button.variant variant=\"|\" />", "a slot tag"),
+    ] {
+        assert!(run(&button_fn(markup)).items.is_empty(), "{why}");
+    }
+
+    let r = run(&button_fn("<Button variant={{ | }} />"));
+    assert!(r.items.iter().all(|i| i.kind != ItemKind::EnumMember), "Twig code");
+}
+
+#[test]
+fn an_enum_of_a_php_file_gives_its_values() {
+    let r = run(&tone_fn("<Note tone=\"|\" />"));
+    assert_eq!(r.labels(), ["calm", "loud"]);
+    assert_eq!(r.get("loud").detail, "Tone::Loud");
+}
+
+#[test]
+fn a_backed_enum_prop_writes_a_quoted_value() {
+    let r = run(&button_fn("<Button |"));
+    let variant = r.get("variant");
+    assert_eq!(snippet(variant), "variant=\"${1}\"");
+    assert!(variant.retrigger, "the list of the values opens");
+    assert_eq!(snippet(r.get("level")), "level=\"${1}\"");
+    assert_eq!(snippet(r.get("size")), "size={{ ${1} }}", "a pure enum");
+    assert_eq!(snippet(r.get("computed")), "computed={{ ${1} }}");
+    assert!(!r.get("label").retrigger && !r.get("size").retrigger && !r.get("key").retrigger);
+
+    // A required prop in the snippet of the tag.
+    assert_eq!(snippet(run(&tone_fn("<No|")).get("Note")), "Note tone=\"${1}\" />$0");
+}
+
+#[test]
+fn the_values_are_the_values_of_e018() {
+    let button = FILES.iter().find(|(name, _)| *name == "src/Ui/Common/Button.phem").unwrap().1;
+    let page = button_fn("<Button variant=\"zz\" />");
+    let inputs = vec![phemc_codegen::SourceInput::app("Ui/Common/Button.phem", button), phemc_codegen::SourceInput::app("Ui/HomePage.phem", page.as_str())];
+    let (_, files) = phemc_codegen::compile(inputs);
+    let diags: Vec<_> = files.iter().flat_map(|f| &f.diags).collect();
+    let e018 = diags.iter().find(|d| d.code == "E018").unwrap_or_else(|| panic!("no E018: {diags:?}"));
+
+    let r = run(&page.replace("zz", "|"));
+    assert_eq!(e018.help.as_deref(), Some(format!("its values are: {}", r.labels().join(", ")).as_str()));
+}
+
 // --- Definition and hover ------------------------------------------------------------------------
 
 fn at(source: &str, file: &str) -> Option<Symbol> {
@@ -1146,6 +1407,39 @@ fn hover_for_twig_filters_functions_tests_tags_and_html() {
 }
 
 #[test]
+fn hover_for_the_controllers() {
+    let dialog = "<div data-controller=\"phem-toast phem-dialog\" data-phem-dialog-dismiss-value=\"false\"><dialog data-phem-dialog-target=\"popup\"></dialog></div>";
+    let h = |mark: &str, with: &str| {
+        let r = at_page(&def_fn(&dialog.replacen(mark, with, 1), ""));
+        assert!(r.location.is_none());
+
+        hover(&r).to_string()
+    };
+
+    // The name of a controller.
+    let text = h("phem-dialog\"", "phem-dia‸log\"");
+    assert!(text.starts_with("`phem-dialog` opens a native `<dialog>` as a modal.\n\nEnable it in `assets/controllers.json`."), "{text}");
+    assert!(text.ends_with("(https://phem.dev/controllers#open-a-modal-dialog)"), "{text}");
+    assert!(h("phem-toast", "phem-to‸ast").starts_with("`phem-toast` shows short messages"));
+
+    // A `-target` attribute, and the name of a part.
+    assert!(h("dialog-target", "dialog-tar‸get").contains("Part (target) of `phem-dialog`: `trigger`, `popup`"));
+    let text = h("\"popup\"", "\"pop‸up\"");
+    assert!(text.contains("data-phem-dialog-target=\"popup\"") && text.contains("Part (target) of `phem-dialog`\n\n[https://phem.dev/controllers#open-a-modal-dialog]"), "{text}");
+
+    // A `-value` attribute.
+    let text = h("dismiss-value", "dis‸miss-value");
+    assert!(text.contains("`dismiss` value of `phem-dialog` (Boolean)") && text.contains("https://phem.dev/controllers#open-a-modal-dialog"), "{text}");
+
+    assert!(h("data-controller", "data-contr‸oller").contains("Stimulus controllers"));
+
+    // No hover for another word of a value.
+    for markup in ["<div data-controller=\"my-con‸troller\" />", "<div data-phem-dialog-target=\"mis‸sing\" />", "<div data-phem-dialog-dismiss-value=\"fa‸lse\" />", "<div title=\"phem-dia‸log\" />"] {
+        assert!(at(&def_fn(markup, ""), "src/Ui/HomePage.phem").is_none(), "{markup}");
+    }
+}
+
+#[test]
 fn a_route_name_goes_to_the_page() {
     let src = def_fn("<a href={{ path('gall‸ery') }}>x</a>", "");
     let r = at_page(&src);
@@ -1257,11 +1551,12 @@ fn every_offset(project: &Project, file: &Path, text: &str) {
     let index = Index::new(project, Source::new(file.to_path_buf(), text.to_string()));
 
     for offset in (0..=text.len()).filter(|&o| text.is_char_boundary(o)) {
-        for trigger in [None, Some('<'), Some('>'), Some('$')] {
+        for trigger in [None, Some('<'), Some('>'), Some('$'), Some('-')] {
             complete(&index, offset, trigger);
         }
 
         symbol_at(&index, offset);
+        let _ = crate::rename::prepare(&index, offset);
     }
 }
 
@@ -1281,6 +1576,10 @@ fn no_panic_at_any_offset() {
 
     let odd = "<?phem\n$s = \"é{$a[\"k\"]}\"; /* ♥ */ return <p a=\"😀\" {{ ...b }}>{{ x|y(\"é\") }}{% for é in ü %}</p>; <<<EOT\nx\n";
     every_offset(&project, &root().join("src/odd.phem"), odd);
+
+    // The built-in controllers: the names, the parts and the values.
+    let dialog = "<?phem\nreturn <div data-controller=\"phem-dialog é\" data-phem-dialog-dismiss-value=\"false\"><button data-phem-dialog-target=\"trigger é\">a</button>{{ ok ? <b data-controller=\"phem-tooltip\" /> : '' }}<dialog data-phem-dialog-target=\"popup\" data-controller='";
+    every_offset(&project, &root().join("src/dialog.phem"), dialog);
 }
 
 // --- References ----------------------------------------------------------------------------------
@@ -1323,12 +1622,22 @@ final class TeamPage
 
 /// The project with the `USER` page, and its usages.
 fn with_usages<T>(f: impl FnOnce(&Usages, &Path) -> T) -> T {
-    let file = root().join("src/Ui/TeamPage.phem");
-    let mut project = Project::load(root());
-    project.update_phem(&file, Some(USER));
+    with_files(&[], f)
+}
 
-    let mut sources: Vec<_> = project.phem.keys().filter(|f| **f != file).map(|f| Source::new(f.clone(), std::fs::read_to_string(f).unwrap())).collect();
-    sources.push(Source::new(file.clone(), USER.to_string()));
+/// The project with the `USER` page and the `extra` files (they are not on disk), and its usages.
+fn with_files<T>(extra: &[(&str, &str)], f: impl FnOnce(&Usages, &Path) -> T) -> T {
+    let file = root().join("src/Ui/TeamPage.phem");
+    let mut open: Vec<(PathBuf, &str)> = extra.iter().map(|(name, text)| (root().join(name), *text)).collect();
+    open.push((file.clone(), USER));
+
+    let mut project = Project::load(root());
+    for (path, text) in &open {
+        project.update_phem(path, Some(text));
+    }
+
+    let on_disk = project.phem.keys().filter(|f| !open.iter().any(|(path, _)| path == *f)).map(|f| Source::new(f.clone(), std::fs::read_to_string(f).unwrap()));
+    let sources: Vec<_> = on_disk.chain(open.iter().map(|(path, text)| Source::new(path.clone(), text.to_string()))).collect();
     let usages = Usages::new(&project, sources);
 
     f(&usages, &file)
@@ -1386,6 +1695,357 @@ fn a_page_render_and_magic_methods_get_no_usage_count() {
         let names: Vec<_> = counted(&index.current.parsed, &counter).into_iter().map(|d| d.name).collect();
         assert_eq!(names, ["Counter"]);
     });
+}
+
+// --- Rename --------------------------------------------------------------------------------------
+
+/// Renames the declaration at the first `needle` of a file to `new_name`, in the project with the
+/// `extra` files. Returns the changed files (the path and the new text), in the order of the
+/// files, or the message of a refusal.
+fn renamed_in(extra: &[(&str, &str)], file: &str, needle: &str, new_name: &str) -> Result<Vec<(String, String)>, String> {
+    with_files(extra, |usages, _| {
+        let index = usages.index(&root().join(file)).expect("no file");
+        let offset = index.current.text.find(needle).expect("no needle");
+        let edits = crate::rename::edits(usages, &index, offset, new_name)?;
+
+        // From the last edit to the first one: the offsets of the edits before stay correct.
+        let mut files: Vec<(String, String)> = Vec::new();
+        for edit in edits.iter().rev() {
+            let name = edit.file.strip_prefix(root()).unwrap().display().to_string();
+            if files.last().is_none_or(|(last, _)| *last != name) {
+                files.push((name, usages.index(&edit.file).unwrap().current.text.clone()));
+            }
+
+            files.last_mut().unwrap().1.replace_range(edit.range.0..edit.range.1, &edit.text);
+        }
+
+        files.reverse();
+
+        Ok(files)
+    })
+}
+
+fn renamed(file: &str, needle: &str, new_name: &str) -> Result<Vec<(String, String)>, String> {
+    renamed_in(&[], file, needle, new_name)
+}
+
+/// The name that a rename at the first `needle` of a file changes, `None` when no declaration has
+/// its name there, or the message of a refusal.
+fn prepared_in(extra: &[(&str, &str)], file: &str, needle: &str) -> Result<Option<String>, String> {
+    with_files(extra, |usages, _| {
+        let index = usages.index(&root().join(file)).expect("no file");
+        let offset = index.current.text.find(needle).expect("no needle");
+        let target = crate::rename::prepare(&index, offset)?;
+
+        Ok(target.map(|t| index.current.text[t.range.0..t.range.1].to_string()))
+    })
+}
+
+fn fixture(name: &str) -> &'static str {
+    FILES.iter().find(|(n, _)| *n == name).unwrap().1
+}
+
+fn changed(file: &str, text: impl Into<String>) -> (String, String) {
+    (file.to_string(), text.into())
+}
+
+const CARDS: (&str, &str) = (
+    "src/Ui/Cards/Cards.phem",
+    "<?phem\nnamespace App\\Ui\\Cards;\n\nuse Phem\\Attribute\\Component;\n\n#[Component]\nfunction Card()\n{\n    return <div />;\n}\n\n#[Component]\nfunction BigCard()\n{\n    return <Card />;\n}\n",
+);
+
+#[test]
+fn a_component_rename_changes_the_tags_the_slot_tags_and_the_imports() {
+    let single = ("src/Ui/Single.phem", "<?phem\nnamespace App\\Ui;\n\nuse function App\\Ui\\Common\\Layout;\n\nfunction Single()\n{\n    return <Layout title=\"a\"><\\App\\Ui\\Common\\Layout title=\"b\" /></Layout>;\n}\n");
+    let files = renamed_in(&[single], "src/Ui/Common/Layout.phem", "Layout(", "Shell").unwrap();
+    assert_eq!(
+        files,
+        [
+            changed("src/Ui/Common/Layout.phem", fixture("src/Ui/Common/Layout.phem").replace("function Layout(", "function Shell(")),
+            // The import, the tag, the closing tag, and a qualified tag (its last part).
+            changed(single.0, single.1.replace("Layout", "Shell")),
+            // The name in a group import, the tag, the slot tag and their closing tags.
+            changed("src/Ui/TeamPage.phem", USER.replace("Layout", "Shell")),
+        ]
+    );
+    assert!(files[2].1.contains("<Shell.footer><Avatar name=y /></Shell.footer>\n            </Shell>"), "{}", files[2].1);
+
+    // A self-closed tag.
+    let files = renamed("src/Ui/Common/Layout.phem", "Avatar(", "Portrait").unwrap();
+    assert_eq!(files[1], changed("src/Ui/TeamPage.phem", USER.replace("Avatar", "Portrait")));
+}
+
+#[test]
+fn a_rename_changes_a_name_in_a_group_import() {
+    let deck = ("src/Ui/Deck.phem", "<?phem\nnamespace App\\Ui;\n\nuse function App\\Ui\\Cards\\{BigCard, Card};\n\nfunction Deck()\n{\n    return <div><Card /><BigCard /></div>;\n}\n");
+    let files = renamed_in(&[CARDS, deck], CARDS.0, "Card()", "Tile").unwrap();
+    assert_eq!(
+        files,
+        [
+            changed(CARDS.0, CARDS.1.replace("function Card()", "function Tile()").replace("<Card />", "<Tile />")),
+            // `BigCard` stays.
+            changed(deck.0, deck.1.replace("{BigCard, Card}", "{BigCard, Tile}").replace("<Card />", "<Tile />")),
+        ]
+    );
+
+    let files = renamed_in(&[CARDS, deck], CARDS.0, "BigCard()", "Hero").unwrap();
+    assert_eq!(files[1], changed(deck.0, deck.1.replace("BigCard", "Hero")));
+}
+
+#[test]
+fn an_import_with_an_alias_keeps_its_alias() {
+    let deck = ("src/Ui/Deck.phem", "<?phem\nnamespace App\\Ui;\n\nuse function App\\Ui\\Cards\\Card as Panel;\n\nfunction Deck()\n{\n    return <Panel></Panel>;\n}\n");
+    let files = renamed_in(&[CARDS, deck], CARDS.0, "Card()", "Tile").unwrap();
+    assert_eq!(files[1], changed(deck.0, deck.1.replace("Cards\\Card as Panel", "Cards\\Tile as Panel")), "the `<Panel>` tags stay");
+}
+
+#[test]
+fn a_class_component_rename_changes_its_php_names() {
+    let board = ("src/Ui/Board.phem", "<?phem\nnamespace App\\Ui;\n\nuse App\\Ui\\Common\\Counter;\n\nfunction Board(?Counter $other = null)\n{\n    $name = Counter::class;\n\n    return <Counter max={{ 3 }} />;\n}\n");
+    let files = renamed_in(&[board], "src/Ui/Common/Counter.phem", "Counter\n", "Tally").unwrap();
+    assert_eq!(
+        files,
+        [
+            // The import, the type, the class name and the tag.
+            changed(board.0, board.1.replace("Counter", "Tally")),
+            changed("src/Ui/Common/Counter.phem", fixture("src/Ui/Common/Counter.phem").replace("final class Counter", "final class Tally")),
+        ]
+    );
+}
+
+#[test]
+fn a_function_rename_changes_its_calls() {
+    let files = renamed("src/Ui/Common/Layout.phem", "Initials(", "Letters").unwrap();
+    assert_eq!(
+        files,
+        [
+            changed("src/Ui/Common/Layout.phem", fixture("src/Ui/Common/Layout.phem").replace("function Initials(", "function Letters(")),
+            changed("src/Ui/TeamPage.phem", USER.replace("Initials", "Letters")),
+        ]
+    );
+    assert!(files[1].1.contains("$short = Letters('Ada');"));
+}
+
+#[test]
+fn a_method_rename_changes_the_calls_and_the_twig_handlers() {
+    // `$this->increment()` and `onClick={{ increment }}`.
+    let files = renamed("src/Ui/TeamPage.phem", "increment(): void", "add").unwrap();
+    assert_eq!(files, [changed("src/Ui/TeamPage.phem", USER.replace("increment", "add"))]);
+    assert!(files[0].1.contains("$this->add();") && files[0].1.contains("onClick={{ add }}"));
+
+    // A handler with arguments. The method of another class with the same name stays.
+    let stepper = ("src/Ui/Stepper.phem", "<?phem\nnamespace App\\Ui;\n\nuse Phem\\Attribute\\Component;\n\n#[Component]\nfinal class Stepper\n{\n    public function increment(int $by): void\n    {\n    }\n\n    public function render()\n    {\n        return <button onClick={{ increment(2) }}>+</button>;\n    }\n}\n");
+    let files = renamed_in(&[stepper], stepper.0, "increment(int", "add").unwrap();
+    assert_eq!(files, [changed(stepper.0, stepper.1.replace("increment", "add"))]);
+}
+
+const SHAPE: (&str, &str) = (
+    "src/Ui/Shapes/Shape.phem",
+    "<?phem\nnamespace App\\Ui\\Shapes;\n\nabstract class Shape\n{\n    public function area(): int\n    {\n        return 0;\n    }\n\n    public function label(): string\n    {\n        return (string) $this->area();\n    }\n}\n\nfinal class Room\n{\n    public function area(): int\n    {\n        return 9;\n    }\n}\n",
+);
+
+const SQUARE: (&str, &str) = (
+    "src/Ui/Shapes/Square.phem",
+    "<?phem\nnamespace App\\Ui\\Shapes;\n\nfinal class Square extends Shape\n{\n    public function area(): int\n    {\n        return 4;\n    }\n}\n\nfinal class Circle extends Shape\n{\n    public function double(): int\n    {\n        return 2 * $this->area();\n    }\n}\n",
+);
+
+#[test]
+fn a_method_rename_changes_the_overrides() {
+    let expected = [
+        // The parent class and its call. `Room::area()` is another method.
+        changed(SHAPE.0, SHAPE.1.replacen("area", "surface", 2)),
+        // The child class, and the call in a child class with no override.
+        changed(SQUARE.0, SQUARE.1.replace("area", "surface")),
+    ];
+
+    // From the child class, and from the parent class.
+    assert_eq!(renamed_in(&[SHAPE, SQUARE], SQUARE.0, "area(): int", "surface").unwrap(), expected);
+    assert_eq!(renamed_in(&[SHAPE, SQUARE], SHAPE.0, "area(): int", "surface").unwrap(), expected);
+}
+
+#[test]
+fn a_page_rename_changes_its_default_route_name() {
+    let nav = (
+        "src/Ui/Nav.phem",
+        "<?phem\nnamespace App\\Ui;\n\nuse App\\Ui\\Gallery\\GalleryPage;\n\nfunction Nav()\n{\n    return <nav><a href={{ path('gallery') }}>a</a><a href={{ url('app_ui_gallery_gallerypage_1', {id: 1}) }}>b</a><a href={{ path(GalleryPage) }}>c</a><a href={{ path('app_ui_teampage') }}>d</a></nav>;\n}\n",
+    );
+
+    // The route with `name: 'gallery'` keeps its name.
+    let files = renamed_in(&[nav], "src/Ui/Gallery/GalleryPage.phem", "GalleryPage\n", "ShowPage").unwrap();
+    assert_eq!(
+        files,
+        [
+            changed("src/Ui/Gallery/GalleryPage.phem", fixture("src/Ui/Gallery/GalleryPage.phem").replace("final class GalleryPage", "final class ShowPage")),
+            changed(nav.0, nav.1.replace("GalleryPage", "ShowPage").replace("app_ui_gallery_gallerypage_1", "app_ui_gallery_showpage_1")),
+        ]
+    );
+
+    let files = renamed_in(&[nav], "src/Ui/TeamPage.phem", "TeamPage\n", "CrewPage").unwrap();
+    assert_eq!(files, [changed(nav.0, nav.1.replace("app_ui_teampage", "app_ui_crewpage")), changed("src/Ui/TeamPage.phem", USER.replace("TeamPage", "CrewPage"))]);
+}
+
+#[test]
+fn a_rename_from_a_tag_is_the_rename_of_its_component() {
+    let from_declaration = renamed("src/Ui/Common/Layout.phem", "Avatar(", "Portrait").unwrap();
+    assert_eq!(renamed("src/Ui/TeamPage.phem", "Avatar name=y", "Portrait").unwrap(), from_declaration);
+    assert_eq!(renamed("src/Ui/TeamPage.phem", "Avatar, Initials", "Portrait").unwrap(), from_declaration, "from the import");
+    assert_eq!(from_declaration.len(), 2);
+
+    // The same name: no edit.
+    assert_eq!(renamed("src/Ui/TeamPage.phem", "Avatar name=y", "Avatar").unwrap(), []);
+}
+
+#[test]
+fn a_class_rename_keeps_the_labels_and_the_enum_cases() {
+    let money = (
+        "src/Ui/Money/Money.phem",
+        "<?phem\nnamespace App\\Ui\\Money;\n\nenum Currency: string\n{\n    case Eur = 'eur';\n}\n\nenum Kind\n{\n    case Currency;\n}\n\nfinal class Money\n{\n    public function __construct(public int $amount, public Currency $currency)\n    {\n    }\n}\n\nfunction price(): Money\n{\n    return new Money(amount: 5, currency: Currency::Eur);\n}\n",
+    );
+
+    // Not the label `currency:`, the case `Currency` and the variable `$currency`.
+    let expected = money.1.replace("enum Currency", "enum Unit").replace("public Currency $", "public Unit $").replace("Currency::Eur", "Unit::Eur");
+    assert_eq!(renamed_in(&[money], money.0, "Currency: string", "Unit").unwrap(), [changed(money.0, expected)]);
+}
+
+#[test]
+fn a_page_rename_keeps_a_route_name_that_is_the_name_of_the_page() {
+    // The route has a `name:` argument.
+    let login = ("src/Ui/Auth/Login.phem", "<?phem\nnamespace App\\Ui\\Auth;\n\nuse Phem\\Attribute\\Page;\n\n#[Page('/login', name: 'login')]\nfunction Login()\n{\n    return <a href={{ path('login') }}>a</a>;\n}\n");
+    assert_eq!(renamed_in(&[login], login.0, "Login()", "SignIn").unwrap(), [changed(login.0, login.1.replace("function Login", "function SignIn"))]);
+    assert_eq!(prepared_in(&[login], login.0, "login') }}"), Ok(None));
+
+    // The default route name of a page with no namespace is its name in lowercase.
+    let home = ("src/Home.phem", "<?phem\n\nuse Phem\\Attribute\\Page;\n\n#[Page('/')]\nfunction Home()\n{\n    return <a href={{ path('home') }}>a</a>;\n}\n");
+    assert_eq!(renamed_in(&[home], home.0, "Home()", "Landing").unwrap(), [changed(home.0, home.1.replace("function Home", "function Landing").replace("path('home')", "path('landing')"))]);
+}
+
+#[test]
+fn a_rename_changes_the_letter_case_and_keeps_the_comments_and_the_strings() {
+    let notes = (
+        "src/Ui/Notes.phem",
+        "<?phem\nnamespace App\\Ui;\n\nuse function App\\Ui\\Common\\Initials;\n\n// Initials of the name.\nfunction Notes(): string\n{\n    return 'Initials: ' . Initials('Ada');\n}\n\nfunction Marked()\n{\n    return <p title=\"Initials\">{# Initials #}Initials</p>;\n}\n",
+    );
+    let files = renamed_in(&[notes], "src/Ui/Common/Layout.phem", "Initials(", "INITIALS").unwrap();
+    assert!(files.contains(&changed(notes.0, notes.1.replace("\\Initials;", "\\INITIALS;").replace(". Initials(", ". INITIALS("))), "{files:?}");
+
+    // A method: the same name with other letter cases is not another method.
+    let files = renamed("src/Ui/TeamPage.phem", "increment(): void", "Increment").unwrap();
+    assert!(files[0].1.contains("function Increment(): void") && files[0].1.contains("onClick={{ Increment }}"), "{}", files[0].1);
+}
+
+#[test]
+fn a_rename_is_refused() {
+    let refused = |extra: &[(&str, &str)], file: &str, needle: &str, new_name: &str| renamed_in(extra, file, needle, new_name).expect_err(needle);
+
+    // The declaration is in a `.php` file.
+    let lab = ("src/Ui/Lab.phem", "<?phem\nnamespace App\\Ui;\n\nuse App\\Model\\{Named, Scientist};\n\nfinal class Chemist extends Scientist\n{\n    public function isFamous(): bool\n    {\n        return true;\n    }\n}\n\nfinal class Label implements Named\n{\n    public function displayName(): string\n    {\n        return '';\n    }\n}\n");
+    assert_eq!(refused(&[lab], lab.0, "Scientist\n", "Person"), "`Scientist` is in `src/Model/Scientist.php`: the rename changes only the `.phem` files of the project");
+    assert_eq!(prepared_in(&[lab], lab.0, "Scientist\n").unwrap_err(), "`Scientist` is in `src/Model/Scientist.php`: the rename changes only the `.phem` files of the project");
+
+    // Phem and PHP call the method by its name.
+    assert_eq!(refused(&[], "src/Ui/TeamPage.phem", "render()", "show"), "Phem and PHP call `render()` by its name: it cannot have another name");
+    assert_eq!(refused(&[], "src/Ui/Common/Counter.phem", "__construct", "make"), "Phem and PHP call `__construct()` by its name: it cannot have another name");
+
+    // A parent class or an interface outside the `.phem` files declares the method.
+    assert_eq!(refused(&[lab], lab.0, "isFamous", "isKnown"), "`App\\Model\\Scientist` declares `isFamous()` in `src/Model/Scientist.php`: the rename changes only the `.phem` files of the project");
+    assert_eq!(refused(&[lab], lab.0, "displayName", "title"), "`App\\Model\\Named` declares `displayName()` in `src/Model/Named.php`: the rename changes only the `.phem` files of the project");
+    assert!(prepared_in(&[lab], lab.0, "isFamous").is_err(), "also before the new name");
+
+    // The new name.
+    for name in ["", "2x", "a-b", "a b", "Shéll"] {
+        assert_eq!(refused(&[], "src/Ui/Common/Layout.phem", "Layout(", name), format!("`{name}` is not a PHP name: use letters, digits and `_`, and no digit at the start"));
+    }
+
+    assert_eq!(refused(&[], "src/Ui/Common/Layout.phem", "Layout(", "shell"), "the name of a component starts with an uppercase letter: `<shell>` is an HTML element");
+    assert_eq!(refused(&[], "src/Ui/Common/Layout.phem", "Initials(", "return"), "`return` is a reserved word of PHP");
+    assert_eq!(refused(&[], "src/Ui/Common/Counter.phem", "Counter\n", "String"), "`String` is the name of a type of PHP");
+    assert!(renamed("src/Ui/Common/Layout.phem", "Initials(", "letters").is_ok(), "a plain function can start with a lowercase letter");
+
+    // The namespace has the name.
+    assert_eq!(refused(&[], "src/Ui/Common/Layout.phem", "Layout(", "Avatar"), "`App\\Ui\\Common\\Avatar` is already a function");
+    assert_eq!(refused(&[], "src/Ui/Common/Layout.phem", "Layout(", "Counter"), "`App\\Ui\\Common\\Counter` is already a class");
+
+    // The class, a parent class or a child class has a method with the name.
+    assert_eq!(refused(&[], "src/Ui/TeamPage.phem", "increment(): void", "reset"), "`App\\Ui\\TeamPage` already has a method `reset()`");
+    assert_eq!(refused(&[SHAPE, SQUARE], SQUARE.0, "area(): int", "label"), "`App\\Ui\\Shapes\\Shape` already has a method `label()`");
+    assert_eq!(refused(&[SHAPE, SQUARE], SHAPE.0, "area(): int", "double"), "`App\\Ui\\Shapes\\Circle` already has a method `double()`");
+
+    // A file with a usage imports another symbol with the name.
+    let slugs = ("src/Ui/Slugs.phem", "<?phem\nnamespace App\\Ui;\n\nuse function Acme\\slugify;\nuse function App\\Ui\\Common\\Initials;\n\nfunction Slugs(): string\n{\n    return slugify(Initials('Ada'));\n}\n");
+    assert_eq!(refused(&[slugs], "src/Ui/Common/Layout.phem", "Initials(", "slugify"), "`src/Ui/Slugs.phem` imports another `slugify`: `Acme\\slugify`");
+
+    // The file of the declaration imports another symbol with the name.
+    let solo = ("src/Ui/Solo.phem", "<?phem\nnamespace App\\Ui;\n\nuse function App\\Ui\\Common\\Avatar;\n\nfunction Solo()\n{\n    return 1;\n}\n");
+    assert_eq!(refused(&[solo], solo.0, "Solo()", "Avatar"), "`src/Ui/Solo.phem` imports another `Avatar`: `App\\Ui\\Common\\Avatar`");
+
+    // A file with a usage uses another symbol of its namespace with the name.
+    let deck = ("src/Ui/Decks/Deck.phem", "<?phem\nnamespace App\\Ui\\Decks;\n\nuse Phem\\Attribute\\Component;\n\nuse function App\\Ui\\Cards\\Card;\n\n#[Component]\nfunction Tile()\n{\n    return <b />;\n}\n\nfunction Deck()\n{\n    return <div><Card /><Tile /></div>;\n}\n");
+    assert_eq!(refused(&[CARDS, deck], CARDS.0, "Card()", "Tile"), "`src/Ui/Decks/Deck.phem` uses another `Tile`: `App\\Ui\\Decks\\Tile`");
+
+    // A tag takes a function import before a class import: for a component, an import of the
+    // other kind with the name is also another symbol.
+    let board = ("src/Ui/Decks/Board.phem", "<?phem\nnamespace App\\Ui\\Decks;\n\nuse App\\Ui\\Common\\Counter;\n\nuse function App\\Ui\\Cards\\Card;\n\nfunction Board()\n{\n    return <div><Card /><Counter /></div>;\n}\n");
+    assert_eq!(refused(&[CARDS, board], CARDS.0, "Card()", "Counter"), "`src/Ui/Decks/Board.phem` imports another `Counter`: `App\\Ui\\Common\\Counter`");
+
+    // The cursor is on an alias.
+    let frame = ("src/Ui/Frame.phem", "<?phem\nnamespace App\\Ui;\n\nuse function App\\Ui\\Common\\Layout as Frame;\n\nfunction Framed()\n{\n    return <Frame title=\"a\" />;\n}\n");
+    assert_eq!(refused(&[frame], frame.0, "Frame title", "Shell"), "`Frame` is an alias of `App\\Ui\\Common\\Layout`: change it in the `use` statement");
+    assert_eq!(refused(&[frame], frame.0, "Frame;", "Shell"), "`Frame` is an alias of `App\\Ui\\Common\\Layout`: change it in the `use` statement");
+
+    // Another component replaces the component in the tags.
+    let plates = ("src/Ui/Plates.phem", "<?phem\nnamespace App\\Ui;\n\nuse Phem\\Attribute\\Component;\n\n#[Component]\nfunction Plate()\n{\n    return <div />;\n}\n\n#[Component(replaces: Plate::class)]\nfunction MyPlate()\n{\n    return <b />;\n}\n\nfunction Table()\n{\n    return <Plate />;\n}\n");
+    assert_eq!(refused(&[plates], plates.0, "Plate()", "Dish"), "`App\\Ui\\MyPlate` replaces `App\\Ui\\Plate` in the tags: the rename cannot change them");
+    assert_eq!(refused(&[plates], plates.0, "Plate />", "Dish"), "`App\\Ui\\MyPlate` replaces `App\\Ui\\Plate` in the tags: the rename cannot change them");
+    assert_eq!(renamed_in(&[plates], plates.0, "MyPlate()", "OurPlate").unwrap(), [changed(plates.0, plates.1.replace("MyPlate", "OurPlate"))], "the replacement has its own name");
+
+    // No declaration at the cursor.
+    assert_eq!(refused(&[], "src/Ui/TeamPage.phem", "title=x", "name"), "no function, class or method has its name here");
+}
+
+#[test]
+fn a_declaration_of_a_package_is_not_renamed() {
+    let dir = package_project("vendor");
+    let project = Project::load(&dir);
+    let (text, offset) = cursor(&format!("{PAGE}use function Acme\\Ui\\Badge;\n\nfunction HomePage()\n{{\n    return <Ba‸dge label=\"x\" />;\n}}\n"));
+    let index = Index::new(&project, Source::new(dir.join("src/Ui/HomePage.phem"), text));
+    assert_eq!(crate::rename::prepare(&index, offset).unwrap_err(), "`Badge` is in `vendor/acme/ui/components/Badge.phem`: the rename changes only the `.phem` files of the project");
+
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn no_rename_at_a_prop_a_slot_or_an_html_tag() {
+    let none = |needle: &str| assert_eq!(prepared_in(&[], "src/Ui/TeamPage.phem", needle), Ok(None), "{needle}");
+    none("title=x");
+    none("footer><Avatar");
+    none("button onClick");
+    none("$short =");
+    none("short }}");
+    none("this->count");
+    none("count++");
+    none("Attribute\\{Component");
+    none("namespace");
+
+    // A declaration, a tag, and the component part of a slot tag.
+    let name = |needle: &str| prepared_in(&[], "src/Ui/TeamPage.phem", needle).unwrap();
+    assert_eq!(name("increment(): void").as_deref(), Some("increment"));
+    assert_eq!(name("increment }}").as_deref(), Some("increment"));
+    assert_eq!(name("Layout title=x").as_deref(), Some("Layout"));
+    assert_eq!(name("Layout.footer").as_deref(), Some("Layout"));
+    assert_eq!(name("TeamPage").as_deref(), Some("TeamPage"));
+
+    // A route name is not the name of its page.
+    let nav = ("src/Ui/Nav.phem", "<?phem\nnamespace App\\Ui;\n\nfunction Nav()\n{\n    return <a href={{ path('app_ui_teampage') }}>d</a>;\n}\n");
+    assert_eq!(prepared_in(&[nav], nav.0, "app_ui_teampage"), Ok(None));
+}
+
+#[test]
+fn a_use_statement_resolves_the_exact_name() {
+    let src = "<?phem\nnamespace App\\Ui\\Cards;\n\nuse function App\\Ui\\Cards\\{BigCard, Ca‸rd};\n\nfunction BigCard() {}\n\nfunction Card() {}\n";
+    assert_eq!(line_of(&at(src, "src/Ui/Cards/Cards.phem").unwrap(), src), 7, "`Card`, not `BigCard`");
+
+    let src = src.replace("Ca‸rd", "Card").replace("{BigCard", "{Big‸Card");
+    assert_eq!(line_of(&at(&src, "src/Ui/Cards/Cards.phem").unwrap(), &src), 5);
 }
 
 // --- Class names in markup -----------------------------------------------------------------------

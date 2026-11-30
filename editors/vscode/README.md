@@ -42,9 +42,19 @@ Rust.
   `<style>`.
 - **Diagnostics as you type**, also for unsaved changes. The extension checks all the `.phem`
   files in your source directory, because one file can use the components of another file.
-- **Completion** for components and their props and slots, HTML elements and attributes, Phem
-  events (`onClick`) and attributes (`phem:loading`), Twig variables, filters and tags, PHP
-  members, and route names in `path('...')`.
+- **Completion** for components and their props and slots, the values of a backed enum prop
+  (`<Button variant="|" />`), HTML elements and attributes, Phem events (`onClick`) and
+  attributes (`phem:loading`), Twig variables, filters and tags, PHP members, and route names in
+  `path('...')`. For the built-in controllers: the names in `data-controller`, the
+  `data-phem-<controller>-target` attributes and their parts, and the
+  `data-phem-<controller>-<name>-value` attributes. The hover shows their docs.
+- **Quick fixes** (`Cmd`+`.` or `Ctrl`+`.`): add the `use` import of an unknown component (E010)
+  or of an attribute (W004), change the old slot syntax `<Card:footer>` to `<Card.footer>`
+  (E013), self-close a void element (E004), and remove the copy of a property (H001).
+- **Rename** (`F2`) of components, functions, classes and methods, at the declaration or at a
+  usage. It changes the tags, the closing tags, the slot tags, the imports, the PHP names and the
+  Twig handlers in the `.phem` files. A method changes with its overrides, and a page changes its
+  default route name in `path('...')`.
 - **Auto import.** When you accept a component, a class or a function, the extension adds the
   `use` statement.
 - **Go to definition** (`F12` or `Cmd`+click) on components, slots, props, PHP symbols, Twig
@@ -91,6 +101,8 @@ Twig and HTML support in these files.
 - Generic types are not read. For example, `@extends ServiceEntityRepository<Scientist>` does not
   make `find()` return a `Scientist`. Add a `@return` or `@var` tag instead.
 - Find references searches only `.phem` files, not `.php` files.
+- Rename changes only `.phem` files. It does not change a `.php` file that uses the name, or a
+  name in a string or a comment, and it does not rename the file.
 
 ## Links
 

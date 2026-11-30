@@ -2,11 +2,15 @@
 //! calls and the Twig handlers of a method, in the `.phem` files of a project. Each name with the
 //! name of the declaration is a candidate: it is a reference when the resolver of the definition
 //! ([`symbol_at`]) resolves it to the declaration.
+//!
+//! The rename uses the same search for each name in the code ([`Usages::occurrences`]): an import,
+//! a closing tag and a slot tag also have the name.
 
 use crate::classes::{Index, Source};
 use crate::decl::Parsed;
 use crate::project::{routes_of, Project};
 use crate::resolve::{symbol_at, Location};
+use crate::scanner::{scan, Context};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
@@ -60,10 +64,13 @@ pub fn counted(parsed: &Parsed, file: &Path) -> Vec<Declaration> {
         .map(|(_, offset)| offset)
         .collect();
 
-    declarations(parsed, file)
-        .into_iter()
-        .filter(|d| !page_offsets.contains(&d.location.offset) && !d.name.eq_ignore_ascii_case("render") && !d.name.starts_with("__"))
-        .collect()
+    declarations(parsed, file).into_iter().filter(|d| !page_offsets.contains(&d.location.offset) && !called_by_name(&d.name)).collect()
+}
+
+/// Whether Phem or PHP calls a method by its name: `render()` and the magic methods
+/// (`__construct()`, `__toString()`).
+pub fn called_by_name(name: &str) -> bool {
+    name.eq_ignore_ascii_case("render") || name.starts_with("__")
 }
 
 /// The declaration with its name at `offset` of a parsed file.
@@ -125,26 +132,58 @@ impl<'p> Usages<'p> {
         Some(Index::new(self.project, source.clone()).with_open(self.open.clone()))
     }
 
+    /// The sources, in the order of the files.
+    pub fn sources(&self) -> &[Rc<Source>] {
+        &self.sources
+    }
+
     /// The references of each declaration, in the order of the files.
     pub fn find(&self, targets: &[Declaration]) -> Vec<Vec<Reference>> {
-        let mut found = vec![Vec::new(); targets.len()];
+        let words: Vec<(&str, &Location)> = targets.iter().map(|t| (t.name.as_str(), &t.location)).collect();
+
+        self.search(&words, is_usage).into_iter().map(|list| list.into_iter().map(|m| Reference { file: m.file, range: m.symbol }).collect()).collect()
+    }
+
+    /// Each name that resolves to each declaration, in the order of the files: also in an import,
+    /// a closing tag and a slot tag. The range is the word with the name of the declaration, so a
+    /// qualified name (`\App\Ui\Common\Layout`) has only its last part. A route name
+    /// (`path('login')`) is not a name of its page: see [`in_twig_string`].
+    pub fn occurrences(&self, targets: &[Declaration]) -> Vec<Vec<Reference>> {
+        let words: Vec<(&str, &Location)> = targets.iter().map(|t| (t.name.as_str(), &t.location)).collect();
+
+        self.search(&words, |source, start, _| !in_twig_string(&source.text, start)).into_iter().map(|list| list.into_iter().map(|m| Reference { file: m.file, range: m.word }).collect()).collect()
+    }
+
+    /// The route names in the Twig code (`path('app_ui_teampage')`) that are the route `name` of
+    /// the page `target`.
+    pub fn route_names(&self, target: &Declaration, name: &str) -> Vec<Reference> {
+        let exact = |source: &Source, start: usize, end: usize| &source.text[start..end] == name;
+
+        self.search(&[(name, &target.location)], exact).remove(0).into_iter().map(|m| Reference { file: m.file, range: m.word }).collect()
+    }
+
+    /// The words of the sources that resolve to a location, for each pair of a word and a
+    /// location, in the order of the files. `candidate` filters the words before the resolver
+    /// runs: it gets the source and the byte range of the word.
+    fn search(&self, words: &[(&str, &Location)], candidate: impl Fn(&Source, usize, usize) -> bool) -> Vec<Vec<Match>> {
+        let mut found = vec![Vec::new(); words.len()];
         let mut names: HashMap<String, Vec<usize>> = HashMap::new();
-        for (i, t) in targets.iter().enumerate() {
-            names.entry(t.name.to_ascii_lowercase()).or_default().push(i);
+        for (i, (word, _)) in words.iter().enumerate() {
+            names.entry(word.to_ascii_lowercase()).or_default().push(i);
         }
 
         for source in &self.sources {
             let index = Index::new(self.project, source.clone()).with_open(self.open.clone());
-            for (start, end) in words(&source.text) {
+            for (start, end) in words_of(&source.text) {
                 let Some(list) = names.get(&source.text[start..end].to_ascii_lowercase()) else { continue };
-                if !is_usage(source, start, end) {
+                if !candidate(source, start, end) {
                     continue;
                 }
 
                 let Some(symbol) = symbol_at(&index, start) else { continue };
                 let Some(location) = symbol.location else { continue };
-                for &i in list.iter().filter(|&&i| targets[i].location == location) {
-                    found[i].push(Reference { file: source.file.clone(), range: symbol.range });
+                for &i in list.iter().filter(|&&i| *words[i].1 == location) {
+                    found[i].push(Match { file: source.file.clone(), word: (start, end), symbol: symbol.range });
                 }
             }
         }
@@ -153,8 +192,28 @@ impl<'p> Usages<'p> {
     }
 }
 
+/// Whether `offset` of a text is in a string of the Twig code. The resolver gives the page of a
+/// route name there, and the route name is not the name of the page.
+pub fn in_twig_string(text: &str, offset: usize) -> bool {
+    matches!(scan(&text[..offset]).context, Some(Context::Twig(ctx)) if ctx.quote.is_some())
+}
+
+/// Whether a text has the word `name`, in any letter case.
+pub fn has_word(text: &str, name: &str) -> bool {
+    words_of(text).into_iter().any(|(start, end)| text[start..end].eq_ignore_ascii_case(name))
+}
+
+/// A word that resolves to a location: its byte range, and the range of the symbol that the
+/// resolver gives (the whole of a qualified name).
+#[derive(Clone)]
+struct Match {
+    file: PathBuf,
+    word: (usize, usize),
+    symbol: (usize, usize),
+}
+
 /// The byte ranges of the names (`[A-Za-z_][A-Za-z0-9_]*`) of a text.
-fn words(text: &str) -> Vec<(usize, usize)> {
+fn words_of(text: &str) -> Vec<(usize, usize)> {
     let t = text.as_bytes();
     let is_word = |c: u8| c.is_ascii_alphanumeric() || c == b'_';
 

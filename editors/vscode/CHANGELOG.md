@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.13.0
+
+- A name in a group import goes to its own symbol: in
+  `use function App\Ui\Cards\{BigCard, Card};`, go to definition and hover on `Card` open `Card`,
+  not `BigCard`. The label of a named argument (`currency: Currency::Eur`) and the name of an
+  enum case (`case Card;`) are not class names any more.
+- Completion for the value of a backed enum prop: `<Button variant="|" />` shows the values of
+  the cases. The prop item writes `variant=""`.
+- Quick fixes for an unknown component (E010, add the import), an attribute without its `use`
+  import (W004), the old slot syntax `<Card:footer>` (E013), and a void element that is not
+  self-closed (E004).
+- Rename for components, functions, classes and methods. It changes the tags, the closing tags,
+  the slot tags, the imports, the PHP names and the Twig handlers in the `.phem` files.
+- Completion and hover for the built-in controllers: the `data-controller` values, the
+  `data-phem-<controller>-target` attributes and their parts, and the
+  `data-phem-<controller>-<name>-value` attributes.
+
 ## 0.12.0
 
 - Completion for the `palette_script()` Twig function of the `phem-palette` controller.

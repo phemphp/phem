@@ -8,6 +8,22 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- The language server resolves a name in a group import to its own symbol: in
+  `use function App\Ui\Cards\{BigCard, Card};`, go to definition and hover on `Card` open `Card`,
+  not `BigCard`. The label of a named argument (`currency: Currency::Eur`) and the name of an
+  enum case (`case Card;`) are not class names any more.
+- The language server completes the value of a backed enum prop: `<Button variant="|" />` shows
+  the values of the cases. The prop item writes `variant=""`.
+- The language server has quick fixes for an unknown component (E010, add the import), an
+  attribute without its `use` import (W004), the old slot syntax `<Card:footer>` (E013), and a
+  void element that is not self-closed (E004).
+- The language server renames components, functions, classes and methods. It changes the tags,
+  the closing tags, the slot tags, the imports, the PHP names and the Twig handlers in the
+  `.phem` files.
+- The language server has completion and hover for the built-in controllers: the
+  `data-controller` values, the `data-phem-<controller>-target` attributes and their parts, and
+  the `data-phem-<controller>-<name>-value` attributes.
+
 ## 0.10.2 (2026-11-24)
 
 - phem requires `twig/twig` 3.31.1 or higher, the security release of Twig. Twig 3.31 also

@@ -6,7 +6,7 @@
 //! unsaved): it replaces the file on disk. The `open` sources replace their files too. The index
 //! caches the lookups of the request.
 
-use crate::decl::{param_text, parse, Method, Param, Parsed};
+use crate::decl::{param_text, parse, ClassConst, Method, Param, Parsed};
 use crate::project::{Project, SymbolKind};
 use crate::scanner::code_of;
 use crate::types::{resolve_name, to_type, Type, TypeCtx};
@@ -374,6 +374,21 @@ impl<'a> Index<'a> {
             .iter()
             .find(|m| kind.is_none_or(|k| m.kind == k) && if m.kind == MemberKind::Property { m.name == name } else { m.name.eq_ignore_ascii_case(name) })
             .cloned()
+    }
+
+    /// The cases of a backed enum, in the order of the enum. `None` when the class is not an enum,
+    /// has no case, or has a case with no literal value (a pure enum, a constant expression): the
+    /// same rule as E018 of the compiler.
+    pub fn backed_cases(&self, fqn: &str) -> Option<Vec<ClassConst>> {
+        let found = self.find(SymbolKind::Class, fqn)?;
+        let cls = found.class();
+        if cls.kind != "enum" {
+            return None;
+        }
+
+        let cases: Vec<ClassConst> = cls.constants.iter().filter(|c| c.is_case).cloned().collect();
+
+        (!cases.is_empty() && cases.iter().all(|c| c.value.is_some())).then_some(cases)
     }
 
     /// True if `fqn` extends or uses `ancestor` (a parent class or a trait in the sources), up to

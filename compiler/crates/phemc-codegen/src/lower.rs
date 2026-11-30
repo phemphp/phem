@@ -3,7 +3,7 @@
 use phemc_analyze::{is_bound_type, Class, ComponentDef, Enums, FileInfo, Kind, Param, Prop, Registry};
 use phemc_syntax::diag::codes;
 use phemc_syntax::markup::{Attr, AttrKind, AttrValue, Block, Element, ExprPart, Node, StrPart, TwigExpr};
-use phemc_syntax::{Diagnostic, Span};
+use phemc_syntax::{Diagnostic, Fix, Import, ImportKind, Span};
 use std::collections::{HashMap, HashSet};
 
 use crate::classes::ClassNames;
@@ -1806,7 +1806,7 @@ impl<'a> Lowerer<'a> {
     fn component(&mut self, e: &Element, out: &mut String) {
         // A slot tag outside the tag of its component.
         if e.name.contains(':') {
-            self.old_slot_syntax(&e.name, e.name_span);
+            self.old_slot_syntax(e);
             return;
         }
 
@@ -1828,7 +1828,25 @@ impl<'a> Lowerer<'a> {
                 (None, None) => format!("declare `#[Component] function {short}()` in a .phem file, or check the `use` imports"),
             };
 
-            self.error(codes::UNKNOWN_COMPONENT, format!("unknown component `<{}>` (resolved to `{fqcn}`)", e.name), e.name_span).help = Some(help);
+            // The import of each component with the name. A qualified tag has no short name to
+            // import, a plain function needs `#[Component]`, and a page is not a tag (E056). A
+            // function import with the name of the tag stays the component of the tag: another
+            // import changes nothing.
+            let imported = self.info.function_uses.contains_key(&e.name.to_ascii_lowercase());
+            let fixes: Vec<Fix> = similar
+                .iter()
+                .filter(|_| !e.name.contains('\\') && plain.is_none() && !imported)
+                .filter(|s| !self.reg[**s].page)
+                .map(|s| {
+                    let kind = if phemc_analyze::is_builtin(s) || self.reg[*s].kind == Kind::Class { ImportKind::Class } else { ImportKind::Function };
+
+                    Fix { title: format!("Import `{s}`"), edits: vec![], imports: vec![Import { kind, fqn: s.to_string() }] }
+                })
+                .collect();
+
+            let error = self.error(codes::UNKNOWN_COMPONENT, format!("unknown component `<{}>` (resolved to `{fqcn}`)", e.name), e.name_span);
+            error.help = Some(help);
+            error.fixes = fixes;
             return;
         };
 
@@ -1972,7 +1990,7 @@ impl<'a> Lowerer<'a> {
         let mut default_children: Vec<&Node> = Vec::new();
         for c in &e.children {
             match c {
-                Node::Element(s) if s.name.starts_with(&old_prefix) => self.old_slot_syntax(&s.name, s.name_span),
+                Node::Element(s) if s.name.starts_with(&old_prefix) => self.old_slot_syntax(s),
                 Node::Element(s) if s.name.starts_with(&slot_prefix) => {
                     let slot = s.name[slot_prefix.len()..].to_string();
                     let this = if s.from_prop { format!("the `{slot}` prop") } else { format!("`<{}>`", s.name) };
@@ -2082,10 +2100,17 @@ impl<'a> Lowerer<'a> {
         }
     }
 
-    /// E013: `<Card:footer>`, the slot syntax before `<Card.footer>`.
-    fn old_slot_syntax(&mut self, name: &str, span: Span) {
+    /// E013: `<Card:footer>`, the slot syntax before `<Card.footer>`. The fix changes the name in
+    /// the tag and in its closing tag.
+    fn old_slot_syntax(&mut self, e: &Element) {
+        let name = &e.name;
         let (parent, slot) = name.split_once(':').unwrap_or((name, ""));
-        self.error(codes::UNKNOWN_SLOT, format!("`<{name}>` is the old slot syntax"), span).help = Some(format!("write `<{parent}.{slot}>` in `<{parent}>`"));
+        let new_name = format!("{parent}.{slot}");
+        let edits = [Some(e.name_span), e.close_name_span].into_iter().flatten().map(|span| (span, new_name.clone())).collect();
+
+        let error = self.error(codes::UNKNOWN_SLOT, format!("`<{name}>` is the old slot syntax"), e.name_span);
+        error.help = Some(format!("write `<{new_name}>` in `<{parent}>`"));
+        error.fixes = vec![Fix { title: format!("Change to `<{new_name}>`"), edits, imports: vec![] }];
     }
 
     /// E013: the tag gives a slot two times. `first` and `second` say how: "the `footer` prop",

@@ -336,7 +336,7 @@ function Button(Variant $variant = Variant::Primary, ?Html $children = null): No
 <Button variant="outline">Save</Button>   // $variant is Variant::Outline
 ```
 
-A value that isn’t a case is an error that lists the valid values. `phemc` checks a literal value at build time (E018). For classes per case, see [Variants of a component](package-authoring.md#add-variants-to-a-component).
+A value that isn’t a case is an error that lists the valid values. `phemc` checks a literal value at build time (E018). The editors complete the values of the cases in `variant="..."`. For classes per case, see [Variants of a component](package-authoring.md#add-variants-to-a-component).
 
 ### Merge of classes
 

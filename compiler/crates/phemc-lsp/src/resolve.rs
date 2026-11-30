@@ -2,6 +2,7 @@
 
 use crate::classes::{Found, Index, Member, MemberKind};
 use crate::complete::rel;
+use crate::controllers::{self, Part};
 use crate::data;
 use crate::decl::{param_text, Component, ComponentKind, UseKind};
 use crate::imports::resolve_component;
@@ -120,6 +121,7 @@ impl Resolver<'_, '_> {
             Context::TagName { partial, start } => self.tag(&partial, start, end),
             Context::CloseTag { partial: Some(partial), start, .. } => self.tag(&partial, start, end),
             Context::Attr { tag, partial, .. } => self.attr(&tag, &partial, end),
+            Context::AttrValue { attr: Some(attr), quote, .. } => self.attr_value(&attr, (start.max(quote + 1), end)),
             Context::Twig(ctx) => self.twig(&ctx, end),
             Context::Php { string: false, comment: false } => self.php(end),
             _ => None,
@@ -294,6 +296,16 @@ impl Resolver<'_, '_> {
             return Some(Symbol { range, location: None, hover: Some(format!("{}\n\n{EVENT_DOC}", code("html", name))) });
         }
 
+        // An attribute of a built-in controller: a part or a value.
+        if let Some((controller, part)) = controllers::attribute(name) {
+            return Some(Symbol { range, location: None, hover: Some(controllers::hover(controller, Some(&part), None)) });
+        }
+
+        if name == "data-controller" {
+            let doc = "The Stimulus controllers of the element: a list of names with spaces. The names of the built-in controllers of Phem start with `phem-`.";
+            return Some(Symbol { range, location: None, hover: Some(format!("{}\n\n{doc}", code("html", name))) });
+        }
+
         let doc = data::global_attribute(name).map(str::to_string).or_else(|| match name {
             "className" => Some("Alias for class".into()),
             "htmlFor" => Some("Alias for for".into()),
@@ -301,6 +313,22 @@ impl Resolver<'_, '_> {
         })?;
 
         Some(Symbol { range, location: None, hover: Some(format!("{}\n\n{doc}", code("html", name))) })
+    }
+
+    /// A word of a quoted attribute value: the name of a built-in controller in
+    /// `data-controller`, or the name of a part in a `-target` attribute.
+    fn attr_value(&self, attr: &str, range: (usize, usize)) -> Option<Symbol> {
+        let word = self.text.get(range.0..range.1)?;
+        let hover = if attr == "data-controller" {
+            controllers::hover(controllers::find(word)?, None, None)
+        } else {
+            let (controller, Part::Target) = controllers::attribute(attr)? else { return None };
+            let target = controller.targets.iter().find(|t| **t == word)?;
+
+            controllers::hover(controller, Some(&Part::Target), Some(target))
+        };
+
+        Some(Symbol { range, location: None, hover: Some(hover) })
     }
 
     fn twig(&self, ctx: &TwigContext, end: usize) -> Option<Symbol> {
@@ -500,8 +528,10 @@ impl Resolver<'_, '_> {
         // A name in a use statement: use Foo\Bar; use function Foo\bar;
         let stmt = self.index.current.parsed.uses.iter().find(|u| u.start <= start && u.end >= end);
         if let Some(stmt) = stmt {
+            // The name, or its last parts (an item of a group), at a namespace boundary: `Card` is
+            // not `BigCard`.
             let bare = name.trim_start_matches('\\');
-            let item = stmt.items.iter().find(|i| i.fqn.ends_with(bare) || i.alias == name)?;
+            let item = stmt.items.iter().find(|i| i.fqn == bare || i.fqn.ends_with(&format!("\\{bare}")) || i.alias == name)?;
             if item.kind == UseKind::Function {
                 let found = self.index.find(SymbolKind::Function, &item.fqn)?;
                 return Some(self.function_result(&found, range));
@@ -511,6 +541,16 @@ impl Resolver<'_, '_> {
         }
 
         if ["function", "class", "interface", "trait", "enum", "const", "namespace"].iter().any(|w| ends_with_word(before, w.as_bytes())) {
+            return None;
+        }
+
+        // The label of a named argument (`currency: Currency::Eur`) and the name of an enum case
+        // (`case Card;`) are not the names of a class. `Card::` after `case` is a class.
+        let mut after = masked[end..].iter().filter(|c| !c.is_ascii_whitespace());
+        let (next, then) = (after.next(), after.next());
+        let scoped = next == Some(&b':') && then == Some(&b':');
+        let label = next == Some(&b':') && !scoped && (before.ends_with(b"(") || before.ends_with(b","));
+        if label || (ends_with_word(before, b"case") && !scoped) {
             return None;
         }
 

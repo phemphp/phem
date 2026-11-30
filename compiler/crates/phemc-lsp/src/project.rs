@@ -38,6 +38,9 @@ pub struct Symbol {
 #[derive(Clone, Debug)]
 pub struct Route {
     pub name: String,
+    /// The route has no `name:` argument: its name comes from the name of the page (see
+    /// `route_name()`).
+    pub default_name: bool,
     pub path: String,
     pub fqn: String,
     pub file: PathBuf,
@@ -405,14 +408,16 @@ pub fn routes_of(parsed: &Parsed, file: &Path) -> Vec<Route> {
 fn push_routes(list: &mut Vec<Route>, attributes: &[Attribute], names: &[&str], fqn: &str, file: &Path, offset: usize) {
     let attrs = attributes.iter().filter(|a| a.name.rsplit('\\').next().is_some_and(|n| names.contains(&n)));
     for (i, attr) in attrs.enumerate() {
-        let name = quoted(&ATTR_NAME, &attr.args).unwrap_or_else(|| route_name(fqn) + &if i > 0 { format!("_{i}") } else { String::new() });
+        let given = quoted(&ATTR_NAME, &attr.args);
+        let default_name = given.is_none();
+        let name = given.unwrap_or_else(|| route_name(fqn) + &if i > 0 { format!("_{i}") } else { String::new() });
         let path = quoted(&ATTR_PATH, &attr.args).or_else(|| quoted(&ATTR_PATH_NAMED, &attr.args)).unwrap_or_default();
-        list.push(Route { name, path, fqn: fqn.to_string(), file: file.to_path_buf(), offset });
+        list.push(Route { name, default_name, path, fqn: fqn.to_string(), file: file.to_path_buf(), offset });
     }
 }
 
 /// `App\Ui\CounterPage` → `app_ui_counterpage`, as in `src/Routing/PageLoader.php` of phem/phem.
-fn route_name(fqn: &str) -> String {
+pub(crate) fn route_name(fqn: &str) -> String {
     fqn.replace('\\', "_").to_lowercase()
 }
 
@@ -497,7 +502,10 @@ function Routed() { return <p />; }
 
     #[test]
     fn a_page_is_a_class_or_a_function_with_page_or_a_class_with_route_and_component() {
-        let routes: Vec<_> = routes_of(&parse(SOURCE), Path::new("src/Ui/HomePage.phem")).into_iter().map(|r| (r.name, r.path, r.fqn)).collect();
+        let routes = routes_of(&parse(SOURCE), Path::new("src/Ui/HomePage.phem"));
+        assert_eq!(routes.iter().map(|r| r.default_name).collect::<Vec<_>>(), [false, true, true, true], "only the first route has a `name:`");
+
+        let routes: Vec<_> = routes.into_iter().map(|r| (r.name, r.path, r.fqn)).collect();
         let r = |n: &str, p: &str, f: &str| (n.to_string(), p.to_string(), f.to_string());
         assert_eq!(routes, [r("home", "/home", "App\\Ui\\HomePage"), r("app_ui_homepage_1", "/start", "App\\Ui\\HomePage"), r("app_ui_legacypage", "/legacy", "App\\Ui\\LegacyPage"), r("app_ui_aboutpage", "/about", "App\\Ui\\AboutPage")]);
     }
