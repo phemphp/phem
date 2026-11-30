@@ -1,0 +1,94 @@
+name: Tests
+# Runs PHPUnit with each supported major version of Twig. The tests compile their .phem
+# fixtures with phemc, so the first job builds phemc from compiler/ one time for all the runs.
+on:
+  push:
+    branches: [main]
+    paths: &paths
+      - "src/**"
+      - "config/**"
+      - "templates/**"
+      - "tests/**"
+      - "compiler/**"
+      - "composer.json"
+      - "phpunit.xml.dist"
+      - ".github/workflows/tests.yaml"
+  pull_request:
+    paths: *paths
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  phemc:
+    name: Build phemc
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            compiler/target
+          key: cargo-${{ runner.os }}-${{ hashFiles('compiler/Cargo.lock') }}
+          restore-keys: cargo-${{ runner.os }}-
+      - name: Build
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          cargo build --release --locked --manifest-path compiler/Cargo.toml -p phemc-cli
+      - uses: actions/upload-artifact@v7
+        with:
+          name: phemc
+          path: compiler/target/release/phemc
+          retention-days: 1
+  phpunit:
+    name: PHPUnit (Twig ${{ matrix.twig }})
+    needs: phemc
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { twig: "3", constraint: "^3.31.1" }
+          # Twig 4 has no stable release yet: @beta allows its pre-releases.
+          - { twig: "4", constraint: "^4.0@beta" }
+    env:
+      PHEMC_BIN: ${{ github.workspace }}/bin-ci/phemc
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: phemc
+          path: bin-ci
+      # The artifact does not keep the executable bit.
+      - run: chmod +x "${PHEMC_BIN}"
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.5"
+          coverage: none
+          tools: composer:v2
+      - name: Get the Composer cache directory
+        id: composer-cache
+        run: echo "dir=$(composer config cache-files-dir)" >> "${GITHUB_OUTPUT}"
+      - uses: actions/cache@v6
+        with:
+          path: ${{ steps.composer-cache.outputs.dir }}
+          key: composer-${{ runner.os }}-twig${{ matrix.twig }}-${{ hashFiles('composer.json') }}
+          restore-keys: composer-${{ runner.os }}-twig${{ matrix.twig }}-
+      - name: Install the Composer packages
+        env:
+          TWIG: ${{ matrix.constraint }}
+        run: |
+          composer require --no-update --no-interaction "twig/twig:${TWIG}"
+          composer update --no-interaction --no-progress --prefer-dist
+          composer show twig/twig | grep '^versions'
+      - name: Run PHPUnit
+        run: vendor/bin/phpunit

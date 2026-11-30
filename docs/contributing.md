@@ -18,6 +18,8 @@ make phpstorm  # the PhpStorm plugin for .phem files (needs Java 21 and Gradle)
 
 The dev image lives in `docker/` and contains FrankenPHP (PHP 8.5), Composer, and the Rust toolchain. Its entrypoint builds `phemc` from the mounted `compiler/` before each command. For a faster PHPUnit run while you work, use `docker compose -f docker/compose.yaml run --rm dev vendor/bin/phpunit`.
 
+The `Tests` workflow of GitHub Actions (`.github/workflows/tests.yaml`) runs PHPUnit one time with Twig 3 and one time with Twig 4. To run PHPUnit with Twig 4 on your machine, install it in the dev image first: `composer require --no-update "twig/twig:^4.0@beta" && composer update twig/twig -W`. Do not commit this change to `composer.json`.
+
 ## Test in a real browser
 
 The e2e tests check the client and the server together in Chromium: the events, the morph, and the pushes of the Mercure hub. They use [Playwright PHP for Symfony](https://github.com/playwright-php/playwright-symfony), so the specs are PHPUnit tests. Playwright sends the requests of the browser to the kernel of the e2e app, in the process of PHPUnit, so the app needs no web server. Only the Mercure hub runs as a server, because an `EventSource` needs a long response.

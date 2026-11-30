@@ -50,7 +50,7 @@ The prebuilt binaries cover Linux (`x86_64`, `aarch64`), macOS (`arm64`, `x86_64
 cargo build --release --manifest-path compiler/Cargo.toml -p phemc-cli
 ```
 
-`vendor/bin/phemc` reads the `PHEMC_DOWNLOAD_URL` environment variable as the base URL of the release assets (`https://github.com/phemphp/phem/releases/download` by default). The application also needs PHP 8.4 or later.
+`vendor/bin/phemc` reads the `PHEMC_DOWNLOAD_URL` environment variable as the base URL of the release assets (`https://github.com/phemphp/phem/releases/download` by default). The application also needs PHP 8.4 or later. Phem works with Twig 3 (3.31.1 or later) and Twig 4.
 
 ## Client assets
 

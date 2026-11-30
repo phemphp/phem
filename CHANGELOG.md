@@ -8,6 +8,15 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- Twig 4. `phem/phem` requires `twig/twig` `^3.31.1|^4.0`, so an app can install Twig 3 or Twig
+  4. A new GitHub Actions workflow (`Tests`) runs PHPUnit with each version:
+
+  ```json
+  "require": {
+      "twig/twig": "^3.31.1|^4.0"
+  }
+  ```
+
 - Tailwind CSS in `.phem` files in VS Code. The VS Code extension adds `phem` to
   `tailwindCSS.includeLanguages`, so the Tailwind CSS IntelliSense extension completes, shows
   and checks the classes in `className`, also in `className={{ classes('px-4 py-2') }}`:
