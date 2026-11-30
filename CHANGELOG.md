@@ -22,7 +22,8 @@ that break the code of an application start with **Breaking**.
   `.phem` files.
 - The language server has completion and hover for the built-in controllers: the
   `data-controller` values, the `data-phem-<controller>-target` attributes and their parts, and
-  the `data-phem-<controller>-<name>-value` attributes.
+  the `data-phem-<controller>-<name>-value` attributes. The hover also shows on the tag of a
+  component.
 
 ## 0.10.2 (2026-11-24)
 

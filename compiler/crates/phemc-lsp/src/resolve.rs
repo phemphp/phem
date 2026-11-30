@@ -254,8 +254,9 @@ impl Resolver<'_, '_> {
             let plain: Vec<_> = components.iter().map(|c| c.component.clone()).collect();
             let found = resolve_component(&self.index.current.parsed, &plain, tag)?;
             let original = components.iter().find(|c| c.fqn == found.fqn)?;
+            // Not a prop: the component can give the attribute to an element (a rest prop).
             if !original.props.iter().any(|p| p.name == name) && !is_slot(original, name) {
-                return None;
+                return self.controller_attr(name, range);
             }
 
             // The tag renders the replacement: its prop gets the value. A prop that the
@@ -296,14 +297,8 @@ impl Resolver<'_, '_> {
             return Some(Symbol { range, location: None, hover: Some(format!("{}\n\n{EVENT_DOC}", code("html", name))) });
         }
 
-        // An attribute of a built-in controller: a part or a value.
-        if let Some((controller, part)) = controllers::attribute(name) {
-            return Some(Symbol { range, location: None, hover: Some(controllers::hover(controller, Some(&part), None)) });
-        }
-
-        if name == "data-controller" {
-            let doc = "The Stimulus controllers of the element: a list of names with spaces. The names of the built-in controllers of Phem start with `phem-`.";
-            return Some(Symbol { range, location: None, hover: Some(format!("{}\n\n{doc}", code("html", name))) });
+        if let Some(symbol) = self.controller_attr(name, range) {
+            return Some(symbol);
         }
 
         let doc = data::global_attribute(name).map(str::to_string).or_else(|| match name {
@@ -313,6 +308,21 @@ impl Resolver<'_, '_> {
         })?;
 
         Some(Symbol { range, location: None, hover: Some(format!("{}\n\n{doc}", code("html", name))) })
+    }
+
+    /// `data-controller`, or an attribute of a built-in controller: a part or a value.
+    fn controller_attr(&self, name: &str, range: (usize, usize)) -> Option<Symbol> {
+        let hover = if name == "data-controller" {
+            let doc = "The Stimulus controllers of the element: a list of names with spaces. The names of the built-in controllers of Phem start with `phem-`.";
+
+            format!("{}\n\n{doc}", code("html", name))
+        } else {
+            let (controller, part) = controllers::attribute(name)?;
+
+            controllers::hover(controller, Some(&part), None)
+        };
+
+        Some(Symbol { range, location: None, hover: Some(hover) })
     }
 
     /// A word of a quoted attribute value: the name of a built-in controller in

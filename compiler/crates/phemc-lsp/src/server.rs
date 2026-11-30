@@ -1191,6 +1191,34 @@ mod tests {
     }
 
     #[test]
+    fn a_refused_prepare_rename_is_an_error() {
+        let dir = crate::tests::temp_dir();
+        std::fs::write(dir.join("composer.json"), "{}").unwrap();
+        std::fs::create_dir_all(dir.join("src/Ui")).unwrap();
+        let file = dir.join("src/Ui/Counter.phem");
+        let text = "<?phem\nnamespace App\\Ui;\n\nfinal class Counter\n{\n    public function render()\n    {\n        return <b />;\n    }\n}\n";
+        std::fs::write(&file, text).unwrap();
+        let uri = lsp::Url::from_file_path(&file).unwrap();
+
+        let mut server = Server::new(Vec::new());
+        for message in [
+            json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"capabilities": {"textDocument": {"rename": {"prepareSupport": true}}}}}),
+            json!({"jsonrpc": "2.0", "method": "textDocument/didOpen", "params": {"textDocument": {"uri": uri, "languageId": "phem", "version": 1, "text": text}}}),
+            json!({"jsonrpc": "2.0", "id": 2, "method": "textDocument/prepareRename", "params": {"textDocument": {"uri": uri}, "position": position(text, text.find("render()").unwrap())}}),
+        ] {
+            server.handle(message);
+        }
+
+        // The editor shows the message before it asks for the new name.
+        let out = responses(&server.out);
+        let answer = out.iter().find(|m| m["id"] == 2).unwrap();
+        assert_eq!(answer["error"], json!({"code": -32803, "message": "Phem and PHP call `render()` by its name: it cannot have another name"}));
+        assert!(answer.get("result").is_none());
+
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
     fn a_client_without_prepare_support_gets_a_plain_rename_provider() {
         let mut server = Server::new(Vec::new());
         server.handle(json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"capabilities": {}}}));

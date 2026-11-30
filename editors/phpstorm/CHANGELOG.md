@@ -15,7 +15,8 @@
   the slot tags, the imports, the PHP names and the Twig handlers in the `.phem` files.
 - Completion and hover for the built-in controllers: the `data-controller` values, the
   `data-phem-<controller>-target` attributes and their parts, and the
-  `data-phem-<controller>-<name>-value` attributes.
+  `data-phem-<controller>-<name>-value` attributes. The hover also shows on the tag of a
+  component.
 
 ## 0.6.0
 

@@ -1433,6 +1433,13 @@ fn hover_for_the_controllers() {
 
     assert!(h("data-controller", "data-contr‸oller").contains("Stimulus controllers"));
 
+    // On the tag of a component, which can give the attributes to an element.
+    let on_button = |markup: &str| at(&button_fn(markup), "src/Ui/HomePage.phem").and_then(|s| s.hover).unwrap_or_default();
+    assert!(on_button("<Button data-phem-dialog-tar‸get=\"trigger\" />").contains("Part (target) of `phem-dialog`"));
+    assert!(on_button("<Button data-phem-dialog-target=\"tri‸gger\" />").contains("Part (target) of `phem-dialog`"));
+    assert!(on_button("<Button data-contr‸oller=\"phem-dialog\" />").contains("Stimulus controllers"));
+    assert_eq!(on_button("<Button ti‸tle=\"a\" />"), "", "not a prop, and not an attribute of a controller");
+
     // No hover for another word of a value.
     for markup in ["<div data-controller=\"my-con‸troller\" />", "<div data-phem-dialog-target=\"mis‸sing\" />", "<div data-phem-dialog-dismiss-value=\"fa‸lse\" />", "<div title=\"phem-dia‸log\" />"] {
         assert!(at(&def_fn(markup, ""), "src/Ui/HomePage.phem").is_none(), "{markup}");
@@ -1477,6 +1484,19 @@ fn complete_in(project: &Project, source: &str) -> Vec<Item> {
     let index = Index::new(project, Source::new(project.root.join("src/Ui/HomePage.phem"), text));
 
     complete(&index, offset, None)
+}
+
+#[test]
+fn an_enum_prop_of_a_package_component_shows_its_values() {
+    let dir = package_project("vendor");
+    let pill = "<?phem\nnamespace Acme\\Ui;\n\nuse Phem\\Attribute\\Component;\n\nenum Tone: string\n{\n    case Calm = 'calm';\n    case Loud = 'loud';\n}\n\n#[Component]\nfunction Pill(Tone $tone)\n{\n    return <i />;\n}\n";
+    std::fs::write(dir.join("vendor/acme/ui/components/Pill.phem"), pill).unwrap();
+    let project = Project::load(&dir);
+
+    let items = complete_in(&project, &format!("{PAGE}use function Acme\\Ui\\Pill;\n\nfunction HomePage()\n{{\n    return <Pill tone=\"|\" />;\n}}\n"));
+    assert_eq!(items.iter().map(|i| i.label.as_str()).collect::<Vec<_>>(), ["calm", "loud"]);
+
+    std::fs::remove_dir_all(dir).unwrap();
 }
 
 #[test]
@@ -1864,6 +1884,24 @@ fn a_method_rename_changes_the_overrides() {
 }
 
 #[test]
+fn a_method_rename_changes_the_methods_of_an_interface_and_a_trait() {
+    let tiles = (
+        "src/Ui/Shapes/Tiles.phem",
+        "<?phem\nnamespace App\\Ui\\Shapes;\n\ninterface HasArea\n{\n    public function area(): int;\n}\n\ntrait Sized\n{\n    public function size(): int\n    {\n        return 1;\n    }\n}\n\nfinal class Tile implements HasArea\n{\n    use Sized;\n\n    public function area(): int\n    {\n        return $this->size();\n    }\n}\n\nfinal class Slab implements HasArea\n{\n    public function area(): int\n    {\n        return 2;\n    }\n}\n",
+    );
+
+    // From the interface and from a class: the interface and each class that implements it.
+    let expected = [changed(tiles.0, tiles.1.replace("area()", "surface()"))];
+    assert_eq!(renamed_in(&[tiles], tiles.0, "area(): int;", "surface").unwrap(), expected);
+    assert_eq!(renamed_in(&[tiles], tiles.0, "area(): int\n    {\n        return 2", "surface").unwrap(), expected);
+
+    // From the trait and from a call in a class that uses it.
+    let expected = [changed(tiles.0, tiles.1.replace("size()", "extent()"))];
+    assert_eq!(renamed_in(&[tiles], tiles.0, "size(): int", "extent").unwrap(), expected);
+    assert_eq!(renamed_in(&[tiles], tiles.0, "size();", "extent").unwrap(), expected);
+}
+
+#[test]
 fn a_page_rename_changes_its_default_route_name() {
     let nav = (
         "src/Ui/Nav.phem",
@@ -2009,6 +2047,30 @@ fn a_declaration_of_a_package_is_not_renamed() {
     let (text, offset) = cursor(&format!("{PAGE}use function Acme\\Ui\\Badge;\n\nfunction HomePage()\n{{\n    return <Ba‸dge label=\"x\" />;\n}}\n"));
     let index = Index::new(&project, Source::new(dir.join("src/Ui/HomePage.phem"), text));
     assert_eq!(crate::rename::prepare(&index, offset).unwrap_err(), "`Badge` is in `vendor/acme/ui/components/Badge.phem`: the rename changes only the `.phem` files of the project");
+
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn a_rename_changes_no_file_of_a_package() {
+    let dir = package_project("vendor");
+    let chip = "<?phem\nnamespace Acme\\Ui;\n\nfunction chip(): string\n{\n    return \\App\\Ui\\mark('x');\n}\n";
+    std::fs::write(dir.join("vendor/acme/ui/components/Chip.phem"), chip).unwrap();
+    let marks = "<?phem\nnamespace App\\Ui;\n\nfunction mark(string $s): string\n{\n    return $s;\n}\n\nfunction marked(): string\n{\n    return mark('a');\n}\n";
+    let file = dir.join("src/Ui/Marks.phem");
+    std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+    std::fs::write(&file, marks).unwrap();
+
+    let project = Project::load(&dir);
+    let usages = Usages::load(&project, &std::collections::HashMap::new());
+    let index = usages.index(&file).unwrap();
+    let offset = marks.find("mark(string").unwrap();
+
+    // The package file has a usage, and the rename does not change it.
+    let target = crate::references::target_at(&index, offset).unwrap();
+    assert_eq!(usages.find(&[target])[0].iter().map(|r| r.file.file_name().unwrap().to_str().unwrap()).collect::<Vec<_>>(), ["Marks.phem", "Chip.phem"]);
+    let edits = crate::rename::edits(&usages, &index, offset, "sign").unwrap();
+    assert_eq!(edits.iter().map(|e| (e.file.as_path(), e.range.0)).collect::<Vec<_>>(), [(file.as_path(), offset), (file.as_path(), marks.find("mark('a')").unwrap())]);
 
     std::fs::remove_dir_all(dir).unwrap();
 }
