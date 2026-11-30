@@ -115,7 +115,6 @@ editors/phpstorm/    PhpStorm plugin: the same grammar and language server
 editors/claude-code/ Claude Code plugin: the language server, the MCP server, the skills and the check hook (`make test-claude-code`)
 docs/                the docs, as plain Markdown (GitHub, the website and LLMs read the same files)
 website/             the docs website (Astro): `make docs`, `make docs-build`
-recipe/              the Symfony Flex recipe of phem/phem (a copy of the recipe in symfony/recipes-contrib)
 release.sh           releases a version: runs and watches the release workflows, publishes the release
 install.sh           downloads the phemc binary of the latest release (install.ps1 on Windows)
 ```

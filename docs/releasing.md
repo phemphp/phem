@@ -57,4 +57,4 @@ If Packagist doesn’t have the version after 5 minutes, check the GitHub hook o
 
 ### Update the Flex recipe
 
-`recipe/` is a copy of the `phem/phem` recipe in [symfony/recipes-contrib](https://github.com/symfony/recipes-contrib), under `phem/phem/<version>/`. Flex uses the recipe with the highest version that isn’t higher than the installed `major.minor` version. When a release needs different recipe files, change `recipe/` and send a pull request to `symfony/recipes-contrib` with a new `<major>.<minor>` directory.
+The Flex recipe of `phem/phem` is in [symfony/recipes-contrib](https://github.com/symfony/recipes-contrib), under `phem/phem/<version>/`. This repository has no copy of it. Flex uses the recipe with the highest version that isn’t higher than the installed `major.minor` version. When a release needs different recipe files, copy the directory of the latest version to a new `<major>.<minor>` directory, change the files, and send a pull request to `symfony/recipes-contrib`.
