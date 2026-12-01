@@ -25,6 +25,12 @@ function Kept()
         <style>
       .a {   color: red; }
             </style>
+        {% apply nl2br %}
+      first
+
+
+        second
+  {% endapply %}
         {% verbatim %}
       {{ not   twig }}
   {% endverbatim %}

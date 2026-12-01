@@ -12,6 +12,7 @@ import com.intellij.platform.lsp.api.LspIntegrationProvider
 import com.intellij.platform.lsp.api.ProjectWideLspClientDescriptor
 import com.intellij.platform.lsp.api.customization.LspCodeLensCustomizer
 import com.intellij.platform.lsp.api.customization.LspCustomization
+import com.intellij.platform.lsp.api.customization.LspRenameCustomizer
 import com.intellij.util.EnvironmentUtil
 import org.eclipse.lsp4j.services.LanguageServer
 import java.io.File
@@ -85,6 +86,7 @@ class PhemLspClientDescriptor(project: Project) : ProjectWideLspClientDescriptor
 
     override val lspCustomization: LspCustomization = object : LspCustomization() {
         override val codeLensCustomizer: LspCodeLensCustomizer = PhemCodeLensSupport()
+        override val renameCustomizer: LspRenameCustomizer = PhemRenameSupport()
     }
 
     override fun createInitializationOptions(): Any =

@@ -31,6 +31,7 @@ async function start(context) {
     client = new LanguageClient('phem', 'Phem', serverOptions(context), {
         documentSelector: [{ scheme: 'file', language: 'phem' }],
         initializationOptions: { sourceDir, buildDir },
+        middleware: { provideRenameEdits: saveAndRename },
     });
     await client.start();
     vscode.window.visibleTextEditors.forEach(decorate);
@@ -91,6 +92,16 @@ function showReferences(uri, position, locations) {
         c.asPosition(position),
         locations.map((l) => c.asLocation(l)),
     );
+}
+
+// A rename also changes the .php files of the project. The server gets only the .phem documents
+// and reads the .php files on disk, so the extension saves the unsaved .php documents first: the
+// ranges of the edits then match the text in the editor.
+async function saveAndRename(document, position, newName, token, next) {
+    const unsaved = vscode.workspace.textDocuments.filter((d) => d.isDirty && d.uri.scheme === 'file' && d.uri.path.endsWith('.php'));
+    await Promise.all(unsaved.map((d) => d.save()));
+
+    return next(document, position, newName, token);
 }
 
 // Adds the closing tag after the user types the `>` of an open tag: `<div>` becomes `<div>|</div>`.

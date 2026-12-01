@@ -199,8 +199,8 @@ Twig and HTML support in these files.
   make `find()` return a `Scientist`. Add a `@return` or `@var` tag instead.
 - Find references and rename work only on a declaration of a `.phem` file. They find the usages
   in the `.phem` and the `.php` files of the project, but not in `vendor/` and `var/`.
-- The server reads the `.php` files on disk. Save a `.php` file before a rename, or its edits can
-  go to the wrong place.
+- The server reads the `.php` files on disk, so the extension saves the unsaved `.php` files
+  before a rename.
 - Rename does not change a name in a string or a comment, and it does not rename the file.
 
 ## Links

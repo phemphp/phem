@@ -4,8 +4,9 @@
 //! the markup from the line where each literal starts, puts one space inside the Twig delimiters
 //! (`{{ x }}`, `{% if a %}`), puts one space between the attributes and in `<input />`, and
 //! makes a row of blank lines one blank line. It never adds a line break. The text inside a line,
-//! `<pre>`, `<textarea>`, `<script>`, `<style>`, `{% verbatim %}`, the comments, the quoted
-//! attribute values and the Twig code stay as written.
+//! `<pre>`, `<textarea>`, `<script>`, `<style>`, `{% verbatim %}`, the body of `{% set %}`,
+//! `{% trans %}` and `{% apply %}`, the comments, the quoted attribute values and the Twig code
+//! stay as written.
 //!
 //! `phemc fmt` and the language server (`textDocument/formatting`) use it.
 

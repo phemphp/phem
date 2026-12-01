@@ -13,9 +13,11 @@ that break the code of an application start with **Breaking**.
   the markup from the line of each literal, adds the spaces in `{{ x }}` and `{% if a %}`,
   puts one space between the attributes and in `<input />`, and makes a row of blank lines
   one blank line. It never adds a line break. The PHP code, the text, `<pre>`, `<textarea>`,
-  `<script>`, `<style>`, `{% verbatim %}`, the body of `{% set %}` and `{% trans %}`, the
-  comments, the quoted values and the Twig code stay as written. `--check` fails when a file is not formatted. A file that does not parse
-  stays as written (see [`phemc fmt`](docs/compiler.md#phemc-fmt)).
+  `<script>`, `<style>`, `{% verbatim %}`, the body of `{% set %}`, `{% trans %}` and
+  `{% apply %}` (a filter such as `nl2br` gets the text with its whitespace), the comments, the
+  quoted values and the Twig code stay as written. `--check` fails when a file is not
+  formatted. A file that does not parse stays as written (see
+  [`phemc fmt`](docs/compiler.md#phemc-fmt)).
 
 - The language server gives the semantic tokens (`textDocument/semanticTokens/full`) of the
   markup: a tag that resolves to a component, a prop or a slot of a component tag, an event
@@ -156,7 +158,9 @@ that break the code of an application start with **Breaking**.
 - The language server finds the references of the properties, the props, the slots, the class
   constants and the enum cases, and renames them. A prop has its PHP names (`$this->title`), its
   Twig names (`{{ title }}`) and the attributes of the tags (`<Card title="Hello" />`). A slot
-  also has its slot tags (`<Layout.footer>`).
+  also has its slot tags (`<Layout.footer>`). The server refuses a new name that a
+  `{% for %}` or a `{% set %}` of the markup declares: this Twig variable hides the prop in its
+  block.
 
 ## 0.11.0 (2026-11-30)
 

@@ -17,6 +17,7 @@ use crate::imports::imports_of;
 use crate::project::{route_name, routes_of, SymbolKind};
 use crate::references::{called_by_name, has_word, in_twig_string, target_at, DeclKind, Declaration, Usages};
 use crate::resolve::Location;
+use crate::twig::declared_names;
 use crate::types::resolve_name;
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
@@ -318,7 +319,18 @@ fn conflict(usages: &Usages, index: &Index, kind: &Kind, declaration: &Declarati
         Kind::Function { fqn, component } => (fqn, UseKind::Function, *component),
         Kind::Class { fqn, component } => (fqn, UseKind::Class, *component),
         Kind::Method { .. } => return method_conflict(usages, index, declaration, methods, new_name),
-        Kind::Property { class, .. } => return index.member(class, new_name, Some(MemberKind::Property)).map(|m| format!("`{}` already has a property `${}`", m.owner, m.name)),
+        Kind::Property { class, .. } => {
+            if let Some(m) = index.member(class, new_name, Some(MemberKind::Property)) {
+                return Some(format!("`{}` already has a property `${}`", m.owner, m.name));
+            }
+
+            // The markup of the class reads the property by its name.
+            let source = index.source(&declaration.location.file)?;
+            let cls = source.parsed.classes.iter().find(|c| c.fqn == *class)?;
+            let body = &source.text[cls.body_start.unwrap_or(cls.offset)..cls.end.min(source.text.len())];
+
+            return twig_conflict(body, class, new_name);
+        }
         Kind::Constant { class } => {
             // The same constant with other letter cases.
             let other = index.member(class, new_name, Some(MemberKind::Constant)).filter(|m| (Location { file: m.file.clone(), offset: m.offset }) != declaration.location)?;
@@ -414,7 +426,17 @@ fn prop_conflict(index: &Index, declaration: &Declaration, function: &str, new_n
     let variable = format!("${new_name}");
     let used = body.match_indices(&variable).any(|(i, _)| !body[i + variable.len()..].starts_with(|c: char| c.is_ascii_alphanumeric() || c == '_'));
 
-    used.then(|| format!("`{short}()` already has a variable `${new_name}`"))
+    if used {
+        return Some(format!("`{short}()` already has a variable `${new_name}`"));
+    }
+
+    twig_conflict(body, &format!("{short}()"), new_name)
+}
+
+/// Why the markup of `owner` cannot read a prop or a property with the new name: its Twig code
+/// declares a variable with this name, which hides the prop in its block.
+fn twig_conflict(body: &str, owner: &str, new_name: &str) -> Option<String> {
+    declared_names(body).contains(new_name).then(|| format!("`{owner}` already has a Twig variable `{new_name}`: it hides the new name in the markup"))
 }
 
 /// The edits of the default route names of a page in the Twig code: `path('app_ui_teampage')`.

@@ -73,8 +73,8 @@ the number of usages. Click it to see the usages in a popup. Click a usage to go
 position. A page, `render()`, and the magic methods (`__construct()`) have no usage count.
 
 The server finds the usages in the `.phem` and the `.php` files of the project, but not in
-`vendor/` and `var/`. It reads the `.php` files on disk: save a `.php` file before a rename, or its
-edits can go to the wrong place.
+`vendor/` and `var/`. It reads the `.php` files on disk, so the plugin saves the unsaved `.php`
+files before a rename.
 
 ## Requirements
 

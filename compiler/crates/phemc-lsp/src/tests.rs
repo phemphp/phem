@@ -2441,6 +2441,14 @@ fn a_rename_is_refused() {
     assert_eq!(refused(&[], "src/Ui/Common/Layout.phem", "title, ?Html", "footer"), "`Layout()` already has a parameter `$footer`");
     assert_eq!(refused(&[CARD], CARD.0, "text): Node", "shown"), "`Chip()` already has a variable `$shown`");
     assert_eq!(refused(&[CARD], CARD.0, "title = ''", "this"), "`$this` is a reserved variable of PHP");
+
+    // The Twig code declares a variable with the new name: it hides the prop in its block.
+    let list = ("src/Ui/List.phem", "<?phem\nnamespace App\\Ui;\n\nuse Phem\\Attribute\\Component;\n\n#[Component]\nfunction List(string $title, array $items)\n{\n    return <ul>{% for key, item in items %}<li>{{ title }}</li>{% endfor %}{# {% set note = 1 %} #}</ul>;\n}\n\n#[Component]\nclass Panel\n{\n    public string $title = '';\n\n    public function render(): Node\n    {\n        return <p>{% set label = title %}{{ label }}</p>;\n    }\n}\n");
+    assert_eq!(refused(&[list], list.0, "title, array", "item"), "`List()` already has a Twig variable `item`: it hides the new name in the markup");
+    assert_eq!(refused(&[list], list.0, "title, array", "key"), "`List()` already has a Twig variable `key`: it hides the new name in the markup");
+    assert_eq!(refused(&[list], list.0, "title, array", "loop"), "`List()` already has a Twig variable `loop`: it hides the new name in the markup");
+    assert_eq!(refused(&[list], list.0, "title = ''", "label"), "`App\\Ui\\Panel` already has a Twig variable `label`: it hides the new name in the markup");
+    assert!(renamed_in(&[list], list.0, "title, array", "note").is_ok(), "a name in a Twig comment is not a variable");
     assert_eq!(refused(&[CARD], CARD.0, "SIZE =", "class"), "`class` is a reserved name: `Name::class` is the name of the class");
 
     // Phem gives the content of a tag to `children`.

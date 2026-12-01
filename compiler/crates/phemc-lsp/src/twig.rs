@@ -10,6 +10,7 @@ use crate::data;
 use crate::scope::{Scope, VarKind};
 use crate::types::{Key, Type};
 use regex::Regex;
+use std::collections::BTreeSet;
 use std::path::PathBuf;
 use std::sync::LazyLock;
 
@@ -119,6 +120,29 @@ pub fn open_blocks(text: &str, from: usize, end: usize) -> Vec<Block> {
     }
 
     stack
+}
+
+/// The names that the Twig code of `text` declares: the variables of `{% set %}`, the key and the
+/// item of `{% for %}`, and `loop` in a `{% for %}`. A Twig name with one of these names is the
+/// Twig variable in its block, not the PHP variable or the property of the scope.
+pub fn declared_names(text: &str) -> BTreeSet<String> {
+    let code = strip_comments(text);
+
+    let mut names = BTreeSet::new();
+    for m in TAG.captures_iter(&code) {
+        match &m[1] {
+            "set" => names.extend(SET.captures(&m[2]).map(|c| c[1].to_string())),
+            "for" => {
+                if let Some(c) = FOR.captures(&m[2]) {
+                    names.extend([Some(&c[1]), c.get(2).map(|k| k.as_str())].into_iter().flatten().map(String::from));
+                    names.insert("loop".to_string());
+                }
+            }
+            _ => {}
+        }
+    }
+
+    names
 }
 
 /// A step of a Twig expression chain.

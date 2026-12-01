@@ -12,12 +12,10 @@ use std::collections::HashMap;
 const KEPT_ELEMENTS: &[&str] = &["pre", "textarea", "script", "style"];
 
 /// The Twig blocks whose body is markup that renders in place. The body of the other blocks
-/// stays as written: `{% set %}` and `{% trans %}` capture their text (the whitespace is part of
-/// the value or of the message), and the tags of an extension can do the same.
-const FORMATTED_BLOCKS: &[&str] = &[
-    "if", "for", "with", "apply", "autoescape", "block", "embed", "cache", "guard", "sandbox", "macro",
-    "spaceless", "filter",
-];
+/// stays as written: `{% set %}`, `{% trans %}` and `{% apply %}` capture their text (the
+/// whitespace is part of the value, of the message, or of the input of a filter such as `nl2br`),
+/// and the tags of an extension can do the same.
+const FORMATTED_BLOCKS: &[&str] = &["if", "for", "with", "autoescape", "block", "embed", "cache", "guard", "sandbox", "macro", "spaceless"];
 
 pub struct Layout<'a> {
     src: &'a str,
