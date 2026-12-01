@@ -13,7 +13,7 @@ version = providers.gradleProperty("pluginVersion").get()
 val phpstormPath = providers.gradleProperty("phpstormPath").getOrElse("/Applications/PhpStorm.app")
 val phpstormVersion = providers.gradleProperty("phpstormVersion").getOrElse("")
 val phpstormMinVersion = providers.gradleProperty("phpstormMinVersion").get()
-// 2026.2 -> 262.
+// 2026.3 -> 263.
 val pluginSinceBuild = phpstormMinVersion.split(".").let { (year, release) -> year.takeLast(2) + release }
 val serverDir = layout.projectDirectory.dir(providers.gradleProperty("phemServerDir").getOrElse("../server"))
 val vscodeDir = layout.projectDirectory.dir(providers.gradleProperty("phemVscodeDir").getOrElse("../vscode"))

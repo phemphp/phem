@@ -78,7 +78,7 @@ files before a rename.
 
 ## Requirements
 
-- PhpStorm 2026.2 or later.
+- PhpStorm 2026.3 or later.
 - One of these:
   - Node.js. The plugin runs the bundled server (`server/phem-lsp.cjs` and `server/phem-lsp.wasm`)
     with Node.js.
@@ -113,7 +113,7 @@ To use a different IDE, set a Gradle property (run the commands in `editors/phps
 gradle buildPlugin -PphpstormPath=/path/to/PhpStorm.app
 
 # Download a PhpStorm version and build against it.
-gradle buildPlugin -PphpstormVersion=2026.2
+gradle buildPlugin -PphpstormVersion=2026.3
 ```
 
 To check the plugin against the IDE, run the plugin verifier:
@@ -236,7 +236,7 @@ stop. Only the PHP code runs.
 
 ## Language server
 
-The plugin uses the LSP API of the IntelliJ Platform (`com.intellij.platform.lsp`). PhpStorm 2026.2
+The plugin uses the LSP API of the IntelliJ Platform (`com.intellij.platform.lsp`). PhpStorm 2026.3
 has this API, and it supports all the features of the Phem server: diagnostics, completion
 (with snippets, `additionalTextEdits`, `completionItem/resolve`, and trigger characters), go to
 definition, references, document highlight, folding ranges, semantic tokens, formatting, rename, code actions, code lenses, hover, signature help, document symbols, and workspace symbols. Thus the plugin does not need LSP4IJ or another plugin.

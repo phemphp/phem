@@ -2,6 +2,10 @@
 
 ## 0.8.0
 
+- The plugin requires PhpStorm 2026.3 or later. The breakpoints in `.phem` files use the
+  template path mapper of the PHP debugger, which is an internal API in PhpStorm 2026.2. With
+  PhpStorm 2026.2, keep the plugin 0.7.0.
+
 - Formatting of the markup. **Code > Reformat Code** indents the markup with the indent of
   **Settings | Editor | Code Style | Other File Types**, adds the spaces in `{{ x }}` and
   `{% if a %}`, and removes the extra spaces between the attributes. The PHP code stays as
