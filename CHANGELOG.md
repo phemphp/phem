@@ -8,6 +8,8 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+## 0.12.0 (2026-12-01)
+
 - PWA: with `cache.pages`, the service worker keeps no copy of a page that used the session (a
   logged-in user, a flash message, a CSRF token). Phem sends `X-Phem-Pwa-Cache: no` with these
   responses. `#[Page('/notes', offline: true)]` keeps the copy of such a page, and
