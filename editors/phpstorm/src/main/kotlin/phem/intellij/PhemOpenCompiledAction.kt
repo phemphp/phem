@@ -20,6 +20,7 @@ import org.eclipse.lsp4j.TextDocumentPositionParams
 import org.eclipse.lsp4j.jsonrpc.ResponseErrorException
 import java.net.URI
 import java.nio.file.Path
+import javax.swing.JList
 
 /**
  * Opens a compiled file of the `.phem` file of the editor, in the build directory of
@@ -130,10 +131,17 @@ class PhemOpenCompiledTemplateAction : PhemOpenCompiledAction() {
         JBPopupFactory.getInstance()
             .createPopupChooserBuilder(templates)
             .setTitle("Select the Template of a Markup")
-            .setRenderer(SimpleListCellRenderer.create("") { "${it.name}  (line ${it.line + 1})" })
+            .setRenderer(TemplateRenderer())
             .setItemChosenCallback { navigate(project, editor, it.uri, 0) }
             .createPopup()
             .showInBestPositionFor(editor)
+    }
+}
+
+/** A template in the popup: its name and the line of its markup. */
+private class TemplateRenderer : SimpleListCellRenderer<CompiledTemplate>() {
+    override fun customize(list: JList<out CompiledTemplate>, value: CompiledTemplate?, index: Int, selected: Boolean, hasFocus: Boolean) {
+        text = value?.let { "${it.name}  (line ${it.line + 1})" }.orEmpty()
     }
 }
 

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.8.2
+
+- The plugin uses no deprecated API of PhpStorm 2026.3: the popup of **Open Compiled Template**
+  and the linked tag editing use their replacements, and the usage count (the code lens) no
+  longer has the code for PhpStorm 2026.2, which the plugin does not support since 0.8.1. They
+  work as before.
+
 ## 0.8.1
 
 - The plugin requires PhpStorm 2026.3 or later. The breakpoints in `.phem` files use the

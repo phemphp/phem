@@ -33,10 +33,9 @@ class PhemCodeLensSupport : LspCodeLensSupport() {
         val line = position.get("line")?.asInt ?: return
         val character = position.get("character")?.asInt ?: return
 
-        // The editor of the click. Not FileEditorManager.getInstance(): in a build against
-        // 2026.3, it reads the Companion of FileEditorManager, and PhpStorm 2026.2 has no Companion.
+        // The editor of the click.
         val project = lspClient.project
-        val manager = project.getService(FileEditorManager::class.java)
+        val manager = FileEditorManager.getInstance(project)
         val editors = manager.getAllEditors(contextFile).filterIsInstance<TextEditor>().map { it.editor }
         val clicked = mouseEvent?.component
         val editor = editors.firstOrNull { clicked != null && SwingUtilities.isDescendingFrom(clicked, it.component) }

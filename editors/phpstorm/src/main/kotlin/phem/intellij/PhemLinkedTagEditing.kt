@@ -78,6 +78,10 @@ private class LinkedTagSession(
     /** The name that the current command changed. */
     private var edited: Name? = null
 
+    /** True after dispose(): an answer of the server that comes later does nothing. */
+    @Volatile
+    private var disposed = false
+
     /** The current command changed the two names: for example a rename or a quick fix. */
     private var conflict = false
 
@@ -163,7 +167,7 @@ private class LinkedTagSession(
                 if (unchanged) {
                     link(ranges)
                 }
-            }, ModalityState.defaultModalityState(), { Disposer.isDisposed(this) })
+            }, ModalityState.defaultModalityState(), { disposed })
         }
     }
 
@@ -310,7 +314,10 @@ private class LinkedTagSession(
         generation++
     }
 
-    override fun dispose() = clear()
+    override fun dispose() {
+        disposed = true
+        clear()
+    }
 
     private companion object {
         const val TIMEOUT_MS = 2000
