@@ -152,7 +152,8 @@ Publish the next versions from Gradle. For each version after the first one:
    already has.
 2. Add a `## <version>` section with the list of the changes at the top of `CHANGELOG.md`. The
    build uses this section as the change notes of the plugin. The build of the plugin fails when
-   the section is missing or empty.
+   the section is missing or empty. The publish doesn't change `CHANGELOG.md`: the build turns
+   off the `patchChangelog` task of the changelog plugin.
 3. Run this command in the repository root:
 
    ```sh

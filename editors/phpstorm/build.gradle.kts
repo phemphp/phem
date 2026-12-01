@@ -152,4 +152,9 @@ tasks {
     publishPlugin {
         dependsOn(verifyPlugin)
     }
+    // publishPlugin depends on patchChangelog, which adds an "## Unreleased" section to
+    // CHANGELOG.md and formats the file again. We write the sections by hand, so it does nothing.
+    patchChangelog {
+        enabled = false
+    }
 }
