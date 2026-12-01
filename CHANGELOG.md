@@ -8,6 +8,17 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- Editors: the Zed extension (`editors/zed`). It adds the `Phem` language with the PHP
+  highlighting, and it starts `vendor/bin/phemc lsp` of the project. The Zed settings give the
+  initialization options and enable the semantic tokens of the server:
+
+  ```json
+  {
+    "languages": { "Phem": { "semantic_tokens": "combined" } },
+    "lsp": { "phem": { "initialization_options": { "sourceDir": "src", "buildDir": "var/phem" } } }
+  }
+  ```
+
 - Language server: `path('` and `url('` complete, hover and go to definition the routes of
   `config/routes/` and of the bundles, from the router cache of the `dev` environment
   (`var/cache/dev/url_generating_routes.php`). Go to definition goes to the controller method

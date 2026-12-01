@@ -419,7 +419,7 @@ The server has these properties:
 - **Compiled output**: the `phem/compiledFiles` request (a text document and a position) gives the compiled files of a `.phem` file in `buildDir`: `{"php": {"uri", "line"}, "templates": [{"uri", "name", "line", "current"}]}`. The PHP file has the line of the position, because the compiled PHP keeps the line numbers of the `.phem` file. Each template has the line of its markup, from 0, and `current` marks the template of the markup at the position. A package file has the compiled files of the application that installs the package. When the file has no build output, the server refuses the request with a message (`No build output in `var/phem`. Run `phemc build`.`). The VS Code extension and the PhpStorm plugin use it for **Open Compiled Template** and **Open Compiled PHP** (see [Open the compiled output](debugging.md#open-the-compiled-output))
 - **Built-in controllers**: `data-controller="phem-|"` shows the [built-in controllers](controllers.md). On the element of a controller, the completion shows its `data-phem-<controller>-<name>-value` attributes. On each HTML element, it shows the `data-phem-<controller>-target` attributes, with the controllers of the elements around it first, and their parts in the value. The hover of a controller name, a part or a value shows what it is, with a link to the docs, also on the tag of a component
 
-The VS Code and PhpStorm plugins bundle the same server compiled to WebAssembly, so they don’t need a `phemc` binary (see `editors/vscode/README.md` and `editors/phpstorm/README.md`). The Claude Code plugin runs the `vendor/bin/phemc lsp` of the application (see [Use Claude Code](#use-claude-code)). Other editors run it with their own LSP client (see [Use another editor](#use-another-editor)).
+The VS Code and PhpStorm plugins bundle the same server compiled to WebAssembly, so they don’t need a `phemc` binary (see `editors/vscode/README.md` and `editors/phpstorm/README.md`). The Claude Code plugin and the Zed extension run the `vendor/bin/phemc lsp` of the application (see [Use Claude Code](#use-claude-code) and [Zed](#zed)). Other editors run it with their own LSP client (see [Use another editor](#use-another-editor)).
 
 The server also checks the `.phem` files of the Composer packages together with the application:
 
@@ -430,7 +430,7 @@ The server also checks the `.phem` files of the Composer packages together with 
 
 ### Use another editor
 
-An editor with an LSP client can run `vendor/bin/phemc lsp` without a Phem plugin. The config has four parts:
+An editor with an LSP client can run `vendor/bin/phemc lsp` without a Phem plugin. Zed is different: it needs the Phem extension (see [Zed](#zed)). The config has four parts:
 
 - **File type**: the `phem` file type for the `.phem` files
 - **Command**: `vendor/bin/phemc lsp`, started in the project root. The root is the directory of `composer.json`
@@ -493,6 +493,27 @@ Helix sends `config` as the initialization options. Helix finds `.helix/language
 ```
 
 Helix has no semantic tokens, so the markup gets only the colors of the PHP grammar. `hx --health phem` shows the server and the queries that Helix found.
+
+#### Zed
+
+Zed starts a language server only from an extension. Install the **Phem** extension: open **zed: extensions**, search for `Phem`, and click **Install**. The extension adds the `Phem` language for the `.phem` files, and it starts `vendor/bin/phemc lsp` in the root of the Zed project. So open the directory of `composer.json` in Zed. Zed opens a new project in Restricted Mode, and it starts the server only after you click **Trust and Continue**.
+
+The extension uses the PHP grammar, so the PHP code gets its colors. For the colors of the markup, enable the semantic tokens of the server, and give the initialization options when they are not the defaults. Add them to `.zed/settings.json` in the project, or to `~/.config/zed/settings.json`:
+
+```json
+{
+  "languages": {
+    "Phem": { "semantic_tokens": "combined" }
+  },
+  "lsp": {
+    "phem": {
+      "initialization_options": { "sourceDir": "src", "buildDir": "var/phem" }
+    }
+  }
+}
+```
+
+`combined` adds the colors of the semantic tokens to the colors of the PHP grammar. To start another `phemc`, set `lsp.phem.binary` (`{ "path": "/usr/local/bin/phemc", "arguments": ["lsp"] }`). **zed: open log** shows an error of the server start (see `editors/zed/README.md`).
 
 ### Use Claude Code
 
