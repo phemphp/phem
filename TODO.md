@@ -17,7 +17,8 @@ plugins.
   the Marketplace page. Its **Rename** and **Find Usages** items show the features of the audit of
   2026-11-30: rename of "components, functions, classes and methods, in the `.phem` files". The
   server now also renames and finds properties, props, slots, constants and enum cases, also in
-  the `.php` files. `editors/phpstorm/README.md` has the correct list.
+  the `.php` files. The description also does not show the PHP built-in functions and classes
+  (commit bbf70a88). `editors/phpstorm/README.md` has the correct list.
 - **Example:** the proposal for the **Rename** item:
 
   ```html
@@ -159,3 +160,73 @@ plugins.
 - **To analyze:** measure first, with a fixture project in `bench/`. Then decide between the
   incremental sync, a check of only the changed file and of the files that use it, and a delay
   (debounce) before the check.
+
+### 10. More PHP extensions
+
+- **Gap:** the stubs have 12 extensions (`EXTENSIONS` in
+  `compiler/crates/phemc-lsp/stubs/generate.php`). A function or a class of another extension has
+  no completion, no hover and no signature help.
+- **Example:**
+
+  ```php
+  $doc = new \DOMDocument();            // dom: no completion of the members today
+  $pdo = new \PDO($dsn);                // pdo: no signature help today
+  $hash = sodium_crypto_generichash($s); // sodium: no completion today
+  ```
+
+- **To analyze:** the extensions that a Symfony app uses most (`dom`, `pdo`, `curl`, `xml`,
+  `sodium`, `iconv`, `zip`, `fileinfo`). Measure the size that each one adds to
+  `phem-lsp.wasm`: the 12 extensions add 0.37 MB, and `intl` alone is 122 kB of stubs. One option
+  is a setting or the `ext-*` requirements of `composer.json`, so that a project gets only its
+  extensions.
+
+### 11. Definition and usages of the global constants and the built-ins
+
+- **Gap:** a global constant of the project has a hover, but no go to definition: the parser
+  keeps no offset for a constant (`Constant` in `decl.rs` has only `fqn`). Find references on a
+  built-in function or class gives nothing, because a built-in symbol has no declaration in the
+  project.
+- **Example:**
+
+  ```php
+  const LIMIT = 10;
+  $n = LIM|IT;                           // F12: no result today. Proposal: the `const` line.
+  $n = mb_str|len($s);                   // Shift+F12: no result today. Proposal: the calls of
+                                         // mb_strlen() in the project.
+  ```
+
+- **To analyze:** add the offset to `Constant` (also for `define('NAME', ...)`). For the usages of
+  a built-in, `Usages` needs a declaration that is not in a file: the stub path must never go to
+  the editor as a URI. Find references of a constant is a separate step.
+
+### 12. Parse time of the stubs in the editors
+
+- **Gap:** the server parses all the stubs at the first lookup that needs them. The parse takes
+  21 ms in a native release build, but it was not measured in the wasm server of VS Code and
+  PhpStorm.
+- **Example:** the first completion after the start of VS Code, in a project with a large
+  `vendor/`. Proposal: the parse adds less than 100 ms.
+- **To analyze:** measure with the timing test (`cargo test -p phemc-lsp stubs_parse_time --
+  --ignored --nocapture`) and in VS Code. If it is slow, parse one extension at a time, when a
+  lookup needs it.
+
+## Tests
+
+Problems of the test suites.
+
+### 1. Flaky RadioGroup e2e test
+
+- **Gap:** `RadioGroupTest::testTheArrowKeysCheckTheNextRadioAndSkipADisabledRadio` failed two
+  times in `make test` on 2026-12-01 ("Expected locator to be focused", `e2e/tests/RadioGroupTest.php:58`).
+  It passed each time with `make test-e2e ARGS="--filter RadioGroup"`. The change did not touch
+  the client.
+- **Example:**
+
+  ```
+  1) App\Tests\RadioGroupTest::testTheArrowKeysCheckTheNextRadioAndSkipADisabledRadio
+  Playwright\Assertions\Failure\AssertionException: Expected locator to be focused.
+  ```
+
+- **To analyze:** read the screenshot and the HTML in `e2e/var/failures/` after a failure. Find
+  whether the test presses the key before the focus moves, or whether the client moves the focus
+  after the morph.
