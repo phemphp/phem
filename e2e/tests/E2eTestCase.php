@@ -71,6 +71,18 @@ abstract class E2eTestCase extends PlaywrightTestCase
         return $this->open(static::createPlaywrightClient(), $path);
     }
 
+    /**
+     * Saves the page when the test fails, for a page that a test opens with no visit().
+     */
+    protected function track(PageInterface $page): PageInterface
+    {
+        if (!\in_array($page, $this->pages, true)) {
+            $this->pages[] = $page;
+        }
+
+        return $page;
+    }
+
     /** Waits until the EventSource of the page is open: the hub accepted the cookie of the page. */
     protected function waitForStream(PageInterface $page): void
     {
@@ -96,14 +108,8 @@ abstract class E2eTestCase extends PlaywrightTestCase
             $this->watched[$client] = true;
         }
 
-        $page = $client->visit($path);
-
         // The first browser visits again with the same page.
-        if (!\in_array($page, $this->pages, true)) {
-            $this->pages[] = $page;
-        }
-
-        return $page;
+        return $this->track($client->visit($path));
     }
 
     private function savePages(): void

@@ -20,6 +20,7 @@ use Phem\Dom\DynamicTag;
 use Phem\Handler\HandlerCall;
 use Phem\Handler\MemberHandler;
 use Phem\Manifest\Manifest;
+use Phem\Pwa\PwaHead;
 use Phem\Routing\PageUrlGenerator;
 use Twig\Extension\AbstractExtension;
 use Twig\TwigFilter;
@@ -80,6 +81,7 @@ final class PhemExtension extends AbstractExtension
             new TwigFunction('classes', ClassList::of(...)),
             new TwigFunction('theme_script', ThemeScript::render(...)),
             new TwigFunction('palette_script', PaletteScript::render(...)),
+            new TwigFunction('pwa_head', [PwaHead::class, 'render'], $safe),
             new TwigFunction('phem_method', MemberHandler::of(...)),
             new TwigFunction('phem_call', HandlerCall::bind(...)),
             new TwigFunction('phem_constant', 'constant', ['node_class' => ConstantFunction::class]),

@@ -36,6 +36,27 @@ phem:
         cookie_name: '__Secure-mercure_access_token'
         publisher_key: null
         publish_url: null
+    pwa:
+        enabled: false
+        name: null
+        short_name: null
+        description: null
+        lang: null
+        start_url: '/'
+        scope: '/'
+        display: standalone
+        theme_color: null
+        background_color: null
+        icons: []
+        offline_page: null
+        manifest_path: '/manifest.webmanifest'
+        service_worker_path: '/sw.js'
+        cache:
+            pages: false
+            max_pages: 50
+            assets: true
+            assets_prefix: '/assets/'
+            precache: []
 ```
 
 ## Build and state
@@ -89,3 +110,31 @@ The `mercure` options set the hub that delivers the updates of the pages with `#
 | `mercure.cookie_name` | `__Secure-mercure_access_token` | The cookie of the access token. It must be the `cookie_name` of the hub |
 | `mercure.publisher_key` | `null` | The publisher key of the hub. With a key, a process with no FrankenPHP request (PHP-FPM, `symfony serve`, a command, a Messenger worker) publishes with the HTTP API of the hub. It needs `publish_url` and `symfony/http-client` |
 | `mercure.publish_url` | `null` | The URL of the hub for the server, for example `http://mercure/.well-known/mercure`. See [Use a standalone Mercure hub](real-time.md#use-a-standalone-mercure-hub) |
+
+## PWA
+
+The `pwa` options make the app a Progressive Web App: a web app manifest, a service worker and the tags of `pwa_head()`. They are off by default. See [Make your app a Progressive Web App](pwa.md).
+
+| Option | Default | What it does |
+|---|---|---|
+| `pwa.enabled` | `false` | Turns on the PWA. Phem adds the routes of the manifest and of the service worker |
+| `pwa.name` | `null` | The name of the app. It is required when the PWA is on |
+| `pwa.short_name` | `null` | The name under the icon of the installed app |
+| `pwa.description` | `null` | What the app does |
+| `pwa.lang` | `null` | The language of the name and of the description |
+| `pwa.start_url` | `/` | The URL that the installed app opens first |
+| `pwa.scope` | `/` | The URLs of the app, and the scope of the service worker |
+| `pwa.display` | `standalone` | `fullscreen`, `standalone`, `minimal-ui` or `browser` |
+| `pwa.theme_color` | `null` | The color of the title bar, and the `<meta name="theme-color">` of `pwa_head()` |
+| `pwa.background_color` | `null` | The color of the splash screen |
+| `pwa.icons` | `[]` | The icons: `src` (an asset, an absolute path or a URL), `sizes` (`any`), `type` (from the extension) and `purpose`. See [Give the icons](pwa.md#give-the-icons) |
+| `pwa.offline_page` | `null` | The path of the page that the service worker shows when the network fails. See [Show a page when the network fails](pwa.md#show-a-page-when-the-network-fails) |
+| `pwa.manifest_path` | `/manifest.webmanifest` | The path of the web app manifest |
+| `pwa.service_worker_path` | `/sw.js` | The path of the service worker. Keep it at the root of the scope |
+| `pwa.cache.pages` | `false` | Keeps a copy of each page (network first). See [Keep a copy of each page](pwa.md#keep-a-copy-of-each-page) |
+| `pwa.cache.max_pages` | `50` | The maximum number of pages in the cache. The oldest page goes first |
+| `pwa.cache.assets` | `true` | Keeps the files under `assets_prefix` (cache first). See [Keep the assets in the cache](pwa.md#keep-the-assets-in-the-cache) |
+| `pwa.cache.assets_prefix` | `/assets/` | The path of the versioned assets (`framework.asset_mapper.public_prefix`) |
+| `pwa.cache.precache` | `[]` | More paths that the service worker keeps when it installs |
+
+All the paths must start with `/`, or the container build fails.

@@ -8,6 +8,15 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- PWA: the `phem.pwa` option makes the app a Progressive Web App. It is off by default, and it
+  needs no other PHP package. Phem serves a web app manifest (`/manifest.webmanifest`) and a
+  service worker (`/sw.js`), and the new `pwa_head()` Twig function renders the manifest link,
+  the theme color, the iOS icon and the script that registers the worker. The worker shows the
+  `offline_page` when the network fails, keeps a copy of each page with `cache.pages`, and keeps
+  the versioned assets in the cache. It sends the events, the uploads and the Mercure stream to
+  the network with no change. The new `phem-install` controller shows the install dialog of the
+  browser, and `document` gets the `phem:installable`, `phem:installed` and `phem:pwa-updated`
+  events. See [Make your app a Progressive Web App](docs/pwa.md).
 - Language server: generic types of a variable and of a method. A variable with a generic type
   binds the `@template` names of its class: with `/** @var Box<int, Scientist> $box */`,
   `$box->get()->` completes the members of `Scientist`. The `@template` names of a method or a

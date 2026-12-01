@@ -2,6 +2,11 @@
 
 ## 0.10.0
 
+- The completion and the hover of the `pwa_head()` Twig function: the tags of `phem.pwa` (the
+  link of the web app manifest, the theme color and the script that registers the service
+  worker).
+- The completion and the hover of the `phem-install` controller in `data-controller`: the
+  button that installs the application.
 - Generic types of a variable and of a method. A variable with a generic type binds the
   `@template` names of its class: with `/** @var Box<int, Scientist> $box */`, `$box->get()->`
   completes the members of `Scientist`. The `@template` names of a method or a function get the

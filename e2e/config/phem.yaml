@@ -8,3 +8,17 @@ phem:
         publish_url: 'http://localhost:3000/.well-known/mercure'
     # Small chunks: the file of UploadTest goes in more than one chunk.
     upload_chunk_size: 1024
+    # The service worker of PwaTest. Its scope is /pwa/: it controls only the pages of the test.
+    pwa:
+        name: 'Phem e2e'
+        short_name: 'e2e'
+        theme_color: '#4f46e5'
+        start_url: '/pwa/home'
+        scope: '/pwa/'
+        manifest_path: '/pwa/manifest.webmanifest'
+        service_worker_path: '/pwa/sw.js'
+        offline_page: '/pwa/offline'
+        icons:
+            - { src: '/pwa/icon.svg' }
+        cache:
+            pages: true

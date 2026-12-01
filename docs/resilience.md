@@ -76,7 +76,7 @@ When the content throws, the `error` slot shows. With no `error` slot, the fallb
 
 ### Know the limits of streaming
 
-A Turbo visit can’t read a stream, so it loads the boundaries with an event, as `lazy` does. A streamed page has no HTTP cache and no web debug toolbar. Turn off any buffering between PHP and the browser, such as compression in a proxy.
+A Turbo visit can’t read a stream, so it loads the boundaries with an event, as `lazy` does. A streamed page has no HTTP cache and no web debug toolbar, and the service worker of a [PWA](pwa.md#keep-a-copy-of-each-page) keeps no copy of it. Turn off any buffering between PHP and the browser, such as compression in a proxy.
 
 To load every boundary with an event instead of streaming, turn off `suspense_stream`:
 

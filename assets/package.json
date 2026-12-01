@@ -156,6 +156,12 @@
                 "fetch": "lazy",
                 "enabled": false
             },
+            "install": {
+                "name": "phem-install",
+                "main": "dist/phem_install_controller.js",
+                "fetch": "lazy",
+                "enabled": false
+            },
             "image-input": {
                 "name": "phem-image-input",
                 "main": "dist/phem_image_input_controller.js",

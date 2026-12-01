@@ -30,6 +30,11 @@ use Phem\Profiler\Profile;
 use Phem\Profiler\ProfiledStreamPublisher;
 use Phem\Profiler\ProfiledTransactionRunner;
 use Phem\Profiler\ProfilerMiddleware;
+use Phem\Pwa\ServiceWorkerController;
+use Phem\Pwa\ServiceWorkerScript;
+use Phem\Pwa\WebAppManifest;
+use Phem\Pwa\WebAppManifestController;
+use Phem\Pwa\WebAppRoutesLoader;
 use Phem\Rendering\SkippedRenderCheck;
 use Phem\State\StateCache;
 use Phem\Stream\HubPublisher;
@@ -67,7 +72,7 @@ final class PhemBundle extends AbstractBundle
     }
 
     /**
-     * @param array{build_dir: string, secret: string, state_max_age: int, state_bind_session: bool, state_cache: bool, state_cache_min_size: int, max_event_size: int, max_upload_size: int, upload_chunk_size: int, upload_dir: string, upload_dir_max_size: int, upload_dir_max_files: int, suspense_stream: bool, show_exceptions: bool|null, class_merger: array{tailwind: array{enabled: bool, prefix: string|null, cache: string|null, css: string|null, theme: array<string, list<string>>}, service: string|null}, mercure: array{hub_url: string, subscriber_key: string|null, issuer: string, cookie_name: string, publisher_key: string|null, publish_url: string|null}} $config
+     * @param array{build_dir: string, secret: string, state_max_age: int, state_bind_session: bool, state_cache: bool, state_cache_min_size: int, max_event_size: int, max_upload_size: int, upload_chunk_size: int, upload_dir: string, upload_dir_max_size: int, upload_dir_max_files: int, suspense_stream: bool, show_exceptions: bool|null, class_merger: array{tailwind: array{enabled: bool, prefix: string|null, cache: string|null, css: string|null, theme: array<string, list<string>>}, service: string|null}, mercure: array{hub_url: string, subscriber_key: string|null, issuer: string, cookie_name: string, publisher_key: string|null, publish_url: string|null}, pwa: array{enabled: bool, name: string|null, short_name: string|null, description: string|null, lang: string|null, start_url: string, scope: string, display: string, theme_color: string|null, background_color: string|null, icons: list<array{src: string, sizes: string, type: string|null, purpose: string|null}>, offline_page: string|null, manifest_path: string, service_worker_path: string, cache: array{pages: bool, max_pages: int, assets: bool, assets_prefix: string, precache: list<string>}}} $config
      */
     public function loadExtension(array $config, ContainerConfigurator $container, ContainerBuilder $builder): void
     {
@@ -172,6 +177,11 @@ final class PhemBundle extends AbstractBundle
                     ->arg(5, false);
         }
 
+        $pwa = $config['pwa'];
+        if ($pwa['enabled']) {
+            $this->loadPwa($pwa, $container);
+        }
+
         if ($builder->getParameter('kernel.debug')) {
             // Render the full page after each event, and warn when a kept component changed (a
             // render() that is not pure).
@@ -235,6 +245,34 @@ final class PhemBundle extends AbstractBundle
                 ])
                 ->tag('phem.handler_middleware', ['priority' => 200]);
         }
+    }
+
+    /**
+     * The web app manifest, the service worker, their routes and the tags of pwa_head().
+     *
+     * @param array{enabled: bool, name: string|null, short_name: string|null, description: string|null, lang: string|null, start_url: string, scope: string, display: string, theme_color: string|null, background_color: string|null, icons: list<array{src: string, sizes: string, type: string|null, purpose: string|null}>, offline_page: string|null, manifest_path: string, service_worker_path: string, cache: array{pages: bool, max_pages: int, assets: bool, assets_prefix: string, precache: list<string>}} $pwa
+     */
+    private function loadPwa(array $pwa, ContainerConfigurator $container): void
+    {
+        $manifest = array_intersect_key($pwa, array_flip(['name', 'short_name', 'description', 'lang', 'start_url', 'scope', 'display', 'theme_color', 'background_color', 'icons']));
+        $worker = array_intersect_key($pwa, array_flip(['scope', 'offline_page', 'manifest_path', 'service_worker_path', 'cache']));
+
+        $container->services()
+            ->set('phem.pwa.manifest', WebAppManifest::class)
+                ->args([$manifest, service('asset_mapper')->nullOnInvalid()])
+            ->set('phem.pwa.service_worker', ServiceWorkerScript::class)
+                ->args([$worker])
+            ->set('phem.controller.pwa_manifest', WebAppManifestController::class)
+                ->public()
+                ->args([service('phem.pwa.manifest')])
+            ->set('phem.controller.pwa_service_worker', ServiceWorkerController::class)
+                ->public()
+                ->args([service('phem.pwa.service_worker')])
+            ->set('phem.route_loader.pwa', WebAppRoutesLoader::class)
+                ->decorate('routing.loader')
+                ->args([service('.inner'), $pwa['manifest_path'], $pwa['service_worker_path']])
+            ->get('phem.twig.pwa_head')
+                ->args([service('phem.pwa.manifest'), $pwa['manifest_path'], $pwa['service_worker_path'], $pwa['scope']]);
     }
 
     public function prependExtension(ContainerConfigurator $container, ContainerBuilder $builder): void

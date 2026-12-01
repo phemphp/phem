@@ -22,7 +22,7 @@ The `Tests` workflow of GitHub Actions (`.github/workflows/tests.yaml`) runs PHP
 
 ## Test in a real browser
 
-The e2e tests check the client and the server together in Chromium: the events, the morph, and the pushes of the Mercure hub. They use [Playwright PHP for Symfony](https://github.com/playwright-php/playwright-symfony), so the specs are PHPUnit tests. Playwright sends the requests of the browser to the kernel of the e2e app, in the process of PHPUnit, so the app needs no web server. Only the Mercure hub runs as a server, because an `EventSource` needs a long response.
+The e2e tests check the client and the server together in Chromium: the events, the morph, and the pushes of the Mercure hub. They use [Playwright PHP for Symfony](https://github.com/playwright-php/playwright-symfony), so the specs are PHPUnit tests. Playwright sends the requests of the browser to the kernel of the e2e app, in the process of PHPUnit, so the app needs no web server. Only the Mercure hub runs as a server, because an `EventSource` needs a long response. `PwaTest` also uses a real server: the e2e app on port 8001 (`e2e/public/index.php` in `e2e/Caddyfile`), because the browser fetches the script of a service worker with no route of Playwright.
 
 Run them with Docker, from the root of the repository:
 
