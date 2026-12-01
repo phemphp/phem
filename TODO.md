@@ -11,25 +11,7 @@ The gaps of the language server (`compiler/crates/phemc-lsp`), the VS Code exten
 items are in the order of their value. A change of the language server needs a release of the
 plugins.
 
-### 1. Stale feature list of the PhpStorm plugin
-
-- **Gap:** the `<description>` in `editors/phpstorm/src/main/resources/META-INF/plugin.xml` is
-  the Marketplace page. Its **Rename** and **Find Usages** items show the features of the audit of
-  2026-11-30: rename of "components, functions, classes and methods, in the `.phem` files". The
-  server now also renames and finds properties, props, slots, constants and enum cases, also in
-  the `.php` files. The description also does not show the PHP built-in functions and classes
-  (commit bbf70a88). `editors/phpstorm/README.md` has the correct list.
-- **Example:** the proposal for the **Rename** item:
-
-  ```html
-  <li><b>Rename:</b> components, functions, classes, methods, properties, props, slots,
-      constants and enum cases, in the <code>.phem</code> and the <code>.php</code> files.</li>
-  ```
-
-- **To analyze:** compare each item of the description with the README and `docs/editors.md`.
-  This changes the plugin, so it needs a new `pluginVersion` and a changelog entry.
-
-### 2. Generic types
+### 1. Generic types
 
 - **Gap:** the server does not read `@template`, `@extends X<T>` and the item type of
   `array<int, User>` or `list<User>`. A method of a generic parent class has the wrong return
@@ -50,7 +32,7 @@ plugins.
 - **To analyze:** where `types.rs` resolves a return type and a `@var` tag. The Twig code
   (`{% for s in scientists %}{{ s.| }}`) must get the same item type.
 
-### 3. Unused imports
+### 2. Unused imports
 
 - **Gap:** no diagnostic marks a `use` import that the file does not use, and no code action
   removes it or sorts the imports. A rename or a removed tag often leaves an unused import.
@@ -66,7 +48,7 @@ plugins.
   from the server only. A usage can be a tag, an attribute, a type, a PHPDoc tag or a Twig class
   name (`path(TeamPage)`).
 
-### 4. Rename and move a file
+### 3. Rename and move a file
 
 - **Gap:** the rename of a component does not rename its file. The move or the rename of a
   `.phem` file in the editor does not change its namespace, its name or the imports of the other
@@ -86,7 +68,7 @@ plugins.
   support `resourceOperations`). The namespace comes from the PSR-4 map, as for the skeletons.
   Decide what happens to a file with more than one component.
 
-### 5. Stimulus controllers of the app
+### 4. Stimulus controllers of the app
 
 - **Gap:** `data-controller` completes only the built-in controllers of Phem (`controllers.rs`).
   The controllers of the app (`assets/controllers/*_controller.js`) and of the packages have no
@@ -101,7 +83,7 @@ plugins.
 - **To analyze:** read `static targets` and `static values` of each controller file, and the
   `controllers` of `assets/controllers.json`. Go to definition can open the JavaScript file.
 
-### 6. Highlighting and tag editing in Zed, Neovim and Helix
+### 5. Highlighting and tag editing in Zed, Neovim and Helix
 
 - **Gap:** Phem has no Tree-sitter grammar. The Zed extension uses the PHP grammar, so the markup
   and the Twig code get only the colors of the semantic tokens, and only with
@@ -119,7 +101,7 @@ plugins.
   all the editors without a plugin use it. Find whether the Zed extension API can add the closing
   tag.
 
-### 7. Refactor code actions
+### 6. Refactor code actions
 
 - **Gap:** the code actions are only quick fixes of a diagnostic. No refactor works on the markup.
 - **Example:**
@@ -136,7 +118,7 @@ plugins.
 - **To analyze:** the variables of the selected markup become props, with the types of
   `scope.rs`. "Extract Component" creates a file (`CreateFile` in the `WorkspaceEdit`).
 
-### 8. Twig translation keys and assets
+### 7. Twig translation keys and assets
 
 - **Gap:** `|trans` and `asset('...')` have no completion. A wrong key or path shows only in the
   browser.
@@ -150,7 +132,7 @@ plugins.
 - **To analyze:** the formats of the translation files (YAML, XLIFF, PHP) and the domains. For
   `asset()`, the paths of AssetMapper (`asset_mapper.paths`). Each part is a separate change.
 
-### 9. Performance of a change
+### 8. Performance of a change
 
 - **Gap:** not measured. The server uses the full text sync (`TextDocumentSyncKind::FULL`), and
   `check.rs` compiles all the `.phem` files of the project after a change. A large project can
@@ -161,7 +143,7 @@ plugins.
   incremental sync, a check of only the changed file and of the files that use it, and a delay
   (debounce) before the check.
 
-### 10. More PHP extensions
+### 9. More PHP extensions
 
 - **Gap:** the stubs have 12 extensions (`EXTENSIONS` in
   `compiler/crates/phemc-lsp/stubs/generate.php`). A function or a class of another extension has
@@ -180,7 +162,7 @@ plugins.
   is a setting or the `ext-*` requirements of `composer.json`, so that a project gets only its
   extensions.
 
-### 11. Definition and usages of the global constants and the built-ins
+### 10. Definition and usages of the global constants and the built-ins
 
 - **Gap:** a global constant of the project has a hover, but no go to definition: the parser
   keeps no offset for a constant (`Constant` in `decl.rs` has only `fqn`). Find references on a
@@ -199,7 +181,7 @@ plugins.
   a built-in, `Usages` needs a declaration that is not in a file: the stub path must never go to
   the editor as a URI. Find references of a constant is a separate step.
 
-### 12. Parse time of the stubs in the editors
+### 11. Parse time of the stubs in the editors
 
 - **Gap:** the server parses all the stubs at the first lookup that needs them. The parse takes
   21 ms in a native release build, but it was not measured in the wasm server of VS Code and

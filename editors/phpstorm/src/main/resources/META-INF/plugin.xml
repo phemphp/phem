@@ -13,7 +13,10 @@
         <ul>
             <li><b>Syntax highlighting:</b> PHP, markup literals (elements, components, named slots,
                 fragments), Twig (<code>{{ }}</code>, <code>{% %}</code>, <code>{# #}</code>), and
-                the JavaScript and CSS of <code>&lt;script&gt;</code> and <code>&lt;style&gt;</code>.</li>
+                the JavaScript and CSS of <code>&lt;script&gt;</code> and <code>&lt;style&gt;</code>.
+                Semantic highlighting gives a color to the component tags, the props, the events,
+                and the Twig names that are props, states, methods, parameters, variables, enum
+                cases and Twig functions.</li>
             <li><b>Diagnostics as you type:</b> the errors and warnings of the compiler, also for
                 unsaved changes.</li>
             <li><b>Quick fixes:</b> add the <code>use</code> import of an unknown component or of an
@@ -31,31 +34,44 @@
                         <code>data-phem-*-value</code> attributes;</li>
                     <li>HTML elements and attributes, Phem events (<code>onClick</code>), and Phem
                         attributes (<code>phem:loading</code>, <code>phem:bind</code>, <code>phem:feed</code>, ...);</li>
-                    <li>Twig variables, attributes, filters, tests, functions, tags, and route names
-                        in <code>path('...')</code>;</li>
+                    <li>Twig variables, attributes, filters, tests, functions and tags, also the
+                        filters, functions and tests of the app (<code>#[AsTwigFilter]</code>,
+                        <code>#[AsTwigFunction]</code>, <code>#[AsTwigTest]</code>);</li>
+                    <li>route names in <code>path('...')</code> and <code>url('...')</code>: the
+                        pages, the <code>#[Route]</code> controllers, and the routes of
+                        <code>config/routes/</code> and of the bundles;</li>
                     <li>PHP members after <code>-&gt;</code> and <code>::</code>, variables, classes,
-                        functions, and <code>use</code> statements.</li>
+                        functions, and <code>use</code> statements;</li>
+                    <li>the PHP built-in functions, classes, methods and constants
+                        (<code>str_contains()</code>, <code>DateTimeImmutable::format()</code>,
+                        <code>PHP_EOL</code>) of the extensions Core, standard, date, SPL, pcre,
+                        json, mbstring, ctype, random, filter, hash and intl.</li>
                 </ul>
             </li>
             <li><b>Go to Declaration:</b> components, slots, props, PHP symbols, Twig variables and
                 attributes, handlers (<code>onClick={{ like }}</code>), and route names.</li>
-            <li><b>Quick Documentation:</b> signatures and props, and the docs of Twig, HTML elements,
-                and HTML attributes.</li>
-            <li><b>Parameter Info:</b> the parameters of a PHP call, a Twig handler
-                (<code>onClick={{ remove(1, |) }}</code>), and a Twig function or filter.</li>
+            <li><b>Quick Documentation:</b> signatures and props, the PHP built-in functions and
+                classes, and the docs of Twig, HTML elements, and HTML attributes.</li>
+            <li><b>Parameter Info:</b> the parameters of a PHP call (also of a built-in function), a
+                Twig handler (<code>onClick={{ remove(1, |) }}</code>), and a Twig function or
+                filter.</li>
             <li><b>Find Usages and usage counts:</b> the tags of a component, the calls of a function,
-                and the calls and Twig handlers of a method. A count (<code>2 usages</code>) shows
-                above each declaration.</li>
+                the calls and Twig handlers of a method, and the PHP names, Twig names and tag
+                attributes of a property, a prop, a constant or an enum case, in the
+                <code>.phem</code> and the <code>.php</code> files. A count (<code>2 usages</code>)
+                shows above each component, function and method.</li>
             <li><b>Highlight Usages in File:</b> the caret on a declaration or a usage highlights its
                 names in the file. An assignment in the PHP code has the color of a write.</li>
-            <li><b>Code folding:</b> elements, components, Twig blocks (<code>{% for %}</code>),
-                classes, methods, functions, <code>use</code> imports and comments.</li>
+            <li><b>Code folding:</b> elements, components, slot tags, Twig blocks
+                (<code>{% for %}</code>), classes, methods, functions, <code>use</code> imports,
+                block comments and regions.</li>
             <li><b>Reformat Code:</b> the indentation of the markup, one space in
                 <code>{{ x }}</code> and <code>{% if a %}</code>, and one space between the
                 attributes. The PHP code stays as written.</li>
-            <li><b>Rename:</b> components, functions, classes and methods, in the
-                <code>.phem</code> files: the tags, the slot tags, the imports, the PHP names and
-                the Twig handlers.</li>
+            <li><b>Rename:</b> components, functions, classes, methods, properties, props, slots,
+                constants and enum cases, in the <code>.phem</code> and the <code>.php</code>
+                files: the tags, the slot tags, the tag attributes, the imports, the PHP names, the
+                Twig names and the Twig handlers.</li>
             <li><b>Structure view and breadcrumbs:</b> the namespace, components with their props and
                 slots, pages with their paths, and classes with their members.</li>
             <li><b>Go to Symbol:</b> the components and the pages of the project, by their name or by

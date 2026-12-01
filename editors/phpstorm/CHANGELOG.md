@@ -10,6 +10,11 @@
   project (`const LIMIT = 10;`) also has a hover now. The rename of a built-in function or
   class, and of a method that a PHP interface declares (`count()` of `Countable`), now stops
   with an error.
+- The Marketplace page shows the current features: the rename and the find usages of the
+  properties, the props, the slots, the constants and the enum cases, also in the `.php` files,
+  the PHP built-in functions and classes, the Twig filters, functions and tests of the app, the
+  routes of `config/routes/` and of the bundles, the semantic highlighting, and the folding of
+  the slot tags, the block comments and the regions.
 
 ## 0.9.0
 
