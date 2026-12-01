@@ -1,0 +1,46 @@
+<?phem
+
+namespace App\Ui\Pwa;
+
+use Phem\Attribute\Page;
+use Phem\Node;
+use Symfony\Component\HttpFoundation\Request;
+
+use function App\Ui\Layout\Document;
+
+// A page that uses the session: the service worker keeps no copy (see PwaTest).
+#[Page('/pwa/private')]
+function PwaPrivatePage(Request $request): Node
+{
+    $request->getSession()->set('seen', true);
+
+    return (
+        <Document>
+            <h1>Private</h1>
+        </Document>
+    );
+}
+
+// A page that uses the session and opts in: the service worker keeps its copy.
+#[Page('/pwa/notes', offline: true)]
+function PwaNotesPage(Request $request): Node
+{
+    $request->getSession()->set('seen', true);
+
+    return (
+        <Document>
+            <h1>Notes</h1>
+        </Document>
+    );
+}
+
+// A page that never keeps a copy, also with no session (a token in the URL).
+#[Page('/pwa/inbox', offline: false)]
+function PwaInboxPage(): Node
+{
+    return (
+        <Document>
+            <h1>Inbox</h1>
+        </Document>
+    );
+}

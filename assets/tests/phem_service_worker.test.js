@@ -154,6 +154,24 @@ describe("install and activate", () => {
     expect(await kept.text()).toBe("<p>offline</p>")
   })
 
+  it("keeps no private page in the precache, except the offline page", async () => {
+    start({ precache: ["/offline", "/"] })
+    const private_ = { headers: { "X-Phem-Pwa-Cache": "no" } }
+
+    // The precache of an earlier start, when the user was anonymous.
+    await (await worker.caches.open("phem-pwa-precache-v1")).put("/", basic("<p>anonymous</p>"))
+
+    // The worker starts when the user is logged in: the first page gets the precache again.
+    worker.fetch
+      .mockResolvedValueOnce(basic("<p>a</p>"))
+      .mockResolvedValueOnce(basic("<p>private offline</p>", private_))
+      .mockResolvedValueOnce(basic("<p>private</p>", private_))
+    await dispatch("fetch", page("/a"))
+
+    expect(await cached("phem-pwa-precache-v1", "/")).toBeUndefined()
+    expect(await cached("phem-pwa-precache-v1", "/offline")).toBe("<p>private offline</p>")
+  })
+
   it("keeps no page of the precache when one fails", async () => {
     start({ precache: ["/offline", "/"] })
     worker.fetch.mockResolvedValueOnce(basic("<p>offline</p>")).mockResolvedValueOnce(basic("Error", { status: 500 }))
@@ -248,6 +266,70 @@ describe("the pages", () => {
     await dispatch("fetch", page("/data"))
 
     expect(await (await worker.caches.open("phem-pwa-pages")).keys()).toEqual([])
+  })
+
+  it("keep no page that used the session, unless the server lets the worker keep it", async () => {
+    start({ cachePages: true })
+    worker.fetch.mockResolvedValueOnce(basic("<p>offline</p>"))
+    await dispatch("install")
+
+    worker.fetch.mockResolvedValueOnce(basic("<p>account</p>", { headers: { "X-Phem-Pwa-Cache": "no" } }))
+    await dispatch("fetch", page("/account"))
+    worker.fetch.mockResolvedValueOnce(basic("<p>notes</p>"))
+    await dispatch("fetch", page("/notes"))
+
+    expect((await (await worker.caches.open("phem-pwa-pages")).keys()).map(({ url }) => new URL(url).pathname)).toEqual(["/notes"])
+
+    worker.fetch.mockRejectedValue(new TypeError("Failed to fetch"))
+
+    expect(await (await dispatch("fetch", page("/account"))).text()).toBe("<p>offline</p>")
+    expect(await (await dispatch("fetch", page("/notes"))).text()).toBe("<p>notes</p>")
+  })
+
+  it("remove the older copy of a page that the server does not let the worker keep any more", async () => {
+    start({ cachePages: true })
+    worker.fetch.mockResolvedValueOnce(basic("<p>offline</p>"))
+    await dispatch("install")
+
+    // An anonymous visit keeps a copy. After the login, the page used the session.
+    worker.fetch.mockResolvedValueOnce(basic("<p>anonymous</p>"))
+    await dispatch("fetch", page("/dashboard"))
+    worker.fetch.mockResolvedValueOnce(basic("<p>private</p>", { headers: { "X-Phem-Pwa-Cache": "no" } }))
+    await dispatch("fetch", page("/dashboard"))
+
+    expect(await (await worker.caches.open("phem-pwa-pages")).keys()).toEqual([])
+
+    worker.fetch.mockRejectedValue(new TypeError("Failed to fetch"))
+
+    expect(await (await dispatch("fetch", page("/dashboard"))).text()).toBe("<p>offline</p>")
+  })
+
+  it("keep the copy of a Turbo visit when a full load sends no-store (a streamed page)", async () => {
+    start({ cachePages: true })
+    worker.fetch.mockResolvedValueOnce(basic("<p>offline</p>"))
+    await dispatch("install")
+
+    worker.fetch.mockResolvedValueOnce(basic("<p>turbo</p>"))
+    await dispatch("fetch", page("/feed"))
+    worker.fetch.mockResolvedValueOnce(basic("<p>streamed</p>", { headers: { "Cache-Control": "no-store, private" } }))
+    await dispatch("fetch", page("/feed"))
+
+    worker.fetch.mockRejectedValue(new TypeError("Failed to fetch"))
+
+    expect(await (await dispatch("fetch", page("/feed"))).text()).toBe("<p>turbo</p>")
+  })
+
+  it("read the header of the server with no case and no spaces, and only the value no", async () => {
+    start({ cachePages: true })
+    worker.fetch.mockResolvedValueOnce(basic("<p>offline</p>"))
+    await dispatch("install")
+
+    for (const [path, value] of [["/a", "No"], ["/b", " no "], ["/c", "yes"], ["/d", "nostore"]]) {
+      worker.fetch.mockResolvedValueOnce(basic(`<p>${path}</p>`, { headers: { "X-Phem-Pwa-Cache": value } }))
+      await dispatch("fetch", page(path))
+    }
+
+    expect((await (await worker.caches.open("phem-pwa-pages")).keys()).map(({ url }) => new URL(url).pathname)).toEqual(["/c", "/d"])
   })
 
   it("keep at most maxPages, the newest ones", async () => {

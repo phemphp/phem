@@ -267,7 +267,7 @@ return static function (DefinitionConfigurator $definition): void {
                         ->addDefaultsIfNotSet()
                         ->children()
                             ->booleanNode('pages')
-                                ->info('Keep a copy of each page that loads (network first), and show it when the network fails. The service worker does not keep a response with `Cache-Control: no-store`.')
+                                ->info('Keep a copy of each page that loads (network first), and show it when the network fails. The service worker does not keep a response with `Cache-Control: no-store`. A page that used the session (a logged-in user) is not kept, unless it has `#[Page(offline: true)]`.')
                                 ->defaultFalse()
                             ->end()
                             ->integerNode('max_pages')

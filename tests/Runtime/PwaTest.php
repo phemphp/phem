@@ -13,12 +13,16 @@ declare(strict_types=1);
 
 namespace Phem\Tests\Runtime;
 
+use Phem\Attribute\Page;
+use Phem\EventListener\PwaPageCacheListener;
 use Phem\PhemBundle;
+use Phem\Pwa\OfflineRoutesLoader;
 use Phem\Pwa\PwaHead;
 use Phem\Pwa\ServiceWorkerScript;
 use Phem\Pwa\WebAppManifest;
 use Phem\Pwa\WebAppRoutesLoader;
 use Phem\Tests\Fixtures\TestKernel;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\AssetMapper\AssetMapperInterface;
 use Symfony\Component\AssetMapper\MappedAsset;
@@ -27,6 +31,13 @@ use Symfony\Component\Config\Loader\LoaderInterface;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Reference;
 use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpFoundation\Session\Session;
+use Symfony\Component\HttpFoundation\Session\SessionInterface;
+use Symfony\Component\HttpFoundation\Session\Storage\MockArraySessionStorage;
+use Symfony\Component\HttpKernel\Event\ResponseEvent;
+use Symfony\Component\HttpKernel\HttpKernelInterface;
+use Symfony\Component\Routing\Attribute\Route as RouteAttribute;
 use Symfony\Component\Routing\Route;
 use Symfony\Component\Routing\RouteCollection;
 use Symfony\Component\Routing\RouterInterface;
@@ -275,6 +286,192 @@ final class PwaTest extends TestCase
         $twig = $this->service('twig', Environment::class);
 
         self::assertSame('', $twig->createTemplate('{{ pwa_head() }}')->render());
+    }
+
+    public function testThePageCacheListenerIsOnlyWithCachePages(): void
+    {
+        self::assertFalse(self::load([])->hasDefinition('phem.listener.pwa_page_cache'));
+        self::assertFalse(self::load(['pwa' => ['name' => 'Acme']])->hasDefinition('phem.listener.pwa_page_cache'));
+
+        $definition = self::load(['pwa' => ['name' => 'Acme', 'cache' => ['pages' => true]]])->getDefinition('phem.listener.pwa_page_cache');
+
+        self::assertSame(PwaPageCacheListener::class, $definition->getClass());
+        self::assertSame([['event' => 'kernel.response', 'method' => 'onKernelResponse', 'priority' => -999]], $definition->getTag('kernel.event_listener'));
+        self::assertSame(['routing.loader', null, 0], self::load(['pwa' => ['name' => 'Acme', 'cache' => ['pages' => true]]])->getDefinition('phem.route_loader.pwa_offline')->getDecoratedService());
+        self::assertFalse(self::load(['pwa' => ['name' => 'Acme']])->hasDefinition('phem.route_loader.pwa_offline'));
+    }
+
+    public function testAPageWithNoSessionHasNoHeader(): void
+    {
+        $response = self::pageCache(new Request());
+
+        self::assertFalse($response->headers->has(PwaPageCacheListener::HEADER));
+    }
+
+    public function testAPageThatDidNotUseTheSessionHasNoHeader(): void
+    {
+        $request = new Request();
+        $request->setSession(new Session(new MockArraySessionStorage()));
+
+        self::assertFalse(self::pageCache($request)->headers->has(PwaPageCacheListener::HEADER));
+    }
+
+    public function testAPageThatUsedTheSessionGetsTheHeader(): void
+    {
+        $request = new Request();
+        $request->setSession($session = new Session(new MockArraySessionStorage()));
+        $session->get('user');
+
+        self::assertSame('no', self::pageCache($request)->headers->get(PwaPageCacheListener::HEADER));
+    }
+
+    public function testAnOfflinePageKeepsItsCopyWithTheSession(): void
+    {
+        $request = new Request(attributes: [Page::OFFLINE => true]);
+        $request->setSession($session = new Session(new MockArraySessionStorage()));
+        $session->get('user');
+
+        self::assertFalse(self::pageCache($request)->headers->has(PwaPageCacheListener::HEADER));
+    }
+
+    public function testAPageThatIsNeverOfflineGetsTheHeader(): void
+    {
+        $request = new Request(attributes: [Page::OFFLINE => false]);
+
+        self::assertSame('no', self::pageCache($request)->headers->get(PwaPageCacheListener::HEADER));
+    }
+
+    /**
+     * @return iterable<string, array{string, bool}>
+     */
+    public static function provideOfflineStrings(): iterable
+    {
+        yield 'true' => ['true', true];
+        yield '1' => ['1', true];
+        yield 'false' => ['false', false];
+        yield '0' => ['0', false];
+    }
+
+    #[DataProvider('provideOfflineStrings')]
+    public function testTheOfflineDefaultOfARouteFileBecomesABoolean(string $value, bool $offline): void
+    {
+        // A route file in XML gives a string.
+        $routes = self::offlineRoutes(new Route('/notes', [Page::OFFLINE => $value]));
+
+        self::assertSame($offline, $routes->get('page')?->getDefault(Page::OFFLINE));
+    }
+
+    public function testTheOfflineDefaultMustBeABoolean(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('The "_phem_offline" default of the route "page" must be a boolean (string given).');
+
+        self::offlineRoutes(new Route('/notes', [Page::OFFLINE => 'sometimes']));
+    }
+
+    public function testARouteWithNoOfflineDefaultDoesNotChange(): void
+    {
+        $routes = self::offlineRoutes(new Route('/notes', ['_controller' => 'x']));
+
+        self::assertSame(['_controller' => 'x'], $routes->get('page')?->getDefaults());
+    }
+
+    public function testASessionThatIsNotASessionOfSymfonyUsesIsStarted(): void
+    {
+        $started = self::createStub(SessionInterface::class);
+        $started->method('isStarted')->willReturn(true);
+        $request = new Request();
+        $request->setSession($started);
+
+        self::assertSame('no', self::pageCache($request)->headers->get(PwaPageCacheListener::HEADER));
+
+        $idle = self::createStub(SessionInterface::class);
+        $idle->method('isStarted')->willReturn(false);
+        $request = new Request();
+        $request->setSession($idle);
+
+        self::assertFalse(self::pageCache($request)->headers->has(PwaPageCacheListener::HEADER));
+    }
+
+    public function testAPageWithNoPathCannotSetOffline(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('A page with no path cannot set "offline"');
+
+        new Page(offline: true);
+    }
+
+    public function testASubRequestHasNoHeader(): void
+    {
+        $request = new Request(attributes: [Page::OFFLINE => false]);
+
+        self::assertFalse(self::pageCache($request, HttpKernelInterface::SUB_REQUEST)->headers->has(PwaPageCacheListener::HEADER));
+    }
+
+    public function testPageOfflineSetsTheRouteDefault(): void
+    {
+        self::assertSame([Page::OFFLINE => true], new Page('/notes', offline: true)->defaults);
+        self::assertSame([Page::OFFLINE => false], new Page('/inbox', offline: false)->defaults);
+        self::assertArrayNotHasKey(Page::OFFLINE, new Page('/notes')->defaults);
+        self::assertSame('name', new Page('/x', 'name')->name, 'the order of the arguments of #[Route] stays');
+        self::assertSame(['_stateless' => true], new Page('/x', stateless: true)->defaults);
+        self::assertNull(new Page()->path, 'a page with its routes in the route files');
+    }
+
+    public function testPageHasTheArgumentsOfRoute(): void
+    {
+        // A new argument of #[Route] in Symfony must also be an argument of #[Page].
+        $names = static fn (string $class): array => array_map(
+            static fn (\ReflectionParameter $parameter): string => $parameter->getName(),
+            new \ReflectionMethod($class, '__construct')->getParameters(),
+        );
+
+        self::assertSame([...$names(RouteAttribute::class), 'offline'], $names(Page::class));
+    }
+
+    public function testTheApplicationMarksAPageThatUsedTheSession(): void
+    {
+        $this->pwaKernel();
+
+        $private = $this->request('GET', '/pwa/private');
+        $notes = $this->request('GET', '/pwa/notes');
+        $home = $this->request('GET', '/');
+
+        self::assertSame(200, $private->getStatusCode());
+        self::assertStringContainsString('>Private</h1>', (string) $private->getContent());
+        self::assertSame('no', $private->headers->get(PwaPageCacheListener::HEADER));
+        self::assertSame(200, $notes->getStatusCode());
+        self::assertFalse($notes->headers->has(PwaPageCacheListener::HEADER), 'the page has offline: true');
+        self::assertSame(200, $home->getStatusCode());
+        self::assertFalse($home->headers->has(PwaPageCacheListener::HEADER), 'the page did not use the session');
+
+        $inbox = $this->request('GET', '/pwa/inbox');
+
+        self::assertSame(200, $inbox->getStatusCode());
+        self::assertSame('no', $inbox->headers->get(PwaPageCacheListener::HEADER), 'the page has offline: false');
+    }
+
+    private static function offlineRoutes(Route $route): RouteCollection
+    {
+        $app = new RouteCollection();
+        $app->add('page', $route);
+        $loader = self::createStub(LoaderInterface::class);
+        $loader->method('load')->willReturn($app);
+
+        $routes = new OfflineRoutesLoader($loader)->load('kernel::loadRoutes');
+        self::assertInstanceOf(RouteCollection::class, $routes);
+
+        return $routes;
+    }
+
+    private static function pageCache(Request $request, int $type = HttpKernelInterface::MAIN_REQUEST): Response
+    {
+        $response = new Response();
+        $event = new ResponseEvent(self::createStub(HttpKernelInterface::class), $request, $type, $response);
+
+        new PwaPageCacheListener()->onKernelResponse($event);
+
+        return $response;
     }
 
     private function pwaKernel(): void

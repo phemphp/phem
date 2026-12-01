@@ -1,0 +1,20 @@
+<?phem
+
+namespace App\Ui\Pwa;
+
+use Phem\Attribute\Page;
+use Phem\Node;
+use Symfony\Component\HttpFoundation\Request;
+
+// A page that uses the session and opts in: the service worker keeps its copy (see PwaTest).
+#[Page('/pwa/notes', offline: true)]
+function PwaNotesPage(Request $request): Node
+{
+    $request->getSession()->set('seen', true);
+
+    return (
+        <PwaDocument title="Notes">
+            <h1>Notes</h1>
+        </PwaDocument>
+    );
+}

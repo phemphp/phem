@@ -1,0 +1,20 @@
+<?phem
+
+namespace App\Ui\Pwa;
+
+use Phem\Attribute\Page;
+use Phem\Node;
+use Symfony\Component\HttpFoundation\Request;
+
+// A page that uses the session: the service worker keeps no copy (see PwaTest).
+#[Page('/pwa/private')]
+function PwaPrivatePage(Request $request): Node
+{
+    $request->getSession()->set('seen', true);
+
+    return (
+        <PwaDocument title="Private">
+            <h1>Private</h1>
+        </PwaDocument>
+    );
+}

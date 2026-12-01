@@ -81,6 +81,8 @@ final class TestKernel extends PhemTestKernel
                 'offline_page' => '/offline',
                 'cache' => ['pages' => true, 'precache' => ['/']],
             ]]);
+            // The pages of Ui/Pwa use the session.
+            $container->extension('framework', ['session' => ['storage_factory_id' => 'session.storage.factory.mock_file']]);
         }
 
         if ('errors' === $this->environment) {

@@ -20,7 +20,8 @@ use function Playwright\Testing\expect;
 
 /**
  * `phem.pwa`: pwa_head() links the web app manifest and registers the service worker. With no
- * network, the worker shows the copy of a page that loaded, or the offline page. The install
+ * network, the worker shows the copy of a page that loaded, or the offline page. It keeps no copy
+ * of a page that used the session, unless the page has `#[Page(offline: true)]`. The install
  * button (phem-install) shows the install dialog of the browser, and pwa_head() dispatches the
  * events of the PWA on document.
  */
@@ -88,6 +89,46 @@ final class PwaTest extends E2eTestCase
             expect($page->locator('h1'))->toHaveText('Other');
 
             $page->goto(self::URL.'/pwa/never-loaded');
+            expect($page->locator('h1'))->toHaveText('Offline');
+        } finally {
+            $context->unroute('**/pwa/**', $offline);
+            $context->setOffline(false);
+        }
+    }
+
+    public function testTheServiceWorkerKeepsNoPageThatUsedTheSession(): void
+    {
+        // Its own browser, as in the first test.
+        $context = static::createPlaywrightClient()->context();
+        self::assertNotNull($context);
+        $page = $this->track($context->newPage());
+        $page->goto(self::URL.'/pwa/home');
+        $page->waitForFunction('() => navigator.serviceWorker.controller !== null');
+
+        // Both pages use the session. Only /pwa/notes has #[Page(offline: true)].
+        $page->goto(self::URL.'/pwa/private');
+        expect($page->locator('h1'))->toHaveText('Private');
+        $page->goto(self::URL.'/pwa/notes');
+        expect($page->locator('h1'))->toHaveText('Notes');
+
+        // The response of /pwa/private came first, so the worker made its decision before the
+        // copy of /pwa/notes.
+        $page->waitForFunction(<<<'JS'
+            () => caches.open("phem-pwa-pages").then((cache) => cache.match("/pwa/notes")).then(Boolean)
+            JS);
+        self::assertFalse($page->evaluate('() => caches.open("phem-pwa-pages").then((cache) => cache.match("/pwa/private")).then(Boolean)'));
+        self::assertSame('no', $page->evaluate('() => fetch("/pwa/private").then((r) => r.headers.get("X-Phem-Pwa-Cache"))'));
+
+        // No network: the copy of /pwa/notes, and the offline page for /pwa/private.
+        $offline = static fn (RouteInterface $route) => $route->abort('internetdisconnected');
+        $context->setOffline(true);
+        $context->route('**/pwa/**', $offline);
+
+        try {
+            $page->goto(self::URL.'/pwa/notes');
+            expect($page->locator('h1'))->toHaveText('Notes');
+
+            $page->goto(self::URL.'/pwa/private');
             expect($page->locator('h1'))->toHaveText('Offline');
         } finally {
             $context->unroute('**/pwa/**', $offline);

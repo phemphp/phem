@@ -20,6 +20,7 @@ use Phem\DependencyInjection\EntityBroadcastPass;
 use Phem\DependencyInjection\TailwindTheme;
 use Phem\DependencyInjection\TestPublisherPass;
 use Phem\Dom\TailwindClassMerger;
+use Phem\EventListener\PwaPageCacheListener;
 use Phem\Handler\HandlerMiddleware;
 use Phem\Handler\IsGrantedMiddleware;
 use Phem\Handler\RateLimitMiddleware;
@@ -30,6 +31,7 @@ use Phem\Profiler\Profile;
 use Phem\Profiler\ProfiledStreamPublisher;
 use Phem\Profiler\ProfiledTransactionRunner;
 use Phem\Profiler\ProfilerMiddleware;
+use Phem\Pwa\OfflineRoutesLoader;
 use Phem\Pwa\ServiceWorkerController;
 use Phem\Pwa\ServiceWorkerScript;
 use Phem\Pwa\WebAppManifest;
@@ -273,6 +275,16 @@ final class PhemBundle extends AbstractBundle
                 ->args([service('.inner'), $pwa['manifest_path'], $pwa['service_worker_path']])
             ->get('phem.twig.pwa_head')
                 ->args([service('phem.pwa.manifest'), $pwa['manifest_path'], $pwa['service_worker_path'], $pwa['scope']]);
+
+        if ($pwa['cache']['pages']) {
+            // Before the session listener of Symfony (-1000), which saves the session.
+            $container->services()
+                ->set('phem.listener.pwa_page_cache', PwaPageCacheListener::class)
+                    ->tag('kernel.event_listener', ['event' => 'kernel.response', 'method' => 'onKernelResponse', 'priority' => -999])
+                ->set('phem.route_loader.pwa_offline', OfflineRoutesLoader::class)
+                    ->decorate('routing.loader')
+                    ->args([service('.inner')]);
+        }
     }
 
     public function prependExtension(ContainerConfigurator $container, ContainerBuilder $builder): void

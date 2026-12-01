@@ -80,8 +80,15 @@ async function precache() {
     }),
   )
 
+  // A private page of the precache (the user is logged in when the worker starts) stays out of
+  // the cache, and its older copy goes. The offline page is always kept: it must show no private
+  // data.
   const cache = await caches.open(PRECACHE)
-  await Promise.all(responses.map(([path, response]) => cache.put(path, response)))
+  await Promise.all(
+    responses.map(([path, response]) =>
+      isPrivate(response) && path !== PHEM_PWA.offlinePage ? cache.delete(path) : cache.put(path, response),
+    ),
+  )
 }
 
 async function unredirected(response) {
@@ -108,7 +115,11 @@ async function networkFirst(event) {
   try {
     const response = await fetch(request)
 
-    if (PHEM_PWA.cachePages && keeps(response)) event.waitUntil(keep(request.url, response.clone()))
+    if (PHEM_PWA.cachePages) {
+      if (keeps(response)) event.waitUntil(keep(request.url, response.clone()))
+      else if (isPrivate(response)) event.waitUntil(forget(PAGES, request.url))
+    }
+
     if (!refreshed) {
       refreshed = true
       event.waitUntil(precache().catch(() => {}))
@@ -146,12 +157,25 @@ async function cacheFirst(event) {
 // A page to keep: a full HTML page that the server lets the browser store. A redirected
 // response cannot answer a navigation.
 function keeps(response) {
-  if (!response.ok || response.redirected || response.type !== "basic") return false
+  if (!response.ok || response.redirected || response.type !== "basic" || isPrivate(response)) return false
 
   const type = response.headers.get("Content-Type") ?? ""
   const control = response.headers.get("Cache-Control") ?? ""
 
   return type.includes("text/html") && !/no-store/i.test(control)
+}
+
+// Phem sends X-Phem-Pwa-Cache: no for a page that used the session (a logged-in user), unless
+// the page has #[Page(offline: true)]. The older copy of such a page goes too, so the offline
+// page shows and not the copy of an anonymous visit. A page with no-store keeps its older copy:
+// a streamed <Suspense> page sends no-store on a full load, and its Turbo visit keeps a copy.
+function isPrivate(response) {
+  return /^\s*no\s*$/i.test(response.headers.get("X-Phem-Pwa-Cache") ?? "")
+}
+
+async function forget(name, url) {
+  const cache = await caches.open(name)
+  await cache.delete(url)
 }
 
 // Keeps the copy of a page as the newest entry, and removes the oldest ones over maxPages.

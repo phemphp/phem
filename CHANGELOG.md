@@ -8,6 +8,14 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- PWA: with `cache.pages`, the service worker keeps no copy of a page that used the session (a
+  logged-in user, a flash message, a CSRF token). Phem sends `X-Phem-Pwa-Cache: no` with these
+  responses. `#[Page('/notes', offline: true)]` keeps the copy of such a page, and
+  `offline: false` keeps no copy, also with no session. `Cache-Control: no-store` still wins.
+  When the server refuses the new copy of a page, the worker also removes the older copy, and
+  the precache keeps no private page (except the offline page). An invalid `_phem_offline` route
+  default stops the load of the routes.
+  See [Keep private data out of the cache](docs/pwa.md#keep-private-data-out-of-the-cache).
 - PWA: the `phem.pwa` option makes the app a Progressive Web App. It is off by default, and it
   needs no other PHP package. Phem serves a web app manifest (`/manifest.webmanifest`) and a
   service worker (`/sw.js`), and the new `pwa_head()` Twig function renders the manifest link,

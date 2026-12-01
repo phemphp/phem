@@ -133,16 +133,52 @@ The worker does not keep these responses:
 
 - a response that is not a `200`, or a redirect;
 - a response that is not HTML;
-- a response with `Cache-Control: no-store`.
+- a response with `Cache-Control: no-store`;
+- a page that used the session, for example the page of a logged-in user (Phem sends `X-Phem-Pwa-Cache: no`), unless the page has `#[Page(offline: true)]` (see [Keep private data out of the cache](#keep-private-data-out-of-the-cache)).
 
 A page with a streamed `<Suspense>` sends `Cache-Control: no-store, private` (see [Know the limits of streaming](resilience.md#know-the-limits-of-streaming)), so the worker keeps no copy of the full page load. It keeps the copy of a Turbo visit, which does not stream. With no network, a page with no copy gets the offline page.
 
 ### Keep private data out of the cache
 
-The copies stay in the browser. On a shared computer, the next user can see them with no network. Protect the private pages:
+The copies stay in the browser. On a shared computer, the next user can see them with no network. Phem decides for each request. When the request used the session (a logged-in user, a flash message, a CSRF token), Phem sends `X-Phem-Pwa-Cache: no`, and the worker keeps no copy. When a page already has a copy, the worker removes the copy, so the offline page shows and not the copy of an earlier visit. A response with `Cache-Control: no-store` keeps the older copy: a streamed page sends `no-store` on a full load, and keeps the copy of its Turbo visit.
 
-- Send `Cache-Control: no-store` with the private pages. The worker does not keep them.
-- Send `Clear-Site-Data: "cache", "storage"` with the response of the logout. `"storage"` removes the caches of the service worker, and `"cache"` removes the HTTP cache of the browser.
+The rule is the same rule that makes Symfony send `Cache-Control: private`. A session cookie alone does not make a page private. The firewall loads the user from the session on each request, but Symfony counts it only when the page reads the user: `app.user`, `is_granted()`, `#[IsGranted]`, `#[CurrentUser]` or an `access_control` rule that is not `PUBLIC_ACCESS`. A page that reads no session data keeps its copy, also for a logged-in user. A layout that shows the name of the user makes all its pages private: give `offline: true` to a page that must work offline anyway.
+
+```http
+GET /account
+
+HTTP/1.1 200 OK
+Content-Type: text/html; charset=UTF-8
+Cache-Control: max-age=0, must-revalidate, private
+X-Phem-Pwa-Cache: no
+```
+
+Set `offline` on `#[Page]` to change this decision for a page:
+
+```php
+// Keep a copy, also when the request used the session.
+#[Page('/notes', offline: true)]
+#[IsGranted('ROLE_USER')]
+function NotesPage(): Node
+{
+    return <Document title="Notes"><h1>Notes</h1></Document>;
+}
+
+// Never keep a copy, also with no session (for example, a token in the URL).
+#[Page('/inbox/{token}', offline: false)]
+function InboxPage(string $token): Node
+{
+    return <Document title="Inbox"><h1>Inbox</h1></Document>;
+}
+```
+
+With `offline: true`, the copy of the page stays in the browser until the logout clears it (see below). A `#[Route]` controller or a route file sets the same value in its defaults: `defaults: { _phem_offline: true }`. A string such as `"true"` or `"0"` (from an XML route file) is read as a boolean. Another value is an error when the routes load, with the name of the route. A page with no path gets its routes from the route files, so it cannot set `offline`: set `_phem_offline` in its route file.
+
+Protect the private pages:
+
+- Send `Cache-Control: no-store` with a private page. The worker never keeps it, also with `offline: true`.
+- Send `Clear-Site-Data: "cache", "storage"` with the response of the logout. `"storage"` removes the caches of the service worker, and `"cache"` removes the HTTP cache of the browser. This is necessary for the pages with `offline: true` and for the precache.
+- The `offline_page` and the `precache` paths go in the cache when the worker installs and after each start, with the cookies of the user. A `precache` page with `X-Phem-Pwa-Cache: no` stays out of the cache, and its older copy goes. The offline page is always kept, so it must show no private data.
 
 ```php
 #[Route('/logout-done')]
@@ -227,7 +263,7 @@ document.addEventListener('phem:pwa-updated', () => {
 | `pwa.offline_page` | `null` | The path of the page to show when the network fails |
 | `pwa.manifest_path` | `/manifest.webmanifest` | The path of the web app manifest |
 | `pwa.service_worker_path` | `/sw.js` | The path of the service worker |
-| `pwa.cache.pages` | `false` | Keeps a copy of each page (network first) |
+| `pwa.cache.pages` | `false` | Keeps a copy of each page (network first), except the pages that used the session |
 | `pwa.cache.max_pages` | `50` | The maximum number of pages in the cache |
 | `pwa.cache.assets` | `true` | Keeps the files under `assets_prefix` (cache first) |
 | `pwa.cache.assets_prefix` | `/assets/` | The path of the versioned assets |

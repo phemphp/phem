@@ -4,3 +4,8 @@ framework:
         paths: ['assets/']
     # Phem publishes the streams with the HTTP API of the hub (see phem.yaml).
     http_client: ~
+    # The pages of PwaTest that use the session (PwaPrivatePage, PwaNotesPage). The server on
+    # port 8001 and the kernel of PHPUnit keep the sessions in the same directory.
+    session:
+        handler_id: 'session.handler.native_file'
+        save_path: '%kernel.project_dir%/var/sessions'
