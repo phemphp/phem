@@ -8,6 +8,8 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+## 0.11.1 (2026-12-01)
+
 - Fix: a `__Host-` Mercure cookie has the path `/`. Before, it had the path of the hub
   (`/.well-known/mercure`), and the browser rejected it, also on HTTPS: the private updates
   never arrived. A `__Secure-` cookie keeps the path of the hub. The warning of a prefixed
