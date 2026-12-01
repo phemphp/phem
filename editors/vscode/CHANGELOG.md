@@ -2,6 +2,11 @@
 
 ## 0.16.0
 
+- Generic types: the `@template` tags of a class get the type arguments of the `@extends`,
+  `@implements` and `@use` tags of its child class. With
+  `/** @extends ServiceEntityRepository<Scientist> */`, `$repo->find(1)->` completes the members
+  of `Scientist`, and `{% for s in repo.findAll %}` gives `s` the type `Scientist`. A template
+  name with no type argument is no longer read as a class of the namespace (`App\Repository\T`).
 - The completion, the hover and the signature help of the PHP built-in
   functions, classes, methods and constants (`str_contains()`, `mb_strlen()`,
   `DateTimeImmutable::format()`, `PHP_EOL`), from the JetBrains phpstorm-stubs, for the

@@ -10,7 +10,7 @@ use crate::decl::{param_text, parse, ClassConst, Method, Param, Parsed};
 use crate::project::{FileComponent, Project, SymbolKind};
 use crate::scanner::code_of;
 use crate::stubs;
-use crate::types::{resolve_name, to_type, Type, TypeCtx};
+use crate::types::{generic_ref, resolve_name, to_type, Binding, Type, TypeCtx};
 use phemc_syntax::doc::doc_tags;
 use std::cell::{OnceCell, RefCell};
 use std::collections::HashMap;
@@ -220,12 +220,14 @@ impl<'a> Index<'a> {
             return m.clone();
         }
 
-        let list = Rc::new(self.collect(fqn, called, &mut Vec::new()));
+        let list = Rc::new(self.collect(fqn, called, &[], &mut Vec::new()));
         self.members.borrow_mut().insert(key, list.clone());
         list
     }
 
-    fn collect(&self, fqn: &str, called: &str, seen: &mut Vec<String>) -> Vec<Member> {
+    /// `args` are the type arguments of the `@template` names of the class, from the
+    /// `@extends`, `@implements` or `@use` tag of the child class.
+    fn collect(&self, fqn: &str, called: &str, args: &[Option<Type>], seen: &mut Vec<String>) -> Vec<Member> {
         if fqn.is_empty() || seen.contains(&fqn.to_lowercase()) {
             return vec![];
         }
@@ -235,7 +237,30 @@ impl<'a> Index<'a> {
         let cls = found.class();
         let source = &found.source;
         let parent = Self::parent_of(&found);
-        let ctx = TypeCtx { parsed: &source.parsed, self_: Some(&cls.fqn), static_: Some(called), parent: parent.as_deref() };
+        let mut class_tags = doc_tags(&cls.doc);
+        for doc in &cls.trait_docs {
+            class_tags.uses.extend(doc_tags(doc).uses);
+        }
+
+        let ctx = TypeCtx { parsed: &source.parsed, self_: Some(&cls.fqn), static_: Some(called), parent: parent.as_deref(), templates: &[] };
+
+        // The @template names: the type argument of the child class, else the bound.
+        let templates: Vec<Binding> = class_tags
+            .templates
+            .iter()
+            .enumerate()
+            .map(|(i, t)| Binding { name: t.name.clone(), ty: args.get(i).cloned().flatten().or_else(|| to_type(&t.bound, &ctx)) })
+            .collect();
+        let ctx = TypeCtx { templates: &templates, ..ctx };
+
+        // The type arguments of an ancestor: `@extends Base<Foo>` gives `[Foo]` for `Base`.
+        let args_of = |tags: &[String], ancestor: &str| -> Vec<Option<Type>> {
+            tags.iter()
+                .rev()
+                .filter_map(|t| generic_ref(t, &ctx))
+                .find(|(f, _)| f.eq_ignore_ascii_case(ancestor))
+                .map_or(vec![], |(_, a)| a)
+        };
 
         let mut list: Vec<Member> = Vec::new();
         let add = |list: &mut Vec<Member>, m: Member| {
@@ -326,7 +351,7 @@ impl<'a> Index<'a> {
         // The @property and @method tags of the class docblock.
         if !cls.doc.is_empty() {
             let doc_start = source.text[..cls.start.min(source.text.len())].rfind(&cls.doc).unwrap_or(0);
-            let tags = doc_tags(&cls.doc);
+            let tags = &class_tags;
             for p in &tags.properties {
                 add(&mut list, Member {
                     ty: to_type(&p.ty, &ctx),
@@ -354,24 +379,24 @@ impl<'a> Index<'a> {
         // member of the class.
         for t in &cls.traits {
             if let Some(t) = resolve_name(&source.parsed, t) {
-                for m in self.collect(&t, called, seen) {
+                for m in self.collect(&t, called, &args_of(&class_tags.uses, &t), seen) {
                     add(&mut list, Member { owner: cls.fqn.clone(), ..m });
                 }
             }
         }
 
         if let Some(parent) = &parent {
-            for m in self.collect(parent, called, seen) {
+            for m in self.collect(parent, called, &args_of(&class_tags.extends, parent), seen) {
                 if m.visibility != "private" {
                     add(&mut list, m);
                 }
             }
         }
 
-        let interfaces = if cls.kind == "interface" { &cls.extends } else { &cls.implements };
+        let (interfaces, interface_tags) = if cls.kind == "interface" { (&cls.extends, &class_tags.extends) } else { (&cls.implements, &class_tags.implements) };
         for i in interfaces {
             if let Some(i) = resolve_name(&source.parsed, i) {
-                for m in self.collect(&i, called, seen) {
+                for m in self.collect(&i, called, &args_of(interface_tags, &i), seen) {
                     add(&mut list, m);
                 }
             }

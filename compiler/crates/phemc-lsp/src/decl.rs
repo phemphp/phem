@@ -245,6 +245,8 @@ pub struct Class {
     pub extends: Vec<String>,
     pub implements: Vec<String>,
     pub traits: Vec<String>,
+    /// The docblocks of the `use` statements of the traits (`/** @use Foo<Bar> */`).
+    pub trait_docs: Vec<String>,
     pub properties: Vec<Property>,
     pub methods: Vec<Method>,
     pub constants: Vec<ClassConst>,
@@ -806,6 +808,7 @@ impl Parser<'_> {
             extends: vec![],
             implements: vec![],
             traits: vec![],
+            trait_docs: vec![],
             properties: vec![],
             methods: vec![],
             constants: vec![],
@@ -955,6 +958,11 @@ impl Parser<'_> {
             }
             if tok.is_word("use") {
                 // Traits: use A, B; or use A, B { ... }
+                let doc = doc_before(self.text, tok.start);
+                if !doc.is_empty() {
+                    cls.trait_docs.push(doc);
+                }
+
                 self.k += 1;
                 while let Some(t) = self.peek(0) {
                     if matches!(t.v.as_str(), ";" | "{" | "}") {

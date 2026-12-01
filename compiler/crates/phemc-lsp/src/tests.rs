@@ -304,6 +304,132 @@ final class ScientistRepository
 ",
     ),
     (
+        "src/Repository/ObjectRepository.php",
+        r"<?php
+namespace App\Repository;
+
+/**
+ * @template-covariant T of object
+ */
+interface ObjectRepository
+{
+    /**
+     * @return object|null
+     * @phpstan-return T|null
+     */
+    public function findOneBy(array $criteria): ?object;
+}
+",
+    ),
+    (
+        "src/Repository/EntityRepository.php",
+        r"<?php
+namespace App\Repository;
+
+/**
+ * @template T of object
+ * @implements ObjectRepository<T>
+ */
+class EntityRepository implements ObjectRepository
+{
+    use Paginates;
+
+    /**
+     * @return object|null
+     * @phpstan-return ?T
+     */
+    public function find(mixed $id): ?object
+    {
+        return null;
+    }
+
+    /**
+     * @return list<T>
+     */
+    public function findAll(): array
+    {
+        return [];
+    }
+
+    /** @phpstan-return T|null */
+    public function findOneBy(array $criteria): ?object
+    {
+        return null;
+    }
+
+    /** @return TUnknown */
+    public function unknown(): mixed
+    {
+        return null;
+    }
+}
+",
+    ),
+    (
+        "src/Repository/Paginates.php",
+        r"<?php
+namespace App\Repository;
+
+/**
+ * @template TItem
+ */
+trait Paginates
+{
+    /** @return list<TItem> */
+    public function page(int $n): array
+    {
+        return [];
+    }
+}
+",
+    ),
+    (
+        "src/Repository/ServiceRepository.php",
+        r"<?php
+namespace App\Repository;
+
+/**
+ * @template TEntity of object
+ * @extends EntityRepository<TEntity>
+ */
+class ServiceRepository extends EntityRepository
+{
+}
+",
+    ),
+    (
+        "src/Repository/LabRepository.php",
+        r"<?php
+namespace App\Repository;
+
+use App\Model\Scientist;
+
+/**
+ * @extends ServiceRepository<Scientist>
+ */
+final class LabRepository extends ServiceRepository
+{
+}
+",
+    ),
+    (
+        "src/Repository/TeamRepository.php",
+        r"<?php
+namespace App\Repository;
+
+use App\Model\Scientist;
+
+/**
+ * @implements ObjectRepository<Scientist>
+ */
+final class TeamRepository implements ObjectRepository
+{
+    /** @use Paginates<Scientist> */
+    use Paginates;
+}
+",
+    ),
+    (
         "src/Ui/Gallery/GalleryPage.phem",
         r"<?phem
 namespace App\Ui\Gallery;
@@ -917,6 +1043,31 @@ fn a_private_member_of_a_trait_is_a_member_of_the_class_that_uses_it() {
     assert!(run(&format!("{USES}function HomePage(Scientist $s)\n{{\n    $s->|\n}}\n")).find("slugBase").is_none());
 }
 
+#[test]
+fn the_template_names_of_a_parent_class_get_the_type_arguments_of_the_child() {
+    let uses = "<?phem\nnamespace App\\Ui;\n\nuse App\\Repository\\{EntityRepository, LabRepository};\n\n";
+    let lab = |body: &str| run(&format!("{uses}function HomePage(LabRepository $repo, EntityRepository $any)\n{{\n{body}}}\n"));
+
+    assert!(lab("    $s = $repo->find(1);\n    $s->|\n").find("profession").is_some(), "@phpstan-return ?T, two parents up");
+    assert!(lab("    foreach ($repo->findAll() as $s) {\n        $s->|\n    }\n").find("profession").is_some(), "@return list<T>");
+    assert!(lab("    $repo->findOneBy([])->|\n").find("profession").is_some(), "the method hides the interface method");
+    assert!(lab("    foreach ($repo->page(1) as $s) {\n        $s->|\n    }\n").find("profession").is_none(), "@use without arguments");
+
+    // With no type argument, a template name is its bound, or has no type.
+    assert!(lab("    $any->find(1)->|\n").find("profession").is_none());
+    assert!(lab("    $any->unknown()->|\n").items.is_empty(), "TUnknown is not a class");
+}
+
+#[test]
+fn the_template_names_of_an_interface_and_a_trait_get_the_type_arguments() {
+    let uses = "<?phem\nnamespace App\\Ui;\n\nuse App\\Repository\\TeamRepository;\n\n";
+
+    let team = |body: &str| run(&format!("{uses}function HomePage(TeamRepository $repo)\n{{\n{body}}}\n"));
+
+    assert!(team("    $repo->findOneBy([])->|\n").find("profession").is_some(), "@implements");
+    assert!(team("    foreach ($repo->page(1) as $s) {\n        $s->|\n    }\n").find("profession").is_some(), "@use");
+}
+
 // --- Completion: Twig ----------------------------------------------------------------------------
 
 const TWIG_USES: &str = "<?phem\nnamespace App\\Ui;\n\nuse App\\Model\\Scientist;\nuse App\\Repository\\ScientistRepository;\n\n";
@@ -948,6 +1099,13 @@ fn a_dot_shows_the_attributes_of_an_object_with_getters_as_names() {
     assert!(r.find("getFullName").is_none(), "the getter shows once, as a name");
     assert!(r.find("secret").is_none());
     assert_eq!(snippet(r.get("like")), "like");
+}
+
+#[test]
+fn the_item_of_a_for_loop_over_a_generic_parent_method_has_the_type_argument() {
+    let src = "<?phem\nnamespace App\\Ui;\n\nuse App\\Repository\\LabRepository;\n\nfunction HomePage(LabRepository $lab)\n{\n    return <div>{% for x in lab.findAll %}{{ x.|</div>;\n}\n";
+
+    assert!(run(src).find("profession").is_some());
 }
 
 #[test]

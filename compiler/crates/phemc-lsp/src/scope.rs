@@ -170,7 +170,7 @@ impl<'a, 'p> Scope<'a, 'p> {
     }
 
     pub fn ctx(&self) -> TypeCtx<'_> {
-        TypeCtx { parsed: &self.source.parsed, self_: self.self_.as_deref(), static_: None, parent: self.parent.as_deref() }
+        TypeCtx { parsed: &self.source.parsed, self_: self.self_.as_deref(), static_: None, parent: self.parent.as_deref(), templates: &[] }
     }
 
     pub fn var(&self, name: &str) -> Option<&Var> {

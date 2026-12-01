@@ -58,6 +58,14 @@ pub struct DocMethod {
     pub offset: usize,
 }
 
+/// A `@template T of Bound` tag.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct DocTemplate {
+    pub name: String,
+    /// The type after `of` or `as`, or empty.
+    pub bound: String,
+}
+
 #[derive(Clone, Debug, Default)]
 pub struct DocTags {
     /// The text before the tags, in one line.
@@ -74,6 +82,12 @@ pub struct DocTags {
     pub vars: Vec<(String, String)>,
     pub properties: Vec<DocProperty>,
     pub methods: Vec<DocMethod>,
+    /// The `@template` tags of a class, in their order.
+    pub templates: Vec<DocTemplate>,
+    /// The types of the `@extends`, `@implements` and `@use` tags: `Base<Foo>`.
+    pub extends: Vec<String>,
+    pub implements: Vec<String>,
+    pub uses: Vec<String>,
 }
 
 impl DocTags {
@@ -185,6 +199,15 @@ pub fn doc_tags(doc: &str) -> DocTags {
                     });
                 }
             }
+            "template" | "template-covariant" | "template-contravariant" => {
+                if let Some(t) = doc_template(rest) {
+                    tags.templates.retain(|o| o.name != t.name);
+                    tags.templates.push(t);
+                }
+            }
+            "extends" | "template-extends" => tags.extends.push(ty),
+            "implements" | "template-implements" => tags.implements.push(ty),
+            "use" | "template-use" => tags.uses.push(ty),
             "method" => {
                 if let Some(m) = doc_method(rest) {
                     tags.methods.push(DocMethod { offset: rest_offset + m.offset, ..m });
@@ -208,6 +231,19 @@ fn end_paragraph(paragraphs: &mut Vec<String>, lines: &mut Vec<String>) {
         paragraphs.push(lines.join(" "));
         lines.clear();
     }
+}
+
+/// `T`, `T of Bound` or `T as Bound`.
+fn doc_template(rest: &str) -> Option<DocTemplate> {
+    let name_len = rest.chars().take_while(|c| c.is_alphanumeric() || *c == '_').map(char::len_utf8).sum::<usize>();
+    if name_len == 0 {
+        return None;
+    }
+
+    let after = rest[name_len..].trim_start();
+    let bound = after.strip_prefix("of ").or_else(|| after.strip_prefix("as ")).map_or(String::new(), read_type);
+
+    Some(DocTemplate { name: rest[..name_len].to_string(), bound })
 }
 
 /// `[static] [Type] name(params)`. The offset is the offset of the name in `rest`.
@@ -301,6 +337,18 @@ mod tests {
         assert_eq!(&doc[m.offset..m.offset + 5], "make(");
         assert_eq!(doc_tags("/** @var Foo $x */").var_of("x"), Some("Foo"));
         assert_eq!(doc_tags("/** The name. */").summary, "The name.");
+    }
+
+    #[test]
+    fn reads_the_template_tags() {
+        let doc = "/**\n * @template TKey of array-key\n * @template-covariant T as object\n * @phpstan-template TItem\n * @extends Base<TKey, T>\n * @phpstan-implements \\IteratorAggregate<TKey, T>\n * @use Helper<T>\n */";
+        let tags = doc_tags(doc);
+
+        let templates: Vec<(&str, &str)> = tags.templates.iter().map(|t| (t.name.as_str(), t.bound.as_str())).collect();
+        assert_eq!(templates, [("TKey", "array-key"), ("T", "object"), ("TItem", "")]);
+        assert_eq!(tags.extends, ["Base<TKey, T>"]);
+        assert_eq!(tags.implements, ["\\IteratorAggregate<TKey, T>"]);
+        assert_eq!(tags.uses, ["Helper<T>"]);
     }
 
     #[test]

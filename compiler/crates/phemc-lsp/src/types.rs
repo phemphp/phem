@@ -47,19 +47,30 @@ pub fn is_builtin(name: &str) -> bool {
     BUILTIN.contains(&name.to_ascii_lowercase().as_str())
 }
 
+/// The type of a `@template` name in a class: the type argument of the child class
+/// (`@extends Base<Foo>`), else the bound (`@template T of Foo`). `None` when neither gives a
+/// class.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Binding {
+    pub name: String,
+    pub ty: Option<Type>,
+}
+
 /// The context of a type in a declaration: the file, the class for `self`, the class for
-/// `static` and `$this` (the called class; `self` when it is not set), and the parent class.
+/// `static` and `$this` (the called class; `self` when it is not set), the parent class, and the
+/// `@template` names of the class.
 #[derive(Clone, Copy)]
 pub struct TypeCtx<'a> {
     pub parsed: &'a Parsed,
     pub self_: Option<&'a str>,
     pub static_: Option<&'a str>,
     pub parent: Option<&'a str>,
+    pub templates: &'a [Binding],
 }
 
 impl<'a> TypeCtx<'a> {
     pub fn file(parsed: &'a Parsed) -> Self {
-        TypeCtx { parsed, self_: None, static_: None, parent: None }
+        TypeCtx { parsed, self_: None, static_: None, parent: None, templates: &[] }
     }
 }
 
@@ -160,6 +171,14 @@ pub fn to_type(ty: &str, ctx: &TypeCtx) -> Option<Type> {
             continue;
         }
 
+        // A @template name is never a class.
+        if let Some(b) = ctx.templates.iter().find(|b| args.is_empty() && b.name == base) {
+            match &b.ty {
+                Some(t) => return Some(t.clone()),
+                None => continue,
+            }
+        }
+
         if base.eq_ignore_ascii_case("self") {
             return ctx.self_.map(Type::class);
         }
@@ -189,6 +208,14 @@ pub fn to_type(ty: &str, ctx: &TypeCtx) -> Option<Type> {
     None
 }
 
+/// The class and the type arguments of a generic type: `Base<int, Foo>` → `Base`, `[None, Foo]`.
+pub fn generic_ref(ty: &str, ctx: &TypeCtx) -> Option<(String, Vec<Option<Type>>)> {
+    let (base, args) = generic(ty.trim());
+    let fqn = resolve_name(ctx.parsed, base)?;
+
+    Some((fqn, args.iter().map(|a| to_type(a, ctx)).collect()))
+}
+
 /// `$a is Foo ? A : B`
 fn is_conditional(inner: &str) -> bool {
     let inner = inner.trim_start();
@@ -206,7 +233,7 @@ mod tests {
     #[test]
     fn resolves_types() {
         let parsed = parse("<?php\nnamespace App;\nuse Foo\\Bar;\n");
-        let ctx = TypeCtx { parsed: &parsed, self_: Some("App\\Me"), static_: None, parent: None };
+        let ctx = TypeCtx { parsed: &parsed, self_: Some("App\\Me"), static_: None, parent: None, templates: &[] };
         assert_eq!(to_type("?Bar", &ctx), Some(Type::class("Foo\\Bar")));
         assert_eq!(to_type("Baz|null", &ctx), Some(Type::class("App\\Baz")));
         assert_eq!(to_type("list<Bar>", &ctx), Some(Type::list(Some(Type::class("Foo\\Bar")))));
@@ -215,6 +242,18 @@ mod tests {
         assert_eq!(to_type("($id is int ? Bar : list<Bar>)", &ctx), Some(Type::list(Some(Type::class("Foo\\Bar")))));
         assert_eq!(to_type("int", &ctx), None);
         assert_eq!(to_type("array{a: int}", &ctx), None);
+    }
+
+    #[test]
+    fn resolves_the_template_names() {
+        let parsed = parse("<?php\nnamespace App;\nuse Foo\\Bar;\n");
+        let templates = [Binding { name: "T".into(), ty: Some(Type::class("Foo\\Bar")) }, Binding { name: "U".into(), ty: None }];
+        let ctx = TypeCtx { templates: &templates, ..TypeCtx::file(&parsed) };
+        assert_eq!(to_type("?T", &ctx), Some(Type::class("Foo\\Bar")));
+        assert_eq!(to_type("list<T>", &ctx), Some(Type::list(Some(Type::class("Foo\\Bar")))));
+        assert_eq!(to_type("U", &ctx), None, "an unbound name is not the class App\\U");
+        assert_eq!(to_type("U|Bar", &ctx), Some(Type::class("Foo\\Bar")));
+        assert_eq!(generic_ref("Base<int, T>", &ctx), Some(("App\\Base".into(), vec![None, Some(Type::class("Foo\\Bar"))])));
     }
 
 }

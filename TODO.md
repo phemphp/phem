@@ -11,26 +11,26 @@ The gaps of the language server (`compiler/crates/phemc-lsp`), the VS Code exten
 items are in the order of their value. A change of the language server needs a release of the
 plugins.
 
-### 1. Generic types
+### 1. Generic types of a variable and of a method
 
-- **Gap:** the server does not read `@template`, `@extends X<T>` and the item type of
-  `array<int, User>` or `list<User>`. A method of a generic parent class has the wrong return
-  type, and a `foreach` variable has no type. The "Known limits" of the VS Code README show this.
+- **Gap:** the server reads the `@template` tags of a class only through the `@extends`,
+  `@implements` and `@use` tags of a child class. A variable with a generic type keeps only its
+  class and its item type, so a method of `Box<T>` that returns `T` has no type. The `@template`
+  tags of a method are not read, so `getRepository(Scientist::class)` does not give
+  `EntityRepository<Scientist>`.
 - **Example:**
 
   ```php
-  /** @extends ServiceEntityRepository<Scientist> */
-  class ScientistRepository extends ServiceEntityRepository {}
+  /** @var Box<Scientist> $box */
+  $box->get()->|                         // proposal: the members of Scientist
 
-  $scientist = $this->repository->find(1);
-  $scientist->|                          // proposal: the members of Scientist
-
-  /** @var list<Scientist> $all */
-  foreach ($all as $one) { $one->| }     // proposal: the members of Scientist
+  $repo = $this->em->getRepository(Scientist::class);
+  $repo->find(1)->|                      // proposal: the members of Scientist
   ```
 
-- **To analyze:** where `types.rs` resolves a return type and a `@var` tag. The Twig code
-  (`{% for s in scientists %}{{ s.| }}`) must get the same item type.
+- **To analyze:** the type arguments on `Type` (`types.rs`), and a member list for each set of
+  arguments (the cache of `classes.rs` uses the class and the called class). For a method, bind
+  `@template T` from the arguments of the call (`class-string<T>`, `T`), in `scope.rs`.
 
 ### 2. Unused imports
 
