@@ -8,6 +8,8 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+## 0.11.2 (2026-12-01)
+
 - Docs: the new [Use Phem in your editor](docs/editors.md) page has the setup of VS Code,
   PhpStorm, Zed, Neovim and Helix, a table of what each editor supports, and the features of the
   language server. The [Compiler](docs/compiler.md) page is now only about the compiler: it keeps
