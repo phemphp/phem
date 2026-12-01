@@ -12,6 +12,12 @@ pub struct Type {
     pub item: Option<Box<Type>>,
     /// An array shape: the keys of an array literal.
     pub keys: Option<Vec<Key>>,
+    /// The type arguments of a generic class (`Box<Foo>`). They bind the `@template` names of
+    /// the class.
+    pub args: Vec<Option<Type>>,
+    /// The `@template` name of a function or a method that gives this type. The other fields are
+    /// the bound of the name, until the arguments of a call bind it (see [`Type::bind`]).
+    pub template: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -33,6 +39,20 @@ impl Type {
 
     pub fn item(&self) -> Option<Type> {
         self.item.as_deref().cloned()
+    }
+
+    /// The type where the `@template` names of a call have their types: `EntityRepository<T>`
+    /// with `T` = `Foo` gives `EntityRepository<Foo>`.
+    pub fn bind(&self, types: &[(String, Type)]) -> Type {
+        if let Some((_, t)) = self.template.as_ref().and_then(|n| types.iter().find(|(name, _)| name == n)) {
+            return t.clone();
+        }
+
+        Type {
+            item: self.item.as_ref().map(|i| Box::new(i.bind(types))),
+            args: self.args.iter().map(|a| a.as_ref().map(|a| a.bind(types))).collect(),
+            ..self.clone()
+        }
     }
 }
 
@@ -179,30 +199,25 @@ pub fn to_type(ty: &str, ctx: &TypeCtx) -> Option<Type> {
             }
         }
 
-        if base.eq_ignore_ascii_case("self") {
-            return ctx.self_.map(Type::class);
-        }
+        let fqn = if base.eq_ignore_ascii_case("self") {
+            ctx.self_.map(str::to_string)
+        } else if base.eq_ignore_ascii_case("static") || base.eq_ignore_ascii_case("$this") {
+            ctx.static_.or(ctx.self_).map(str::to_string)
+        } else if base.eq_ignore_ascii_case("parent") {
+            ctx.parent.map(str::to_string)
+        } else {
+            let named = base.trim_start_matches('\\').chars().next().is_some_and(|c| c.is_ascii_alphabetic() || c == '_');
+            if base.starts_with("array{") || is_builtin(base) || !named {
+                continue;
+            }
 
-        if base.eq_ignore_ascii_case("static") || base.eq_ignore_ascii_case("$this") {
-            return ctx.static_.or(ctx.self_).map(Type::class);
-        }
+            resolve_name(ctx.parsed, base)
+        };
 
-        if base.eq_ignore_ascii_case("parent") {
-            return ctx.parent.map(Type::class);
-        }
+        // `Collection<int, Foo>`: the items are the last argument.
+        let args: Vec<Option<Type>> = args.iter().map(|a| to_type(a, ctx)).collect();
 
-        let named = base.trim_start_matches('\\').chars().next().is_some_and(|c| c.is_ascii_alphabetic() || c == '_');
-        if base.starts_with("array{") || is_builtin(base) || !named {
-            continue;
-        }
-
-        let Some(fqn) = resolve_name(ctx.parsed, base) else { continue };
-        let mut t = Type::class(fqn);
-        if let Some(last) = args.last() {
-            t.item = to_type(last, ctx).map(Box::new);
-        }
-
-        return Some(t);
+        return fqn.map(|fqn| Type { item: args.last().cloned().flatten().map(Box::new), args, ..Type::class(fqn) });
     }
 
     None

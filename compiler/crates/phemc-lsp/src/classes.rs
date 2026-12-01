@@ -10,6 +10,7 @@ use crate::decl::{param_text, parse, ClassConst, Method, Param, Parsed};
 use crate::project::{FileComponent, Project, SymbolKind};
 use crate::scanner::code_of;
 use crate::stubs;
+use crate::templates::{self, TemplateParam};
 use crate::types::{generic_ref, resolve_name, to_type, Binding, Type, TypeCtx};
 use phemc_syntax::doc::doc_tags;
 use std::cell::{OnceCell, RefCell};
@@ -85,6 +86,8 @@ pub struct Member {
     /// The parameters of a method. `None` for a `@method` tag (see `params_text`).
     pub params: Option<Vec<Param>>,
     pub params_text: String,
+    /// The parameters that bind the `@template` names of a method (see [`templates`]).
+    pub templates: Vec<TemplateParam>,
 }
 
 impl Member {
@@ -210,17 +213,24 @@ impl<'a> Index<'a> {
     /// All the members of a class: its own, then those of its traits, its parents, and its
     /// interfaces. A member of a class hides a member with the same name in a parent.
     pub fn members(&self, fqn: &str) -> Rc<Vec<Member>> {
-        self.members_called(fqn, fqn)
+        self.members_with(fqn, &[])
     }
 
-    /// The members of a class. `called` is the class for the `static` types.
-    fn members_called(&self, fqn: &str, called: &str) -> Rc<Vec<Member>> {
-        let key = (fqn.to_lowercase(), called.to_lowercase());
+    /// The members of the class of a type. The type arguments (`Box<Foo>`) bind the `@template`
+    /// names of the class.
+    pub fn members_of(&self, ty: &Type) -> Rc<Vec<Member>> {
+        ty.fqn.as_ref().map_or_else(Rc::default, |fqn| self.members_with(fqn, &ty.args))
+    }
+
+    /// The members of a class, with the type arguments of its `@template` names.
+    fn members_with(&self, fqn: &str, args: &[Option<Type>]) -> Rc<Vec<Member>> {
+        let args_key = if args.iter().all(Option::is_none) { String::new() } else { format!("{args:?}") };
+        let key = (fqn.to_lowercase(), args_key);
         if let Some(m) = self.members.borrow().get(&key) {
             return m.clone();
         }
 
-        let list = Rc::new(self.collect(fqn, called, &[], &mut Vec::new()));
+        let list = Rc::new(self.collect(fqn, fqn, args, &mut Vec::new()));
         self.members.borrow_mut().insert(key, list.clone());
         list
     }
@@ -285,6 +295,7 @@ impl<'a> Index<'a> {
             enum_case: false,
             params: None,
             params_text: String::new(),
+            templates: vec![],
         };
 
         let ctor_tags = cls.methods.iter().find(|m| m.name.eq_ignore_ascii_case("__construct")).map(|m| doc_tags(&m.doc));
@@ -315,8 +326,19 @@ impl<'a> Index<'a> {
         for m in &cls.methods {
             let tags = doc_tags(&m.doc);
             let type_text = if tags.ret.is_empty() { m.return_type.clone() } else { tags.ret.clone() };
+
+            // The @template names of the method hide those of the class.
+            let method_templates: Vec<Binding> = if tags.templates.is_empty() {
+                vec![]
+            } else {
+                templates::placeholders(&tags.templates, &ctx).into_iter().chain(ctx.templates.iter().cloned()).collect()
+            };
+
+            let ctx = if method_templates.is_empty() { ctx } else { TypeCtx { templates: &method_templates, ..ctx } };
+
             add(&mut list, Member {
                 ty: to_type(&type_text, &ctx).or_else(|| to_type(&m.return_type, &ctx)),
+                templates: templates::params(&tags, &m.params),
                 signature: method_signature(m, &type_text),
                 type_text,
                 params: Some(m.params.clone()),
@@ -407,7 +429,12 @@ impl<'a> Index<'a> {
 
     /// One member by name. `kind` `None` is any kind.
     pub fn member(&self, fqn: &str, name: &str, kind: Option<MemberKind>) -> Option<Member> {
-        self.members(fqn)
+        self.member_of(&Type::class(fqn), name, kind)
+    }
+
+    /// One member of the class of a type, with its type arguments (see [`Index::members_of`]).
+    pub fn member_of(&self, ty: &Type, name: &str, kind: Option<MemberKind>) -> Option<Member> {
+        self.members_of(ty)
             .iter()
             .find(|m| kind.is_none_or(|k| m.kind == k) && if m.kind == MemberKind::Property { m.name == name } else { m.name.eq_ignore_ascii_case(name) })
             .cloned()

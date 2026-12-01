@@ -6,9 +6,25 @@ use crate::classes::{Found, Index, MemberKind, Source};
 use crate::decl::{tokenize, Param, Parsed, Tok, Token, UseKind};
 use crate::imports::imports_of;
 use crate::project::SymbolKind;
+use crate::templates::{self, Arg};
 use crate::types::{resolve_name, to_type, Key, Type, TypeCtx};
 use phemc_syntax::doc::{doc_before, doc_tags};
 use std::rc::Rc;
+
+/// The length of the type at the start of `s`: up to a space outside of `<>`, `()` and `{}`.
+fn type_len(s: &str) -> usize {
+    let mut depth = 0i32;
+    for (i, c) in s.char_indices() {
+        match c {
+            '<' | '(' | '{' => depth += 1,
+            '>' | ')' | '}' => depth -= 1,
+            _ if depth <= 0 && c.is_whitespace() => return i,
+            _ => {}
+        }
+    }
+
+    s.len()
+}
 
 /// The tokens of `code[start..end]`, with offsets in `code`.
 pub fn tokens_in(code: &[u8], start: usize, end: usize) -> Vec<Token> {
@@ -152,7 +168,8 @@ impl<'a, 'p> Scope<'a, 'p> {
                 continue;
             }
 
-            let ty: String = rest[ws..].chars().take_while(|c| !c.is_whitespace()).collect();
+            // `Box<int, Foo>` can have spaces.
+            let ty = &rest[ws..][..type_len(&rest[ws..])];
             let after = &rest[ws + ty.len()..];
             let ws2 = after.len() - after.trim_start().len();
             if ws2 == 0 || !after[ws2..].starts_with('$') {
@@ -161,8 +178,8 @@ impl<'a, 'p> Scope<'a, 'p> {
 
             let name: String = after[ws2 + 1..].chars().take_while(|c| c.is_alphanumeric() || *c == '_').collect();
             if !name.is_empty() {
-                let t = to_type(&ty, &scope.ctx());
-                scope.set(&name, t, start + at, &ty);
+                let t = to_type(ty, &scope.ctx());
+                scope.set(&name, t, start + at, ty);
             }
         }
 
@@ -367,16 +384,76 @@ impl<'a, 'p> Scope<'a, 'p> {
         candidates.iter().find_map(|fqn| self.index.find(SymbolKind::Function, fqn))
     }
 
-    fn function_type(&self, name: &str) -> Option<Type> {
+    /// The type of a function call. `open` is the `(` of the arguments.
+    fn function_type(&self, name: &str, tokens: &[Token], open: usize) -> Option<Type> {
         let found = self.find_function(name)?;
         let f = found.function();
+        let tags = doc_tags(&f.doc);
         let ctx = TypeCtx::file(&found.source.parsed);
-        to_type(&doc_tags(&f.doc).ret, &ctx).or_else(|| to_type(&f.return_type, &ctx))
+        let placeholders = templates::placeholders(&tags.templates, &ctx);
+        let ctx = TypeCtx { templates: &placeholders, ..ctx };
+        let ty = to_type(&tags.ret, &ctx).or_else(|| to_type(&f.return_type, &ctx))?;
+
+        Some(self.bind(ty, &templates::params(&tags, &f.params), tokens, open))
     }
 
-    fn member_type(&self, ty: &Type, name: &str, kind: MemberKind) -> Option<Type> {
-        let fqn = ty.fqn.as_ref()?;
-        self.index.member(fqn, name, Some(kind))?.ty
+    /// The type of a member. `open` is the `(` of the arguments of a method call.
+    fn member_type(&self, ty: &Type, name: &str, kind: MemberKind, tokens: &[Token], open: Option<usize>) -> Option<Type> {
+        let member = self.index.member_of(ty, name, Some(kind))?;
+        let t = member.ty?;
+
+        Some(match open {
+            Some(open) => self.bind(t, &member.templates, tokens, open),
+            None => t,
+        })
+    }
+
+    /// The return type of a call, with the `@template` names bound from the arguments.
+    fn bind(&self, ty: Type, params: &[templates::TemplateParam], tokens: &[Token], open: usize) -> Type {
+        if params.is_empty() {
+            return ty;
+        }
+
+        ty.bind(&templates::bind(params, &self.args(tokens, open)))
+    }
+
+    /// The arguments of a call. `open` is the `(`.
+    fn args(&self, tokens: &[Token], open: usize) -> Vec<Arg> {
+        let close = match_close(tokens, open).unwrap_or(tokens.len());
+        let mut parts = Vec::new();
+        let mut depth = 0;
+        let mut start = open + 1;
+        for k in open + 1..close {
+            match tokens[k].v.as_str() {
+                "(" | "[" | "{" => depth += 1,
+                ")" | "]" | "}" => depth -= 1,
+                "," if depth == 0 => {
+                    parts.push((start, k));
+                    start = k + 1;
+                }
+                _ => {}
+            }
+        }
+
+        if start < close {
+            parts.push((start, close));
+        }
+
+        parts.into_iter().map(|(start, end)| self.arg(tokens, start, end)).collect()
+    }
+
+    /// One argument in `tokens[start..end]`: `$value`, `Foo::class`, `name: $value`.
+    fn arg(&self, tokens: &[Token], start: usize, end: usize) -> Arg {
+        let named = end > start + 2 && tokens[start].t == Tok::Id && tokens[start + 1].is(":");
+        let name = named.then(|| tokens[start].v.clone());
+        let start = if named { start + 2 } else { start };
+
+        let is_class = end == start + 3 && tokens[start].t == Tok::Id && tokens[start + 1].is("::") && tokens[start + 2].is_word("class");
+        if is_class {
+            return Arg { name, class: self.class_type(&tokens[start].v), ty: None };
+        }
+
+        Arg { name, ty: self.chain(tokens, start, end), class: None }
     }
 
     /// An array literal: a shape with its keys, or a list of shapes.
@@ -449,7 +526,7 @@ impl<'a, 'p> Scope<'a, 'p> {
             ty = self.class_type(&tok.v);
             i += 1;
         } else if tok.t == Tok::Id && next_is(i, "(") {
-            ty = self.function_type(&tok.v);
+            ty = self.function_type(&tok.v, tokens, i + 1);
             i = skip(tokens, i + 1);
         } else if tok.is("[") {
             ty = self.shape(tokens, i);
@@ -465,18 +542,18 @@ impl<'a, 'p> Scope<'a, 'p> {
             let call = tokens.get(i + 2).is_some_and(|t| t.is("("));
             if (tok.is("->") || tok.is("?->")) && name.is_some_and(|n| n.t == Tok::Id) {
                 let kind = if call { MemberKind::Method } else { MemberKind::Property };
-                ty = self.member_type(t, &name.unwrap().v, kind);
+                ty = self.member_type(t, &name.unwrap().v, kind, tokens, call.then_some(i + 2));
                 i = if call { skip(tokens, i + 2) } else { i + 2 };
             } else if tok.is("::") && name.is_some() {
                 let name = name.unwrap();
                 if name.t == Tok::Var {
-                    ty = self.member_type(t, &name.v[1..], MemberKind::Property);
+                    ty = self.member_type(t, &name.v[1..], MemberKind::Property, tokens, None);
                     i += 2;
                 } else if name.t == Tok::Id && call {
-                    ty = self.member_type(t, &name.v, MemberKind::Method);
+                    ty = self.member_type(t, &name.v, MemberKind::Method, tokens, Some(i + 2));
                     i = skip(tokens, i + 2);
                 } else if name.t == Tok::Id && !name.is_word("class") {
-                    ty = self.member_type(t, &name.v, MemberKind::Constant);
+                    ty = self.member_type(t, &name.v, MemberKind::Constant, tokens, None);
                     i += 2;
                 } else {
                     return None;

@@ -371,8 +371,11 @@ impl<'a, 'p> TwigEnv<'a, 'p> {
                 .collect();
         }
 
-        let Some(fqn) = &ty.fqn else { return vec![] };
-        let members = self.scope.index.members(fqn);
+        if ty.fqn.is_none() {
+            return vec![];
+        }
+
+        let members = self.scope.index.members_of(ty);
         let mut list: Vec<Attr> = Vec::new();
         for m in members.iter().filter(|m| m.kind == MemberKind::Property && !m.is_static && m.visibility == "public") {
             list.push(Attr { name: m.name.clone(), kind: AttrKind::Property, ty: m.ty.clone(), member: Some(m.clone()), key: None, getter: false, required: 0 });

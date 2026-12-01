@@ -45,7 +45,21 @@ return array(
 );
 ",
     ),
-    ("vendor/acme/lib/functions.php", "<?php\nnamespace Acme;\n\nfunction slugify(string $s): string { return $s; }\n"),
+    (
+        "vendor/acme/lib/functions.php",
+        r"<?php
+namespace Acme;
+
+function slugify(string $s): string { return $s; }
+
+/**
+ * @template T
+ * @param T $value
+ * @return T
+ */
+function pick(mixed $value): mixed { return $value; }
+",
+    ),
     ("vendor/phem/phem/src/Html.php", "<?php\n"),
     ("vendor/phem/phem/src/Attribute/Component.php", "<?php\n"),
     ("vendor/phem/phem/src/Attribute/Prop.php", "<?php\n"),
@@ -426,6 +440,47 @@ final class TeamRepository implements ObjectRepository
 {
     /** @use Paginates<Scientist> */
     use Paginates;
+}
+",
+    ),
+    (
+        "src/Model/Box.php",
+        r"<?php
+namespace App\Model;
+
+/**
+ * @template TKey of array-key
+ * @template T
+ */
+class Box
+{
+    /** @var T */
+    public mixed $value;
+
+    /** @return T */
+    public function get(): mixed
+    {
+        return $this->value;
+    }
+}
+",
+    ),
+    (
+        "src/Repository/Registry.php",
+        r"<?php
+namespace App\Repository;
+
+final class Registry
+{
+    /**
+     * @template T of object
+     * @param class-string<T> $className
+     * @return EntityRepository<T>
+     */
+    public function getRepository(string $className): EntityRepository
+    {
+        return new EntityRepository();
+    }
 }
 ",
     ),
@@ -862,7 +917,7 @@ fn use_statements_complete_namespaces_and_symbols() {
     assert_eq!(r.sorted(), ["Component", "Prop", "State"]);
 
     let r = run(&format!("{PAGE}use function Acme\\|\n"));
-    assert_eq!(r.labels(), ["slugify"]);
+    assert_eq!(r.sorted(), ["pick", "slugify"]);
 
     let r = run(&format!("{PAGE}use function App\\Ui\\Common\\|\n"));
     assert_eq!(r.sorted(), ["Avatar", "Button", "Initials", "Layout"], "the components and the plain functions");
@@ -1066,6 +1121,31 @@ fn the_template_names_of_an_interface_and_a_trait_get_the_type_arguments() {
 
     assert!(team("    $repo->findOneBy([])->|\n").find("profession").is_some(), "@implements");
     assert!(team("    foreach ($repo->page(1) as $s) {\n        $s->|\n    }\n").find("profession").is_some(), "@use");
+}
+
+#[test]
+fn a_variable_with_a_generic_type_binds_the_template_names_of_its_class() {
+    let uses = "<?phem\nnamespace App\\Ui;\n\nuse App\\Model\\{Box, Scientist};\nuse App\\Repository\\EntityRepository;\n\n";
+    let page = |body: &str| run(&format!("{uses}function HomePage()\n{{\n{body}}}\n"));
+
+    assert!(page("    /** @var Box<int, Scientist> $box */\n    $box->get()->|\n").find("profession").is_some(), "a method, the second argument");
+    assert!(page("    /** @var Box<int, Scientist> $box */\n    $box->value->|\n").find("profession").is_some(), "a property");
+    assert!(page("    /** @var EntityRepository<Scientist> $r */\n    $r->find(1)->|\n").find("profession").is_some(), "through the interface");
+    assert!(page("    /** @var Box $box */\n    $box->get()->|\n").items.is_empty(), "no argument");
+
+    let twig = format!("{uses}/** @param Box<int, Scientist> $box */\nfunction HomePage(Box $box)\n{{\n    return <div>{{{{ box.get.| }}}}</div>;\n}}\n");
+    assert!(run(&twig).find("profession").is_some(), "Twig");
+}
+
+#[test]
+fn the_template_names_of_a_method_get_the_types_of_the_arguments() {
+    let uses = "<?phem\nnamespace App\\Ui;\n\nuse App\\Model\\Scientist;\nuse App\\Repository\\Registry;\nuse function Acme\\pick;\n\n";
+    let page = |body: &str| run(&format!("{uses}function HomePage(Registry $registry, Scientist $s)\n{{\n{body}}}\n"));
+
+    assert!(page("    $repo = $registry->getRepository(Scientist::class);\n    $repo->find(1)->|\n").find("profession").is_some(), "class-string<T>");
+    assert!(page("    $registry->getRepository(className: Scientist::class)->find(1)->|\n").find("profession").is_some(), "a named argument");
+    assert!(page("    $registry->getRepository('x')->find(1)->|\n").items.is_empty(), "no class: T keeps its bound");
+    assert!(page("    pick($s)->|\n").find("profession").is_some(), "@param T of a function");
 }
 
 // --- Completion: Twig ----------------------------------------------------------------------------

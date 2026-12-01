@@ -196,9 +196,8 @@ Twig and HTML support in these files.
 
 - Only the PHP extensions Core, standard, date, SPL, pcre, json, mbstring, ctype, random, filter,
   hash and intl have completion and hover.
-- Generic types are read only from the `@extends`, `@implements` and `@use` tags of a class. A
-  variable with a generic type (`@var Box<Scientist>`) and the `@template` tags of a method are
-  not read. Add a `@return` or `@var` tag with the class instead.
+- The constructor arguments (`new Box($scientist)`) and the method calls in Twig do not bind the
+  `@template` names. Add a `@var` tag with the type instead (`@var Box<int, Scientist>`).
 - Find references and rename work only on a declaration of a `.phem` file. They find the usages
   in the `.phem` and the `.php` files of the project, but not in `vendor/` and `var/`.
 - The server reads the `.php` files on disk, so the extension saves the unsaved `.php` files

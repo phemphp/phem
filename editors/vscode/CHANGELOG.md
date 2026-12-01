@@ -2,6 +2,11 @@
 
 ## 0.16.0
 
+- Generic types of a variable and of a method. A variable with a generic type binds the
+  `@template` names of its class: with `/** @var Box<int, Scientist> $box */`, `$box->get()->`
+  completes the members of `Scientist`. The `@template` names of a method or a function get the
+  types of the arguments of the call (`@param class-string<T>`, `@param T`), so
+  `$em->getRepository(Scientist::class)->find(1)->` completes the members of `Scientist`.
 - Generic types: the `@template` tags of a class get the type arguments of the `@extends`,
   `@implements` and `@use` tags of its child class. With
   `/** @extends ServiceEntityRepository<Scientist> */`, `$repo->find(1)->` completes the members

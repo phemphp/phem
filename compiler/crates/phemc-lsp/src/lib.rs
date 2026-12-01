@@ -35,6 +35,7 @@ mod sources;
 mod stubs;
 mod symbols;
 mod tags;
+mod templates;
 mod twig;
 mod types;
 mod workspace_symbols;
