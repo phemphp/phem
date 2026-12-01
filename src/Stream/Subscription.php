@@ -121,8 +121,9 @@ final class Subscription
     }
 
     /**
-     * The cookie for the response of a request that renew() saw, or null (no page with
-     * #[Broadcast], or public updates).
+     * The cookie for the response of a request that renew() saw, or null: no page with
+     * #[Broadcast], public updates, a token that is still fresh, or a "__Secure-" or "__Host-"
+     * cookie on plain HTTP (the browser rejects it).
      */
     public function cookie(Request $request): ?Cookie
     {
@@ -142,20 +143,27 @@ final class Subscription
         }
 
         $grants = $this->tokens->grant($topics) + array_filter($kept, $this->tokens->isFreshExpiry(...));
-        $path = (string) parse_url($this->hub, \PHP_URL_PATH);
 
         // A browser keeps a Secure cookie only from a secure origin: HTTPS, or localhost.
         $secure = $request->isSecure() || \in_array($request->getHost(), ['localhost', '127.0.0.1', '[::1]', '::1'], true) || str_ends_with($request->getHost(), '.localhost');
+
         // A prefixed cookie must be Secure: the browser rejects it on plain HTTP, so it is not sent.
-        if (!$secure && (str_starts_with($this->cookie, '__Secure-') || str_starts_with($this->cookie, '__Host-'))) {
-            $this->logger?->warning('The browser rejects the cookie "{cookie}" of the Mercure hub on "{host}" (plain HTTP), so phem does not send it: set phem.mercure.cookie_name and the `cookie_name` of the hub to a name with no "__Secure-" prefix, or use HTTPS.', ['cookie' => $this->cookie, 'host' => $request->getHost()]);
+        $prefix = str_starts_with($this->cookie, '__Host-') ? '__Host-' : (str_starts_with($this->cookie, '__Secure-') ? '__Secure-' : null);
+        if (!$secure && null !== $prefix) {
+            $this->logger?->warning('The browser rejects the cookie "{cookie}" of the Mercure hub on "{host}" (plain HTTP), so phem does not send it: set phem.mercure.cookie_name and the `cookie_name` of the hub to a name with no "{prefix}" prefix, or use HTTPS.', ['cookie' => $this->cookie, 'host' => $request->getHost(), 'prefix' => $prefix]);
 
             return null;
         }
 
+        // A "__Host-" cookie must have the path "/": the browser rejects it on another path.
+        $path = (string) parse_url($this->hub, \PHP_URL_PATH);
+        if ('' === $path || '__Host-' === $prefix) {
+            $path = '/';
+        }
+
         return Cookie::create($this->cookie)
             ->withValue($this->tokens->create(\array_slice($grants, 0, self::MAX_TOPICS, true), $audience, $subject))
-            ->withPath('' !== $path ? $path : '/')
+            ->withPath($path)
             ->withSecure($secure)
             ->withHttpOnly(true)
             ->withSameSite(Cookie::SAMESITE_STRICT);

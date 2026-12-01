@@ -70,7 +70,10 @@ fn twig_blocks(text: &str, delimiters: &[(usize, usize)]) -> Vec<(usize, usize)>
 
         let name = tag_name(&text[end..]);
         if let Some(&(_, _, _, Some(end_tag))) = TAGS.iter().find(|t| t.0 == name) {
-            open.push((end_tag, start));
+            if !is_short_block(name, &text[end..]) {
+                open.push((end_tag, start));
+            }
+
             continue;
         }
 
@@ -81,6 +84,20 @@ fn twig_blocks(text: &str, delimiters: &[(usize, usize)]) -> Vec<(usize, usize)>
     }
 
     blocks
+}
+
+/// True for the short form of a block, which has no end tag: `{% block title 'Home' %}`. `rest`
+/// is the text after the `{%`.
+fn is_short_block(name: &str, rest: &str) -> bool {
+    if name != "block" {
+        return false;
+    }
+
+    let args = rest.trim_start_matches(['-', '~']).trim_start()[name.len()..].trim_start();
+    let args = &args[..args.find("%}").unwrap_or(args.len())];
+    let after_name = args.trim_start_matches(|c: char| c.is_ascii_alphanumeric() || c == '_');
+
+    !after_name.trim().trim_end_matches(['-', '~']).trim().is_empty()
 }
 
 /// The name of a Twig tag, after its `{%`: `for` in `{%- for item in items %}`.
@@ -230,6 +247,12 @@ final class TeamPage
         // `{% block title 'x' %}` has no end tag, and `{% set %}` has none.
         let text = "<?phem\nfunction A(): Node\n{\n    return <div>\n        {% for a in b %}\n            {% block title 'x' %}\n            {% set c = 1 %}\n            <p>{{ c }}</p>\n        {% endfor %}\n    </div>;\n}\n";
         assert_eq!(folds(text), ["3-10", "4-9", "5-8"]);
+    }
+
+    #[test]
+    fn a_short_block_does_not_take_the_end_tag_of_its_block() {
+        let text = "<?phem\nfunction A(): Node\n{\n    return <div>\n        {% block body -%}\n            {% block title 'x' %}\n            <p>a</p>\n        {%- endblock %}\n    </div>;\n}\n";
+        assert_eq!(folds(text), ["3-9", "4-8", "5-7"]);
     }
 
     #[test]

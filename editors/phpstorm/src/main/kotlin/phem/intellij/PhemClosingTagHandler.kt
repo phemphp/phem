@@ -57,12 +57,17 @@ class PhemClosingTagHandler : TypedHandlerDelegate() {
             }
 
             ApplicationManager.getApplication().invokeLater({
+                // The user closed the editor while the server answered.
+                if (editor.isDisposed) {
+                    return@invokeLater
+                }
+
                 // The user typed more while the server answered: the offset is not the caret any more.
                 val unchanged = document.modificationStamp == stamp &&
                     editor.caretModel.caretCount == 1 &&
                     editor.caretModel.offset == offset &&
                     !editor.selectionModel.hasSelection()
-                if (editor.isDisposed || !unchanged) {
+                if (!unchanged) {
                     return@invokeLater
                 }
 

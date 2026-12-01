@@ -211,6 +211,32 @@ final class SubscriptionTest extends TestCase
         self::assertFalse($subscription->cookie($request)?->isSecure(), 'a cookie with no prefix works on plain HTTP');
     }
 
+    public function testAHostPrefixedCookieHasTheRootPath(): void
+    {
+        $logger = new class extends AbstractLogger {
+            /** @var list<array<string, mixed>> */
+            public array $contexts = [];
+
+            public function log($level, \Stringable|string $message, array $context = []): void
+            {
+                $this->contexts[] = $context;
+            }
+        };
+        $subscription = new Subscription(new Topics(), new SubscriberToken(self::KEY), cookie: '__Host-mercure', logger: $logger);
+        $cookie = static function (string $url) use ($subscription): ?Cookie {
+            $request = Request::create($url);
+            $subscription->renew(Broadcasting::class, [], $request);
+
+            return $subscription->cookie($request);
+        };
+
+        // The browser rejects a "__Host-" cookie with another path than "/".
+        self::assertSame('/', $cookie('https://example.com/guestbook')?->getPath());
+
+        self::assertNull($cookie('http://app.test/'));
+        self::assertSame('__Host-', $logger->contexts[0]['prefix'] ?? null, 'the warning names the prefix of the cookie');
+    }
+
     public function testThePageWarnsWhenOnlyFrankenPhpPublishesAndTheServerIsAnother(): void
     {
         $logger = new class extends AbstractLogger {

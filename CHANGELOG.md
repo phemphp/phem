@@ -8,6 +8,18 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- Fix: a `__Host-` Mercure cookie has the path `/`. Before, it had the path of the hub
+  (`/.well-known/mercure`), and the browser rejected it, also on HTTPS: the private updates
+  never arrived. A `__Secure-` cookie keeps the path of the hub. The warning of a prefixed
+  cookie on plain HTTP now names its prefix:
+
+  ```yaml
+  # config/packages/phem.yaml
+  phem:
+      mercure:
+          cookie_name: '__Host-mercure_access_token'
+  ```
+
 - `phemc fmt` formats the markup of the `.phem` files, and the language server gives the same
   formatting (`textDocument/formatting`, with the indent options of the editor). It indents
   the markup from the line of each literal, adds the spaces in `{{ x }}` and `{% if a %}`,

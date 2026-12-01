@@ -2073,7 +2073,6 @@ mod tests {
         std::fs::remove_dir_all(dir).unwrap();
     }
 
-    #[cfg(unix)]
     #[test]
     fn answers_the_document_highlight_with_the_open_documents() {
         let dir = crate::tests::temp_dir();
@@ -2146,6 +2145,7 @@ mod tests {
         std::fs::remove_dir_all(dir).unwrap();
     }
 
+    #[cfg(unix)]
     #[test]
     fn a_new_class_of_a_linked_package_goes_into_the_index_of_the_app() {
         // As a Composer path repository: `vendor/phem/phem` is a link to the package, outside the app.
