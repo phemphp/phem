@@ -15,7 +15,7 @@ const section = 'tutorial' === current ? 'tutorial' : current ? 'docs' : undefin
     <div class="ph-header__inner">
         <button class="ph-icon-btn ph-header__menu" type="button" aria-label="Open navigation" data-ph-drawer-open="docs-drawer"><Icon name="bars-3" /></button>
         <a class="ph-header__brand" href="/">Phem</a>
-        <a class="ph-badge header-version" href="/changelog/" aria-current={'changelog' === current ? 'page' : undefined} title="Latest release: see the changelog" hidden={!version} data-latest-release>{version}</a>
+        <a class="ph-badge header-version" href="/changelog/" aria-current={'changelog' === current ? 'page' : undefined} title="Latest release: see the changelog" hidden={!version} data-latest-release={version ?? ''}>{version}</a>
         <nav class="ph-header__nav" aria-label="Main">
             <a class="ph-header__link" href="/introduction/" aria-current={'docs' === section ? 'page' : undefined}>Docs</a>
             <a class="ph-header__link" href="/tutorial/" aria-current={'tutorial' === section ? 'page' : undefined}>Tutorial</a>
@@ -32,8 +32,10 @@ const section = 'tutorial' === current ? 'tutorial' : current ? 'docs' : undefin
 
 <script>
     // The badge shows the latest release of GitHub, so a release shows on the site with no new
-    // build. The tag of the build stays when GitHub doesn't answer. The answer stays for an hour
-    // in the browser: GitHub accepts 60 requests an hour from one address.
+    // build. The tag of the build (data-latest-release) stays when GitHub doesn't answer, or when
+    // its answer is older. The answer stays for an hour in the browser: GitHub accepts 60 requests
+    // an hour from one address. An answer older than the build (saved before a release) is asked
+    // again, and never replaces the tag of the build.
     const api = 'https://api.github.com/repos/phemphp/phem/releases/latest';
     const key = 'phem-latest-release';
     const maxAge = 3600_000;
@@ -43,6 +45,26 @@ const section = 'tutorial' === current ? 'tutorial' : current ? 'docs' : undefin
             badge.textContent = tag;
             badge.hidden = false;
         }
+    }
+
+    // The parts of a stable tag (v0.12.0), or undefined for another tag.
+    function parts(tag: string | undefined): number[] | undefined {
+        const match = /^v(\d+)\.(\d+)\.(\d+)$/.exec(tag ?? '');
+
+        return match ? match.slice(1).map(Number) : undefined;
+    }
+
+    // -1, 0 or 1. A tag that is not stable is older than any stable tag.
+    function compare(a: string | undefined, b: string | undefined): number {
+        const [x, y] = [parts(a), parts(b)];
+
+        if (!x || !y) {
+            return Number(!!x) - Number(!!y);
+        }
+
+        const index = x.findIndex((part, i) => part !== y[i]);
+
+        return -1 === index ? 0 : Math.sign(x[index] - y[index]);
     }
 
     function cached(): string | undefined {
@@ -81,9 +103,11 @@ const section = 'tutorial' === current ? 'tutorial' : current ? 'docs' : undefin
         }
     }
 
-    const tag = cached() ?? (await fetchLatest());
+    const built = document.querySelector<HTMLElement>('[data-latest-release]')?.dataset.latestRelease || undefined;
+    const saved = cached();
+    const tag = undefined !== saved && compare(saved, built) >= 0 ? saved : await fetchLatest();
 
-    if (tag) {
+    if (tag && compare(tag, built) > 0) {
         show(tag);
     }
 </script>
