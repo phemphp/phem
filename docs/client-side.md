@@ -75,7 +75,7 @@ A param is an attribute on the element of the action, such as `data-phem-optimis
 
 ## Use the built-in controllers
 
-Phem ships Stimulus controllers for common UI patterns: a section that opens, an accordion, a section that shows from the value of a field, a popover, a tooltip, a menu, a combobox, a sortable list, a modal dialog, tabs, toasts, a copy button, a count of characters, a password that shows, a "select all" box, a local time, the focus after an event and a confirmation. Their state survives the morph after an event. See [Build UI with the built-in controllers](controllers.md).
+Phem ships Stimulus controllers for common UI patterns: a section that opens, an accordion, a section that shows from the value of a field, a popover, a tooltip, a menu, a combobox, a sortable list, a modal dialog, tabs, toasts, a copy button, a count of characters, a password that shows, a "select all" box, a local time, the focus after an event and a confirmation. Their state survives the morph after an event. See [Build UI with the built-in controllers](controllers.md). For an install button and an offline page, see [Make your app a Progressive Web App](pwa.md).
 
 ## Use HTML and CSS before a controller
 

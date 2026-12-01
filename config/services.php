@@ -60,6 +60,7 @@ use Phem\Metadata\ContextMetadata;
 use Phem\Path\EntityPathConverter;
 use Phem\Path\PathResolver;
 use Phem\Path\ScalarPathConverter;
+use Phem\Pwa\PwaHead;
 use Phem\Rendering\ClassComponentRenderer;
 use Phem\Rendering\ContainerComponentFactory;
 use Phem\Rendering\ContextResolver;
@@ -504,6 +505,11 @@ return static function (ContainerConfigurator $container): void {
         ])
         ->tag('twig.runtime')
         ->tag('kernel.reset', ['method' => 'reset']);
+
+    // pwa_head(): phem.pwa sets the web app manifest when it is enabled (see PhemBundle).
+    $services->set('phem.twig.pwa_head', PwaHead::class)
+        ->args([null])
+        ->tag('twig.runtime');
 
     $services->set('phem.twig.loader', TemplateLoader::class)
         ->args(['%phem.build_dir%/templates'])

@@ -18,6 +18,7 @@ use Playwright\Symfony\PlaywrightSymfonyBundle;
 use Symfony\Component\DependencyInjection\Compiler\CompilerPassInterface;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
+use Symfony\Component\HttpKernel\Kernel as BaseKernel;
 use Symfony\Component\Routing\Loader\Configurator\RoutingConfigurator;
 
 use function Symfony\Component\DependencyInjection\Loader\Configurator\service;
@@ -34,6 +35,19 @@ final class Kernel extends TestKernel implements CompilerPassInterface
     public function registerBundles(): iterable
     {
         return [...parent::registerBundles(), new PlaywrightSymfonyBundle()];
+    }
+
+    public function boot(): void
+    {
+        // The server of PwaTest (public/index.php): the PHPUnit process compiled the sources, and
+        // a compile here would remove var/cache, which the kernel of PHPUnit uses.
+        if (isset($_SERVER['E2E_SERVER'])) {
+            BaseKernel::boot();
+
+            return;
+        }
+
+        parent::boot();
     }
 
     protected function sourceDir(): string

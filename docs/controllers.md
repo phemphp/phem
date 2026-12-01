@@ -47,11 +47,12 @@ The controllers are off by default. Enable each one that you use in `assets/cont
     "select": { "enabled": true, "fetch": "lazy" },
     "menubar": { "enabled": true, "fetch": "lazy" },
     "navigation-menu": { "enabled": true, "fetch": "lazy" },
-    "drawer-provider": { "enabled": true, "fetch": "lazy" }
+    "drawer-provider": { "enabled": true, "fetch": "lazy" },
+    "install": { "enabled": true, "fetch": "lazy" }
 }
 ```
 
-For `phem-optimistic`, see [Update the page before the server answers](client-side.md#update-the-page-before-the-server-answers).
+For `phem-optimistic`, see [Update the page before the server answers](client-side.md#update-the-page-before-the-server-answers). For `phem-install`, see [Add an install button](pwa.md#add-an-install-button).
 
 ## Learn the conventions
 

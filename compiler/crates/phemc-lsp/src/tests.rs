@@ -1151,7 +1151,7 @@ fn the_values_of_an_enumerated_attribute() {
 #[test]
 fn data_controller_shows_the_built_in_controllers() {
     let r = run(&html_fn("<div data-controller=\"phem-|\">"));
-    assert_eq!(r.items.len(), 40);
+    assert_eq!(r.items.len(), 41);
     assert_eq!(r.labels()[..3], ["phem-accordion", "phem-autofocus", "phem-avatar"]);
     let dialog = r.get("phem-dialog");
     assert_eq!((dialog.kind, dialog.detail.as_str(), dialog.insert.as_deref()), (ItemKind::Value, "opens a native `<dialog>` as a modal", Some("phem-dialog")));

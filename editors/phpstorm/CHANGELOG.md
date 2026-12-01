@@ -2,6 +2,11 @@
 
 ## 0.10.0
 
+- The completion and the hover of the `pwa_head()` Twig function: the tags of `phem.pwa` (the
+  link of the web app manifest, the theme color and the script that registers the service
+  worker).
+- The completion and the hover of the `phem-install` controller in `data-controller`: the
+  button that installs the application.
 - The completion, the hover and the signature help of the PHP built-in
   functions, classes, methods and constants (`str_contains()`, `mb_strlen()`,
   `DateTimeImmutable::format()`, `PHP_EOL`), from the JetBrains phpstorm-stubs, for the

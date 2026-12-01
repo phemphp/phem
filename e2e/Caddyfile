@@ -1,6 +1,9 @@
 # The Mercure hub of the e2e tests. The app has no web server: Playwright PHP sends its requests
 # to the kernel in the PHPUnit process (see config/playwright.yaml). An EventSource needs a long
 # response, so the hub is a real server, on another port of the same host.
+#
+# Port 8001 serves the app for PwaTest only: the browser fetches the script of a service worker
+# with no route of Playwright, so the worker needs a real server.
 {
 	auto_https off
 	admin off
@@ -24,4 +27,9 @@ http://localhost:3000 {
 
 	respond /healthz 200
 	respond 404
+}
+
+http://localhost:8001 {
+	root * public
+	php_server
 }

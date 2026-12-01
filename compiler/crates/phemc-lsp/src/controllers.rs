@@ -170,6 +170,13 @@ pub const CONTROLLERS: &[Controller] = &[
         values: &[("max-width", "Number"), ("max-height", "Number"), ("quality", "Number"), ("type", "String")],
     },
     Controller {
+        name: "phem-install",
+        summary: "shows a button that installs the application, when the browser can install it (`phem.pwa`)",
+        doc: "pwa#add-an-install-button",
+        targets: &[],
+        values: &[],
+    },
+    Controller {
         name: "phem-menu",
         summary: "shows a list of actions in a popup, with the keyboard of a menu",
         doc: "controllers#build-a-menu-of-actions",
@@ -526,7 +533,7 @@ mod tests {
         // In the order of the names, and no other controller.
         names.sort();
         assert_eq!(CONTROLLERS.iter().map(|c| c.name).collect::<Vec<_>>(), names);
-        assert_eq!(CONTROLLERS.len(), 40);
+        assert_eq!(CONTROLLERS.len(), 41);
     }
 
     /// The anchor of a heading, as the website makes it: lowercase letters and digits, with `-`

@@ -71,6 +71,18 @@ final class TestKernel extends PhemTestKernel
             $container->extension('phem', ['suspense_stream' => false]);
         }
 
+        if ('pwa' === $this->environment) {
+            // The web app manifest and the service worker (see PwaTest).
+            $container->extension('phem', ['pwa' => [
+                'name' => 'Fixture Shop',
+                'short_name' => 'Shop',
+                'theme_color' => '#4f46e5',
+                'icons' => [['src' => '/icons/icon-192.png', 'sizes' => '192x192'], ['src' => '/icons/icon.svg']],
+                'offline_page' => '/offline',
+                'cache' => ['pages' => true, 'precache' => ['/']],
+            ]]);
+        }
+
         if ('errors' === $this->environment) {
             // The error pages of the app (errors.phem) in the debug mode, as in the e2e tests of an
             // app. `error:dump` renders them at the host of the router.
