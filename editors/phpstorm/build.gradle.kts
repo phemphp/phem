@@ -147,4 +147,9 @@ tasks {
         }
         dependsOn(checkServer)
     }
+    // The upload starts only after the verification passed: a failed verification must not
+    // publish a version (the Marketplace refuses a version number that it already has).
+    publishPlugin {
+        dependsOn(verifyPlugin)
+    }
 }

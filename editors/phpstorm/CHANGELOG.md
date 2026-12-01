@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.8.0
+## 0.8.1
 
 - The plugin requires PhpStorm 2026.3 or later. The breakpoints in `.phem` files use the
   template path mapper of the PHP debugger, which is an internal API in PhpStorm 2026.2. With
