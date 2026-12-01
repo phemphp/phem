@@ -8,6 +8,10 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- Docs: [Use another editor](docs/compiler.md#use-another-editor) shows the config of
+  `vendor/bin/phemc lsp` for Neovim and Helix, with the PHP highlighting, and the features that
+  need a plugin.
+
 ## 0.11.1 (2026-12-01)
 
 - Fix: a `__Host-` Mercure cookie has the path `/`. Before, it had the path of the hub

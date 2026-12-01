@@ -410,7 +410,7 @@ The server has these properties:
 - **Compiled output**: the `phem/compiledFiles` request (a text document and a position) gives the compiled files of a `.phem` file in `buildDir`: `{"php": {"uri", "line"}, "templates": [{"uri", "name", "line", "current"}]}`. The PHP file has the line of the position, because the compiled PHP keeps the line numbers of the `.phem` file. Each template has the line of its markup, from 0, and `current` marks the template of the markup at the position. A package file has the compiled files of the application that installs the package. When the file has no build output, the server refuses the request with a message (`No build output in `var/phem`. Run `phemc build`.`). The VS Code extension and the PhpStorm plugin use it for **Open Compiled Template** and **Open Compiled PHP** (see [Open the compiled output](debugging.md#open-the-compiled-output))
 - **Built-in controllers**: `data-controller="phem-|"` shows the [built-in controllers](controllers.md). On the element of a controller, the completion shows its `data-phem-<controller>-<name>-value` attributes. On each HTML element, it shows the `data-phem-<controller>-target` attributes, with the controllers of the elements around it first, and their parts in the value. The hover of a controller name, a part or a value shows what it is, with a link to the docs, also on the tag of a component
 
-The VS Code and PhpStorm plugins bundle the same server compiled to WebAssembly, so they don’t need a `phemc` binary (see `editors/vscode/README.md` and `editors/phpstorm/README.md`). The Claude Code plugin runs the `vendor/bin/phemc lsp` of the application (see [Use Claude Code](#use-claude-code)).
+The VS Code and PhpStorm plugins bundle the same server compiled to WebAssembly, so they don’t need a `phemc` binary (see `editors/vscode/README.md` and `editors/phpstorm/README.md`). The Claude Code plugin runs the `vendor/bin/phemc lsp` of the application (see [Use Claude Code](#use-claude-code)). Other editors run it with their own LSP client (see [Use another editor](#use-another-editor)).
 
 The server also checks the `.phem` files of the Composer packages together with the application:
 
@@ -418,6 +418,72 @@ The server also checks the `.phem` files of the Composer packages together with 
 - **Package errors**: the server shows an error of a package file in that file, also at its real path for a package of a Composer path repository. Only the application that installs a package checks its files, so a linked package in the same workspace doesn’t check itself
 - **Reloads**: the server reads the package roots and files once, then again after a Composer change, after a package file changes on disk, and when a source directory or a package root appears or goes away
 - **Wrong package root**: when it can’t read a package root (a bad `extra.phem.source`), it shows the error once (and again after a Composer change), and checks only the files of the application
+
+### Use another editor
+
+An editor with an LSP client can run `vendor/bin/phemc lsp` without a Phem plugin. The config has four parts:
+
+- **File type**: the `phem` file type for the `.phem` files
+- **Command**: `vendor/bin/phemc lsp`, started in the project root. The root is the directory of `composer.json`
+- **Initialization options**: `sourceDir` and `buildDir` (see [`phemc lsp`](#phemc-lsp))
+- **Highlighting**: Phem has no Tree-sitter grammar. Use the PHP highlighting for the PHP code. The TextMate grammar of the VS Code extension (`editors/vscode/syntaxes/phem.tmLanguage.json`) is for the editors that read TextMate grammars
+
+The diagnostics, completion, hover, go to definition, find references, rename, formatting and the other standard LSP features work. Three features need the code of a plugin, so they don’t work in these editors: the closing tag as you type (`phem/closingTag`), **Open Compiled Template** and **Open Compiled PHP** (`phem/compiledFiles`). Before a rename, save the `.php` files (see [`phemc lsp`](#phemc-lsp)).
+
+#### Neovim
+
+Neovim 0.11 or later. Add the server to `~/.config/nvim/init.lua`:
+
+```lua
+vim.filetype.add({ extension = { phem = 'phem' } })
+
+vim.lsp.config('phem', {
+  -- Starts the server in the root, so the relative path works in a subdirectory.
+  cmd = function(dispatchers, config)
+    return vim.lsp.rpc.start({ 'vendor/bin/phemc', 'lsp' }, dispatchers, { cwd = config.root_dir })
+  end,
+  filetypes = { 'phem' },
+  root_markers = { 'composer.json' },
+  init_options = { sourceDir = 'src', buildDir = 'var/phem' },
+})
+vim.lsp.enable('phem')
+```
+
+For the PHP highlighting, add `~/.config/nvim/syntax/phem.vim` with one line:
+
+```vim
+runtime! syntax/php.vim
+```
+
+The PHP syntax colors the PHP code. The markup gets the colors of the semantic tokens of the server: the component tags, the props, the Twig names that the server resolves (see **Semantic tokens** in [`phemc lsp`](#phemc-lsp)). Neovim enables the semantic tokens by default.
+
+#### Helix
+
+Add the language and the server to `.helix/languages.toml` in the project, or to `~/.config/helix/languages.toml`:
+
+```toml
+[language-server.phem]
+# Helix starts the server in the root, and `sh` finds the relative path there.
+command = "sh"
+args = ["-c", "exec vendor/bin/phemc lsp"]
+config = { sourceDir = "src", buildDir = "var/phem" }
+
+[[language]]
+name = "phem"
+scope = "source.phem"
+file-types = ["phem"]
+roots = ["composer.json"]
+language-servers = ["phem"]
+grammar = "php"
+```
+
+Helix sends `config` as the initialization options. Helix finds `.helix/languages.toml` in the root of the Git repository. For the PHP highlighting, add `~/.config/helix/runtime/queries/phem/highlights.scm` with one line:
+
+```scheme
+; inherits: php
+```
+
+Helix has no semantic tokens, so the markup gets only the colors of the PHP grammar. `hx --health phem` shows the server and the queries that Helix found.
 
 ### Use Claude Code
 
