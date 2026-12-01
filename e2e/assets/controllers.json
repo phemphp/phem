@@ -151,6 +151,10 @@
             "button": {
                 "enabled": true,
                 "fetch": "eager"
+            },
+            "install": {
+                "enabled": true,
+                "fetch": "eager"
             }
         }
     },
