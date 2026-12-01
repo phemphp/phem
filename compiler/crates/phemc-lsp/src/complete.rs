@@ -7,7 +7,7 @@ use crate::data;
 use crate::decl::{short_name, ClassConst, ComponentKind, Prop, UseKind};
 use crate::imports::{import_for, resolve_component, Insert};
 use crate::markup_classes::{markup_class, MarkupClass};
-use crate::project::{FileComponent, Symbol, SymbolKind};
+use crate::project::{FileComponent, RouteKind, Symbol, SymbolKind};
 use crate::scanner::{scan, Context, TwigContext};
 use crate::scope::{chain_start, Scope};
 use crate::twig::{AttrKind, TwigEnv, VarSource};
@@ -1090,7 +1090,8 @@ impl<'a, 'p> Completer<'a, 'p> {
         items
     }
 
-    /// `path('...` and `url('...`: the route names of the pages and of the controllers.
+    /// `path('...` and `url('...`: the route names of the pages, of the controllers and of the
+    /// router cache.
     fn route_items(&self, ctx: &TwigContext) -> Vec<Item> {
         let quote = ctx.quote.unwrap();
         if !ROUTE_CALL.is_match(&self.text[ctx.start..quote]) {
@@ -1103,7 +1104,11 @@ impl<'a, 'p> Completer<'a, 'p> {
             .routes(self.file(), &self.index.current.parsed)
             .into_iter()
             .map(|r| {
-                let doc = format!("`{}`\n\nDefined in `{}`", r.fqn, rel(self.root(), &r.file));
+                let doc = match r.kind {
+                    RouteKind::Cached if r.fqn.is_empty() => format!("From the router cache `{}`", rel(self.root(), &r.file)),
+                    RouteKind::Cached => format!("`{}`\n\nFrom the router cache `{}`", r.fqn, rel(self.root(), &r.file)),
+                    _ => format!("`{}`\n\nDefined in `{}`", r.fqn, rel(self.root(), &r.file)),
+                };
                 Item::new(&r.name, ItemKind::Value, (start.max(quote + 1), end), format!("0{}", r.name)).detail(&r.path).doc(Some(doc)).insert(&r.name)
             })
             .collect()

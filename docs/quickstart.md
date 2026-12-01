@@ -56,6 +56,7 @@ On the first start, the watcher downloads `phemc` and compiles your `.phem` file
 [phemc] Downloading phemc v0.3.1 (phemc-mac-arm64)...
 [phemc] phemc: compiled 2 file(s), 2 template(s), 1 page(s); 7 file(s) changed, 0 warning(s) in 7 ms
 [phemc] phem: compiled 2 template(s) into the Twig cache in 32 ms
+[phemc] phem: dumped the router cache in 9 ms
 [phemc] phemc: watching 1 source dir(s) for changes
 ```
 
@@ -188,6 +189,7 @@ Save both files. The watcher compiles them again:
 [phemc] phemc: change detected, rebuilding
 [phemc] phemc: compiled 3 file(s), 3 template(s), 1 page(s); 7 file(s) changed, 0 warning(s) in 8 ms
 [phemc] phem: compiled 3 template(s) into the Twig cache in 15 ms
+[phemc] phem: dumped the router cache in 4 ms
 ```
 
 Reload the page and click the buttons. Each button counts its own clicks, because each `<Counter />` has its own state.

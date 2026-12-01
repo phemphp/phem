@@ -13,15 +13,18 @@ declare(strict_types=1);
 
 namespace Phem\Tests\Runtime;
 
+use Phem\Command\WarmupCommand;
 use Phem\EventListener\SourceMapListener;
 use Phem\Manifest\Manifest;
 use Phem\Manifest\SourceMap;
 use Phem\State\PageState;
 use Phem\State\StateCache;
 use Phem\State\StateJson;
+use Phem\Twig\TemplateWarmer;
 use PHPUnit\Framework\TestCase;
 use Symfony\Bundle\FrameworkBundle\Console\Application;
 use Symfony\Component\AssetMapper\AssetMapperInterface;
+use Symfony\Component\Console\Output\BufferedOutput;
 use Symfony\Component\Console\Tester\CommandTester;
 use Symfony\Component\Routing\RouterInterface;
 use Symfony\UX\StimulusBundle\AssetMapper\ControllersMapGenerator;
@@ -447,6 +450,33 @@ final class AppTest extends TestCase
         self::assertSame($projectDir.'/src/Ui/HomePage.phem', $twigError->getFile());
         $templateLine = (require $manifest->file())['templates']['Ui/HomePage.6.twig']['line'];
         self::assertSame($templateLine + 2, $twigError->getLine(), 'line 3 of the template');
+    }
+
+    public function testWarmupCommandDumpsTheRouterCache(): void
+    {
+        $kernel = $this->fixtureKernel();
+        $file = $kernel->getCacheDir().'/url_generating_routes.php';
+        @unlink($file);
+
+        $tester = new CommandTester((new Application($kernel))->find('phem:warmup'));
+
+        self::assertSame(0, $tester->execute([], ['capture_stderr_separately' => true]));
+        self::assertMatchesRegularExpression('/^phem: compiled \d+ template\(s\) into the Twig cache in \d+ ms\nphem: dumped the router cache in \d+ ms\n$/', $tester->getErrorOutput());
+        self::assertFileExists($file);
+
+        $routes = require $file;
+        self::assertArrayHasKey('about_us', $routes);
+        self::assertArrayHasKey('welcome', $routes);
+    }
+
+    public function testWarmupCommandSaysWhenTheRouterCannotDumpItsCache(): void
+    {
+        $warmer = $this->service('phem.twig.template_warmer', TemplateWarmer::class);
+        $command = new WarmupCommand($warmer, self::createStub(RouterInterface::class), sys_get_temp_dir());
+        $output = new BufferedOutput();
+
+        self::assertSame(0, $command($output));
+        self::assertStringContainsString('cannot dump its cache: the editors show only the routes of the pages and of the controllers', $output->fetch());
     }
 
     public function testRenderCommandPrintsAPage(): void

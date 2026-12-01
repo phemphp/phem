@@ -33,7 +33,7 @@ The plugin gives:
     constants and enum cases, in the `.phem` and the `.php` files;
   - go to definition;
   - the Twig filters, functions and tests of the app (`#[AsTwigFilter]`, `#[AsTwigFunction]`
-    and `#[AsTwigTest]`) and the routes of the `#[Route]` controllers, in the completion, the
+    and `#[AsTwigTest]`) and the routes of the `#[Route]` controllers and of the router cache (`config/routes/` and the bundles), in the completion, the
     hover and go to definition;
   - find usages of the components, the functions, the methods, the properties, the props, the
     constants and the enum cases, and a usage count above each component, function and method

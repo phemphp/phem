@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.15.0
+
+- `path('` and `url('` complete, hover and go to definition the routes of `config/routes/` and
+  of the bundles. The server reads them in the router cache of the `dev` environment
+  (`var/cache/dev/url_generating_routes.php`), which `phemc build` and `phemc watch` write. Go
+  to definition goes to the controller method of the app (also `__invoke()`) or to the page. A
+  localized route shows its name once (`about`). Requires phem with the new `phem:warmup`.
+- Fix: a `#[Page]` with no path has no route in `path('`.
+
 ## 0.14.0
 
 - Formatting of the markup. **Format Document** and `editor.formatOnSave` indent the markup,

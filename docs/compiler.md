@@ -7,7 +7,7 @@
 A Phem application is a Symfony application with `PhemBundle`, and it needs two build steps before it can serve a page:
 
 1. `phemc build` compiles the `.phem` files to PHP and Twig, in `var/phem/`.
-2. `bin/console phem:warmup` compiles the generated Twig templates into the Twig cache.
+2. `bin/console phem:warmup` compiles the generated Twig templates into the Twig cache and dumps the router cache.
 
 `phemc build` runs step 2 for you. At runtime, nothing parses a `.phem` or a `.twig` source.
 
@@ -43,6 +43,7 @@ It prints a summary on stderr:
 ```text
 phemc: compiled 15 file(s), 24 template(s), 10 page(s); 43 file(s) changed, 0 warning(s) in 51 ms
 phem: compiled 24 template(s) into the Twig cache in 250 ms
+phem: dumped the router cache in 12 ms
 ```
 
 The `<src>` argument is the source root of the application, for example `src`. The command takes these options:
@@ -59,7 +60,7 @@ The build has these properties:
 - **Incremental output**: it writes a file only when its content changed, so the Twig cache and OPcache stay valid. It deletes the output of a removed source file or a removed package
 - **All or nothing**: when a file has an error, it prints the diagnostics and `phemc: build failed: 1 error(s), 0 warning(s)`, writes nothing, and exits with code 1
 - **Composer packages**: it also compiles the `.phem` files of each installed package that sets `extra.phem.source` in its `composer.json` (see [Component packages](package-authoring.md)). The summary then counts them: `compiled 42 file(s) (2 package(s)), …`
-- **Warmup environment**: the warmup runs in the environment of `APP_ENV`. When the project has no `bin/console` or no `vendor/autoload.php`, the build skips the warmup and says so. A failed warmup exits with code 1
+- **Warmup environment**: the warmup runs in the environment of `APP_ENV`. When the project has no `bin/console` or no `vendor/autoload.php`, the build skips the warmup and says so. A failed warmup exits with code 1. The warmup also writes the router cache of the environment (`var/cache/<env>/url_generating_routes.php`). The language server reads the router cache of the `dev` environment (see [`phemc lsp`](#phemc-lsp)). When the `router` service can't dump its cache (it doesn't implement `WarmableInterface`), the warmup says so and succeeds
 
 In debug mode (`APP_ENV=dev`), Symfony rebuilds the container and the routes when the manifest or a compiled page changes, so a new component, page or route doesn’t need `cache:clear`.
 
@@ -76,6 +77,7 @@ var/phem/
 ├── manifest.php, manifest.json    components, pages and template line map
 └── autoload.php                   requires all the compiled PHP files
 var/cache/<env>/twig/              the Twig cache, filled by the warmup
+var/cache/<env>/url_generating_routes.php   the router cache, written by the warmup
 .xdebug/phem.map                   the .phem file of each compiled PHP file, for Xdebug
 ```
 
@@ -393,7 +395,14 @@ The server has these properties:
 `phemc lsp` runs the language server on stdin and stdout. It takes no command-line option. The editor can give two initialization options: `sourceDir` (default `src`), and `buildDir` (default `var/phem`). The server checks only the `.phem` files of `sourceDir`. `buildDir` is the build directory of `phemc build` (its `--out` option), relative to the project root: the server reads the compiled files there. The server reports the same diagnostics as `phemc check` while you type, and it adds completion, signature help, go to definition, find references, document highlight, folding, semantic tokens, formatting, rename, tag editing, a code lens with the usage count of each function, class and method, quick fixes (for E004, E010, E013, W004 and H001), hover, the outline of `.phem` files and the workspace symbols.
 
 - **Signature help**: in the arguments of a call, the editor shows the parameters of the function or the method, and it marks the parameter of the argument at the cursor. It works for a PHP call (`$this->remove(`, `slugify(`, `Scientist::create(`, `new Scientist(`), a Twig handler call (`onClick={{ remove(1, | ) }}`), a method of a Twig variable (`{{ user.like(| ) }}`), a Twig function (`{{ path('app_home', | ) }}`) and a Twig filter (`{{ name|split(| ) }}`, also a filter of the app: `{{ price|money(| ) }}`). A named argument (`force: true`, and `force = true` in Twig) marks its parameter. The commas of an array, a hash, a nested call and a string do not count. The signature shows the summary of the doc comment
-- **Twig extensions and routes of the app**: the completion, the hover, go to definition and the signature help of the Twig filters, functions and tests also show the methods of the app with `#[AsTwigFilter]`, `#[AsTwigFunction]` and `#[AsTwigTest]`. Go to definition goes to the method. The signature drops the parameters that Twig gives: the value of a filter or a test, the environment, the context, the charset and the sandbox state (`formatMoney(int $cents, string $currency = 'EUR')` with `#[AsTwigFilter('money')]` shows `money(currency = 'EUR')`). An app item with the name of a built-in item replaces it. `path('` and `url('` also complete the routes of the `#[Route]` attributes of the controllers, with the class prefix of the path and of the name, and the default name of Symfony (`App\Controller\ApiController::export` gives `app_api_export`). The hover and go to definition of a route name go to the method. The server reads only the `.php` files of the `autoload` PSR-4 directories of `composer.json` (usually `src/`), not the `autoload-dev` directories (tests and fixtures). It reads them on disk, so save a `.php` file to see its change. The type of an environment parameter must resolve to `Twig\Environment` through the `use` imports of the file. The routes of the YAML files and of the bundles do not show
+- **Twig extensions and routes of the app**: the completion, the hover, go to definition and the signature help of the Twig filters, functions and tests also show the methods of the app with `#[AsTwigFilter]`, `#[AsTwigFunction]` and `#[AsTwigTest]`. Go to definition goes to the method. The signature drops the parameters that Twig gives: the value of a filter or a test, the environment, the context, the charset and the sandbox state (`formatMoney(int $cents, string $currency = 'EUR')` with `#[AsTwigFilter('money')]` shows `money(currency = 'EUR')`). An app item with the name of a built-in item replaces it. `path('` and `url('` also complete the routes of the `#[Route]` attributes of the controllers, with the class prefix of the path and of the name, and the default name of Symfony (`App\Controller\ApiController::export` gives `app_api_export`). The hover and go to definition of a route name go to the method. The server reads only the `.php` files of the `autoload` PSR-4 directories of `composer.json` (usually `src/`), not the `autoload-dev` directories (tests and fixtures). It reads them on disk, so save a `.php` file to see its change. The type of an environment parameter must resolve to `Twig\Environment` through the `use` imports of the file. The routes of `config/routes/` and of the bundles come from the router cache (see the next item)
+- **Routes of the router cache**: `path('` and `url('` also show the other routes of the router cache of the `dev` environment (`var/cache/dev/url_generating_routes.php`): the routes of `config/routes/` (YAML, PHP or XML files) and of the bundles (`_profiler_home`). The server can't run `bin/console`, so it reads this file. `phem:warmup` writes it, so `phemc build` and `phemc watch` keep it up to date. Symfony also writes it on a request in debug mode. The server reads the file again when its modification time or its size changes
+  - **Hover**: the path (`/blog/{slug}`) and the controller (`App\Controller\BlogController::show()`, or a service: `web_profiler.controller.profiler::homeAction`)
+  - **Go to definition**: the method of a controller of the app (`Class::method`, or `__invoke()` of an invokable class), or the `.phem` page of a page route (`controller: App\Ui\BlogPage`). A service controller and a class outside the `autoload` directories have no definition
+  - **Localized routes**: the routes of the locales (`about.en`, `about.fr`) give one route with the name that the Twig code uses (`about`), with the path of the first locale
+  - **Live routes first**: a route of a `.phem` page or of a `#[Route]` controller replaces a route of the cache with the same name, or with the same page or controller. So the old name of a renamed or a removed route doesn't show before the next warmup. A `#[Page]` with no path has no route of its own: its routes come from the route file
+  - **Not shown**: the `phem_event.*` routes and the class-name aliases (`path(BlogPage)` uses the class)
+  - **Changes**: after you change a file in `config/routes/`, run `phemc build` (a `.phem` change in `phemc watch` also does it). With an `APP_ENV` other than `dev`, the build writes another cache, so the editor shows the routes of the last `dev` build
 - **Skeletons**: in a new `.phem` file, the completion shows three skeletons: `component` (a function component), `class component` and `page` (a `#[Page]` class). The file must be empty, or have only one word at its start (`comp`). The namespace comes from the PSR-4 directory of the file (`src/Ui/Common/Counter.phem` is in `App\Ui\Common`), and the name from the name of the file (`Counter`). A page gets the `Page` suffix and a path in kebab case (`TeamMembers.phem` gives `TeamMembersPage` with `/team-members`). Outside the PSR-4 directories, the skeleton has no `namespace` line. The name and the page path are snippet placeholders, and the cursor goes into the `<div>`
 - **Enum values**: in the value of a backed enum prop (`<Button variant="|" />`), the completion shows the values of the cases, in the order of the enum. Each item shows its case (`Variant::Outline`) and the doc comment of the case. The prop item writes `variant=""`, and the list of the values opens. The type names one enum, nullable or not, and each case has a literal value, as for E018. The enum can also be in a `.php` file
 - **Quick fixes**: add the `use` import of an unknown component (E010, one fix for each component with the name) or of an attribute (W004), change the old slot syntax `<Card:footer>` to `<Card.footer>` in the tag and in its closing tag (E013), self-close a void element (E004, `<br>` becomes `<br />`, and a `</br>` directly after it goes away), and remove the copy of a property (H001). No import fix shows for a qualified name (`<Parts\Card>`, `#[\App\Component]`), for a function without `#[Component]`, for a page, for a tag whose name is a function import, or when the file imports or declares another symbol with the same short name
@@ -595,7 +604,7 @@ php-cs-fixer, PHP_CodeSniffer and Rector don’t work on `.phem` files, and a ch
 
 | Command | Effect |
 |---|---|
-| `bin/console phem:warmup` | Compiles the `phemc` templates into the Twig cache. `phemc build` runs it, unless you pass `--no-warmup` |
+| `bin/console phem:warmup` | Compiles the `phemc` templates into the Twig cache and dumps the router cache. `phemc build` runs it, unless you pass `--no-warmup` |
 | `bin/console phem:render [path]` | Prints the HTML of the page at `path` (`/` by default) without a server. It exits with code 1 when the response isn’t successful, and doesn’t catch errors, so the console shows them with the `.phem` location |
 
 `bin/console debug:router` lists the routes of the pages and of their events (`phem_event.*`).

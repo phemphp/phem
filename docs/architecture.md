@@ -16,7 +16,7 @@ All the parsing happens at build time, so production never reads a `.phem` file.
 
 Each markup literal becomes a value in the PHP output, `new \Phem\Element(template, vars)`, which points to its own compiled template (for example `@phemc/x.0.twig`). The literal describes what to render, and the renderer renders it later.
 
-After the build, `bin/console phem:warmup` compiles every template into the Twig cache. At runtime, nothing parses `.phem` or `.twig` sources, and the production image also preloads the PHP code with OPcache.
+After the build, `bin/console phem:warmup` compiles every template into the Twig cache and dumps the router cache. At runtime, nothing parses `.phem` or `.twig` sources, and the production image also preloads the PHP code with OPcache.
 
 ## Symfony registers your components and routes
 

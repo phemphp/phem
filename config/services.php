@@ -709,7 +709,7 @@ return static function (ContainerConfigurator $container): void {
      */
 
     $services->set('phem.command.warmup', WarmupCommand::class)
-        ->args([service('phem.twig.template_warmer')])
+        ->args([service('phem.twig.template_warmer'), service('router'), param('kernel.cache_dir')])
         ->tag('console.command');
 
     $services->set('phem.command.render', RenderCommand::class)

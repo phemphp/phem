@@ -76,6 +76,12 @@ impl AppIndex {
         AppIndex { files, ..Self::default() }
     }
 
+    /// Whether a file is a source file of the app: a `.php` file of the `autoload` PSR-4
+    /// directories.
+    pub fn contains(&self, file: &Path) -> bool {
+        self.files.contains(file)
+    }
+
     /// A file of the index changed on disk: the next request reads it again.
     pub fn changed(&self, file: &Path) {
         if self.cache.borrow_mut().remove(file).is_some() {

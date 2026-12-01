@@ -10,14 +10,7 @@ The gaps of the language server (`compiler/crates/phemc-lsp`), the VS Code exten
 The items are in the order of their value. A change of the language server needs a release of
 the two plugins.
 
-### 1. Routes of the YAML files and of the bundles
-
-- **Gap:** `path('` completes only the routes of the `.phem` pages and of the `#[Route]`
-  controllers of the `.php` files.
-- **To analyze:** read `config/routes/*.yaml` and the routes of the bundles (needs the dump of
-  `debug:router`, or the cache of the router in `var/cache`).
-
-### 2. Zed
+### 1. Zed
 
 - **Gap:** [Use another editor](docs/compiler.md#use-another-editor) shows Neovim and Helix. Zed
   starts a custom language server only from an extension, so a config is not enough.

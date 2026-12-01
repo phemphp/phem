@@ -9,7 +9,7 @@ use crate::data;
 use crate::decl::{param_text, Component, ComponentKind, UseKind};
 use crate::imports::resolve_component;
 use crate::markup_classes::{markup_class, MarkupClass};
-use crate::project::{FileComponent, RouteKind, SymbolKind};
+use crate::project::{FileComponent, Route, RouteKind, SymbolKind};
 use crate::scanner::{scan, Context, TwigContext};
 use crate::scope::{chain_start, ends_with_word, trim_end, Scope};
 use crate::twig::{AttrKind, TwigEnv, VarSource};
@@ -83,6 +83,19 @@ pub struct Symbol {
     pub hover: Option<String>,
     /// The signature of a function or a method, for a call.
     pub call: Option<Callable>,
+}
+
+/// Whether a controller is a method of a class (`App\\Controller\\LegalController::terms`), not a
+/// method of a service (`web_profiler.controller.profiler::homeAction`).
+fn is_class_method(controller: &str) -> bool {
+    controller.split_once("::").is_some_and(|(class, method)| !class.is_empty() && !class.contains('.') && !method.is_empty() && method.bytes().all(is_word))
+}
+
+/// The controller of a route of the router cache, with its declaration.
+enum CachedTarget {
+    /// The class, the method and the declaration of the method.
+    Method(String, String, Location),
+    Page(Location),
 }
 
 fn code(lang: &str, text: &str) -> String {
@@ -393,6 +406,65 @@ impl Resolver<'_, '_> {
         Symbol { role: Role::TwigCallable { builtin: f.app.is_none() }, call: Callable::parse(&f.signature, &f.doc), range, location, hover: Some(hover) }
     }
 
+    /// A route of the router cache: the hover shows its path and its controller. The route comes
+    /// from a route file or a bundle, so the hover shows no attribute. A controller of the app
+    /// (`Class::method`, or an invokable class) and a page go to their declaration.
+    fn cached_route(&self, route: &Route, range: (usize, usize)) -> Symbol {
+        let target = self.cached_route_target(&route.fqn);
+
+        let mut hover = code("text", &route.path);
+        match &target {
+            Some(CachedTarget::Method(class, method, _)) => hover += &format!("\n\nThe route of `{class}::{method}()`"),
+            Some(CachedTarget::Page(..)) | None if !route.fqn.is_empty() => hover += &format!("\n\nThe route of `{}`", route.fqn),
+            _ => {}
+        }
+
+        hover += &format!("\n\nFrom the router cache `{}`", rel(self.root(), &route.file));
+
+        let location = match target {
+            Some(CachedTarget::Method(_, _, location) | CachedTarget::Page(location)) => Some(location),
+            None => None,
+        };
+
+        Symbol { role: Role::Route, call: None, range, location, hover: Some(hover) }
+    }
+
+    /// The controller of a cached route: a method of a class of the app (`Class::method`, or
+    /// `__invoke()` of an invokable class), or a page. A service controller
+    /// (`web_profiler.controller.profiler::homeAction`) and a class outside the app have none.
+    fn cached_route_target(&self, fqn: &str) -> Option<CachedTarget> {
+        if is_class_method(fqn) {
+            let (class, method) = fqn.split_once("::")?;
+
+            return self.app_method(class, method);
+        }
+
+        if fqn.is_empty() || fqn.contains(['.', ':']) {
+            return None;
+        }
+
+        if let Some(file) = self.index.project.file_of(SymbolKind::Class, fqn).filter(|f| f.extension().is_some_and(|e| e == "phem")) {
+            let source = self.index.source(&file)?;
+            let offset = source.parsed.classes.iter().find(|c| c.fqn.eq_ignore_ascii_case(fqn)).map(|c| c.offset)?;
+
+            return self.location(&file, offset).map(CachedTarget::Page);
+        }
+
+        self.app_method(fqn, "__invoke")
+    }
+
+    /// A method of a class of the app: a `.php` file of the `autoload` PSR-4 directories.
+    fn app_method(&self, class: &str, method: &str) -> Option<CachedTarget> {
+        let member = self.index.member(class, method, Some(MemberKind::Method))?;
+        if !self.index.project.app.contains(&member.file) {
+            return None;
+        }
+
+        let location = self.location(&member.file, member.offset)?;
+
+        Some(CachedTarget::Method(class.to_string(), method.to_string(), location))
+    }
+
     fn twig(&self, ctx: &TwigContext, end: usize) -> Option<Symbol> {
         let t = self.text;
         if let Some(quote) = ctx.quote {
@@ -405,13 +477,15 @@ impl Resolver<'_, '_> {
             let close = t[quote + 1..].find(q).map_or(end, |i| quote + 1 + i);
             let name = &t[quote + 1..close];
             let route = self.index.project.routes(self.file(), &self.index.current.parsed).into_iter().find(|r| r.name == name)?;
+            let range = (quote + 1, quote + 1 + name.len());
             let (attr, target) = match route.kind {
                 RouteKind::Page => ("Page", route.fqn.clone()),
                 RouteKind::Controller => ("Route", format!("{}()", route.fqn)),
+                RouteKind::Cached => return Some(self.cached_route(&route, range)),
             };
 
             let hover = format!("{}\n\nThe route of `{target}`{}", code("php", &format!("#[{attr}('{}')]", route.path)), self.defined_in(Some(&route.file)));
-            return Some(Symbol { role: Role::Route, call: None, range: (quote + 1, quote + 1 + name.len()), location: self.location(&route.file, route.offset), hover: Some(hover) });
+            return Some(Symbol { role: Role::Route, call: None, range, location: self.location(&route.file, route.offset), hover: Some(hover) });
         }
 
         let expr = &t[ctx.start..end];

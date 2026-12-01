@@ -8,6 +8,28 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- Language server: `path('` and `url('` complete, hover and go to definition the routes of
+  `config/routes/` and of the bundles, from the router cache of the `dev` environment
+  (`var/cache/dev/url_generating_routes.php`). Go to definition goes to the controller method
+  of the app (also `__invoke()`) or to the page. A localized route shows its name once
+  (`about`, not `about.en`). `phem:warmup` (run by `phemc build` and `phemc watch`) now also
+  dumps the router cache, and prints a second line:
+
+  ```text
+  phem: compiled 24 template(s) into the Twig cache in 250 ms
+  phem: dumped the router cache in 12 ms
+  ```
+
+  ```yaml
+  # config/routes.yaml
+  blog_feed:
+      path: /blog/feed.xml
+      controller: App\Controller\FeedController::rss
+  ```
+
+  `path('bl` in a `.phem` file completes `blog_feed` (`/blog/feed.xml`).
+- Fix: the language server shows no route for a `#[Page]` with no path. Before, it showed a
+  route with an empty path, and with the default name of the page.
 - Docs: [Use another editor](docs/compiler.md#use-another-editor) shows the config of
   `vendor/bin/phemc lsp` for Neovim and Helix, with the PHP highlighting, and the features that
   need a plugin.

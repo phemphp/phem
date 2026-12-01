@@ -24,6 +24,7 @@ mod project;
 mod references;
 mod rename;
 mod resolve;
+mod router_cache;
 mod scanner;
 mod scope;
 mod semantic_tokens;

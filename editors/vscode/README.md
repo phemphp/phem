@@ -47,7 +47,7 @@ Rust.
   attributes (`phem:loading`), Twig variables, filters and tags, PHP members, and route names in
   `path('...')`. The Twig filters, functions and tests also include the methods of the app with
   `#[AsTwigFilter]`, `#[AsTwigFunction]` and `#[AsTwigTest]`, and the route names include the
-  `#[Route]` controllers. For the built-in controllers: the names in `data-controller`, the
+  `#[Route]` controllers and the routes of the router cache (`config/routes/` and the bundles). For the built-in controllers: the names in `data-controller`, the
   `data-phem-<controller>-target` attributes and their parts, and the
   `data-phem-<controller>-<name>-value` attributes. The hover shows their docs.
 - **Skeletons** of a new file: in an empty `.phem` file, the completion shows `component`,
@@ -81,7 +81,7 @@ Rust.
 - **Auto import.** When you accept a component, a class or a function, the extension adds the
   `use` statement.
 - **Go to definition** (`F12` or `Cmd`+click) on components, slots, props, PHP symbols, Twig
-  variables, event handlers, route names (also to a `#[Route]` controller method) and the Twig
+  variables, event handlers, route names (also to a `#[Route]` controller method, and to the controller method or the page of a route of the router cache: `config/routes/` and the bundles) and the Twig
   filters, functions and tests of the app.
 - **Signature help** in the arguments of a call: the parameters of a PHP function or method, of
   a Twig handler (`onClick={{ remove(1, |) }}`) and of a Twig function or filter

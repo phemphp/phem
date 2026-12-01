@@ -10,6 +10,7 @@
 use crate::classes::ClassCache;
 use crate::app_index::{AppIndex, TwigCallable, TwigKind};
 use crate::decl::{builtin_components, has_attr, parse, Attribute, Class, Component, Method, Parsed};
+use crate::router_cache::{self, RouterCache};
 use phemc_sources::SourceRoot;
 use regex::Regex;
 use std::collections::{BTreeMap, BTreeSet};
@@ -42,6 +43,9 @@ pub enum RouteKind {
     Page,
     /// A `#[Route]` method of a controller class of a `.php` file.
     Controller,
+    /// A route of the router cache of the `dev` environment: a route of `config/routes/` or of a
+    /// bundle.
+    Cached,
 }
 
 /// The route of a page, or of a method of a controller.
@@ -54,10 +58,12 @@ pub struct Route {
     pub default_name: bool,
     pub path: String,
     /// The page (`App\Ui\HomePage`), or the method of a controller
-    /// (`App\Controller\ApiController::export`).
+    /// (`App\Controller\ApiController::export`). For a `Cached` route: the page class, or the
+    /// `_controller` value (empty when the route has none).
     pub fqn: String,
+    /// The file of the page or of the controller. For a `Cached` route: the router cache file.
     pub file: PathBuf,
-    /// The offset of the name of the page, or of the method.
+    /// The offset of the name of the page, or of the method (`0` for a `Cached` route).
     pub offset: usize,
 }
 
@@ -92,6 +98,8 @@ pub struct Project {
     pub classes: ClassCache,
     /// The Twig extensions and the controller routes of the source files (see `app_files()`).
     pub app: AppIndex,
+    /// The routes of the router cache of the `dev` environment.
+    pub router_cache: RouterCache,
     /// The PSR-4 directories of the index, with no symbolic links: a directory of a package that
     /// `vendor/` links to (a Composer path repository) is the directory of the package.
     dirs: Vec<PathBuf>,
@@ -103,7 +111,7 @@ pub struct Project {
 
 impl Project {
     pub fn load(root: &Path) -> Self {
-        let mut p = Project { root: root.to_path_buf(), symbols: BTreeMap::new(), phem: BTreeMap::new(), php: BTreeSet::new(), classes: ClassCache::default(), app: AppIndex::default(), dirs: vec![], psr4: vec![], packages: vec![] };
+        let mut p = Project { root: root.to_path_buf(), symbols: BTreeMap::new(), phem: BTreeMap::new(), php: BTreeSet::new(), classes: ClassCache::default(), app: AppIndex::default(), router_cache: RouterCache::default(), dirs: vec![], psr4: vec![], packages: vec![] };
         let vendor = phemc_sources::vendor_dir(root);
         if vendor.join("composer/autoload_psr4.php").exists() {
             p.load_vendor(&vendor);
@@ -114,6 +122,7 @@ impl Project {
         p.walk_sources(root, true);
         p.load_packages();
         p.app = AppIndex::new(app_files(root, &p.php));
+        p.router_cache = RouterCache::new(root);
 
         p
     }
@@ -395,12 +404,13 @@ impl Project {
     }
 
     /// The routes of the pages of the `.phem` files, then the routes of the controllers of the
-    /// `.php` files.
+    /// `.php` files, then the other routes of the router cache. A live route replaces a cached
+    /// route with the same name.
     pub fn routes(&self, file: &Path, current: &Parsed) -> Vec<Route> {
         let mut list: Vec<Route> = self.phem_with(file, current).flat_map(|(f, p)| routes_of(p, f)).collect();
         list.extend(self.app.routes());
 
-        list
+        router_cache::merge(list, &self.router_cache.routes())
     }
 
     /// The Twig filters, functions or tests: the built-in items and the items of the Twig
@@ -472,6 +482,8 @@ pub fn parse_autoload_map(code: &str, vendor: &Path) -> Vec<(String, Vec<PathBuf
 pub(crate) static ATTR_NAME: LazyLock<Regex> = LazyLock::new(|| Regex::new(r#"\bname\s*:\s*(?:'([^']*)'|"([^"]*)")"#).unwrap());
 pub(crate) static ATTR_PATH: LazyLock<Regex> = LazyLock::new(|| Regex::new(r#"^\s*(?:path\s*:\s*)?(?:'([^']*)'|"([^"]*)")"#).unwrap());
 static ATTR_PATH_NAMED: LazyLock<Regex> = LazyLock::new(|| Regex::new(r#"\bpath\s*:\s*(?:'([^']*)'|"([^"]*)")"#).unwrap());
+static NAMED_FIRST_ARG: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^[A-Za-z_]\w*\s*:([^:]|$)").unwrap());
+static ATTR_PATH_ARG: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(^|[(,\s])path\s*:([^:]|$)").unwrap());
 static BUNDLE_OR_CONTROLLER: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(bundle|controller)_").unwrap());
 static ACTION_END: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"action(_\d+)?$").unwrap());
 
@@ -497,9 +509,10 @@ pub fn routes_of(parsed: &Parsed, file: &Path) -> Vec<Route> {
     list
 }
 
-/// The routes of the route attributes of one declaration.
+/// The routes of the route attributes of one declaration. An attribute with no path (`#[Page]`)
+/// gives no route: the page has its routes in a route file.
 fn push_routes(list: &mut Vec<Route>, attributes: &[Attribute], names: &[&str], fqn: &str, file: &Path, offset: usize) {
-    let attrs = attributes.iter().filter(|a| a.name.rsplit('\\').next().is_some_and(|n| names.contains(&n)));
+    let attrs = attributes.iter().filter(|a| a.name.rsplit('\\').next().is_some_and(|n| names.contains(&n)) && has_path(a));
     for (i, attr) in attrs.enumerate() {
         let given = quoted(&ATTR_NAME, &attr.args);
         let default_name = given.is_none();
@@ -511,6 +524,14 @@ fn push_routes(list: &mut Vec<Route>, attributes: &[Attribute], names: &[&str], 
 /// The path of a route attribute: its first string argument, or its `path:` argument.
 fn route_path(attr: &Attribute) -> String {
     quoted(&ATTR_PATH, &attr.args).or_else(|| quoted(&ATTR_PATH_NAMED, &attr.args)).unwrap_or_default()
+}
+
+/// Whether a route attribute has a path: a first argument with no name (a path, or the paths of
+/// the locales), or a `path:` argument.
+fn has_path(attr: &Attribute) -> bool {
+    let args = attr.args.trim();
+
+    !args.is_empty() && (!NAMED_FIRST_ARG.is_match(args) || ATTR_PATH_ARG.is_match(args))
 }
 
 fn is_route(attr: &Attribute) -> bool {
@@ -681,6 +702,22 @@ function Routed() { return <p />; }
         let routes: Vec<_> = routes.into_iter().map(|r| (r.name, r.path, r.fqn)).collect();
         let r = |n: &str, p: &str, f: &str| (n.to_string(), p.to_string(), f.to_string());
         assert_eq!(routes, [r("home", "/home", "App\\Ui\\HomePage"), r("app_ui_homepage_1", "/start", "App\\Ui\\HomePage"), r("app_ui_legacypage", "/legacy", "App\\Ui\\LegacyPage"), r("app_ui_aboutpage", "/about", "App\\Ui\\AboutPage")]);
+    }
+
+    #[test]
+    fn a_page_with_no_path_has_no_route() {
+        let paths = |attrs: &str| {
+            let code = format!("<?phem\nnamespace App\\Ui;\n\n{attrs}\nfinal class BlogPage {{ public function render() {{ return <p />; }} }}\n");
+            routes_of(&parse(&code), Path::new("src/Ui/BlogPage.phem")).into_iter().map(|r| r.path).collect::<Vec<_>>()
+        };
+
+        assert!(paths("#[Page]").is_empty());
+        assert!(paths("#[Page()]").is_empty());
+        assert!(paths("#[Page(name: 'blog')]").is_empty());
+        assert_eq!(paths("#[Page(path: '/blog', name: 'blog')]"), ["/blog"]);
+        assert_eq!(paths("#[Page(name: 'blog', path: '/blog')]"), ["/blog"]);
+        assert_eq!(paths("#[Page(['en' => '/blog', 'fr' => '/le-blog'])]"), [""], "the paths of the locales");
+        assert_eq!(paths("#[Page(Paths::BLOG)]"), [""], "a constant");
     }
 
     const CONTROLLER: &str = r"<?php
