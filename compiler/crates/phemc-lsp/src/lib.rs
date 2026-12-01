@@ -32,6 +32,7 @@ mod server;
 mod signature;
 mod skeleton;
 mod sources;
+mod stubs;
 mod symbols;
 mod tags;
 mod twig;

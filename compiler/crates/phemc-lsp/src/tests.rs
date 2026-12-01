@@ -2981,3 +2981,242 @@ fn the_semantic_tokens_leave_the_php_code_the_html_and_the_unknown_names_to_the_
 
     assert!(!tokens.iter().any(|t| t.starts_with("11:") || t.starts_with("16:") || t.starts_with("21:")), "{tokens:?}");
 }
+
+// --- PHP built-in symbols ------------------------------------------------------------------------
+
+/// The labels of the items in the order of their sort text.
+fn ordered(r: &Run) -> Vec<&str> {
+    let mut items: Vec<&Item> = r.items.iter().collect();
+    items.sort_by(|a, b| (&a.sort_text, &a.label).cmp(&(&b.sort_text, &b.label)));
+    items.into_iter().map(|i| i.label.as_str()).collect()
+}
+
+#[test]
+fn completes_the_php_built_in_functions() {
+    let r = run(&format!("{PAGE}function HomePage()\n{{\n    $slug = str_|\n}}\n"));
+
+    for label in ["str_contains", "str_replace", "str_starts_with"] {
+        assert!(r.find(label).is_some(), "{label}");
+    }
+
+    let item = r.get("str_contains");
+    assert_eq!(item.kind, ItemKind::Function);
+    assert_eq!(item.detail, "str_contains(string $haystack, string $needle): bool");
+    assert!(item.documentation.as_deref().unwrap().ends_with("PHP built-in (`Core`)"), "{:?}", item.documentation);
+    assert!(item.edits.is_empty(), "PHP finds a global function from a namespace: no import");
+    assert_eq!(item.insert.as_deref(), Some("str_contains"));
+    assert!(r.find("mb_strlen").is_none(), "only the built-in symbols that start with the typed name");
+}
+
+#[test]
+fn the_project_functions_come_before_the_built_in_functions() {
+    let r = run(&format!("{PAGE}function str_slug(string $s): string\n{{\n    return $s;\n}}\n\nfunction HomePage()\n{{\n    $slug = str_|\n}}\n"));
+    let order = ordered(&r);
+    let position = |label: &str| order.iter().position(|l| *l == label).unwrap_or_else(|| panic!("no item `{label}`"));
+    assert!(position("str_slug") < position("str_contains"), "{order:?}");
+}
+
+#[test]
+fn completes_the_php_built_in_constants() {
+    let r = run(&format!("{PAGE}function HomePage()\n{{\n    $eol = PHP_EO|\n}}\n"));
+    assert_eq!(r.get("PHP_EOL").kind, ItemKind::Constant);
+    assert!(r.get("PHP_EOL").edits.is_empty());
+
+    let r = run(&format!("{PAGE}function HomePage()\n{{\n    $json = json_encode([], JSON_THR|\n}}\n"));
+    assert!(r.find("JSON_THROW_ON_ERROR").is_some());
+}
+
+#[test]
+fn the_hover_of_a_built_in_function_has_its_signature() {
+    let r = at("<?phem\nfunction HomePage()\n{\n    $n = mb_str‸len('a');\n}\n", "src/Ui/HomePage.phem").expect("no symbol");
+    assert_eq!(hover(&r), "```php\nfunction mb_strlen(string $string, ?string $encoding = null): int\n```\n\nGet string length.\n\nPHP built-in (`mbstring`)");
+}
+
+#[test]
+fn the_hover_of_a_built_in_function_in_a_namespace() {
+    let r = at_page(&def_fn("<p />", "    $n = mb_str‸len($s->name);\n"));
+    assert_eq!(hover(&r), "```php\nfunction mb_strlen(string $string, ?string $encoding = null): int\n```\n\nGet string length.\n\nPHP built-in (`mbstring`)");
+}
+
+#[test]
+fn signature_help_of_a_built_in_function() {
+    assert_eq!(sig("<p />", "    $n = mb_strlen(|);\n").as_deref(), Some("mb_strlen([string $string], ?string $encoding = null): int"));
+    assert_eq!(sig("<p />", "    $n = mb_strlen($s->name, |);\n").as_deref(), Some("mb_strlen(string $string, [?string $encoding = null]): int"));
+}
+
+#[test]
+fn completes_the_members_of_a_built_in_class() {
+    for body in ["    (new \\DateTimeImmutable())->|\n", "    $at = new \\DateTimeImmutable();\n    $at->|\n"] {
+        let r = run(&format!("{PAGE}function HomePage()\n{{\n{body}}}\n"));
+
+        for label in ["format", "modify", "getTimestamp", "setTimezone"] {
+            assert!(r.find(label).is_some(), "{label} in {body}");
+        }
+
+        assert_eq!(r.get("format").detail, "(string $format): string");
+        assert!(r.find("createFromFormat").is_none(), "a static method");
+    }
+}
+
+#[test]
+fn completes_the_static_members_of_a_built_in_class() {
+    let r = run(&format!("{PAGE}function HomePage()\n{{\n    $at = \\DateTimeImmutable::|\n}}\n"));
+    assert!(r.find("createFromFormat").is_some());
+    assert!(r.find("ATOM").is_some(), "a constant of DateTimeInterface");
+}
+
+#[test]
+fn completes_the_twig_members_of_a_built_in_class() {
+    let r = run(&format!("{PAGE}use Phem\\Attribute\\Component;\n\n#[Component]\nfunction Excerpt(\\DateTimeImmutable $at)\n{{\n    return <time>{{{{ at.| }}}}</time>;\n}}\n"));
+    assert!(r.find("format").is_some(), "{:?}", r.labels());
+    assert!(r.find("timestamp").is_some(), "the getter of getTimestamp() as a name");
+}
+
+#[test]
+fn a_component_inherits_the_members_of_a_built_in_interface() {
+    let src = "<?phem\nnamespace App\\Ui;\n\nfinal class Basket implements \\IteratorAggregate, \\Countable\n{\n    public function render()\n    {\n        $this->|\n    }\n}\n";
+    let r = run_in(src, "src/Ui/Basket.phem");
+    assert!(r.find("getIterator").is_some());
+    assert!(r.find("count").is_some());
+}
+
+#[test]
+fn a_vendor_symbol_replaces_a_built_in_symbol() {
+    let dir = temp_dir();
+    let files = [
+        ("composer.json", "{}"),
+        ("vendor/composer/autoload_psr4.php", "<?php\nreturn array();\n"),
+        ("vendor/composer/autoload_files.php", "<?php\n$vendorDir = dirname(__DIR__);\nreturn array(\n    'abc' => $vendorDir . '/symfony/polyfill-mbstring/bootstrap.php',\n);\n"),
+        ("vendor/symfony/polyfill-mbstring/bootstrap.php", "<?php\n\nif (!function_exists('mb_str_pad')) {\n    function mb_str_pad(string $string, int $length): string { return $string; }\n}\n"),
+    ];
+
+    for (name, content) in files {
+        let path = dir.join(name);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, content).unwrap();
+    }
+
+    let (text, offset) = cursor("<?phem\nfunction HomePage()\n{\n    $s = mb_str_p‸ad('a', 3);\n}\n");
+    let project = Project::load(&dir);
+    let index = Index::new(&project, Source::new(dir.join("src/HomePage.phem"), text));
+    let s = symbol_at(&index, offset).expect("no symbol");
+    let location = s.location.as_ref().expect("no location");
+    assert_eq!(location.file, dir.join("vendor/symfony/polyfill-mbstring/bootstrap.php"));
+    assert!(hover(&s).contains("mb_str_pad(string $string, int $length): string"), "{}", hover(&s));
+    assert!(hover(&s).ends_with("Defined in `vendor/symfony/polyfill-mbstring/bootstrap.php`"), "{}", hover(&s));
+
+    // The completion shows the polyfill once, with no import.
+    let (text, offset) = cursor("<?phem\nnamespace App;\n\nfunction HomePage()\n{\n    $s = mb_str_p‸\n}\n");
+    let index = Index::new(&project, Source::new(dir.join("src/HomePage.phem"), text));
+    let items = complete(&index, offset, None);
+    let found: Vec<&Item> = items.iter().filter(|i| i.label == "mb_str_pad").collect();
+    assert_eq!(found.len(), 1);
+    assert_eq!(found[0].detail, "mb_str_pad(string $string, int $length): string");
+    assert!(found[0].edits.is_empty());
+}
+
+#[test]
+fn a_built_in_symbol_has_no_definition() {
+    let r = at_page(&def_fn("<p />", "    $n = mb_str‸len('a');\n"));
+    assert!(r.location.is_none());
+
+    let r = at_page(&def_fn("<p />", "    $at = new \\DateTime‸Immutable();\n"));
+    assert!(r.location.is_none());
+    assert!(hover(&r).starts_with("```php\nclass DateTimeImmutable implements \\DateTimeInterface\n```"), "{}", hover(&r));
+    assert!(hover(&r).ends_with("PHP built-in (`date`)"), "{}", hover(&r));
+}
+
+const BASKET: (&str, &str) = (
+    "src/Ui/Basket.phem",
+    "<?phem\nnamespace App\\Ui;\n\nfinal class Basket implements \\Countable\n{\n    public function count(): int\n    {\n        return 0;\n    }\n\n    public function render()\n    {\n        return $this->count();\n    }\n}\n",
+);
+
+#[test]
+fn the_rename_of_a_method_of_a_built_in_interface_stops() {
+    let error = renamed_in(&[BASKET], BASKET.0, "count()", "size").expect_err("count");
+    assert_eq!(error, "`Countable` declares `count()` in PHP: the rename changes only the declarations of the `.phem` files of the project");
+}
+
+#[test]
+fn the_references_of_a_method_of_a_built_in_interface_are_in_the_project() {
+    assert_eq!(references_in(&[BASKET], BASKET.0, "count()"), ["src/Ui/Basket.phem:13:count"]);
+}
+
+#[test]
+fn completes_a_built_in_class_with_its_import() {
+    let r = run(&format!("{PAGE}function HomePage()\n{{\n    $at = new DateTimeImm|\n}}\n"));
+    let item = r.get("DateTimeImmutable");
+    assert_eq!(item.kind, ItemKind::Class);
+    assert!(item.sort_text.starts_with('3'), "{}", item.sort_text);
+    assert_eq!(item.edits.len(), 1, "a class needs an import in a namespace");
+    assert!(item.edits[0].text.contains("use DateTimeImmutable;"), "{:?}", item.edits[0].text);
+    assert!(r.find("ArrayObject").is_none(), "only the built-in classes that start with the typed name");
+
+    let r = run(&format!("{PAGE}function HomePage()\n{{\n    $r = new Randomiz|\n}}\n"));
+    let item = r.get("Randomizer");
+    assert_eq!(item.detail, "Random\\Randomizer");
+    assert!(item.edits[0].text.contains("use Random\\Randomizer;"), "{:?}", item.edits[0].text);
+}
+
+#[test]
+fn the_completion_doc_of_a_built_in_member_has_its_extension() {
+    let r = run(&format!("{PAGE}function HomePage()\n{{\n    $at = new \\DateTimeImmutable();\n    $at->|\n}}\n"));
+    let doc = r.get("format").documentation.clone().unwrap_or_default();
+    assert!(doc.ends_with("PHP built-in (`date`)"), "{doc}");
+    assert!(!doc.contains("<php>"), "{doc}");
+}
+
+#[test]
+fn completes_only_the_built_in_classes_of_the_typed_segment() {
+    let r = run(&format!("{PAGE}function HomePage()\n{{\n    $at = new \\DateTimeImm|\n}}\n"));
+    assert!(r.find("DateTimeImmutable").is_some(), "{:?}", r.labels());
+    assert!(r.find("ArrayObject").is_none(), "{:?}", r.labels());
+}
+
+#[test]
+fn the_hover_of_a_built_in_method() {
+    let r = at_page(&def_fn("<p />", "    $at = new \\DateTimeImmutable();\n    $s = $at->for‸mat('Y');\n"));
+    assert!(r.location.is_none());
+    assert!(hover(&r).contains("format(string $format): string"), "{}", hover(&r));
+    assert!(hover(&r).ends_with("PHP built-in (`date`)"), "{}", hover(&r));
+}
+
+#[test]
+fn the_hover_of_a_built_in_class_constant() {
+    let r = at_page(&def_fn("<p />", "    $f = \\DateTimeInterface::AT‸OM;\n"));
+    assert!(r.location.is_none());
+    assert!(hover(&r).contains("ATOM"), "{}", hover(&r));
+    assert!(hover(&r).ends_with("PHP built-in (`date`)"), "{}", hover(&r));
+}
+
+#[test]
+fn an_overloaded_built_in_function_has_one_item() {
+    let r = run(&format!("{PAGE}function HomePage()\n{{\n    $s = strt|\n}}\n"));
+    assert_eq!(r.items.iter().filter(|i| i.label == "strtr").count(), 1);
+}
+
+#[test]
+fn the_hover_of_a_global_constant() {
+    let r = at_page(&def_fn("<p />", "    $eol = PHP_E‸OL;\n"));
+    assert!(r.location.is_none());
+    assert!(r.built_in);
+    assert_eq!(hover(&r), "```php\nconst PHP_EOL\n```\n\nPHP built-in (`Core`)");
+
+    let r = at("<?phem\nnamespace App\\Ui;\n\nconst LIMIT = 10;\n\nfunction HomePage()\n{\n    $n = LIM‸IT;\n}\n", "src/Ui/HomePage.phem").expect("no symbol");
+    assert!(!r.built_in);
+    assert!(hover(&r).starts_with("```php\nconst App\\Ui\\LIMIT\n```"), "{}", hover(&r));
+}
+
+#[test]
+fn the_rename_of_a_built_in_function_stops() {
+    let page = ("src/Ui/HomePage.phem", "<?phem\nnamespace App\\Ui;\n\nfunction HomePage()\n{\n    $n = mb_strlen('a');\n}\n");
+    let error = renamed_in(&[page], page.0, "mb_strlen", "size").expect_err("mb_strlen");
+    assert_eq!(error, "`mb_strlen` is in PHP: the rename changes only the declarations of the `.phem` files of the project");
+}
+
+#[test]
+fn the_built_in_classes_come_last_in_a_use_statement() {
+    let r = run("<?phem\nnamespace App\\Ui;\n\nuse DateT|\n");
+    assert!(r.get("DateTimeImmutable").sort_text.starts_with('3'), "{}", r.get("DateTimeImmutable").sort_text);
+    assert!(r.get("App").sort_text.starts_with('0'), "a namespace of the project comes first");
+}

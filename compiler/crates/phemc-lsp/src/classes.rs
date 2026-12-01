@@ -9,6 +9,7 @@
 use crate::decl::{param_text, parse, ClassConst, Method, Param, Parsed};
 use crate::project::{FileComponent, Project, SymbolKind};
 use crate::scanner::code_of;
+use crate::stubs;
 use crate::types::{resolve_name, to_type, Type, TypeCtx};
 use phemc_syntax::doc::doc_tags;
 use std::cell::{OnceCell, RefCell};
@@ -155,7 +156,7 @@ impl<'a> Index<'a> {
         &self.project.root
     }
 
-    /// The source of a file: the current source, an open source, or the file on disk.
+    /// The source of a file: the current source, an open source, a PHP stub, or the file on disk.
     pub fn source(&self, file: &Path) -> Option<Rc<Source>> {
         if file == self.current.file {
             return Some(self.current.clone());
@@ -165,10 +166,15 @@ impl<'a> Index<'a> {
             return Some(source.clone());
         }
 
+        if stubs::is_stub(file) {
+            return stubs::source(file);
+        }
+
         self.project.classes.source(file)
     }
 
-    /// Finds a declaration of a class or of a function.
+    /// Finds a declaration of a class or of a function: in the current source, in the project
+    /// (with `vendor/` and the `.phem` files), then in the PHP stubs.
     pub fn find(&self, kind: SymbolKind, fqn: &str) -> Option<Found> {
         if fqn.is_empty() {
             return None;
@@ -187,7 +193,7 @@ impl<'a> Index<'a> {
             return Some(found);
         }
 
-        let file = self.project.file_of(kind, fqn)?;
+        let file = self.project.file_of(kind, fqn).or_else(|| stubs::file_of(kind, fqn))?;
         pick(&self.source(&file)?)
     }
 

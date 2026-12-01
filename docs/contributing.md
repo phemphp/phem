@@ -89,6 +89,8 @@ Create an app as in [Getting started](quickstart.md), then require your checkout
 
 `make vscode` and `make phpstorm` build the editor plugins. `cargo test` checks the language server, so you don’t have to install a build to check a change. To try a local build in your own editors, run `make vscode-install` or `make phpstorm-install`, then reload the VS Code window and restart PhpStorm. The users get a change in the editors only with a new release on the marketplaces, after the phem release (see [Release a version](releasing.md)).
 
+The language server knows the PHP built-in functions and classes from the stub files in `compiler/crates/phemc-lsp/stubs/`. `make lsp-stubs` generates them again from the `STUBS_REF` tag of JetBrains/phpstorm-stubs. To add a PHP extension, add it to `EXTENSIONS` in `stubs/generate.php` and to `STUBS` in `src/stubs.rs`, then run `make lsp-stubs`. Do not edit the stub files by hand.
+
 To give Claude Code the compiler diagnostics after each edit, run `make lsp` and start `claude --plugin-dir editors/claude-code`. In an app, the Claude Code plugin runs `vendor/bin/phemc lsp` instead.
 
 The editors use the Phem language server (`phemc lsp`). For what each editor supports, and for the features of the server, see [Use Phem in your editor](editors.md). To build and change a plugin, see these READMEs:

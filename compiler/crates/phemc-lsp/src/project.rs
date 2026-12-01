@@ -11,6 +11,7 @@ use crate::classes::ClassCache;
 use crate::app_index::{AppIndex, TwigCallable, TwigKind};
 use crate::decl::{builtin_components, has_attr, parse, Attribute, Class, Component, Method, Parsed};
 use crate::router_cache::{self, RouterCache};
+use crate::stubs;
 use phemc_sources::SourceRoot;
 use regex::Regex;
 use std::collections::{BTreeMap, BTreeSet};
@@ -22,7 +23,7 @@ const SKIP_DIRS: &[&str] = &["vendor", "node_modules", "var", ".git", "target", 
 const SKIP_VENDOR_DIRS: &[&str] = &["Tests", "tests", "Test", "test", "Fixtures", "fixtures", "stubs"];
 const MAX_FILES: usize = 50_000;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum SymbolKind {
     Class,
     Function,
@@ -365,9 +366,13 @@ impl Project {
         list
     }
 
-    /// All the symbols of a kind, with the declarations of the `.phem` files.
+    /// All the symbols of a kind: the PHP built-in symbols, then the symbols of the project, of
+    /// `vendor/` and of the `.phem` files. A symbol with the same name replaces the built-in one.
     pub fn all_symbols(&self, kind: SymbolKind, file: &Path, current: &Parsed) -> Vec<Symbol> {
-        let mut map: BTreeMap<String, Symbol> = self.symbols.values().filter(|s| s.kind == kind).map(|s| (s.fqn.clone(), s.clone())).collect();
+        // PHP finds a class or a function with no case: a polyfill `Str_Contains` replaces `str_contains`.
+        let key = |fqn: &str| if kind == SymbolKind::Const { fqn.to_string() } else { fqn.to_lowercase() };
+        let mut map: BTreeMap<String, Symbol> = stubs::symbols(kind).iter().map(|s| (key(&s.fqn), s.clone())).collect();
+        map.extend(self.symbols.values().filter(|s| s.kind == kind).map(|s| (key(&s.fqn), s.clone())));
         for (f, parsed) in self.phem_with(file, current) {
             let fqns: Vec<&String> = match kind {
                 SymbolKind::Class => parsed.classes.iter().map(|d| &d.fqn).collect(),
@@ -376,7 +381,7 @@ impl Project {
             };
 
             for fqn in fqns {
-                map.insert(fqn.clone(), Symbol { kind, fqn: fqn.clone(), file: f.to_path_buf() });
+                map.insert(key(fqn), Symbol { kind, fqn: fqn.clone(), file: f.to_path_buf() });
             }
         }
 
@@ -392,12 +397,18 @@ impl Project {
         for (file, parsed) in &self.phem {
             let found = match kind {
                 SymbolKind::Class => parsed.classes.iter().any(|d| d.fqn.eq_ignore_ascii_case(fqn)),
-                _ => parsed.functions.iter().any(|d| d.fqn.eq_ignore_ascii_case(fqn)),
+                SymbolKind::Function => parsed.functions.iter().any(|d| d.fqn.eq_ignore_ascii_case(fqn)),
+                SymbolKind::Const => parsed.constants.iter().any(|d| d.fqn == fqn),
             };
 
             if found {
                 return Some(file.clone());
             }
+        }
+
+        // The names of the constants have case.
+        if kind == SymbolKind::Const {
+            return None;
         }
 
         self.symbols.values().find(|s| s.kind == kind && s.fqn.eq_ignore_ascii_case(fqn)).map(|s| s.file.clone())

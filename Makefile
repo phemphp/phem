@@ -1,4 +1,4 @@
-.PHONY: test test-js test-e2e test-claude-code eval-agents bench shell lsp vscode vscode-install phpstorm phpstorm-install phpstorm-verify phpstorm-publish docs docs-build
+.PHONY: test test-js test-e2e test-claude-code eval-agents bench shell lsp lsp-stubs vscode vscode-install phpstorm phpstorm-install phpstorm-verify phpstorm-publish docs docs-build
 
 # The build context of the dev image is the repository.
 COMPOSE = docker compose -f docker/compose.yaml
@@ -27,6 +27,12 @@ lsp:    ## Build the language server for the editors: editors/server/phem-lsp.wa
 	$(COMPOSE) run --rm --build --no-deps dev sh -c ' \
 		cargo build --release --quiet --manifest-path compiler/Cargo.toml -p phemc-lsp --bin phem-lsp --target wasm32-wasip1 && \
 		cp /cargo-target/wasm32-wasip1/release/phem-lsp.wasm editors/server/phem-lsp.wasm'
+
+lsp-stubs: ## Generate the PHP stubs of the language server (compiler/crates/phemc-lsp/stubs/) from JetBrains/phpstorm-stubs
+	$(COMPOSE) run --rm --build --no-deps dev sh -c ' \
+		dir=$$(mktemp -d) && \
+		git -c advice.detachedHead=false clone --quiet --depth 1 --branch "$$(php compiler/crates/phemc-lsp/stubs/generate.php --ref)" https://github.com/JetBrains/phpstorm-stubs.git "$$dir" && \
+		php compiler/crates/phemc-lsp/stubs/generate.php "$$dir"'
 
 vscode: lsp ## Build the VS Code extension: editors/vscode/phem-<version>.vsix
 	rm -rf editors/vscode/server && mkdir editors/vscode/server && cp editors/server/phem-lsp.cjs editors/server/phem-lsp.wasm editors/vscode/server/

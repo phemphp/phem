@@ -16,7 +16,8 @@ use crate::decl::{join_name, namespace_of, short_name, UseKind};
 use crate::imports::imports_of;
 use crate::project::{route_name, routes_of, SymbolKind};
 use crate::references::{called_by_name, has_word, in_twig_string, target_at, DeclKind, Declaration, Usages};
-use crate::resolve::Location;
+use crate::resolve::{symbol_at, Location};
+use crate::stubs;
 use crate::twig::declared_names;
 use crate::types::resolve_name;
 use std::collections::BTreeSet;
@@ -78,9 +79,16 @@ pub fn prepare(index: &Index, offset: usize) -> Result<Option<Target>, String> {
         offset -= 1;
     }
 
-    let Some(declaration) = target_at(index, offset) else { return Ok(None) };
     let range = word_at(text, offset);
     let word = &text[range.0..range.1];
+    let Some(declaration) = target_at(index, offset) else {
+        // A PHP built-in symbol has no declaration in the project.
+        if symbol_at(index, offset).is_some_and(|s| s.built_in) {
+            return Err(format!("`{word}` is in PHP: the rename changes only the declarations of the `.phem` files of the project"));
+        }
+
+        return Ok(None);
+    };
 
     // A route name goes to its page, but it is not the name of the page.
     if in_twig_string(text, range.0) {
@@ -112,7 +120,7 @@ pub fn prepare(index: &Index, offset: usize) -> Result<Option<Target>, String> {
     let Some(kind) = kind_of(index, &declaration) else { return Ok(None) };
     let file = &declaration.location.file;
     if is_outside(index, file) {
-        return Err(format!("`{}` is in `{}`: the rename changes only the declarations of the `.phem` files of the project", declaration.name, rel(index.root(), file)));
+        return Err(format!("`{}` is {}: the rename changes only the declarations of the `.phem` files of the project", declaration.name, where_in(index, file)));
     }
 
     // A tag of a replaced component renders its replacement: also with its props.
@@ -196,9 +204,19 @@ fn word_at(text: &str, offset: usize) -> (usize, usize) {
     (offset - before, offset + after)
 }
 
-/// Whether a file is not a `.phem` file of the project: a `.php` file, or a file of a package.
+/// Whether a file is not a `.phem` file of the project: a `.php` file, a file of a package, or a
+/// PHP stub.
 fn is_outside(index: &Index, file: &Path) -> bool {
     file.extension().is_none_or(|e| e != "phem") || index.project.package_file(file).is_some()
+}
+
+/// Where a declaration is, for an error: ``in `src/Foo.php` ``, or `in PHP` for a PHP built-in.
+fn where_in(index: &Index, file: &Path) -> String {
+    if stubs::is_stub(file) {
+        return "in PHP".into();
+    }
+
+    format!("in `{}`", rel(index.root(), file))
 }
 
 fn kind_of(index: &Index, declaration: &Declaration) -> Option<Kind> {
@@ -280,7 +298,7 @@ fn family(usages: Option<&Usages>, index: &Index, class: &str, name: &str) -> Re
         let cls = found.class();
         if let Some(m) = cls.methods.iter().find(|m| m.name.eq_ignore_ascii_case(name)) {
             if is_outside(index, &found.source.file) {
-                return Err(format!("`{}` declares `{}()` in `{}`: the rename changes only the declarations of the `.phem` files of the project", cls.fqn, m.name, rel(index.root(), &found.source.file)));
+                return Err(format!("`{}` declares `{}()` {}: the rename changes only the declarations of the `.phem` files of the project", cls.fqn, m.name, where_in(index, &found.source.file)));
             }
 
             let location = Location { file: found.source.file.clone(), offset: m.offset };

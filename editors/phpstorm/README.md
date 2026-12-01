@@ -280,8 +280,16 @@ To see the messages between the IDE and the server, add `#com.intellij.platform.
   **Settings > Editor > File Types**. Otherwise the TextMate grammar does not apply.
 - The IDE sends `workspace/didChangeWatchedFiles` only for the patterns that the server registers
   (`client/registerCapability`). The IDE sends events only for files in the project.
+- Only the PHP extensions Core, standard, date, SPL, pcre, json, mbstring, ctype, random, filter,
+  hash and intl have completion and hover in the Phem server.
 
 If the plugin cannot load the TextMate bundle, add it manually:
 
 1. Open **Settings > Editor > TextMate Bundles**.
 2. Click **+** and select the `editors/vscode` directory.
+
+## Third-party notices
+
+The language server bundles the PHP declarations of
+[JetBrains/phpstorm-stubs](https://github.com/JetBrains/phpstorm-stubs), under the
+[Apache License 2.0](https://github.com/JetBrains/phpstorm-stubs/blob/master/LICENSE).

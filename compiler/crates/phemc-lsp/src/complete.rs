@@ -1,15 +1,16 @@
 //! The completion engine. It returns plain items; the server turns them into LSP items.
 
 use crate::app_index::{TwigCallable, TwigKind};
-use crate::classes::{Index, Member, MemberKind};
+use crate::classes::{Found, Index, Member, MemberKind};
 use crate::controllers::{self, Controller, Part};
 use crate::data;
-use crate::decl::{short_name, ClassConst, ComponentKind, Prop, UseKind};
+use crate::decl::{param_text, short_name, ClassConst, ComponentKind, Prop, UseKind};
 use crate::imports::{import_for, resolve_component, Insert};
 use crate::markup_classes::{markup_class, MarkupClass};
 use crate::project::{FileComponent, RouteKind, Symbol, SymbolKind};
 use crate::scanner::{scan, Context, TwigContext};
 use crate::scope::{chain_start, Scope};
+use crate::stubs;
 use crate::twig::{AttrKind, TwigEnv, VarSource};
 use crate::types::{is_builtin, resolve_name};
 use phemc_syntax::doc::doc_tags;
@@ -190,7 +191,8 @@ pub fn member_doc(m: &Member, root: &Path) -> String {
         lines.extend([String::new(), m.doc.clone()]);
     }
 
-    lines.extend([String::new(), format!("Defined in `{}`", rel(root, &m.file))]);
+    let origin = stubs::origin(&m.file).unwrap_or_else(|| format!("Defined in `{}`", rel(root, &m.file)));
+    lines.extend([String::new(), origin]);
 
     lines.join("\n")
 }
@@ -298,8 +300,13 @@ impl<'a, 'p> Completer<'a, 'p> {
         self.index.project.all_symbols(kind, self.file(), &self.index.current.parsed)
     }
 
-    /// `0`: no import needed, `1`: a project symbol, `2`: a vendor symbol.
+    /// `0`: no import needed, `1`: a project symbol, `2`: a vendor symbol, `3`: a PHP built-in
+    /// symbol.
     fn rank(&self, needs_import: bool, file: Option<&Path>) -> char {
+        if file.is_some_and(stubs::is_stub) {
+            return '3';
+        }
+
         if !needs_import {
             return '0';
         }
@@ -1130,12 +1137,19 @@ impl<'a, 'p> Completer<'a, 'p> {
             SymbolKind::Const => ItemKind::Constant,
         };
 
+        // There are thousands of built-in symbols: only those that start with the typed segment.
+        let segment = segment.to_lowercase();
+
         for sym in self.symbols(kind) {
             if !sym.fqn.to_lowercase().starts_with(&prefix) || sym.fqn.len() < ns_typed.len() {
                 continue;
             }
 
             let rest = &sym.fqn[ns_typed.len()..];
+            if stubs::is_stub(&sym.file) && !rest.to_lowercase().starts_with(&segment) {
+                continue;
+            }
+
             if let Some(sep) = rest.find('\\') {
                 let ns = &rest[..sep];
                 if !namespaces.iter().any(|(n, _)| n == ns) {
@@ -1149,8 +1163,10 @@ impl<'a, 'p> Completer<'a, 'p> {
                 continue;
             }
 
+            // The built-in symbols come after the symbols of the project.
+            let rank = if stubs::is_stub(&sym.file) { '3' } else { '1' };
             let detail = sym.fqn.strip_prefix(group_prefix).unwrap_or(&sym.fqn);
-            items.push(Item::new(rest, item_kind, (start, end), format!("1{rest}")).detail(detail).insert(format!("{rest}{semicolon}")));
+            items.push(Item::new(rest, item_kind, (start, end), format!("{rank}{rest}")).detail(detail).insert(format!("{rest}{semicolon}")));
         }
 
         for (ns, fqn) in namespaces {
@@ -1162,10 +1178,16 @@ impl<'a, 'p> Completer<'a, 'p> {
         items
     }
 
-    /// The classes and the functions by short name, with an import.
+    /// The classes and the functions by short name, with an import, and the global PHP built-in
+    /// functions and constants. PHP finds a global function or constant from a namespace, so they
+    /// need no import.
     fn name_items(&self, typed: usize) -> Vec<Item> {
         let range = (self.offset - typed, self.after_word());
         let parsed = &self.index.current.parsed;
+
+        // There are thousands of built-in symbols: only those that start with the typed name.
+        let prefix = self.text[range.0..self.offset].to_lowercase();
+        let matches = |sym: &Symbol| !stubs::is_stub(&sym.file) || short_name(&sym.fqn).to_lowercase().starts_with(&prefix);
         let mut items = Vec::new();
         let mut add = |kind: SymbolKind, sym: &Symbol| {
             let use_kind = if kind == SymbolKind::Class { UseKind::Class } else { UseKind::Function };
@@ -1178,18 +1200,55 @@ impl<'a, 'p> Completer<'a, 'p> {
             items.push(item);
         };
 
-        for sym in self.symbols(SymbolKind::Class) {
-            add(SymbolKind::Class, &sym);
+        for sym in self.symbols(SymbolKind::Class).iter().filter(|s| matches(s)) {
+            add(SymbolKind::Class, sym);
         }
 
+        // A global function or constant of PHP: also when a polyfill of `vendor/` declares it.
         let components: Vec<String> = self.components().into_iter().map(|c| c.component.fqn).collect();
-        for sym in self.symbols(SymbolKind::Function) {
-            if !components.contains(&sym.fqn) && sym.fqn.contains('\\') {
-                add(SymbolKind::Function, &sym);
+        let built_in = |kind: SymbolKind, sym: &Symbol| !sym.fqn.contains('\\') && stubs::file_of(kind, &sym.fqn).is_some();
+        let mut globals = Vec::new();
+        for sym in self.symbols(SymbolKind::Function).iter().filter(|s| matches(s)) {
+            if built_in(SymbolKind::Function, sym) {
+                globals.push(self.built_in_function(sym, range));
+            } else if !components.contains(&sym.fqn) && sym.fqn.contains('\\') {
+                add(SymbolKind::Function, sym);
             }
         }
 
+        for sym in self.symbols(SymbolKind::Const).iter().filter(|s| matches(s) && built_in(SymbolKind::Const, s)) {
+            let doc = stubs::origin(&sym.file);
+            globals.push(Item::new(&sym.fqn, ItemKind::Constant, range, format!("3{}", sym.fqn)).detail(&sym.fqn).doc(doc).insert(&sym.fqn));
+        }
+
+        items.extend(globals);
+
         items
+    }
+
+    /// A global PHP built-in function, with no import: its signature, and its summary.
+    fn built_in_function(&self, sym: &Symbol, range: (usize, usize)) -> Item {
+        let mut item = Item::new(&sym.fqn, ItemKind::Function, range, format!("3{}", sym.fqn)).insert(&sym.fqn);
+
+        // The stub file of the symbol: a search of the project for each item is slow. A polyfill
+        // of `vendor/` has its own file.
+        let found = match stubs::source(&sym.file) {
+            Some(source) => source.parsed.functions.iter().position(|f| f.fqn.eq_ignore_ascii_case(&sym.fqn)).map(|index| Found { source, index }),
+            None => self.index.find(SymbolKind::Function, &sym.fqn),
+        };
+
+        if let Some(found) = found {
+            let f = found.function();
+            let tags = doc_tags(&f.doc);
+            let ret = if tags.ret.is_empty() { &f.return_type } else { &tags.ret };
+            let ret = if ret.is_empty() { String::new() } else { format!(": {ret}") };
+            let params: Vec<String> = f.params.iter().map(param_text).collect();
+            let extension = stubs::origin(&found.source.file).unwrap_or_default();
+            let doc = [tags.summary.as_str(), extension.as_str()].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join("\n\n");
+            item = item.detail(format!("{}({}){ret}", f.name, params.join(", "))).doc((!doc.is_empty()).then_some(doc));
+        }
+
+        item
     }
 }
 

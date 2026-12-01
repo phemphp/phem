@@ -194,7 +194,8 @@ Twig and HTML support in these files.
 
 ## Known limits
 
-- The members of the PHP built-in classes (`DateTime`, `ArrayObject`, ...) do not show.
+- Only the PHP extensions Core, standard, date, SPL, pcre, json, mbstring, ctype, random, filter,
+  hash and intl have completion and hover.
 - Generic types are not read. For example, `@extends ServiceEntityRepository<Scientist>` does not
   make `find()` return a `Scientist`. Add a `@return` or `@var` tag instead.
 - Find references and rename work only on a declaration of a `.phem` file. They find the usages
@@ -202,6 +203,12 @@ Twig and HTML support in these files.
 - The server reads the `.php` files on disk, so the extension saves the unsaved `.php` files
   before a rename.
 - Rename does not change a name in a string or a comment, and it does not rename the file.
+
+## Third-party notices
+
+The language server bundles the PHP declarations of
+[JetBrains/phpstorm-stubs](https://github.com/JetBrains/phpstorm-stubs), under the
+[Apache License 2.0](https://github.com/JetBrains/phpstorm-stubs/blob/master/LICENSE).
 
 ## Links
 

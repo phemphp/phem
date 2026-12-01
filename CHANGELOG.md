@@ -8,6 +8,15 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- Language server: the completion, the hover and the signature help of the PHP built-in
+  functions, classes, methods and constants (`str_contains()`, `mb_strlen()`,
+  `DateTimeImmutable::format()`, `PHP_EOL`), from the JetBrains phpstorm-stubs, for the
+  extensions Core, standard, date, SPL, pcre, json, mbstring, ctype, random, filter, hash and
+  intl. The symbols of the project and of `vendor/` come first. A global constant of the
+  project (`const LIMIT = 10;`) also has a hover now. The rename of a built-in function or
+  class, and of a method that a PHP interface declares (`count()` of `Countable`), now stops
+  with an error.
+
 ## 0.11.2 (2026-12-01)
 
 - Docs: the new [Use Phem in your editor](docs/editors.md) page has the setup of VS Code,
