@@ -2,7 +2,7 @@
 
 A [Zed](https://zed.dev) extension for Phem apps. It adds the `Phem` language for the `.phem`
 files, and it starts the `phemc` language server of the project (`vendor/bin/phemc lsp`). For the
-features of the server, see `phemc lsp` in `docs/compiler.md`.
+features of the server, see `docs/editors.md`.
 
 ## Requirements
 
@@ -19,8 +19,8 @@ Zed opens a new project in Restricted Mode, and it starts the server only after 
 Add the settings to `.zed/settings.json` in the project, or to `~/.config/zed/settings.json`.
 Zed doesn't request the semantic tokens of a server by default. `combined` adds the colors of the
 semantic tokens of `phemc lsp` (the component tags, the props, the Twig names) to the colors of
-the PHP grammar. The server has defaults for its two initialization options (see `phemc lsp` in
-`docs/compiler.md`):
+the PHP grammar. The server has defaults for its two initialization options (see
+`docs/editors.md`):
 
 ```json
 {

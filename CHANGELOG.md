@@ -8,6 +8,18 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- Docs: the new [Use Phem in your editor](docs/editors.md) page has the setup of VS Code,
+  PhpStorm, Zed, Neovim and Helix, a table of what each editor supports, and the features of the
+  language server. The [Compiler](docs/compiler.md) page is now only about the compiler: it keeps
+  a short entry for `phemc lsp`, `phemc mcp` and the commands for the coding agents. The Claude
+  Code plugin and the reference of `phemc docs`, `phemc components`, `phemc examples` and
+  `phemc search` moved to [Use Phem with coding agents](docs/ai-agents.md#command-reference), and
+  the tools of `phemc mcp` to [Connect a coding agent to the MCP server](docs/mcp-server.md#tool-reference).
+  The build of the Composer packages moved from [Packages](docs/packages.md) to
+  [Build the Composer packages](docs/compiler.md#build-the-composer-packages), and the Tailwind
+  classes in VS Code from [Style components](docs/styling.md) to
+  [VS Code](docs/editors.md#vs-code).
+
 - Editors: the Zed extension (`editors/zed`). It adds the `Phem` language with the PHP
   highlighting, and it starts `vendor/bin/phemc lsp` of the project. The Zed settings give the
   initialization options and enable the semantic tokens of the server:
@@ -41,7 +53,7 @@ that break the code of an application start with **Breaking**.
   `path('bl` in a `.phem` file completes `blog_feed` (`/blog/feed.xml`).
 - Fix: the language server shows no route for a `#[Page]` with no path. Before, it showed a
   route with an empty path, and with the default name of the page.
-- Docs: [Use another editor](docs/compiler.md#use-another-editor) shows the config of
+- Docs: [Use another editor](docs/editors.md#use-another-editor) shows the config of
   `vendor/bin/phemc lsp` for Neovim and Helix, with the PHP highlighting, and the features that
   need a plugin.
 

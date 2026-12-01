@@ -444,7 +444,7 @@ The bundle needs these packages in `require`: `symfony/config`, `symfony/depende
 
 ## Help coding agents use the components
 
-A coding agent learns the components of a package from `phemc components`, `phemc examples` and `phemc search` (see [Docs and components for coding agents](compiler.md#docs-and-components-for-coding-agents)). These commands read the installed sources of the package in `vendor/`, so the agent sees the API of the installed version. Give the agent the data that it needs:
+A coding agent learns the components of a package from `phemc components`, `phemc examples` and `phemc search` (see [Command reference](ai-agents.md#command-reference)). These commands read the installed sources of the package in `vendor/`, so the agent sees the API of the installed version. Give the agent the data that it needs:
 
 - **Docblocks**: the docblock of a component is its API doc. Its first paragraph is the summary, one sentence that says what the component is. The next paragraphs say when and how to use it. The docblock of a `#[Prop]` property is the description of the prop. Give the props real types and default values, and use an enum for a closed list of values: the catalog shows the cases
 - **Families**: put a root and its parts in one file with the name of the root (`Dialog.phem`). A part with a `#[Context]` of the root, or of another part, goes inside it, and the catalog shows this tree as the anatomy of the root
@@ -565,4 +565,4 @@ vendor/bin/phemc check tests/app/src --examples-of acme/ui
 vendor/bin/phemc search --eval tests/retrieval.yaml
 ```
 
-The eval file has the prompts of real tasks and the keys that they must find (see [Docs and components for coding agents](compiler.md#docs-and-components-for-coding-agents)). The command exits with code 1 when a key isn’t in the top 20.
+The eval file has the prompts of real tasks and the keys that they must find (see [Command reference](ai-agents.md#command-reference)). The command exits with code 1 when a key isn’t in the top 20.

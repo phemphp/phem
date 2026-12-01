@@ -71,19 +71,25 @@ The commands print Markdown. Add `--format json` when a tool reads the output.
 
 ## Use Claude Code
 
-The Phem plugin for Claude Code does all of this for you (see [Use Claude Code](compiler.md#use-claude-code)):
+The Phem plugin for [Claude Code](https://claude.com/claude-code) does all of this for you. It gives Claude Code these parts of the application:
 
-- **MCP server**: it starts `phemc mcp` of the project, so you don't need `claude mcp add`
-- **Skills**: the `phem` skill gives Claude the workflow, the cheatsheet and the list of the docs, and the `phem-ui` skill gives it the components of the installed packages
-- **Check hook**: after each write or edit of a `.phem` file, it runs `phemc check` on the file. An error goes back to Claude, which corrects the file before it goes on
-- **Language server**: Claude Code gets the diagnostics after each edit, and the `LSP` tool
+- **Language server** (`vendor/bin/phemc lsp`): after each edit of a `.phem` file, Claude Code gets the `phemc` errors, warnings and hints. Its `LSP` tool also gets go to definition, find references, hover and the outline
+- **MCP server** (`vendor/bin/phemc mcp`): the tools of [`phemc mcp`](mcp-server.md#know-the-tools), so you don’t need `claude mcp add`
+- **Skills**: `phem` loads the [cheatsheet](cheatsheet.md), the list of the docs (`phemc docs`) and the workflow (look up, write, check). `phem-ui` loads the components of the installed packages (`phemc components`) and the workflow to start from an example
+- **Check hook**: after each write or edit of a `.phem` file, the hook runs `phemc check <file>`. An error stops Claude (exit code 2) with the diagnostics, so it corrects the file. A warning goes to Claude as context. Another file, a project with no `phemc`, or a project that `phemc` can't read doesn't stop Claude
+
+Install the plugin:
 
 ```sh
 claude plugin marketplace add phemphp/phem
 claude plugin install phem@phem
 ```
 
-You don't need the text of [Add the workflow to the instructions of the agent](#add-the-workflow-to-the-instructions-of-the-agent) with the plugin: the skills give it.
+In a running session, run `/reload-plugins` after the install. The plugin runs the `vendor/bin/phemc` of each project that has one, so use it only in projects that you trust.
+
+The server starts the first time Claude Code edits a `.phem` file. After each edit, the conversation shows a summary such as `Found 1 new diagnostic issues in 1 files`, and **Ctrl+O** shows the diagnostics. If the server doesn’t start, open `/plugin` and read the **Errors** tab. For more, see `editors/claude-code/README.md`.
+
+You don’t need the text of [Add the workflow to the instructions of the agent](#add-the-workflow-to-the-instructions-of-the-agent) with the plugin: the skills give it.
 
 ## Give the docs to another LLM
 
@@ -94,16 +100,102 @@ The website has the docs for the LLMs, as [llms.txt](https://llmstxt.org) propos
 
 ## Check what the agent finds
 
-The search finds a text by its words, the words of its headings, and the `@aliases` of a component. When the agent doesn't find a text that it needs, add a query to a retrieval eval, and run it in CI:
+The search finds a text by its words, the words of its headings, and the `@aliases` of a component. When the agent doesn't find a text that it needs, add a query to a retrieval eval, and run it in CI. The file is a YAML list of queries, each with the keys that must be in its top 20 (or `--limit`):
 
 ```yaml
 # tests/retrieval.yaml
 - query: a modal with a form
   expect: [Acme\Ui\Dialog, Acme\Ui\Examples\DialogFormDemo]
+- query: debounce the search input
+  expect:
+    - events#control-when-typing-sends-an-event
 ```
 
 ```sh
 vendor/bin/phemc search --eval tests/retrieval.yaml
 ```
 
-The command exits with code 1 when a key isn’t in the top 20. To make a package easy to find, see [Help coding agents use the components](package-authoring.md#help-coding-agents-use-the-components). For all the options of the commands, see [Docs and components for coding agents](compiler.md#docs-and-components-for-coding-agents).
+The command prints the recall and the keys that it doesn’t find, and exits with code 1 when a key isn’t in the top 20:
+
+```text
+phemc: retrieval eval: 2 quer(ies), 3/3 key(s) in the top 20 (recall@20 100.0 %)
+```
+
+To make a package easy to find, see [Help coding agents use the components](package-authoring.md#help-coding-agents-use-the-components).
+
+## Command reference
+
+`phemc docs`, `phemc components`, `phemc examples` and `phemc search` run from the project root. Any agent that can run a shell command can use them. The texts match the installed versions:
+
+- **Docs**: the docs of Phem are in the `phemc` binary, so they match the installed `phem/phem`
+- **Components**: the catalog comes from the `.phem` files of the application and of the installed packages (`vendor/`). The docblocks, the props, the default values, the cases of an enum prop, and the `#[Context]` and `#[Provide]` attributes give its content
+- **Examples and guides**: a package can give its examples and a guide for agents (see [Help coding agents use the components](package-authoring.md#help-coding-agents-use-the-components))
+
+Each text has a stable key. A doc is its file name (`events`), and a section adds the anchor of its heading on the website (`events#poll-the-server`). A component or an example is its FQCN (`Acme\Ui\Dialog`). The guide of a package is the package name (`acme/ui`), and a section of it is `acme/ui#naming`.
+
+| Command | Output |
+|---|---|
+| `phemc docs` | The docs, one line each |
+| `phemc docs --toc` | The key and the title of each section of the docs |
+| `phemc docs <key>` | A doc, a section with its subsections, or the guide of a package |
+| `phemc components` | The component families of each package, one line each, and the sections of the package guides |
+| `phemc components <name>` | One component: its docblock, its imports, its props, its context, its parts and its examples |
+| `phemc examples` | All the examples, one line each |
+| `phemc examples <name>` | The examples of a component, or the code of one example |
+| `phemc search <query>` | The 20 best keys for the query, with their context |
+
+The commands take these options:
+
+| Option | Default | Effect |
+|---|---|---|
+| `--format <format>` | `md` | `md` prints Markdown for the agents; `json` prints JSON for the tools |
+| `--src <dir>` | `src` | The source root of the application |
+| `--package <name>` | none | `phemc components` and `phemc examples` show only this package (`app` for the application) |
+| `--limit <n>` | `20` | `phemc search` gives `n` results |
+| `--eval <file>` | none | `phemc search` runs a retrieval eval (see [Check what the agent finds](#check-what-the-agent-finds)) |
+
+A family is the components of one file. Its root has the name of the file. A part goes inside the components of its `#[Context]` types, so the anatomy of a root comes from the sources:
+
+```text
+$ phemc components Dialog
+# Dialog — Acme\Ui\Dialog (acme/ui)
+
+A modal dialog.
+
+Import: `use Acme\Ui\Dialog; use Acme\Ui\DialogViewport; use function Acme\Ui\{DialogTrigger, DialogPopup, DialogTitle};`
+Source: vendor/acme/ui/components/Dialog.phem
+Also called: modal, lightbox
+
+## Props
+
+| Prop | Type | Default | Description |
+|---|---|---|---|
+| defaultOpen | bool | false | The dialog is open on the first render. |
+| title | string | required |  |
+| children | ?Html | null |  |
+| ...attrs | the other attributes | [] |  |
+
+## Anatomy
+
+Dialog
+├─ DialogPopup
+└─ DialogViewport
+   └─ DialogPopup
+Other parts: DialogTrigger, DialogTitle
+
+## Examples
+
+- `Acme\Ui\Examples\DialogFormDemo` Dialog with a form.
+```
+
+`phemc search` is a lexical search (BM25). It reads each text with a context: the title and the headings of a doc section, or the family of a component. It splits `DialogPopup` into `dialog` and `popup`, it keeps a code such as `E042` whole, and it finds a component by the words of its `@aliases` tag. The same query always gives the same result:
+
+```text
+$ phemc search "dialog with a form"
+1. `Acme\Ui\Examples\DialogFormDemo` (example) DialogFormDemo — example of Dialog (acme/ui), uses Dialog, DialogTrigger, DialogPopup, DialogTitle, Button
+   Dialog with a form.
+2. `forms#warn-about-unsaved-changes` (doc) Handle forms › Warn about unsaved changes — This guide shows you how to get the data of a form in a handler.
+   A bound field that the user changed, and that the server hasn’t received yet, gets the `phem-dirty` class.
+```
+
+A wrong key is an error with the closest keys: ``phemc: no component `Dialogg`. Did you mean `Acme\Ui\Dialog`, …?``.

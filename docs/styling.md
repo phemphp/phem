@@ -53,6 +53,8 @@ The merger accepts these other options:
 
 To use your own merger, set `class_merger.service` to the id of a `Phem\Dom\ClassMerger` service instead of `tailwind`, for example `App\Ui\MyClassMerger`.
 
+For the completion of the Tailwind classes in VS Code, see [VS Code](editors.md#vs-code).
+
 ## Change the default styles of Phem
 
 The `phem.css` file of the client gives a default look to the error message of a failed event and to the toasts (see [Client assets](installation.md#client-assets)). The toast rules are in `:where()`, so a rule of your CSS overrides them with no extra specificity:
@@ -79,7 +81,3 @@ A toast part with a `class` attribute gets no default style from `phem.css`: its
 ```
 
 To change the `.phem-error` message, load your CSS after `phem.css`, or use a selector with a higher specificity.
-
-## Tailwind classes in VS Code
-
-The Phem extension for VS Code turns on the [Tailwind CSS IntelliSense](https://marketplace.visualstudio.com/items?itemName=bradlc.vscode-tailwindcss) extension in `.phem` files. You get the completion, the hover and the lint of the classes in `className`, also in `className={{ classes('px-4 py-2') }}` and in a list. The classes in the PHP code (`Phem\classes()`) get no completion. To turn on Emmet too, see [Tailwind CSS and Emmet](../editors/vscode/README.md#tailwind-css-and-emmet).

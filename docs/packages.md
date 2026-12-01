@@ -260,14 +260,4 @@ Packages ship their Stimulus controllers in the Symfony UX format, so Flex adds 
 
 ## How phemc builds your packages
 
-`phemc build`, `check`, and `watch` find packages in `installed.json` in the Composer dir of your vendor dir (`vendor/composer/`, or the `config.vendor-dir` of `composer.json`, or `COMPOSER_VENDOR_DIR`). They compile the `.phem` files of each package with `extra.phem.source` together with your app, in one build. This affects your build in these ways:
-
-- **One manifest**: The manifest has the components of your app and all packages, so a package can use another package’s components (a theme can extend a base package).
-- **Output paths**: A package compiles to `var/phem/php/vendor/<package>/` and `var/phem/templates/vendor/<package>/`. An app file with the same output path (in `src/vendor/<package>/`) is an error, so rename or move one of the two files.
-- **Skipped directories**: A root doesn’t read the directory of another root (a test app in the root `.` of a package), a Composer vendor dir, `node_modules`, or `.git`.
-- **Matching versions**: `phemc` compiles a package from its source. The package requires `phem/phem`, which ships `phemc`, so Composer installs a compatible version.
-- **Errors and warnings**: An error in a package stops the build, and `phemc` shows it with its path in `vendor/`. Warnings of a package don’t show, because your app can’t fix them. Your app’s diagnostics about package components (an unknown prop, a missing slot) show as usual.
-- **Duplicate components**: Two packages that declare the same component are E014, and the message gives the path of the other file.
-- **Editor support**: The language server checks packages with your app and gives completion, go to definition, and hover for their components (see [The language server](compiler.md#phemc-lsp)).
-- **Watch mode**: `phemc watch` also watches `vendor/composer/installed.json`, so it rebuilds with the new packages after `composer require` or `composer update`. It watches each package directory too, for a package in development (a Composer path repository). When a package root is wrong, it shows the error and keeps watching your app and `installed.json`, so fixing the package triggers a new build.
-- **Template errors**: An error in a package template points to the package’s `.phem` file in `vendor/`.
+`phemc build`, `check` and `watch` compile the `.phem` files of your app and of the installed packages together. For how they find the packages, the output paths and the errors of a package, see [Build the Composer packages](compiler.md#build-the-composer-packages).

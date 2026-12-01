@@ -59,7 +59,7 @@ The build has these properties:
 
 - **Incremental output**: it writes a file only when its content changed, so the Twig cache and OPcache stay valid. It deletes the output of a removed source file or a removed package
 - **All or nothing**: when a file has an error, it prints the diagnostics and `phemc: build failed: 1 error(s), 0 warning(s)`, writes nothing, and exits with code 1
-- **Composer packages**: it also compiles the `.phem` files of each installed package that sets `extra.phem.source` in its `composer.json` (see [Component packages](package-authoring.md)). The summary then counts them: `compiled 42 file(s) (2 package(s)), …`
+- **Composer packages**: it also compiles the `.phem` files of each installed package that sets `extra.phem.source` in its `composer.json` (see [Build the Composer packages](#build-the-composer-packages)). The summary then counts them: `compiled 42 file(s) (2 package(s)), …`
 - **Warmup environment**: the warmup runs in the environment of `APP_ENV`. When the project has no `bin/console` or no `vendor/autoload.php`, the build skips the warmup and says so. A failed warmup exits with code 1. The warmup also writes the router cache of the environment (`var/cache/<env>/url_generating_routes.php`). The language server reads the router cache of the `dev` environment (see [`phemc lsp`](#phemc-lsp)). When the `router` service can't dump its cache (it doesn't implement `WarmableInterface`), the warmup says so and succeeds
 
 In debug mode (`APP_ENV=dev`), Symfony rebuilds the container and the routes when the manifest or a compiled page changes, so a new component, page or route doesn’t need `cache:clear`.
@@ -86,6 +86,19 @@ Each markup literal becomes `new \Phem\Element('Ui/HomePage.0.twig', [...])` in 
 `var/phem/` isn’t a cache. It holds the compiled code of the application, it’s the same for all environments, and only `phemc build` writes it. `cache:clear` and `rm -rf var/cache` leave it in place. Don’t commit it.
 
 The compiled PHP keeps the line numbers of the `.phem` file, and its first line names the source (`<?php /* compiled by phemc from src/Ui/Report/Tally.phem; do not edit */`). Because the manifest maps each template back to its `.phem` file and line, the Symfony error page and the console show `src/<file>.phem` (or `vendor/<package>/…` for a package) for an error in markup. Because `.xdebug/phem.map` maps each compiled PHP file to its `.phem` file, a breakpoint in a `.phem` file stops in its compiled PHP (see [Set breakpoints with Xdebug](debugging.md#set-breakpoints-with-xdebug)).
+
+### Build the Composer packages
+
+`phemc build`, `check`, and `watch` find packages in `installed.json` in the Composer dir of your vendor dir (`vendor/composer/`, or the `config.vendor-dir` of `composer.json`, or `COMPOSER_VENDOR_DIR`). They compile the `.phem` files of each package with `extra.phem.source` together with your app, in one build. This affects your build in these ways:
+
+- **One manifest**: The manifest has the components of your app and all packages, so a package can use another package’s components (a theme can extend a base package).
+- **Output paths**: A package compiles to `var/phem/php/vendor/<package>/` and `var/phem/templates/vendor/<package>/`. An app file with the same output path (in `src/vendor/<package>/`) is an error, so rename or move one of the two files.
+- **Skipped directories**: A root doesn’t read the directory of another root (a test app in the root `.` of a package), a Composer vendor dir, `node_modules`, or `.git`.
+- **Matching versions**: `phemc` compiles a package from its source. The package requires `phem/phem`, which ships `phemc`, so Composer installs a compatible version.
+- **Errors and warnings**: An error in a package stops the build, and `phemc` shows it with its path in `vendor/`. Warnings of a package don’t show, because your app can’t fix them. Your app’s diagnostics about package components (an unknown prop, a missing slot) show as usual.
+- **Duplicate components**: Two packages that declare the same component are E014, and the message gives the path of the other file.
+- **Watch mode**: `phemc watch` also watches `vendor/composer/installed.json`, so it rebuilds with the new packages after `composer require` or `composer update`. It watches each package directory too, for a package in development (a Composer path repository). When a package root is wrong, it shows the error and keeps watching your app and `installed.json`, so fixing the package triggers a new build.
+- **Template errors**: An error in a package template points to the package’s `.phem` file in `vendor/`.
 
 ### `phemc check`
 
@@ -174,7 +187,7 @@ src/Ui/TodoList.phem is not formatted
 phemc: 1 of 12 files are not formatted. Run `phemc fmt src`.
 ```
 
-The language server gives the same formatting in the editors (see [`phemc lsp`](#phemc-lsp)).
+The language server gives the same formatting in the editors (see [Use Phem in your editor](editors.md#what-the-language-server-does)).
 
 #### Formatting
 
@@ -278,262 +291,15 @@ workers:
 
 ### Docs and components for coding agents
 
-`phemc docs`, `phemc components`, `phemc examples` and `phemc search` give a coding agent the texts that it needs to write `.phem` code. Any agent that can run a shell command can use them. The texts match the installed versions:
-
-- **Docs**: the docs of Phem are in the `phemc` binary, so they match the installed `phem/phem`
-- **Components**: the catalog comes from the `.phem` files of the application and of the installed packages (`vendor/`). The docblocks, the props, the default values, the cases of an enum prop, and the `#[Context]` and `#[Provide]` attributes give its content
-- **Examples and guides**: a package can give its examples and a guide for agents (see [Help coding agents use the components](package-authoring.md#help-coding-agents-use-the-components))
-
-Each text has a stable key. A doc is its file name (`events`), and a section adds the anchor of its heading on the website (`events#poll-the-server`). A component or an example is its FQCN (`Acme\Ui\Dialog`). The guide of a package is the package name (`acme/ui`), and a section of it is `acme/ui#naming`.
-
-| Command | Output |
-|---|---|
-| `phemc docs` | The docs, one line each |
-| `phemc docs --toc` | The key and the title of each section of the docs |
-| `phemc docs <key>` | A doc, a section with its subsections, or the guide of a package |
-| `phemc components` | The component families of each package, one line each, and the sections of the package guides |
-| `phemc components <name>` | One component: its docblock, its imports, its props, its context, its parts and its examples |
-| `phemc examples` | All the examples, one line each |
-| `phemc examples <name>` | The examples of a component, or the code of one example |
-| `phemc search <query>` | The 20 best keys for the query, with their context |
-
-The commands take these options:
-
-| Option | Default | Effect |
-|---|---|---|
-| `--format <format>` | `md` | `md` prints Markdown for the agents; `json` prints JSON for the tools |
-| `--src <dir>` | `src` | The source root of the application |
-| `--package <name>` | none | `phemc components` and `phemc examples` show only this package (`app` for the application) |
-| `--limit <n>` | `20` | `phemc search` gives `n` results |
-| `--eval <file>` | none | `phemc search` runs a retrieval eval (see below) |
-
-A family is the components of one file. Its root has the name of the file. A part goes inside the components of its `#[Context]` types, so the anatomy of a root comes from the sources:
-
-```text
-$ phemc components Dialog
-# Dialog — Acme\Ui\Dialog (acme/ui)
-
-A modal dialog.
-
-Import: `use Acme\Ui\Dialog; use Acme\Ui\DialogViewport; use function Acme\Ui\{DialogTrigger, DialogPopup, DialogTitle};`
-Source: vendor/acme/ui/components/Dialog.phem
-Also called: modal, lightbox
-
-## Props
-
-| Prop | Type | Default | Description |
-|---|---|---|---|
-| defaultOpen | bool | false | The dialog is open on the first render. |
-| title | string | required |  |
-| children | ?Html | null |  |
-| ...attrs | the other attributes | [] |  |
-
-## Anatomy
-
-Dialog
-├─ DialogPopup
-└─ DialogViewport
-   └─ DialogPopup
-Other parts: DialogTrigger, DialogTitle
-
-## Examples
-
-- `Acme\Ui\Examples\DialogFormDemo` Dialog with a form.
-```
-
-`phemc search` is a lexical search (BM25). It reads each text with a context: the title and the headings of a doc section, or the family of a component. It splits `DialogPopup` into `dialog` and `popup`, it keeps a code such as `E042` whole, and it finds a component by the words of its `@aliases` tag. The same query always gives the same result:
-
-```text
-$ phemc search "dialog with a form"
-1. `Acme\Ui\Examples\DialogFormDemo` (example) DialogFormDemo — example of Dialog (acme/ui), uses Dialog, DialogTrigger, DialogPopup, DialogTitle, Button
-   Dialog with a form.
-2. `forms#warn-about-unsaved-changes` (doc) Handle forms › Warn about unsaved changes — This guide shows you how to get the data of a form in a handler.
-   A bound field that the user changed, and that the server hasn’t received yet, gets the `phem-dirty` class.
-```
-
-A wrong key is an error with the closest keys: ``phemc: no component `Dialogg`. Did you mean `Acme\Ui\Dialog`, …?``.
-
-`phemc search --eval <file>` checks that the search finds the correct keys. The file is a YAML list of queries, each with the keys that must be in its top 20 (or `--limit`). The command prints the recall and the keys that it doesn’t find, and exits with code 1 under 100 %:
-
-```yaml
-- query: a modal with a form
-  expect: [Acme\Ui\Dialog, Acme\Ui\Examples\DialogFormDemo]
-- query: debounce the search input
-  expect:
-    - events#control-when-typing-sends-an-event
-```
-
-```text
-phemc: retrieval eval: 2 quer(ies), 3/3 key(s) in the top 20 (recall@20 100.0 %)
-```
+`phemc docs`, `phemc components`, `phemc examples` and `phemc search` give a coding agent the docs of the installed version of Phem, and the components, the examples and the guides of the application and of the installed packages. For the commands, their options and their output, see [Command reference](ai-agents.md#command-reference).
 
 ### `phemc mcp`
 
-`phemc mcp` runs a Model Context Protocol (MCP) server on stdin and stdout, for the coding agents (see [Use Phem with coding agents](ai-agents.md)). It takes two options: `--project <dir>` (default `.`), the project root, and `--src <dir>` (default `src`), the source root of the application, from the project root. To add the server to an agent, see [Connect a coding agent to the MCP server](mcp-server.md).
-
-Each tool gives the same text as its command:
-
-| Tool | Arguments | Same as |
-|---|---|---|
-| `phem_search` | `query`, optional `limit` (1 to 100, default 20) | `phemc search <query>` |
-| `phem_doc` | optional `key` | `phemc docs <key>`, or `phemc docs --toc` with no key |
-| `phem_components` | optional `package` | `phemc components` |
-| `phem_component` | `name`, optional `package` | `phemc components <name>` |
-| `phem_examples` | optional `name` and `package` | `phemc examples [<name>]` |
-| `phem_check` | `path`, `code`, or both | `phemc check <file>`, or `phemc check - --stdin-path <path>` with the code |
-
-The server has these properties:
-
-- **Transport**: one JSON-RPC 2.0 message on each line. The logs go to stderr. It knows the protocol versions `2025-06-18`, `2025-03-26` and `2024-11-05`, and it gives the agent a short workflow in its `instructions`
-- **Fresh data**: it reads the project again for each call, so a tool gives the components and the code of the moment
-- **Read only**: the tools write nothing. `phem_check` compiles the project in memory, with the `code` in place of the file of `path`, and gives the diagnostics of this file only, one line each (`- 6:35 error E011: ...`, with lines and columns from 1). `path` must be a relative path in the project, with no `..`
-- **Robust**: a line that isn't JSON or UTF-8 gets a parse error, and a failure of one call is a tool error: the server goes on. With protocol version `2025-03-26`, a batch (a JSON array of messages) gets one array of responses
-- **Errors**: a missing key (with the closest keys), a wrong argument, or a project that `phemc` can't read is a tool error (`isError`), so the agent reads it and tries again. An unknown tool or method is a protocol error
+`phemc mcp` runs the Model Context Protocol (MCP) server on stdin and stdout, for the coding agents. It takes two options: `--project <dir>` (default `.`), the project root, and `--src <dir>` (default `src`), the source root of the application. For the tools and the setup of each agent, see [Connect a coding agent to the MCP server](mcp-server.md).
 
 ### `phemc lsp`
 
-`phemc lsp` runs the language server on stdin and stdout. It takes no command-line option. The editor can give two initialization options: `sourceDir` (default `src`), and `buildDir` (default `var/phem`). The server checks only the `.phem` files of `sourceDir`. `buildDir` is the build directory of `phemc build` (its `--out` option), relative to the project root: the server reads the compiled files there. The server reports the same diagnostics as `phemc check` while you type, and it adds completion, signature help, go to definition, find references, document highlight, folding, semantic tokens, formatting, rename, tag editing, a code lens with the usage count of each function, class and method, quick fixes (for E004, E010, E013, W004 and H001), hover, the outline of `.phem` files and the workspace symbols.
-
-- **Signature help**: in the arguments of a call, the editor shows the parameters of the function or the method, and it marks the parameter of the argument at the cursor. It works for a PHP call (`$this->remove(`, `slugify(`, `Scientist::create(`, `new Scientist(`), a Twig handler call (`onClick={{ remove(1, | ) }}`), a method of a Twig variable (`{{ user.like(| ) }}`), a Twig function (`{{ path('app_home', | ) }}`) and a Twig filter (`{{ name|split(| ) }}`, also a filter of the app: `{{ price|money(| ) }}`). A named argument (`force: true`, and `force = true` in Twig) marks its parameter. The commas of an array, a hash, a nested call and a string do not count. The signature shows the summary of the doc comment
-- **Twig extensions and routes of the app**: the completion, the hover, go to definition and the signature help of the Twig filters, functions and tests also show the methods of the app with `#[AsTwigFilter]`, `#[AsTwigFunction]` and `#[AsTwigTest]`. Go to definition goes to the method. The signature drops the parameters that Twig gives: the value of a filter or a test, the environment, the context, the charset and the sandbox state (`formatMoney(int $cents, string $currency = 'EUR')` with `#[AsTwigFilter('money')]` shows `money(currency = 'EUR')`). An app item with the name of a built-in item replaces it. `path('` and `url('` also complete the routes of the `#[Route]` attributes of the controllers, with the class prefix of the path and of the name, and the default name of Symfony (`App\Controller\ApiController::export` gives `app_api_export`). The hover and go to definition of a route name go to the method. The server reads only the `.php` files of the `autoload` PSR-4 directories of `composer.json` (usually `src/`), not the `autoload-dev` directories (tests and fixtures). It reads them on disk, so save a `.php` file to see its change. The type of an environment parameter must resolve to `Twig\Environment` through the `use` imports of the file. The routes of `config/routes/` and of the bundles come from the router cache (see the next item)
-- **Routes of the router cache**: `path('` and `url('` also show the other routes of the router cache of the `dev` environment (`var/cache/dev/url_generating_routes.php`): the routes of `config/routes/` (YAML, PHP or XML files) and of the bundles (`_profiler_home`). The server can't run `bin/console`, so it reads this file. `phem:warmup` writes it, so `phemc build` and `phemc watch` keep it up to date. Symfony also writes it on a request in debug mode. The server reads the file again when its modification time or its size changes
-  - **Hover**: the path (`/blog/{slug}`) and the controller (`App\Controller\BlogController::show()`, or a service: `web_profiler.controller.profiler::homeAction`)
-  - **Go to definition**: the method of a controller of the app (`Class::method`, or `__invoke()` of an invokable class), or the `.phem` page of a page route (`controller: App\Ui\BlogPage`). A service controller and a class outside the `autoload` directories have no definition
-  - **Localized routes**: the routes of the locales (`about.en`, `about.fr`) give one route with the name that the Twig code uses (`about`), with the path of the first locale
-  - **Live routes first**: a route of a `.phem` page or of a `#[Route]` controller replaces a route of the cache with the same name, or with the same page or controller. So the old name of a renamed or a removed route doesn't show before the next warmup. A `#[Page]` with no path has no route of its own: its routes come from the route file
-  - **Not shown**: the `phem_event.*` routes and the class-name aliases (`path(BlogPage)` uses the class)
-  - **Changes**: after you change a file in `config/routes/`, run `phemc build` (a `.phem` change in `phemc watch` also does it). With an `APP_ENV` other than `dev`, the build writes another cache, so the editor shows the routes of the last `dev` build
-- **Skeletons**: in a new `.phem` file, the completion shows three skeletons: `component` (a function component), `class component` and `page` (a `#[Page]` class). The file must be empty, or have only one word at its start (`comp`). The namespace comes from the PSR-4 directory of the file (`src/Ui/Common/Counter.phem` is in `App\Ui\Common`), and the name from the name of the file (`Counter`). A page gets the `Page` suffix and a path in kebab case (`TeamMembers.phem` gives `TeamMembersPage` with `/team-members`). Outside the PSR-4 directories, the skeleton has no `namespace` line. The name and the page path are snippet placeholders, and the cursor goes into the `<div>`
-- **Enum values**: in the value of a backed enum prop (`<Button variant="|" />`), the completion shows the values of the cases, in the order of the enum. Each item shows its case (`Variant::Outline`) and the doc comment of the case. The prop item writes `variant=""`, and the list of the values opens. The type names one enum, nullable or not, and each case has a literal value, as for E018. The enum can also be in a `.php` file
-- **Quick fixes**: add the `use` import of an unknown component (E010, one fix for each component with the name) or of an attribute (W004), change the old slot syntax `<Card:footer>` to `<Card.footer>` in the tag and in its closing tag (E013), self-close a void element (E004, `<br>` becomes `<br />`, and a `</br>` directly after it goes away), and remove the copy of a property (H001). No import fix shows for a qualified name (`<Parts\Card>`, `#[\App\Component]`), for a function without `#[Component]`, for a page, for a tag whose name is a function import, or when the file imports or declares another symbol with the same short name
-- **Find references**: on a component, a function, a class, a method, a property, a prop, a slot, a class constant or an enum case, at its declaration or at a usage. A component has its tags (not the closing tags, the slot tags and the imports). A function and a method have their calls and the Twig handlers (`onClick={{ save }}`). A property or a prop has its PHP names (`$this->title`, `$title` in a function component), its Twig names (`{{ title }}`) and the attributes of the tags (`<Card title="Hello" />`). A slot also has the slot tags (`<Layout.footer>`, not the closing tags). A constant or a case has its PHP names (`Status::Open`, `self::SIZE`) and its Twig names (`{{ Status.Open }}`)
-- **Document highlight**: on the same names as find references, the server gives the names of the declaration in the current file (`textDocument/documentHighlight`): the declaration, the tags, the closing tags, the slot tags, the imports, the attributes of the tags, the PHP names, the Twig names and the Twig handlers. The declaration and an assignment in the PHP code (`$this->count = 1`, `$this->count += 1`, `++$this->count`) write the value. The other names read it. The editor shows the two kinds in different colors. The search reads only the open documents, so it is fast on each move of the cursor
-- **Folding**: the server gives the folding ranges of a `.phem` file (`textDocument/foldingRange`): an element, a component, a slot tag, a Twig block (`{% for %}` to `{% endfor %}`), a class, a method, a function, a group of `use` imports, a block comment (`/* */`, `{# #}`, `<!-- -->`) and a region of the PHP code (`// region` to `// endregion`, or `#region`). The last line of an element, a Twig block or a body (`</ul>`, `{% endfor %}`, `}`) stays visible. A range on one line doesn't fold, and an element or a block without its end doesn't fold. The editor uses these ranges and not the indentation
-- **Semantic tokens**: the server tells the editor what each name of the markup is (`textDocument/semanticTokens/full`), and the editor colors it with its theme. The TextMate grammar sees only the shape of the text, so it colors each capitalized tag as a component and each Twig name as a variable. The server gives a token only to a name that it resolves: a component tag (`class`, with `defaultLibrary` for a built-in component such as `<Root>`), a prop or a slot of a component tag (`property`), an event attribute (`event`, `onClick`), and in the Twig code a prop, a state or a property (`property`), a method or a handler (`method`), a parameter (`parameter`), a local variable or a `{% for %}` variable (`variable`), a class constant (`property` with `readonly`), an enum (`enum`), an enum case (`enumMember`), a class (`class`), a function (`function`), and a Twig filter, function or test (`function`, with `defaultLibrary` for a built-in item). The grammar colors the other names: an unknown tag (`<Missing />`, the error E010 marks it), the HTML elements and attributes, the Twig tags, the strings and the PHP code. In VS Code, the theme must enable the semantic highlighting (`editor.semanticHighlighting.enabled`, most themes do)
-- **Formatting**: the server formats the markup of a `.phem` file (`textDocument/formatting`) with the rules of [`phemc fmt`](#phemc-fmt), and with the indent options of the editor (`tabSize` and `insertSpaces`). As with `--indent`, the server uses from 1 to 16 spaces: a smaller or a larger `tabSize` becomes 1 or 16. The PHP code stays as written. A file that does not parse gets no edits. VS Code formats with **Format Document** and `editor.formatOnSave`. PhpStorm formats with **Code > Reformat Code**, with the indent of **Settings | Editor | Code Style | Other File Types**
-- **Rename**: on a component, a function, a class, a method, a property, a prop, a slot, a class constant or an enum case, at its declaration or at a usage. It changes the declaration, the tags, the closing tags, the slot tags (`<Layout.footer>`), the attributes of the tags (`<Card title="Hello" />`), the `use` imports (an import with an alias keeps its alias), the PHP names (`$this->title`, `Status::Open`), the Twig names (`{{ title }}`, `{{ Status.Open }}`), the class names in Twig (`path(TeamPage)`) and the Twig handlers (`onClick={{ save }}`). The rename of a prop of a function component also changes its variable in the function (`$title`). A method changes with the same method of its parent and child classes. A page with a default route name also changes this name in `path('app_ui_teampage')` and `url('...')`. The server refuses a rename that breaks the code, with a message: a declaration in a `.php` file or in a package, a component that another component replaces (`#[Component(replaces: ...)]`), the alias of an import (change it in the `use` statement), a prop of a component that another component replaces, the `children` slot (Phem gives the content of a tag to it by its name), `render()` and the magic methods, a method that a class outside the `.phem` files declares or overrides, a name that isn’t a PHP name, a component name that starts with a lowercase letter, a reserved name of PHP (E068, `$this`, a constant `class`), a name that the namespace, the class, the file of the declaration or a file with a usage has already (an import, or a symbol of its namespace that the file uses), a property, a constant or a case that the class has already, a parameter or a variable that the function component has already, and a Twig variable of the markup (`{% for item in items %}`, `{% set label %}`) that would hide the new name of a prop or a property
-- **Usages in `.php` files**: find references, the usage count and the rename also search the `.php` files of the project (not `vendor/` and `var/`). A call in a controller (`Initials('Ada')`) is a usage, and the rename changes it and its `use function` import. The server reads the `.php` files on disk: the VS Code extension and the PhpStorm plugin save the unsaved `.php` files before a rename, and another editor must save them first
-- **Rename limits**: the declaration must be in a `.phem` file. A name in a string or a comment doesn’t change (`#[Component(replaces: 'App\Ui\Card')]`, a route name in PHP code, a route name with a `name:` argument, a Twig attribute that reads a getter: `user.fullName` for `getFullName()`). A named argument (`new Card(title: 'x')`) doesn’t change. The rename doesn’t rename the file
-- **Tag editing**: the server links the name of an open tag and the name of its closing tag (`textDocument/linkedEditingRange`), so a change of one name also changes the other. The VS Code extension uses it as a standard LSP feature. The PhpStorm plugin sends the request itself, because the LSP API of PhpStorm has no linked editing. It works for an HTML element, a component (`<Card>`), a slot tag (`<Card.footer>`) and a raw element (`<script>`). A self-closing tag, a fragment (`<>`) and two tags with different names have no link. The `phem/closingTag` request (a text document and a position) gives the closing tag to add after the `>` of an open tag (`"</Card.footer>"`), or `null`: in PHP code (`->`, `$a > $b`), in Twig code, in an attribute value, in a comment and after a void element (`<br>`), which must be self-closed. The VS Code extension and the PhpStorm plugin use it to add the closing tag as you type
-- **Workspace symbols**: the server finds the components and the pages of the `.phem` files of the project and of its packages (`workspace/symbol`), also the unsaved changes of an open file. A query matches the characters of a name in their order, with no case: `team` and `tp` find `TeamPage`. A page also has one symbol for each route path, so the query `/team` finds the page of `#[Page('/team')]`. The container of a page shows its paths (`/team`), and the container of a component shows its namespace. The built-in components have no file, so they have no symbol. VS Code shows the symbols with **Go to Symbol in Workspace** (`Cmd+T`), and PhpStorm with **Navigate > Symbol**
-- **Compiled output**: the `phem/compiledFiles` request (a text document and a position) gives the compiled files of a `.phem` file in `buildDir`: `{"php": {"uri", "line"}, "templates": [{"uri", "name", "line", "current"}]}`. The PHP file has the line of the position, because the compiled PHP keeps the line numbers of the `.phem` file. Each template has the line of its markup, from 0, and `current` marks the template of the markup at the position. A package file has the compiled files of the application that installs the package. When the file has no build output, the server refuses the request with a message (`No build output in `var/phem`. Run `phemc build`.`). The VS Code extension and the PhpStorm plugin use it for **Open Compiled Template** and **Open Compiled PHP** (see [Open the compiled output](debugging.md#open-the-compiled-output))
-- **Built-in controllers**: `data-controller="phem-|"` shows the [built-in controllers](controllers.md). On the element of a controller, the completion shows its `data-phem-<controller>-<name>-value` attributes. On each HTML element, it shows the `data-phem-<controller>-target` attributes, with the controllers of the elements around it first, and their parts in the value. The hover of a controller name, a part or a value shows what it is, with a link to the docs, also on the tag of a component
-
-The VS Code and PhpStorm plugins bundle the same server compiled to WebAssembly, so they don’t need a `phemc` binary (see `editors/vscode/README.md` and `editors/phpstorm/README.md`). The Claude Code plugin and the Zed extension run the `vendor/bin/phemc lsp` of the application (see [Use Claude Code](#use-claude-code) and [Zed](#zed)). Other editors run it with their own LSP client (see [Use another editor](#use-another-editor)).
-
-The server also checks the `.phem` files of the Composer packages together with the application:
-
-- **Package components**: completion, definition and hover work for package components in the files of the application
-- **Package errors**: the server shows an error of a package file in that file, also at its real path for a package of a Composer path repository. Only the application that installs a package checks its files, so a linked package in the same workspace doesn’t check itself
-- **Reloads**: the server reads the package roots and files once, then again after a Composer change, after a package file changes on disk, and when a source directory or a package root appears or goes away
-- **Wrong package root**: when it can’t read a package root (a bad `extra.phem.source`), it shows the error once (and again after a Composer change), and checks only the files of the application
-
-### Use another editor
-
-An editor with an LSP client can run `vendor/bin/phemc lsp` without a Phem plugin. Zed is different: it needs the Phem extension (see [Zed](#zed)). The config has four parts:
-
-- **File type**: the `phem` file type for the `.phem` files
-- **Command**: `vendor/bin/phemc lsp`, started in the project root. The root is the directory of `composer.json`
-- **Initialization options**: `sourceDir` and `buildDir` (see [`phemc lsp`](#phemc-lsp))
-- **Highlighting**: Phem has no Tree-sitter grammar. Use the PHP highlighting for the PHP code. The TextMate grammar of the VS Code extension (`editors/vscode/syntaxes/phem.tmLanguage.json`) is for the editors that read TextMate grammars
-
-The diagnostics, completion, hover, go to definition, find references, rename, formatting and the other standard LSP features work. Three features need the code of a plugin, so they don’t work in these editors: the closing tag as you type (`phem/closingTag`), **Open Compiled Template** and **Open Compiled PHP** (`phem/compiledFiles`). Before a rename, save the `.php` files (see [`phemc lsp`](#phemc-lsp)).
-
-#### Neovim
-
-Neovim 0.11 or later. Add the server to `~/.config/nvim/init.lua`:
-
-```lua
-vim.filetype.add({ extension = { phem = 'phem' } })
-
-vim.lsp.config('phem', {
-  -- Starts the server in the root, so the relative path works in a subdirectory.
-  cmd = function(dispatchers, config)
-    return vim.lsp.rpc.start({ 'vendor/bin/phemc', 'lsp' }, dispatchers, { cwd = config.root_dir })
-  end,
-  filetypes = { 'phem' },
-  root_markers = { 'composer.json' },
-  init_options = { sourceDir = 'src', buildDir = 'var/phem' },
-})
-vim.lsp.enable('phem')
-```
-
-For the PHP highlighting, add `~/.config/nvim/syntax/phem.vim` with one line:
-
-```vim
-runtime! syntax/php.vim
-```
-
-The PHP syntax colors the PHP code. The markup gets the colors of the semantic tokens of the server: the component tags, the props, the Twig names that the server resolves (see **Semantic tokens** in [`phemc lsp`](#phemc-lsp)). Neovim enables the semantic tokens by default.
-
-#### Helix
-
-Add the language and the server to `.helix/languages.toml` in the project, or to `~/.config/helix/languages.toml`:
-
-```toml
-[language-server.phem]
-# Helix starts the server in the root, and `sh` finds the relative path there.
-command = "sh"
-args = ["-c", "exec vendor/bin/phemc lsp"]
-config = { sourceDir = "src", buildDir = "var/phem" }
-
-[[language]]
-name = "phem"
-scope = "source.phem"
-file-types = ["phem"]
-roots = ["composer.json"]
-language-servers = ["phem"]
-grammar = "php"
-```
-
-Helix sends `config` as the initialization options. Helix finds `.helix/languages.toml` in the root of the Git repository. For the PHP highlighting, add `~/.config/helix/runtime/queries/phem/highlights.scm` with one line:
-
-```scheme
-; inherits: php
-```
-
-Helix has no semantic tokens, so the markup gets only the colors of the PHP grammar. `hx --health phem` shows the server and the queries that Helix found.
-
-#### Zed
-
-Zed starts a language server only from an extension. Install the **Phem** extension: open **zed: extensions**, search for `Phem`, and click **Install**. The extension adds the `Phem` language for the `.phem` files, and it starts `vendor/bin/phemc lsp` in the root of the Zed project. So open the directory of `composer.json` in Zed. Zed opens a new project in Restricted Mode, and it starts the server only after you click **Trust and Continue**.
-
-The extension uses the PHP grammar, so the PHP code gets its colors. For the colors of the markup, enable the semantic tokens of the server, and give the initialization options when they are not the defaults. Add them to `.zed/settings.json` in the project, or to `~/.config/zed/settings.json`:
-
-```json
-{
-  "languages": {
-    "Phem": { "semantic_tokens": "combined" }
-  },
-  "lsp": {
-    "phem": {
-      "initialization_options": { "sourceDir": "src", "buildDir": "var/phem" }
-    }
-  }
-}
-```
-
-`combined` adds the colors of the semantic tokens to the colors of the PHP grammar. To start another `phemc`, set `lsp.phem.binary` (`{ "path": "/usr/local/bin/phemc", "arguments": ["lsp"] }`). **zed: open log** shows an error of the server start (see `editors/zed/README.md`).
-
-### Use Claude Code
-
-The Phem plugin for [Claude Code](https://claude.com/claude-code) gives Claude Code these parts of the application:
-
-- **Language server** (`vendor/bin/phemc lsp`): after each edit of a `.phem` file, Claude Code gets the `phemc` errors, warnings and hints. Its `LSP` tool also gets go to definition, find references, hover and the outline
-- **MCP server** (`vendor/bin/phemc mcp`): the tools of [`phemc mcp`](#phemc-mcp)
-- **Skills**: `phem` loads the [cheatsheet](cheatsheet.md), the list of the docs (`phemc docs`) and the workflow (look up, write, check). `phem-ui` loads the components of the installed packages (`phemc components`) and the workflow to start from an example
-- **Check hook**: after each write or edit of a `.phem` file, the hook runs `phemc check <file>`. An error stops Claude (exit code 2) with the diagnostics, so it corrects the file. A warning goes to Claude as context. Another file, a project with no `phemc`, or a project that `phemc` can't read doesn't stop Claude
-
-Install the plugin:
-
-```sh
-claude plugin marketplace add phemphp/phem
-claude plugin install phem@phem
-```
-
-In a running session, run `/reload-plugins` after the install. The plugin runs the `vendor/bin/phemc` of each project that has one, so use it only in projects that you trust.
-
-The server starts the first time Claude Code edits a `.phem` file. After each edit, the conversation shows a summary such as `Found 1 new diagnostic issues in 1 files`, and **Ctrl+O** shows the diagnostics. If the server doesn’t start, open `/plugin` and read the **Errors** tab. For more, see `editors/claude-code/README.md`.
+`phemc lsp` runs the language server on stdin and stdout. It takes no command-line option. The editor gives two initialization options: `sourceDir` (default `src`) and `buildDir` (default `var/phem`). To set up an editor, and for the features of the server, see [Use Phem in your editor](editors.md).
 
 ## Diagnostic codes
 

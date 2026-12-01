@@ -70,6 +70,8 @@ use it:
   [Phem plugin](https://plugins.jetbrains.com/plugin/36117-phem) from the JetBrains Marketplace
   (Settings > Plugins > Marketplace, search for "Phem"). It runs the bundled server with
   Node.js, or a native `phemc` binary.
+- [Zed](editors/zed/README.md): install the Phem extension from the Zed extensions. It runs
+  `vendor/bin/phemc lsp` of your app.
 - [Claude Code](editors/claude-code/README.md): the plugin runs `vendor/bin/phemc lsp` and
   `phemc mcp` of your app, checks each `.phem` file that Claude writes, and gives Claude the
   docs, the components and the examples of the installed versions.
@@ -79,8 +81,8 @@ use it:
   claude plugin install phem@phem
   ```
 
-Other editors with LSP support can run `phemc lsp` on stdin and stdout. See
-[`phemc lsp`](docs/compiler.md#phemc-lsp).
+Other editors with LSP support, such as Neovim and Helix, can run `phemc lsp` on stdin and
+stdout. See [Use Phem in your editor](docs/editors.md).
 
 ## Documentation
 

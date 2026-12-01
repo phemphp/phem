@@ -17,7 +17,7 @@ The server gives six tools. Each tool gives the same text as a `phemc` command:
 | `phem_examples` | The examples of the packages, as complete files | `phemc examples <name>` |
 | `phem_check` | The errors and the warnings of a file or of a draft | `phemc check <file>` |
 
-When the agent connects, the server gives it the workflow in its `instructions`: search, read the best keys, start from an example, then check each file. The tools read the project again for each call, and they write nothing. For the arguments of each tool, see [`phemc mcp`](compiler.md#phemc-mcp).
+When the agent connects, the server gives it the workflow in its `instructions`: search, read the best keys, start from an example, then check each file. The tools read the project again for each call, and they write nothing. For the arguments of each tool, see [Tool reference](#tool-reference).
 
 ## Prepare the project
 
@@ -60,7 +60,7 @@ The command writes `.mcp.json`:
 
 Claude Code starts the server in the directory where you start `claude`, so start it in the project root. Run `/mcp` to see the server and its tools. Claude Code asks you to approve a server of `.mcp.json` the first time.
 
-The [Phem plugin](compiler.md#use-claude-code) starts the same server in the project root, so you don't need `.mcp.json` with the plugin. The plugin also adds the skills, the check hook and the language server.
+The [Phem plugin](ai-agents.md#use-claude-code) starts the same server in the project root, so you don't need `.mcp.json` with the plugin. The plugin also adds the skills, the check hook and the language server.
 
 ### Cursor
 
@@ -150,6 +150,27 @@ The server gives one response on each line. With `phem/ui-base`, the first resul
 {"id":1,"jsonrpc":"2.0","result":{"capabilities":{"tools":{"listChanged":false}},"instructions":"Phem: `.phem` files are PHP with markup literals, …","protocolVersion":"2025-06-18","serverInfo":{"name":"phem","title":"Phem","version":"0.6.0"}}}
 {"id":2,"jsonrpc":"2.0","result":{"content":[{"text":"# Search: confirmation dialog\n\n…1. `Phem\\Ui\\Base\\Examples\\DialogCloseConfirmationDemo` (example) …","type":"text"}],"isError":false}}
 ```
+
+## Tool reference
+
+The arguments of each tool, and the command that gives the same text:
+
+| Tool | Arguments | Same as |
+|---|---|---|
+| `phem_search` | `query`, optional `limit` (1 to 100, default 20) | `phemc search <query>` |
+| `phem_doc` | optional `key` | `phemc docs <key>`, or `phemc docs --toc` with no key |
+| `phem_components` | optional `package` | `phemc components` |
+| `phem_component` | `name`, optional `package` | `phemc components <name>` |
+| `phem_examples` | optional `name` and `package` | `phemc examples [<name>]` |
+| `phem_check` | `path`, `code`, or both | `phemc check <file>`, or `phemc check - --stdin-path <path>` with the code |
+
+The server has these properties:
+
+- **Transport**: one JSON-RPC 2.0 message on each line. The logs go to stderr. It knows the protocol versions `2025-06-18`, `2025-03-26` and `2024-11-05`, and it gives the agent a short workflow in its `instructions`
+- **Fresh data**: it reads the project again for each call, so a tool gives the components and the code of the moment
+- **Read only**: the tools write nothing. `phem_check` compiles the project in memory, with the `code` in place of the file of `path`, and gives the diagnostics of this file only, one line each (`- 6:35 error E011: ...`, with lines and columns from 1). `path` must be a relative path in the project, with no `..`
+- **Robust**: a line that isn't JSON or UTF-8 gets a parse error, and a failure of one call is a tool error: the server goes on. With protocol version `2025-03-26`, a batch (a JSON array of messages) gets one array of responses
+- **Errors**: a missing key (with the closest keys), a wrong argument, or a project that `phemc` can't read is a tool error (`isError`), so the agent reads it and tries again. An unknown tool or method is a protocol error
 
 ## Troubleshoot
 
