@@ -250,23 +250,4 @@ a proposal, not an existing API.
 
 ## Tests
 
-Problems of the test suites.
-
-### 1. Flaky RadioGroup e2e test
-
-- **Gap:** `RadioGroupTest::testTheArrowKeysCheckTheNextRadioAndSkipADisabledRadio` failed two
-  times in `make test` on 2026-12-01 ("Expected locator to be focused", `e2e/tests/RadioGroupTest.php:58`).
-  It passed each time with `make test-e2e ARGS="--filter RadioGroup"`. The change did not touch
-  the client. On 2026-12-02 it also failed alone with `--filter RadioGroup`, in 2 of 5 runs, after a
-  change of the language server only. It failed again in `make test` on 2026-12-02, after a
-  change of the editor queries only, and passed in the next runs.
-- **Example:**
-
-  ```
-  1) App\Tests\RadioGroupTest::testTheArrowKeysCheckTheNextRadioAndSkipADisabledRadio
-  Playwright\Assertions\Failure\AssertionException: Expected locator to be focused.
-  ```
-
-- **To analyze:** read the screenshot and the HTML in `e2e/var/failures/` after a failure. Find
-  whether the test presses the key before the focus moves, or whether the client moves the focus
-  after the morph.
+Problems of the test suites. No open item.

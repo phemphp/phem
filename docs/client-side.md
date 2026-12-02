@@ -12,6 +12,8 @@ Add `data-phem-client` with a list of attributes that belong to the client. The 
 <button data-action="dropdown#toggle" data-phem-client="aria-expanded" aria-expanded="false">⋯</button>
 ```
 
+The morph keeps the focus. When the focus goes to another element while the answer renders (for example, a second arrow key in a radio group with `phem:live`), that element keeps it. When the morph removes the element with the focus, the new element with the same `id` gets it.
+
 Add `data-phem-ignore` to keep the whole element, with its attributes and its content. Use it for the element of a JavaScript library, such as a chart, a map or an editor:
 
 ```html

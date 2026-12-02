@@ -8,6 +8,10 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- The focus that the user moves while the answer of an event or a push renders stays. Before,
+  Turbo gave the focus back to the element that had it when the render started, one animation
+  frame later: a fast second arrow key in a radio group with `phem:live` lost its focus. See
+  [Add client-side behavior](docs/client-side.md#keep-stimulus-changes-through-the-morph).
 - Neovim and Helix can use the Phem Tree-sitter grammar: its `queries/` directory has their
   highlights, injections and indents (and the folds of Neovim). nvim-treesitter installs the
   parser and the queries from the repository. In Neovim, an autocmd adds the closing tag as you

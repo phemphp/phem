@@ -554,6 +554,130 @@ describe("the morph of the bound fields", () => {
   })
 })
 
+describe("the focus through the render of an answer", () => {
+  const markup = `<button id="first" data-phem-on-click="c1.save">First</button><button id="second">Second</button>`
+  const focus = HTMLElement.prototype.focus
+  const svgFocus = SVGElement.prototype.focus
+
+  // The user moves the focus after the render of the streams starts, before Turbo restores the
+  // focus one animation frame later (a second arrow key in a radio group with phem:live).
+  function onRender(callback) {
+    document.addEventListener("phem:receive", () => queueMicrotask(callback), { once: true })
+  }
+
+  it("keeps the focus that the user moves while the streams render", async () => {
+    await mount(markup)
+    const first = document.getElementById("first")
+    const second = document.getElementById("second")
+    first.focus()
+
+    respond(markup)
+    onRender(() => second.focus())
+    const done = nextDone()
+    click("#first")
+    await done
+
+    expect(document.activeElement).toBe(second)
+    expect(HTMLElement.prototype.focus).toBe(focus)
+
+    // The element of the render start can get the focus again.
+    first.focus()
+    expect(document.activeElement).toBe(first)
+  })
+
+  it("keeps the focus that the user moves when the morph replaces the element of the render start", async () => {
+    await mount(markup)
+    document.getElementById("first").focus()
+
+    respond(markup.replace('<button id="first" data-phem-on-click="c1.save">First</button>', '<a id="first" href="#">First</a>'))
+    onRender(() => document.getElementById("second").focus())
+    const done = nextDone()
+    click("#first")
+    await done
+
+    expect(document.getElementById("first").tagName).toBe("A")
+    expect(document.activeElement.id).toBe("second")
+  })
+
+  it("lets a script focus the element of the render start before the frame of the restore", async () => {
+    await mount(markup)
+    const first = document.getElementById("first")
+    const second = document.getElementById("second")
+    first.focus()
+
+    respond(markup)
+    onRender(() => {
+      second.focus()
+      first.focus()
+    })
+    const done = nextDone()
+    click("#first")
+    await done
+
+    expect(document.activeElement).toBe(first)
+  })
+
+  it("keeps the focus that the user moves while two answers render", async () => {
+    await mount(markup.replace("<button id=\"second\">", '<button id="second" data-phem-on-click="c1.other">'))
+    const first = document.getElementById("first")
+    const second = document.getElementById("second")
+    const third = document.createElement("button")
+    third.id = "third"
+    document.body.append(third)
+    first.focus()
+
+    const html = document.querySelector("phem-c").innerHTML
+    respond(html)
+    respond(html)
+    onRender(() => {
+      second.focus()
+      onRender(() => third.focus())
+    })
+    const done = new Promise((resolve) => {
+      let count = 0
+      window.addEventListener("phem:done", () => ++count === 2 && resolve())
+    })
+    click("#first")
+    click("#second")
+    await done
+    await new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0)))
+
+    expect(document.activeElement).toBe(third)
+    expect(HTMLElement.prototype.focus).toBe(focus)
+  })
+
+  it("keeps the focus that the user moves from an SVG element", async () => {
+    await mount(`<svg><a id="chart" href="#" tabindex="0"><text>Chart</text></a></svg>${markup}`)
+    const chart = document.getElementById("chart")
+    const second = document.getElementById("second")
+    chart.focus()
+    expect(document.activeElement).toBe(chart)
+
+    respond(`<svg><a id="chart" href="#" tabindex="0"><text>Chart</text></a></svg>${markup}`)
+    onRender(() => second.focus())
+    const done = nextDone()
+    click("#first")
+    await done
+
+    expect(document.activeElement).toBe(second)
+    expect(SVGElement.prototype.focus).toBe(svgFocus)
+  })
+
+  it("gives the focus back when the focus is lost while the streams render", async () => {
+    await mount(markup)
+    const first = document.getElementById("first")
+    first.focus()
+
+    respond(markup)
+    onRender(() => first.blur())
+    const done = nextDone()
+    click("#first")
+    await done
+
+    expect(document.activeElement).toBe(first)
+  })
+})
+
 describe("the file inputs", () => {
   const form = (attributes = "") => `<form data-phem-on-submit="c1.save" ${attributes}>
       <input type="file" name="photo"><input name="title" value="Notes"><button type="submit">Save</button>
@@ -2678,6 +2802,20 @@ describe("pushes", () => {
     await mount("<p>Hi</p>")
 
     expect(FakeEventSource.last).toBeNull()
+  })
+
+  it("keeps the focus that the user moves while a push renders", async () => {
+    const source = await subscribe('<button id="first">First</button><button id="second">Second</button><p id="news">Old</p>')
+    const native = HTMLElement.prototype.focus
+    document.getElementById("first").focus()
+
+    source.push(stream("update", "news", "New"))
+    document.getElementById("second").focus()
+    await rendered()
+
+    expect(document.getElementById("news").textContent).toBe("New")
+    expect(document.activeElement.id).toBe("second")
+    expect(HTMLElement.prototype.focus).toBe(native)
   })
 
   describe("of a feed", () => {
