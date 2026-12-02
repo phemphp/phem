@@ -2557,6 +2557,146 @@ fn a_rename_renames_the_file_with_the_name_of_the_declaration() {
     assert_eq!(renamed_file_in(&[], "src/Ui/Common/Counter.phem", "max;", "limit"), None);
 }
 
+// --- Move a file ----------------------------------------------------------------------------------
+
+/// Moves files of the project (from, to), with the `extra` files. Returns the changed files (the
+/// path and the new text), in the order of the files.
+fn moved_in(extra: &[(&str, &str)], moves: &[(&str, &str)]) -> Vec<(String, String)> {
+    with_files(extra, |usages, _| {
+        let index = usages.index(&root().join(moves[0].0)).expect("no file");
+        let moves: Vec<_> = moves.iter().map(|(old, new)| crate::moves::Move { old: root().join(old), new: root().join(new) }).collect();
+        let edits = crate::moves::edits(usages, &index, &moves);
+
+        // From the last edit to the first one: the offsets of the edits before stay correct.
+        let mut files: Vec<(String, String)> = Vec::new();
+        for edit in edits.iter().rev() {
+            let name = edit.file.strip_prefix(root()).unwrap().display().to_string();
+            if files.last().is_none_or(|(last, _)| *last != name) {
+                files.push((name, index.source(&edit.file).unwrap().text.clone()));
+            }
+
+            files.last_mut().unwrap().1.replace_range(edit.range.0..edit.range.1, &edit.text);
+        }
+
+        files.reverse();
+
+        files
+    })
+}
+
+const MOVED_CARD: (&str, &str) = ("src/Ui/Card.phem", "<?phem\nnamespace App\\Ui;\n\nuse Phem\\Attribute\\Component;\n\n#[Component]\nfunction Card()\n{\n    return <Badge />;\n}\n");
+const MOVED_BADGE: (&str, &str) = ("src/Ui/Badge.phem", "<?phem\nnamespace App\\Ui;\n\nuse Phem\\Attribute\\Component;\n\n#[Component]\nfunction Badge()\n{\n    return <b />;\n}\n");
+const MOVED_DECK: (&str, &str) = ("src/Ui/Deck.phem", "<?phem\nnamespace App\\Ui;\n\nfunction Deck()\n{\n    return <div><Card /><\\App\\Ui\\Card /></div>;\n}\n");
+const MOVED_SHELF: (&str, &str) = ("src/Ui/Shelf/Shelf.phem", "<?phem\nnamespace App\\Ui\\Shelf;\n\nuse function App\\Ui\\{Badge, Card};\n\nfunction Shelf()\n{\n    return <Card />;\n}\n");
+
+#[test]
+fn a_moved_file_changes_its_namespace_and_the_names_of_the_other_files() {
+    let files = moved_in(&[MOVED_CARD, MOVED_BADGE, MOVED_DECK, MOVED_SHELF], &[(MOVED_CARD.0, "src/Ui/Common/Card.phem")]);
+    assert_eq!(
+        files,
+        [
+            // The namespace, and an import of the old namespace.
+            changed(MOVED_CARD.0, MOVED_CARD.1.replace("namespace App\\Ui;", "namespace App\\Ui\\Common;").replace("use Phem\\Attribute\\Component;", "use Phem\\Attribute\\Component;\n\nuse function App\\Ui\\Badge;")),
+            // A name of the same namespace gets an import, and a qualified name changes.
+            changed(MOVED_DECK.0, MOVED_DECK.1.replace("App\\Ui;\n", "App\\Ui;\n\nuse function App\\Ui\\Common\\Card;\n").replace("\\App\\Ui\\Card", "\\App\\Ui\\Common\\Card")),
+            // The name stays in its group, with the rest of its namespace.
+            changed(MOVED_SHELF.0, MOVED_SHELF.1.replace("{Badge, Card}", "{Badge, Common\\Card}")),
+        ]
+    );
+}
+
+#[test]
+fn a_name_leaves_a_group_of_another_namespace() {
+    let box_ = ("src/Ui/Common/Box.phem", "<?phem\nnamespace App\\Ui\\Common;\n\nuse function App\\Ui\\Common\\{Layout, Button};\n\nfunction Box()\n{\n    return <Button />;\n}\n");
+    let files = moved_in(&[box_], &[("src/Ui/Common/Layout.phem", "src/Ui/Layout.phem")]);
+    let changed_box = files.iter().find(|(f, _)| f == box_.0).expect("no Box.phem");
+    assert!(changed_box.1.contains("use function App\\Ui\\Common\\{Button};\nuse function App\\Ui\\Layout;\n"), "{}", changed_box.1);
+
+    // A `.php` file: the import and the qualified name.
+    let export = fixture("src/Controller/ExportController.php").replace("App\\Ui\\Common\\Initials", "App\\Ui\\Initials");
+    assert!(files.contains(&changed("src/Controller/ExportController.php", export)), "{files:?}");
+
+    // All the names of a group leave it.
+    let team = files.iter().find(|(f, _)| f == "src/Ui/TeamPage.phem").expect("no TeamPage.phem");
+    assert!(team.1.contains("use function App\\Ui\\Layout;\nuse function App\\Ui\\Avatar;\nuse function App\\Ui\\Initials;\n"), "{}", team.1);
+}
+
+#[test]
+fn a_moved_file_changes_its_relative_names() {
+    let card = ("src/Ui/Card.phem", "<?phem\nnamespace App\\Ui;\n\nuse Phem\\Attribute\\Component;\n\n#[Component]\nfunction Card()\n{\n    return <Common\\Layout title=\"a\" />;\n}\n");
+    let files = moved_in(&[card], &[(card.0, "src/Ui/Shelf/Card.phem")]);
+    assert_eq!(files, [changed(card.0, card.1.replace("App\\Ui;", "App\\Ui\\Shelf;").replace("<Common\\Layout", "<\\App\\Ui\\Common\\Layout"))]);
+}
+
+#[test]
+fn an_import_keeps_its_alias_and_a_group_keeps_its_layout() {
+    // An alias, and a mixed group.
+    let alias = ("src/Ui/Shelf/Tiles.phem", "<?phem\nnamespace App\\Ui\\Shelf;\n\nuse function App\\Ui\\Card as Tile;\nuse App\\Ui\\{Deck, function Card};\n\nfunction Tiles()\n{\n    return <Tile />;\n}\n");
+    let files = moved_in(&[MOVED_CARD, MOVED_BADGE, MOVED_DECK, alias], &[(MOVED_CARD.0, "src/View/Card.phem")]);
+    let tiles = files.iter().find(|(f, _)| f == alias.0).expect("no Tiles.phem");
+    assert_eq!(tiles.1, alias.1.replace("App\\Ui\\Card as Tile", "App\\View\\Card as Tile").replace("{Deck, function Card};", "{Deck};\nuse function App\\View\\Card;"));
+
+    // A group on several lines, with a comment.
+    let lines = ("src/Ui/Shelf/Lines.phem", "<?phem\nnamespace App\\Ui\\Shelf;\n\nuse function App\\Ui\\{\n    Badge, // shared\n    Card,\n};\n\nfunction Lines()\n{\n    return <Card />;\n}\n");
+    let files = moved_in(&[MOVED_CARD, MOVED_BADGE, lines], &[(MOVED_CARD.0, "src/View/Card.phem")]);
+    let changed_lines = files.iter().find(|(f, _)| f == lines.0).expect("no Lines.phem");
+    assert_eq!(changed_lines.1, lines.1.replace("    Card,\n};", "};\nuse function App\\View\\Card;"));
+}
+
+#[test]
+fn a_function_import_does_not_import_a_class() {
+    let tile = ("src/Ui/Tile.phem", "<?phem\nnamespace App\\Ui;\n\nfinal class Tile\n{\n}\n");
+    let wall = ("src/Ui/Wall.phem", "<?phem\nnamespace App\\Ui;\n\nuse function Acme\\Tile;\n\nfunction Wall()\n{\n    $tile = new Tile();\n\n    return <b />;\n}\n");
+    let files = moved_in(&[tile, wall], &[(tile.0, "src/Ui/Common/Tile.phem")]);
+    assert_eq!(files[1], changed(wall.0, wall.1.replace("use function Acme", "use App\\Ui\\Common\\Tile;\n\nuse function Acme")));
+}
+
+#[test]
+fn the_new_imports_of_a_file_are_one_block() {
+    let chip = ("src/Ui/Chip.phem", "<?phem\nnamespace App\\Ui;\n\nuse Phem\\Attribute\\Component;\n\n#[Component]\nfunction Chip()\n{\n    return <i />;\n}\n");
+    let pair = ("src/Ui/Pair.phem", "<?phem\nnamespace App\\Ui;\n\nfunction Pair()\n{\n    return <p><Badge /><Chip /></p>;\n}\n");
+    let files = moved_in(&[MOVED_BADGE, chip, pair], &[(pair.0, "src/Ui/Common/Pair.phem")]);
+    assert_eq!(files, [changed(pair.0, pair.1.replace("namespace App\\Ui;\n", "namespace App\\Ui\\Common;\n\nuse function App\\Ui\\Badge;\nuse function App\\Ui\\Chip;\n"))]);
+}
+
+#[test]
+fn the_files_that_move_together_keep_their_names() {
+    // Card and Badge move to the same namespace: no import.
+    let files = moved_in(&[MOVED_CARD, MOVED_BADGE], &[(MOVED_CARD.0, "src/Ui/Common/Card.phem"), (MOVED_BADGE.0, "src/Ui/Common/Badge.phem")]);
+    assert_eq!(files, [changed(MOVED_BADGE.0, MOVED_BADGE.1.replace("App\\Ui;", "App\\Ui\\Common;")), changed(MOVED_CARD.0, MOVED_CARD.1.replace("App\\Ui;", "App\\Ui\\Common;"))]);
+}
+
+#[test]
+fn a_moved_page_changes_its_default_route_names() {
+    let nav = ("src/Ui/Nav.phem", "<?phem\nnamespace App\\Ui;\n\nfunction Nav()\n{\n    return <a href={{ path('app_ui_teampage') }}>d</a>;\n}\n");
+    let files = moved_in(&[nav], &[("src/Ui/TeamPage.phem", "src/Ui/Team/TeamPage.phem")]);
+    assert_eq!(files[0], changed(nav.0, nav.1.replace("app_ui_teampage", "app_ui_team_teampage")));
+    assert_eq!(files[1], changed("src/Ui/TeamPage.phem", USER.replace("namespace App\\Ui;", "namespace App\\Ui\\Team;")));
+}
+
+#[test]
+fn a_file_keeps_its_namespace_out_of_psr4() {
+    // The namespace is not the PSR-4 namespace of the path.
+    let odd = ("src/Ui/Odd.phem", "<?phem\nnamespace App\\Other;\n\nfunction Odd() {}\n");
+    assert!(moved_in(&[odd], &[(odd.0, "src/Ui/Common/Odd.phem")]).is_empty());
+
+    // The same directory: only the name of the file changes.
+    assert!(moved_in(&[MOVED_CARD, MOVED_DECK], &[(MOVED_CARD.0, "src/Ui/Panel.phem")]).is_empty());
+
+    // A directory out of the PSR-4 directories.
+    assert!(moved_in(&[MOVED_CARD, MOVED_DECK], &[(MOVED_CARD.0, "templates/Card.phem")]).is_empty());
+
+    // A constant: the server does not find its usages.
+    let limits = ("src/Ui/Limits.phem", "<?phem\nnamespace App\\Ui;\n\nconst LIMIT = 3;\n\nfunction Limits() {}\n");
+    assert!(moved_in(&[limits, MOVED_DECK], &[(limits.0, "src/Ui/Common/Limits.phem")]).is_empty());
+    let user = ("src/Ui/Meter.phem", "<?phem\nnamespace App\\Ui;\n\nfunction Meter()\n{\n    return LIMIT;\n}\n");
+    assert!(moved_in(&[limits, user], &[(user.0, "src/Ui/Common/Meter.phem")]).is_empty());
+
+    // The new namespace has the name already.
+    let other = ("src/Ui/Common/Other.phem", "<?phem\nnamespace App\\Ui\\Common;\n\nfunction Card() {}\n");
+    assert!(moved_in(&[MOVED_CARD, MOVED_DECK, other], &[(MOVED_CARD.0, "src/Ui/Common/Card.phem")]).is_empty());
+}
+
 #[test]
 fn a_rename_changes_a_name_in_a_group_import() {
     let deck = ("src/Ui/Deck.phem", "<?phem\nnamespace App\\Ui;\n\nuse function App\\Ui\\Cards\\{BigCard, Card};\n\nfunction Deck()\n{\n    return <div><Card /><BigCard /></div>;\n}\n");

@@ -8,6 +8,11 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- The move of a `.phem` file or a folder to another directory in the editors changes the
+  namespace of the moved files to the PSR-4 namespace of the new directory. It also changes the
+  imports, the qualified names and the default route names of the moved functions and classes in
+  the `.phem` and the `.php` files of the project, and adds the imports that the old namespace
+  made unnecessary. See [Editor support](docs/editors.md#what-the-language-server-does).
 - The rename of a function or a class in the editors also renames its file, when the file has its
   name and declares nothing else: `Card` to `Panel` moves `src/Ui/Card.phem` to
   `src/Ui/Panel.phem`. See [Editor support](docs/editors.md#what-the-language-server-does).

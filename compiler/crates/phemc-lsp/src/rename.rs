@@ -202,7 +202,7 @@ pub fn rename(usages: &Usages, index: &Index, offset: usize, new_name: &str) -> 
 
     let mut file = None;
     if let Kind::Function { fqn, .. } | Kind::Class { fqn, .. } = &kind {
-        edits.extend(route_edits(usages, &declaration, fqn, new_name));
+        edits.extend(route_edits(usages, &declaration, fqn, &join_name(namespace_of(fqn), new_name)));
         file = renamed_file(index, &declaration, new_name);
     }
 
@@ -510,13 +510,13 @@ fn twig_conflict(body: &str, owner: &str, new_name: &str) -> Option<String> {
     declared_names(body).contains(new_name).then(|| format!("`{owner}` already has a Twig variable `{new_name}`: it hides the new name in the markup"))
 }
 
-/// The edits of the default route names of a page in the Twig code: `path('app_ui_teampage')`.
-/// A route with a `name:` argument keeps its name.
-fn route_edits(usages: &Usages, declaration: &Declaration, fqn: &str, new_name: &str) -> Vec<Edit> {
+/// The edits of the default route names of a page in the Twig code: `path('app_ui_teampage')`,
+/// when the page `fqn` gets the name `new_fqn`. A route with a `name:` argument keeps its name.
+pub(crate) fn route_edits(usages: &Usages, declaration: &Declaration, fqn: &str, new_fqn: &str) -> Vec<Edit> {
     let file = &declaration.location.file;
     let Some(source) = usages.sources().iter().find(|s| s.file == *file) else { return vec![] };
     let old_base = route_name(fqn);
-    let new_base = route_name(&join_name(namespace_of(fqn), new_name));
+    let new_base = route_name(new_fqn);
 
     let mut edits = Vec::new();
     for route in routes_of(&source.parsed, file).iter().filter(|r| r.default_name && r.fqn == fqn) {

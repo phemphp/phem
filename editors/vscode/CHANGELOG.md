@@ -2,6 +2,8 @@
 
 ## 0.17.0
 
+- The move of a `.phem` file or a folder to another directory changes the namespace of the moved
+  files, and the imports and the qualified names of their functions and classes in the project.
 - The rename of a component, a function or a class also renames its file, when the file has its
   name and declares nothing else: `Card` to `Panel` moves `Card.phem` to `Panel.phem`.
 - An unused `use` import is faded (hint H002), with the quick fix "Remove the unused import".

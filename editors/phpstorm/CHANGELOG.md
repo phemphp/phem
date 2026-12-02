@@ -2,6 +2,9 @@
 
 ## 0.11.0
 
+- The language server follows the moves of `.phem` files and folders in the editors that send
+  `workspace/willRenameFiles` (for example VS Code). PhpStorm does not send it, so a move in
+  PhpStorm keeps the namespace and the imports.
 - An unused `use` import is faded (hint H002), with the quick fix "Remove the unused import".
 - Organize Imports: removes the unused imports and sorts the other imports, in the order class,
   function, constant.

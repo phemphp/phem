@@ -20,6 +20,7 @@ mod folding;
 mod highlight;
 mod imports;
 mod markup_classes;
+mod moves;
 mod organize;
 mod project;
 mod references;
