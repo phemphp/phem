@@ -1,6 +1,6 @@
 //! Snapshot tests of the generated PHP and Twig, and one test for each diagnostic.
 
-use phemc_codegen::{FileDiagnostics, ProjectOutput, SourceInput};
+use phemc_codegen::{CheckCache, FileDiagnostics, ProjectOutput, SourceInput};
 use std::collections::BTreeMap;
 use std::path::Path;
 
@@ -73,6 +73,21 @@ fn reports_each_diagnostic() {
             assert!(out.is_some(), "{rel}: a warning must not stop the build");
         }
     }
+}
+
+#[test]
+fn check_gives_the_diagnostics_of_compile() {
+    let lines = |files: Vec<FileDiagnostics>| -> Vec<String> { files.iter().flat_map(|f| f.diags.iter().map(move |d| format!("{} {} {:?} {} {:?}", f.rel, d.code, d.span, d.message, d.help))).collect() };
+
+    let mut inputs = fixtures("ok");
+    inputs.extend(fixtures("errors"));
+    let expected = lines(phemc_codegen::compile(inputs.clone()).1);
+    assert!(!expected.is_empty());
+
+    let mut cache = CheckCache::default();
+    assert_eq!(lines(phemc_codegen::check(inputs.clone(), &mut cache)), expected);
+    // All the files come from the cache.
+    assert_eq!(lines(phemc_codegen::check(inputs, &mut cache)), expected);
 }
 
 #[test]

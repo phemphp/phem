@@ -9,16 +9,17 @@
 use phemc_analyze::{Class, ComponentDef, FileInfo, Registry};
 use phemc_syntax::diag::codes;
 use phemc_syntax::{Diagnostic, Span};
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
-/// The valid replacements of the project (see `check()`).
+/// The valid replacements of the project (see `check()`). The sorted maps give the same `Debug`
+/// text for the same replacements: the key of the emit cache (see `crate::emit_cache`).
 #[derive(Debug)]
 pub(crate) struct Replacements {
     /// The replacement of each replaced component, by FQCN.
-    by_original: HashMap<String, String>,
+    by_original: BTreeMap<String, String>,
     /// The markup owners where a tag of the original stays the original: (owner in lowercase,
     /// original).
-    keeps: HashSet<(String, String)>,
+    keeps: BTreeSet<(String, String)>,
 }
 
 impl Replacements {
@@ -36,7 +37,7 @@ impl Replacements {
 /// has each file and whether it is a file of a package. Returns (file, diagnostic).
 pub(crate) fn check(reg: &Registry, files: &[(&FileInfo, bool)]) -> (Replacements, Vec<(String, Diagnostic)>) {
     let classes: HashMap<String, &Class> = files.iter().flat_map(|(info, _)| &info.classes).map(|c| (c.fqn.to_ascii_lowercase(), c)).collect();
-    let mut replacements = Replacements { by_original: HashMap::new(), keeps: HashSet::new() };
+    let mut replacements = Replacements { by_original: BTreeMap::new(), keeps: BTreeSet::new() };
     let mut out = Vec::new();
     for (info, package) in files {
         let found = info

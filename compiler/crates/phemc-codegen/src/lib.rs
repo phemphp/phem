@@ -3,13 +3,19 @@
 //! [`compile`] runs in two passes: it scans all files to build the component registry, then
 //! it generates each file. Markup literals become Twig templates. In the PHP code, each markup
 //! literal becomes a value, `new \Phem\Element(template, vars)`, that the runtime renders.
+//!
+//! [`check`] runs the same passes for the diagnostics only. It keeps the lex, the scan and the
+//! emit diagnostics of each file in a [`CheckCache`], so a file lexes and emits again only when
+//! its input changes.
 
 mod classes;
 mod contexts;
 mod copies;
 mod defined;
+mod emit_cache;
 mod lower;
 mod names;
+mod parse_cache;
 mod replaces;
 mod slot_props;
 mod unused_imports;
@@ -18,12 +24,15 @@ mod vars;
 use rayon::prelude::*;
 use phemc_analyze::{Enums, FileInfo, Kind, MarkupScope, Registry};
 use phemc_syntax::diag::codes;
-use phemc_syntax::php::{lex, Lexed, TokKind};
+use phemc_syntax::php::{Lexed, TokKind};
 use phemc_syntax::span::line_col;
 use names::Source;
 use phemc_syntax::{Diagnostic, Span};
 use serde::Serialize;
 use std::collections::{BTreeMap, HashMap, HashSet};
+use std::sync::Arc;
+use emit_cache::EmitCache;
+use parse_cache::{Parse, ParseCache};
 
 pub use vars::{free_vars, FreeVar, SCOPED_TAGS};
 
@@ -130,26 +139,58 @@ pub struct Manifest {
     pub files: Vec<String>,
 }
 
+/// What [`check`] keeps between two checks of a project: the lex and the scan of each text, and
+/// the emit diagnostics of each file.
+#[derive(Default)]
+pub struct CheckCache {
+    parsed: ParseCache,
+    emitted: EmitCache,
+}
+
 struct Parsed {
     input: SourceInput,
-    lexed: Option<Lexed>,
+    /// The key of the input (see `parse_cache::text_key`).
+    key: u64,
+    /// Shared with the cache of the check: the slot props copy it before they change it.
+    lexed: Option<Arc<Lexed>>,
     info: FileInfo,
     diags: Vec<Diagnostic>,
 }
 
-/// Compiles a project. Returns the output when there is no error, and the diagnostics of each file.
-pub fn compile(inputs: Vec<SourceInput>) -> (Option<ProjectOutput>, Vec<FileDiagnostics>) {
+/// The result of the passes before the emit: the files, and the data that all the files read.
+struct Analyzed {
+    parsed: Vec<Parsed>,
+    registry: Registry,
+    enums: Enums,
+    replacements: replaces::Replacements,
+    /// The diagnostics of the checks across the files: (file, diagnostic).
+    dup: Vec<(String, Diagnostic)>,
+}
+
+/// Lexes, scans and checks each file, then checks the files together. A file whose input is in
+/// `cache` does not lex again, and the cache keeps the files of this call.
+fn analyze(inputs: Vec<SourceInput>, mut cache: Option<&mut ParseCache>) -> Analyzed {
     // Pass 1: lex and scan each file. The classes get the members that they inherit, then the
     // file checks run.
-    let mut parsed: Vec<Parsed> = inputs
+    let kept = cache.as_deref();
+    let parses: Vec<(SourceInput, u64, Parse)> = inputs
         .into_par_iter()
-        .map(|input| match lex(&input.text) {
-            Ok(lexed) => {
-                let mut info = phemc_analyze::scan(&input.rel, &input.text, &lexed);
-                info.path = input.path.clone();
-                Parsed { input, lexed: Some(lexed), info, diags: vec![] }
-            }
-            Err(d) => Parsed { info: FileInfo { rel: input.rel.clone(), ..Default::default() }, input, lexed: None, diags: vec![d] },
+        .map(|input| {
+            let key = parse_cache::text_key(&input);
+            let parse = kept.and_then(|c| c.get(&input.rel, key)).cloned().unwrap_or_else(|| parse_cache::parse(&input));
+            (input, key, parse)
+        })
+        .collect();
+
+    if let Some(cache) = cache.as_deref_mut() {
+        cache.replace(parses.iter().map(|(input, key, parse)| (input.rel.clone(), (*key, parse.clone()))).collect());
+    }
+
+    let mut parsed: Vec<Parsed> = parses
+        .into_iter()
+        .map(|(input, key, parse)| match parse {
+            Ok((lexed, info)) => Parsed { input, key, lexed: Some(lexed), info, diags: vec![] },
+            Err(d) => Parsed { info: FileInfo { rel: input.rel.clone(), ..Default::default() }, input, key, lexed: None, diags: vec![d] },
         })
         .collect();
 
@@ -171,7 +212,6 @@ pub fn compile(inputs: Vec<SourceInput>) -> (Option<ProjectOutput>, Vec<FileDiag
 
     let (enums, errors) = phemc_analyze::enums(parsed.iter().map(|p| &p.info));
     dup.extend(errors);
-    let bases = base_files(&parsed);
 
     // E016, E017: the replacements of the components (`#[Component(replaces: ...)]`). Only the
     // valid ones change the tags.
@@ -195,25 +235,81 @@ pub fn compile(inputs: Vec<SourceInput>) -> (Option<ProjectOutput>, Vec<FileDiag
     let infos: Vec<&FileInfo> = parsed.iter().map(|p| &p.info).collect();
     dup.extend(contexts::check(&registry, &infos, &uses));
 
+    Analyzed { parsed, registry, enums, replacements, dup }
+}
+
+/// The diagnostics of a file: of its checks, of the checks across the files, and of its emit.
+fn file_diagnostics(p: Parsed, dup: &[(String, Diagnostic)], emitted: Vec<Diagnostic>) -> FileDiagnostics {
+    let mut diags = p.diags;
+    diags.extend(dup.iter().filter(|(r, _)| *r == p.input.rel).map(|(_, d)| d.clone()));
+    diags.extend(emitted);
+    diags.sort_by_key(|d| d.span.start);
+
+    let SourceInput { rel, path, package, text } = p.input;
+    FileDiagnostics { rel, path, package, text, diags }
+}
+
+/// Checks a project: the same diagnostics as [`compile`], with no output. A file whose input did
+/// not change since the last check with the same `cache` does not emit again.
+pub fn check(inputs: Vec<SourceInput>, cache: &mut CheckCache) -> Vec<FileDiagnostics> {
+    let Analyzed { parsed, registry, enums, replacements, dup } = analyze(inputs, Some(&mut cache.parsed));
+    let cache = &mut cache.emitted;
+    let shared = emit_cache::shared_key(&registry, &enums, &replacements);
+
+    let results: Vec<(FileDiagnostics, Option<(u64, Vec<Diagnostic>)>)> = parsed
+        .into_par_iter()
+        .map(|p| {
+            let emitted = p.lexed.as_ref().map(|lexed| {
+                let key = emit_cache::file_key(shared, p.key, &p.info);
+                let diags = match cache.get(&p.input.rel, key) {
+                    Some(diags) => diags.clone(),
+                    None => emit_file(&p.input, lexed, &p.info, &registry, &enums, &replacements).1,
+                };
+
+                (key, diags)
+            });
+
+            let diags = emitted.as_ref().map(|(_, d)| d.clone()).unwrap_or_default();
+            (file_diagnostics(p, &dup, diags), emitted)
+        })
+        .collect();
+
+    let mut kept = HashMap::new();
+    let mut files = Vec::new();
+    for (file, emitted) in results {
+        if let Some(emitted) = emitted {
+            kept.insert(file.rel.clone(), emitted);
+        }
+
+        files.push(file);
+    }
+
+    cache.replace(kept);
+
+    files
+}
+
+/// Compiles a project. Returns the output when there is no error, and the diagnostics of each file.
+pub fn compile(inputs: Vec<SourceInput>) -> (Option<ProjectOutput>, Vec<FileDiagnostics>) {
+    let Analyzed { parsed, registry, enums, replacements, dup } = analyze(inputs, None);
+    let bases = base_files(&parsed);
+
     // Pass 2: generate each file.
     let results: Vec<(Option<FileOutput>, FileDiagnostics, Vec<(String, String)>, Vec<String>)> = parsed
         .into_par_iter()
         .map(|p| {
-            let mut diags = p.diags;
-            diags.extend(dup.iter().filter(|(r, _)| *r == p.input.rel).map(|(_, d)| d.clone()));
+            let (out, emitted) = match &p.lexed {
+                Some(lexed) => {
+                    let (out, d) = emit_file(&p.input, lexed, &p.info, &registry, &enums, &replacements);
+                    (Some(out), d)
+                }
+                None => (None, vec![]),
+            };
 
-            let out = p.lexed.as_ref().map(|lexed| {
-                let (out, d) = emit_file(&p.input, lexed, &p.info, &registry, &enums, &replacements);
-                diags.extend(d);
-                out
-            });
-
-            diags.sort_by_key(|d| d.span.start);
             let package = p.input.package.clone().unwrap_or_default();
             let pages = p.info.routes.iter().map(|r| (r.fqn.clone(), package.clone())).collect();
             let error_pages = p.info.error_pages.iter().filter(|e| e.is_function).map(|e| e.fqn.clone()).collect();
-            let SourceInput { rel, path, package, text } = p.input;
-            (out, FileDiagnostics { rel, path, package, text, diags }, pages, error_pages)
+            (out, file_diagnostics(p, &dup, emitted), pages, error_pages)
         })
         .collect();
 

@@ -6,16 +6,54 @@
 //! an `Html` slot of a known component becomes a tag. Markup in another prop stays in the
 //! attribute, and the lowering reports E031 for it. The component of an open class can have props
 //! that the compiler does not see, so its markup props also stay attributes.
+//!
+//! The check keeps the lexed files between two checks (see `crate::parse_cache`), so a file
+//! that has no slot prop with markup stays shared: only a file with one is copied and changed.
 
-use phemc_analyze::{FileInfo, Registry, DYNAMIC};
+use phemc_analyze::{ComponentDef, FileInfo, Registry, DYNAMIC};
 use phemc_syntax::markup::{AttrKind, AttrValue, Element, ExprPart, Node, Output};
 use phemc_syntax::php::Lexed;
 use phemc_syntax::Span;
+use std::sync::Arc;
 
-pub(crate) fn desugar(info: &FileInfo, reg: &Registry, lexed: &mut Lexed) {
-    for m in &mut lexed.markups {
+pub(crate) fn desugar(info: &FileInfo, reg: &Registry, lexed: &mut Arc<Lexed>) {
+    if !lexed.markups.iter().any(|m| has_slot_props(info, reg, &m.root)) {
+        return;
+    }
+
+    for m in &mut Arc::make_mut(lexed).markups {
         node(info, reg, &mut m.root);
     }
+}
+
+/// The tree has a tag that `node()` changes: the same walk, with no change.
+fn has_slot_props(info: &FileInfo, reg: &Registry, n: &Node) -> bool {
+    let markups = |parts: &[ExprPart]| parts.iter().any(|p| matches!(p, ExprPart::Markup(m) if has_slot_props(info, reg, m)));
+
+    match n {
+        Node::Element(e) => {
+            let moved = e.is_component() && slot_def(info, reg, e).is_some_and(|def| e.attrs.iter().any(|a| is_slot_prop(def, &a.kind)));
+            let in_attrs = e.attrs.iter().any(|a| matches!(&a.kind, AttrKind::Plain { value: AttrValue::Expr(x), .. } | AttrKind::Spread(x) if markups(&x.parts)));
+
+            moved || in_attrs || e.children.iter().any(|c| has_slot_props(info, reg, c))
+        }
+        Node::Fragment(f) => f.children.iter().any(|c| has_slot_props(info, reg, c)),
+        Node::Block(b) => b.branches.iter().flat_map(|br| &br.children).any(|c| has_slot_props(info, reg, c)),
+        Node::Output(o) => markups(&o.expr.parts),
+        _ => false,
+    }
+}
+
+/// The component of a tag whose slot props can become tags: a known component, not open.
+fn slot_def<'a>(info: &FileInfo, reg: &'a Registry, e: &Element) -> Option<&'a ComponentDef> {
+    let fqcn = info.resolve_component(&e.name);
+
+    reg.get(&fqcn).filter(|d| !d.open && fqcn != DYNAMIC)
+}
+
+/// `name={{ <markup> }}` for an `Html` slot of the component.
+fn is_slot_prop(def: &ComponentDef, kind: &AttrKind) -> bool {
+    matches!(kind, AttrKind::Plain { name, value: AttrValue::Expr(x), .. } if x.has_markup() && def.slots.contains(name))
 }
 
 fn node(info: &FileInfo, reg: &Registry, n: &mut Node) {
@@ -64,11 +102,9 @@ fn markups(info: &FileInfo, reg: &Registry, parts: &mut [ExprPart]) {
 
 /// Moves each `name={{ <markup> }}` of an `Html` slot to a `<Tag.name>` child.
 fn move_slot_props(info: &FileInfo, reg: &Registry, e: &mut Element) {
-    let fqcn = info.resolve_component(&e.name);
-    let Some(def) = reg.get(&fqcn).filter(|d| !d.open && fqcn != DYNAMIC) else { return };
+    let Some(def) = slot_def(info, reg, e) else { return };
 
-    let is_slot_prop = |kind: &AttrKind| matches!(kind, AttrKind::Plain { name, value: AttrValue::Expr(x), .. } if x.has_markup() && def.slots.contains(name));
-    if !e.attrs.iter().any(|a| is_slot_prop(&a.kind)) {
+    if !e.attrs.iter().any(|a| is_slot_prop(def, &a.kind)) {
         return;
     }
 
@@ -77,7 +113,7 @@ fn move_slot_props(info: &FileInfo, reg: &Registry, e: &mut Element) {
     let mut kept = Vec::with_capacity(e.attrs.len());
     let mut carry = 0;
     for mut a in std::mem::take(&mut e.attrs) {
-        if !is_slot_prop(&a.kind) {
+        if !is_slot_prop(def, &a.kind) {
             a.newlines_before += std::mem::take(&mut carry);
             kept.push(a);
             continue;

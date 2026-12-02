@@ -1,7 +1,7 @@
 //! The compiler diagnostics of a project. The check compiles all the `.phem` files of the source
 //! roots of the project (see `crate::sources`): the source directory of the app and the Composer
 //! packages, because a file can use the components of the other files. The open documents replace
-//! the files on disk.
+//! the files on disk. Only the changed files lex and emit again (see `phemc_codegen::CheckCache`).
 
 use crate::sources::Roots;
 use phemc_sources::SourceRoot;
@@ -48,8 +48,7 @@ pub fn check(root: &Path, roots: &mut Roots, open: &HashMap<PathBuf, String>) ->
         vec![]
     });
 
-    let (_, files) = phemc_codegen::compile(inputs);
-    let files = files
+    let files = phemc_codegen::check(inputs, &mut roots.checked)
         .into_iter()
         .map(|f| {
             let file = editor_path(root, &roots.roots, &f.path, f.package.as_deref(), open);

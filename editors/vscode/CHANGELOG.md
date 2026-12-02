@@ -2,6 +2,9 @@
 
 ## 0.17.0
 
+- The diagnostics come faster after a change in a large project: the server lexes only the
+  changed files again, and generates the code again only for the files whose input changed. In
+  a project of 500 files of 7 kB, a change gets its diagnostics in 28 ms, not 115 ms.
 - The paths of `{{ asset('images/|') }}` complete from AssetMapper and `public/`. Go to
   definition opens the file, the hover shows the image, and a path with no file gets a warning.
 - The translation keys of `translations/` complete in `{{ 'cart.|'|trans }}` and

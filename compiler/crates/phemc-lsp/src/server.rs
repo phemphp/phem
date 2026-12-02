@@ -1480,6 +1480,7 @@ fn outline(text: &str, s: Outline) -> lsp::DocumentSymbol {
 mod tests {
     use super::*;
     use crate::project::SymbolKind;
+    use std::time::Instant;
 
     #[test]
     fn converts_utf16_positions() {
@@ -3046,6 +3047,69 @@ mod tests {
         std::fs::write(&controller, "<?php\nnamespace App\\Controller;\n\n#[Route('/api', name: 'api_')]\nfinal class ApiController\n{\n    #[Route('/export', name: 'export')]\n    public function export() {}\n}\n").unwrap();
         feed(&mut server, vec![file_event(&controller, 1)]);
         assert!(labels(&mut server, route_at).contains(&"api_export".to_string()));
+
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    /// The time from a change of a document to its diagnostics, in a project of 500 `.phem` files:
+    /// `cargo test --release -p phemc-lsp change_time -- --ignored --nocapture`.
+    #[test]
+    #[ignore]
+    fn change_time() {
+        let files: usize = std::env::var("PHEM_FILES").ok().and_then(|n| n.parse().ok()).unwrap_or(500);
+        const RUNS: usize = 20;
+
+        let dir = crate::tests::temp_dir();
+        std::fs::write(dir.join("composer.json"), "{}").unwrap();
+        std::fs::create_dir_all(dir.join("src")).unwrap();
+
+        // Each component renders the component before it. `PHEM_BLOCKS` makes the files larger.
+        let blocks: usize = std::env::var("PHEM_BLOCKS").ok().and_then(|n| n.parse().ok()).unwrap_or(0);
+        let body: String = (0..blocks).map(|j| format!("\n                <div className=\"row-{j}\">{{% if count > {j} %}}<p title=\"Row {j}\">{{{{ title|upper }}}} {j}</p>{{% else %}}<em>{{{{ count + {j} }}}}</em>{{% endif %}}<button type=\"button\" onClick={{{{ add }}}} disabled={{{{ count > {j} }}}}>Add {j}</button></div>")).collect();
+        let component = |i: usize, extra: &str| {
+            let child = if i > 0 { format!("<Card{} title={{{{ title }}}} />", i - 1) } else { String::new() };
+            format!(
+                "<?phem\nnamespace App;\n\nuse Phem\\Attribute\\{{Component, Prop, State}};\nuse Phem\\Node;\n\n#[Component]\nfinal class Card{i}\n{{\n    #[Prop] public string $title;\n    #[State] public int $count = 0;\n\n    public function add(): void\n    {{\n        ++$this->count;\n    }}\n\n    public function render(): Node\n    {{\n        return (\n            <section className=\"card\">\n                <h2>{{{{ title }}}} {{{{ count }}}}</h2>\n                {{% for n in 1..count %}}<span key={{{{ n }}}}>{{{{ n }}}}</span>{{% endfor %}}\n                <button type=\"button\" onClick={{{{ add }}}}>Add</button>\n                {child}{extra}{body}\n            </section>\n        );\n    }}\n}}\n"
+            )
+        };
+        for i in 0..files {
+            std::fs::write(dir.join(format!("src/Card{i}.phem")), component(i, "")).unwrap();
+        }
+
+        let file = dir.join(format!("src/Card{}.phem", files / 2));
+        let uri = lsp::Url::from_file_path(&file).unwrap();
+        let mut server = Server::new(Vec::new());
+        server.handle(json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"capabilities": {}, "initializationOptions": {"sourceDir": "src"}}}));
+
+        let start = Instant::now();
+        server.handle(json!({"jsonrpc": "2.0", "method": "textDocument/didOpen", "params": {"textDocument": {"uri": uri, "languageId": "phem", "version": 1, "text": component(files / 2, "")}}}));
+        server.check_dirty();
+        println!("open: {:?}", start.elapsed());
+
+        let (mut handle, mut check) = (Vec::new(), Vec::new());
+        for run in 0..RUNS {
+            // A key press: a new text, with an error in every second run.
+            let extra = if run % 2 == 0 { "<Missing />" } else { "" };
+            let text = component(files / 2, extra);
+
+            let start = Instant::now();
+            server.handle(json!({"jsonrpc": "2.0", "method": "textDocument/didChange", "params": {"textDocument": {"uri": uri, "version": run + 2}, "contentChanges": [{"text": text}]}}));
+            handle.push(start.elapsed());
+
+            let start = Instant::now();
+            server.check_dirty();
+            check.push(start.elapsed());
+        }
+
+        handle.sort();
+        check.sort();
+        // The check found the error of the last change: it compiled the file.
+        let out = responses(&server.out);
+        let last = out.iter().rev().find(|m| m["method"] == "textDocument/publishDiagnostics" && m["params"]["uri"] == json!(uri)).unwrap();
+        assert_eq!(last["params"]["diagnostics"], json!([]));
+        assert!(out.iter().any(|m| m["params"]["diagnostics"][0]["code"] == "E010"));
+
+        println!("{files} files, median of {RUNS} changes: didChange {:?}, check {:?} (max {:?})", handle[RUNS / 2], check[RUNS / 2], check[RUNS - 1]);
 
         std::fs::remove_dir_all(dir).unwrap();
     }

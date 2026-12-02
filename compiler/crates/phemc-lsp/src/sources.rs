@@ -16,6 +16,9 @@ pub struct Roots {
     pub error: Option<String>,
     /// The text of the files of the installed packages, by file (the path in the root dir).
     pub texts: HashMap<PathBuf, String>,
+    /// The lex, the scan and the emit diagnostics of the files of the last check: a change lexes
+    /// and emits only the files whose input changed.
+    pub checked: phemc_codegen::CheckCache,
 }
 
 impl Roots {

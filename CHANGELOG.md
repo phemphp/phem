@@ -8,6 +8,12 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- The diagnostics of the language server come faster after a change in a large project. The
+  check lexes only the changed files again, and generates the code again only for the files
+  whose input changed: the changed files, and the files that use a component, a parent class or
+  a trait whose declaration changed. In a project of 500 files of 7 kB, a change gets its
+  diagnostics in 28 ms, not 115 ms (VS Code). See
+  [Editors](docs/editors.md#what-the-language-server-does).
 - The language server completes the paths of `{{ asset('images/|') }}`: the AssetMapper paths
   (from the `dev` container cache, with the paths of the bundles) and the files of `public/`.
   Go to definition opens the file, the hover shows the image, and a path with no file gets the
