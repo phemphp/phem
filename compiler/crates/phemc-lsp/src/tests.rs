@@ -3790,12 +3790,84 @@ fn an_overloaded_built_in_function_has_one_item() {
 fn the_hover_of_a_global_constant() {
     let r = at_page(&def_fn("<p />", "    $eol = PHP_E‸OL;\n"));
     assert!(r.location.is_none());
-    assert!(r.built_in);
+    assert!(r.built_in.is_some());
     assert_eq!(hover(&r), "```php\nconst PHP_EOL\n```\n\nPHP built-in (`Core`)");
 
     let r = at("<?phem\nnamespace App\\Ui;\n\nconst LIMIT = 10;\n\nfunction HomePage()\n{\n    $n = LIM‸IT;\n}\n", "src/Ui/HomePage.phem").expect("no symbol");
-    assert!(!r.built_in);
+    assert!(r.built_in.is_none());
     assert!(hover(&r).starts_with("```php\nconst App\\Ui\\LIMIT\n```"), "{}", hover(&r));
+}
+
+/// The symbol at the cursor of a source, in the project with the `extra` `.phem` files.
+fn at_with(extra: &[(&str, &str)], source: &str, file: &str) -> Option<Symbol> {
+    let (text, offset) = cursor(source);
+    let mut project = Project::load(root());
+    let mut open = std::collections::HashMap::new();
+    for (name, content) in extra {
+        let path = root().join(name);
+        project.update_phem(&path, Some(content));
+        open.insert(path.clone(), Source::new(path, content.to_string()));
+    }
+
+    let index = Index::new(&project, Source::new(root().join(file), text)).with_open(std::rc::Rc::new(open));
+
+    symbol_at(&index, offset)
+}
+
+const LIMITS: (&str, &str) = ("src/Ui/Common/Limits.phem", "<?phem\nnamespace App\\Ui\\Common;\n\nconst LIMIT = 3;\ndefine('APP_DEBUG', false);\ndefine( \"\\\\APP_ENV\", 'dev');\n\nfunction Limits() {}\n");
+
+#[test]
+fn a_global_constant_goes_to_its_declaration() {
+    // In the same file.
+    let page = "<?phem\nnamespace App\\Ui;\n\nconst LIMIT = 10;\n\nfunction HomePage()\n{\n    $n = LIM‸IT;\n}\n";
+    let r = at(page, "src/Ui/HomePage.phem").expect("no symbol");
+    assert_eq!(target(&r, page), pair("src/Ui/HomePage.phem", "LIMIT = 10;"));
+
+    // In another file: a qualified name, an imported name, the name in the import, and a define().
+    let limit = pair(LIMITS.0, "LIMIT = 3;");
+    for (uses, body) in [
+        ("", "\\App\\Ui\\Common\\LIM‸IT"),
+        ("", "Common\\LIM‸IT"),
+        ("use const App\\Ui\\Common\\LIMIT;\n\n", "LIM‸IT"),
+        ("use const App\\Ui\\Common\\LIM‸IT;\n\n", "LIMIT"),
+    ] {
+        let page = format!("<?phem\nnamespace App\\Ui;\n\n{uses}function HomePage()\n{{\n    $n = {body};\n}}\n");
+        let r = at_with(&[LIMITS], &page, "src/Ui/HomePage.phem").unwrap_or_else(|| panic!("no symbol: {body}"));
+        assert_eq!(target_in(&r, LIMITS.1), limit, "{body}");
+        assert!(r.built_in.is_none());
+    }
+
+    let page = "<?phem\nnamespace App\\Ui;\n\nfunction HomePage()\n{\n    $d = APP_DEB‸UG;\n}\n";
+    let r = at_with(&[LIMITS], page, "src/Ui/HomePage.phem").expect("no symbol");
+    assert_eq!(target_in(&r, LIMITS.1), pair(LIMITS.0, "APP_DEBUG', false);"));
+
+    // A name with a leading `\`, in double quotes.
+    let page = "<?phem\nnamespace App\\Ui;\n\nfunction HomePage()\n{\n    $e = \\APP_E‸NV;\n}\n";
+    let r = at_with(&[LIMITS], page, "src/Ui/HomePage.phem").expect("no symbol");
+    assert_eq!(target_in(&r, LIMITS.1), pair(LIMITS.0, "APP_ENV\", 'dev');"));
+
+    // A PHP constant: the stub never goes to the editor.
+    let r = at_page(&def_fn("<p />", "    $eol = PHP_E‸OL;\n"));
+    assert!(r.location.is_none());
+}
+
+/// The file and the line text from the location, in a file that is not on disk.
+fn target_in(s: &Symbol, text: &str) -> (String, String) {
+    let loc = s.location.as_ref().expect("no location");
+    let line_end = text[loc.offset..].find('\n').map_or(text.len(), |i| loc.offset + i);
+
+    (loc.file.strip_prefix(root()).unwrap().display().to_string(), text[loc.offset..line_end].to_string())
+}
+
+#[test]
+fn the_references_of_a_built_in_symbol_are_its_usages_in_the_project() {
+    let meter = ("src/Ui/Meter.phem", "<?phem\nnamespace App\\Ui;\n\nfunction Meter(string $s)\n{\n    $at = new \\DateTimeImmutable();\n    return mb_strlen($s) + \\mb_strlen('a') + (int) $at->format('Y');\n}\n");
+    let gauge = ("src/Ui/Gauge.phem", "<?phem\nnamespace App\\Ui;\n\nuse DateTimeImmutable;\n\nfunction Gauge(string $s)\n{\n    // mb_strlen\n    $at = DateTimeImmutable::createFromFormat('Y', '2026');\n    return mb_strlen($s);\n}\n");
+
+    // No declaration in a stub, no comment and no import.
+    assert_eq!(references_in(&[meter, gauge], meter.0, "mb_strlen($s)"), ["src/Ui/Gauge.phem:10:mb_strlen", "src/Ui/Meter.phem:7:mb_strlen", "src/Ui/Meter.phem:7:\\mb_strlen"]);
+    assert_eq!(references_in(&[meter, gauge], gauge.0, "DateTimeImmutable::"), ["src/Ui/Gauge.phem:9:DateTimeImmutable", "src/Ui/Meter.phem:6:\\DateTimeImmutable"]);
+    assert_eq!(references_in(&[meter, gauge], meter.0, "format("), ["src/Ui/Meter.phem:7:format"]);
 }
 
 #[test]

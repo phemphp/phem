@@ -8,6 +8,13 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- Go to definition of the language server works on a global constant: it goes to the name in
+  `const LIMIT = 10;` or in `define('LIMIT', 10)`, also from a `use const` import. Find
+  references on a PHP built-in function, class or method (`mb_strlen($s)`,
+  `new \DateTimeImmutable()`) gives its usages in the project. See
+  [Editors](docs/editors.md#what-the-language-server-does).
+- Go to definition of a declaration in another open file with unsaved changes goes to its name
+  in the text of the editor, not to the place of the name in the file on disk.
 - The signature help of the language server shows each overload of a PHP built-in function,
   and it selects the overload that takes the arguments: `session_set_save_handler($handler, |`
   shows `session_set_save_handler(\SessionHandlerInterface $sessionhandler, bool

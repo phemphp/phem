@@ -16,7 +16,7 @@ use crate::highlight::highlights;
 use crate::moves::{self, Move};
 use crate::organize;
 use crate::project::{find_root, installer_root, Project};
-use crate::references::{counted, declaration_at, target_at, Reference, Usages};
+use crate::references::{counted, declaration_at, is_built_in, target_at, Reference, Usages};
 use crate::rename;
 use crate::selection;
 use crate::twig::TwigEnv;
@@ -36,6 +36,7 @@ use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::io::{BufRead, BufReader, Write};
 use std::path::{Path, PathBuf};
+use std::rc::Rc;
 
 /// The custom request that returns the ranges of the Twig delimiters of a document.
 pub const TWIG_DELIMITERS: &str = "phem/twigDelimiters";
@@ -873,11 +874,21 @@ impl<W: Write> Server<W> {
     fn definition(&mut self, params: lsp::GotoDefinitionParams) -> Value {
         let pos = params.text_document_position_params;
         let link_support = self.link_support;
-        let docs: HashMap<PathBuf, String> = self.docs.iter().map(|(p, d)| (p.clone(), d.text.clone())).collect();
+        let current = file_of(&pos.text_document.uri);
+
+        // The other open documents: the offset of a declaration in one of them must come from
+        // its text in the editor, not from the file on disk.
+        let open: HashMap<PathBuf, Rc<Source>> = self
+            .docs
+            .iter()
+            .filter(|(p, _)| Some(*p) != current.as_ref())
+            .map(|(p, d)| (p.clone(), Source::new(p.clone(), d.text.clone())))
+            .collect();
 
         let result = self.with_index(&pos.text_document.uri, |index, text| {
+            let index = Index::new(index.project, index.current.clone()).with_open(Rc::new(open));
             let offset = offset_of(text, pos.position);
-            let (origin, location) = match symbol_at(index, offset).and_then(|s| Some((s.range, s.location?))) {
+            let (origin, location) = match symbol_at(&index, offset).and_then(|s| Some((s.range, s.location?))) {
                 Some(found) => found,
                 // A declaration goes to itself: the editor then shows its references.
                 None => {
@@ -890,12 +901,7 @@ impl<W: Write> Server<W> {
             let at = if location.offset == 0 {
                 lsp::Range::default()
             } else {
-                let target_text = match docs.get(&location.file) {
-                    Some(t) => t.clone(),
-                    None => index.source(&location.file)?.text.clone(),
-                };
-
-                range(&target_text, location.offset, location.offset)
+                range(&index.source(&location.file)?.text, location.offset, location.offset)
             };
             let uri = lsp::Url::from_file_path(&location.file).ok()?;
 
@@ -919,7 +925,8 @@ impl<W: Write> Server<W> {
         let result = self.with_usages(&pos.text_document.uri, |usages, index| {
             let target = target_at(index, offset_of(&index.current.text, pos.position))?;
             let mut list = usages.find(std::slice::from_ref(&target)).pop().unwrap_or_default();
-            if include_declaration {
+            // A PHP built-in symbol has no declaration in the project.
+            if include_declaration && !is_built_in(&target) {
                 list.insert(0, Reference { file: target.location.file.clone(), range: target.range() });
             }
 
@@ -2827,6 +2834,78 @@ mod tests {
         // A declaration goes to itself.
         let definition = &out.iter().find(|m| m["id"] == 4).unwrap()["result"];
         assert_eq!(definition, &json!({"uri": card_uri, "range": {"start": {"line": 6, "character": 9}, "end": {"line": 6, "character": 9}}}));
+
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn the_references_of_a_built_in_function_have_no_declaration() {
+        let dir = crate::tests::temp_dir();
+        std::fs::write(dir.join("composer.json"), "{}").unwrap();
+        std::fs::create_dir_all(dir.join("src")).unwrap();
+        let page = dir.join("src/index.phem");
+        let page_text = "<?phem\nnamespace App;\n\nfunction Home(string $s)\n{\n    return mb_strlen($s) + mb_strlen('a');\n}\n";
+        std::fs::write(&page, page_text).unwrap();
+        let page_uri = lsp::Url::from_file_path(&page).unwrap();
+
+        let mut server = Server::new(Vec::new());
+        let input = [
+            json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"capabilities": {}}}),
+            json!({"jsonrpc": "2.0", "method": "textDocument/didOpen", "params": {"textDocument": {"uri": page_uri, "languageId": "phem", "version": 1, "text": page_text}}}),
+            json!({"jsonrpc": "2.0", "id": 2, "method": "textDocument/references", "params": {"textDocument": {"uri": page_uri}, "position": {"line": 5, "character": 12}, "context": {"includeDeclaration": true}}}),
+            json!({"jsonrpc": "2.0", "id": 3, "method": "textDocument/definition", "params": {"textDocument": {"uri": page_uri}, "position": {"line": 5, "character": 12}}}),
+        ];
+        let bytes: String = input.into_iter().map(frame).collect();
+        let mut reader = BufReader::new(bytes.as_bytes());
+        while let Some(m) = read_message(&mut reader).unwrap() {
+            server.handle(m);
+        }
+
+        let out = responses(&server.out);
+
+        // The two calls, and not the stub of the declaration.
+        let call = |character: u32| json!({"uri": page_uri, "range": {"start": {"line": 5, "character": character}, "end": {"line": 5, "character": character + 9}}});
+        let references = &out.iter().find(|m| m["id"] == 2).unwrap()["result"];
+        assert_eq!(references, &json!([call(11), call(27)]));
+
+        // A built-in function has no definition.
+        assert_eq!(out.iter().find(|m| m["id"] == 3).unwrap()["result"], Value::Null);
+
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn a_constant_goes_to_its_name_in_an_open_document() {
+        let dir = crate::tests::temp_dir();
+        std::fs::write(dir.join("composer.json"), "{}").unwrap();
+        std::fs::create_dir_all(dir.join("src")).unwrap();
+        let limits = dir.join("src/Limits.phem");
+        std::fs::write(&limits, "<?phem\nnamespace App;\n\nconst LIMIT = 3;\n").unwrap();
+        let page = dir.join("src/index.phem");
+        let page_text = "<?phem\nnamespace App;\n\nfunction Home()\n{\n    return LIMIT;\n}\n";
+        std::fs::write(&page, page_text).unwrap();
+        let limits_uri = lsp::Url::from_file_path(&limits).unwrap();
+        let page_uri = lsp::Url::from_file_path(&page).unwrap();
+
+        // Two new lines before the constant, not saved.
+        let limits_text = "<?phem\nnamespace App;\n\n// The limits.\n\nconst LIMIT = 3;\n";
+
+        let mut server = Server::new(Vec::new());
+        let input = [
+            json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"capabilities": {}}}),
+            json!({"jsonrpc": "2.0", "method": "textDocument/didOpen", "params": {"textDocument": {"uri": limits_uri, "languageId": "phem", "version": 1, "text": limits_text}}}),
+            json!({"jsonrpc": "2.0", "method": "textDocument/didOpen", "params": {"textDocument": {"uri": page_uri, "languageId": "phem", "version": 1, "text": page_text}}}),
+            json!({"jsonrpc": "2.0", "id": 2, "method": "textDocument/definition", "params": {"textDocument": {"uri": page_uri}, "position": {"line": 5, "character": 13}}}),
+        ];
+        let bytes: String = input.into_iter().map(frame).collect();
+        let mut reader = BufReader::new(bytes.as_bytes());
+        while let Some(m) = read_message(&mut reader).unwrap() {
+            server.handle(m);
+        }
+
+        let out = responses(&server.out);
+        let at = json!({"line": 5, "character": 6});
+        assert_eq!(out.iter().find(|m| m["id"] == 2).unwrap()["result"], json!({"uri": limits_uri, "range": {"start": at, "end": at}}));
 
         std::fs::remove_dir_all(dir).unwrap();
     }

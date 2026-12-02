@@ -29,26 +29,7 @@ plugins.
   wasm). The incremental sync and a debounce are not necessary: a `didChange` takes 20 µs, and
   the server checks only when no message waits.
 
-### 2. Definition and usages of the global constants and the built-ins
-
-- **Gap:** a global constant of the project has a hover, but no go to definition: the parser
-  keeps no offset for a constant (`Constant` in `decl.rs` has only `fqn`). Find references on a
-  built-in function or class gives nothing, because a built-in symbol has no declaration in the
-  project.
-- **Example:**
-
-  ```php
-  const LIMIT = 10;
-  $n = LIM|IT;                           // F12: no result today. Proposal: the `const` line.
-  $n = mb_str|len($s);                   // Shift+F12: no result today. Proposal: the calls of
-                                         // mb_strlen() in the project.
-  ```
-
-- **To analyze:** add the offset to `Constant` (also for `define('NAME', ...)`). For the usages of
-  a built-in, `Usages` needs a declaration that is not in a file: the stub path must never go to
-  the editor as a URI. Find references of a constant is a separate step.
-
-### 3. Parse time of the stubs in the editors
+### 2. Parse time of the stubs in the editors
 
 - **Gap:** the server parses all the stubs at the first lookup that needs them. With the 30
   extensions (3671 symbols), the parse takes 31 ms in a native release build (22 ms with 12
@@ -59,7 +40,7 @@ plugins.
   --ignored --nocapture`) and in VS Code. If it is slow, parse one extension at a time, when a
   lookup needs it.
 
-### 4. Twig code in a quoted attribute value
+### 3. Twig code in a quoted attribute value
 
 - **Gap:** the scanner of the language server reads a quoted attribute value as text, but Phem
   compiles the Twig code in it (`attr="text {{ expr }}"`). There, the route names, the
@@ -74,6 +55,21 @@ plugins.
 
 - **To analyze:** a `Context::Twig` inside `Context::AttrValue` in `scanner.rs`, so that all the
   Twig features work in a quoted value.
+
+### 4. References of a global constant
+
+- **Gap:** since 2026-12-02, a global constant of the project has a go to definition, but find
+  references, the rename and the move of a file do not know its usages: `declarations()` in
+  `references.rs` has no global constant.
+- **Example:**
+
+  ```php
+  const LIMIT = 10;                      // Shift+F12: no result today. Proposal: each `LIMIT`
+  $n = LIMIT;                            // that resolves to it, also `{{ LIMIT }}` in Twig.
+  ```
+
+- **To analyze:** a `DeclKind::GlobalConstant` from `Parsed::constants` (its offset is there). The
+  names of the constants have case. A moved file then can change the names of its constants.
 
 ## Features from React and Next.js
 

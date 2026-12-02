@@ -259,6 +259,8 @@ pub struct Class {
 #[derive(Clone, Debug)]
 pub struct Constant {
     pub fqn: String,
+    /// The start of the name: after `const`, or in the string of `define('NAME', ...)`.
+    pub offset: usize,
 }
 
 #[derive(Clone, Debug)]
@@ -598,14 +600,14 @@ impl Parser<'_> {
             if word == "const" && self.peek_id(1) && self.peek_is(2, "=") {
                 self.k += 1;
                 let name = self.next();
-                self.out.constants.push(Constant { fqn: join_name(&self.namespace, &name.v) });
+                self.out.constants.push(Constant { fqn: join_name(&self.namespace, &name.v), offset: name.start });
                 continue;
             }
 
             if word == "define" && self.peek_is(1, "(") {
                 // define('NAME', ...): the name is masked as a string, so read it from the text.
-                if let Some(name) = define_name(&self.text[tok.end..]) {
-                    self.out.constants.push(Constant { fqn: name.trim_start_matches('\\').to_string() });
+                if let Some((name, at)) = define_name(&self.text[tok.end..]) {
+                    self.out.constants.push(Constant { fqn: name.trim_start_matches('\\').to_string(), offset: tok.end + at });
                 }
             }
 
@@ -1132,16 +1134,20 @@ impl Parser<'_> {
     }
 }
 
-/// `('NAME'` at the start of the text after `define`.
-fn define_name(rest: &str) -> Option<&str> {
-    let rest = rest.trim_start().strip_prefix('(')?.trim_start();
+/// `('NAME'` at the start of the text after `define`: the name, and the offset of its first
+/// letter in the text (after a leading `\\`).
+fn define_name(text: &str) -> Option<(&str, usize)> {
+    let rest = text.trim_start().strip_prefix('(')?.trim_start();
     let quote = rest.chars().next().filter(|c| *c == '\'' || *c == '"')?;
     let body = &rest[1..];
     let end = body.find(quote)?;
     let name = &body[..end];
     let valid = name.trim_start_matches('\\').chars().next().is_some_and(|c| c.is_ascii_alphabetic() || c == '_')
         && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '\\');
-    valid.then_some(name)
+
+    let offset = text.len() - body.len() + (name.len() - name.trim_start_matches('\\').len());
+
+    valid.then_some((name, offset))
 }
 
 pub fn has_attr(attrs: &[String], name: &str) -> bool {

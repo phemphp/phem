@@ -18,7 +18,7 @@ use crate::complete::rel;
 use crate::decl::{join_name, namespace_of, short_name, UseKind};
 use crate::imports::imports_of;
 use crate::project::{route_name, routes_of, SymbolKind};
-use crate::references::{called_by_name, has_word, in_twig_string, target_at, DeclKind, Declaration, Usages};
+use crate::references::{called_by_name, has_word, in_twig_string, is_built_in, target_at, DeclKind, Declaration, Usages};
 use crate::resolve::{symbol_at, Location};
 use crate::stubs;
 use crate::twig::declared_names;
@@ -98,9 +98,9 @@ pub fn prepare(index: &Index, offset: usize) -> Result<Option<Target>, String> {
 
     let range = word_at(text, offset);
     let word = &text[range.0..range.1];
-    let Some(declaration) = target_at(index, offset) else {
+    let Some(declaration) = target_at(index, offset).filter(|d| !is_built_in(d)) else {
         // A PHP built-in symbol has no declaration in the project.
-        if symbol_at(index, offset).is_some_and(|s| s.built_in) {
+        if symbol_at(index, offset).is_some_and(|s| s.built_in.is_some()) {
             return Err(format!("`{word}` is in PHP: the rename changes only the declarations of the `.phem` files of the project"));
         }
 

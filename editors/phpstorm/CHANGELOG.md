@@ -2,6 +2,11 @@
 
 ## 0.11.0
 
+- Go to definition works on a global constant (`const LIMIT = 10;`, `define('LIMIT', 10)`),
+  also from a `use const` import. Find references on a PHP built-in function, class or method
+  (`mb_strlen($s)`, `new \DateTimeImmutable()`) gives its usages in the project.
+- Go to definition of a declaration in another open file with unsaved changes goes to its name
+  in the text of the editor, not to the place of the name in the file on disk.
 - The signature help shows each overload of a PHP built-in function, and it selects the
   overload that takes the arguments (`strtr($s, |` selects `strtr(string $str, array
   $replace_pairs)`). The hover shows each overload. The `Dom` namespace of PHP comes after the

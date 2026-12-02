@@ -4,14 +4,18 @@
 //! project. Each name with the name of the declaration is a candidate: it is a reference when the
 //! resolver of the definition ([`symbol_at`]) resolves it to the declaration.
 //!
+//! A PHP built-in function, class, member or constant has its declaration in the PHP stubs: its
+//! references are the names in the project that resolve to it.
+//!
 //! The rename uses the same search for each name in the code ([`Usages::occurrences`]): an import,
 //! a closing tag and a slot tag also have the name.
 
 use crate::classes::{Index, Source};
 use crate::decl::Parsed;
 use crate::project::{routes_of, Project};
-use crate::resolve::{symbol_at, Location};
+use crate::resolve::{symbol_at, Location, Symbol};
 use crate::scanner::{scan, Context};
+use crate::stubs;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
@@ -118,17 +122,29 @@ pub fn declaration_at(parsed: &Parsed, file: &Path, offset: usize) -> Option<Dec
 }
 
 /// The declaration at `offset` of the current source: the declaration with its name there, or
-/// the declaration of the symbol there.
+/// the declaration of the symbol there. The declaration of a PHP built-in symbol is in its stub
+/// file: see [`is_built_in`].
 pub fn target_at(index: &Index, offset: usize) -> Option<Declaration> {
     let current = &index.current;
     if let Some(d) = declaration_at(&current.parsed, &current.file, offset) {
         return Some(d);
     }
 
-    let location = symbol_at(index, offset)?.location?;
+    let location = declared_at(symbol_at(index, offset)?)?;
     let source = index.source(&location.file)?;
 
     declarations(&source.parsed, &location.file).into_iter().find(|d| d.location == location)
+}
+
+/// The declaration of a symbol: in the project, or in the PHP stubs for a built-in symbol.
+fn declared_at(symbol: Symbol) -> Option<Location> {
+    symbol.location.or(symbol.built_in)
+}
+
+/// Whether a declaration is a PHP built-in symbol. Its file is a stub, not a file on disk, so it
+/// never goes to the editor.
+pub fn is_built_in(declaration: &Declaration) -> bool {
+    stubs::is_stub(&declaration.location.file)
 }
 
 /// The sources of a project, where the references are: the `.phem` files, and the `.php` files
@@ -246,9 +262,10 @@ impl<'p> Usages<'p> {
                 }
 
                 let Some(symbol) = symbol_at(&index, start) else { continue };
-                let Some(location) = symbol.location else { continue };
+                let range = symbol.range;
+                let Some(location) = declared_at(symbol) else { continue };
                 for &i in list.iter().filter(|&&i| *words[i].1 == location) {
-                    found[i].push(Match { file: source.file.clone(), word: (start, end), symbol: symbol.range });
+                    found[i].push(Match { file: source.file.clone(), word: (start, end), symbol: range });
                 }
             }
         }
