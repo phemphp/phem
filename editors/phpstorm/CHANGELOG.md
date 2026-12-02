@@ -2,6 +2,8 @@
 
 ## 0.11.0
 
+- The translation keys of `translations/` complete in `{{ 'cart.|'|trans }}` and
+  `{{ t('cart.|') }}`, with the text of each locale (YAML, XLIFF, PHP and JSON files).
 - Refactors of the markup: **Wrap with Element** puts the selected markup in a new `<div>`, and
   **Extract Component** moves it to a new function component in a new file
   (`NewComponent.phem`), with a parameter for each variable that it reads.

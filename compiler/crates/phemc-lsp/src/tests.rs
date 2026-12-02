@@ -715,6 +715,21 @@ return [
 ];
 ",
     ),
+    ("translations/messages.en.yaml", "cart:\n    empty: Your cart is empty\n    total: 'Total: %amount%'\nwelcome: |\n    Hello\n    and welcome\n"),
+    (
+        "translations/messages.fr.xlf",
+        r#"<?xml version="1.0" encoding="utf-8"?>
+<xliff xmlns="urn:oasis:names:tc:xliff:document:1.2" version="1.2">
+  <file source-language="en" target-language="fr" datatype="plaintext" original="file.ext">
+    <body>
+      <trans-unit id="1" resname="cart.empty"><source>cart.empty</source><target>Votre panier est vide</target></trans-unit>
+      <trans-unit id="2" resname="only.fr"><source>only.fr</source><target>Seulement en français</target></trans-unit>
+    </body>
+  </file>
+</xliff>
+"#,
+    ),
+    ("translations/admin.en.php", "<?php\n\nreturn [\n    'user' => ['name' => 'Name', \"it's\" => 'Quote'],\n];\n"),
 ];
 
 /// The root of the fixture project, made once for all the tests.
@@ -1324,6 +1339,51 @@ fn the_routes_of_the_router_cache_in_path() {
     assert_eq!(r.items.iter().filter(|i| i.label == "gallery").count(), 1);
     assert!(r.find("phem_event.gallery").is_none());
     assert!(r.items.iter().all(|i| !i.label.contains('\\')), "no class-name alias");
+}
+
+#[test]
+fn the_translation_keys_of_trans_and_t() {
+    let r = run(&twig_fn("", "<p>{{ 'cart.‸'|trans }}</p>"));
+    assert_eq!(r.sorted(), ["cart.empty", "cart.total", "only.fr", "welcome"]);
+    assert_eq!(r.get("cart.empty").detail, "Your cart is empty");
+    assert_eq!(r.get("cart.empty").documentation.as_deref(), Some("`en`: Your cart is empty\n\n`fr`: Votre panier est vide\n\nDefined in `translations/messages.en.yaml`"));
+    assert_eq!(r.get("only.fr").documentation.as_deref(), Some("`fr`: Seulement en français\n\nDefined in `translations/messages.fr.xlf`"));
+    assert_eq!(r.get("welcome").detail, "Hello…");
+    assert_eq!(r.slice(r.get("cart.empty").range), "cart.");
+
+    let r = run(&twig_fn("", "<p>{{ 'cart.‸old'|trans({}, 'messages') }}</p>"));
+    assert_eq!(r.slice(r.get("cart.total").range), "cart.old", "the item replaces the string");
+
+    let r = run(&twig_fn("", "<p>{{ t(\"‸\", {}, 'admin') }}</p>"));
+    assert_eq!(r.sorted(), ["user.it's", "user.name"]);
+    assert_eq!(r.get("user.name").detail, "Name");
+
+    let r = run(&twig_fn("", "<p>{{ '‸'|trans({}, 'admin') }}</p>"));
+    assert_eq!(r.sorted(), ["user.name"], "no key with the quote of the string");
+}
+
+#[test]
+fn the_translation_keys_of_an_expression_domain_are_of_all_domains() {
+    let r = run(&twig_fn("", "<p>{{ \"‸\"|trans({}, domain) }}</p>"));
+    assert!(r.find("cart.empty").is_some());
+    assert!(r.find("user.it's").is_some());
+    assert!(r.get("user.name").documentation.as_deref().unwrap().ends_with("Domain `admin`"));
+}
+
+#[test]
+fn the_default_domain_of_another_markup_literal_does_not_count() {
+    let source = format!("{TWIG_USES}function Admin()\n{{\n    return <div>{{% trans_default_domain 'admin' %}}</div>;\n}}\n\nfunction HomePage()\n{{\n    return <p>{{{{ 'cart.‸'|trans }}}}</p>;\n}}\n");
+    assert_eq!(run(&source).sorted(), ["cart.empty", "cart.total", "only.fr", "welcome"]);
+
+    let source = format!("{TWIG_USES}function HomePage()\n{{\n    return <div>{{% trans_default_domain 'admin' %}}<p>{{{{ '‸'|trans }}}}</p></div>;\n}}\n");
+    assert_eq!(run(&source).sorted(), ["user.name"]);
+}
+
+#[test]
+fn no_translation_keys_for_another_string() {
+    assert!(run(&twig_fn("", "<p>{{ 'cart.‸' }}</p>")).items.is_empty());
+    assert!(run(&twig_fn("", "<p>{{ 'cart.‸'|upper }}</p>")).items.is_empty());
+    assert!(run(&twig_fn("", "<p>{{ '‸'|trans({}, 'unknown') }}</p>")).items.is_empty());
 }
 
 #[test]

@@ -9,6 +9,7 @@
 //! 'blog_show' => [['slug'], ['_controller' => 'App\\Controller\\BlogController::show'], [], [['variable', '/', '[^/]++', 'slug', true], ['text', '/blog']], [], [], []],
 //! ```
 
+use crate::php_value::{list, string, Reader, Value};
 use crate::project::{Route, RouteKind};
 use std::cell::RefCell;
 use std::collections::HashSet;
@@ -84,7 +85,7 @@ fn route(line: &str, file: &Path) -> Option<Route> {
         return None;
     }
 
-    let mut reader = Reader { s: line.as_bytes(), i: 0 };
+    let mut reader = Reader::new(line);
     let Value::Str(name) = reader.value()? else { return None };
     reader.ws();
     if !reader.eat("=>") {
@@ -118,187 +119,6 @@ fn route(line: &str, file: &Path) -> Option<Route> {
     let fqn = default("_phem_page").or_else(|| default("_controller")).unwrap_or_default();
 
     Some(Route { kind: RouteKind::Cached, name, default_name: false, path, fqn, file: file.to_path_buf(), offset: 0 })
-}
-
-/// A PHP value of the file.
-enum Value {
-    Str(String),
-    /// The items of an array: the key (`None` for a plain item and an integer key) and the value.
-    List(Vec<(Option<String>, Value)>),
-    /// `true`, `false`, `null`, a number.
-    Other,
-}
-
-fn string(value: &Value) -> Option<&str> {
-    match value {
-        Value::Str(s) => Some(s),
-        _ => None,
-    }
-}
-
-fn list(value: &Value) -> Option<&[(Option<String>, Value)]> {
-    match value {
-        Value::List(l) => Some(l),
-        _ => None,
-    }
-}
-
-/// Reads the PHP values of one line.
-struct Reader<'a> {
-    s: &'a [u8],
-    i: usize,
-}
-
-impl Reader<'_> {
-    fn ws(&mut self) {
-        while self.s.get(self.i).is_some_and(|c| c.is_ascii_whitespace()) {
-            self.i += 1;
-        }
-    }
-
-    fn eat(&mut self, token: &str) -> bool {
-        if !self.s[self.i..].starts_with(token.as_bytes()) {
-            return false;
-        }
-
-        self.i += token.len();
-
-        true
-    }
-
-    fn value(&mut self) -> Option<Value> {
-        self.ws();
-
-        match *self.s.get(self.i)? {
-            b'\'' | b'"' => self.strings().map(Value::Str),
-            b'[' => self.list().map(Value::List),
-            _ => self.scalar(),
-        }
-    }
-
-    /// A string, or strings joined with `.`: `var_export()` writes a line break and a NUL byte as
-    /// `'a'."\n".'b'` and `'' . "\0" . ''`.
-    fn strings(&mut self) -> Option<String> {
-        let mut text = self.string()?;
-        loop {
-            let at = self.i;
-            self.ws();
-            if !self.eat(".") {
-                self.i = at;
-                return Some(text);
-            }
-
-            self.ws();
-            if !matches!(self.s.get(self.i), Some(b'\'' | b'"')) {
-                return None;
-            }
-
-            text += &self.string()?;
-        }
-    }
-
-    /// A single-quoted or a double-quoted string.
-    fn string(&mut self) -> Option<String> {
-        if self.s[self.i] == b'"' { self.double_quoted() } else { self.single_quoted() }
-    }
-
-    /// A single-quoted string: `\\` is `\`, and `\'` is `'`.
-    fn single_quoted(&mut self) -> Option<String> {
-        self.i += 1;
-
-        let mut bytes = Vec::new();
-        loop {
-            match *self.s.get(self.i)? {
-                b'\'' => break,
-                b'\\' if matches!(self.s.get(self.i + 1), Some(b'\\' | b'\'')) => {
-                    bytes.push(self.s[self.i + 1]);
-                    self.i += 2;
-                }
-                c => {
-                    bytes.push(c);
-                    self.i += 1;
-                }
-            }
-        }
-
-        self.i += 1;
-
-        String::from_utf8(bytes).ok()
-    }
-
-    /// A double-quoted string with no variable: the escapes of `var_export()` and of the dumper
-    /// (`\n`, `\r`, `\t`, `\0`, `\\`, `\"`, `\$`).
-    fn double_quoted(&mut self) -> Option<String> {
-        self.i += 1;
-
-        let mut bytes = Vec::new();
-        loop {
-            match *self.s.get(self.i)? {
-                b'"' => break,
-                b'\\' => {
-                    let escaped = match *self.s.get(self.i + 1)? {
-                        b'n' => b'\n',
-                        b'r' => b'\r',
-                        b't' => b'\t',
-                        b'0' => 0,
-                        c @ (b'\\' | b'"' | b'$') => c,
-                        _ => {
-                            bytes.push(b'\\');
-                            self.i += 1;
-                            continue;
-                        }
-                    };
-                    bytes.push(escaped);
-                    self.i += 2;
-                }
-                c => {
-                    bytes.push(c);
-                    self.i += 1;
-                }
-            }
-        }
-
-        self.i += 1;
-
-        String::from_utf8(bytes).ok()
-    }
-
-    /// `[...]`: the plain items and the `key => value` items.
-    fn list(&mut self) -> Option<Vec<(Option<String>, Value)>> {
-        self.i += 1;
-
-        let mut items = Vec::new();
-        loop {
-            self.ws();
-            if self.eat("]") {
-                return Some(items);
-            }
-
-            let mut value = self.value()?;
-            let mut key = None;
-            self.ws();
-            if self.eat("=>") {
-                key = string(&value).map(str::to_string);
-                value = self.value()?;
-                self.ws();
-            }
-
-            items.push((key, value));
-            if !self.eat(",") && !self.s[self.i..].starts_with(b"]") {
-                return None;
-            }
-        }
-    }
-
-    /// A scalar that is not a string: its text ends at `,`, `]` or a space.
-    fn scalar(&mut self) -> Option<Value> {
-        let start = self.i;
-        while self.s.get(self.i).is_some_and(|c| !matches!(c, b',' | b']' | b'[' | b'\'' | b'"') && !c.is_ascii_whitespace()) {
-            self.i += 1;
-        }
-
-        (self.i > start).then_some(Value::Other)
-    }
 }
 
 #[cfg(test)]

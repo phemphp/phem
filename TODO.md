@@ -11,19 +11,17 @@ The gaps of the language server (`compiler/crates/phemc-lsp`), the VS Code exten
 items are in the order of their value. A change of the language server needs a release of the
 plugins.
 
-### 1. Twig translation keys and assets
+### 1. Twig assets
 
-- **Gap:** `|trans` and `asset('...')` have no completion. A wrong key or path shows only in the
-  browser.
+- **Gap:** `asset('...')` has no completion. A wrong path shows only in the browser. The
+  translation keys of `|trans` and `t()` complete since 2026-12-02.
 - **Example:**
 
   ```php
-  {{ 'cart.empty'|trans }}               // proposal: the keys of translations/messages.en.yaml
   <img src="{{ asset('images/|') }}" />  // proposal: the files of assets/images/
   ```
 
-- **To analyze:** the formats of the translation files (YAML, XLIFF, PHP) and the domains. For
-  `asset()`, the paths of AssetMapper (`asset_mapper.paths`). Each part is a separate change.
+- **To analyze:** the paths of AssetMapper (`asset_mapper.paths`), and the files of `public/`.
 
 ### 2. Performance of a change
 

@@ -44,8 +44,8 @@ Rust.
   files in your source directory, because one file can use the components of another file.
 - **Completion** for components and their props and slots, the values of a backed enum prop
   (`<Button variant="|" />`), HTML elements and attributes, Phem events (`onClick`) and
-  attributes (`phem:loading`), Twig variables, filters and tags, PHP members, and route names in
-  `path('...')`. The Twig filters, functions and tests also include the methods of the app with
+  attributes (`phem:loading`), Twig variables, filters and tags, PHP members, route names in
+  `path('...')`, and the translation keys of `translations/` in `'...'|trans` and `t('...')`. The Twig filters, functions and tests also include the methods of the app with
   `#[AsTwigFilter]`, `#[AsTwigFunction]` and `#[AsTwigTest]`, and the route names include the
   `#[Route]` controllers and the routes of the router cache (`config/routes/` and the bundles). For the built-in controllers: the names in `data-controller`, the
   `data-phem-<controller>-target` attributes and their parts, and the

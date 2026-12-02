@@ -11,6 +11,7 @@ use crate::project::{FileComponent, RouteKind, Symbol, SymbolKind};
 use crate::scanner::{scan, Context, TwigContext};
 use crate::scope::{chain_start, Scope};
 use crate::stubs;
+use crate::trans_call::trans_key;
 use crate::twig::{AttrKind, TwigEnv, VarSource};
 use crate::types::{is_builtin, resolve_name};
 use phemc_syntax::doc::doc_tags;
@@ -140,6 +141,16 @@ pub fn esc(s: &str) -> String {
     }
 
     out
+}
+
+/// The first line of a text, cut to 60 characters.
+fn one_line(text: &str) -> String {
+    let line = text.lines().next().unwrap_or("");
+    if line.chars().count() > 60 || line.len() < text.trim_end().len() {
+        return line.chars().take(60).collect::<String>().trim_end().to_string() + "…";
+    }
+
+    line.to_string()
 }
 
 fn is_word_byte(c: u8) -> bool {
@@ -865,7 +876,9 @@ impl<'a, 'p> Completer<'a, 'p> {
         }
 
         if ctx.in_string() {
-            return self.route_items(ctx);
+            let mut items = self.route_items(ctx);
+            items.extend(self.message_items(ctx));
+            return items;
         }
 
         self.twig_items(ctx)
@@ -1119,6 +1132,33 @@ impl<'a, 'p> Completer<'a, 'p> {
                     _ => format!("`{}`\n\nDefined in `{}`", r.fqn, rel(self.root(), &r.file)),
                 };
                 Item::new(&r.name, ItemKind::Value, (start.max(quote + 1), end), format!("0{}", r.name)).detail(&r.path).doc(Some(doc)).insert(&r.name)
+            })
+            .collect()
+    }
+
+    /// `'...'|trans` and `t('...`: the translation keys of the domain, with their texts.
+    fn message_items(&self, ctx: &TwigContext) -> Vec<Item> {
+        let quote = ctx.quote.unwrap();
+        let Some(key) = trans_key(self.text, ctx.literal.unwrap_or(0), ctx.start, quote, self.offset) else { return vec![] };
+
+        let q = self.text.as_bytes()[quote] as char;
+        let range = (quote + 1, key.close.unwrap_or(self.offset));
+
+        self.index
+            .project
+            .translations
+            .catalog()
+            .messages
+            .iter()
+            .filter(|m| key.domain.as_ref().is_none_or(|d| *d == m.domain) && !m.key.contains([q, '\\', '\n']))
+            .map(|m| {
+                let mut doc: Vec<String> = m.texts.iter().map(|t| format!("`{}`: {}", t.locale, t.text.replace('\n', " "))).collect();
+                doc.push(format!("Defined in `{}`", rel(self.root(), &m.text().file)));
+                if key.domain.is_none() {
+                    doc.push(format!("Domain `{}`", m.domain));
+                }
+
+                Item::new(&m.key, ItemKind::Value, range, format!("0{}", m.key)).detail(one_line(&m.text().text)).doc(Some(doc.join("\n\n"))).insert(&m.key)
             })
             .collect()
     }

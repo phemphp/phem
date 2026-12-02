@@ -25,6 +25,7 @@ mod indent;
 mod markup_classes;
 mod moves;
 mod organize;
+mod php_value;
 mod project;
 mod references;
 mod rename;
@@ -43,10 +44,13 @@ mod stubs;
 mod symbols;
 mod tags;
 mod templates;
+mod trans_call;
+mod translations;
 mod twig;
 mod types;
 mod workspace_symbols;
 mod wrap;
+mod yaml;
 
 #[cfg(test)]
 mod tests;
