@@ -570,21 +570,22 @@ impl<'a, 'p> Completer<'a, 'p> {
             add(name, format!("{name}=\"${{1}}\""), "ARIA attribute", format!("4{name}"), None);
         }
 
-        // The built-in controllers. Stimulus reads a value only on the element of its controller,
-        // so the values are those of the controllers of this tag. A part can be in another file
-        // than its controller: each `-target` attribute shows, and those of the controllers of
-        // this tag and of the elements around it come first.
-        let own = controllers.last().map_or(vec![], |value| built_in(value));
+        // The controllers. Stimulus reads a value only on the element of its controller, so the
+        // values are those of the controllers of this tag. A part can be in another file than its
+        // controller: each `-target` attribute shows, and those of the controllers of this tag and
+        // of the elements around it come first.
+        let all = self.index.project.stimulus.controllers();
+        let own = controllers.last().map_or(vec![], |value| all.of_value(value));
         for controller in &own {
-            for (value, ty) in controller.values {
-                let name = controller.value_attribute(value);
-                let doc = controllers::hover(controller, Some(&Part::Value(value, ty)), None);
-                add(&name, format!("{name}=\"${{1}}\""), &format!("{ty} value of {}", controller.name), format!("1{name}"), Some(&doc));
+            for value in &controller.values {
+                let name = controller.value_attribute(&value.name);
+                let doc = controllers::hover(controller, Some(&Part::Value(value)), None);
+                add(&name, format!("{name}=\"${{1}}\""), &format!("{} value of {}", value.ty, controller.name), format!("1{name}"), Some(&doc));
             }
         }
 
-        let in_scope: Vec<&Controller> = controllers.iter().flat_map(|value| built_in(value)).collect();
-        for controller in controllers::CONTROLLERS.iter().filter(|c| !c.targets.is_empty()) {
+        let in_scope: Vec<&Controller> = controllers.iter().flat_map(|value| all.of_value(value)).collect();
+        for controller in all.iter().filter(|c| !c.targets.is_empty()) {
             let name = controller.target_attribute();
             let rank = if in_scope.iter().any(|c| c.name == controller.name) { '1' } else { '5' };
             let doc = controllers::hover(controller, Some(&Part::Target), None);
@@ -599,9 +600,9 @@ impl<'a, 'p> Completer<'a, 'p> {
         items
     }
 
-    /// `data-controller="...` and `data-phem-dialog-target="...`: the names of the built-in
-    /// controllers, and the parts of a controller. The value is a list with spaces: the names
-    /// that it has do not show again. `None` for another attribute.
+    /// `data-controller="...` and `data-phem-dialog-target="...`: the names of the controllers,
+    /// and the parts of a controller. The value is a list with spaces: the names that it has do
+    /// not show again. `None` for another attribute.
     fn controller_values(&self, attr: &str, quote: usize) -> Option<Vec<Item>> {
         let (start, end) = self.word(|c| c.is_ascii_alphanumeric() || c == b'-');
         let range = (start.max(quote + 1), end);
@@ -610,20 +611,21 @@ impl<'a, 'p> Completer<'a, 'p> {
         let close = self.text.as_bytes()[quote] as char;
         let value_end = self.text[end..].find([close, '\n']).map_or(self.text.len(), |i| end + i);
         let present: Vec<&str> = self.text[quote + 1..range.0].split_whitespace().chain(self.text[end..value_end].split_whitespace()).collect();
+        let all = self.index.project.stimulus.controllers();
 
         if attr == "data-controller" {
-            let items = controllers::CONTROLLERS.iter().filter(|c| !present.contains(&c.name)).enumerate().map(|(i, c)| {
-                Item::new(c.name, ItemKind::Value, range, format!("{i:03}")).detail(c.summary).doc(Some(controllers::hover(c, None, None))).insert(c.name)
+            let items = all.iter().filter(|c| !present.contains(&c.name.as_str())).enumerate().map(|(i, c)| {
+                Item::new(&c.name, ItemKind::Value, range, format!("{i:03}")).detail(&c.detail).doc(Some(controllers::hover(c, None, None))).insert(&c.name)
             });
 
             return Some(items.collect());
         }
 
-        let (controller, Part::Target) = controllers::attribute(attr)? else { return None };
-        let items = controller.targets.iter().filter(|t| !present.contains(t)).enumerate().map(|(i, target)| {
-            let doc = controllers::hover(controller, Some(&Part::Target), Some(target));
+        let (controller, Part::Target) = all.attribute(attr)? else { return None };
+        let items = controller.targets.iter().filter(|t| !present.contains(&t.name.as_str())).enumerate().map(|(i, target)| {
+            let doc = controllers::hover(controller, Some(&Part::Target), Some(&target.name));
 
-            Item::new(*target, ItemKind::Value, range, format!("{i:03}")).detail(format!("part of {}", controller.name)).doc(Some(doc)).insert(*target)
+            Item::new(&target.name, ItemKind::Value, range, format!("{i:03}")).detail(format!("part of {}", controller.name)).doc(Some(doc)).insert(&target.name)
         });
 
         Some(items.collect())
@@ -1250,11 +1252,6 @@ impl<'a, 'p> Completer<'a, 'p> {
 
         item
     }
-}
-
-/// The built-in controllers of a `data-controller` value: a list of names with spaces.
-fn built_in(value: &str) -> Vec<&'static Controller> {
-    value.split_whitespace().filter_map(controllers::find).collect()
 }
 
 fn use_kind(word: Option<&str>) -> SymbolKind {

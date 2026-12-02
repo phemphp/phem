@@ -364,35 +364,44 @@ impl Resolver<'_, '_> {
         Some(Symbol { built_in: false, role: Role::Html, call: None, range, location: None, hover: Some(format!("{}\n\n{doc}", code("html", name))) })
     }
 
-    /// `data-controller`, or an attribute of a built-in controller: a part or a value.
+    /// `data-controller`, or an attribute of a controller: a part or a value. The attribute of a
+    /// value goes to the value in the controller file.
     fn controller_attr(&self, name: &str, range: (usize, usize)) -> Option<Symbol> {
-        let hover = if name == "data-controller" {
+        if name == "data-controller" {
             let doc = "The Stimulus controllers of the element: a list of names with spaces. The names of the built-in controllers of Phem start with `phem-`.";
+            let hover = format!("{}\n\n{doc}", code("html", name));
 
-            format!("{}\n\n{doc}", code("html", name))
-        } else {
-            let (controller, part) = controllers::attribute(name)?;
+            return Some(Symbol { built_in: false, role: Role::Html, call: None, range, location: None, hover: Some(hover) });
+        }
 
-            controllers::hover(controller, Some(&part), None)
+        let all = self.index.project.stimulus.controllers();
+        let (controller, part) = all.attribute(name)?;
+        let location = match part {
+            Part::Target => controller.location.clone(),
+            Part::Value(value) => value.location.clone(),
         };
+        let hover = controllers::hover(controller, Some(&part), None);
 
-        Some(Symbol { built_in: false, role: Role::Html, call: None, range, location: None, hover: Some(hover) })
+        Some(Symbol { built_in: false, role: Role::Html, call: None, range, location, hover: Some(hover) })
     }
 
-    /// A word of a quoted attribute value: the name of a built-in controller in
-    /// `data-controller`, or the name of a part in a `-target` attribute.
+    /// A word of a quoted attribute value: the name of a controller in `data-controller`, or the
+    /// name of a part in a `-target` attribute. It goes to the controller file.
     fn attr_value(&self, attr: &str, range: (usize, usize)) -> Option<Symbol> {
         let word = self.text.get(range.0..range.1)?;
-        let hover = if attr == "data-controller" {
-            controllers::hover(controllers::find(word)?, None, None)
-        } else {
-            let (controller, Part::Target) = controllers::attribute(attr)? else { return None };
-            let target = controller.targets.iter().find(|t| **t == word)?;
+        let all = self.index.project.stimulus.controllers();
+        let (hover, location) = if attr == "data-controller" {
+            let controller = all.find(word)?;
 
-            controllers::hover(controller, Some(&Part::Target), Some(target))
+            (controllers::hover(controller, None, None), controller.location.clone())
+        } else {
+            let (controller, Part::Target) = all.attribute(attr)? else { return None };
+            let target = controller.target(word)?;
+
+            (controllers::hover(controller, Some(&Part::Target), Some(&target.name)), target.location.clone())
         };
 
-        Some(Symbol { built_in: false, role: Role::Html, call: None, range, location: None, hover: Some(hover) })
+        Some(Symbol { built_in: false, role: Role::Html, call: None, range, location, hover: Some(hover) })
     }
 
     /// A Twig filter, function or test: `head` is the Twig code of the hover. An app item goes to

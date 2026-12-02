@@ -8,6 +8,12 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- The editors complete the Stimulus controllers of the app (`assets/controllers/`) and of the
+  packages that `assets/controllers.json` enables, after the built-in controllers: the names in
+  `data-controller`, the `data-<controller>-target` attributes and their parts, and the
+  `data-<controller>-<name>-value` attributes. The hover shows the doc comment and the file of a
+  controller, and go to definition opens the controller file. See
+  [Editor support](docs/editors.md#what-the-language-server-does).
 - The move of a `.phem` file or a folder to another directory in the editors changes the
   namespace of the moved files to the PSR-4 namespace of the new directory. It also changes the
   imports, the qualified names and the default route names of the moved functions and classes in

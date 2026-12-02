@@ -374,7 +374,7 @@ impl<W: Write> Server<W> {
             return;
         }
 
-        let watchers: Vec<_> = ["**/*.phem", "**/*.php", "**/composer.json", "**/composer/installed.json"]
+        let watchers: Vec<_> = ["**/*.phem", "**/*.php", "**/composer.json", "**/composer/installed.json", "**/assets/controllers/**", "**/assets/controllers.json"]
             .iter()
             .map(|g| lsp::FileSystemWatcher { glob_pattern: lsp::GlobPattern::String(g.to_string()), kind: None })
             .collect();
@@ -493,6 +493,18 @@ impl<W: Write> Server<W> {
             self.roots.clear();
             self.sources.clear();
             self.root_errors.clear();
+            return;
+        }
+
+        // A Stimulus controller of the app, or the controllers of the packages: the completion
+        // reads them again.
+        let mut stimulus = false;
+        for project in self.projects.values().filter(|p| p.stimulus.watches(file)) {
+            project.stimulus.changed();
+            stimulus = true;
+        }
+
+        if stimulus {
             return;
         }
 
@@ -2569,6 +2581,48 @@ mod tests {
         assert_eq!(path[0]["location"]["range"]["end"]["line"], 8);
 
         std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn a_changed_controller_file_changes_the_completion() {
+        let dir = crate::tests::temp_dir();
+        std::fs::write(dir.join("composer.json"), r#"{"autoload": {"psr-4": {"App\\": "src/"}}}"#).unwrap();
+        std::fs::create_dir_all(dir.join("src/Ui")).unwrap();
+        std::fs::create_dir_all(dir.join("assets/controllers")).unwrap();
+        let page = dir.join("src/Ui/HomePage.phem");
+        let text = "<?phem\nnamespace App\\Ui;\n\nfunction HomePage()\n{\n    return <p data-hello-target=\"\">x</p>;\n}\n";
+        std::fs::write(&page, text).unwrap();
+
+        let controller = dir.join("assets/controllers/hello_controller.js");
+        let write_controller = |target: &str| std::fs::write(&controller, format!("export default class extends Controller {{\n    static targets = ['{target}'];\n}}\n")).unwrap();
+        write_controller("name");
+
+        let uri = lsp::Url::from_file_path(&page).unwrap();
+        let character = text.lines().nth(5).unwrap().find("target=\"").unwrap() + 8;
+        let mut id = 1;
+        let mut labels = |server: &mut Server<Vec<u8>>| {
+            id += 1;
+            feed(server, vec![json!({"jsonrpc": "2.0", "id": id, "method": "textDocument/completion", "params": {"textDocument": {"uri": uri}, "position": {"line": 5, "character": character}}})]);
+            let out = responses(&server.out);
+            let items = &out.iter().rev().find(|m| m["id"] == id).unwrap()["result"];
+            items.as_array().unwrap().iter().map(|i| i["label"].as_str().unwrap().to_string()).collect::<Vec<_>>()
+        };
+
+        let mut server = Server::new(Vec::new());
+        feed(
+            &mut server,
+            vec![
+                json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"capabilities": {}, "rootUri": lsp::Url::from_file_path(&dir).unwrap()}}),
+                json!({"jsonrpc": "2.0", "method": "textDocument/didOpen", "params": {"textDocument": {"uri": uri, "languageId": "phem", "version": 1, "text": text}}}),
+            ],
+        );
+        assert_eq!(labels(&mut server), ["name"]);
+
+        // The list stays until the event.
+        write_controller("output");
+        assert_eq!(labels(&mut server), ["name"]);
+        feed(&mut server, vec![file_event(&controller, 2)]);
+        assert_eq!(labels(&mut server), ["output"]);
     }
 
     #[test]

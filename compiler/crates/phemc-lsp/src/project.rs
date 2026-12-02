@@ -8,6 +8,7 @@
 //! The members of the classes come from the class index ([`crate::classes`]), on demand.
 
 use crate::classes::ClassCache;
+use crate::app_controllers::AppControllers;
 use crate::app_index::{AppIndex, TwigCallable, TwigKind};
 use crate::decl::{builtin_components, has_attr, parse, Attribute, Class, Component, Method, Parsed};
 use crate::router_cache::{self, RouterCache};
@@ -101,6 +102,8 @@ pub struct Project {
     pub app: AppIndex,
     /// The routes of the router cache of the `dev` environment.
     pub router_cache: RouterCache,
+    /// The Stimulus controllers of the app and of its packages, with the built-in controllers.
+    pub stimulus: AppControllers,
     /// The PSR-4 directories of the index, with no symbolic links: a directory of a package that
     /// `vendor/` links to (a Composer path repository) is the directory of the package.
     dirs: Vec<PathBuf>,
@@ -112,8 +115,9 @@ pub struct Project {
 
 impl Project {
     pub fn load(root: &Path) -> Self {
-        let mut p = Project { root: root.to_path_buf(), symbols: BTreeMap::new(), phem: BTreeMap::new(), php: BTreeSet::new(), classes: ClassCache::default(), app: AppIndex::default(), router_cache: RouterCache::default(), dirs: vec![], psr4: vec![], packages: vec![] };
+        let mut p = Project { root: root.to_path_buf(), symbols: BTreeMap::new(), phem: BTreeMap::new(), php: BTreeSet::new(), classes: ClassCache::default(), app: AppIndex::default(), router_cache: RouterCache::default(), stimulus: AppControllers::default(), dirs: vec![], psr4: vec![], packages: vec![] };
         let vendor = phemc_sources::vendor_dir(root);
+        p.stimulus = AppControllers::new(root, &vendor);
         if vendor.join("composer/autoload_psr4.php").exists() {
             p.load_vendor(&vendor);
         } else {

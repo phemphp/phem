@@ -25,6 +25,10 @@ pub fn temp_dir() -> PathBuf {
 const FILES: &[(&str, &str)] = &[
     ("composer.json", r#"{"autoload": {"psr-4": {"App\\": "src/"}}, "autoload-dev": {"psr-4": {"App\\Tests\\": "tests/"}}}"#),
     (
+        "assets/controllers/clipboard_controller.js",
+        "import { Controller } from '@hotwired/stimulus';\n\n/**\n * Copies the text of its source.\n */\nexport default class extends Controller {\n    static targets = ['source', 'feedback'];\n    static values = { duration: Number, label: { type: String, default: 'Copy' } };\n}\n",
+    ),
+    (
         "vendor/composer/autoload_psr4.php",
         r"<?php
 $vendorDir = dirname(__DIR__);
@@ -1389,7 +1393,7 @@ fn the_values_of_an_enumerated_attribute() {
 #[test]
 fn data_controller_shows_the_built_in_controllers() {
     let r = run(&html_fn("<div data-controller=\"phem-|\">"));
-    assert_eq!(r.items.len(), 41);
+    assert_eq!(r.items.len(), 42, "the built-in controllers and `clipboard` of the app");
     assert_eq!(r.labels()[..3], ["phem-accordion", "phem-autofocus", "phem-avatar"]);
     let dialog = r.get("phem-dialog");
     assert_eq!((dialog.kind, dialog.detail.as_str(), dialog.insert.as_deref()), (ItemKind::Value, "opens a native `<dialog>` as a modal", Some("phem-dialog")));
@@ -1920,6 +1924,44 @@ fn a_route_name_goes_to_the_page() {
     let r = at_page(&src);
     assert_eq!(target(&r, &src), pair("src/Ui/Gallery/GalleryPage.phem", "GalleryPage"));
     assert!(hover(&r).contains("/gallery"));
+}
+
+#[test]
+fn the_controllers_of_the_app_complete_after_the_built_in_controllers() {
+    let r = run(&html_fn("<div data-controller=\"|\">"));
+    assert_eq!(r.labels().last(), Some(&"clipboard"));
+    let clipboard = r.get("clipboard");
+    assert_eq!(clipboard.detail, "controller of the app");
+    assert_eq!(clipboard.documentation.as_deref(), Some("`clipboard` is a controller of the app.\n\nCopies the text of its source.\n\nDefined in `assets/controllers/clipboard_controller.js`"));
+
+    // Its parts and its values.
+    assert_eq!(run(&html_fn("<input data-clipboard-target=\"|\" />")).labels(), ["source", "feedback"]);
+    let r = run(&html_fn("<div data-controller=\"clipboard\" |>"));
+    assert_eq!(r.get("data-clipboard-duration-value").detail, "Number value of clipboard");
+    assert_eq!(r.get("data-clipboard-label-value").detail, "String value of clipboard");
+    assert_eq!(r.get("data-clipboard-target").sort_text, "1data-clipboard-target");
+}
+
+#[test]
+fn hover_and_definition_of_the_controllers_of_the_app() {
+    let markup = "<div data-controller=\"clipboard\" data-clipboard-duration-value=\"2\"><input data-clipboard-target=\"source\" /></div>";
+    let at_mark = |mark: &str, with: &str| at_page(&def_fn(&markup.replacen(mark, with, 1), ""));
+    let file = "assets/controllers/clipboard_controller.js";
+
+    let r = at_mark("\"clipboard\"", "\"clip‸board\"");
+    assert_eq!(target(&r, ""), pair(file, "export default class extends Controller {"));
+    assert!(hover(&r).ends_with("Defined in `assets/controllers/clipboard_controller.js`"));
+
+    let r = at_mark("\"source\"", "\"sou‸rce\"");
+    assert_eq!(target(&r, ""), pair(file, "source', 'feedback'];"));
+    assert!(hover(&r).contains("Part (target) of `clipboard`"));
+
+    let r = at_mark("duration-value", "dura‸tion-value");
+    assert_eq!(target(&r, ""), pair(file, "duration: Number, label: { type: String, default: 'Copy' } };"));
+    assert!(hover(&r).contains("`duration` value of `clipboard` (Number)"));
+
+    let r = at_mark("clipboard-target", "clipboard-tar‸get");
+    assert_eq!(target(&r, ""), pair(file, "export default class extends Controller {"));
 }
 
 #[test]

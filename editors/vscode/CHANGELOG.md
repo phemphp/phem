@@ -2,6 +2,9 @@
 
 ## 0.17.0
 
+- The Stimulus controllers of the app (`assets/controllers/`) and of the packages complete in
+  `data-controller`, with their parts and their values. The hover shows the doc comment and the
+  file of a controller, and go to definition opens the controller file.
 - The move of a `.phem` file or a folder to another directory changes the namespace of the moved
   files, and the imports and the qualified names of their functions and classes in the project.
 - The rename of a component, a function or a class also renames its file, when the file has its

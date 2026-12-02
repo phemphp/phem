@@ -6,6 +6,7 @@
 //! `phemc lsp` runs it. The `phem-lsp` binary runs it too: the editors bundle that binary,
 //! compiled to WebAssembly (`wasm32-wasip1`), and run it with Node.
 
+mod app_controllers;
 mod app_index;
 mod callable;
 mod check;
@@ -34,6 +35,7 @@ mod server;
 mod signature;
 mod skeleton;
 mod sources;
+mod stimulus;
 mod stubs;
 mod symbols;
 mod tags;

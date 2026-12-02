@@ -2,6 +2,9 @@
 
 ## 0.11.0
 
+- The Stimulus controllers of the app (`assets/controllers/`) and of the packages complete in
+  `data-controller`, with their parts and their values. The hover shows the doc comment and the
+  file of a controller, and go to definition opens the controller file.
 - The language server follows the moves of `.phem` files and folders in the editors that send
   `workspace/willRenameFiles` (for example VS Code). PhpStorm does not send it, so a move in
   PhpStorm keeps the namespace and the imports.
