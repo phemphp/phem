@@ -43,7 +43,7 @@ lsp:    ## Build the language server for the editors: editors/server/phem-lsp.wa
 		cp /cargo-target/wasm32-wasip1/release/phem-lsp.wasm editors/server/phem-lsp.wasm'
 
 lsp-stubs: ## Generate the PHP stubs of the language server (compiler/crates/phemc-lsp/stubs/) from JetBrains/phpstorm-stubs
-	$(COMPOSE) run --rm --build --no-deps dev sh -c ' \
+	$(COMPOSE) run --rm --build --no-deps --entrypoint sh dev -c ' \
 		dir=$$(mktemp -d) && \
 		git -c advice.detachedHead=false clone --quiet --depth 1 --branch "$$(php compiler/crates/phemc-lsp/stubs/generate.php --ref)" https://github.com/JetBrains/phpstorm-stubs.git "$$dir" && \
 		php compiler/crates/phemc-lsp/stubs/generate.php "$$dir"'

@@ -2,6 +2,13 @@
 
 ## 0.11.0
 
+- The signature help shows each overload of a PHP built-in function, and it selects the
+  overload that takes the arguments (`strtr($s, |` selects `strtr(string $str, array
+  $replace_pairs)`). The hover shows each overload. The `Dom` namespace of PHP comes after the
+  namespaces and the classes of the project in the completion.
+- 18 more PHP extensions get the completion, the hover and the signature help: Reflection,
+  PDO, tokenizer, session, dom, SimpleXML, xmlwriter, xmlreader, xml, libxml, curl, sodium,
+  openssl, zip, zlib, fileinfo, iconv and bcmath (`new \PDO(|`, `new \DOMDocument()`).
 - The diagnostics come faster after a change in a large project: the server lexes only the
   changed files again, and generates the code again only for the files whose input changed. In
   a project of 500 files of 7 kB, a change gets its diagnostics in 28 ms, not 115 ms.

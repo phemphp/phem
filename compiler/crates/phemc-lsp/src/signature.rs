@@ -13,6 +13,22 @@ static NAMED: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^\s*([A-Za-z_]\w*)
 
 #[derive(Debug, PartialEq)]
 pub struct Signature {
+    /// The signatures of the called function: more than one for an overloaded PHP built-in
+    /// function (`strtr`).
+    pub overloads: Vec<Overload>,
+    /// The index of the overload that takes the arguments (see [`best_overload`]).
+    pub active: usize,
+}
+
+impl Signature {
+    /// The overload that takes the arguments.
+    pub fn current(&self) -> &Overload {
+        &self.overloads[self.active]
+    }
+}
+
+#[derive(Debug, PartialEq)]
+pub struct Overload {
     pub callable: Callable,
     /// The index of the parameter of the argument at the cursor. `None` when no parameter takes
     /// it (an argument too many).
@@ -54,15 +70,37 @@ pub fn signature_at(index: &Index, offset: usize) -> Option<Signature> {
             continue;
         }
 
-        let callable = symbol_at(index, name_end)?.call?;
+        let calls = symbol_at(index, name_end)?.calls;
+        if calls.is_empty() {
+            return None;
+        }
+
         let arg = &text[open.arg..offset];
         let named = NAMED.captures(arg).map(|c| c[1].to_string());
-        let active = callable.active(open.commas, named.as_deref());
+        let overloads: Vec<Overload> = calls
+            .into_iter()
+            .map(|callable| {
+                let active = callable.active(open.commas, named.as_deref());
+                Overload { callable, active }
+            })
+            .collect();
 
-        return Some(Signature { callable, active });
+        return Some(Signature { active: best_overload(&overloads), overloads });
     }
 
     None
+}
+
+/// The overload with the fewest parameters that has a parameter for the argument at the cursor,
+/// or the first overload. `session_set_save_handler($handler, |)` takes the overload with 2
+/// parameters, not the overload with 9 callables. The first overload wins a tie.
+fn best_overload(overloads: &[Overload]) -> usize {
+    overloads
+        .iter()
+        .enumerate()
+        .filter(|(_, o)| o.active.is_some())
+        .min_by_key(|(_, o)| o.callable.params.len())
+        .map_or(0, |(i, _)| i)
 }
 
 /// An open bracket before the cursor.

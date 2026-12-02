@@ -1225,7 +1225,8 @@ impl<'a, 'p> Completer<'a, 'p> {
         let line_end = self.text[end..].find('\n').map_or(self.text.len(), |i| end + i);
         let semicolon = if in_use && self.text[end..line_end].trim().is_empty() { ";" } else { "" };
 
-        let mut namespaces: Vec<(String, String)> = Vec::new();
+        // A sub-namespace, its full name, and whether only the PHP stubs declare it (`Dom`).
+        let mut namespaces: Vec<(String, String, bool)> = Vec::new();
         let mut items = Vec::new();
         let item_kind = match kind {
             SymbolKind::Class => ItemKind::Class,
@@ -1248,8 +1249,10 @@ impl<'a, 'p> Completer<'a, 'p> {
 
             if let Some(sep) = rest.find('\\') {
                 let ns = &rest[..sep];
-                if !namespaces.iter().any(|(n, _)| n == ns) {
-                    namespaces.push((ns.to_string(), sym.fqn[..ns_typed.len() + sep].to_string()));
+                let built_in = stubs::is_stub(&sym.file);
+                match namespaces.iter_mut().find(|(n, _, _)| n == ns) {
+                    Some((_, _, only_stubs)) => *only_stubs &= built_in,
+                    None => namespaces.push((ns.to_string(), sym.fqn[..ns_typed.len() + sep].to_string(), built_in)),
                 }
 
                 continue;
@@ -1265,8 +1268,10 @@ impl<'a, 'p> Completer<'a, 'p> {
             items.push(Item::new(rest, item_kind, (start, end), format!("{rank}{rest}")).detail(detail).insert(format!("{rest}{semicolon}")));
         }
 
-        for (ns, fqn) in namespaces {
-            let mut item = Item::new(&ns, ItemKind::Module, (start, end), format!("0{ns}")).detail(fqn).insert(format!("{ns}\\"));
+        // A namespace of the PHP stubs comes after the symbols of the project, as its classes.
+        for (ns, fqn, built_in) in namespaces {
+            let rank = if built_in { '3' } else { '0' };
+            let mut item = Item::new(&ns, ItemKind::Module, (start, end), format!("{rank}{ns}")).detail(fqn).insert(format!("{ns}\\"));
             item.retrigger = true;
             items.push(item);
         }

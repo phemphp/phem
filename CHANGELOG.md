@@ -8,6 +8,17 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- The signature help of the language server shows each overload of a PHP built-in function,
+  and it selects the overload that takes the arguments: `session_set_save_handler($handler, |`
+  shows `session_set_save_handler(\SessionHandlerInterface $sessionhandler, bool
+  $register_shutdown = true)`, not the overload with 9 callables. The hover shows each overload.
+  A namespace that only PHP declares (`Dom`) comes after the namespaces and the classes of the
+  project in the completion. See [Editors](docs/editors.md#what-the-language-server-does).
+- The language server knows 18 more PHP extensions: Reflection, PDO, tokenizer, session, dom,
+  SimpleXML, xmlwriter, xmlreader, xml, libxml, curl, sodium, openssl, zip, zlib, fileinfo, iconv
+  and bcmath. Their functions, classes and constants get the completion, the hover and the
+  signature help (`new \PDO(|`, `$class->getShortName()` of `ReflectionClass`). See
+  [Editors](docs/editors.md#what-the-language-server-does).
 - The diagnostics of the language server come faster after a change in a large project. The
   check lexes only the changed files again, and generates the code again only for the files
   whose input changed: the changed files, and the files that use a component, a parent class or

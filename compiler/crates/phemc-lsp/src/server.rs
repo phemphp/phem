@@ -24,7 +24,7 @@ use crate::wrap;
 use crate::resolve::symbol_at;
 use crate::scanner::scan;
 use crate::semantic_tokens::{semantic_tokens, TokenType, MODIFIERS};
-use crate::signature::signature_at;
+use crate::signature::{signature_at, Overload};
 use crate::sources::Sources;
 use crate::symbols::{document_symbols, Outline, OutlineKind};
 use crate::tags::{closing_tag, linked_names, TAG_NAME_PATTERN};
@@ -859,20 +859,12 @@ impl<W: Write> Server<W> {
         let pos = params.text_document_position_params;
         let help = self.with_index(&pos.text_document.uri, |index, text| {
             let signature = signature_at(index, offset_of(text, pos.position))?;
-            let callable = signature.callable;
-
-            // The client counts the offsets of a label in UTF-16 code units.
-            let utf16 = |at: usize| callable.label[..at].encode_utf16().count() as u32;
-            let parameters = callable.params.iter().map(|p| lsp::ParameterInformation { label: lsp::ParameterLabel::LabelOffsets([utf16(p.range.0), utf16(p.range.1)]), documentation: None }).collect();
-            let documentation = (!callable.doc.is_empty()).then(|| lsp::Documentation::MarkupContent(lsp::MarkupContent { kind: lsp::MarkupKind::Markdown, value: callable.doc.clone() }));
-            // A missing index is the first parameter: an argument too many gets an index after the
-            // last parameter, so the editor marks no parameter.
-            let active = Some(signature.active.unwrap_or(callable.params.len()) as u32);
+            let signatures = signature.overloads.iter().map(signature_information).collect();
 
             Some(lsp::SignatureHelp {
-                signatures: vec![lsp::SignatureInformation { label: callable.label.clone(), documentation, parameters: Some(parameters), active_parameter: active }],
-                active_signature: Some(0),
-                active_parameter: active,
+                signatures,
+                active_signature: Some(signature.active as u32),
+                active_parameter: active_parameter(signature.current()),
             })
         });
         json!(help.flatten())
@@ -1463,6 +1455,24 @@ fn workspace_symbol_info(text: &str, uri: lsp::Url, s: crate::workspace_symbols:
 }
 
 #[allow(deprecated)]
+/// One signature of the signature help, with its active parameter.
+fn signature_information(overload: &Overload) -> lsp::SignatureInformation {
+    let callable = &overload.callable;
+
+    // The client counts the offsets of a label in UTF-16 code units.
+    let utf16 = |at: usize| callable.label[..at].encode_utf16().count() as u32;
+    let parameters = callable.params.iter().map(|p| lsp::ParameterInformation { label: lsp::ParameterLabel::LabelOffsets([utf16(p.range.0), utf16(p.range.1)]), documentation: None }).collect();
+    let documentation = (!callable.doc.is_empty()).then(|| lsp::Documentation::MarkupContent(lsp::MarkupContent { kind: lsp::MarkupKind::Markdown, value: callable.doc.clone() }));
+
+    lsp::SignatureInformation { label: callable.label.clone(), documentation, parameters: Some(parameters), active_parameter: active_parameter(overload) }
+}
+
+/// The active parameter of an overload. An argument too many gets an index after the last
+/// parameter, so the editor marks no parameter.
+fn active_parameter(overload: &Overload) -> Option<u32> {
+    Some(overload.active.unwrap_or(overload.callable.params.len()) as u32)
+}
+
 fn outline(text: &str, s: Outline) -> lsp::DocumentSymbol {
     lsp::DocumentSymbol {
         name: s.name,
@@ -1537,6 +1547,32 @@ mod tests {
         // An argument too many marks no parameter, and no call gives no signature.
         assert_eq!(out[2]["result"]["activeParameter"], 2);
         assert_eq!(out[3]["result"], Value::Null);
+
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn answers_a_signature_help_request_with_each_overload() {
+        let dir = crate::tests::temp_dir();
+        std::fs::write(dir.join("composer.json"), "{}").unwrap();
+        std::fs::create_dir_all(dir.join("src")).unwrap();
+        let file = dir.join("src/index.phem");
+        std::fs::write(&file, "<?phem\nfunction f(string $s)\n{\n    return strtr($s, []);\n}\n").unwrap();
+        let uri = lsp::Url::from_file_path(&file).unwrap();
+
+        let mut server = Server::new(Vec::new());
+        let help = json!({"jsonrpc": "2.0", "id": 2, "method": "textDocument/signatureHelp", "params": {"textDocument": {"uri": uri}, "position": {"line": 3, "character": 21}}});
+        for m in [json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"capabilities": {}}}), help] {
+            server.handle(m);
+        }
+
+        // The overload with 2 parameters takes the second argument.
+        let help = &responses(&server.out)[1]["result"];
+        assert_eq!(help["signatures"][0]["label"], "strtr(string $string, string $from, string $to): string");
+        assert_eq!(help["signatures"][1]["label"], "strtr(string $str, array $replace_pairs): string");
+        assert_eq!(help["activeSignature"], 1);
+        assert_eq!(help["activeParameter"], 1);
+        assert_eq!(help["signatures"][0]["activeParameter"], 1);
 
         std::fs::remove_dir_all(dir).unwrap();
     }

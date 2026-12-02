@@ -3330,9 +3330,10 @@ fn signature(source: &str) -> Option<String> {
     let project = Project::load(root());
     let index = Index::new(&project, Source::new(root().join("src/Ui/HomePage.phem"), text));
     let s = crate::signature::signature_at(&index, offset)?;
-    let c = &s.callable;
+    let current = s.current();
+    let c = &current.callable;
 
-    Some(match s.active.map(|a| c.params[a].range) {
+    Some(match current.active.map(|a| c.params[a].range) {
         Some((start, end)) => format!("{}[{}]{}", &c.label[..start], &c.label[start..end], &c.label[end..]),
         None => c.label.clone(),
     })
@@ -3388,7 +3389,7 @@ fn signature_help_for_a_handler() {
     let (text, offset) = cursor(src);
     let project = Project::load(root());
     let index = Index::new(&project, Source::new(root().join("src/Ui/HomePage.phem"), text));
-    assert_eq!(crate::signature::signature_at(&index, offset).unwrap().callable.doc, "Remove a todo.");
+    assert_eq!(crate::signature::signature_at(&index, offset).unwrap().current().callable.doc, "Remove a todo.");
 }
 
 #[test]
@@ -3805,8 +3806,92 @@ fn the_rename_of_a_built_in_function_stops() {
 }
 
 #[test]
+fn completes_the_members_of_a_class_of_the_other_extensions() {
+    let r = run(&format!("{PAGE}function HomePage(object $entity)\n{{\n    $class = new \\ReflectionClass($entity);\n    $class->getShort|\n}}\n"));
+    assert_eq!(r.get("getShortName").detail, "(): string");
+    assert!(r.get("getShortName").documentation.as_deref().unwrap().ends_with("PHP built-in (`Reflection`)"));
+
+    let r = run(&format!("{PAGE}function HomePage()\n{{\n    $doc = new \\DOMDocument();\n    $doc->|\n}}\n"));
+
+    for label in ["loadHTML", "createElement", "getElementById", "saveXML"] {
+        assert!(r.find(label).is_some(), "{label}");
+    }
+}
+
+#[test]
+fn signature_help_of_a_constructor_of_the_other_extensions() {
+    assert_eq!(
+        sig("<p />", "    $pdo = new \\PDO(|);\n").as_deref(),
+        Some("PDO([string $dsn], ?string $username = null, ?string $password = null, ?array $options = null)"),
+    );
+}
+
+#[test]
+fn completes_the_functions_and_the_constants_of_the_other_extensions() {
+    let r = run(&format!("{PAGE}function HomePage(string $s)\n{{\n    $hash = sodium_crypto_generic|\n}}\n"));
+    assert_eq!(r.get("sodium_crypto_generichash").detail, "sodium_crypto_generichash(string $message, string $key = '', int $length = 32): string");
+    assert!(r.get("sodium_crypto_generichash").documentation.as_deref().unwrap().ends_with("PHP built-in (`sodium`)"));
+
+    let r = run(&format!("{PAGE}function HomePage()\n{{\n    $url = CURLOPT_UR|\n}}\n"));
+    assert_eq!(r.get("CURLOPT_URL").kind, ItemKind::Constant);
+}
+
+#[test]
+fn the_hover_of_a_class_of_the_other_extensions() {
+    let r = at_page(&def_fn("<p />", "    $doc = new \\Dom\\HTML‸Document();\n"));
+    assert!(r.location.is_none());
+    assert!(hover(&r).starts_with("```php\nclass Dom\\HTMLDocument extends \\Dom\\Document"), "{}", hover(&r));
+    assert!(hover(&r).ends_with("PHP built-in (`dom`)"), "{}", hover(&r));
+}
+
+#[test]
 fn the_built_in_classes_come_last_in_a_use_statement() {
     let r = run("<?phem\nnamespace App\\Ui;\n\nuse DateT|\n");
     assert!(r.get("DateTimeImmutable").sort_text.starts_with('3'), "{}", r.get("DateTimeImmutable").sort_text);
     assert!(r.get("App").sort_text.starts_with('0'), "a namespace of the project comes first");
+}
+
+#[test]
+fn the_built_in_namespaces_come_last_in_a_use_statement() {
+    let r = run("<?phem\nnamespace App\\Ui;\n\nuse D|\n");
+    assert!(r.get("Dom").sort_text.starts_with('3'), "{}", r.get("Dom").sort_text);
+    assert!(r.get("App").sort_text.starts_with('0'), "a namespace of the project comes first");
+}
+
+#[test]
+fn signature_help_of_an_overloaded_built_in_function_takes_the_overload_of_the_arguments() {
+    // The overload with the fewest parameters that takes the argument at the cursor.
+    assert_eq!(
+        sig("<p />", "    session_set_save_handler($handler, |);\n").as_deref(),
+        Some("session_set_save_handler(\\SessionHandlerInterface $sessionhandler, [bool $register_shutdown = true]): bool"),
+    );
+    assert_eq!(
+        sig("<p />", "    session_set_save_handler($open, $close, |);\n").as_deref(),
+        Some("session_set_save_handler(callable $open, callable $close, [callable $read], callable $write, callable $destroy, callable $gc, ?callable $create_sid = null, ?callable $validate_sid = null, ?callable $update_timestamp = null): bool"),
+    );
+    assert_eq!(sig("<p />", "    $s = strtr($s, |);\n").as_deref(), Some("strtr(string $str, [array $replace_pairs]): string"));
+    assert_eq!(sig("<p />", "    $s = strtr($s, 'a', |);\n").as_deref(), Some("strtr(string $string, string $from, [string $to]): string"));
+}
+
+#[test]
+fn signature_help_of_an_overloaded_built_in_function_has_each_overload() {
+    let (text, offset) = cursor(&def_fn("<p />", "    $s = strtr($s, |);\n"));
+    let project = Project::load(root());
+    let index = Index::new(&project, Source::new(root().join("src/Ui/HomePage.phem"), text));
+    let s = crate::signature::signature_at(&index, offset).expect("no signature");
+    let labels: Vec<&str> = s.overloads.iter().map(|o| o.callable.label.as_str()).collect();
+    assert_eq!(labels, ["strtr(string $string, string $from, string $to): string", "strtr(string $str, array $replace_pairs): string"]);
+    assert_eq!(s.active, 1);
+    assert_eq!(s.overloads[0].active, Some(1));
+}
+
+#[test]
+fn the_hover_of_an_overloaded_built_in_function_has_each_overload() {
+    let r = at_page(&def_fn("<p />", "    $s = str‸tr($s, []);\n"));
+    assert!(
+        hover(&r).starts_with("```php\nfunction strtr(string $string, string $from, string $to): string\nfunction strtr(string $str, array $replace_pairs): string\n```"),
+        "{}",
+        hover(&r),
+    );
+    assert!(hover(&r).ends_with("PHP built-in (`standard`)"), "{}", hover(&r));
 }

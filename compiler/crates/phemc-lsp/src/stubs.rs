@@ -14,8 +14,9 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
-/// The extensions, in the order of `EXTENSIONS` of `stubs/generate.php`.
-const STUBS: &[(&str, &str)] = &[
+/// The extensions, in the order of `EXTENSIONS` of `stubs/generate.php`. It is a `static`, not a
+/// `const`: each use of a `const` puts one more copy of the texts in `phem-lsp.wasm`.
+static STUBS: &[(&str, &str)] = &[
     ("Core", include_str!("../stubs/Core.php")),
     ("standard", include_str!("../stubs/standard.php")),
     ("date", include_str!("../stubs/date.php")),
@@ -28,6 +29,24 @@ const STUBS: &[(&str, &str)] = &[
     ("filter", include_str!("../stubs/filter.php")),
     ("hash", include_str!("../stubs/hash.php")),
     ("intl", include_str!("../stubs/intl.php")),
+    ("Reflection", include_str!("../stubs/Reflection.php")),
+    ("PDO", include_str!("../stubs/PDO.php")),
+    ("tokenizer", include_str!("../stubs/tokenizer.php")),
+    ("session", include_str!("../stubs/session.php")),
+    ("dom", include_str!("../stubs/dom.php")),
+    ("SimpleXML", include_str!("../stubs/SimpleXML.php")),
+    ("xmlwriter", include_str!("../stubs/xmlwriter.php")),
+    ("xmlreader", include_str!("../stubs/xmlreader.php")),
+    ("xml", include_str!("../stubs/xml.php")),
+    ("libxml", include_str!("../stubs/libxml.php")),
+    ("curl", include_str!("../stubs/curl.php")),
+    ("sodium", include_str!("../stubs/sodium.php")),
+    ("openssl", include_str!("../stubs/openssl.php")),
+    ("zip", include_str!("../stubs/zip.php")),
+    ("zlib", include_str!("../stubs/zlib.php")),
+    ("fileinfo", include_str!("../stubs/fileinfo.php")),
+    ("iconv", include_str!("../stubs/iconv.php")),
+    ("bcmath", include_str!("../stubs/bcmath.php")),
 ];
 
 /// The directory of the virtual stub files: `<php>/standard.php`. It is a relative path that no
@@ -167,7 +186,10 @@ mod tests {
         assert_eq!(file_of(SymbolKind::Function, "MB_STRLEN"), Some(PathBuf::from("<php>/mbstring.php")));
         assert_eq!(file_of(SymbolKind::Const, "PHP_EOL"), Some(PathBuf::from("<php>/Core.php")));
         assert_eq!(file_of(SymbolKind::Const, "php_eol"), None);
-        assert_eq!(file_of(SymbolKind::Class, "Dom\\Document"), None);
+        assert_eq!(file_of(SymbolKind::Class, "Dom\\Document"), Some(PathBuf::from("<php>/dom.php")));
+        assert_eq!(file_of(SymbolKind::Class, "reflectionclass"), Some(PathBuf::from("<php>/Reflection.php")));
+        assert_eq!(file_of(SymbolKind::Const, "CURLOPT_URL"), Some(PathBuf::from("<php>/curl.php")));
+        assert_eq!(file_of(SymbolKind::Class, "Redis"), None);
         assert!(symbols(SymbolKind::Function).iter().any(|s| s.fqn == "str_contains"));
     }
 

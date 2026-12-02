@@ -29,26 +29,7 @@ plugins.
   wasm). The incremental sync and a debounce are not necessary: a `didChange` takes 20 µs, and
   the server checks only when no message waits.
 
-### 2. More PHP extensions
-
-- **Gap:** the stubs have 12 extensions (`EXTENSIONS` in
-  `compiler/crates/phemc-lsp/stubs/generate.php`). A function or a class of another extension has
-  no completion, no hover and no signature help.
-- **Example:**
-
-  ```php
-  $doc = new \DOMDocument();            // dom: no completion of the members today
-  $pdo = new \PDO($dsn);                // pdo: no signature help today
-  $hash = sodium_crypto_generichash($s); // sodium: no completion today
-  ```
-
-- **To analyze:** the extensions that a Symfony app uses most (`dom`, `pdo`, `curl`, `xml`,
-  `sodium`, `iconv`, `zip`, `fileinfo`). Measure the size that each one adds to
-  `phem-lsp.wasm`: the 12 extensions add 0.37 MB, and `intl` alone is 122 kB of stubs. One option
-  is a setting or the `ext-*` requirements of `composer.json`, so that a project gets only its
-  extensions.
-
-### 3. Definition and usages of the global constants and the built-ins
+### 2. Definition and usages of the global constants and the built-ins
 
 - **Gap:** a global constant of the project has a hover, but no go to definition: the parser
   keeps no offset for a constant (`Constant` in `decl.rs` has only `fqn`). Find references on a
@@ -67,18 +48,18 @@ plugins.
   a built-in, `Usages` needs a declaration that is not in a file: the stub path must never go to
   the editor as a URI. Find references of a constant is a separate step.
 
-### 4. Parse time of the stubs in the editors
+### 3. Parse time of the stubs in the editors
 
-- **Gap:** the server parses all the stubs at the first lookup that needs them. The parse takes
-  21 ms in a native release build, but it was not measured in the wasm server of VS Code and
-  PhpStorm.
+- **Gap:** the server parses all the stubs at the first lookup that needs them. With the 30
+  extensions (3671 symbols), the parse takes 31 ms in a native release build (22 ms with 12
+  extensions), but it was not measured in the wasm server of VS Code and PhpStorm.
 - **Example:** the first completion after the start of VS Code, in a project with a large
   `vendor/`. Proposal: the parse adds less than 100 ms.
 - **To analyze:** measure with the timing test (`cargo test -p phemc-lsp stubs_parse_time --
   --ignored --nocapture`) and in VS Code. If it is slow, parse one extension at a time, when a
   lookup needs it.
 
-### 5. Twig code in a quoted attribute value
+### 4. Twig code in a quoted attribute value
 
 - **Gap:** the scanner of the language server reads a quoted attribute value as text, but Phem
   compiles the Twig code in it (`attr="text {{ expr }}"`). There, the route names, the

@@ -18,7 +18,13 @@
  */
 
 const STUBS_REF = 'v2026.3';
-const EXTENSIONS = ['Core', 'standard', 'date', 'SPL', 'pcre', 'json', 'mbstring', 'ctype', 'random', 'filter', 'hash', 'intl'];
+const EXTENSIONS = [
+    'Core', 'standard', 'date', 'SPL', 'pcre', 'json', 'mbstring', 'ctype', 'random', 'filter', 'hash', 'intl',
+    'Reflection', 'PDO', 'tokenizer', 'session',
+    'dom', 'SimpleXML', 'xmlwriter', 'xmlreader', 'xml', 'libxml',
+    'curl', 'sodium', 'openssl',
+    'zip', 'zlib', 'fileinfo', 'iconv', 'bcmath',
+];
 const PHP_VERSION_TARGET = '8.4';
 
 /** The namespaces of the stubs that PHP does not have. */
