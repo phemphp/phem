@@ -16,10 +16,12 @@ mod complete;
 mod controllers;
 mod data;
 mod decl;
+mod extract;
 mod fixes;
 mod folding;
 mod highlight;
 mod imports;
+mod indent;
 mod markup_classes;
 mod moves;
 mod organize;
@@ -30,6 +32,7 @@ mod resolve;
 mod router_cache;
 mod scanner;
 mod scope;
+mod selection;
 mod semantic_tokens;
 mod server;
 mod signature;
@@ -43,6 +46,7 @@ mod templates;
 mod twig;
 mod types;
 mod workspace_symbols;
+mod wrap;
 
 #[cfg(test)]
 mod tests;

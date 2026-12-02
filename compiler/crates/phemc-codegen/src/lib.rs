@@ -25,6 +25,8 @@ use phemc_syntax::{Diagnostic, Span};
 use serde::Serialize;
 use std::collections::{BTreeMap, HashMap, HashSet};
 
+pub use vars::{free_vars, FreeVar, SCOPED_TAGS};
+
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 /// The event attributes that the `phem` client listens to (`DomEvents::LISTENED` of the runtime).

@@ -7,6 +7,7 @@ use crate::classes::{Index, Source};
 use crate::compiled::compiled;
 use crate::complete::{complete, ItemKind};
 use crate::decl::parse;
+use crate::extract;
 use crate::fixes;
 use crate::folding::{folding_ranges, FoldKind};
 use crate::highlight::highlights;
@@ -15,6 +16,9 @@ use crate::organize;
 use crate::project::{find_root, installer_root, Project};
 use crate::references::{counted, declaration_at, target_at, Reference, Usages};
 use crate::rename;
+use crate::selection;
+use crate::twig::TwigEnv;
+use crate::wrap;
 use crate::resolve::symbol_at;
 use crate::scanner::scan;
 use crate::semantic_tokens::{semantic_tokens, TokenType, MODIFIERS};
@@ -140,6 +144,8 @@ struct Server<W: Write> {
     prepare_support: bool,
     /// The client applies a `RenameFile` operation of a workspace edit.
     rename_file_support: bool,
+    /// The client applies a `CreateFile` operation of a workspace edit.
+    create_file_support: bool,
     watch_registration: bool,
     next_id: i64,
     shutdown: bool,
@@ -162,6 +168,7 @@ impl<W: Write> Server<W> {
             link_support: false,
             prepare_support: false,
             rename_file_support: false,
+            create_file_support: false,
             watch_registration: false,
             next_id: 0,
             shutdown: false,
@@ -308,7 +315,9 @@ impl<W: Write> Server<W> {
         self.link_support = caps.text_document.as_ref().and_then(|t| t.definition.as_ref()).and_then(|d| d.link_support).unwrap_or(false);
         self.prepare_support = caps.text_document.as_ref().and_then(|t| t.rename.as_ref()).and_then(|r| r.prepare_support).unwrap_or(false);
         let workspace_edit = caps.workspace.as_ref().and_then(|w| w.workspace_edit.as_ref());
-        self.rename_file_support = workspace_edit.is_some_and(|e| e.document_changes == Some(true) && e.resource_operations.as_ref().is_some_and(|r| r.contains(&lsp::ResourceOperationKind::Rename)));
+        let operation = |kind: lsp::ResourceOperationKind| workspace_edit.is_some_and(|e| e.document_changes == Some(true) && e.resource_operations.as_ref().is_some_and(|r| r.contains(&kind)));
+        self.rename_file_support = operation(lsp::ResourceOperationKind::Rename);
+        self.create_file_support = operation(lsp::ResourceOperationKind::Create);
         self.watch_registration = caps.workspace.as_ref().and_then(|w| w.did_change_watched_files.as_ref()).and_then(|d| d.dynamic_registration).unwrap_or(false);
 
         let rename_provider = if self.prepare_support {
@@ -343,7 +352,12 @@ impl<W: Write> Server<W> {
                 }),
             }),
             code_action_provider: Some(lsp::CodeActionProviderCapability::Options(lsp::CodeActionOptions {
-                code_action_kinds: Some(vec![lsp::CodeActionKind::QUICKFIX, lsp::CodeActionKind::SOURCE_ORGANIZE_IMPORTS]),
+                code_action_kinds: Some(vec![
+                    lsp::CodeActionKind::QUICKFIX,
+                    lsp::CodeActionKind::REFACTOR_EXTRACT,
+                    lsp::CodeActionKind::REFACTOR_REWRITE,
+                    lsp::CodeActionKind::SOURCE_ORGANIZE_IMPORTS,
+                ]),
                 ..Default::default()
             })),
             rename_provider: Some(rename_provider),
@@ -652,7 +666,8 @@ impl<W: Write> Server<W> {
         self.notify("textDocument/publishDiagnostics", lsp::PublishDiagnosticsParams { uri, diagnostics, version: None });
     }
 
-    /// The quick fixes of the diagnostics in the range of the request, and Organize Imports.
+    /// The quick fixes of the diagnostics in the range of the request, the refactors of the
+    /// selected markup, and Organize Imports.
     fn code_action(&mut self, p: lsp::CodeActionParams) -> Value {
         let Some(file) = file_of(&p.text_document.uri) else { return Value::Null };
 
@@ -674,6 +689,7 @@ impl<W: Write> Server<W> {
             })
             .collect();
 
+        actions.extend(self.refactors(&file, &p));
         if let Some(action) = self.organize_imports(&file, &p) {
             actions.push(action);
         }
@@ -681,12 +697,83 @@ impl<W: Write> Server<W> {
         json!(actions)
     }
 
+    /// Wrap with Element and Extract Component, on the selected markup of a `.phem` file.
+    fn refactors(&mut self, file: &Path, p: &lsp::CodeActionParams) -> Vec<lsp::CodeActionOrCommand> {
+        if file.extension().is_none_or(|e| e != "phem") {
+            return Vec::new();
+        }
+
+        let text = match self.docs.get(file) {
+            Some(d) => d.text.clone(),
+            None => std::fs::read_to_string(file).unwrap_or_default(),
+        };
+
+        let Ok(lexed) = phemc_syntax::php::lex(&text) else { return Vec::new() };
+        let (start, end) = (offset_of(&text, p.range.start), offset_of(&text, p.range.end));
+        let Some(selected) = selection::selected(&text, &lexed.markups, start, end) else { return Vec::new() };
+
+        let uri = &p.text_document.uri;
+        let replace = |new_text: String| lsp::TextEdit { range: range(&text, selected.span.start, selected.span.end), new_text };
+        let mut actions = Vec::new();
+
+        let kind = lsp::CodeActionKind::REFACTOR_REWRITE;
+        if asks(p, &kind) {
+            actions.push(lsp::CodeActionOrCommand::CodeAction(lsp::CodeAction {
+                title: "Wrap with Element".into(),
+                kind: Some(kind),
+                edit: Some(lsp::WorkspaceEdit { changes: Some(HashMap::from([(uri.clone(), vec![replace(wrap::wrap(&text, selected.span, &selected.nodes))])])), ..Default::default() }),
+                ..Default::default()
+            }));
+        }
+
+        // The new component needs a new file. Its work is too slow for the automatic requests of
+        // each cursor move: the user asks for it (the refactor menu, `Ctrl+.`).
+        let kind = lsp::CodeActionKind::REFACTOR_EXTRACT;
+        let automatic = p.context.trigger_kind == Some(lsp::CodeActionTriggerKind::AUTOMATIC);
+        if !self.create_file_support || automatic || !asks(p, &kind) {
+            return actions;
+        }
+
+        let info = phemc_analyze::scan(&file.to_string_lossy(), &text, &lexed);
+        let extraction = self
+            .with_index(uri, |index, _| {
+                let env = TwigEnv::new(index, Some(selected.literal), selected.span.start);
+
+                extract::extract(file, &text, &info, &env, &selected)
+            })
+            .flatten();
+        let Some(extraction) = extraction else { return actions };
+        let Ok(new_uri) = lsp::Url::from_file_path(&extraction.file) else { return actions };
+
+        let edit = |uri: lsp::Url, edit: lsp::TextEdit| {
+            let text_document = lsp::OptionalVersionedTextDocumentIdentifier { uri, version: None };
+
+            lsp::DocumentChangeOperation::Edit(lsp::TextDocumentEdit { text_document, edits: vec![lsp::OneOf::Left(edit)] })
+        };
+
+        let create = lsp::CreateFile { uri: new_uri.clone(), options: Some(lsp::CreateFileOptions { overwrite: Some(false), ignore_if_exists: Some(false) }), annotation_id: None };
+        let start = lsp::Position::new(0, 0);
+        let operations = vec![
+            lsp::DocumentChangeOperation::Op(lsp::ResourceOp::Create(create)),
+            edit(new_uri, lsp::TextEdit { range: lsp::Range::new(start, start), new_text: extraction.text }),
+            edit(uri.clone(), replace(extraction.tag)),
+        ];
+
+        actions.push(lsp::CodeActionOrCommand::CodeAction(lsp::CodeAction {
+            title: format!("Extract Component `{}`", extraction.name),
+            kind: Some(kind),
+            edit: Some(lsp::WorkspaceEdit { document_changes: Some(lsp::DocumentChanges::Operations(operations)), ..Default::default() }),
+            ..Default::default()
+        }));
+
+        actions
+    }
+
     /// Organize Imports on a `.phem` file, when the request asks for this kind of action and the
     /// imports change.
     fn organize_imports(&self, file: &Path, p: &lsp::CodeActionParams) -> Option<lsp::CodeActionOrCommand> {
         let kind = lsp::CodeActionKind::SOURCE_ORGANIZE_IMPORTS;
-        let asked = p.context.only.as_ref().is_none_or(|only| only.iter().any(|k| kind.as_str() == k.as_str() || kind.as_str().starts_with(&format!("{}.", k.as_str()))));
-        if !asked || file.extension().is_none_or(|e| e != "phem") {
+        if !asks(p, &kind) || file.extension().is_none_or(|e| e != "phem") {
             return None;
         }
 
@@ -1198,6 +1285,12 @@ fn file_of(uri: &lsp::Url) -> Option<PathBuf> {
 }
 
 /// The byte offset of an LSP position. The character counts UTF-16 code units.
+/// The request asks for actions of this kind: it has no `only`, or a kind in `only` is this kind
+/// or one of its parents (`refactor` for `refactor.extract`).
+fn asks(p: &lsp::CodeActionParams, kind: &lsp::CodeActionKind) -> bool {
+    p.context.only.as_ref().is_none_or(|only| only.iter().any(|k| kind.as_str() == k.as_str() || kind.as_str().starts_with(&format!("{}.", k.as_str()))))
+}
+
 pub fn offset_of(text: &str, pos: lsp::Position) -> usize {
     let mut line_start = 0;
     for _ in 0..pos.line {
@@ -1590,7 +1683,7 @@ mod tests {
         server.handle(json!({"jsonrpc": "2.0", "id": 4, "method": "textDocument/codeAction", "params": {"textDocument": {"uri": uri}, "range": {"start": {"line": 12, "character": 10}, "end": {"line": 12, "character": 10}}, "context": {"diagnostics": []}}}));
 
         let out = responses(&server.out);
-        assert_eq!(out[0]["result"]["capabilities"]["codeActionProvider"]["codeActionKinds"], json!(["quickfix", "source.organizeImports"]));
+        assert_eq!(out[0]["result"]["capabilities"]["codeActionProvider"]["codeActionKinds"], json!(["quickfix", "refactor.extract", "refactor.rewrite", "source.organizeImports"]));
         let published = out.iter().find(|m| m["method"] == "textDocument/publishDiagnostics").unwrap();
         let hint = &published["params"]["diagnostics"][0];
         assert_eq!(hint["code"], "H001");
@@ -1617,8 +1710,9 @@ mod tests {
     }
 
     /// Opens the files of a new project (the first one is the open document), checks it, and
-    /// asks the code actions at the start of `needle` in the document. Returns the published
-    /// diagnostics of the document and the actions.
+    /// asks the quick fixes and Organize Imports at the start of `needle` in the document (the
+    /// refactors have their own tests). Returns the published diagnostics of the document and the
+    /// actions.
     fn code_actions(files: &[(&str, &str)], needle: &str) -> (Value, Value) {
         let dir = crate::tests::temp_dir();
         std::fs::write(dir.join("composer.json"), "{}").unwrap();
@@ -1635,7 +1729,7 @@ mod tests {
         server.handle(json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"capabilities": {}}}));
         server.handle(json!({"jsonrpc": "2.0", "method": "textDocument/didOpen", "params": {"textDocument": {"uri": uri, "languageId": "phem", "version": 1, "text": text}}}));
         server.check_dirty();
-        server.handle(json!({"jsonrpc": "2.0", "id": 2, "method": "textDocument/codeAction", "params": {"textDocument": {"uri": uri}, "range": {"start": at, "end": at}, "context": {"diagnostics": []}}}));
+        server.handle(json!({"jsonrpc": "2.0", "id": 2, "method": "textDocument/codeAction", "params": {"textDocument": {"uri": uri}, "range": {"start": at, "end": at}, "context": {"diagnostics": [], "only": ["quickfix", "source.organizeImports"]}}}));
 
         let out = responses(&server.out);
         let published = out.iter().find(|m| m["method"] == "textDocument/publishDiagnostics" && m["params"]["uri"] == json!(uri)).expect("no diagnostics");
@@ -1740,6 +1834,193 @@ mod tests {
             actions[0]["edit"]["changes"][result["uri"].as_str().unwrap()],
             json!([{"range": {"start": {"line": 5, "character": 20}, "end": {"line": 5, "character": 21}}, "newText": " />"}])
         );
+    }
+
+    /// The refactor actions of the selection `selected` in the first file of a new project. The
+    /// client can create a file when `create` is true. Returns the URI of the document and the
+    /// actions.
+    fn refactors(files: &[(&str, &str)], selected: &str, create: bool, only: Option<Value>) -> (lsp::Url, Value) {
+        let dir = crate::tests::temp_dir();
+        std::fs::write(dir.join("composer.json"), r#"{"autoload": {"psr-4": {"App\\": "src/"}}}"#).unwrap();
+        for (name, text) in files {
+            std::fs::create_dir_all(dir.join(name).parent().unwrap()).unwrap();
+            std::fs::write(dir.join(name), text).unwrap();
+        }
+
+        let (name, text) = files[0];
+        let uri = lsp::Url::from_file_path(dir.join(name)).unwrap();
+        let start = text.find(selected).expect("no selection");
+        let range = json!({"start": position(text, start), "end": position(text, start + selected.len())});
+        let capabilities = if create { json!({"workspace": {"workspaceEdit": {"documentChanges": true, "resourceOperations": ["create", "rename"]}}}) } else { json!({}) };
+        let mut context = json!({"diagnostics": []});
+        if let Some(only) = only {
+            context["only"] = only;
+        }
+
+        let mut server = Server::new(Vec::new());
+        server.handle(json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"capabilities": capabilities}}));
+        server.handle(json!({"jsonrpc": "2.0", "method": "textDocument/didOpen", "params": {"textDocument": {"uri": uri, "languageId": "phem", "version": 1, "text": text}}}));
+        server.handle(json!({"jsonrpc": "2.0", "id": 2, "method": "textDocument/codeAction", "params": {"textDocument": {"uri": uri}, "range": range, "context": context}}));
+
+        let out = responses(&server.out);
+        let actions = out.iter().find(|m| m["id"] == 2).unwrap()["result"].clone();
+        std::fs::remove_dir_all(dir).unwrap();
+
+        (uri, actions)
+    }
+
+    const TODO_LIST: &str = "<?phem\nnamespace App\\Ui;\n\nuse App\\Entity\\Todo;\nuse Phem\\Attribute\\{Component, Prop, State};\nuse Phem\\Node;\n\n#[Component]\nfinal class TodoList\n{\n    #[Prop] public string $title = '';\n    /** @var list<Todo> */\n    #[State] public array $todos = [];\n\n    public function remove(int $id): void\n    {\n    }\n\n    public function render(): Node\n    {\n        return (\n            <section>\n                <h2>{{ title }}</h2>\n                <ul>\n                    {% for todo in todos %}\n                        <li key={{ todo.id }}>\n                            {{ todo.title }}\n                            <button onClick={{ remove(todo.id) }}>Remove</button>\n                        </li>\n                    {% endfor %}\n                </ul>\n            </section>\n        );\n    }\n}\n";
+    const TODO_ITEM: &str = "<li key={{ todo.id }}>\n                            {{ todo.title }}\n                            <button onClick={{ remove(todo.id) }}>Remove</button>\n                        </li>";
+
+    #[test]
+    fn wraps_the_selected_markup_with_an_element() {
+        let home = "<?phem\nnamespace App;\n\nfunction Home(string $name)\n{\n    return <p><span>{{ name }}</span></p>;\n}\n";
+        let (uri, actions) = refactors(&[("src/Home.phem", home)], "<span>{{ name }}</span>", false, None);
+
+        // The client can't create a file: no Extract Component.
+        let actions = actions.as_array().unwrap();
+        assert_eq!(actions.len(), 1);
+        assert_eq!(actions[0]["title"], "Wrap with Element");
+        assert_eq!(actions[0]["kind"], "refactor.rewrite");
+        assert_eq!(
+            actions[0]["edit"]["changes"][uri.as_str()],
+            json!([{"range": {"start": {"line": 5, "character": 14}, "end": {"line": 5, "character": 37}}, "newText": "<div><span>{{ name }}</span></div>"}])
+        );
+
+        let (uri, actions) = refactors(&[("src/Ui/TodoList.phem", TODO_LIST)], TODO_ITEM, false, None);
+        let expected = "<div>\n                            <li key={{ todo.id }}>\n                                {{ todo.title }}\n                                <button onClick={{ remove(todo.id) }}>Remove</button>\n                            </li>\n                        </div>";
+        assert_eq!(actions[0]["edit"]["changes"][uri.as_str()][0]["newText"], expected, "more lines get one more indent");
+    }
+
+    #[test]
+    fn extracts_the_selected_markup_to_a_new_component() {
+        let (uri, actions) = refactors(&[("src/Ui/TodoList.phem", TODO_LIST)], TODO_ITEM, true, None);
+        let action = &actions.as_array().unwrap().iter().find(|a| a["kind"] == "refactor.extract").unwrap();
+        assert_eq!(action["title"], "Extract Component `NewComponent`");
+
+        let new_uri = uri.as_str().replace("TodoList.phem", "NewComponent.phem");
+        let changes = &action["edit"]["documentChanges"];
+        assert_eq!(changes[0], json!({"kind": "create", "uri": new_uri, "options": {"overwrite": false, "ignoreIfExists": false}}));
+        assert_eq!(changes[1]["textDocument"]["uri"], new_uri);
+        let expected = "<?phem\n\nnamespace App\\Ui;\n\nuse App\\Entity\\Todo;\nuse Phem\\Attribute\\Component;\nuse Phem\\Node;\n\n#[Component]\nfunction NewComponent(Todo $todo, \\Closure $remove): Node\n{\n    return (\n        <li>\n            {{ todo.title }}\n            <button onClick={{ remove(todo.id) }}>Remove</button>\n        </li>\n    );\n}\n";
+        assert_eq!(changes[1]["edits"][0]["newText"], expected);
+        assert_eq!(changes[2]["textDocument"]["uri"], uri.as_str());
+        assert_eq!(
+            changes[2]["edits"][0],
+            json!({"range": {"start": {"line": 25, "character": 24}, "end": {"line": 28, "character": 29}}, "newText": "<NewComponent key={{ todo.id }} todo={{ todo }} remove={{ remove }} />"})
+        );
+    }
+
+    #[test]
+    fn extracts_more_nodes_to_a_fragment_with_their_imports() {
+        let card = "<?phem\nnamespace App\\Ui;\n\nuse App\\Ui\\Common\\Badge as Tag;\nuse Phem\\Attribute\\Component;\nuse Phem\\Html;\n\n#[Component]\nfunction Card(string $title, ?Html $footer = null)\n{\n    return <div><b>{{ title }}</b> <Tag /> {{ footer }}</div>;\n}\n";
+        let taken = "<?phem\nnamespace App\\Ui;\n";
+        let (_, actions) = refactors(&[("src/Ui/Card.phem", card), ("src/Ui/NewComponent.phem", taken)], "<b>{{ title }}</b> <Tag /> {{ footer }}", true, Some(json!(["refactor"])));
+
+        let actions = actions.as_array().unwrap();
+        let titles: Vec<_> = actions.iter().map(|a| a["title"].as_str().unwrap()).collect();
+        assert_eq!(titles, ["Wrap with Element", "Extract Component `NewComponent2`"], "the name has no file yet");
+        let changes = &actions[1]["edit"]["documentChanges"];
+        assert!(changes[0]["uri"].as_str().unwrap().ends_with("/src/Ui/NewComponent2.phem"));
+        let expected = "<?phem\n\nnamespace App\\Ui;\n\nuse App\\Ui\\Common\\Badge as Tag;\nuse Phem\\Attribute\\Component;\nuse Phem\\Html;\nuse Phem\\Node;\n\n#[Component]\nfunction NewComponent2(string $title, ?Html $footer): Node\n{\n    return (\n        <>\n            <b>{{ title }}</b> <Tag /> {{ footer }}\n        </>\n    );\n}\n";
+        assert_eq!(changes[1]["edits"][0]["newText"], expected);
+        assert_eq!(changes[2]["edits"][0]["newText"], "<NewComponent2 title={{ title }} footer={{ footer }} />");
+    }
+
+    #[test]
+    fn gives_no_refactor_outside_of_a_markup_node() {
+        let home = "<?phem\nnamespace App;\n\nfunction Home(string $name)\n{\n    $n = 1;\n    return <p>{% set label = name %}<b>{{ label }}</b></p>;\n}\n";
+        assert_eq!(refactors(&[("src/Home.phem", home)], "$n = 1;", true, None).1, json!([]), "PHP code");
+        assert_eq!(refactors(&[("src/Home.phem", home)], "b>{{ label }}</b", true, None).1, json!([]), "a cut node");
+
+        // Extract Component can't move a `{% set %}`: the markup after it can read its variable.
+        let (_, actions) = refactors(&[("src/Home.phem", home)], "{% set label = name %}<b>{{ label }}</b>", true, None);
+        let titles: Vec<_> = actions.as_array().unwrap().iter().map(|a| a["title"].as_str().unwrap()).collect();
+        assert_eq!(titles, ["Wrap with Element"]);
+
+        let (_, actions) = refactors(&[("src/Home.phem", home)], "<b>{{ label }}</b>", true, Some(json!(["refactor.extract"])));
+        let titles: Vec<_> = actions.as_array().unwrap().iter().map(|a| a["title"].as_str().unwrap()).collect();
+        assert_eq!(titles, ["Extract Component `NewComponent`"], "only the asked kind");
+    }
+
+    /// The text of the new file of Extract Component, or `None` when the server gives no action.
+    fn extracted(files: &[(&str, &str)], selected: &str) -> Option<(String, String)> {
+        let (_, actions) = refactors(files, selected, true, Some(json!(["refactor.extract"])));
+        let changes = &actions.as_array()?.first()?["edit"]["documentChanges"];
+
+        Some((changes[1]["edits"][0]["newText"].as_str()?.to_string(), changes[2]["edits"][0]["newText"].as_str()?.to_string()))
+    }
+
+    #[test]
+    fn extracts_a_twig_block_in_a_fragment() {
+        let home = "<?phem\nnamespace App;\n\nfunction Home(array $items)\n{\n    return <ul>{% for i in items %}<li>{{ i }}</li>{% endfor %}</ul>;\n}\n";
+        let (text, tag) = extracted(&[("src/Home.phem", home)], "{% for i in items %}<li>{{ i }}</li>{% endfor %}").unwrap();
+
+        assert!(text.contains("function NewComponent(array $items): Node\n{\n    return (\n        <>\n            {% for i in items %}<li>{{ i }}</li>{% endfor %}\n        </>\n    );\n}"), "{text}");
+        assert_eq!(tag, "<NewComponent items={{ items }} />");
+    }
+
+    #[test]
+    fn does_not_extract_a_set_that_the_markup_after_it_reads() {
+        let home = "<?phem\nnamespace App;\n\nfunction Home(string $name)\n{\n    return <p><div>{% set label = name %}<b>x</b></div>{% if name %}{% set other = 1 %}{% endif %}{{ label }}</p>;\n}\n";
+        assert!(extracted(&[("src/Home.phem", home)], "<div>{% set label = name %}<b>x</b></div>").is_none(), "an element shares the scope");
+        assert!(extracted(&[("src/Home.phem", home)], "{% if name %}{% set other = 1 %}{% endif %}").is_none(), "an if shares the scope");
+
+        let list = "<?phem\nnamespace App;\n\nfunction Home(array $items)\n{\n    return <ul>{% for i in items %}{% set n = i %}<li>{{ n }}</li>{% endfor %}</ul>;\n}\n";
+        assert!(extracted(&[("src/Home.phem", list)], "{% for i in items %}{% set n = i %}<li>{{ n }}</li>{% endfor %}").is_some(), "a for has its own scope");
+    }
+
+    #[test]
+    fn does_not_extract_a_variable_that_the_tag_cannot_pass() {
+        let home = "<?phem\nnamespace App;\n\nfunction Home(array $options)\n{\n    return <select>{% for key, label in options %}<option value={{ key }}>{{ label }}</option>{% endfor %}</select>;\n}\n";
+        assert!(extracted(&[("src/Home.phem", home)], "<option value={{ key }}>{{ label }}</option>").is_none());
+    }
+
+    #[test]
+    fn extracts_the_union_types_and_keeps_the_names_of_the_namespace() {
+        let card = "<?phem\nnamespace App\\Ui;\n\nuse App\\Common\\Tag;\nuse App\\Entity\\{Note, Todo};\nuse Phem\\Attribute\\{Component, Prop};\n\n#[Component]\nfinal class Card\n{\n    #[Prop] public Todo|Note $item;\n    #[Prop] public Badge $badge;\n\n    public function render()\n    {\n        return <div><p>{{ item.title }} {{ badge.label }} <Tag /></p></div>;\n    }\n}\n";
+        let other = "<?phem\nnamespace App\\Ui;\n\nfunction NewComponent()\n{\n    return <b />;\n}\n";
+        let (text, _) = extracted(&[("src/Ui/Card.phem", card), ("src/Ui/Parts.phem", other)], "<p>{{ item.title }} {{ badge.label }} <Tag /></p>").unwrap();
+
+        assert!(text.contains("function NewComponent2(Todo|Note $item, Badge $badge): Node"), "the namespace has NewComponent: {text}");
+        assert!(text.contains("use App\\Common\\Tag;\nuse App\\Entity\\Note;\nuse App\\Entity\\Todo;\n"), "{text}");
+
+        // A class of the namespace with the short name of an import gets its qualified name.
+        let card = card.replace("public Badge $badge", "public \\App\\Ui\\Tag $badge");
+        let (text, _) = extracted(&[("src/Ui/Card.phem", &card)], "<p>{{ item.title }} {{ badge.label }} <Tag /></p>").unwrap();
+        assert!(text.contains("\\App\\Ui\\Tag $badge"), "{text}");
+    }
+
+    #[test]
+    fn extract_keeps_the_white_space_of_a_pre() {
+        let home = "<?phem\nnamespace App;\n\nfunction Home(string $code)\n{\n    return (\n        <div>\n            <section>\n                <pre>{{ code }}\n  indented\n</pre>\n            </section>\n        </div>\n    );\n}\n";
+        let (text, _) = extracted(&[("src/Home.phem", home)], "<section>\n                <pre>{{ code }}\n  indented\n</pre>\n            </section>").unwrap();
+
+        assert!(text.contains("    return (\n        <section>\n            <pre>{{ code }}\n  indented\n</pre>\n        </section>\n    );"), "{text}");
+    }
+
+    #[test]
+    fn extract_answers_only_a_request_of_the_user() {
+        let home = "<?phem\nnamespace App;\n\nfunction Home(string $name)\n{\n    return <p><b>{{ name }}</b></p>;\n}\n";
+        let dir = crate::tests::temp_dir();
+        std::fs::write(dir.join("composer.json"), "{}").unwrap();
+        let uri = lsp::Url::from_file_path(dir.join("src/Home.phem")).unwrap();
+        let start = home.find("<b>").unwrap();
+        let range = json!({"start": position(home, start), "end": position(home, home.find("</p>").unwrap())});
+
+        let mut server = Server::new(Vec::new());
+        let capabilities = json!({"workspace": {"workspaceEdit": {"documentChanges": true, "resourceOperations": ["create"]}}});
+        server.handle(json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"capabilities": capabilities}}));
+        server.handle(json!({"jsonrpc": "2.0", "method": "textDocument/didOpen", "params": {"textDocument": {"uri": uri, "languageId": "phem", "version": 1, "text": home}}}));
+        for (id, trigger) in [(2, 2), (3, 1)] {
+            server.handle(json!({"jsonrpc": "2.0", "id": id, "method": "textDocument/codeAction", "params": {"textDocument": {"uri": uri}, "range": range, "context": {"diagnostics": [], "triggerKind": trigger}}}));
+        }
+
+        let out = responses(&server.out);
+        let titles = |id: i64| out.iter().find(|m| m["id"] == id).unwrap()["result"].as_array().unwrap().iter().map(|a| a["title"].as_str().unwrap().to_string()).collect::<Vec<_>>();
+        assert_eq!(titles(2), ["Wrap with Element"], "an automatic request: a cursor move");
+        assert_eq!(titles(3), ["Wrap with Element", "Extract Component `NewComponent`"]);
+        std::fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]

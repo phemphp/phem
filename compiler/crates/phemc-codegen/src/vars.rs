@@ -157,7 +157,7 @@ fn handler_callee(attr: &str, x: &TwigExpr, scope: &Scope, out: &mut Vec<FreeVar
 
 /// The Twig tags with their own scope: a `{% set %}` in their body does not bind after them.
 /// Other tags (`if`, `apply`, `autoescape`) and HTML elements share the scope of their parent.
-const SCOPED_TAGS: &[&str] = &["for", "with", "block", "embed", "macro"];
+pub const SCOPED_TAGS: &[&str] = &["for", "with", "block", "embed", "macro"];
 
 fn children(info: &FileInfo, nodes: &[Node], scope: &mut Scope, out: &mut Vec<FreeVar>) {
     for n in nodes {

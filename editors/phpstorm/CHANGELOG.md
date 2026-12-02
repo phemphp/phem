@@ -2,6 +2,9 @@
 
 ## 0.11.0
 
+- Refactors of the markup: **Wrap with Element** puts the selected markup in a new `<div>`, and
+  **Extract Component** moves it to a new function component in a new file
+  (`NewComponent.phem`), with a parameter for each variable that it reads.
 - The Stimulus controllers of the app (`assets/controllers/`) and of the packages complete in
   `data-controller`, with their parts and their values. The hover shows the doc comment and the
   file of a controller, and go to definition opens the controller file.

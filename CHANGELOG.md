@@ -10,6 +10,12 @@ that break the code of an application start with **Breaking**.
 
 - `#[Page]` takes the `firewall` argument of `#[Route]` (Symfony 8.2): the firewall that matches
   the route. It also works with Symfony 7.4 and 8.1, where `#[Route]` has no `firewall` argument.
+- The language server has two refactors of the markup. **Wrap with Element** puts the selected
+  markup in a new `<div>`, and the linked edit of the tag names changes the two names of the new
+  tag together. **Extract Component** moves the selected markup to a new function component in a
+  new file of the same directory (`NewComponent.phem`), and a tag of the new component replaces
+  the markup. Each variable that the markup reads becomes a parameter with its type, a handler
+  becomes a `\Closure` parameter, and the `key` of a list item goes to the new tag.
 - The focus that the user moves while the answer of an event or a push renders stays. Before,
   Turbo gave the focus back to the element that had it when the render started, one animation
   frame later: a fast second arrow key in a radio group with `phem:live` lost its focus. See
