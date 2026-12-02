@@ -29,18 +29,7 @@ plugins.
   wasm). The incremental sync and a debounce are not necessary: a `didChange` takes 20 µs, and
   the server checks only when no message waits.
 
-### 2. Parse time of the stubs in the editors
-
-- **Gap:** the server parses all the stubs at the first lookup that needs them. With the 30
-  extensions (3671 symbols), the parse takes 31 ms in a native release build (22 ms with 12
-  extensions), but it was not measured in the wasm server of VS Code and PhpStorm.
-- **Example:** the first completion after the start of VS Code, in a project with a large
-  `vendor/`. Proposal: the parse adds less than 100 ms.
-- **To analyze:** measure with the timing test (`cargo test -p phemc-lsp stubs_parse_time --
-  --ignored --nocapture`) and in VS Code. If it is slow, parse one extension at a time, when a
-  lookup needs it.
-
-### 3. Twig code in a quoted attribute value
+### 2. Twig code in a quoted attribute value
 
 - **Gap:** the scanner of the language server reads a quoted attribute value as text, but Phem
   compiles the Twig code in it (`attr="text {{ expr }}"`). There, the route names, the
@@ -56,7 +45,7 @@ plugins.
 - **To analyze:** a `Context::Twig` inside `Context::AttrValue` in `scanner.rs`, so that all the
   Twig features work in a quoted value.
 
-### 4. References of a global constant
+### 3. References of a global constant
 
 - **Gap:** since 2026-12-02, a global constant of the project has a go to definition, but find
   references, the rename and the move of a file do not know its usages: `declarations()` in
