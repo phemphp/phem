@@ -12,6 +12,7 @@ mod lower;
 mod names;
 mod replaces;
 mod slot_props;
+mod unused_imports;
 mod vars;
 
 use rayon::prelude::*;
@@ -347,6 +348,7 @@ fn emit_file(input: &SourceInput, lexed: &Lexed, info: &FileInfo, reg: &Registry
     // Hints help the app only: the tools do not show the hints of a package.
     if input.package.is_none() {
         diags.extend(copies::check(info, src, lexed, &class_names));
+        diags.extend(unused_imports::check(info, src, lexed));
     }
 
     // `replaces: Alert::class` of a function component becomes the string: a function has no

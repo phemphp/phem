@@ -2,12 +2,14 @@
 
 mod copies;
 mod hooks;
+mod imports;
 mod purity;
 mod scan;
 
 pub use copies::{copies, Copy};
+pub use imports::unused_imports;
 pub use purity::HELP as PURE_RENDER_HELP;
-pub use scan::{case_literal, scan, Class, EnumDecl, FileInfo, ForeignAttr, Func, MarkupScope, Param, Prop, Replaces, RouteDecl, Toks};
+pub use scan::{case_literal, scan, Class, EnumDecl, FileInfo, ForeignAttr, Func, MarkupScope, Param, Prop, Replaces, RouteDecl, Toks, UseDecl, UseItem, UseKind};
 
 use phemc_syntax::diag::codes;
 use phemc_syntax::php::Lexed;

@@ -8,6 +8,11 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- Hint H002: a `use` import that the file does not use. The editors fade it, and its quick fix
+  removes the import, or only its name in a group use. The editors also get **Organize
+  Imports**, which removes the unused imports and sorts the other imports. `phemc build` and
+  `phemc check` do not print the hint. See [Diagnostic codes](docs/compiler.md#diagnostic-codes).
+
 ## 0.12.0 (2026-12-01)
 
 - PWA: with `cache.pages`, the service worker keeps no copy of a page that used the session (a

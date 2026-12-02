@@ -148,4 +148,5 @@ pub mod codes {
     pub const LIVE_WITHOUT_BIND: &str = "W007";
     pub const IMPURE_RENDER: &str = "W008";
     pub const COPIED_PROPERTY: &str = "H001";
+    pub const UNUSED_IMPORT: &str = "H002";
 }

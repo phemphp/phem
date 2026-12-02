@@ -11,23 +11,7 @@ The gaps of the language server (`compiler/crates/phemc-lsp`), the VS Code exten
 items are in the order of their value. A change of the language server needs a release of the
 plugins.
 
-### 1. Unused imports
-
-- **Gap:** no diagnostic marks a `use` import that the file does not use, and no code action
-  removes it or sorts the imports. A rename or a removed tag often leaves an unused import.
-- **Example:**
-
-  ```php
-  use App\Ui\Card;                       // proposal: a faded hint, "Card is not used"
-  use Phem\Attribute\Component;          // proposal: quick fix "Remove the unused import"
-                                         // proposal: "Organize Imports" (source.organizeImports)
-  ```
-
-- **To analyze:** a hint with the `Unnecessary` tag (the editor fades it), from the compiler or
-  from the server only. A usage can be a tag, an attribute, a type, a PHPDoc tag or a Twig class
-  name (`path(TeamPage)`).
-
-### 2. Rename and move a file
+### 1. Rename and move a file
 
 - **Gap:** the rename of a component does not rename its file. The move or the rename of a
   `.phem` file in the editor does not change its namespace, its name or the imports of the other
@@ -47,7 +31,7 @@ plugins.
   support `resourceOperations`). The namespace comes from the PSR-4 map, as for the skeletons.
   Decide what happens to a file with more than one component.
 
-### 3. Stimulus controllers of the app
+### 2. Stimulus controllers of the app
 
 - **Gap:** `data-controller` completes only the built-in controllers of Phem (`controllers.rs`).
   The controllers of the app (`assets/controllers/*_controller.js`) and of the packages have no
@@ -62,7 +46,7 @@ plugins.
 - **To analyze:** read `static targets` and `static values` of each controller file, and the
   `controllers` of `assets/controllers.json`. Go to definition can open the JavaScript file.
 
-### 4. Highlighting and tag editing in Zed, Neovim and Helix
+### 3. Highlighting and tag editing in Zed, Neovim and Helix
 
 - **Gap:** Phem has no Tree-sitter grammar. The Zed extension uses the PHP grammar, so the markup
   and the Twig code get only the colors of the semantic tokens, and only with
@@ -80,7 +64,7 @@ plugins.
   all the editors without a plugin use it. Find whether the Zed extension API can add the closing
   tag.
 
-### 5. Refactor code actions
+### 4. Refactor code actions
 
 - **Gap:** the code actions are only quick fixes of a diagnostic. No refactor works on the markup.
 - **Example:**
@@ -97,7 +81,7 @@ plugins.
 - **To analyze:** the variables of the selected markup become props, with the types of
   `scope.rs`. "Extract Component" creates a file (`CreateFile` in the `WorkspaceEdit`).
 
-### 6. Twig translation keys and assets
+### 5. Twig translation keys and assets
 
 - **Gap:** `|trans` and `asset('...')` have no completion. A wrong key or path shows only in the
   browser.
@@ -111,7 +95,7 @@ plugins.
 - **To analyze:** the formats of the translation files (YAML, XLIFF, PHP) and the domains. For
   `asset()`, the paths of AssetMapper (`asset_mapper.paths`). Each part is a separate change.
 
-### 7. Performance of a change
+### 6. Performance of a change
 
 - **Gap:** not measured. The server uses the full text sync (`TextDocumentSyncKind::FULL`), and
   `check.rs` compiles all the `.phem` files of the project after a change. A large project can
@@ -122,7 +106,7 @@ plugins.
   incremental sync, a check of only the changed file and of the files that use it, and a delay
   (debounce) before the check.
 
-### 8. More PHP extensions
+### 7. More PHP extensions
 
 - **Gap:** the stubs have 12 extensions (`EXTENSIONS` in
   `compiler/crates/phemc-lsp/stubs/generate.php`). A function or a class of another extension has
@@ -141,7 +125,7 @@ plugins.
   is a setting or the `ext-*` requirements of `composer.json`, so that a project gets only its
   extensions.
 
-### 9. Definition and usages of the global constants and the built-ins
+### 8. Definition and usages of the global constants and the built-ins
 
 - **Gap:** a global constant of the project has a hover, but no go to definition: the parser
   keeps no offset for a constant (`Constant` in `decl.rs` has only `fqn`). Find references on a
@@ -160,7 +144,7 @@ plugins.
   a built-in, `Usages` needs a declaration that is not in a file: the stub path must never go to
   the editor as a URI. Find references of a constant is a separate step.
 
-### 10. Parse time of the stubs in the editors
+### 9. Parse time of the stubs in the editors
 
 - **Gap:** the server parses all the stubs at the first lookup that needs them. The parse takes
   21 ms in a native release build, but it was not measured in the wasm server of VS Code and

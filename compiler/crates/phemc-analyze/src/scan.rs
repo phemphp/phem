@@ -41,6 +41,8 @@ pub struct FileInfo {
     /// For each markup literal (by index), whether it is the value of a `return` statement:
     /// `return <div />;` or `return (<div />);`.
     pub returned_markups: Vec<bool>,
+    /// The `use` statements of the file, in source order.
+    pub imports: Vec<UseDecl>,
 }
 
 impl FileInfo {
@@ -415,8 +417,9 @@ pub fn scan(rel: &str, src: &str, lexed: &Lexed) -> FileInfo {
                         i += 2;
                         continue;
                     }
-                    "use" => {
-                        i = parse_use(&toks, i + 1, &mut info);
+                    // Not the `use` of a closure: `function () use ($x)`.
+                    "use" if !toks.is_op(i + 1, "(") => {
+                        i = parse_use(&toks, i, &mut info);
                         continue;
                     }
                     "export" if toks.is_word(i + 1, "default") => {
@@ -491,6 +494,18 @@ pub fn scan(rel: &str, src: &str, lexed: &Lexed) -> FileInfo {
 
                             info.classes.push(c);
                             i = end + 1;
+                            continue;
+                        }
+
+                        // An anonymous class (`new class { use HasName; }`): skip its body, so that
+                        // the `use` of a trait is not an import.
+                        if i > 0 && toks.is_word(i - 1, "new") {
+                            let mut j = i;
+                            while j < n && !toks.is_op(j, "{") {
+                                j += 1;
+                            }
+
+                            i = toks.matching(j) + 1;
                             continue;
                         }
                     }
@@ -741,45 +756,43 @@ fn flag_attrs(toks: &Toks, from: usize, to: usize, flag: &str, value: &str) -> V
     out
 }
 
-fn parse_use(toks: &Toks, mut i: usize, info: &mut FileInfo) -> usize {
+/// Parses a `use` statement from its `use` token, and returns the index after its `;`.
+fn parse_use(toks: &Toks, start: usize, info: &mut FileInfo) -> usize {
+    let mut i = start + 1;
     let kind = if toks.is_word(i, "function") {
         i += 1;
-        1
+        UseKind::Function
     } else if toks.is_word(i, "const") {
         i += 1;
-        2
+        UseKind::Const
     } else {
-        0
+        UseKind::Class
     };
 
-    let add = |kind: u8, fqn: String, alias: Option<String>, info: &mut FileInfo| {
-        let fqn = fqn.trim_start_matches('\\').to_string();
-        let alias = alias.unwrap_or_else(|| fqn.rsplit('\\').next().unwrap_or(&fqn).to_string()).to_ascii_lowercase();
-        match kind {
-            0 => info.class_uses.insert(alias, fqn),
-            1 => info.function_uses.insert(alias, fqn),
-            _ => None,
-        };
-    };
+    let mut decl = UseDecl { span: toks.t[start].span, kind, group: None, items: Vec::new() };
+    let span_of = |from: usize, to: usize| Span::new(toks.t[from.min(toks.t.len() - 1)].span.start, toks.t[to.min(toks.t.len() - 1)].span.end);
 
     loop {
-        let name = toks.text(i).to_string();
+        let first = i;
+        let name = toks.text(i).trim_start_matches('\\').to_string();
         i += 1;
 
         // Group use: `use App\Ui\Common\{A, B as C};`
         if toks.is_op(i, "\\") && toks.is_op(i + 1, "{") {
             let end = toks.matching(i + 1);
             let mut j = i + 2;
+            decl.group = Some(name.clone());
             while j < end {
                 let mut k = kind;
                 if toks.is_word(j, "function") {
-                    k = 1;
+                    k = UseKind::Function;
                     j += 1;
                 } else if toks.is_word(j, "const") {
-                    k = 2;
+                    k = UseKind::Const;
                     j += 1;
                 }
 
+                let from = j;
                 let inner = toks.text(j).to_string();
                 j += 1;
                 let alias = if toks.is_word(j, "as") {
@@ -789,7 +802,7 @@ fn parse_use(toks: &Toks, mut i: usize, info: &mut FileInfo) -> usize {
                     None
                 };
 
-                add(k, format!("{name}\\{inner}"), alias, info);
+                decl.items.push(UseItem { kind: k, fqn: format!("{name}\\{inner}"), alias, span: span_of(from, j - 1) });
                 if toks.is_op(j, ",") {
                     j += 1;
                 }
@@ -804,7 +817,7 @@ fn parse_use(toks: &Toks, mut i: usize, info: &mut FileInfo) -> usize {
                 None
             };
 
-            add(kind, name, alias, info);
+            decl.items.push(UseItem { kind, fqn: name, alias, span: span_of(first, i - 1) });
         }
 
         if toks.is_op(i, ",") {
@@ -812,8 +825,74 @@ fn parse_use(toks: &Toks, mut i: usize, info: &mut FileInfo) -> usize {
             continue;
         }
 
-        // `;`
+        for item in &decl.items {
+            let alias = item.name().to_ascii_lowercase();
+            match item.kind {
+                UseKind::Class => info.class_uses.insert(alias, item.fqn.clone()),
+                UseKind::Function => info.function_uses.insert(alias, item.fqn.clone()),
+                UseKind::Const => None,
+            };
+        }
+
+        // A statement without its `;` (the user types it) resolves its names, but it is not in
+        // `imports`: an edit of its span could take the next token. The next token stays.
+        if !toks.is_op(i, ";") {
+            return i;
+        }
+
+        decl.span = span_of(start, i);
+        info.imports.push(decl);
+
         return i + 1;
+    }
+}
+
+/// The kind of a `use` import.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum UseKind {
+    Class,
+    Function,
+    Const,
+}
+
+impl UseKind {
+    /// The keyword after `use`: `use function`.
+    pub fn keyword(self) -> &'static str {
+        match self {
+            UseKind::Class => "",
+            UseKind::Function => "function ",
+            UseKind::Const => "const ",
+        }
+    }
+}
+
+/// A `use` statement.
+#[derive(Clone, Debug)]
+pub struct UseDecl {
+    /// From `use` to `;`.
+    pub span: Span,
+    /// The kind of the keyword after `use`.
+    pub kind: UseKind,
+    /// The prefix of a group use, without the last `\`: `App\Ui` in `use App\Ui\{Card, Panel};`.
+    pub group: Option<String>,
+    pub items: Vec<UseItem>,
+}
+
+/// A name that a `use` statement imports.
+#[derive(Clone, Debug)]
+pub struct UseItem {
+    pub kind: UseKind,
+    pub fqn: String,
+    /// The alias after `as`, as written.
+    pub alias: Option<String>,
+    /// The name and its alias: `Card as Panel`.
+    pub span: Span,
+}
+
+impl UseItem {
+    /// The name that the file uses: the alias, or the short name.
+    pub fn name(&self) -> &str {
+        self.alias.as_deref().unwrap_or_else(|| self.fqn.rsplit('\\').next().unwrap_or(&self.fqn))
     }
 }
 

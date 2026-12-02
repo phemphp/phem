@@ -10,6 +10,7 @@ use crate::decl::parse;
 use crate::fixes;
 use crate::folding::{folding_ranges, FoldKind};
 use crate::highlight::highlights;
+use crate::organize;
 use crate::project::{find_root, installer_root, Project};
 use crate::references::{counted, declaration_at, target_at, Reference, Usages};
 use crate::rename;
@@ -316,7 +317,10 @@ impl<W: Write> Server<W> {
             code_lens_provider: Some(lsp::CodeLensOptions { resolve_provider: Some(false) }),
             document_symbol_provider: Some(lsp::OneOf::Left(true)),
             workspace_symbol_provider: Some(lsp::OneOf::Left(true)),
-            code_action_provider: Some(lsp::CodeActionProviderCapability::Simple(true)),
+            code_action_provider: Some(lsp::CodeActionProviderCapability::Options(lsp::CodeActionOptions {
+                code_action_kinds: Some(vec![lsp::CodeActionKind::QUICKFIX, lsp::CodeActionKind::SOURCE_ORGANIZE_IMPORTS]),
+                ..Default::default()
+            })),
             rename_provider: Some(rename_provider),
             linked_editing_range_provider: Some(lsp::LinkedEditingRangeServerCapabilities::Simple(true)),
             folding_range_provider: Some(lsp::FoldingRangeProviderCapability::Simple(true)),
@@ -611,11 +615,11 @@ impl<W: Write> Server<W> {
         self.notify("textDocument/publishDiagnostics", lsp::PublishDiagnosticsParams { uri, diagnostics, version: None });
     }
 
-    /// The quick fixes of the diagnostics in the range of the request.
+    /// The quick fixes of the diagnostics in the range of the request, and Organize Imports.
     fn code_action(&mut self, p: lsp::CodeActionParams) -> Value {
         let Some(file) = file_of(&p.text_document.uri) else { return Value::Null };
 
-        let actions: Vec<lsp::CodeActionOrCommand> = self
+        let mut actions: Vec<lsp::CodeActionOrCommand> = self
             .fixes
             .get(&file)
             .into_iter()
@@ -633,7 +637,36 @@ impl<W: Write> Server<W> {
             })
             .collect();
 
+        if let Some(action) = self.organize_imports(&file, &p) {
+            actions.push(action);
+        }
+
         json!(actions)
+    }
+
+    /// Organize Imports on a `.phem` file, when the request asks for this kind of action and the
+    /// imports change.
+    fn organize_imports(&self, file: &Path, p: &lsp::CodeActionParams) -> Option<lsp::CodeActionOrCommand> {
+        let kind = lsp::CodeActionKind::SOURCE_ORGANIZE_IMPORTS;
+        let asked = p.context.only.as_ref().is_none_or(|only| only.iter().any(|k| kind.as_str() == k.as_str() || kind.as_str().starts_with(&format!("{}.", k.as_str()))));
+        if !asked || file.extension().is_none_or(|e| e != "phem") {
+            return None;
+        }
+
+        let text = match self.docs.get(file) {
+            Some(d) => d.text.clone(),
+            None => std::fs::read_to_string(file).ok()?,
+        };
+
+        let ((start, end), new_text) = organize::organize(&text)?;
+        let edit = lsp::TextEdit { range: range(&text, start, end), new_text };
+
+        Some(lsp::CodeActionOrCommand::CodeAction(lsp::CodeAction {
+            title: "Organize Imports".into(),
+            kind: Some(kind),
+            edit: Some(lsp::WorkspaceEdit { changes: Some(HashMap::from([(p.text_document.uri.clone(), vec![edit])])), ..Default::default() }),
+            ..Default::default()
+        }))
     }
 
     /// The index of a request on a document, and the document text.
@@ -1424,7 +1457,7 @@ mod tests {
         server.handle(json!({"jsonrpc": "2.0", "id": 4, "method": "textDocument/codeAction", "params": {"textDocument": {"uri": uri}, "range": {"start": {"line": 12, "character": 10}, "end": {"line": 12, "character": 10}}, "context": {"diagnostics": []}}}));
 
         let out = responses(&server.out);
-        assert_eq!(out[0]["result"]["capabilities"]["codeActionProvider"], true);
+        assert_eq!(out[0]["result"]["capabilities"]["codeActionProvider"]["codeActionKinds"], json!(["quickfix", "source.organizeImports"]));
         let published = out.iter().find(|m| m["method"] == "textDocument/publishDiagnostics").unwrap();
         let hint = &published["params"]["diagnostics"][0];
         assert_eq!(hint["code"], "H001");
@@ -1505,6 +1538,49 @@ mod tests {
         assert_eq!(titles, [("Import `App\\Other\\Card`", false), ("Import `App\\Ui\\Common\\Card`", false)]);
         let class_import = &actions[0]["edit"]["changes"][result["uri"].as_str().unwrap()][0]["newText"];
         assert_eq!(class_import, "use App\\Other\\Card;\n", "a class component");
+    }
+
+    #[test]
+    fn publishes_a_faded_hint_and_a_fix_for_an_unused_import() {
+        let home = "<?phem\nnamespace App;\n\nuse App\\Ui\\Card;\nuse Phem\\Node;\n\nfunction Home(): Node\n{\n    return <p />;\n}\n";
+        let (diagnostics, result) = code_actions(&[("src/Home.phem", home)], "use App");
+        assert_eq!(diagnostics[0]["code"], "H002");
+        assert_eq!(diagnostics[0]["message"], "`Card` is not used");
+        assert_eq!(diagnostics[0]["severity"], 4);
+        assert_eq!(diagnostics[0]["tags"], json!([1]), "the editor fades it");
+
+        let uri = result["uri"].as_str().unwrap();
+        let actions = result["actions"].as_array().unwrap();
+        assert_eq!(actions[0]["title"], "Remove the unused import");
+        assert_eq!(actions[0]["kind"], "quickfix");
+        assert_eq!(actions[0]["edit"]["changes"][uri], json!([{"range": {"start": {"line": 3, "character": 0}, "end": {"line": 4, "character": 0}}, "newText": ""}]));
+        assert_eq!(actions[1]["title"], "Organize Imports");
+        assert_eq!(actions[1]["kind"], "source.organizeImports");
+        assert_eq!(actions[1]["edit"]["changes"][uri], json!([{"range": {"start": {"line": 3, "character": 0}, "end": {"line": 4, "character": 14}}, "newText": "use Phem\\Node;"}]));
+    }
+
+    #[test]
+    fn organize_imports_answers_only_its_kind() {
+        let dir = crate::tests::temp_dir();
+        std::fs::write(dir.join("composer.json"), "{}").unwrap();
+        let text = "<?phem\nnamespace App;\n\nuse Phem\\Node;\nuse App\\Ui\\Card;\n\nfunction Home(): Node\n{\n    return <Card />;\n}\n";
+        let uri = lsp::Url::from_file_path(dir.join("src/Home.phem")).unwrap();
+
+        let mut server = Server::new(Vec::new());
+        server.handle(json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"capabilities": {}}}));
+        server.handle(json!({"jsonrpc": "2.0", "method": "textDocument/didOpen", "params": {"textDocument": {"uri": uri, "languageId": "phem", "version": 1, "text": text}}}));
+        let at = json!({"line": 0, "character": 0});
+        for (id, only) in [(2, json!(["source"])), (3, json!(["quickfix"])), (4, json!(["source.organizeImports"]))] {
+            server.handle(json!({"jsonrpc": "2.0", "id": id, "method": "textDocument/codeAction", "params": {"textDocument": {"uri": uri}, "range": {"start": at, "end": at}, "context": {"diagnostics": [], "only": only}}}));
+        }
+
+        let out = responses(&server.out);
+        let titles = |id: i64| out.iter().find(|m| m["id"] == id).unwrap()["result"].as_array().unwrap().iter().map(|a| a["title"].as_str().unwrap().to_string()).collect::<Vec<_>>();
+        assert_eq!(titles(2), ["Organize Imports"]);
+        assert!(titles(3).is_empty());
+        let action = &out.iter().find(|m| m["id"] == 4).unwrap()["result"][0];
+        assert_eq!(action["edit"]["changes"][uri.as_str()][0]["newText"], "use App\\Ui\\Card;\nuse Phem\\Node;");
+        std::fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]

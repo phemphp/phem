@@ -1,5 +1,5 @@
 //! The language server of `.phem` files. It gives the diagnostics of the compiler as the user
-//! types, with their quick fixes, and the completion, the signature help, the definition, the references,
+//! types, with their quick fixes and Organize Imports, and the completion, the signature help, the definition, the references,
 //! the rename, the document highlight, the folding ranges, the semantic tokens, the tag editing, the hover, the outline, the workspace symbols of a tolerant parser that reads incomplete files, and the formatting of the markup.
 //! It also finds the compiled files of a `.phem` file in the build directory.
 //!
@@ -20,6 +20,7 @@ mod folding;
 mod highlight;
 mod imports;
 mod markup_classes;
+mod organize;
 mod project;
 mod references;
 mod rename;

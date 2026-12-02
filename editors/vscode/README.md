@@ -55,7 +55,9 @@ Rust.
   file.
 - **Quick fixes** (`Cmd`+`.` or `Ctrl`+`.`): add the `use` import of an unknown component (E010)
   or of an attribute (W004), change the old slot syntax `<Card:footer>` to `<Card.footer>`
-  (E013), self-close a void element (E004), and remove the copy of a property (H001).
+  (E013), self-close a void element (E004), remove the copy of a property (H001), and remove an
+  unused import (H002). The editor fades an unused import.
+- **Organize Imports** (`Shift`+`Alt`+`O`): remove the unused imports and sort the other imports.
 - **Highlight** of the names of a declaration in the file: put the cursor on a component, a
   function, a method, a property, a prop, a slot, a constant or an enum case. The editor
   highlights its declaration, its tags, its imports, its PHP names, its Twig names and its Twig

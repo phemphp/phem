@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.17.0
+
+- An unused `use` import is faded (hint H002), with the quick fix "Remove the unused import".
+- Organize Imports: removes the unused imports and sorts the other imports, in the order class,
+  function, constant.
+
 ## 0.16.0
 
 - The completion and the hover of the `pwa_head()` Twig function: the tags of `phem.pwa` (the

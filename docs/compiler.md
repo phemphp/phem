@@ -334,6 +334,7 @@ Errors start with `E` and stop the build; warnings start with `W` and don’t. H
 | W007 | `phem:live` on an element with no `phem:bind` |
 | W008 | A `render()` or a function component that isn’t pure: it reads a constructor service, a static property, a superglobal, the clock or a random value (see [Keep `render()` pure](components.md#keep-render-pure)) |
 | H001 | A variable that only copies a property for the markup (`$rows = $this->lines;`). The markup reads the property. The quick fix removes the copy and uses the name of the property in the markup. A copy that keeps an older value of the property isn't a hint (see [Read the properties in the markup](components.md#read-the-properties-in-the-markup)) |
+| H002 | A `use` import that the file doesn't use. The editor fades it. The quick fix removes the import, or only its name in a group use (`use function App\Ui\{Avatar, Layout};`). A name is used when the PHP code, a PHPDoc tag (`@param list<Card> $cards`), a component tag (`<Card />`, `<Card.footer>`) or the Twig code of the markup (`path(TeamPage)`, `Status.Draft`) has it. A name that is only in a string (`'App\Ui\Card'`) or in a fully qualified name (`\App\Ui\Card`) doesn't use the import. **Organize Imports** in the editors removes all the unused imports of the file (see [Editor support](editors.md)) |
 
 ## Static analysis (PHPStan)
 

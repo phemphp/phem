@@ -19,7 +19,10 @@ The plugin gives:
     the file;
   - quick fixes (`Alt`+`Enter`): the `use` import of an unknown component (E010) or of an
     attribute (W004), the old slot syntax `<Card:footer>` (E013), a void element that is not
-    self-closed (E004), and the copy of a property (H001);
+    self-closed (E004), the copy of a property (H001), and an unused import (H002), which the
+    editor fades;
+  - Organize Imports in the `Alt`+`Enter` list: removes the unused imports and sorts the other
+    imports;
   - the highlight of the usages in the file: the caret on a component, a function, a method, a
     property, a prop, a slot, a constant or an enum case highlights its names in the file;
   - code folding of the elements, the components, the slot tags, the Twig blocks, the classes,

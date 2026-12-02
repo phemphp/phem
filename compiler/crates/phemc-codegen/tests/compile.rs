@@ -1,8 +1,20 @@
 //! Snapshot tests of the generated PHP and Twig, and one test for each diagnostic.
 
-use phemc_codegen::{compile, SourceInput};
+use phemc_codegen::{FileDiagnostics, ProjectOutput, SourceInput};
 use std::collections::BTreeMap;
 use std::path::Path;
+
+/// Compiles a project, without the hints H002 of the unused imports: the tests of the other
+/// diagnostics have imports that their files do not use. The tests of H002 call
+/// `phemc_codegen::compile`.
+fn compile(inputs: Vec<SourceInput>) -> (Option<ProjectOutput>, Vec<FileDiagnostics>) {
+    let (out, mut diags) = phemc_codegen::compile(inputs);
+    for f in &mut diags {
+        f.diags.retain(|d| d.code != "H002");
+    }
+
+    (out, diags)
+}
 
 fn read_dir(dir: &Path, base: &Path, out: &mut Vec<SourceInput>) {
     let mut entries: Vec<_> = std::fs::read_dir(dir).unwrap().map(|e| e.unwrap().path()).collect();
@@ -1706,4 +1718,75 @@ fn a_class_or_a_function_with_a_reserved_name_is_an_error() {
     let function = "<?phem\nnamespace App;\nuse Phem\\Attribute\\Component;\n#[Component]\nfunction List() { return <ul></ul>; }\n";
     assert_eq!(codes(function), ["E068"]);
     assert_eq!(codes(&function.replace("function List", "function String")), Vec::<&str>::new(), "a function can have the name of a type");
+}
+
+/// The H002 hints of a file of the app, and the source after the quick fix of each hint.
+fn unused_imports(src: &str) -> Vec<(String, String)> {
+    let (_, diags) = phemc_codegen::compile(vec![SourceInput::app("Home.phem", src)]);
+
+    diags.iter().flat_map(|f| &f.diags).filter(|d| d.code == "H002").map(|d| (d.message.clone(), apply_fix(src, &d.fixes[0]))).collect()
+}
+
+#[test]
+fn an_unused_import_is_a_hint_and_its_fix_removes_it() {
+    let src = "<?phem\nnamespace App;\n\nuse App\\Ui\\Card;\nuse Phem\\Attribute\\Component;\nuse Phem\\Node;\n\n#[Component]\nfunction Home(): Node\n{\n    return <p />;\n}\n";
+    let hints = unused_imports(src);
+    assert_eq!(hints.len(), 1);
+    assert_eq!(hints[0].0, "`Card` is not used");
+    assert_eq!(hints[0].1, src.replace("use App\\Ui\\Card;\n", ""));
+
+    // The only import of a block: the blank line after it goes too.
+    let src = "<?phem\nnamespace App;\n\nuse Phem\\Node;\n\nuse function App\\Ui\\Card;\n\nfunction Home(): Node\n{\n    return <p />;\n}\n";
+    assert_eq!(unused_imports(src), [("`Card` is not used".to_string(), src.replace("use function App\\Ui\\Card;\n\n", ""))]);
+
+    let diags = phemc_codegen::compile(vec![SourceInput::app("Home.phem", src)]).1;
+    let hint = diags.iter().flat_map(|f| &f.diags).find(|d| d.code == "H002").unwrap();
+    assert!(hint.unnecessary && hint.is_hint());
+    assert_eq!(hint.span.text(src), "use function App\\Ui\\Card;");
+    assert_eq!(diags.iter().flat_map(|f| f.printed()).count(), 0, "the command line does not print it");
+}
+
+#[test]
+fn the_fix_of_an_unused_import_keeps_the_line_breaks_of_a_crlf_file() {
+    let src = "<?phem\r\nnamespace App;\r\n\r\nuse Phem\\Node;\r\n\r\nuse function App\\Ui\\Card;\r\n\r\nfunction Home(): Node\r\n{\r\n    return <p />;\r\n}\r\n";
+    assert_eq!(unused_imports(src), [("`Card` is not used".to_string(), src.replace("use function App\\Ui\\Card;\r\n\r\n", ""))]);
+}
+
+#[test]
+fn an_unused_name_of_a_group_is_a_hint_on_the_name() {
+    let src = "<?phem\nnamespace App;\n\nuse Phem\\Node;\nuse function App\\Ui\\{Avatar, Layout, Card as Panel};\n\nfunction Home(): Node\n{\n    return <Layout />;\n}\n";
+    assert_eq!(
+        unused_imports(src),
+        [
+            ("`Avatar` is not used".to_string(), src.replace("{Avatar, Layout", "{Layout")),
+            ("`Panel` is not used".to_string(), src.replace(", Card as Panel}", "}")),
+        ]
+    );
+
+    // Two unused names after the last used name: the fixes do not overlap, and together they
+    // remove both names.
+    let src = "<?phem\nnamespace App;\n\nuse Phem\\Node;\nuse function App\\Ui\\{Layout, Avatar, Card};\n\nfunction Home(): Node\n{\n    return <Layout />;\n}\n";
+    let (_, diags) = phemc_codegen::compile(vec![SourceInput::app("Home.phem", src)]);
+    let mut edits: Vec<_> = diags.iter().flat_map(|f| &f.diags).filter(|d| d.code == "H002").flat_map(|d| d.fixes[0].edits.clone()).collect();
+    edits.sort_by_key(|(span, _)| span.start);
+    assert!(edits.windows(2).all(|w| w[0].0.end <= w[1].0.start), "{edits:?}");
+    let all = phemc_syntax::Fix { title: String::new(), edits, imports: vec![] };
+    assert_eq!(apply_fix(src, &all), src.replace("{Layout, Avatar, Card}", "{Layout}"));
+
+    // No name of the group is used: one hint, and the fix removes the statement.
+    let src = "<?phem\nnamespace App;\n\nuse Phem\\Node;\nuse function App\\Ui\\{Avatar, Card};\n\nfunction Home(): Node\n{\n    return <p />;\n}\n";
+    assert_eq!(unused_imports(src), [("`Avatar`, `Card` are not used".to_string(), src.replace("use function App\\Ui\\{Avatar, Card};\n", ""))]);
+}
+
+#[test]
+fn an_import_of_a_tag_a_class_name_or_a_phpdoc_tag_is_used() {
+    let src = "<?phem\nnamespace App;\n\nuse App\\Entity\\Status;\nuse App\\Ui\\TeamPage;\nuse App\\Model\\Post;\nuse Phem\\Node;\nuse function App\\Ui\\Card;\n\n/** @param list<Post> $posts */\nfunction Home(array $posts): Node\n{\n    return <Card href={{ path(TeamPage) }}>{{ Status.Draft.value }}</Card>;\n}\n";
+    assert!(unused_imports(src).is_empty(), "{:?}", unused_imports(src));
+}
+
+#[test]
+fn a_package_has_no_unused_import_hint() {
+    let src = "<?phem\nnamespace Acme\\Ui;\n\nuse Acme\\Ui\\Card;\n";
+    let (_, diags) = phemc_codegen::compile(vec![package("vendor/acme/ui/Home.phem", "vendor/acme/ui/components/Home.phem", src)]);
+    assert!(!diags.iter().flat_map(|f| &f.diags).any(|d| d.code == "H002"));
 }
