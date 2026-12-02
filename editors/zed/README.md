@@ -1,7 +1,8 @@
 # Phem for Zed
 
 A [Zed](https://zed.dev) extension for Phem apps. It adds the `Phem` language for the `.phem`
-files, and it starts the `phemc` language server of the project (`vendor/bin/phemc lsp`). For the
+files, with the Phem Tree-sitter grammar, and it starts the `phemc` language server of the project
+(`vendor/bin/phemc lsp`). For the
 features of the server, see `docs/editors.md`.
 
 ## Requirements
@@ -18,8 +19,8 @@ Zed opens a new project in Restricted Mode, and it starts the server only after 
 
 Add the settings to `.zed/settings.json` in the project, or to `~/.config/zed/settings.json`.
 Zed doesn't request the semantic tokens of a server by default. `combined` adds the colors of the
-semantic tokens of `phemc lsp` (the component tags, the props, the Twig names) to the colors of
-the PHP grammar. The server has defaults for its two initialization options (see
+semantic tokens of `phemc lsp` (the component tags that the server resolves, the props, the Twig
+names) to the colors of the grammar. The server has defaults for its two initialization options (see
 `docs/editors.md`):
 
 ```json
@@ -49,11 +50,24 @@ To use another `phemc`, set its path in `lsp.phem.binary`:
 
 ## Highlighting
 
-Phem has no Tree-sitter grammar, so the extension uses the PHP grammar (`tree-sitter-php`, at the
-commit of the Zed PHP extension). `<?phem` parses as the short open tag `<?`, so the PHP code gets
-its colors. The queries in `languages/phem/` are copies of the queries of the
+The extension uses the Phem grammar (`editors/tree-sitter-phem/`, see its README).
+`extension.toml` pins a commit of this repository. After a change of the grammar, change the
+`commit` to a commit on `main` that has the change.
+
+The queries in `languages/phem/` are copies of the queries of the
 [Zed PHP extension](https://github.com/zed-extensions/php) (Apache-2.0), without the PHPDoc
-injection.
+injection, and the queries of the markup and the Twig code after them. Zed uses the last pattern
+that matches a node, so a general pattern comes before a specific pattern. The
+`[jsx_tag_auto_close]` section of `config.toml` gives the node types of the markup to the closing
+tag feature of Zed.
+
+To check the queries against the grammar without Zed, run them on a file with the tree-sitter CLI
+of the grammar:
+
+```sh
+cd editors/tree-sitter-phem
+npx tree-sitter query ../zed/languages/phem/highlights.scm path/to/file.phem
+```
 
 ## Development
 

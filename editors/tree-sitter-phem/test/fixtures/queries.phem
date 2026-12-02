@@ -1,0 +1,29 @@
+<?phem
+namespace App\Ui;
+
+use Phem\Attribute\Component;
+use Phem\Node;
+
+// The file that bin/test runs the editor queries on. It has each kind of node of the markup.
+#[Component]
+function TodoList(array $items, bool $saved): Node
+{
+    return (
+        <>
+            <ul className="todos {{ saved ? 'saved' }}" data-id=list>
+                {# The items. #}
+                {% for item in items|filter(i => i.visible) %}
+                    <Ui\TodoItem item={{ item }} onRemove={{ remove(item) }} {{ ...props }} />
+                {% else %}
+                    <li>None &amp; nothing</li>
+                {% endfor %}
+                {% verbatim %}{{ raw }}{% endverbatim %}
+            </ul>
+            <Card footer={{ saved ? <em>Saved</em> : <em>Draft</em> }} />
+            <!-- A comment. -->
+            <script>if (a < b) { run(); }</script>
+            <style>.a > .b { color: red; }</style>
+            <p>{{ count is defined and not empty ? count ~ ' items' : 'none'|trans }}</p>
+        </>
+    );
+}

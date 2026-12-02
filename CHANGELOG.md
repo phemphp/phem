@@ -8,6 +8,9 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- The Zed extension uses the Phem Tree-sitter grammar instead of the PHP grammar. The markup and
+  the Twig code get their colors without the semantic tokens, and Zed adds the closing tag when
+  you type the `>` of a start tag. See [Editor support](docs/editors.md#zed).
 - A Tree-sitter grammar for the `.phem` files, in `editors/tree-sitter-phem/`. It extends the PHP
   grammar of tree-sitter-php, and it parses the markup literals and their Twig code: the
   elements, the fragments, the attributes, `{{ }}`, `{% %}` and `{# #}`, with markup inside a Twig

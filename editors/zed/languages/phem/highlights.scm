@@ -301,3 +301,128 @@
 "yield" @keyword
 
 "yield from" @keyword
+
+; Markup. Zed uses the last pattern that matches a node, so the general patterns come first.
+(markup_tag_name) @tag
+
+; A capitalized or qualified tag is a component: `<Card>`, `<Ui\Card>`, `<Card.footer>`.
+((markup_tag_name) @type
+  (#match? @type "^[A-Z\\\\]|\\\\"))
+
+(markup_attribute_name) @attribute
+
+(markup_attribute_value) @string
+
+(markup_attribute
+  "=" @punctuation.delimiter)
+
+[
+  (html_comment)
+  (twig_comment)
+] @comment
+
+(markup_open_tag
+  [
+    "<"
+    ">"
+  ] @punctuation.bracket)
+
+(markup_close_tag
+  [
+    "</"
+    ">"
+  ] @punctuation.bracket)
+
+(markup_self_closing_element
+  [
+    "<"
+    "/>"
+  ] @punctuation.bracket)
+
+(markup_fragment
+  [
+    "<>"
+    "</>"
+  ] @punctuation.bracket)
+
+; Twig.
+[
+  "{{"
+  "{{-"
+  "{{~"
+  "}}"
+  "-}}"
+  "~}}"
+  "{%"
+  "{%-"
+  "{%~"
+  "%}"
+  "-%}"
+  "~%}"
+] @punctuation.special
+
+(twig_tag_name) @keyword
+
+(twig_name) @variable
+
+((twig_name) @constant.builtin
+  (#any-of? @constant.builtin "true" "false" "null" "none" "TRUE" "FALSE" "NULL" "NONE"))
+
+(twig_property) @property
+
+(twig_string) @string
+
+(twig_number) @number
+
+(twig_verbatim_text) @string
+
+(twig_call_expression
+  function: (twig_name) @function)
+
+(twig_filter_name) @function
+
+(twig_test_name) @function
+
+(twig_named_argument
+  name: (twig_name) @variable.parameter)
+
+(twig_arrow_function
+  parameters: (twig_name) @variable.parameter)
+
+(twig_arrow_parameters
+  (twig_name) @variable.parameter)
+
+(twig_pair
+  key: (twig_name) @property)
+
+(twig_binary_expression
+  operator: _ @operator)
+
+(twig_unary_expression
+  operator: _ @operator)
+
+[
+  "and"
+  "or"
+  "xor"
+  "not"
+  "in"
+  "is"
+  "matches"
+  "starts"
+  "ends"
+  "with"
+  "has"
+  "some"
+  "every"
+  "b-and"
+  "b-or"
+  "b-xor"
+] @keyword.operator
+
+[
+  "|"
+  "?:"
+  "=>"
+  "..."
+] @operator

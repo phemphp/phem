@@ -8,11 +8,11 @@ The Phem language server (`phemc lsp`) gives the editors the diagnostics of `phe
 |---|---|---|---|---|---|
 | [VS Code](#vs-code) | Marketplace extension | Bundled | Yes | Yes | TextMate grammar and semantic tokens |
 | [PhpStorm](#phpstorm) | JetBrains Marketplace plugin | Bundled, or a `phemc` binary | Yes | Yes | TextMate grammar and semantic tokens |
-| [Zed](#zed) | Zed extension | `vendor/bin/phemc` | No | No | Semantic tokens, with a setting |
+| [Zed](#zed) | Zed extension | `vendor/bin/phemc` | Yes | No | Tree-sitter grammar, and semantic tokens with a setting |
 | [Neovim](#neovim) | Config | `vendor/bin/phemc` | No | No | Semantic tokens |
 | [Helix](#helix) | Config | `vendor/bin/phemc` | No | No | PHP grammar only |
 
-The VS Code extension and the PhpStorm plugin bundle the server compiled to WebAssembly, so they don’t need a `phemc` binary. The other editors run the `vendor/bin/phemc lsp` of the application, so the server has the same version as the compiler and the runtime. The closing tag as you type and **Open Compiled** need the code of a plugin (see [What the language server does](#what-the-language-server-does)).
+The VS Code extension and the PhpStorm plugin bundle the server compiled to WebAssembly, so they don’t need a `phemc` binary. The other editors run the `vendor/bin/phemc lsp` of the application, so the server has the same version as the compiler and the runtime. **Open Compiled** needs the code of a plugin, and so does the closing tag as you type, except in Zed (see [What the language server does](#what-the-language-server-does)).
 
 ## VS Code
 
@@ -32,7 +32,9 @@ Open **Settings > Languages & Frameworks > Phem** to set the source directory, t
 
 Zed starts a language server only from an extension. Install the **Phem** extension: open **zed: extensions**, search for `Phem`, and click **Install**. The extension adds the `Phem` language for the `.phem` files, and it starts `vendor/bin/phemc lsp` in the root of the Zed project. So open the directory of `composer.json` in Zed. Zed opens a new project in Restricted Mode, and it starts the server only after you click **Trust and Continue**.
 
-The extension uses the PHP grammar, so the PHP code gets its colors. For the colors of the markup, enable the semantic tokens of the server, and give the initialization options when they are not the defaults. Add them to `.zed/settings.json` in the project, or to `~/.config/zed/settings.json`:
+The extension uses the Phem Tree-sitter grammar (`editors/tree-sitter-phem/`), so the PHP code, the markup and the Twig code get their colors. When you type the `>` of a start tag, Zed adds the closing tag: `<ul>` becomes `<ul></ul>`. The `jsx_tag_auto_close` setting of Zed turns this off. In the markup, **editor: toggle comments** writes a Twig comment (`{# #}`).
+
+The grammar colors each capitalized tag as a component. The semantic tokens of the server add what only the server knows: for example, an unknown tag (`<Missing />`) loses the color of a component, and a name in the Twig code gets the color of a prop, a method or a local variable. To get them, enable the semantic tokens, and give the initialization options when they are not the defaults. Add them to `.zed/settings.json` in the project, or to `~/.config/zed/settings.json`:
 
 ```json
 {
@@ -47,7 +49,7 @@ The extension uses the PHP grammar, so the PHP code gets its colors. For the col
 }
 ```
 
-`combined` adds the colors of the semantic tokens to the colors of the PHP grammar. To start another `phemc`, set `lsp.phem.binary` (`{ "path": "/usr/local/bin/phemc", "arguments": ["lsp"] }`). **zed: open log** shows an error of the server start (see `editors/zed/README.md`).
+`combined` adds the colors of the semantic tokens to the colors of the grammar. To start another `phemc`, set `lsp.phem.binary` (`{ "path": "/usr/local/bin/phemc", "arguments": ["lsp"] }`). **zed: open log** shows an error of the server start (see `editors/zed/README.md`).
 
 ## Use another editor
 
@@ -58,7 +60,7 @@ An editor with an LSP client can run `vendor/bin/phemc lsp` without a Phem plugi
 - **Initialization options**: `sourceDir` and `buildDir` (see [What the language server does](#what-the-language-server-does))
 - **Highlighting**: the Tree-sitter grammar in `editors/tree-sitter-phem/` parses the PHP code, the markup and the Twig code of a `.phem` file. It has no highlight queries yet, so write the queries of your editor for its node types (see [its README](../editors/tree-sitter-phem/README.md)), or use the PHP highlighting for the PHP code. The TextMate grammar of the VS Code extension (`editors/vscode/syntaxes/phem.tmLanguage.json`) is for the editors that read TextMate grammars
 
-The diagnostics, completion, hover, go to definition, find references, rename, formatting and the other standard LSP features work. Three features need the code of a plugin, so they don’t work in these editors: the closing tag as you type (`phem/closingTag`), **Open Compiled Template** and **Open Compiled PHP** (`phem/compiledFiles`). Before a rename, save the `.php` files (see [What the language server does](#what-the-language-server-does)).
+The diagnostics, completion, hover, go to definition, find references, rename, formatting and the other standard LSP features work. Three features need the code of a plugin, so they don’t work in these editors (Zed adds the closing tag from the grammar): the closing tag as you type (`phem/closingTag`), **Open Compiled Template** and **Open Compiled PHP** (`phem/compiledFiles`). Before a rename, save the `.php` files (see [What the language server does](#what-the-language-server-does)).
 
 ### Neovim
 

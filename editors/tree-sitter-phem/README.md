@@ -127,3 +127,6 @@ After a change of the markup syntax in `compiler/crates/phemc-syntax`, change th
 - Each valid `.phem` file of the repository parses without an `ERROR` or a `MISSING` node. The
   fixtures in `compiler/crates/phemc-codegen/tests/fixtures/errors/` are not valid on purpose,
   so the test skips them.
+- The queries of the Zed extension (`editors/zed/languages/phem/*.scm`) use only the node types
+  of the grammar. The test runs them on `test/fixtures/queries.phem`, which has each kind of node
+  of the markup.
