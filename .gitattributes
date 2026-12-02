@@ -28,3 +28,8 @@
 /release.sh export-ignore
 /stubs export-ignore
 /tests export-ignore
+
+# The parser that `tree-sitter generate` writes from editors/tree-sitter-phem/grammar.js.
+/editors/tree-sitter-phem/src/parser.c linguist-generated -diff
+/editors/tree-sitter-phem/src/grammar.json linguist-generated -diff
+/editors/tree-sitter-phem/src/node-types.json linguist-generated -diff

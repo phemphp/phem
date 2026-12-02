@@ -1,0 +1,20 @@
+{
+  "grammars": [
+    {
+      "name": "phem",
+      "camelcase": "Phem",
+      "scope": "source.phem",
+      "path": ".",
+      "file-types": ["phem"],
+      "injection-regex": "^phem$"
+    }
+  ],
+  "metadata": {
+    "version": "0.1.0",
+    "license": "MIT",
+    "description": "Phem grammar for tree-sitter",
+    "authors": [{ "name": "Yonel Ceruto" }],
+    "links": { "repository": "https://github.com/phemphp/phem" }
+  },
+  "bindings": { "c": false, "go": false, "node": false, "python": false, "rust": false, "swift": false }
+}

@@ -7,9 +7,10 @@ This guide is for work on Phem itself: the runtime, the compiler, and the editor
 You only need Docker. Run these commands from the root of the repository:
 
 ```sh
-make test      # the JS tests, the e2e tests, the Claude Code plugin tests, cargo test and PHPUnit
+make test      # the JS tests, the e2e tests, the Claude Code plugin tests, the grammar tests, cargo test and PHPUnit
 make eval-agents  # real Claude Code sessions with the plugin, scored with phemc (uses your Claude account)
 make test-e2e  # only the e2e tests: Chromium and the e2e app (e2e/)
+make test-grammar  # only the tests of the Tree-sitter grammar (editors/tree-sitter-phem/)
 make bench     # the benchmark of the client/server flow (bench/run.php)
 make shell     # a shell in the dev image: phemc (built from compiler/), cargo, composer, PHPUnit
 make vscode    # the VS Code extension for .phem files (editors/vscode/phem-<version>.vsix)
@@ -98,6 +99,7 @@ The editors use the Phem language server (`phemc lsp`). For what each editor sup
 - [editors/vscode/README.md](../editors/vscode/README.md), and [editors/vscode/DEVELOPMENT.md](../editors/vscode/DEVELOPMENT.md) to build it
 - [editors/phpstorm/README.md](../editors/phpstorm/README.md)
 - [editors/zed/README.md](../editors/zed/README.md)
+- [editors/tree-sitter-phem/README.md](../editors/tree-sitter-phem/README.md), the Tree-sitter grammar
 - [editors/claude-code/README.md](../editors/claude-code/README.md)
 
 ## Find your way around the repository
@@ -117,6 +119,8 @@ docker/              the dev image (Dockerfile, compose.yaml, entrypoint.sh): `m
 editors/server/      the Node launcher of the language server (phem-lsp.wasm: `make lsp`)
 editors/vscode/      VS Code extension: .phem syntax highlighting (TextMate grammar) and the language server
 editors/phpstorm/    PhpStorm plugin: the same grammar and language server
+editors/zed/         Zed extension: the language server
+editors/tree-sitter-phem/  the Tree-sitter grammar of the .phem files (`make test-grammar`)
 editors/claude-code/ Claude Code plugin: the language server, the MCP server, the skills and the check hook (`make test-claude-code`)
 docs/                the docs, as plain Markdown (GitHub, the website and LLMs read the same files)
 website/             the docs website (Astro): `make docs`, `make docs-build`

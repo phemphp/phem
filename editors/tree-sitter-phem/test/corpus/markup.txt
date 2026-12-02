@@ -1,0 +1,469 @@
+==================
+Open tag
+==================
+
+<?phem
+$a = 1;
+
+---
+
+(program
+  (php_tag)
+  (expression_statement
+    (assignment_expression
+      (variable_name
+        (name))
+      (integer))))
+
+==================
+Element after return
+==================
+
+<?phem
+return <button>Save</button>;
+
+---
+
+(program
+  (php_tag)
+  (return_statement
+    (markup_element
+      (markup_open_tag
+        (markup_tag_name))
+      (markup_text)
+      (markup_close_tag
+        (markup_tag_name)))))
+
+==================
+Self-closing element with attributes
+==================
+
+<?phem
+return <img className="avatar" src={{ user.imageUrl }} alt="Photo of {{ user.name }}" disabled />;
+
+---
+
+(program
+  (php_tag)
+  (return_statement
+    (markup_self_closing_element
+      (markup_tag_name)
+      (markup_attribute
+        (markup_attribute_name)
+        (markup_attribute_value
+          (markup_attribute_text)))
+      (markup_attribute
+        (markup_attribute_name)
+        (twig_output
+          (twig_member_expression
+            (twig_name)
+            (twig_property))))
+      (markup_attribute
+        (markup_attribute_name)
+        (markup_attribute_value
+          (markup_attribute_text)
+          (twig_output
+            (twig_member_expression
+              (twig_name)
+              (twig_property)))))
+      (markup_attribute
+        (markup_attribute_name)))))
+
+==================
+Unquoted attribute value
+==================
+
+<?phem
+return <input type=text maxlength=10 />;
+
+---
+
+(program
+  (php_tag)
+  (return_statement
+    (markup_self_closing_element
+      (markup_tag_name)
+      (markup_attribute
+        (markup_attribute_name)
+        (markup_attribute_value))
+      (markup_attribute
+        (markup_attribute_name)
+        (markup_attribute_value)))))
+
+==================
+Spread attribute
+==================
+
+<?phem
+return <Card {{ ...props }} />;
+
+---
+
+(program
+  (php_tag)
+  (return_statement
+    (markup_self_closing_element
+      (markup_tag_name)
+      (twig_output
+        (twig_spread
+          (twig_name))))))
+
+==================
+Fragment
+==================
+
+<?phem
+return (
+    <>
+        <h1>Title</h1>
+        <p>Body</p>
+    </>
+);
+
+---
+
+(program
+  (php_tag)
+  (return_statement
+    (parenthesized_expression
+      (markup_fragment
+        (markup_element
+          (markup_open_tag
+            (markup_tag_name))
+          (markup_text)
+          (markup_close_tag
+            (markup_tag_name)))
+        (markup_element
+          (markup_open_tag
+            (markup_tag_name))
+          (markup_text)
+          (markup_close_tag
+            (markup_tag_name)))))))
+
+==================
+Component tag names
+==================
+
+<?phem
+return (
+    <Common\Card>
+        <\App\Ui\Badge />
+        <Card.footer>Saved</Card.footer>
+    </Common\Card>
+);
+
+---
+
+(program
+  (php_tag)
+  (return_statement
+    (parenthesized_expression
+      (markup_element
+        (markup_open_tag
+          (markup_tag_name))
+        (markup_self_closing_element
+          (markup_tag_name))
+        (markup_element
+          (markup_open_tag
+            (markup_tag_name))
+          (markup_text)
+          (markup_close_tag
+            (markup_tag_name)))
+        (markup_close_tag
+          (markup_tag_name))))))
+
+==================
+Directive and event attributes
+==================
+
+<?phem
+return <input phem:bind={{ query }} phem:live data-phem-c="x" onKeyDown={{ search }} />;
+
+---
+
+(program
+  (php_tag)
+  (return_statement
+    (markup_self_closing_element
+      (markup_tag_name)
+      (markup_attribute
+        (markup_attribute_name)
+        (twig_output
+          (twig_name)))
+      (markup_attribute
+        (markup_attribute_name))
+      (markup_attribute
+        (markup_attribute_name)
+        (markup_attribute_value
+          (markup_attribute_text)))
+      (markup_attribute
+        (markup_attribute_name)
+        (twig_output
+          (twig_name))))))
+
+==================
+Text with a hash, slashes and a brace
+==================
+
+<?phem
+return <p>Item #1 // see {note} or a < b</p>;
+
+---
+
+(program
+  (php_tag)
+  (return_statement
+    (markup_element
+      (markup_open_tag
+        (markup_tag_name))
+      (markup_text)
+      (markup_close_tag
+        (markup_tag_name)))))
+
+==================
+HTML comment and doctype
+==================
+
+<?phem
+return (
+    <html>
+        <!DOCTYPE html>
+        <!-- the body -->
+        <body></body>
+    </html>
+);
+
+---
+
+(program
+  (php_tag)
+  (return_statement
+    (parenthesized_expression
+      (markup_element
+        (markup_open_tag
+          (markup_tag_name))
+        (markup_text)
+        (html_comment)
+        (markup_element
+          (markup_open_tag
+            (markup_tag_name))
+          (markup_close_tag
+            (markup_tag_name)))
+        (markup_close_tag
+          (markup_tag_name))))))
+
+==================
+Script and style keep their content
+==================
+
+<?phem
+return (
+    <div>
+        <script>if (a < b && c) { run(); }</script>
+        <style>.a > .b { color: red; }</style>
+    </div>
+);
+
+---
+
+(program
+  (php_tag)
+  (return_statement
+    (parenthesized_expression
+      (markup_element
+        (markup_open_tag
+          (markup_tag_name))
+        (markup_raw_element
+          (markup_open_tag
+            (markup_tag_name))
+          (markup_raw_text)
+          (markup_close_tag
+            (markup_tag_name)))
+        (markup_raw_element
+          (markup_open_tag
+            (markup_tag_name))
+          (markup_raw_text)
+          (markup_close_tag
+            (markup_tag_name)))
+        (markup_close_tag
+          (markup_tag_name))))))
+
+==================
+Markup in an arrow function and an array
+==================
+
+<?phem
+$row = fn ($item) => <li>{{ item }}</li>;
+$items = [<li>A</li>, <li>B</li>];
+
+---
+
+(program
+  (php_tag)
+  (expression_statement
+    (assignment_expression
+      (variable_name
+        (name))
+      (arrow_function
+        (formal_parameters
+          (simple_parameter
+            (variable_name
+              (name))))
+        (markup_element
+          (markup_open_tag
+            (markup_tag_name))
+          (twig_output
+            (twig_name))
+          (markup_close_tag
+            (markup_tag_name))))))
+  (expression_statement
+    (assignment_expression
+      (variable_name
+        (name))
+      (array_creation_expression
+        (array_element_initializer
+          (markup_element
+            (markup_open_tag
+              (markup_tag_name))
+            (markup_text)
+            (markup_close_tag
+              (markup_tag_name))))
+        (array_element_initializer
+          (markup_element
+            (markup_open_tag
+              (markup_tag_name))
+            (markup_text)
+            (markup_close_tag
+              (markup_tag_name))))))))
+
+==================
+Less than is a comparison
+==================
+
+<?phem
+$small = $a < $b;
+
+---
+
+(program
+  (php_tag)
+  (expression_statement
+    (assignment_expression
+      (variable_name
+        (name))
+      (binary_expression
+        (variable_name
+          (name))
+        (variable_name
+          (name))))))
+
+==================
+Strings and comments hide markup
+==================
+
+<?phem
+// return <div>
+$html = '<b>bold</b>';
+
+---
+
+(program
+  (php_tag)
+  (comment)
+  (expression_statement
+    (assignment_expression
+      (variable_name
+        (name))
+      (string
+        (string_content)))))
+
+==================
+Self-closed script and style
+==================
+
+<?phem
+return <head><script src="/app.js" /><style /></head>;
+
+---
+
+(program
+  (php_tag)
+  (return_statement
+    (markup_element
+      (markup_open_tag
+        (markup_tag_name))
+      (markup_self_closing_element
+        (markup_tag_name)
+        (markup_attribute
+          (markup_attribute_name)
+          (markup_attribute_value
+            (markup_attribute_text))))
+      (markup_self_closing_element
+        (markup_tag_name))
+      (markup_close_tag
+        (markup_tag_name)))))
+
+==================
+Unquoted values with a slash
+==================
+
+<?phem
+return <a href=/home title=a/b><input value=a/></a>;
+
+---
+
+(program
+  (php_tag)
+  (return_statement
+    (markup_element
+      (markup_open_tag
+        (markup_tag_name)
+        (markup_attribute
+          (markup_attribute_name)
+          (markup_attribute_value))
+        (markup_attribute
+          (markup_attribute_name)
+          (markup_attribute_value)))
+      (markup_self_closing_element
+        (markup_tag_name)
+        (markup_attribute
+          (markup_attribute_name)
+          (markup_attribute_value)))
+      (markup_close_tag
+        (markup_tag_name)))))
+
+==================
+Raw text ends at its own closing tag
+==================
+
+<?phem
+return (
+    <div>
+        <script>let s = "</style>"; let t = "</Script>";</script>
+        <style>a::before { content: "</script>"; }</style>
+    </div>
+);
+
+---
+
+(program
+  (php_tag)
+  (return_statement
+    (parenthesized_expression
+      (markup_element
+        (markup_open_tag
+          (markup_tag_name))
+        (markup_raw_element
+          (markup_open_tag
+            (markup_tag_name))
+          (markup_raw_text)
+          (markup_close_tag
+            (markup_tag_name)))
+        (markup_raw_element
+          (markup_open_tag
+            (markup_tag_name))
+          (markup_raw_text)
+          (markup_close_tag
+            (markup_tag_name)))
+        (markup_close_tag
+          (markup_tag_name))))))

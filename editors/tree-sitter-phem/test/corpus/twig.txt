@@ -1,0 +1,483 @@
+==================
+Output with filters
+==================
+
+<?phem
+return <p>{{ title|upper }} {{ price|number_format(2, '.', ',') }}</p>;
+
+---
+
+(program
+  (php_tag)
+  (return_statement
+    (markup_element
+      (markup_open_tag
+        (markup_tag_name))
+      (twig_output
+        (twig_filter_expression
+          (twig_name)
+          (twig_filter_name)))
+      (twig_output
+        (twig_filter_expression
+          (twig_name)
+          (twig_filter_name)
+          (twig_arguments
+            (twig_number)
+            (twig_string)
+            (twig_string))))
+      (markup_close_tag
+        (markup_tag_name)))))
+
+==================
+Whitespace control
+==================
+
+<?phem
+return <p>{{- name -}} {{~ name ~}}</p>;
+
+---
+
+(program
+  (php_tag)
+  (return_statement
+    (markup_element
+      (markup_open_tag
+        (markup_tag_name))
+      (twig_output
+        (twig_name))
+      (twig_output
+        (twig_name))
+      (markup_close_tag
+        (markup_tag_name)))))
+
+==================
+Statements
+==================
+
+<?phem
+return (
+    <ul>
+        {% for key, item in items %}
+            <li>{{ key }}</li>
+        {% else %}
+            <li>None</li>
+        {% endfor %}
+        {%- set total = items|length -%}
+    </ul>
+);
+
+---
+
+(program
+  (php_tag)
+  (return_statement
+    (parenthesized_expression
+      (markup_element
+        (markup_open_tag
+          (markup_tag_name))
+        (twig_statement
+          (twig_tag_name)
+          (twig_name)
+          (twig_binary_expression
+            (twig_name)
+            (twig_name)))
+        (markup_element
+          (markup_open_tag
+            (markup_tag_name))
+          (twig_output
+            (twig_name))
+          (markup_close_tag
+            (markup_tag_name)))
+        (twig_statement
+          (twig_tag_name))
+        (markup_element
+          (markup_open_tag
+            (markup_tag_name))
+          (markup_text)
+          (markup_close_tag
+            (markup_tag_name)))
+        (twig_statement
+          (twig_tag_name))
+        (twig_statement
+          (twig_tag_name)
+          (twig_name)
+          (twig_filter_expression
+            (twig_name)
+            (twig_filter_name)))
+        (markup_close_tag
+          (markup_tag_name))))))
+
+==================
+Comment
+==================
+
+<?phem
+return <p>{# a comment #}Text</p>;
+
+---
+
+(program
+  (php_tag)
+  (return_statement
+    (markup_element
+      (markup_open_tag
+        (markup_tag_name))
+      (twig_comment)
+      (markup_text)
+      (markup_close_tag
+        (markup_tag_name)))))
+
+==================
+Operators
+==================
+
+<?phem
+return <p>{{ not a and b or c in [1, 2] ~ 'x' ?? d ** 2 // 3 }}</p>;
+
+---
+
+(program
+  (php_tag)
+  (return_statement
+    (markup_element
+      (markup_open_tag
+        (markup_tag_name))
+      (twig_output
+        (twig_binary_expression
+          (twig_binary_expression
+            (twig_unary_expression
+              (twig_name))
+            (twig_name))
+          (twig_binary_expression
+            (twig_name)
+            (twig_binary_expression
+              (twig_array
+                (twig_number)
+                (twig_number))
+              (twig_binary_expression
+                (twig_binary_expression
+                  (twig_binary_expression
+                    (twig_string)
+                    (twig_name))
+                  (twig_number))
+                (twig_number))))))
+      (markup_close_tag
+        (markup_tag_name)))))
+
+==================
+Word operators
+==================
+
+<?phem
+return <p>{{ a not in b and c starts with 'x' and d matches '/y/' }}</p>;
+
+---
+
+(program
+  (php_tag)
+  (return_statement
+    (markup_element
+      (markup_open_tag
+        (markup_tag_name))
+      (twig_output
+        (twig_binary_expression
+          (twig_binary_expression
+            (twig_binary_expression
+              (twig_name)
+              (twig_name))
+            (twig_binary_expression
+              (twig_name)
+              (twig_string)))
+          (twig_binary_expression
+            (twig_name)
+            (twig_string))))
+      (markup_close_tag
+        (markup_tag_name)))))
+
+==================
+Tests
+==================
+
+<?phem
+return <p>{{ a is defined and b is not same as(c) }}</p>;
+
+---
+
+(program
+  (php_tag)
+  (return_statement
+    (markup_element
+      (markup_open_tag
+        (markup_tag_name))
+      (twig_output
+        (twig_binary_expression
+          (twig_test_expression
+            (twig_name)
+            (twig_test
+              (twig_test_name)))
+          (twig_test_expression
+            (twig_name)
+            (twig_test
+              (twig_test_name)
+              (twig_test_name)
+              (twig_arguments
+                (twig_name))))))
+      (markup_close_tag
+        (markup_tag_name)))))
+
+==================
+Conditional with markup
+==================
+
+<?phem
+return <Card footer={{ saved ? <em>Saved</em> : <em>Draft</em> }} />;
+
+---
+
+(program
+  (php_tag)
+  (return_statement
+    (markup_self_closing_element
+      (markup_tag_name)
+      (markup_attribute
+        (markup_attribute_name)
+        (twig_output
+          (twig_conditional_expression
+            (twig_name)
+            (markup_element
+              (markup_open_tag
+                (markup_tag_name))
+              (markup_text)
+              (markup_close_tag
+                (markup_tag_name)))
+            (markup_element
+              (markup_open_tag
+                (markup_tag_name))
+              (markup_text)
+              (markup_close_tag
+                (markup_tag_name)))))))))
+
+==================
+Elvis and null coalescing
+==================
+
+<?phem
+return <p>{{ a ?: b }} {{ c ?? 'none' }}</p>;
+
+---
+
+(program
+  (php_tag)
+  (return_statement
+    (markup_element
+      (markup_open_tag
+        (markup_tag_name))
+      (twig_output
+        (twig_conditional_expression
+          (twig_name)
+          (twig_name)))
+      (twig_output
+        (twig_binary_expression
+          (twig_name)
+          (twig_string)))
+      (markup_close_tag
+        (markup_tag_name)))))
+
+==================
+Hash, range, member and subscript
+==================
+
+<?phem
+return <p>{{ {name: 'a', 'b': 1, (key): 2, c}|keys }} {{ 1..5 }} {{ user?.name }} {{ items[0] }} {{ items[1:2] }}</p>;
+
+---
+
+(program
+  (php_tag)
+  (return_statement
+    (markup_element
+      (markup_open_tag
+        (markup_tag_name))
+      (twig_output
+        (twig_filter_expression
+          (twig_hash
+            (twig_pair
+              (twig_name)
+              (twig_string))
+            (twig_pair
+              (twig_string)
+              (twig_number))
+            (twig_pair
+              (twig_parenthesized_expression
+                (twig_name))
+              (twig_number))
+            (twig_name))
+          (twig_filter_name)))
+      (twig_output
+        (twig_binary_expression
+          (twig_number)
+          (twig_number)))
+      (twig_output
+        (twig_member_expression
+          (twig_name)
+          (twig_property)))
+      (twig_output
+        (twig_subscript_expression
+          (twig_name)
+          (twig_number)))
+      (twig_output
+        (twig_subscript_expression
+          (twig_name)
+          (twig_number)
+          (twig_number)))
+      (markup_close_tag
+        (markup_tag_name)))))
+
+==================
+Arrow function and named arguments
+==================
+
+<?phem
+return <p>{{ items|map(i => i.name)|join(', ') }} {{ items|filter((v, k) => v) }} {{ path('home', name: 'x') }}</p>;
+
+---
+
+(program
+  (php_tag)
+  (return_statement
+    (markup_element
+      (markup_open_tag
+        (markup_tag_name))
+      (twig_output
+        (twig_filter_expression
+          (twig_filter_expression
+            (twig_name)
+            (twig_filter_name)
+            (twig_arguments
+              (twig_arrow_function
+                (twig_name)
+                (twig_member_expression
+                  (twig_name)
+                  (twig_property)))))
+          (twig_filter_name)
+          (twig_arguments
+            (twig_string))))
+      (twig_output
+        (twig_filter_expression
+          (twig_name)
+          (twig_filter_name)
+          (twig_arguments
+            (twig_arrow_function
+              (twig_arrow_parameters
+                (twig_name)
+                (twig_name))
+              (twig_name)))))
+      (twig_output
+        (twig_call_expression
+          (twig_name)
+          (twig_arguments
+            (twig_string)
+            (twig_named_argument
+              (twig_name)
+              (twig_string)))))
+      (markup_close_tag
+        (markup_tag_name)))))
+
+==================
+PHP keywords are Twig names
+==================
+
+<?phem
+return <p className={{ item.class }}>{{ list }}</p>;
+
+---
+
+(program
+  (php_tag)
+  (return_statement
+    (markup_element
+      (markup_open_tag
+        (markup_tag_name)
+        (markup_attribute
+          (markup_attribute_name)
+          (twig_output
+            (twig_member_expression
+              (twig_name)
+              (twig_property)))))
+      (twig_output
+        (twig_name))
+      (markup_close_tag
+        (markup_tag_name)))))
+
+==================
+A string can contain the end delimiter
+==================
+
+<?phem
+return <p title='{{ "}}" }}'>{{ '%}' }}</p>;
+
+---
+
+(program
+  (php_tag)
+  (return_statement
+    (markup_element
+      (markup_open_tag
+        (markup_tag_name)
+        (markup_attribute
+          (markup_attribute_name)
+          (markup_attribute_value
+            (twig_output
+              (twig_string)))))
+      (twig_output
+        (twig_string))
+      (markup_close_tag
+        (markup_tag_name)))))
+
+==================
+Verbatim keeps its content
+==================
+
+<?phem
+return <p>{% verbatim %}{{ x {% end %}{%- endverbatim -%}{{ verbatim }}</p>;
+
+---
+
+(program
+  (php_tag)
+  (return_statement
+    (markup_element
+      (markup_open_tag
+        (markup_tag_name))
+      (twig_verbatim
+        (twig_tag_name)
+        (twig_verbatim_text)
+        (twig_tag_name))
+      (twig_output
+        (twig_name))
+      (markup_close_tag
+        (markup_tag_name)))))
+
+==================
+String interpolation
+==================
+
+<?phem
+return <p>{{ "a #{"b"} c" }} {{ "#" }} {{ "x#{y}" }}</p>;
+
+---
+
+(program
+  (php_tag)
+  (return_statement
+    (markup_element
+      (markup_open_tag
+        (markup_tag_name))
+      (twig_output
+        (twig_string))
+      (twig_output
+        (twig_string))
+      (twig_output
+        (twig_string))
+      (markup_close_tag
+        (markup_tag_name)))))

@@ -1,9 +1,9 @@
-.PHONY: test test-js test-e2e test-claude-code eval-agents bench shell lsp lsp-stubs vscode vscode-install phpstorm phpstorm-install phpstorm-verify phpstorm-publish docs docs-build
+.PHONY: test test-js test-e2e test-claude-code test-grammar eval-agents bench shell lsp lsp-stubs vscode vscode-install phpstorm phpstorm-install phpstorm-verify phpstorm-publish docs docs-build
 
 # The build context of the dev image is the repository.
 COMPOSE = docker compose -f docker/compose.yaml
 
-test: test-js test-e2e test-claude-code ## Run cargo test, PHPUnit, the JS tests, the e2e tests and the tests of the Claude Code plugin
+test: test-js test-e2e test-claude-code test-grammar ## Run cargo test, PHPUnit, the JS tests, the e2e tests, the tests of the Claude Code plugin and the tests of the Tree-sitter grammar
 	$(COMPOSE) run --rm --build dev
 
 eval-agents: ## Run the agent eval of the Claude Code plugin: real `claude -p` sessions, with the account of the user (about $0.30 a run). Pass options with ARGS="--tasks=otp-form --repeat=2"
@@ -16,6 +16,20 @@ test-js: ## Run the tests of the phem Stimulus controller (Vitest, jsdom)
 	docker run --rm -e NPM_CONFIG_UPDATE_NOTIFIER=false -e NPM_CONFIG_LOGLEVEL=warn -v "$(CURDIR)/assets:/assets" -v "$(CURDIR)/src/Test/Resources:/src/Test/Resources:ro" -w /assets node:22-alpine sh -c ' \
 		npm install --ignore-scripts --no-fund --no-audit && \
 		npm test'
+
+# The Tree-sitter grammar (editors/tree-sitter-phem/). The container gets the repository, because
+# the tests parse all its .phem files. node_modules stays in a volume: the host and the container
+# need different tree-sitter binaries. The tree-sitter binary needs glibc 2.39 (Debian trixie), and
+# the image has the C compiler of `tree-sitter test`. The binary stays in the volume, so the recipe
+# downloads it only for a new version of tree-sitter-cli.
+test-grammar: ## Run the tests of the Tree-sitter grammar: the parser in src/ is up to date, the corpus tests, and all the valid .phem files parse
+	docker run --rm -e NPM_CONFIG_UPDATE_NOTIFIER=false -e NPM_CONFIG_LOGLEVEL=warn \
+		-v "$(CURDIR):/repo" -v phem-tree-sitter-node-modules:/repo/editors/tree-sitter-phem/node_modules -w /repo/editors/tree-sitter-phem node:22-trixie sh -c ' \
+		git config --global --add safe.directory /repo && \
+		npm install --ignore-scripts --no-fund --no-audit && \
+		cd node_modules/tree-sitter-cli && \
+		{ ./tree-sitter --version 2>/dev/null | grep -qF "$$(node -p "require(\"./package.json\").version")" || node install.js > /dev/null; } && \
+		cd ../.. && bin/test'
 
 test-e2e: ## Run the e2e tests in Chromium (e2e/, Playwright PHP). Pass PHPUnit options with ARGS="--filter Smoke"
 	$(COMPOSE) run --rm --build e2e /app/e2e/bin/test $(ARGS)

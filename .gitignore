@@ -22,6 +22,8 @@ composer.lock
 /website/dist/
 /website/.astro/
 /website/src/styles/tokens.css
+# The tree-sitter CLI and the PHP grammar that the Phem grammar extends.
+/editors/tree-sitter-phem/node_modules/
 # The phemc binary that bin/phemc downloads (and its temporary file).
 /bin/phemc-*
 /bin/.phemc-*

@@ -127,7 +127,10 @@ Run the tests after each change in the core library (`src/`, `config/`, `templat
 before you report the work as done:
 
 - Run `make test` from the root of the repository. It runs the JS tests (Vitest), the e2e tests
-  (Playwright PHP in Chromium), cargo test and PHPUnit.
+  (Playwright PHP in Chromium), the tests of the Tree-sitter grammar, cargo test and PHPUnit.
+- After a change of the markup syntax in `compiler/crates/phemc-syntax`, change the Tree-sitter
+  grammar (`editors/tree-sitter-phem/grammar.js`) too, and run `make test-grammar`. It parses all
+  the valid `.phem` files of the repository.
 - For a fast check while you work, run PHPUnit in the dev image:
   `docker compose -f docker/compose.yaml run --rm dev vendor/bin/phpunit`. Run `make test` at the end.
 - Run `make test-e2e` alone after a change that a real browser must check: the client

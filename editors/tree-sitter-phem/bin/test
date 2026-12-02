@@ -1,0 +1,23 @@
+#!/bin/sh
+# The tests of the grammar (`make test-grammar`). Run it from editors/tree-sitter-phem.
+set -eu
+
+ts=node_modules/.bin/tree-sitter
+tmp=$(mktemp -d)
+trap 'rm -rf -- "${tmp:?}"' EXIT
+
+# The parser in src/ is the parser of grammar.js. The scanner files are not generated.
+$ts generate --output "$tmp/src"
+diff -rq -x scanner.c -x 'php_scanner.*' "$tmp/src" src || {
+    echo 'src/ is not the parser of grammar.js: run `npx tree-sitter generate` and commit src/.'
+    exit 1
+}
+
+# The corpus tests in test/corpus/.
+$ts test
+
+# Each valid .phem file of the repository parses without an ERROR or a MISSING node. The
+# fixtures of phemc-codegen in errors/ are not valid on purpose.
+git -C ../.. ls-files -- '*.phem' ':!:compiler/crates/phemc-codegen/tests/fixtures/errors/' | sed 's|^|../../|' > "$tmp/files"
+$ts parse --quiet --paths "$tmp/files"
+echo "$(wc -l < "$tmp/files" | tr -d ' ') .phem files parse without errors."

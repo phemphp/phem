@@ -8,6 +8,11 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- A Tree-sitter grammar for the `.phem` files, in `editors/tree-sitter-phem/`. It extends the PHP
+  grammar of tree-sitter-php, and it parses the markup literals and their Twig code: the
+  elements, the fragments, the attributes, `{{ }}`, `{% %}` and `{# #}`, with markup inside a Twig
+  expression. It has no highlight queries yet. See
+  [its README](editors/tree-sitter-phem/README.md).
 - The editors complete the Stimulus controllers of the app (`assets/controllers/`) and of the
   packages that `assets/controllers.json` enables, after the built-in controllers: the names in
   `data-controller`, the `data-<controller>-target` attributes and their parts, and the

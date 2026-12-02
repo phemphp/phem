@@ -13,10 +13,11 @@ plugins.
 
 ### 1. Highlighting and tag editing in Zed, Neovim and Helix
 
-- **Gap:** Phem has no Tree-sitter grammar. The Zed extension uses the PHP grammar, so the markup
-  and the Twig code get only the colors of the semantic tokens, and only with
-  `"semantic_tokens": "combined"`. Zed does not add the closing tag, because it does not send the
-  `phem/closingTag` request. Neovim and Helix have the same gaps.
+- **Gap:** the Tree-sitter grammar is in `editors/tree-sitter-phem/` (step 1 of the plan), but no
+  editor uses it yet. The Zed extension uses the PHP grammar, so the markup and the Twig code get
+  only the colors of the semantic tokens, and only with `"semantic_tokens": "combined"`. Zed does
+  not add the closing tag, because it does not send the `phem/closingTag` request. Neovim and
+  Helix have the same gaps.
 - **Example:**
 
   ```php
@@ -25,9 +26,17 @@ plugins.
           {% for item in items %}        <!-- Zed today: no color for the Twig tag -->
   ```
 
-- **To analyze:** this needs a design. A `tree-sitter-phem` grammar is a large piece of work, but
-  all the editors without a plugin use it. Find whether the Zed extension API can add the closing
-  tag.
+- **Plan:** the next steps.
+  - **Step 2, Zed:** `grammar = "phem"` in `editors/zed/languages/phem/config.toml`, with the
+    grammar at a pinned commit of this repository in `extension.toml` (`path =
+    "editors/tree-sitter-phem"`). New `highlights`, `brackets`, `indents`, `injections` and
+    `textobjects` queries for the markup. The `[jsx_tag_auto_close]` section of `config.toml`
+    adds the closing tag (`markup_open_tag`, `markup_close_tag`, `markup_element`,
+    `markup_tag_name`). The commit of the grammar must be on `main` before `extension.toml` can
+    pin it. While you work, use a `file://` repository.
+  - **Step 3, Neovim and Helix:** the query files for their capture names, and the config in
+    `docs/editors.md` (nvim-treesitter `location`, Helix `subpath`). In Neovim, `nvim-ts-autotag`
+    adds the closing tag. Check whether Helix can add a closing tag.
 
 ### 2. Refactor code actions
 

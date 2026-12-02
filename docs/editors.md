@@ -56,7 +56,7 @@ An editor with an LSP client can run `vendor/bin/phemc lsp` without a Phem plugi
 - **File type**: the `phem` file type for the `.phem` files
 - **Command**: `vendor/bin/phemc lsp`, started in the project root. The root is the directory of `composer.json`
 - **Initialization options**: `sourceDir` and `buildDir` (see [What the language server does](#what-the-language-server-does))
-- **Highlighting**: Phem has no Tree-sitter grammar. Use the PHP highlighting for the PHP code. The TextMate grammar of the VS Code extension (`editors/vscode/syntaxes/phem.tmLanguage.json`) is for the editors that read TextMate grammars
+- **Highlighting**: the Tree-sitter grammar in `editors/tree-sitter-phem/` parses the PHP code, the markup and the Twig code of a `.phem` file. It has no highlight queries yet, so write the queries of your editor for its node types (see [its README](../editors/tree-sitter-phem/README.md)), or use the PHP highlighting for the PHP code. The TextMate grammar of the VS Code extension (`editors/vscode/syntaxes/phem.tmLanguage.json`) is for the editors that read TextMate grammars
 
 The diagnostics, completion, hover, go to definition, find references, rename, formatting and the other standard LSP features work. Three features need the code of a plugin, so they don’t work in these editors: the closing tag as you type (`phem/closingTag`), **Open Compiled Template** and **Open Compiled PHP** (`phem/compiledFiles`). Before a rename, save the `.php` files (see [What the language server does](#what-the-language-server-does)).
 
