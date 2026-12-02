@@ -1,6 +1,7 @@
 //! The references of a declaration: the tags of a component, the calls of a function, the calls
-//! and the Twig handlers of a method, and the PHP names, the Twig names and the attributes of a
-//! property (a prop too), a constant and an enum case, in the `.phem` and the `.php` files of a
+//! and the Twig handlers of a method, the PHP names, the Twig names and the attributes of a
+//! property (a prop too), a constant and an enum case, and the PHP names and the `constant('...')`
+//! strings of the Twig code of a global constant, in the `.phem` and the `.php` files of a
 //! project. Each name with the name of the declaration is a candidate: it is a reference when the
 //! resolver of the definition ([`symbol_at`]) resolves it to the declaration.
 //!
@@ -11,9 +12,9 @@
 //! a closing tag and a slot tag also have the name.
 
 use crate::classes::{Index, Source};
-use crate::decl::Parsed;
+use crate::decl::{short_name, Parsed};
 use crate::project::{routes_of, Project};
-use crate::resolve::{symbol_at, Location, Symbol};
+use crate::resolve::{is_constant_call, symbol_at, Location, Symbol};
 use crate::scanner::{scan, Context};
 use crate::stubs;
 use std::collections::HashMap;
@@ -35,10 +36,12 @@ pub enum DeclKind {
     Case,
     /// A parameter of a function component: a prop or a slot.
     Prop,
+    /// A global constant: `const` or `define()`.
+    GlobalConstant,
 }
 
-/// A declaration of a function, a class, a method, a property, a constant, an enum case, or a
-/// prop of a function component.
+/// A declaration of a function, a class, a method, a property, a constant, an enum case, a prop
+/// of a function component, or a global constant.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Declaration {
     pub name: String,
@@ -84,6 +87,8 @@ pub fn declarations(parsed: &Parsed, file: &Path) -> Vec<Declaration> {
         list.extend(cls.properties.iter().map(|p| at(&p.name, DeclKind::Property, p.offset)));
         list.extend(cls.constants.iter().map(|c| at(&c.name, if c.is_case { DeclKind::Case } else { DeclKind::Constant }, c.offset)));
     }
+
+    list.extend(parsed.constants.iter().map(|c| at(short_name(&c.fqn), DeclKind::GlobalConstant, c.offset)));
 
     list.sort_by_key(|d| d.location.offset);
     list
@@ -211,11 +216,12 @@ impl<'p> Usages<'p> {
     /// Each name that resolves to each declaration, in the order of [`Usages::find`]: also in an import,
     /// a closing tag and a slot tag. The range is the word with the name of the declaration, so a
     /// qualified name (`\App\Ui\Common\Layout`) has only its last part. A route name
-    /// (`path('login')`) is not a name of its page: see [`in_twig_string`].
+    /// (`path('login')`) is not a name of its page: see [`in_twig_string`]. The string of a
+    /// `constant('...')` call is the name of a global constant: see [`in_constant_call`].
     pub fn occurrences(&self, targets: &[Declaration]) -> Vec<Vec<Reference>> {
         let words: Vec<(&str, &Location)> = targets.iter().map(|t| (t.name.as_str(), &t.location)).collect();
 
-        self.search(&words, |source, start, _| !in_twig_string(&source.text, start)).into_iter().map(|list| list.into_iter().map(|m| Reference { file: m.file, range: m.word }).collect()).collect()
+        self.search(&words, |source, start, _| is_name_occurrence(&source.text, start)).into_iter().map(|list| list.into_iter().map(|m| Reference { file: m.file, range: m.word }).collect()).collect()
     }
 
     /// Each name in the source of `file` that resolves to the declaration, as in
@@ -224,7 +230,7 @@ impl<'p> Usages<'p> {
         let Some(source) = self.open.get(file) else { return Vec::new() };
         let words = [(target.name.as_str(), &target.location)];
 
-        self.search_in(std::iter::once(source.clone()), &words, |source, start, _| !in_twig_string(&source.text, start))
+        self.search_in(std::iter::once(source.clone()), &words, |source, start, _| is_name_occurrence(&source.text, start))
             .remove(0)
             .into_iter()
             .map(|m| Reference { file: m.file, range: m.word })
@@ -301,6 +307,18 @@ fn names_of(words: &[(&str, &Location)]) -> HashMap<String, Vec<usize>> {
 /// route name there, and the route name is not the name of the page.
 pub fn in_twig_string(text: &str, offset: usize) -> bool {
     matches!(scan(&text[..offset]).context, Some(Context::Twig(ctx)) if ctx.quote.is_some())
+}
+
+/// Whether `offset` of a text is in the string of a `constant('...')` call of the Twig code: the
+/// fully qualified name of a global constant.
+pub fn in_constant_call(text: &str, offset: usize) -> bool {
+    matches!(scan(&text[..offset]).context, Some(Context::Twig(ctx)) if ctx.quote.is_some_and(|q| is_constant_call(&text[ctx.start..q])))
+}
+
+/// Whether a word at `offset` of a text can be a name of a declaration: not in a string of the
+/// Twig code, except in the string of a `constant('...')` call.
+fn is_name_occurrence(text: &str, offset: usize) -> bool {
+    !in_twig_string(text, offset) || in_constant_call(text, offset)
 }
 
 /// Whether a text has the word `name`, in any letter case.

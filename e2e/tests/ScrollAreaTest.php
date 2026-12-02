@@ -140,6 +140,9 @@ final class ScrollAreaTest extends E2eTestCase
         $page = $this->visit('/scroll-area');
         self::assertResponseIsSuccessful();
 
+        // Wait for the controller: the thumb of the 500px content is 20px.
+        expect($page->locator('#vthumb'))->toHaveCSS('height', '20px');
+
         // A content of 300px: the thumb is 100 / 3 px of the 100px track.
         $page->evaluate("(() => { const content = document.getElementById('content'); content.style.height = '300px'; content.style.overflow = 'hidden'; document.getElementById('viewport').scrollTop = 100 })()");
         $page->waitForFunction("() => document.getElementById('vbar').style.getPropertyValue('--scroll-area-thumb-height') !== '20px'");

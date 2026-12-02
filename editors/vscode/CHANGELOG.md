@@ -2,6 +2,13 @@
 
 ## 0.17.0
 
+- Find references, document highlight and the rename work on a global constant
+  (`const LIMIT = 10;`, `define('LIMIT', 10)`): its PHP names and the string of
+  `constant('App\\Ui\\LIMIT')` in the Twig code. The move of a `.phem` file changes the names of
+  its constants: a file that declares or uses a constant of its old namespace gets the new
+  namespace too. The name of `define('App\\Ui\\FLAG', 1)` is `App\Ui\FLAG`: before, the
+  server kept the `\\` of the string. Go to definition and the hover also work on the string of
+  `constant('App\\Ui\\LIMIT')`.
 - The Twig code in a quoted attribute value (`href="/en{{ path('home') }}"`) gets the
   completion, the hover, go to definition, the signature help, find references and the semantic
   tokens. Before, the route names, the translation keys and the asset paths had no completion

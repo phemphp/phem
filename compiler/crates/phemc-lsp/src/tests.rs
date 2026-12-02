@@ -57,6 +57,8 @@ namespace Acme;
 
 function slugify(string $s): string { return $s; }
 
+const CAP = 5;
+
 /**
  * @template T
  * @param T $value
@@ -84,6 +86,22 @@ final class ExportController
     {
         // Initials of 'Initials'.
         return Initials('Ada') . \App\Ui\Common\Initials('Bob');
+    }
+}
+",
+    ),
+    (
+        "src/Controller/LimitController.php",
+        r"<?php
+namespace App\Controller;
+
+use const App\Ui\Common\LIMIT;
+
+final class LimitController
+{
+    public function __invoke(array $items): bool
+    {
+        return \count($items) > LIMIT;
     }
 }
 ",
@@ -2561,6 +2579,52 @@ fn the_references_of_a_constant_and_a_case_are_their_php_and_twig_names() {
     assert!(refs("LIMIT =").is_empty());
 }
 
+/// A page that uses the global constant `App\Ui\Common\LIMIT` of `LIMITS`.
+const METER: (&str, &str) = (
+    "src/Ui/Meter.phem",
+    r#"<?phem
+namespace App\Ui;
+
+use const App\Ui\Common\LIMIT;
+
+function Meter()
+{
+    $a = LIMIT;
+    $b = \App\Ui\Common\LIMIT + Common\LIMIT;
+    $c = limit + \App\Ui\Common\Card::LIMIT;
+    $d = 'LIMIT'; // LIMIT
+
+    return <p>{{ constant('App\\Ui\\Common\\LIMIT') }} {{ LIMIT }}</p>;
+}
+"#,
+);
+
+#[test]
+fn the_references_of_a_global_constant_are_its_php_and_twig_names() {
+    // Not the import, `limit` (another constant), the class constant, the string, the comment
+    // and `{{ LIMIT }}` (a Twig variable).
+    let limit = [
+        "src/Ui/Meter.phem:8:LIMIT",
+        "src/Ui/Meter.phem:9:\\App\\Ui\\Common\\LIMIT",
+        "src/Ui/Meter.phem:9:Common\\LIMIT",
+        "src/Ui/Meter.phem:13:App\\\\Ui\\\\Common\\\\LIMIT",
+        "src/Controller/LimitController.php:10:LIMIT",
+    ];
+    assert_eq!(references_in(&[LIMITS, CARD, METER], LIMITS.0, "LIMIT ="), limit);
+    assert_eq!(references_in(&[LIMITS, CARD, METER], METER.0, "LIMIT;\n    $b"), limit, "from a usage");
+    assert_eq!(references_in(&[LIMITS, CARD, METER], METER.0, "LIMIT') }}"), limit, "from the string of `constant()`");
+}
+
+#[test]
+fn the_references_of_a_define_constant() {
+    let flags = ("src/Ui/Flags.phem", "<?phem\nnamespace App\\Ui;\n\ndefine('App\\\\Ui\\\\FLAG', 1);\n\nfunction Flags()\n{\n    $a = APP_DEBUG;\n    $e = \\APP_ENV;\n    $f = FLAG;\n\n    return <p>{{ constant('APP_DEBUG') }}</p>;\n}\n");
+    assert_eq!(references_in(&[LIMITS, flags], LIMITS.0, "APP_DEBUG'"), ["src/Ui/Flags.phem:8:APP_DEBUG", "src/Ui/Flags.phem:12:APP_DEBUG"]);
+    assert_eq!(references_in(&[LIMITS, flags], LIMITS.0, "APP_ENV\""), ["src/Ui/Flags.phem:9:\\APP_ENV"]);
+
+    // The name of the string is `App\Ui\FLAG`, and the declaration is its short name.
+    assert_eq!(references_in(&[LIMITS, flags], flags.0, "FLAG'"), ["src/Ui/Flags.phem:10:FLAG"]);
+}
+
 #[test]
 fn the_references_of_a_slot_are_its_slot_tags_and_its_names() {
     // The opening slot tag, not the closing one.
@@ -2624,6 +2688,14 @@ fn the_highlights_of_a_prop_are_its_reads_and_its_writes() {
     assert_eq!(highlights_in(&[CARD, DECK], CARD.0, "title = ''"), ["19:title (write)", "24:title", "30:title", "30:title"]);
     assert_eq!(highlights_in(&[CARD, DECK], CARD.0, "text): Node"), ["36:text (write)", "38:text", "40:text"]);
     assert_eq!(highlights_in(&[CARD, DECK], DECK.0, "title=\"Hello"), ["17:title"], "from an attribute of a tag");
+}
+
+#[test]
+fn the_highlights_of_a_global_constant_are_its_declaration_and_its_names() {
+    let gauge = ("src/Ui/Gauge.phem", "<?phem\nnamespace App\\Ui;\n\nconst LIMIT = 3;\n\nfunction Gauge()\n{\n    $a = LIMIT;\n\n    return <p>{{ constant('App\\\\Ui\\\\LIMIT') }}</p>;\n}\n");
+    let limit = ["4:LIMIT (write)", "8:LIMIT", "10:LIMIT"];
+    assert_eq!(highlights_in(&[gauge], gauge.0, "LIMIT ="), limit);
+    assert_eq!(highlights_in(&[gauge], gauge.0, "LIMIT;"), limit, "from a usage");
 }
 
 #[test]
@@ -2866,6 +2938,47 @@ fn a_moved_page_changes_its_default_route_names() {
     assert_eq!(files[1], changed("src/Ui/TeamPage.phem", USER.replace("namespace App\\Ui;", "namespace App\\Ui\\Team;")));
 }
 
+/// A file of `App\Ui` with two `const` constants and a `define()` constant.
+const MOVED_LIMITS: (&str, &str) = ("src/Ui/Limits.phem", "<?phem\nnamespace App\\Ui;\n\nconst LIMIT = 10;\nconst MAX = 20;\ndefine('APP_NAME', 'Shop');\n\nfunction Limits() {}\n");
+
+#[test]
+fn a_moved_file_changes_the_names_of_its_constants() {
+    let cart = (
+        "src/Ui/CartPage.phem",
+        r#"<?phem
+namespace App\Ui;
+
+function CartPage()
+{
+    $left = LIMIT - 1;
+
+    return <p>{{ constant('APP_NAME') }} {{ constant('App\\Ui\\LIMIT') }} {{ constant('App\\Ui\\MAXIMUM') }}</p>;
+}
+"#,
+    );
+    let shelf = ("src/Ui/Shelf/Shelf.phem", "<?phem\nnamespace App\\Ui\\Shelf;\n\nuse const App\\Ui\\{LIMIT, MAX};\nuse const App\\Ui\\MAX as TOP;\n\nfunction Shelf()\n{\n    return LIMIT + TOP + \\App\\Ui\\MAX;\n}\n");
+    let files = moved_in(&[MOVED_LIMITS, cart, shelf], &[(MOVED_LIMITS.0, "src/Ui/Common/Limits.phem")]);
+    assert_eq!(
+        files,
+        [
+            // A file of the old namespace gets an import, and the string of `constant()` changes.
+            // The `define()` constant does not change.
+            changed(cart.0, cart.1.replace("App\\Ui;\n", "App\\Ui;\n\nuse const App\\Ui\\Common\\LIMIT;\n").replace("constant('App\\\\Ui\\\\LIMIT')", "constant('App\\\\Ui\\\\Common\\\\LIMIT')")),
+            changed(MOVED_LIMITS.0, MOVED_LIMITS.1.replace("namespace App\\Ui;", "namespace App\\Ui\\Common;")),
+            // The names of a group, an import with an alias, and a qualified name.
+            changed(shelf.0, shelf.1.replace("{LIMIT, MAX}", "{Common\\LIMIT, Common\\MAX}").replace("App\\Ui\\MAX as", "App\\Ui\\Common\\MAX as").replace("\\App\\Ui\\MAX;", "\\App\\Ui\\Common\\MAX;")),
+        ]
+    );
+}
+
+#[test]
+fn a_moved_file_imports_a_constant_of_its_old_namespace() {
+    // A constant of the global namespace needs no import.
+    let meter = ("src/Ui/Meter.phem", "<?phem\nnamespace App\\Ui;\n\nfunction Meter()\n{\n    return LIMIT . APP_NAME;\n}\n");
+    let files = moved_in(&[MOVED_LIMITS, meter], &[(meter.0, "src/Ui/Common/Meter.phem")]);
+    assert_eq!(files, [changed(meter.0, meter.1.replace("namespace App\\Ui;\n", "namespace App\\Ui\\Common;\n\nuse const App\\Ui\\LIMIT;\n"))]);
+}
+
 #[test]
 fn a_file_keeps_its_namespace_out_of_psr4() {
     // The namespace is not the PSR-4 namespace of the path.
@@ -2878,15 +2991,20 @@ fn a_file_keeps_its_namespace_out_of_psr4() {
     // A directory out of the PSR-4 directories.
     assert!(moved_in(&[MOVED_CARD, MOVED_DECK], &[(MOVED_CARD.0, "templates/Card.phem")]).is_empty());
 
-    // A constant: the server does not find its usages.
-    let limits = ("src/Ui/Limits.phem", "<?phem\nnamespace App\\Ui;\n\nconst LIMIT = 3;\n\nfunction Limits() {}\n");
-    assert!(moved_in(&[limits, MOVED_DECK], &[(limits.0, "src/Ui/Common/Limits.phem")]).is_empty());
-    let user = ("src/Ui/Meter.phem", "<?phem\nnamespace App\\Ui;\n\nfunction Meter()\n{\n    return LIMIT;\n}\n");
-    assert!(moved_in(&[limits, user], &[(user.0, "src/Ui/Common/Meter.phem")]).is_empty());
-
-    // The new namespace has the name already.
+    // The new namespace has the name already: a function, or a constant (with its case).
     let other = ("src/Ui/Common/Other.phem", "<?phem\nnamespace App\\Ui\\Common;\n\nfunction Card() {}\n");
     assert!(moved_in(&[MOVED_CARD, MOVED_DECK, other], &[(MOVED_CARD.0, "src/Ui/Common/Card.phem")]).is_empty());
+    assert!(moved_in(&[MOVED_LIMITS, LIMITS], &[(MOVED_LIMITS.0, "src/Ui/Common/Limits.phem")]).is_empty());
+    // The moved constant would take the place of a global constant in the new namespace.
+    let global = ("src/Ui/Debug.phem", "<?phem\nnamespace App\\Ui;\n\nconst APP_DEBUG = true;\n\nfunction Debug() {}\n");
+    assert!(moved_in(&[LIMITS, global], &[(global.0, "src/Ui/Shelf/Debug.phem")]).is_empty(), "a constant with the name of a global constant");
+    let user = ("src/Ui/Env.phem", "<?phem\nnamespace App\\Ui;\n\nfunction Env()\n{\n    return APP_DEBUG;\n}\n");
+    let common = ("src/Ui/Common/Debug.phem", "<?phem\nnamespace App\\Ui\\Common;\n\nconst APP_DEBUG = true;\n\nfunction Debug() {}\n");
+    assert!(moved_in(&[LIMITS, user, common], &[(user.0, "src/Ui/Common/Env.phem")]).is_empty(), "a global constant that the new namespace declares");
+    assert!(!moved_in(&[LIMITS, user], &[(user.0, "src/Ui/Common/Env.phem")]).is_empty(), "the new namespace has no `APP_DEBUG`");
+
+    let lower = ("src/Ui/Common/Lower.phem", "<?phem\nnamespace App\\Ui\\Common;\n\nconst limit = 1;\n\nfunction Lower() {}\n");
+    assert!(!moved_in(&[MOVED_LIMITS, lower], &[(MOVED_LIMITS.0, "src/Ui/Common/Limits.phem")]).is_empty(), "`limit` is another constant");
 }
 
 #[test]
@@ -3078,6 +3196,43 @@ fn a_constant_and_a_case_rename_change_the_php_and_twig_names() {
 }
 
 #[test]
+fn a_global_constant_rename_changes_the_php_and_twig_names() {
+    // An alias stays.
+    let alias = ("src/Ui/Cap.phem", "<?phem\nnamespace App\\Ui;\n\nuse const App\\Ui\\Common\\LIMIT as CAP;\n\nfunction Cap()\n{\n    return CAP;\n}\n");
+    let files = renamed_in(&[LIMITS, CARD, METER, alias], LIMITS.0, "LIMIT =", "MAX").unwrap();
+    let meter = METER
+        .1
+        .replace("use const App\\Ui\\Common\\LIMIT;", "use const App\\Ui\\Common\\MAX;")
+        .replace("$a = LIMIT", "$a = MAX")
+        .replace("\\App\\Ui\\Common\\LIMIT + Common\\LIMIT", "\\App\\Ui\\Common\\MAX + Common\\MAX")
+        .replace("constant('App\\\\Ui\\\\Common\\\\LIMIT')", "constant('App\\\\Ui\\\\Common\\\\MAX')");
+    assert_eq!(
+        files,
+        [
+            changed("src/Controller/LimitController.php", fixture("src/Controller/LimitController.php").replace("LIMIT", "MAX")),
+            changed(alias.0, alias.1.replace("LIMIT as", "MAX as")),
+            changed(LIMITS.0, LIMITS.1.replace("const LIMIT", "const MAX")),
+            changed(METER.0, meter),
+        ]
+    );
+    assert!(files[3].1.contains("$c = limit + \\App\\Ui\\Common\\Card::LIMIT;\n    $d = 'LIMIT'; // LIMIT") && files[3].1.contains("{{ LIMIT }}"), "{}", files[3].1);
+
+    // From the string of `constant()`.
+    assert_eq!(renamed_in(&[LIMITS, CARD, METER, alias], METER.0, "LIMIT') }}", "MAX").unwrap(), files);
+
+    // A `define()` constant with a namespace: the edit is the short name of its string.
+    let flags_ns = ("src/Ui/Flags.phem", "<?phem\nnamespace App\\Ui;\n\ndefine('App\\\\Ui\\\\FLAG', 1);\n\nfunction Flags()\n{\n    return <p>{{ FLAG }}{{ constant('App\\\\Ui\\\\FLAG') }}</p>;\n}\n");
+    assert_eq!(renamed_in(&[flags_ns], flags_ns.0, "FLAG'", "MARK").unwrap(), [changed(flags_ns.0, flags_ns.1.replace("Ui\\\\FLAG'", "Ui\\\\MARK'"))]);
+
+    // A `define()` constant: the edit is in its string.
+    let flags = ("src/Ui/Flags.phem", "<?phem\nnamespace App\\Ui;\n\nfunction Flags()\n{\n    $a = APP_DEBUG;\n\n    return <p>{{ constant('APP_DEBUG') }}</p>;\n}\n");
+    assert_eq!(
+        renamed_in(&[LIMITS, flags], LIMITS.0, "APP_DEBUG'", "APP_TRACE").unwrap(),
+        [changed(LIMITS.0, LIMITS.1.replace("APP_DEBUG", "APP_TRACE")), changed(flags.0, flags.1.replace("APP_DEBUG", "APP_TRACE"))]
+    );
+}
+
+#[test]
 fn a_page_rename_keeps_a_route_name_that_is_the_name_of_the_page() {
     // The route has a `name:` argument.
     let login = ("src/Ui/Auth/Login.phem", "<?phem\nnamespace App\\Ui\\Auth;\n\nuse Phem\\Attribute\\Page;\n\n#[Page('/login', name: 'login')]\nfunction Login()\n{\n    return <a href={{ path('login') }}>a</a>;\n}\n");
@@ -3188,6 +3343,31 @@ fn a_rename_is_refused() {
     assert_eq!(refused(&[list], list.0, "title = ''", "label"), "`App\\Ui\\Panel` already has a Twig variable `label`: it hides the new name in the markup");
     assert!(renamed_in(&[list], list.0, "title, array", "note").is_ok(), "a name in a Twig comment is not a variable");
     assert_eq!(refused(&[CARD], CARD.0, "SIZE =", "class"), "`class` is a reserved name: `Name::class` is the name of the class");
+
+    // A global constant: a constant of the namespace, of PHP or of `vendor/` has the new name.
+    let caps = ("src/Ui/Common/Caps.phem", "<?phem\nnamespace App\\Ui\\Common;\n\nconst MAX = 9;\n\nfunction Caps() {}\n");
+    assert_eq!(refused(&[LIMITS, caps], LIMITS.0, "LIMIT =", "MAX"), "`App\\Ui\\Common\\MAX` is already a constant");
+    assert!(renamed_in(&[LIMITS, caps], LIMITS.0, "LIMIT =", "max").is_ok(), "`max` is another constant");
+    assert_eq!(refused(&[LIMITS], LIMITS.0, "APP_DEBUG'", "PHP_EOL"), "`PHP_EOL` is already a constant");
+    for name in ["null", "TRUE", "False"] {
+        assert_eq!(refused(&[LIMITS], LIMITS.0, "LIMIT =", name), format!("`{name}` is a reserved name of PHP"));
+    }
+
+    // A global constant with the new name: the names without a namespace would get the renamed
+    // constant.
+    assert_eq!(refused(&[LIMITS], LIMITS.0, "LIMIT =", "PHP_EOL"), "`PHP_EOL` is a global constant: its names would get `App\\Ui\\Common\\PHP_EOL`");
+    assert_eq!(refused(&[LIMITS], LIMITS.0, "LIMIT =", "APP_DEBUG"), "`APP_DEBUG` is a global constant: its names would get `App\\Ui\\Common\\APP_DEBUG`");
+
+    // A file with a usage imports another constant with the new name.
+    let gauge = ("src/Ui/Gauge.phem", "<?phem\nnamespace App\\Ui;\n\nuse const Acme\\CAP;\nuse const App\\Ui\\Common\\LIMIT;\n\nfunction Gauge()\n{\n    return LIMIT + CAP;\n}\n");
+    assert_eq!(refused(&[LIMITS, gauge], LIMITS.0, "LIMIT =", "CAP"), "`src/Ui/Gauge.phem` imports another `CAP`: `Acme\\CAP`");
+
+    // A file with a usage in another namespace has a constant of its namespace with the new name.
+    let top = ("src/Ui/Top.phem", "<?phem\nnamespace App\\Ui;\n\nconst TOP = 1;\n\nfunction Top()\n{\n    return \\App\\Ui\\Common\\LIMIT + TOP;\n}\n");
+    assert_eq!(refused(&[LIMITS, top], LIMITS.0, "LIMIT =", "TOP"), "`src/Ui/Top.phem` uses another `TOP`: `App\\Ui\\TOP`");
+
+    // The constant is in a `.php` file.
+    assert_eq!(refused(&[gauge], gauge.0, "CAP;\n}", "TOP"), "`CAP` is in `vendor/acme/lib/functions.php`: the rename changes only the declarations of the `.phem` files of the project");
 
     // Phem gives the content of a tag to `children`.
     assert_eq!(refused(&[], "src/Ui/Common/Layout.phem", "children = null", "content"), "Phem gives the content of a tag to the `children` slot: it cannot have another name");
@@ -3849,11 +4029,18 @@ fn a_global_constant_goes_to_its_declaration() {
         ("", "Common\\LIM‸IT"),
         ("use const App\\Ui\\Common\\LIMIT;\n\n", "LIM‸IT"),
         ("use const App\\Ui\\Common\\LIM‸IT;\n\n", "LIMIT"),
+        ("", "<p>{{ constant('App\\\\Ui\\\\Common\\\\LIM‸IT') }}</p>"),
     ] {
         let page = format!("<?phem\nnamespace App\\Ui;\n\n{uses}function HomePage()\n{{\n    $n = {body};\n}}\n");
         let r = at_with(&[LIMITS], &page, "src/Ui/HomePage.phem").unwrap_or_else(|| panic!("no symbol: {body}"));
         assert_eq!(target_in(&r, LIMITS.1), limit, "{body}");
         assert!(r.built_in.is_none());
+    }
+
+    // Not a global constant: a single `\` (Twig removes it), and a call with an object.
+    for body in ["<p>{{ constant('App\\Ui\\Common\\LIM‸IT') }}</p>", "<p>{{ constant('LIM‸IT', card) }}</p>"] {
+        let page = format!("<?phem\nnamespace App\\Ui;\n\nfunction HomePage()\n{{\n    $n = {body};\n}}\n");
+        assert!(at_with(&[LIMITS], &page, "src/Ui/HomePage.phem").and_then(|r| r.location).is_none(), "{body}");
     }
 
     let page = "<?phem\nnamespace App\\Ui;\n\nfunction HomePage()\n{\n    $d = APP_DEB‸UG;\n}\n";

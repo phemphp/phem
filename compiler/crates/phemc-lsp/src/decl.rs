@@ -259,8 +259,11 @@ pub struct Class {
 #[derive(Clone, Debug)]
 pub struct Constant {
     pub fqn: String,
-    /// The start of the name: after `const`, or in the string of `define('NAME', ...)`.
+    /// The start of the short name: after `const`, or in the string of `define('NAME', ...)`,
+    /// after the last `\` of the string.
     pub offset: usize,
+    /// A `define()` constant: its name is the string, not a name of the namespace of the file.
+    pub define: bool,
 }
 
 #[derive(Clone, Debug)]
@@ -600,14 +603,14 @@ impl Parser<'_> {
             if word == "const" && self.peek_id(1) && self.peek_is(2, "=") {
                 self.k += 1;
                 let name = self.next();
-                self.out.constants.push(Constant { fqn: join_name(&self.namespace, &name.v), offset: name.start });
+                self.out.constants.push(Constant { fqn: join_name(&self.namespace, &name.v), offset: name.start, define: false });
                 continue;
             }
 
             if word == "define" && self.peek_is(1, "(") {
                 // define('NAME', ...): the name is masked as a string, so read it from the text.
-                if let Some((name, at)) = define_name(&self.text[tok.end..]) {
-                    self.out.constants.push(Constant { fqn: name.trim_start_matches('\\').to_string(), offset: tok.end + at });
+                if let Some((fqn, at)) = define_name(&self.text[tok.end..]) {
+                    self.out.constants.push(Constant { fqn, offset: tok.end + at, define: true });
                 }
             }
 
@@ -1134,9 +1137,10 @@ impl Parser<'_> {
     }
 }
 
-/// `('NAME'` at the start of the text after `define`: the name, and the offset of its first
-/// letter in the text (after a leading `\\`).
-fn define_name(text: &str) -> Option<(&str, usize)> {
+/// `('NAME'` at the start of the text after `define`: the fully qualified name, without the
+/// leading `\` and with `\\` unescaped to `\`, and the offset of the short name in the text
+/// (after the last `\`).
+fn define_name(text: &str) -> Option<(String, usize)> {
     let rest = text.trim_start().strip_prefix('(')?.trim_start();
     let quote = rest.chars().next().filter(|c| *c == '\'' || *c == '"')?;
     let body = &rest[1..];
@@ -1144,10 +1148,15 @@ fn define_name(text: &str) -> Option<(&str, usize)> {
     let name = &body[..end];
     let valid = name.trim_start_matches('\\').chars().next().is_some_and(|c| c.is_ascii_alphabetic() || c == '_')
         && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '\\');
+    if !valid {
+        return None;
+    }
 
-    let offset = text.len() - body.len() + (name.len() - name.trim_start_matches('\\').len());
+    let short = name.rfind('\\').map_or(0, |i| i + 1);
+    let offset = text.len() - body.len() + short;
+    let fqn = name.trim_start_matches('\\').replace("\\\\", "\\");
 
-    valid.then_some((name, offset))
+    Some((fqn, offset))
 }
 
 pub fn has_attr(attrs: &[String], name: &str) -> bool {
@@ -1533,5 +1542,12 @@ mod tests {
         assert_eq!(values(1), [("Low", Some("1")), ("Below", Some("-1")), ("Octal", None)]);
         assert_eq!(values(2), [("Small", None)]);
         assert_eq!(parsed.classes[0].constants[0].value, None, "a constant has no value");
+    }
+
+    #[test]
+    fn a_define_constant_has_its_fully_qualified_name_and_the_offset_of_its_short_name() {
+        let src = "<?php\nnamespace App;\n\nconst LIMIT = 1;\ndefine('App\\\\Ui\\\\FLAG', 1);\ndefine(\"\\\\APP_ENV\", 'dev');\n";
+        let constants: Vec<_> = parse(src).constants.iter().map(|c| (c.fqn.clone(), &src[c.offset..c.offset + 4])).collect();
+        assert_eq!(constants, [("App\\LIMIT".to_string(), "LIMI"), ("App\\Ui\\FLAG".to_string(), "FLAG"), ("APP_ENV".to_string(), "APP_")]);
     }
 }

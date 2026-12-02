@@ -29,21 +29,6 @@ plugins.
   wasm). The incremental sync and a debounce are not necessary: a `didChange` takes 20 µs, and
   the server checks only when no message waits.
 
-### 2. References of a global constant
-
-- **Gap:** since 2026-12-02, a global constant of the project has a go to definition, but find
-  references, the rename and the move of a file do not know its usages: `declarations()` in
-  `references.rs` has no global constant.
-- **Example:**
-
-  ```php
-  const LIMIT = 10;                      // Shift+F12: no result today. Proposal: each `LIMIT`
-  $n = LIMIT;                            // that resolves to it, also `{{ LIMIT }}` in Twig.
-  ```
-
-- **To analyze:** a `DeclKind::GlobalConstant` from `Parsed::constants` (its offset is there). The
-  names of the constants have case. A moved file then can change the names of its constants.
-
 ## Features from React and Next.js
 
 Features of React 19 and Next.js that Phem does not have yet, from the comparison of

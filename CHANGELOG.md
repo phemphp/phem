@@ -8,6 +8,15 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- Find references, document highlight and the rename of the language server work on a global
+  constant (`const LIMIT = 10;` or `define('LIMIT', 10)`): its PHP names (`LIMIT`,
+  `\App\Ui\LIMIT`, a `use const` import) and the string of `constant('App\\Ui\\LIMIT')` in the
+  Twig code. `{{ LIMIT }}` is a Twig variable, not the constant. The move of a `.phem` file
+  changes the names of its `const` constants, and a file that declares or uses a constant of its
+  old namespace does not keep its namespace any more. The name of
+  `define('App\\Ui\\FLAG', 1)` is `App\Ui\FLAG`: before, the server kept the `\\` of the
+  string. Go to definition and the hover also work on the string of
+  `constant('App\\Ui\\LIMIT')`. See [Editors](docs/editors.md#what-the-language-server-does).
 - The Twig code in a quoted attribute value (`href="/en{{ path('home') }}"`) gets all the
   features of the language server: the completion, the hover, go to definition, the signature
   help, find references and the semantic tokens. Before, the server read the value as text, so

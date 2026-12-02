@@ -28,6 +28,7 @@ macro_rules! re {
 }
 
 re!(ROUTE_CALL, r"\b(path|url)\s*\(\s*$");
+re!(CONSTANT_CALL, r"(?:^|[^\w.$])constant\s*\(\s*$");
 re!(WORD_END, r"[A-Za-z_]\w*$");
 re!(TAG_HEAD, r"^[-~]?\s*$");
 re!(FILTER_HEAD, r"\|\s*$");
@@ -98,6 +99,12 @@ pub struct Symbol {
 /// method of a service (`web_profiler.controller.profiler::homeAction`).
 fn is_class_method(controller: &str) -> bool {
     controller.split_once("::").is_some_and(|(class, method)| !class.is_empty() && !class.contains('.') && !method.is_empty() && method.bytes().all(is_word))
+}
+
+/// Whether the Twig code before the quote of a string opens a `constant(` call: the string is
+/// the fully qualified name of a global constant (`constant('App\\Ui\\LIMIT')`).
+pub fn is_constant_call(head: &str) -> bool {
+    CONSTANT_CALL.is_match(head)
 }
 
 /// The controller of a route of the router cache, with its declaration.
@@ -511,11 +518,36 @@ impl Resolver<'_, '_> {
         Some(Symbol { built_in: None, role: Role::Asset, calls: Vec::new(), range: (quote + 1, close), location: Some(Location { file, offset: 0 }), hover: Some(hover) })
     }
 
+    /// The global constant of a `constant('App\\Ui\\LIMIT')` call: the string is its fully
+    /// qualified name, with the Twig escape of `\`. The range is the string body. A class constant
+    /// (`constant('App\\Ui\\Card::SIZE')`) and a call with an object (`constant('SIZE', card)`)
+    /// are not global constants. A single `\` is not a name: Twig removes it
+    /// (`'App\Ui\LIMIT'` is `AppUiLIMIT`).
+    fn twig_constant(&self, quote: usize, end: usize) -> Option<Symbol> {
+        let t = self.text;
+        let q = t.as_bytes()[quote] as char;
+        let close = t[quote + 1..].find(q).map_or(end, |i| quote + 1 + i);
+        let body = &t[quote + 1..close];
+        let escaped = body.bytes().all(|c| is_word(c) || c == b'\\') && !body.replace("\\\\", "").contains('\\');
+        let is_name = !body.is_empty() && escaped;
+        if !is_name || !t[close..].get(1..).is_some_and(|rest| rest.trim_start().starts_with(')')) {
+            return None;
+        }
+
+        let fqn = body.replace("\\\\", "\\");
+
+        self.constant_result(&format!("\\{}", fqn.trim_start_matches('\\')), (quote + 1, close))
+    }
+
     fn twig(&self, ctx: &TwigContext, end: usize) -> Option<Symbol> {
         let t = self.text;
         if let Some(quote) = ctx.quote {
             if is_asset_call(&t[ctx.start..quote]) {
                 return self.asset(quote, end);
+            }
+
+            if is_constant_call(&t[ctx.start..quote]) {
+                return self.twig_constant(quote, end);
             }
 
             // path('route_name')

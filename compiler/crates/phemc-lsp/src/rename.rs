@@ -1,14 +1,15 @@
 //! The rename of a function (a function component too), a class, a method, a property (a prop of
-//! a class component too), a constant, an enum case, or a prop of a function component that a
-//! `.phem` file of the project declares. The edits change the declaration and each name that the
-//! references engine resolves to it ([`Usages::occurrences`]): tags, closing tags, slot tags,
-//! attributes, imports, PHP names, Twig names and Twig handlers. A method changes with the same
-//! method of its parent and child classes, and a page changes its default route names in the
-//! Twig code.
+//! a class component too), a constant, an enum case, a prop of a function component, or a global
+//! constant (`const` or `define()`) that a `.phem` file of the project declares. The edits change
+//! the declaration and each name that the references engine resolves to it
+//! ([`Usages::occurrences`]): tags, closing tags, slot tags, attributes, imports, PHP names, Twig
+//! names, Twig handlers, and the `constant('...')` strings of the Twig code. A method changes
+//! with the same method of its parent and child classes, and a page changes its default route
+//! names in the Twig code.
 //!
 //! The declaration must be in a `.phem` file of the project. The rename changes its names in the
 //! `.phem` and the `.php` files of the project, not in the files of a package. It does not change
-//! a name in a string or a comment.
+//! a name in a string or a comment, except the string of a `constant('...')` call.
 //!
 //! A function or a class in a file with its name (`Card` in `Card.phem`) also renames its file,
 //! when the file declares nothing else ([`Rename::file`]).
@@ -18,7 +19,7 @@ use crate::complete::rel;
 use crate::decl::{join_name, namespace_of, short_name, UseKind};
 use crate::imports::imports_of;
 use crate::project::{route_name, routes_of, SymbolKind};
-use crate::references::{called_by_name, has_word, in_twig_string, is_built_in, target_at, DeclKind, Declaration, Usages};
+use crate::references::{called_by_name, has_word, in_constant_call, in_twig_string, is_built_in, target_at, DeclKind, Declaration, Usages};
 use crate::resolve::{symbol_at, Location};
 use crate::stubs;
 use crate::twig::declared_names;
@@ -67,6 +68,8 @@ enum Kind {
     Constant { class: String },
     /// A prop or a slot of the function component `function`.
     Prop { function: String },
+    /// A global constant: `const` or `define()`.
+    GlobalConstant { fqn: String },
 }
 
 impl Kind {
@@ -108,7 +111,7 @@ pub fn prepare(index: &Index, offset: usize) -> Result<Option<Target>, String> {
     };
 
     // A route name goes to its page, but it is not the name of the page.
-    if in_twig_string(text, range.0) {
+    if in_twig_string(text, range.0) && !in_constant_call(text, range.0) {
         return Ok(None);
     }
 
@@ -296,6 +299,7 @@ fn kind_of(index: &Index, declaration: &Declaration) -> Option<Kind> {
 
             Some(Kind::Constant { class: cls.fqn.clone() })
         }
+        DeclKind::GlobalConstant => parsed.constants.iter().find(|c| c.offset == offset).map(|c| Kind::GlobalConstant { fqn: c.fqn.clone() }),
     }
 }
 
@@ -313,6 +317,7 @@ fn check_name(new_name: &str, kind: &Kind) -> Result<(), String> {
         Kind::Class { component, .. } => (*component, true),
         Kind::Property { .. } | Kind::Prop { .. } if new_name == "this" => return Err("`$this` is a reserved variable of PHP".into()),
         Kind::Constant { .. } if new_name.eq_ignore_ascii_case("class") => return Err("`class` is a reserved name: `Name::class` is the name of the class".into()),
+        Kind::GlobalConstant { .. } if ["true", "false", "null"].iter().any(|n| new_name.eq_ignore_ascii_case(n)) => return Err(format!("`{new_name}` is a reserved name of PHP")),
         _ => return Ok(()),
     };
 
@@ -409,6 +414,7 @@ fn conflict(usages: &Usages, index: &Index, kind: &Kind, declaration: &Declarati
             return Some(format!("`{}` already has a {} `{}`", other.owner, if other.enum_case { "case" } else { "constant" }, other.name));
         }
         Kind::Prop { function } => return prop_conflict(index, declaration, function, new_name),
+        Kind::GlobalConstant { fqn } => return constant_conflict(index, declaration, fqn, new_name, files),
     };
 
     // The namespace has a function or a class with the new name.
@@ -447,6 +453,53 @@ fn conflict(usages: &Usages, index: &Index, kind: &Kind, declaration: &Declarati
 
         let other = join_name(&parsed.namespace, new_name);
         if kinds.iter().any(|(_, symbol)| index.find(*symbol, &other).is_some()) {
+            return Some(format!("`{file}` uses another `{new_name}`: `{other}`"));
+        }
+    }
+
+    None
+}
+
+/// Why a global constant cannot get the new name. The names of the constants have case, so
+/// `LIMIT` and `limit` are two constants. The new name is not free when:
+///
+/// - the namespace, `vendor/` or PHP has a constant with the new name at another place;
+/// - a file with a usage imports another constant with the new name as its alias;
+/// - a file with a usage in another namespace has the new name, and its namespace has a constant
+///   with the new name: an unqualified name goes to it.
+fn constant_conflict(index: &Index, declaration: &Declaration, fqn: &str, new_name: &str, files: &[&Path]) -> Option<String> {
+    let namespace = namespace_of(fqn);
+    let new_fqn = join_name(namespace, new_name);
+    let declared = |fqn: &str| index.project.file_of(SymbolKind::Const, fqn).or_else(|| stubs::file_of(SymbolKind::Const, fqn));
+
+    if let Some(file) = declared(&new_fqn) {
+        let offset = index.source(&file).and_then(|s| s.parsed.constants.iter().find(|c| c.fqn == new_fqn).map(|c| c.offset));
+        if (file.as_path(), offset) != (declaration.location.file.as_path(), Some(declaration.location.offset)) {
+            return Some(format!("`{new_fqn}` is already a constant"));
+        }
+    }
+
+    // A name without a namespace falls back to the global constant: after the rename, the
+    // `{new_name}` of the namespace and of each import takes its place (`PHP_EOL`).
+    if !namespace.is_empty() && declared(new_name).is_some() {
+        return Some(format!("`{new_name}` is a global constant: its names would get `{new_fqn}`"));
+    }
+
+    let files: BTreeSet<&Path> = files.iter().copied().collect();
+    for source in files.into_iter().filter_map(|f| index.source(f)) {
+        let parsed = &source.parsed;
+        let file = rel(index.root(), &source.file);
+
+        if let Some(other) = imports_of(parsed, UseKind::Const).find(|i| i.alias == new_name && i.fqn != fqn) {
+            return Some(format!("`{file}` imports another `{}`: `{}`", other.alias, other.fqn));
+        }
+
+        if parsed.namespace.eq_ignore_ascii_case(namespace) || !has_word(&source.text, new_name) {
+            continue;
+        }
+
+        let other = join_name(&parsed.namespace, new_name);
+        if declared(&other).is_some() {
             return Some(format!("`{file}` uses another `{new_name}`: `{other}`"));
         }
     }
