@@ -1,9 +1,10 @@
 //! The symbol at an offset, for go to definition and hover.
 
 use crate::app_index::{TwigCallable, TwigKind};
+use crate::asset_call::is_asset_call;
 use crate::callable::Callable;
 use crate::classes::{Found, Index, Member, MemberKind};
-use crate::complete::rel;
+use crate::complete::{is_image, rel};
 use crate::controllers::{self, Part};
 use crate::data;
 use crate::decl::{join_name, param_text, Component, ComponentKind, UseKind};
@@ -60,6 +61,8 @@ pub enum Role {
     TwigCallable { builtin: bool },
     /// A route name: `path('login')`.
     Route,
+    /// An asset path: `asset('images/logo.svg')`.
+    Asset,
     /// A class. `enumeration` for an enum.
     Class { enumeration: bool },
     Function,
@@ -482,9 +485,31 @@ impl Resolver<'_, '_> {
         Some(CachedTarget::Method(class.to_string(), method.to_string(), location))
     }
 
+    /// `asset('images/logo.svg')`: the file of the path. An image shows in the hover.
+    fn asset(&self, quote: usize, end: usize) -> Option<Symbol> {
+        let t = self.text;
+        let q = t.as_bytes()[quote] as char;
+        let close = t[quote + 1..].find(q).map_or(end, |i| quote + 1 + i);
+        let path = &t[quote + 1..close];
+        let file = self.index.project.assets.mapping().file(path)?;
+
+        let mut hover = format!("{}\n\n`{}`", code("text", path), rel(self.root(), &file));
+        if is_image(path) {
+            if let Ok(url) = lsp_types::Url::from_file_path(&file) {
+                hover += &format!("\n\n![{path}]({url})");
+            }
+        }
+
+        Some(Symbol { built_in: false, role: Role::Asset, call: None, range: (quote + 1, close), location: Some(Location { file, offset: 0 }), hover: Some(hover) })
+    }
+
     fn twig(&self, ctx: &TwigContext, end: usize) -> Option<Symbol> {
         let t = self.text;
         if let Some(quote) = ctx.quote {
+            if is_asset_call(&t[ctx.start..quote]) {
+                return self.asset(quote, end);
+            }
+
             // path('route_name')
             if !ROUTE_CALL.is_match(&t[ctx.start..quote]) {
                 return None;

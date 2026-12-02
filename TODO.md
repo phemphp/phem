@@ -11,19 +11,7 @@ The gaps of the language server (`compiler/crates/phemc-lsp`), the VS Code exten
 items are in the order of their value. A change of the language server needs a release of the
 plugins.
 
-### 1. Twig assets
-
-- **Gap:** `asset('...')` has no completion. A wrong path shows only in the browser. The
-  translation keys of `|trans` and `t()` complete since 2026-12-02.
-- **Example:**
-
-  ```php
-  <img src="{{ asset('images/|') }}" />  // proposal: the files of assets/images/
-  ```
-
-- **To analyze:** the paths of AssetMapper (`asset_mapper.paths`), and the files of `public/`.
-
-### 2. Performance of a change
+### 1. Performance of a change
 
 - **Gap:** not measured. The server uses the full text sync (`TextDocumentSyncKind::FULL`), and
   `check.rs` compiles all the `.phem` files of the project after a change. A large project can
@@ -34,7 +22,7 @@ plugins.
   incremental sync, a check of only the changed file and of the files that use it, and a delay
   (debounce) before the check.
 
-### 3. More PHP extensions
+### 2. More PHP extensions
 
 - **Gap:** the stubs have 12 extensions (`EXTENSIONS` in
   `compiler/crates/phemc-lsp/stubs/generate.php`). A function or a class of another extension has
@@ -53,7 +41,7 @@ plugins.
   is a setting or the `ext-*` requirements of `composer.json`, so that a project gets only its
   extensions.
 
-### 4. Definition and usages of the global constants and the built-ins
+### 3. Definition and usages of the global constants and the built-ins
 
 - **Gap:** a global constant of the project has a hover, but no go to definition: the parser
   keeps no offset for a constant (`Constant` in `decl.rs` has only `fqn`). Find references on a
@@ -72,7 +60,7 @@ plugins.
   a built-in, `Usages` needs a declaration that is not in a file: the stub path must never go to
   the editor as a URI. Find references of a constant is a separate step.
 
-### 5. Parse time of the stubs in the editors
+### 4. Parse time of the stubs in the editors
 
 - **Gap:** the server parses all the stubs at the first lookup that needs them. The parse takes
   21 ms in a native release build, but it was not measured in the wasm server of VS Code and
@@ -82,6 +70,22 @@ plugins.
 - **To analyze:** measure with the timing test (`cargo test -p phemc-lsp stubs_parse_time --
   --ignored --nocapture`) and in VS Code. If it is slow, parse one extension at a time, when a
   lookup needs it.
+
+### 5. Twig code in a quoted attribute value
+
+- **Gap:** the scanner of the language server reads a quoted attribute value as text, but Phem
+  compiles the Twig code in it (`attr="text {{ expr }}"`). There, the route names, the
+  translation keys and the asset paths have no completion, no hover and no go to definition.
+  Only the `unknown-asset` warning works there (since 2026-12-02).
+- **Example:**
+
+  ```php
+  <a href="/en{{ path('|') }}">Home</a>              // no completion today
+  <img src="{{ asset('images/lo|go.svg') }}" />       // F12: no result today
+  ```
+
+- **To analyze:** a `Context::Twig` inside `Context::AttrValue` in `scanner.rs`, so that all the
+  Twig features work in a quoted value.
 
 ## Features from React and Next.js
 

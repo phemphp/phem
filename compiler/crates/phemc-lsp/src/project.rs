@@ -13,6 +13,7 @@ use crate::app_index::{AppIndex, TwigCallable, TwigKind};
 use crate::decl::{builtin_components, has_attr, parse, Attribute, Class, Component, Method, Parsed};
 use crate::router_cache::{self, RouterCache};
 use crate::stubs;
+use crate::assets::Assets;
 use crate::translations::Translations;
 use phemc_sources::SourceRoot;
 use regex::Regex;
@@ -105,6 +106,8 @@ pub struct Project {
     pub router_cache: RouterCache,
     /// The messages of the translation files.
     pub translations: Translations,
+    /// The paths of `asset()`: AssetMapper and `public/`.
+    pub assets: Assets,
     /// The Stimulus controllers of the app and of its packages, with the built-in controllers.
     pub stimulus: AppControllers,
     /// The PSR-4 directories of the index, with no symbolic links: a directory of a package that
@@ -118,7 +121,7 @@ pub struct Project {
 
 impl Project {
     pub fn load(root: &Path) -> Self {
-        let mut p = Project { root: root.to_path_buf(), symbols: BTreeMap::new(), phem: BTreeMap::new(), php: BTreeSet::new(), classes: ClassCache::default(), app: AppIndex::default(), router_cache: RouterCache::default(), translations: Translations::default(), stimulus: AppControllers::default(), dirs: vec![], psr4: vec![], packages: vec![] };
+        let mut p = Project { root: root.to_path_buf(), symbols: BTreeMap::new(), phem: BTreeMap::new(), php: BTreeSet::new(), classes: ClassCache::default(), app: AppIndex::default(), router_cache: RouterCache::default(), translations: Translations::default(), assets: Assets::default(), stimulus: AppControllers::default(), dirs: vec![], psr4: vec![], packages: vec![] };
         let vendor = phemc_sources::vendor_dir(root);
         p.stimulus = AppControllers::new(root, &vendor);
         if vendor.join("composer/autoload_psr4.php").exists() {
@@ -132,6 +135,7 @@ impl Project {
         p.app = AppIndex::new(app_files(root, &p.php));
         p.router_cache = RouterCache::new(root);
         p.translations = Translations::new(root);
+        p.assets = Assets::new(root);
 
         p
     }

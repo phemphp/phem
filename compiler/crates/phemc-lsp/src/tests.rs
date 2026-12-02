@@ -1,6 +1,7 @@
 //! The tests of the completion, the definition, the hover, and the references, on a fixture
 //! project.
 
+use crate::asset_call::unknown_assets;
 use crate::classes::{Index, Source};
 use crate::complete::{complete, Item, ItemKind};
 use crate::highlight::highlights;
@@ -730,6 +731,22 @@ return [
 "#,
     ),
     ("translations/admin.en.php", "<?php\n\nreturn [\n    'user' => ['name' => 'Name', \"it's\" => 'Quote'],\n];\n"),
+    ("var/cache/dev/App_KernelDevDebugContainer.php", "<?php\n\nrequire __DIR__.'/ContainerT3st/App_KernelDevDebugContainer.php';\n"),
+    ("var/cache/dev/ContainerT3st/App_KernelDevDebugContainer.php", "<?php\n"),
+    (
+        "var/cache/dev/ContainerT3st/getAssetMapper_RepositoryService.php",
+        r"<?php
+
+return $container->privates['asset_mapper.repository'] = new \Symfony\Component\AssetMapper\AssetMapperRepository([(\dirname(__DIR__, 4).'/vendor/acme/ui/assets') => 'acme', 'assets/' => ''], \dirname(__DIR__, 4), ['#^(?=[^\\.]).*\\.d\\.ts$#'], true, true);
+",
+    ),
+    ("assets/app.js", ""),
+    ("assets/types.d.ts", ""),
+    ("assets/images/logo.svg", "<svg/>"),
+    ("assets/images/icons/cart.svg", "<svg/>"),
+    ("vendor/acme/ui/assets/button.js", ""),
+    ("public/index.php", "<?php\n"),
+    ("public/robots.txt", ""),
 ];
 
 /// The root of the fixture project, made once for all the tests.
@@ -1387,6 +1404,34 @@ fn no_translation_keys_for_another_string() {
 }
 
 #[test]
+fn the_asset_paths_in_asset() {
+    let r = run(&twig_fn("", "<img src={{ asset('‸') }} />"));
+    assert_eq!(r.sorted(), ["acme/", "app.js", "controllers/", "images/", "robots.txt"], "no excluded file, no PHP file of public/");
+    assert!(r.get("images/").retrigger);
+    assert_eq!(r.get("app.js").detail, "assets/app.js");
+    assert_eq!(r.get("robots.txt").detail, "public/robots.txt");
+
+    let r = run(&twig_fn("", "<img src={{ asset('images/lo‸') }} />"));
+    assert_eq!(r.sorted(), ["images/icons/", "images/logo.svg"]);
+    assert_eq!(r.slice(r.get("images/logo.svg").range), "images/lo");
+    let doc = r.get("images/logo.svg").documentation.as_deref().unwrap();
+    assert!(doc.starts_with("![images/logo.svg](file://") && doc.ends_with("logo.svg)\n\n`assets/images/logo.svg`"), "{doc}");
+
+    let r = run(&twig_fn("", "<img src={{ asset('acme/‸old.js') }} />"));
+    assert_eq!(r.sorted(), ["acme/button.js"]);
+    assert_eq!(r.slice(r.get("acme/button.js").range), "acme/old.js", "the item replaces the path");
+
+    assert!(run(&twig_fn("", "<img src={{ path('‸') }} />")).find("app.js").is_none());
+    assert!(run(&twig_fn("", "<img src={{ 'images/‸' }} />")).items.is_empty());
+}
+
+#[test]
+fn a_slash_in_an_asset_path_opens_the_list() {
+    let r = run_with(&twig_fn("", "<img src={{ asset('images/‸') }} />"), "src/Ui/HomePage.phem", Some('/'));
+    assert!(r.find("images/logo.svg").is_some());
+}
+
+#[test]
 fn an_operator_as_a_trigger_character_opens_no_list() {
     let trig = |source: &str, c| run_with(source, "src/Ui/HomePage.phem", Some(c));
     assert!(trig(&twig_fn("", "{{ s.likes >|"), '>').items.is_empty());
@@ -2040,6 +2085,32 @@ fn hover_and_definition_of_an_app_filter() {
     let r = at_page(&src);
     assert_eq!(target(&r, &src), pair("src/Twig/AppExtension.php", "isWeekend(\\DateTimeInterface $date): bool"));
     assert!(hover(&r).starts_with("```twig\nis weekend\n```\n\n`App\\Twig\\AppExtension::isWeekend()`"));
+}
+
+#[test]
+fn hover_and_definition_of_an_asset() {
+    let r = at_page(&def_fn("<img src={{ asset('images/lo‸go.svg') }} />", ""));
+    let location = r.location.as_ref().unwrap();
+    assert_eq!((location.file.as_path(), location.offset), (root().join("assets/images/logo.svg").as_path(), 0));
+    assert_eq!(r.range.1 - r.range.0, "images/logo.svg".len());
+    assert!(hover(&r).starts_with("```text\nimages/logo.svg\n```\n\n`assets/images/logo.svg`\n\n![images/logo.svg](file://"), "{}", hover(&r));
+
+    let r = at_page(&def_fn("<img src={{ asset('acme/but‸ton.js') }} />", ""));
+    assert_eq!(r.location.as_ref().unwrap().file, root().join("vendor/acme/ui/assets/button.js"));
+    assert_eq!(hover(&r), "```text\nacme/button.js\n```\n\n`vendor/acme/ui/assets/button.js`");
+
+    assert!(at(&def_fn("<img src={{ asset('images/lg‸o.svg') }} />", ""), "src/Ui/HomePage.phem").is_none());
+}
+
+#[test]
+fn the_asset_paths_with_no_file() {
+    let project = Project::load(root());
+    let mapping = project.assets.mapping();
+    let text = def_fn("<p><img src={{ asset('images/logo.svg') }} /><img src=\"{{ asset('images/lgo.svg') }}\" /><img src={{ asset(\"images/lgo.png\") }} /><img src={{ asset('types.d.ts') }} /><img src={{ asset('img/' ~ name) }} /><img src={{ asset('x.png', 'cdn') }} /><img src={{ asset('https://cdn.example.com/x.png') }} /><img src={{ asset('/x.png') }} />asset('text.png')</p>", "    // asset('comment.png')\n");
+
+    let unknown: Vec<&str> = unknown_assets(&text, &mapping).iter().map(|u| &text[u.range.0..u.range.1]).collect();
+
+    assert_eq!(unknown, ["images/lgo.svg", "images/lgo.png", "types.d.ts"], "not a concatenation, a package, a URL, an absolute path, a text or a comment");
 }
 
 #[test]

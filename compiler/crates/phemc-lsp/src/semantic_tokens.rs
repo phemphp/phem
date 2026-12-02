@@ -82,7 +82,7 @@ fn token_of(role: Role) -> Option<(TokenType, u32)> {
     let builtin = |b: bool| if b { DEFAULT_LIBRARY } else { 0 };
 
     let token = match role {
-        Role::Html | Role::TwigTag | Role::Route => return None,
+        Role::Html | Role::TwigTag | Role::Route | Role::Asset => return None,
         Role::Component { builtin: b } => (TokenType::Class, builtin(b)),
         Role::Class { enumeration: false } => (TokenType::Class, 0),
         Role::Class { enumeration: true } => (TokenType::Enum, 0),

@@ -1,6 +1,7 @@
 //! The completion engine. It returns plain items; the server turns them into LSP items.
 
 use crate::app_index::{TwigCallable, TwigKind};
+use crate::asset_call::is_asset_call;
 use crate::classes::{Found, Index, Member, MemberKind};
 use crate::controllers::{self, Controller, Part};
 use crate::data;
@@ -35,6 +36,8 @@ pub enum ItemKind {
     Value,
     EnumMember,
     Snippet,
+    File,
+    Folder,
 }
 
 #[derive(Clone, Debug)]
@@ -179,6 +182,13 @@ fn prop_snippet(prop: &Prop, n: usize, quoted: bool) -> String {
 }
 
 /// The path of a file, relative to the project root.
+/// Whether a file is an image that the Markdown of a documentation can show.
+pub fn is_image(path: &str) -> bool {
+    let ext = path.rsplit_once('.').map_or("", |(_, e)| e).to_ascii_lowercase();
+
+    matches!(ext.as_str(), "png" | "jpg" | "jpeg" | "gif" | "svg" | "webp" | "avif" | "ico" | "bmp")
+}
+
 pub fn rel(root: &Path, file: &Path) -> String {
     file.strip_prefix(root).unwrap_or(file).display().to_string()
 }
@@ -340,7 +350,11 @@ impl<'a, 'p> Completer<'a, 'p> {
         match self.trigger {
             Some('>') => before.ends_with("->"),
             Some('%') => before.ends_with("{%"),
-            Some('/') => matches!(context, Context::CloseTag { .. }),
+            Some('/') => match context {
+                Context::CloseTag { .. } => true,
+                Context::Twig(ctx) => ctx.quote.is_some_and(|q| is_asset_call(&self.text[ctx.start..q])),
+                _ => false,
+            },
             Some('<') => matches!(context, Context::TagName { .. }),
             Some('$') => matches!(context, Context::Php { .. }),
             Some('-') => matches!(context, Context::Attr { .. } | Context::AttrValue { .. }),
@@ -878,6 +892,7 @@ impl<'a, 'p> Completer<'a, 'p> {
         if ctx.in_string() {
             let mut items = self.route_items(ctx);
             items.extend(self.message_items(ctx));
+            items.extend(self.asset_items(ctx));
             return items;
         }
 
@@ -1159,6 +1174,45 @@ impl<'a, 'p> Completer<'a, 'p> {
                 }
 
                 Item::new(&m.key, ItemKind::Value, range, format!("0{}", m.key)).detail(one_line(&m.text().text)).doc(Some(doc.join("\n\n"))).insert(&m.key)
+            })
+            .collect()
+    }
+
+    /// `asset('...`: the files and the directories of one level of AssetMapper and of `public/`.
+    fn asset_items(&self, ctx: &TwigContext) -> Vec<Item> {
+        let quote = ctx.quote.unwrap();
+        if !is_asset_call(&self.text[ctx.start..quote]) {
+            return vec![];
+        }
+
+        let q = self.text.as_bytes()[quote];
+        let typed = &self.text[quote + 1..self.offset];
+        let parent = typed.rfind('/').map_or("", |i| &typed[..=i]);
+        let end = self.offset + self.text.as_bytes()[self.offset..].iter().take_while(|&&c| c != q && !matches!(c, b' ' | b'\n' | b')' | b'}')).count();
+
+        self.index
+            .project
+            .assets
+            .mapping()
+            .entries(parent)
+            .into_iter()
+            .filter(|e| !e.path.contains(q as char))
+            .map(|e| {
+                if e.dir {
+                    let mut item = Item::new(&e.path, ItemKind::Folder, (quote + 1, end), format!("0{}", e.path)).insert(&e.path);
+                    item.retrigger = true;
+                    return item;
+                }
+
+                let file = rel(self.root(), &e.file);
+                let mut doc = format!("`{file}`");
+                if is_image(&e.path) {
+                    if let Ok(url) = lsp_types::Url::from_file_path(&e.file) {
+                        doc = format!("![{}]({url})\n\n{doc}", e.path);
+                    }
+                }
+
+                Item::new(&e.path, ItemKind::File, (quote + 1, end), format!("1{}", e.path)).detail(file).doc(Some(doc)).insert(&e.path)
             })
             .collect()
     }

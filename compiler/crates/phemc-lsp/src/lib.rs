@@ -8,6 +8,8 @@
 
 mod app_controllers;
 mod app_index;
+mod asset_call;
+mod assets;
 mod callable;
 mod check;
 mod classes;

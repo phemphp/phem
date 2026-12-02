@@ -8,6 +8,10 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- The language server completes the paths of `{{ asset('images/|') }}`: the AssetMapper paths
+  (from the `dev` container cache, with the paths of the bundles) and the files of `public/`.
+  Go to definition opens the file, the hover shows the image, and a path with no file gets the
+  warning `unknown-asset`. See [Editors](docs/editors.md#what-the-language-server-does).
 - The language server completes the translation keys in `{{ 'cart.|'|trans }}` and
   `{{ t('cart.|') }}`, with the text of each locale. It reads the YAML, XLIFF, PHP and JSON files
   of `translations/`, and the domain of the call or of `{% trans_default_domain %}`. See

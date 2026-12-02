@@ -2,6 +2,8 @@
 //! runs in WebAssembly (WASI). The server checks the projects after the changes, when no other
 //! message waits in the input.
 
+use crate::asset_call::{unknown_assets, UnknownAsset};
+use crate::assets::Assets;
 use crate::check;
 use crate::classes::{Index, Source};
 use crate::compiled::compiled;
@@ -388,7 +390,7 @@ impl<W: Write> Server<W> {
             return;
         }
 
-        let watchers: Vec<_> = ["**/*.phem", "**/*.php", "**/composer.json", "**/composer/installed.json", "**/assets/controllers/**", "**/assets/controllers.json"]
+        let watchers: Vec<_> = ["**/*.phem", "**/*.php", "**/composer.json", "**/composer/installed.json", "**/assets/**"]
             .iter()
             .map(|g| lsp::FileSystemWatcher { glob_pattern: lsp::GlobPattern::String(g.to_string()), kind: None })
             .collect();
@@ -510,6 +512,13 @@ impl<W: Write> Server<W> {
             return;
         }
 
+        // A new or a deleted asset of the app: the check of the `asset()` paths runs again. The
+        // packages, `node_modules/` and the compiled assets in `public/` do not count.
+        if typ != lsp::FileChangeType::CHANGED {
+            let roots: Vec<PathBuf> = self.projects.keys().chain(self.published.keys()).filter(|r| is_app_asset(r, file)).cloned().collect();
+            self.dirty.extend(roots);
+        }
+
         // A Stimulus controller of the app, or the controllers of the packages: the completion
         // reads them again.
         let mut stimulus = false;
@@ -593,15 +602,20 @@ impl<W: Write> Server<W> {
             let checked = check::check(&root, self.sources.of(&root), &open);
             self.root_error(&root, checked.error);
 
+            // The asset paths of the files of the app (not of the installed packages).
+            let assets = self.projects.get(&root).map_or_else(|| Assets::new(&root).mapping(), |p| p.assets.mapping());
+            let vendor = phemc_sources::vendor_dir(&root);
+
             let mut now = BTreeSet::new();
             for f in &checked.files {
-                if f.diags.is_empty() {
+                let unknown = if f.file.starts_with(&root) && !f.file.starts_with(&vendor) { unknown_assets(&f.text, &assets) } else { vec![] };
+                if f.diags.is_empty() && unknown.is_empty() {
                     continue;
                 }
 
                 now.insert(f.file.clone());
                 let mut fixes = Vec::new();
-                let mut diagnostics = Vec::new();
+                let mut diagnostics: Vec<lsp::Diagnostic> = unknown.into_iter().map(|u| asset_diagnostic(&f.text, &u)).collect();
                 for d in &f.diags {
                     let diagnostic = lsp::Diagnostic {
                         range: range(&f.text, d.span.start, check::end_of(&f.text, d.span.start, d.span.end)),
@@ -880,12 +894,17 @@ impl<W: Write> Server<W> {
                 }
             };
 
-            let target_text = match docs.get(&location.file) {
-                Some(t) => t.clone(),
-                None => index.source(&location.file)?.text.clone(),
-            };
+            // The start of a file needs no text: an asset can be an image.
+            let at = if location.offset == 0 {
+                lsp::Range::default()
+            } else {
+                let target_text = match docs.get(&location.file) {
+                    Some(t) => t.clone(),
+                    None => index.source(&location.file)?.text.clone(),
+                };
 
-            let at = range(&target_text, location.offset, location.offset);
+                range(&target_text, location.offset, location.offset)
+            };
             let uri = lsp::Url::from_file_path(&location.file).ok()?;
 
             Some(if link_support {
@@ -1325,6 +1344,29 @@ pub fn position(text: &str, offset: usize) -> lsp::Position {
     lsp::Position { line: before.matches('\n').count() as u32, character: before[line_start..].encode_utf16().count() as u32 }
 }
 
+/// Whether a file is in an `assets/` directory of the app at `root`.
+fn is_app_asset(root: &Path, file: &Path) -> bool {
+    let Ok(inner) = file.strip_prefix(root) else { return false };
+    let parts: Vec<String> = inner.components().map(|c| c.as_os_str().to_string_lossy().into_owned()).collect();
+    if parts.first().is_some_and(|p| matches!(p.as_str(), "vendor" | "node_modules" | "public" | "var")) || file.starts_with(phemc_sources::vendor_dir(root)) {
+        return false;
+    }
+
+    parts.iter().any(|p| p == "assets")
+}
+
+/// The warning of an `asset()` path with no file.
+fn asset_diagnostic(text: &str, unknown: &UnknownAsset) -> lsp::Diagnostic {
+    lsp::Diagnostic {
+        range: range(text, unknown.range.0, unknown.range.1),
+        severity: Some(lsp::DiagnosticSeverity::WARNING),
+        code: Some(lsp::NumberOrString::String("unknown-asset".into())),
+        source: Some("phem".into()),
+        message: format!("No asset has the path `{}`\nhelp: AssetMapper and public/ have no file with this path", unknown.path),
+        ..Default::default()
+    }
+}
+
 fn severity(severity: Severity) -> lsp::DiagnosticSeverity {
     match severity {
         Severity::Error => lsp::DiagnosticSeverity::ERROR,
@@ -1351,6 +1393,8 @@ fn completion_kind(kind: ItemKind) -> lsp::CompletionItemKind {
         ItemKind::Value => lsp::CompletionItemKind::VALUE,
         ItemKind::EnumMember => lsp::CompletionItemKind::ENUM_MEMBER,
         ItemKind::Snippet => lsp::CompletionItemKind::SNIPPET,
+        ItemKind::File => lsp::CompletionItemKind::FILE,
+        ItemKind::Folder => lsp::CompletionItemKind::FOLDER,
     }
 }
 
@@ -2438,6 +2482,51 @@ mod tests {
         let out = responses(&server.out);
         let last = out.iter().rev().find(|m| m["method"] == "textDocument/publishDiagnostics" && m["params"]["uri"] == uri);
         last.map(|m| m["params"]["diagnostics"].as_array().unwrap().iter().map(|d| d["code"].clone()).collect()).unwrap_or_default()
+    }
+
+    #[test]
+    fn publishes_a_warning_for_an_asset_path_with_no_file() {
+        let dir = crate::tests::temp_dir();
+        std::fs::write(dir.join("composer.json"), r#"{"autoload": {"psr-4": {"App\\": "src/"}}}"#).unwrap();
+        std::fs::create_dir_all(dir.join("vendor/symfony/asset-mapper")).unwrap();
+        std::fs::create_dir_all(dir.join("assets/images")).unwrap();
+        std::fs::create_dir_all(dir.join("src/Ui")).unwrap();
+        std::fs::write(dir.join("assets/images/logo.svg"), "<svg/>").unwrap();
+        let page = dir.join("src/Ui/HomePage.phem");
+        let text = "<?phem\nnamespace App\\Ui;\n\nfunction HomePage()\n{\n    return <p><img src={{ asset('images/logo.svg') }} /><img src={{ asset('images/hero.webp') }} /></p>;\n}\n";
+        std::fs::write(&page, text).unwrap();
+
+        let mut server = Server::new(Vec::new());
+        feed(
+            &mut server,
+            vec![
+                json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"capabilities": {}, "rootUri": lsp::Url::from_file_path(&dir).unwrap()}}),
+                json!({"jsonrpc": "2.0", "method": "textDocument/didOpen", "params": {"textDocument": {"uri": lsp::Url::from_file_path(&page).unwrap(), "languageId": "phem", "version": 1, "text": text}}}),
+            ],
+        );
+        server.check_dirty();
+
+        let uri = json!(lsp::Url::from_file_path(&page).unwrap());
+        let out = responses(&server.out);
+        let published = out.iter().rev().find(|m| m["method"] == "textDocument/publishDiagnostics" && m["params"]["uri"] == uri).unwrap();
+        let start = text.lines().nth(5).unwrap().find("images/hero").unwrap();
+        assert_eq!(published["params"]["diagnostics"], json!([{
+            "range": {"start": {"line": 5, "character": start}, "end": {"line": 5, "character": start + "images/hero.webp".len()}},
+            "severity": 2,
+            "code": "unknown-asset",
+            "source": "phem",
+            "message": "No asset has the path `images/hero.webp`\nhelp: AssetMapper and public/ have no file with this path",
+        }]));
+
+        // A new asset: the check runs again.
+        let hero = dir.join("assets/images/hero.webp");
+        std::fs::write(&hero, "").unwrap();
+        feed(&mut server, vec![file_event(&hero, 1)]);
+        server.check_dirty();
+
+        assert_eq!(last_codes(&server, &page), Vec::<Value>::new());
+
+        std::fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]

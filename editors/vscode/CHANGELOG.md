@@ -2,6 +2,8 @@
 
 ## 0.17.0
 
+- The paths of `{{ asset('images/|') }}` complete from AssetMapper and `public/`. Go to
+  definition opens the file, the hover shows the image, and a path with no file gets a warning.
 - The translation keys of `translations/` complete in `{{ 'cart.|'|trans }}` and
   `{{ t('cart.|') }}`, with the text of each locale (YAML, XLIFF, PHP and JSON files).
 - Refactors of the markup: **Wrap with Element** puts the selected markup in a new `<div>`, and
