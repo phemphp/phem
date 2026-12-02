@@ -8,6 +8,11 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- Neovim and Helix can use the Phem Tree-sitter grammar: its `queries/` directory has their
+  highlights, injections and indents (and the folds of Neovim). nvim-treesitter installs the
+  parser and the queries from the repository. In Neovim, an autocmd adds the closing tag as you
+  type, with the `phem/closingTag` request of the server. See
+  [Editor support](docs/editors.md#neovim).
 - The Zed extension uses the Phem Tree-sitter grammar instead of the PHP grammar. The markup and
   the Twig code get their colors without the semantic tokens, and Zed adds the closing tag when
   you type the `>` of a start tag. See [Editor support](docs/editors.md#zed).

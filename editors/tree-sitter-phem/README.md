@@ -5,8 +5,18 @@ file is a PHP file with markup literals in it (see `docs/syntax.md`). The gramma
 grammar of [tree-sitter-php](https://github.com/tree-sitter/tree-sitter-php) 0.24.2, so the PHP
 code has the node types of tree-sitter-php. The grammar adds the markup and its Twig code.
 
-The grammar has no highlight queries yet. The editors that use Tree-sitter (Zed, Neovim, Helix)
-need their own queries, because each editor has its own capture names.
+Each editor has its own capture names, so each editor has its own queries:
+
+- `queries/neovim/`: highlights, injections, folds and indents for Neovim. nvim-treesitter
+  installs them with the parser (`queries` in `install_info`, see `docs/editors.md`).
+- `queries/helix/`: highlights, injections and indents for Helix. Copy them to
+  `~/.config/helix/runtime/queries/phem/`.
+- The queries of Zed are in the Zed extension (`editors/zed/languages/phem/`), because Zed reads
+  them from the extension.
+
+The PHP patterns of the queries come from the queries of the Zed PHP extension (Apache-2.0), with
+the capture names of each editor. In the three editors, the last pattern that matches a node
+wins, so a general pattern comes before a specific pattern.
 
 ## Example
 
@@ -100,6 +110,7 @@ branch of an element.
   (`src/php_scanner.h`, MIT, see `src/php_scanner.LICENSE`) for the PHP tokens.
 - `src/parser.c`, `src/grammar.json`, `src/node-types.json`: the parser that
   `tree-sitter generate` writes. Commit them: the editors build the parser from `src/`.
+- `queries/`: the queries of Neovim and Helix.
 - `test/corpus/`: the corpus tests.
 
 ## Development
@@ -127,6 +138,5 @@ After a change of the markup syntax in `compiler/crates/phemc-syntax`, change th
 - Each valid `.phem` file of the repository parses without an `ERROR` or a `MISSING` node. The
   fixtures in `compiler/crates/phemc-codegen/tests/fixtures/errors/` are not valid on purpose,
   so the test skips them.
-- The queries of the Zed extension (`editors/zed/languages/phem/*.scm`) use only the node types
-  of the grammar. The test runs them on `test/fixtures/queries.phem`, which has each kind of node
+- The queries of Zed, Neovim and Helix use only the node types of the grammar. The test runs them on `test/fixtures/queries.phem`, which has each kind of node
   of the markup.

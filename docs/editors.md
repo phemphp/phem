@@ -9,10 +9,10 @@ The Phem language server (`phemc lsp`) gives the editors the diagnostics of `phe
 | [VS Code](#vs-code) | Marketplace extension | Bundled | Yes | Yes | TextMate grammar and semantic tokens |
 | [PhpStorm](#phpstorm) | JetBrains Marketplace plugin | Bundled, or a `phemc` binary | Yes | Yes | TextMate grammar and semantic tokens |
 | [Zed](#zed) | Zed extension | `vendor/bin/phemc` | Yes | No | Tree-sitter grammar, and semantic tokens with a setting |
-| [Neovim](#neovim) | Config | `vendor/bin/phemc` | No | No | Semantic tokens |
-| [Helix](#helix) | Config | `vendor/bin/phemc` | No | No | PHP grammar only |
+| [Neovim](#neovim) | Config | `vendor/bin/phemc` | Yes, with the config | No | Tree-sitter grammar and semantic tokens |
+| [Helix](#helix) | Config | `vendor/bin/phemc` | No | No | Tree-sitter grammar |
 
-The VS Code extension and the PhpStorm plugin bundle the server compiled to WebAssembly, so they don’t need a `phemc` binary. The other editors run the `vendor/bin/phemc lsp` of the application, so the server has the same version as the compiler and the runtime. **Open Compiled** needs the code of a plugin, and so does the closing tag as you type, except in Zed (see [What the language server does](#what-the-language-server-does)).
+The VS Code extension and the PhpStorm plugin bundle the server compiled to WebAssembly, so they don’t need a `phemc` binary. The other editors run the `vendor/bin/phemc lsp` of the application, so the server has the same version as the compiler and the runtime. **Open Compiled** needs the code of a plugin. Zed adds the closing tag as you type from the grammar, and Neovim with a few lines of config (see [What the language server does](#what-the-language-server-does)).
 
 ## VS Code
 
@@ -58,9 +58,9 @@ An editor with an LSP client can run `vendor/bin/phemc lsp` without a Phem plugi
 - **File type**: the `phem` file type for the `.phem` files
 - **Command**: `vendor/bin/phemc lsp`, started in the project root. The root is the directory of `composer.json`
 - **Initialization options**: `sourceDir` and `buildDir` (see [What the language server does](#what-the-language-server-does))
-- **Highlighting**: the Tree-sitter grammar in `editors/tree-sitter-phem/` parses the PHP code, the markup and the Twig code of a `.phem` file. It has no highlight queries yet, so write the queries of your editor for its node types (see [its README](../editors/tree-sitter-phem/README.md)), or use the PHP highlighting for the PHP code. The TextMate grammar of the VS Code extension (`editors/vscode/syntaxes/phem.tmLanguage.json`) is for the editors that read TextMate grammars
+- **Highlighting**: the Tree-sitter grammar in `editors/tree-sitter-phem/` parses the PHP code, the markup and the Twig code of a `.phem` file. Its `queries/` directory has the queries of Neovim and Helix. For another editor, write the queries for its capture names from these queries (see [the README of the grammar](../editors/tree-sitter-phem/README.md)). The TextMate grammar of the VS Code extension (`editors/vscode/syntaxes/phem.tmLanguage.json`) is for the editors that read TextMate grammars
 
-The diagnostics, completion, hover, go to definition, find references, rename, formatting and the other standard LSP features work. Three features need the code of a plugin, so they don’t work in these editors (Zed adds the closing tag from the grammar): the closing tag as you type (`phem/closingTag`), **Open Compiled Template** and **Open Compiled PHP** (`phem/compiledFiles`). Before a rename, save the `.php` files (see [What the language server does](#what-the-language-server-does)).
+The diagnostics, completion, hover, go to definition, find references, rename, formatting and the other standard LSP features work. Three features are custom requests, so they need some code in the editor: the closing tag as you type (`phem/closingTag`, see the autocmd of [Neovim](#neovim)), **Open Compiled Template** and **Open Compiled PHP** (`phem/compiledFiles`). Zed adds the closing tag from the grammar instead. Before a rename, save the `.php` files (see [What the language server does](#what-the-language-server-does)).
 
 ### Neovim
 
@@ -81,17 +81,67 @@ vim.lsp.config('phem', {
 vim.lsp.enable('phem')
 ```
 
-For the PHP highlighting, add `~/.config/nvim/syntax/phem.vim` with one line:
+For the colors, install the Phem Tree-sitter grammar (`editors/tree-sitter-phem/`) and its queries with [nvim-treesitter](https://github.com/nvim-treesitter/nvim-treesitter) (the `main` branch, which needs the `tree-sitter` CLI). Add the parser to `init.lua`, then run `:TSInstall phem`:
 
-```vim
-runtime! syntax/php.vim
+```lua
+vim.api.nvim_create_autocmd('User', {
+  pattern = 'TSUpdate',
+  callback = function()
+    require('nvim-treesitter.parsers').phem = {
+      install_info = {
+        url = 'https://github.com/phemphp/phem',
+        location = 'editors/tree-sitter-phem',
+        queries = 'editors/tree-sitter-phem/queries/neovim',
+      },
+    }
+  end,
+})
+
+vim.api.nvim_create_autocmd('FileType', {
+  pattern = 'phem',
+  callback = function()
+    vim.treesitter.start()
+  end,
+})
 ```
 
-The PHP syntax colors the PHP code. The markup gets the colors of the semantic tokens of the server: the component tags, the props, the Twig names that the server resolves (see **Semantic tokens** in [What the language server does](#what-the-language-server-does)). Neovim enables the semantic tokens by default.
+Without `revision`, nvim-treesitter installs the grammar of the `main` branch. To install the grammar of your phem version, add `revision` with the tag of the release (for example `revision = 'v0.13.0'`). `:TSUpdate` installs it again after a change of `revision`. The grammar colors the PHP code, the markup and the Twig code, and the content of `<script>` and `<style>`. The queries also give the folds, and the indentation of nvim-treesitter (`indentexpr`, see its README). Neovim enables the semantic tokens of the server by default, and they add what only the server knows: for example, a name in the Twig code gets the color of a prop, a method or a local variable.
+
+For the closing tag as you type, add this autocmd. After the `>` of a start tag, it asks the server for the closing tag (`phem/closingTag`) and inserts it after the cursor:
+
+```lua
+vim.api.nvim_create_autocmd('InsertCharPre', {
+  pattern = '*.phem',
+  callback = function(args)
+    if vim.v.char ~= '>' then
+      return
+    end
+
+    vim.schedule(function()
+      local client = vim.lsp.get_clients({ bufnr = args.buf, name = 'phem' })[1]
+      if not client or vim.api.nvim_get_current_buf() ~= args.buf then
+        return
+      end
+
+      local win = vim.api.nvim_get_current_win()
+      local tick = vim.api.nvim_buf_get_changedtick(args.buf)
+      local params = vim.lsp.util.make_position_params(win, client.offset_encoding)
+      client:request('phem/closingTag', params, function(err, tag)
+        if err or type(tag) ~= 'string' or vim.api.nvim_buf_get_changedtick(args.buf) ~= tick then
+          return
+        end
+
+        local row, col = unpack(vim.api.nvim_win_get_cursor(win))
+        vim.api.nvim_buf_set_text(args.buf, row - 1, col, row - 1, col, { tag })
+      end, args.buf)
+    end)
+  end,
+})
+```
 
 ### Helix
 
-Add the language and the server to `.helix/languages.toml` in the project, or to `~/.config/helix/languages.toml`:
+Add the language, the server and the Phem Tree-sitter grammar (`editors/tree-sitter-phem/`) to `.helix/languages.toml` in the project, or to `~/.config/helix/languages.toml`:
 
 ```toml
 [language-server.phem]
@@ -106,16 +156,25 @@ scope = "source.phem"
 file-types = ["phem"]
 roots = ["composer.json"]
 language-servers = ["phem"]
-grammar = "php"
+grammar = "phem"
+
+[[grammar]]
+name = "phem"
+source = { git = "https://github.com/phemphp/phem", rev = "main", subpath = "editors/tree-sitter-phem" }
 ```
 
-Helix sends `config` as the initialization options. Helix finds `.helix/languages.toml` in the root of the Git repository. For the PHP highlighting, add `~/.config/helix/runtime/queries/phem/highlights.scm` with one line:
+Helix sends `config` as the initialization options. Helix finds `.helix/languages.toml` in the root of the Git repository. To get the grammar of your phem version, set `rev` to the tag of the release (for example `rev = "v0.13.0"`). Then fetch and build the grammar (a C compiler is necessary), and copy its queries to the runtime directory of Helix, with the same `rev`:
 
-```scheme
-; inherits: php
+```sh
+hx --grammar fetch && hx --grammar build
+mkdir -p ~/.config/helix/runtime/queries/phem
+for query in highlights injections indents; do
+  curl -fsSL -o ~/.config/helix/runtime/queries/phem/$query.scm \
+    https://raw.githubusercontent.com/phemphp/phem/main/editors/tree-sitter-phem/queries/helix/$query.scm
+done
 ```
 
-Helix has no semantic tokens, so the markup gets only the colors of the PHP grammar. `hx --health phem` shows the server and the queries that Helix found.
+The grammar colors the PHP code, the markup and the Twig code, and the content of `<script>` and `<style>`. Helix has no semantic tokens, so a component tag gets its color from its capitalized name, and the Twig names get the color of a variable. Helix can’t add the closing tag as you type. `hx --health phem` shows the server, the parser and the queries that Helix found.
 
 ## Use Claude Code
 

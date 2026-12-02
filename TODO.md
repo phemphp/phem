@@ -11,25 +11,7 @@ The gaps of the language server (`compiler/crates/phemc-lsp`), the VS Code exten
 items are in the order of their value. A change of the language server needs a release of the
 plugins.
 
-### 1. Highlighting and tag editing in Neovim and Helix
-
-- **Gap:** the Tree-sitter grammar is in `editors/tree-sitter-phem/`, and the Zed extension uses
-  it. Neovim and Helix have no queries for it, so they color only the PHP code. They do not add
-  the closing tag, because they do not send the `phem/closingTag` request.
-- **Example:**
-
-  ```php
-  return (
-      <ul>                               <!-- Neovim today: no color for <ul>, no </ul> after the > -->
-          {% for item in items %}        <!-- Neovim today: no color for the Twig tag -->
-  ```
-
-- **Plan:** the query files for the capture names of Neovim and Helix, and the config in
-  `docs/editors.md` (nvim-treesitter `location`, Helix `subpath`). Add them to the query check of
-  `editors/tree-sitter-phem/bin/test`. In Neovim, `nvim-ts-autotag` adds the closing tag. Check
-  whether Helix can add a closing tag.
-
-### 2. Refactor code actions
+### 1. Refactor code actions
 
 - **Gap:** the code actions are only quick fixes of a diagnostic. No refactor works on the markup.
 - **Example:**
@@ -46,7 +28,7 @@ plugins.
 - **To analyze:** the variables of the selected markup become props, with the types of
   `scope.rs`. "Extract Component" creates a file (`CreateFile` in the `WorkspaceEdit`).
 
-### 3. Twig translation keys and assets
+### 2. Twig translation keys and assets
 
 - **Gap:** `|trans` and `asset('...')` have no completion. A wrong key or path shows only in the
   browser.
@@ -60,7 +42,7 @@ plugins.
 - **To analyze:** the formats of the translation files (YAML, XLIFF, PHP) and the domains. For
   `asset()`, the paths of AssetMapper (`asset_mapper.paths`). Each part is a separate change.
 
-### 4. Performance of a change
+### 3. Performance of a change
 
 - **Gap:** not measured. The server uses the full text sync (`TextDocumentSyncKind::FULL`), and
   `check.rs` compiles all the `.phem` files of the project after a change. A large project can
@@ -71,7 +53,7 @@ plugins.
   incremental sync, a check of only the changed file and of the files that use it, and a delay
   (debounce) before the check.
 
-### 5. More PHP extensions
+### 4. More PHP extensions
 
 - **Gap:** the stubs have 12 extensions (`EXTENSIONS` in
   `compiler/crates/phemc-lsp/stubs/generate.php`). A function or a class of another extension has
@@ -90,7 +72,7 @@ plugins.
   is a setting or the `ext-*` requirements of `composer.json`, so that a project gets only its
   extensions.
 
-### 6. Definition and usages of the global constants and the built-ins
+### 5. Definition and usages of the global constants and the built-ins
 
 - **Gap:** a global constant of the project has a hover, but no go to definition: the parser
   keeps no offset for a constant (`Constant` in `decl.rs` has only `fqn`). Find references on a
@@ -109,7 +91,7 @@ plugins.
   a built-in, `Usages` needs a declaration that is not in a file: the stub path must never go to
   the editor as a URI. Find references of a constant is a separate step.
 
-### 7. Parse time of the stubs in the editors
+### 6. Parse time of the stubs in the editors
 
 - **Gap:** the server parses all the stubs at the first lookup that needs them. The parse takes
   21 ms in a native release build, but it was not measured in the wasm server of VS Code and
@@ -276,7 +258,8 @@ Problems of the test suites.
   times in `make test` on 2026-12-01 ("Expected locator to be focused", `e2e/tests/RadioGroupTest.php:58`).
   It passed each time with `make test-e2e ARGS="--filter RadioGroup"`. The change did not touch
   the client. On 2026-12-02 it also failed alone with `--filter RadioGroup`, in 2 of 5 runs, after a
-  change of the language server only.
+  change of the language server only. It failed again in `make test` on 2026-12-02, after a
+  change of the editor queries only, and passed in the next runs.
 - **Example:**
 
   ```
