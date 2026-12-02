@@ -8,6 +8,8 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- `#[Page]` takes the `firewall` argument of `#[Route]` (Symfony 8.2): the firewall that matches
+  the route. It also works with Symfony 7.4 and 8.1, where `#[Route]` has no `firewall` argument.
 - The focus that the user moves while the answer of an event or a push renders stays. Before,
   Turbo gave the focus back to the element that had it when the render started, one animation
   frame later: a fast second arrow key in a radio group with `phem:live` lost its focus. See

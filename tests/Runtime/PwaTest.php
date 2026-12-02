@@ -415,6 +415,7 @@ final class PwaTest extends TestCase
         self::assertArrayNotHasKey(Page::OFFLINE, new Page('/notes')->defaults);
         self::assertSame('name', new Page('/x', 'name')->name, 'the order of the arguments of #[Route] stays');
         self::assertSame(['_stateless' => true], new Page('/x', stateless: true)->defaults);
+        self::assertSame(['_firewall' => 'admin'], new Page('/x', firewall: 'admin')->defaults, 'also with Symfony 7.4 and 8.1');
         self::assertNull(new Page()->path, 'a page with its routes in the route files');
     }
 
@@ -426,7 +427,13 @@ final class PwaTest extends TestCase
             new \ReflectionMethod($class, '__construct')->getParameters(),
         );
 
-        self::assertSame([...$names(RouteAttribute::class), 'offline'], $names(Page::class));
+        // Symfony 7.4 and 8.1 have no `firewall` argument: #[Page] has it after `stateless`.
+        $route = $names(RouteAttribute::class);
+        if (!\in_array('firewall', $route, true)) {
+            array_splice($route, array_search('stateless', $route, true) + 1, 0, ['firewall']);
+        }
+
+        self::assertSame([...$route, 'offline'], $names(Page::class));
     }
 
     public function testTheApplicationMarksAPageThatUsedTheSession(): void

@@ -38,6 +38,7 @@ final class Page extends Route
      * @param array<string, mixed>                              $defaults
      * @param string|string[]                                   $methods
      * @param string|string[]                                   $schemes
+     * @param string|null                                       $firewall     the firewall that matches the route (the `firewall` argument of `#[Route]` in Symfony 8.2)
      * @param string|string[]|null                              $env
      * @param string|DeprecatedAlias|(string|DeprecatedAlias)[] $alias
      * @param bool|null                                         $offline      whether the service worker of the PWA keeps a copy of the page (`cache.pages`): true keeps it, also when the request used the session; false never keeps it; null keeps it only when the request did not use the session
@@ -57,6 +58,7 @@ final class Page extends Route
         ?string $format = null,
         ?bool $utf8 = null,
         ?bool $stateless = null,
+        ?string $firewall = null,
         string|array|null $env = null,
         string|DeprecatedAlias|array $alias = [],
         ?bool $offline = null,
@@ -79,6 +81,11 @@ final class Page extends Route
             env: $env,
             alias: $alias,
         );
+
+        // Symfony 7.4 and 8.1 have no `firewall` argument: set its default as Symfony 8.2 does.
+        if (null !== $firewall) {
+            $this->defaults['_firewall'] = $firewall;
+        }
 
         if (null === $offline) {
             return;
