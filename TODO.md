@@ -11,25 +11,24 @@ The gaps of the language server (`compiler/crates/phemc-lsp`), the VS Code exten
 items are in the order of their value. A change of the language server needs a release of the
 plugins.
 
-### 1. Rename and move a file
+### 1. Move a file
 
-- **Gap:** the rename of a component does not rename its file. The move or the rename of a
-  `.phem` file in the editor does not change its namespace, its name or the imports of the other
-  files. The server has no `workspace/willRenameFiles`.
+- **Gap:** the move or the rename of a `.phem` file in the editor does not change its namespace or
+  the imports of the other files. The server has no `workspace/willRenameFiles`. (The rename of a
+  component already renames its file.)
 - **Example:**
 
   ```php
-  // F2 on Card in src/Ui/Card.phem, new name Panel:
-  // proposal: the file becomes src/Ui/Panel.phem.
-
   // Move src/Ui/Card.phem to src/Ui/Common/Card.phem:
   namespace App\Ui\Common;               // proposal: the namespace changes
   use App\Ui\Common\Card;                // proposal: the imports of the other files change
   ```
 
-- **To analyze:** a `RenameFile` operation in the `WorkspaceEdit` of the rename (the client must
-  support `resourceOperations`). The namespace comes from the PSR-4 map, as for the skeletons.
-  Decide what happens to a file with more than one component.
+- **To analyze:** the namespace comes from the PSR-4 map (`Project::namespace_of`), as for the
+  skeletons. Change it only when the old namespace is the PSR-4 namespace of the old path. A file
+  of the old namespace that uses the moved symbol with no import needs a `use`, and the moved
+  file needs imports for its old neighbors. Find whether PhpStorm and Zed send
+  `willRenameFiles`.
 
 ### 2. Stimulus controllers of the app
 

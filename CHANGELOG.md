@@ -8,6 +8,9 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- The rename of a function or a class in the editors also renames its file, when the file has its
+  name and declares nothing else: `Card` to `Panel` moves `src/Ui/Card.phem` to
+  `src/Ui/Panel.phem`. See [Editor support](docs/editors.md#what-the-language-server-does).
 - Hint H002: a `use` import that the file does not use. The editors fade it, and its quick fix
   removes the import, or only its name in a group use. The editors also get **Organize
   Imports**, which removes the unused imports and sorts the other imports. `phemc build` and

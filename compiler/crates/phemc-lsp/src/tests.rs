@@ -2449,7 +2449,7 @@ fn renamed_in(extra: &[(&str, &str)], file: &str, needle: &str, new_name: &str) 
     with_files(extra, |usages, _| {
         let index = usages.index(&root().join(file)).expect("no file");
         let offset = index.current.text.find(needle).expect("no needle");
-        let edits = crate::rename::edits(usages, &index, offset, new_name)?;
+        let edits = crate::rename::rename(usages, &index, offset, new_name)?.edits;
 
         // From the last edit to the first one: the offsets of the edits before stay correct.
         let mut files: Vec<(String, String)> = Vec::new();
@@ -2516,6 +2516,45 @@ fn a_component_rename_changes_the_tags_the_slot_tags_and_the_imports() {
     // A self-closed tag.
     let files = renamed("src/Ui/Common/Layout.phem", "Avatar(", "Portrait").unwrap();
     assert_eq!(files[1], changed("src/Ui/TeamPage.phem", USER.replace("Avatar", "Portrait")));
+}
+
+/// The new path of the file that a rename at the first `needle` of a file renames, relative to
+/// the project.
+fn renamed_file_in(extra: &[(&str, &str)], file: &str, needle: &str, new_name: &str) -> Option<String> {
+    with_files(extra, |usages, _| {
+        let index = usages.index(&root().join(file)).expect("no file");
+        let offset = index.current.text.find(needle).expect("no needle");
+        let rename = crate::rename::rename(usages, &index, offset, new_name).unwrap();
+
+        rename.file.map(|f| {
+            assert_eq!(f.old, root().join(file));
+
+            f.new.strip_prefix(root()).unwrap().display().to_string()
+        })
+    })
+}
+
+#[test]
+fn a_rename_renames_the_file_with_the_name_of_the_declaration() {
+    let single = ("src/Ui/Single.phem", "<?phem\nnamespace App\\Ui;\n\nfunction Single()\n{\n    return <b />;\n}\n");
+
+    // A class component, a page and a function, alone in the file with their name.
+    assert_eq!(renamed_file_in(&[], "src/Ui/Common/Counter.phem", "Counter", "Ticker").as_deref(), Some("src/Ui/Common/Ticker.phem"));
+    assert_eq!(renamed_file_in(&[], "src/Ui/TeamPage.phem", "TeamPage", "MembersPage").as_deref(), Some("src/Ui/MembersPage.phem"));
+    assert_eq!(renamed_file_in(&[single], single.0, "Single()", "Solo").as_deref(), Some("src/Ui/Solo.phem"));
+
+    // A change of the letter case only.
+    assert_eq!(renamed_file_in(&[], "src/Ui/Common/Counter.phem", "Counter", "COUNTER").as_deref(), Some("src/Ui/Common/COUNTER.phem"));
+
+    // A file with other declarations, or with another name, keeps its name.
+    assert_eq!(renamed_file_in(&[], "src/Ui/Common/Layout.phem", "Layout(", "Shell"), None);
+    assert_eq!(renamed_file_in(&[CARDS], CARDS.0, "Card()", "Tile"), None);
+    let constant = ("src/Ui/Single.phem", "<?phem\nnamespace App\\Ui;\n\nconst SIZE = 2;\n\nfunction Single()\n{\n    return <b />;\n}\n");
+    assert_eq!(renamed_file_in(&[constant], constant.0, "Single()", "Solo"), None);
+
+    // A method or a prop does not rename the file.
+    assert_eq!(renamed_file_in(&[], "src/Ui/TeamPage.phem", "increment(): void", "add"), None);
+    assert_eq!(renamed_file_in(&[], "src/Ui/Common/Counter.phem", "max;", "limit"), None);
 }
 
 #[test]
@@ -2857,7 +2896,7 @@ fn a_rename_changes_no_file_of_a_package() {
     // The package file has a usage, and the rename does not change it.
     let target = crate::references::target_at(&index, offset).unwrap();
     assert_eq!(usages.find(&[target])[0].iter().map(|r| r.file.file_name().unwrap().to_str().unwrap()).collect::<Vec<_>>(), ["Marks.phem", "Chip.phem"]);
-    let edits = crate::rename::edits(&usages, &index, offset, "sign").unwrap();
+    let edits = crate::rename::rename(&usages, &index, offset, "sign").unwrap().edits;
     assert_eq!(edits.iter().map(|e| (e.file.as_path(), e.range.0)).collect::<Vec<_>>(), [(file.as_path(), offset), (file.as_path(), marks.find("mark('a')").unwrap())]);
 
     std::fs::remove_dir_all(dir).unwrap();

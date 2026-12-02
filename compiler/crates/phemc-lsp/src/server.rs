@@ -137,6 +137,8 @@ struct Server<W: Write> {
     link_support: bool,
     /// The client asks `textDocument/prepareRename` before a rename.
     prepare_support: bool,
+    /// The client applies a `RenameFile` operation of a workspace edit.
+    rename_file_support: bool,
     watch_registration: bool,
     next_id: i64,
     shutdown: bool,
@@ -158,6 +160,7 @@ impl<W: Write> Server<W> {
             root_errors: HashMap::new(),
             link_support: false,
             prepare_support: false,
+            rename_file_support: false,
             watch_registration: false,
             next_id: 0,
             shutdown: false,
@@ -262,6 +265,19 @@ impl<W: Write> Server<W> {
                     }
                 }
             }
+            "workspace/didRenameFiles" => {
+                // A rename in the editor, also the `RenameFile` of a rename: the same as a delete
+                // and a create, for a client without a file watcher.
+                if let Ok(p) = serde_json::from_value::<lsp::RenameFilesParams>(params) {
+                    for f in p.files {
+                        let (Ok(old), Ok(new)) = (lsp::Url::parse(&f.old_uri), lsp::Url::parse(&f.new_uri)) else { continue };
+                        if let (Some(old), Some(new)) = (file_of(&old), file_of(&new)) {
+                            self.file_changed(&old, lsp::FileChangeType::DELETED);
+                            self.file_changed(&new, lsp::FileChangeType::CREATED);
+                        }
+                    }
+                }
+            }
             "workspace/didChangeWatchedFiles" => {
                 if let Ok(p) = serde_json::from_value::<lsp::DidChangeWatchedFilesParams>(params) {
                     for change in p.changes {
@@ -292,6 +308,8 @@ impl<W: Write> Server<W> {
         let caps = &params.capabilities;
         self.link_support = caps.text_document.as_ref().and_then(|t| t.definition.as_ref()).and_then(|d| d.link_support).unwrap_or(false);
         self.prepare_support = caps.text_document.as_ref().and_then(|t| t.rename.as_ref()).and_then(|r| r.prepare_support).unwrap_or(false);
+        let workspace_edit = caps.workspace.as_ref().and_then(|w| w.workspace_edit.as_ref());
+        self.rename_file_support = workspace_edit.is_some_and(|e| e.document_changes == Some(true) && e.resource_operations.as_ref().is_some_and(|r| r.contains(&lsp::ResourceOperationKind::Rename)));
         self.watch_registration = caps.workspace.as_ref().and_then(|w| w.did_change_watched_files.as_ref()).and_then(|d| d.dynamic_registration).unwrap_or(false);
 
         let rename_provider = if self.prepare_support {
@@ -317,6 +335,15 @@ impl<W: Write> Server<W> {
             code_lens_provider: Some(lsp::CodeLensOptions { resolve_provider: Some(false) }),
             document_symbol_provider: Some(lsp::OneOf::Left(true)),
             workspace_symbol_provider: Some(lsp::OneOf::Left(true)),
+            workspace: Some(lsp::WorkspaceServerCapabilities {
+                workspace_folders: None,
+                file_operations: Some(lsp::WorkspaceFileOperationsServerCapabilities {
+                    did_rename: Some(lsp::FileOperationRegistrationOptions {
+                        filters: vec![lsp::FileOperationFilter { scheme: Some("file".into()), pattern: lsp::FileOperationPattern { glob: "**/*.phem".into(), matches: Some(lsp::FileOperationPatternKind::File), options: None } }],
+                    }),
+                    ..Default::default()
+                }),
+            }),
             code_action_provider: Some(lsp::CodeActionProviderCapability::Options(lsp::CodeActionOptions {
                 code_action_kinds: Some(vec![lsp::CodeActionKind::QUICKFIX, lsp::CodeActionKind::SOURCE_ORGANIZE_IMPORTS]),
                 ..Default::default()
@@ -836,43 +863,66 @@ impl<W: Write> Server<W> {
         }
     }
 
-    /// The edits of a rename, in all the `.phem` files of the project. An error when the server
+    /// The edits of a rename, in all the `.phem` files of the project, and the new name of the
+    /// file of the declaration when the client can rename a file. An error when the server
     /// refuses the rename.
     fn rename(&mut self, params: lsp::RenameParams) -> Result<Value, (i64, String)> {
         let pos = params.text_document_position;
-        let edits = self.with_usages(&pos.text_document.uri, |usages, index| {
-            let edits = rename::edits(usages, index, offset_of(&index.current.text, pos.position), &params.new_name)?;
+        let result = self.with_usages(&pos.text_document.uri, |usages, index| {
+            let rename = rename::rename(usages, index, offset_of(&index.current.text, pos.position), &params.new_name)?;
 
             // The ranges come from the text of each source.
-            let list = edits.into_iter().filter_map(|e| {
+            let list = rename.edits.into_iter().filter_map(|e| {
                 let source = index.source(&e.file)?;
 
                 Some((e.file, lsp::TextEdit { range: range(&source.text, e.range.0, e.range.1), new_text: e.text }))
             });
 
-            Ok(list.collect::<Vec<_>>())
+            Ok((list.collect::<Vec<_>>(), rename.file))
         });
 
-        let edits: Vec<(PathBuf, lsp::TextEdit)> = match edits {
-            Some(Ok(edits)) => edits,
+        let (edits, file): (Vec<(PathBuf, lsp::TextEdit)>, Option<rename::FileRename>) = match result {
+            Some(Ok(result)) => result,
             Some(Err(message)) => return Err((REQUEST_FAILED, message)),
             None => return Ok(Value::Null),
         };
 
-        let mut changes: HashMap<lsp::Url, Vec<lsp::TextEdit>> = HashMap::new();
+        // The edits of each URI, in the order of the files. Two paths can have the same URI.
+        let mut changes: Vec<(lsp::Url, Vec<lsp::TextEdit>)> = Vec::new();
         for (file, edit) in edits {
-            // An open document has the URI of the client.
-            let uri = match self.docs.get(&file) {
-                Some(d) => Some(d.uri.clone()),
-                None => lsp::Url::from_file_path(&file).ok(),
-            };
-
-            if let Some(uri) = uri {
-                changes.entry(uri).or_default().push(edit);
+            let Some(uri) = self.uri_of(&file) else { continue };
+            match changes.iter_mut().find(|(u, _)| *u == uri) {
+                Some((_, list)) => list.push(edit),
+                None => changes.push((uri, vec![edit])),
             }
         }
 
-        Ok(json!(lsp::WorkspaceEdit { changes: Some(changes), ..Default::default() }))
+        let file = file.filter(|_| self.rename_file_support).and_then(|f| Some((self.uri_of(&f.old)?, lsp::Url::from_file_path(&f.new).ok()?)));
+        let Some((old_uri, new_uri)) = file else {
+            return Ok(json!(lsp::WorkspaceEdit { changes: Some(changes.into_iter().collect()), ..Default::default() }));
+        };
+
+        // The text edits use the old URI, so the file gets its new name after them.
+        let mut operations: Vec<lsp::DocumentChangeOperation> = changes
+            .into_iter()
+            .map(|(uri, list)| {
+                let text_document = lsp::OptionalVersionedTextDocumentIdentifier { uri, version: None };
+
+                lsp::DocumentChangeOperation::Edit(lsp::TextDocumentEdit { text_document, edits: list.into_iter().map(lsp::OneOf::Left).collect() })
+            })
+            .collect();
+
+        operations.push(lsp::DocumentChangeOperation::Op(lsp::ResourceOp::Rename(lsp::RenameFile { old_uri, new_uri, options: None, annotation_id: None })));
+
+        Ok(json!(lsp::WorkspaceEdit { document_changes: Some(lsp::DocumentChanges::Operations(operations)), ..Default::default() }))
+    }
+
+    /// The URI of a file: the URI of the client for an open document.
+    fn uri_of(&self, file: &Path) -> Option<lsp::Url> {
+        match self.docs.get(file) {
+            Some(d) => Some(d.uri.clone()),
+            None => lsp::Url::from_file_path(file).ok(),
+        }
     }
 
     /// A usage count above each function, class, and method of a document.
@@ -1677,6 +1727,95 @@ mod tests {
         // A refused rename is an error with its message.
         assert_eq!(answer(5)["error"], json!({"code": -32803, "message": "the name of a component starts with an uppercase letter: `<shell>` is an HTML element"}));
         assert!(answer(5).get("result").is_none());
+
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn a_rename_renames_the_file_when_the_client_can() {
+        let dir = crate::tests::temp_dir();
+        std::fs::write(dir.join("composer.json"), r#"{"autoload": {"psr-4": {"App\\": "src/"}}}"#).unwrap();
+        std::fs::create_dir_all(dir.join("src/Ui")).unwrap();
+        let card = dir.join("src/Ui/Card.phem");
+        let text = "<?phem\nnamespace App\\Ui;\n\nuse Phem\\Attribute\\Component;\n\n#[Component]\nfunction Card()\n{\n    return <div />;\n}\n";
+        std::fs::write(&card, text).unwrap();
+        let page = dir.join("src/Ui/HomePage.phem");
+        std::fs::write(&page, "<?phem\nnamespace App\\Ui;\n\nfunction HomePage()\n{\n    return <Card />;\n}\n").unwrap();
+        std::fs::write(dir.join("src/Ui/Tile.phem"), "").unwrap();
+
+        let uri = lsp::Url::from_file_path(&card).unwrap();
+        let page_uri = lsp::Url::from_file_path(&page).unwrap();
+        let rename = |id: i64, name: &str| json!({"jsonrpc": "2.0", "id": id, "method": "textDocument/rename", "params": {"textDocument": {"uri": uri}, "position": position(text, text.find("Card()").unwrap()), "newName": name}});
+        let run = |capabilities: Value| {
+            let mut server = Server::new(Vec::new());
+            for message in [
+                json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"capabilities": capabilities}}),
+                json!({"jsonrpc": "2.0", "method": "textDocument/didOpen", "params": {"textDocument": {"uri": uri, "languageId": "phem", "version": 1, "text": text}}}),
+                rename(2, "Panel"),
+                rename(3, "Tile"),
+            ] {
+                server.handle(message);
+            }
+
+            responses(&server.out)
+        };
+
+        let edit = |line: u32, start: u32, name: &str| json!({"range": {"start": {"line": line, "character": start}, "end": {"line": line, "character": start + 4}}, "newText": name});
+        let text_edit = |uri: &lsp::Url, line: u32, start: u32, name: &str| json!({"textDocument": {"uri": uri, "version": null}, "edits": [edit(line, start, name)]});
+
+        // The text edits use the old URI, and the file gets its new name after them.
+        let out = run(json!({"workspace": {"workspaceEdit": {"documentChanges": true, "resourceOperations": ["create", "rename", "delete"]}}}));
+        let answer = |id: i64| out.iter().find(|m| m["id"] == id).unwrap()["result"].clone();
+        assert_eq!(
+            answer(2),
+            json!({"documentChanges": [
+                text_edit(&uri, 6, 9, "Panel"),
+                text_edit(&page_uri, 5, 12, "Panel"),
+                {"kind": "rename", "oldUri": uri, "newUri": lsp::Url::from_file_path(dir.join("src/Ui/Panel.phem")).unwrap()},
+            ]})
+        );
+
+        // A file with the new name exists already: the file keeps its name.
+        assert_eq!(answer(3), json!({"changes": {uri.as_str(): [edit(6, 9, "Tile")], page_uri.as_str(): [edit(5, 12, "Tile")]}}));
+
+        // The server hears about the renames of the `.phem` files.
+        assert_eq!(out[0]["result"]["capabilities"]["workspace"]["fileOperations"]["didRename"], json!({"filters": [{"scheme": "file", "pattern": {"glob": "**/*.phem", "matches": "file"}}]}));
+
+        // A client without the `rename` operation, or without `documentChanges`, gets only the
+        // text edits.
+        for capabilities in [json!({"workspace": {"workspaceEdit": {"documentChanges": true}}}), json!({"workspace": {"workspaceEdit": {"resourceOperations": ["rename"]}}})] {
+            let out = run(capabilities);
+            let changes = out.iter().find(|m| m["id"] == 2).unwrap()["result"]["changes"].clone();
+            assert_eq!(changes, json!({page_uri.as_str(): [edit(5, 12, "Panel")], uri.as_str(): [edit(6, 9, "Panel")]}));
+        }
+
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn a_renamed_file_changes_the_index() {
+        let dir = crate::tests::temp_dir();
+        std::fs::write(dir.join("composer.json"), r#"{"autoload": {"psr-4": {"App\\": "src/"}}}"#).unwrap();
+        std::fs::create_dir_all(dir.join("src/Ui")).unwrap();
+        let old = dir.join("src/Ui/Card.phem");
+        let new = dir.join("src/Ui/Panel.phem");
+        std::fs::write(&old, "<?phem\nnamespace App\\Ui;\n\nfunction Card() {}\n").unwrap();
+
+        let mut server = Server::new(Vec::new());
+        server.handle(json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"capabilities": {}}}));
+        server.project(&old);
+        let root = server.root_of(&old);
+        assert!(server.projects[&root].phem.contains_key(&old));
+
+        // The client renames the file, with no file watcher.
+        std::fs::rename(&old, &new).unwrap();
+        std::fs::write(&new, "<?phem\nnamespace App\\Ui;\n\nfunction Panel() {}\n").unwrap();
+        let file = |path: &Path| lsp::Url::from_file_path(path).unwrap();
+        server.handle(json!({"jsonrpc": "2.0", "method": "workspace/didRenameFiles", "params": {"files": [{"oldUri": file(&old), "newUri": file(&new)}]}}));
+
+        let phem = &server.projects[&root].phem;
+        assert!(!phem.contains_key(&old));
+        assert_eq!(phem[&new].functions[0].fqn, "App\\Ui\\Panel");
 
         std::fs::remove_dir_all(dir).unwrap();
     }

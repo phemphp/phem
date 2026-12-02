@@ -2,6 +2,8 @@
 
 ## 0.17.0
 
+- The rename of a component, a function or a class also renames its file, when the file has its
+  name and declares nothing else: `Card` to `Panel` moves `Card.phem` to `Panel.phem`.
 - An unused `use` import is faded (hint H002), with the quick fix "Remove the unused import".
 - Organize Imports: removes the unused imports and sorts the other imports, in the order class,
   function, constant.

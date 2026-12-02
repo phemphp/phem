@@ -8,7 +8,10 @@
 //!
 //! The declaration must be in a `.phem` file of the project. The rename changes its names in the
 //! `.phem` and the `.php` files of the project, not in the files of a package. It does not change
-//! a name in a string or a comment, and it does not rename a file.
+//! a name in a string or a comment.
+//!
+//! A function or a class in a file with its name (`Card` in `Card.phem`) also renames its file,
+//! when the file declares nothing else ([`Rename::file`]).
 
 use crate::classes::{Found, Index, MemberKind};
 use crate::complete::rel;
@@ -36,6 +39,20 @@ pub struct Edit {
     pub file: PathBuf,
     pub range: (usize, usize),
     pub text: String,
+}
+
+/// The edits of a rename, and the file that gets the new name.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Rename {
+    pub edits: Vec<Edit>,
+    pub file: Option<FileRename>,
+}
+
+/// A file that gets a new path.
+#[derive(Clone, Debug, PartialEq)]
+pub struct FileRename {
+    pub old: PathBuf,
+    pub new: PathBuf,
 }
 
 /// What a declaration declares.
@@ -151,14 +168,15 @@ pub fn prepare(index: &Index, offset: usize) -> Result<Option<Target>, String> {
     Ok(Some(Target { declaration, range }))
 }
 
-/// The edits that rename the declaration at `offset` of the current source to `new_name`, in the
-/// order of the files. An error is a refusal, with the message for the user.
-pub fn edits(usages: &Usages, index: &Index, offset: usize, new_name: &str) -> Result<Vec<Edit>, String> {
+/// The rename of the declaration at `offset` of the current source to `new_name`: the edits, in
+/// the order of the files, and the file that gets the new name. An error is a refusal, with the
+/// message for the user.
+pub fn rename(usages: &Usages, index: &Index, offset: usize, new_name: &str) -> Result<Rename, String> {
     let Some(Target { declaration, .. }) = prepare(index, offset)? else { return Err("no declaration has its name here".into()) };
-    let Some(kind) = kind_of(index, &declaration) else { return Ok(vec![]) };
+    let Some(kind) = kind_of(index, &declaration) else { return Ok(Rename::default()) };
     check_name(new_name, &kind)?;
     if new_name == declaration.name {
-        return Ok(vec![]);
+        return Ok(Rename::default());
     }
 
     // The declarations that change: a method changes with its overrides.
@@ -182,8 +200,10 @@ pub fn edits(usages: &Usages, index: &Index, offset: usize, new_name: &str) -> R
         edits.extend(list.iter().map(|r| Edit { file: r.file.clone(), range: r.range, text: new_name.to_string() }));
     }
 
+    let mut file = None;
     if let Kind::Function { fqn, .. } | Kind::Class { fqn, .. } = &kind {
         edits.extend(route_edits(usages, &declaration, fqn, new_name));
+        file = renamed_file(index, &declaration, new_name);
     }
 
     // A file of a package does not change. A `.php` file of the project changes.
@@ -191,7 +211,40 @@ pub fn edits(usages: &Usages, index: &Index, offset: usize, new_name: &str) -> R
     edits.sort_by(|a, b| (&a.file, a.range).cmp(&(&b.file, b.range)));
     edits.dedup();
 
-    Ok(edits)
+    Ok(Rename { edits, file })
+}
+
+/// The new path of the file of a function or a class that gets the name `new_name`. The file must
+/// have the name of the declaration (`Card.phem` for `Card`), as PSR-4 gives it, and declare no
+/// other function, class or constant. `None` for another file, or when a file with the new name
+/// exists already.
+fn renamed_file(index: &Index, declaration: &Declaration, new_name: &str) -> Option<FileRename> {
+    let old = &declaration.location.file;
+    if old.file_stem()?.to_str()? != declaration.name {
+        return None;
+    }
+
+    let parsed = &index.source(old)?.parsed;
+    if parsed.functions.len() + parsed.classes.len() != 1 || !parsed.constants.is_empty() {
+        return None;
+    }
+
+    // A change of the letter case only finds the same file on a file system that ignores the
+    // case: only a directory entry with exactly the new name is another file.
+    let name = format!("{new_name}.phem");
+    let new = old.with_file_name(&name);
+    let taken = if new_name.eq_ignore_ascii_case(&declaration.name) { has_entry(old.parent()?, &name) } else { new.exists() };
+    if taken {
+        return None;
+    }
+
+    Some(FileRename { old: old.clone(), new })
+}
+
+/// Whether a directory has an entry with exactly the name `name`, also on a file system that
+/// ignores the case.
+fn has_entry(dir: &Path, name: &str) -> bool {
+    std::fs::read_dir(dir).is_ok_and(|entries| entries.flatten().any(|e| e.file_name() == name))
 }
 
 /// The byte range of the name (`[A-Za-z0-9_]+`) at `offset`.
@@ -474,4 +527,25 @@ fn route_edits(usages: &Usages, declaration: &Declaration, fqn: &str, new_name: 
     }
 
     edits
+}
+
+#[cfg(test)]
+mod tests {
+    use super::has_entry;
+
+    #[test]
+    fn an_entry_has_exactly_the_name() {
+        let dir = crate::tests::temp_dir();
+        std::fs::write(dir.join("Card.phem"), "").unwrap();
+
+        assert!(has_entry(&dir, "Card.phem"));
+        assert!(!has_entry(&dir, "CARD.phem"), "the same file on a file system that ignores the case");
+
+        // On a file system with the case, `CARD.phem` is another file.
+        std::fs::write(dir.join("CARD.phem"), "").unwrap();
+        let entries = std::fs::read_dir(&dir).unwrap().count();
+        assert_eq!(has_entry(&dir, "CARD.phem"), entries == 2);
+
+        std::fs::remove_dir_all(dir).unwrap();
+    }
 }
