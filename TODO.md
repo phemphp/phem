@@ -171,6 +171,152 @@ plugins.
   --ignored --nocapture`) and in VS Code. If it is slow, parse one extension at a time, when a
   lookup needs it.
 
+## Features from React and Next.js
+
+Features of React 19 and Next.js that Phem does not have yet, from the comparison of
+2026-12-02. They fit the Phem approach. The items are in the order of their value. The syntax is
+a proposal, not an existing API.
+
+### 1. Page metadata (React 19 `<title>` hoisting, Next.js `generateMetadata`)
+
+- **Gap:** a page sets its title with the `title` prop of its document, and it has no clean way
+  to add `<meta>` tags. An event updates only the `<Root>`, so the title cannot change after an
+  event.
+- **Example:** a built-in `<Head>` collects its tags during the render, and the document prints
+  them with `{{ head() }}`. The deepest `<title>` wins.
+
+  ```php
+  #[Page('/posts/{slug:post}')]
+  final class PostPage
+  {
+      #[Path] public Post $post;
+
+      public function render(): Node
+      {
+          return (
+              <>
+                  <Head>
+                      <title>{{ post.title }}</title>
+                      <meta name="description" content={{ post.summary }} />
+                  </Head>
+                  <Article post={{ post }} />
+              </>
+          );
+      }
+  }
+  ```
+
+  ```html
+  <head>
+    <title>Hello Phem</title>
+    <meta name="description" content="…">
+    <script type="importmap">…</script>
+  </head>
+  ```
+
+- **To analyze:** `<Head>` replaces W005 and the `title` prop. The stream of an event can also
+  update `document.title` (for example "(3) Inbox").
+
+### 2. Modal routes (Next.js intercepting and parallel routes)
+
+- **Gap:** a click on a photo in a gallery cannot open `/photos/42` in a modal, where the URL
+  changes, the Back button closes the modal, and a reload shows the full page. Phem has the
+  dialog controller and Turbo, but nothing connects them.
+- **Example:**
+
+  ```php
+  <a href={{ path(PhotoPage, {id: photo.id}) }} phem:modal>
+      <img src={{ photo.thumb }} alt={{ photo.name }} />
+  </a>
+  ```
+
+  ```html
+  <a href="/photos/42" data-phem-modal>…</a>
+  <!-- after the click: the content of PhotoPage, without its layouts -->
+  <dialog open data-controller="phem-dialog">
+    <div data-phem-page="/photos/42">…PhotoView…</div>
+  </dialog>
+  ```
+
+- **To analyze:** today the browser sends the events of a page to the page URL. The modal needs
+  a second root that sends its events to `/photos/42`.
+
+### 3. Cached pages with partial prerendering (Next.js ISR, `revalidateTag`, PPR)
+
+- **Gap:** a page has no cache that Phem purges when its data changes. A streamed page has no
+  HTTP cache.
+- **Example:** `#[Broadcast(on:)]` already knows which URLs show an entity. The same data can
+  purge a cached page:
+
+  ```php
+  #[Page('/posts/{slug:post}'), Cache(maxAge: 3600, on: [Post::class, Comment::class])]
+  final class PostPage { /* … */ }
+  ```
+
+  ```http
+  Cache-Control: public, s-maxage=3600
+  Cache-Tags: phem-post-42
+  ```
+
+  After a flush that changes Post 42, Phem purges the tag in the Symfony HttpCache, or in a CDN
+  through an adapter interface.
+- **To analyze:** partial prerendering: the cache keeps the shell of the page, and each
+  `<Suspense>` in it loads as `lazy`. The page loads at the speed of a static page and still
+  shows data for each user, for example the cart.
+
+### 4. Preload the resources of a page (React 19 `preload()`, `preconnect()`)
+
+- **Gap:** a component cannot declare its fonts, images and origins, so the browser finds them
+  late.
+- **Example:** Phem sends them as `103 Early Hints` (FrankenPHP supports them) and as
+  `<link rel="preload">`:
+
+  ```php
+  #[Component, Preload('/fonts/inter.woff2', as: 'font'), Preconnect('https://cdn.example.com')]
+  function Hero(): Node { /* … */ }
+  ```
+
+  ```http
+  HTTP/1.1 103 Early Hints
+  Link: </fonts/inter.woff2>; rel=preload; as=font; crossorigin
+  ```
+
+- **To analyze:** preload only what the components of the rendered page declare, as React 19
+  does.
+
+### 5. Stable ids (React `useId`)
+
+- **Gap:** E020 rejects `useId` with all the other hooks, but the need is real. A `<Field>`
+  component must connect `<label htmlFor>` to its input and to `aria-describedby`, and two
+  instances on one page must not use the same id.
+- **Example:** an attribute, not a hook:
+
+  ```php
+  #[Component]
+  final class Field
+  {
+      #[Prop] public string $label;
+      #[Id] public string $id;   // stable for each instance, from its position or key
+
+      public function render(): Node
+      {
+          return (
+              <>
+                  <label htmlFor={{ id }}>{{ label }}</label>
+                  <input id={{ id }} aria-describedby="{{ id }}-hint" />
+              </>
+          );
+      }
+  }
+  ```
+
+  ```html
+  <label for="phem-3f2a">Email</label>
+  <input id="phem-3f2a" aria-describedby="phem-3f2a-hint">
+  ```
+
+- **To analyze:** the id must stay the same between the first render and each event.
+
 ## Tests
 
 Problems of the test suites.
