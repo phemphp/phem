@@ -8,6 +8,11 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- The Twig code in a quoted attribute value (`href="/en{{ path('home') }}"`) gets all the
+  features of the language server: the completion, the hover, go to definition, the signature
+  help, find references and the semantic tokens. Before, the server read the value as text, so
+  the route names, the translation keys and the asset paths had no completion there. See
+  [Editors](docs/editors.md#what-the-language-server-does).
 - Go to definition of the language server works on a global constant: it goes to the name in
   `const LIMIT = 10;` or in `define('LIMIT', 10)`, also from a `use const` import. Find
   references on a PHP built-in function, class or method (`mb_strlen($s)`,

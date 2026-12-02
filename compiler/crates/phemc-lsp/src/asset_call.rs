@@ -36,15 +36,7 @@ pub fn unknown_assets(text: &str, mapping: &Mapping) -> Vec<UnknownAsset> {
 
             // Only in Twig code: not in PHP code, in a comment, or in the text of the markup.
             let quote = m.start() - 1;
-            let twig = match scan(&text[..quote + 1]).context {
-                Some(Context::Twig(ctx)) => ctx.quote == Some(quote),
-                // `src="/cdn{{ asset('...') }}"`: the scanner reads a quoted value as text.
-                Some(Context::AttrValue { quote: value, .. }) => {
-                    let before = &text[value + 1..quote];
-                    before.rfind("{{").is_some_and(|open| before.rfind("}}").is_none_or(|close| close < open))
-                }
-                _ => false,
-            };
+            let twig = matches!(scan(&text[..quote + 1]).context, Some(Context::Twig(ctx)) if ctx.quote == Some(quote));
             if !twig {
                 return None;
             }

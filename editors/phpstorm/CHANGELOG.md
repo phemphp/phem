@@ -2,6 +2,10 @@
 
 ## 0.11.0
 
+- The Twig code in a quoted attribute value (`href="/en{{ path('home') }}"`) gets the
+  completion, the hover, go to definition, the signature help, find references and the semantic
+  tokens. Before, the route names, the translation keys and the asset paths had no completion
+  there.
 - Go to definition works on a global constant (`const LIMIT = 10;`, `define('LIMIT', 10)`),
   also from a `use const` import. Find references on a PHP built-in function, class or method
   (`mb_strlen($s)`, `new \DateTimeImmutable()`) gives its usages in the project.

@@ -29,23 +29,7 @@ plugins.
   wasm). The incremental sync and a debounce are not necessary: a `didChange` takes 20 µs, and
   the server checks only when no message waits.
 
-### 2. Twig code in a quoted attribute value
-
-- **Gap:** the scanner of the language server reads a quoted attribute value as text, but Phem
-  compiles the Twig code in it (`attr="text {{ expr }}"`). There, the route names, the
-  translation keys and the asset paths have no completion, no hover and no go to definition.
-  Only the `unknown-asset` warning works there (since 2026-12-02).
-- **Example:**
-
-  ```php
-  <a href="/en{{ path('|') }}">Home</a>              // no completion today
-  <img src="{{ asset('images/lo|go.svg') }}" />       // F12: no result today
-  ```
-
-- **To analyze:** a `Context::Twig` inside `Context::AttrValue` in `scanner.rs`, so that all the
-  Twig features work in a quoted value.
-
-### 3. References of a global constant
+### 2. References of a global constant
 
 - **Gap:** since 2026-12-02, a global constant of the project has a go to definition, but find
   references, the rename and the move of a file do not know its usages: `declarations()` in

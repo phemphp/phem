@@ -539,7 +539,7 @@ impl Scanner<'_> {
             if c == b'"' || c == b'\'' {
                 let quote = self.i;
                 let context = Context::AttrValue { tag: name.clone(), attr: attrs.last().cloned(), quote };
-                self.skip_quoted(context)?;
+                self.quoted_value(context)?;
 
                 // The controllers of the element: a literal value, with no Twig code.
                 let is_value = quote > 0 && self.t[quote - 1] == b'=';
@@ -570,6 +570,62 @@ impl Scanner<'_> {
             }
 
             self.i += 1;
+        }
+    }
+
+    /// Moves past a quoted attribute value. The current character is the quote. As in the
+    /// compiler, the value can have Twig code (`"/en{{ path('home') }}"`), and its strings can use
+    /// the same quote. A backslash does not escape the quote.
+    fn quoted_value(&mut self, context: Context) -> Step {
+        let quote = self.t[self.i];
+        self.i += 1;
+
+        while self.i < self.t.len() {
+            if self.starts_with("{{") && self.value_twig()? {
+                continue;
+            }
+
+            let c = self.t[self.i];
+            self.i += 1;
+            if c == quote {
+                return Ok(());
+            }
+        }
+
+        Err(self.eof(context))
+    }
+
+    /// Reads the Twig code of a quoted value, from its `{{`. The code must close on its own line:
+    /// the editor adds no `}}` after the `{{` that the user types in a value, and the rest of the
+    /// file is not Twig code. Returns `false`, with nothing recorded, when the code does not
+    /// close on its line: the `{{` is then text. The scan stops when the text ends in the code.
+    fn value_twig(&mut self) -> Step<bool> {
+        let full = self.t;
+        let line_end = self.find("\n", self.i).unwrap_or(full.len());
+        let start = self.i;
+        let recorded = (self.out.delimiters.len(), self.out.names.len(), self.out.comments.len(), self.out.pairs.len(), self.open.len());
+
+        // The scan of the code sees only the text up to the end of the line.
+        self.t = &full[..line_end];
+        self.delimiter();
+        let result = self.twig("}}", None);
+        self.t = full;
+
+        match result {
+            Ok(()) => Ok(true),
+            Err(stop) if line_end == full.len() => Err(stop),
+            Err(_) => {
+                let (delimiters, names, comments, pairs, open) = recorded;
+                self.out.delimiters.truncate(delimiters);
+                self.out.names.truncate(names);
+                self.out.comments.truncate(comments);
+                self.out.pairs.truncate(pairs);
+                self.open.truncate(open);
+                self.out.context = None;
+                self.i = start;
+
+                Ok(false)
+            }
         }
     }
 
@@ -721,6 +777,59 @@ mod tests {
         assert_eq!(ctx("<?phem\n$x = \"<p>"), Context::Php { string: true, comment: false });
         assert!(matches!(ctx("<?phem\nreturn <ul>{% for a in b %}<li>{{ a"), Context::Twig(_)));
         assert_eq!(ctx("<?phem\nreturn <script>if (a < b) {"), Context::Raw);
+    }
+
+    #[test]
+    fn reads_the_twig_code_of_a_quoted_attribute_value() {
+        let twig = |s: &str| match ctx(s) {
+            Context::Twig(t) => t,
+            other => panic!("{other:?}"),
+        };
+
+        // In the Twig code, and in a string of it, also with the quote of the value.
+        let text = "<?phem\nreturn <a href=\"/en{{ path(";
+        assert_eq!(twig(text).start, text.len() - 6);
+        let text = "<?phem\nreturn <a href=\"/en{{ path('";
+        assert_eq!(twig(text).quote, Some(text.len() - 1));
+        assert!(twig("<?phem\nreturn <a title=\"{{ \"a").in_string());
+        assert!(twig("<?phem\nreturn <a title='{{ x ~ '").in_string());
+
+        // After the Twig code, the value continues, up to its own quote.
+        assert!(matches!(ctx("<?phem\nreturn <a href=\"/en{{ path('home') }}/a"), Context::AttrValue { attr: Some(a), .. } if a == "href"));
+        assert!(matches!(ctx("<?phem\nreturn <a title=\"{{ \"x\" }}\" "), Context::Attr { attrs, .. } if attrs == ["title"]));
+        assert!(matches!(ctx("<?phem\nreturn <a title=\"{{ a }}\">x</a>;\n$b = 1"), Context::Php { .. }));
+
+        // The compiler reads only `{{` in a value, and a backslash does not escape the quote.
+        assert!(matches!(ctx("<?phem\nreturn <a title=\"{% if"), Context::AttrValue { .. }));
+        assert!(matches!(ctx("<?phem\nreturn <a title=\"a\\\" "), Context::Attr { .. }));
+    }
+
+    #[test]
+    fn records_the_delimiters_and_the_names_of_a_quoted_attribute_value() {
+        let text = "<?phem\nreturn <a href=\"/en{{ path('home') }}\" title='{{ name }}'>x</a>;\n";
+        let at = |s: &str| text.find(s).unwrap();
+        assert_eq!(delimiters(text), [(at("{{ path"), "{{"), (at("}}\""), "}}"), (at("{{ name"), "{{"), (at("}}'"), "}}")]);
+
+        let names: Vec<&str> = scan(text).names.iter().map(|&(s, e)| &text[s..e]).collect();
+        assert_eq!(names, ["a", "href", "path", "title", "name", "a"]);
+    }
+
+    #[test]
+    fn twig_code_of_a_quoted_value_that_does_not_close_on_its_line_is_text() {
+        // The user types `{{` in a value: the rest of the file stays markup and PHP code.
+        let text = "<?phem\nreturn <div><a href=\"{{ path('\" title={{ name }}>x</a>\n<p>{{ y }}</p></div>;\n$z = 1";
+        let scanned = scan(text);
+        assert_eq!(scanned.context, Some(Context::Php { string: false, comment: false }));
+        let at = |s: &str| text.find(s).unwrap();
+        assert_eq!(scanned.pairs.iter().map(|p| p.open.0).collect::<Vec<_>>(), [at("a href"), at("p>"), at("div")]);
+        assert_eq!(delimiters(text).iter().map(|d| d.0).collect::<Vec<_>>(), [at("{{ name"), at("}}>x"), at("{{ y"), at("}}</p")]);
+
+        // A later `}}` on another line does not close it.
+        let text = "<?phem\nreturn <a href=\"{{ path(\">x</a>;\nreturn <p>{{ y }}</p>;\n$z = 1";
+        assert_eq!(ctx(text), Context::Php { string: false, comment: false });
+
+        // The text ends in the code: the cursor is there.
+        assert!(matches!(ctx("<?phem\nreturn <a href=\"{{ path('"), Context::Twig(_)));
     }
 
     fn delimiters(text: &str) -> Vec<(usize, &str)> {

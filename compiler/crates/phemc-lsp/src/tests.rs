@@ -1309,6 +1309,17 @@ fn path_shows_the_route_names() {
 }
 
 #[test]
+fn the_twig_code_of_a_quoted_attribute_value() {
+    assert!(run(&twig_fn("", "<a href=\"/en{{ path('|') }}\">x</a>")).find("gallery").is_some());
+    assert!(run(&twig_fn("", "<a title=\"{{ \"cart.|\"|trans }}\">x</a>")).find("cart.empty").is_some());
+    assert_eq!(run(&twig_fn("", "<img src=\"{{ asset('images/lo‸') }}\" />")).sorted(), ["images/icons/", "images/logo.svg"]);
+    assert!(run(&twig_fn("", "<p title=\"{{ s.likes|‸ }}\">x</p>")).find("money").is_some());
+
+    // The text of the value is not Twig code.
+    assert!(run(&twig_fn("", "<a href=\"/en{{ path('home') }}/|\">x</a>")).find("gallery").is_none());
+}
+
+#[test]
 fn the_filters_of_an_app_twig_extension() {
     let r = run(&twig_fn("", "{{ s.likes|‸"));
     let money = r.get("money");
@@ -2100,6 +2111,10 @@ fn hover_and_definition_of_an_asset() {
     assert_eq!(hover(&r), "```text\nacme/button.js\n```\n\n`vendor/acme/ui/assets/button.js`");
 
     assert!(at(&def_fn("<img src={{ asset('images/lg‸o.svg') }} />", ""), "src/Ui/HomePage.phem").is_none());
+
+    // In a quoted attribute value.
+    let r = at_page(&def_fn("<img src=\"{{ asset('images/lo‸go.svg') }}\" />", ""));
+    assert_eq!(r.location.as_ref().unwrap().file, root().join("assets/images/logo.svg"));
 }
 
 #[test]
@@ -2119,6 +2134,10 @@ fn hover_and_definition_of_a_controller_route() {
     let r = at_page(&src);
     assert_eq!(target(&r, &src), pair("src/Controller/ApiController.php", "export(): Response { return new Response(); }"));
     assert_eq!(hover(&r), "```php\n#[Route('/api/export')]\n```\n\nThe route of `App\\Controller\\ApiController::export()`\n\nDefined in `src/Controller/ApiController.php`");
+
+    // In a quoted attribute value.
+    let src = def_fn("<a href=\"/en{{ path('api_ex‸port') }}\">x</a>", "");
+    assert_eq!(target(&at_page(&src), &src), pair("src/Controller/ApiController.php", "export(): Response { return new Response(); }"));
 }
 
 #[test]
@@ -3966,4 +3985,36 @@ fn the_hover_of_an_overloaded_built_in_function_has_each_overload() {
         hover(&r),
     );
     assert!(hover(&r).ends_with("PHP built-in (`standard`)"), "{}", hover(&r));
+}
+
+// --- Twig code in a quoted attribute value ---------------------------------------------------
+
+const LABEL: (&str, &str) = (
+    "src/Ui/Label.phem",
+    r#"<?phem
+namespace App\Ui;
+
+use Phem\Attribute\{Component, Prop};
+use Phem\Node;
+
+#[Component]
+final class Label
+{
+    #[Prop] public string $label = '';
+
+    public function render(): Node
+    {
+        return <span title="Badge {{ label|upper }}">{{ label }}</span>;
+    }
+}
+"#,
+);
+
+#[test]
+fn the_signature_references_and_tokens_of_a_quoted_attribute_value() {
+    assert_eq!(sig("<a href=\"/en{{ path('app_home', |) }}\">x</a>", "").as_deref(), Some("path(name, [parameters = []], relative = false)"));
+
+    // `{{ label|upper }}` in the value and `{{ label }}` in the text.
+    assert_eq!(references_in(&[LABEL], LABEL.0, "label = ''"), ["src/Ui/Label.phem:14:label", "src/Ui/Label.phem:14:label"]);
+    assert_eq!(tokens_in(&[LABEL], LABEL.0), ["14:label Property", "14:upper Function", "14:label Property"]);
 }
