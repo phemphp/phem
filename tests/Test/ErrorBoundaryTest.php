@@ -75,4 +75,26 @@ final class ErrorBoundaryTest extends KernelTestCase
 
         $this->visit('/error-boundary')->click('#fail');
     }
+
+    public function testTheTestDoesNotChangeTheListenersOfTheEventDispatcher(): void
+    {
+        // Symfony 8.2 deprecates a change of the listeners of its compiled event dispatcher.
+        self::bootKernel();
+
+        $messages = [];
+        set_error_handler(static function (int $level, string $message) use (&$messages): bool {
+            $messages[] = $message;
+
+            return true;
+        }, \E_USER_DEPRECATED);
+
+        try {
+            $this->visit('/error-boundary')->click('#fail');
+        } catch (\RuntimeException) {
+        } finally {
+            restore_error_handler();
+        }
+
+        self::assertSame([], array_values(array_filter($messages, static fn (string $message): bool => str_contains($message, 'EventDispatcher'))));
+    }
 }

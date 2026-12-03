@@ -70,6 +70,7 @@ The rules:
 - When the component has no `Validation` property, the first error goes to an error toast: `{"message": "Choose the first day.", "type": "error"}` (see [Show toast messages](controllers.md#show-toast-messages)).
 - A field whose value doesn’t fit the type of its property gets the error “This value is not valid.”, as a bound field does. With `allow_extra_attributes: false` in the context, a field that the object has no property for gets it too. An empty field gives `null` to a nullable property, so type a property that can be empty as nullable.
 - The Serializer reads the fields as the form path of `#[MapRequestPayload]` does: it converts the strings to `int`, `float`, `bool`, a date, or a backed enum case. It ignores the fields that the object has no property for.
+- A date field can have the format of each type of date input: `2026-12-24` (`date`), `2026-12-24T09:30` (`datetime-local`), `2026-12` (`month`), `2026-W52` (`week`). Phem sets `datetime_format: null` in the context, so the Serializer reads them with its loose parser, after its default format (RFC 3339). To accept only one format, set it in `serializationContext`: `['datetime_format' => 'Y-m-d']`, or `#[Context]` on the property.
 - Map to a class for the form (a DTO), not to an entity. The Serializer sets each writable property of the object from the event, not only the properties that the form shows. The browser can send any field: with `#[MapForm] Product $product`, an event with `price=0` sets the price, also when the form has no price field. Copy the values of the DTO to the entity in the handler.
 - The map and the validation run before the transaction of a `#[Transactional]` handler. A form with errors opens no transaction.
 - The handler can also take the event, services and the other arguments. A closure in `render()` can take a `#[MapForm]` parameter too: `fn (#[MapForm] ClosedDates $dates, Event $e) => ...`.
@@ -137,7 +138,7 @@ The property type must accept the field value, or phemc reports E033:
 
 The server converts the field text to the property type. A value that doesn’t fit, such as `"abc"` for an `int`, leaves the property unchanged.
 
-A date property (`?\DateTimeImmutable`) shows its value in the format of the `type` of the input: `Y-m-d` for `date`, `Y-m-d\TH:i` for `datetime-local`, `H:i` for `time`, `Y-m` for `month`, and `o-\WW` for `week`. The field shows the date in its own timezone, and the server reads the new text in the same timezone. The Serializer makes the date from the field text, so install `symfony/serializer`.
+A date property (`?\DateTimeImmutable`) shows its value in the format of the `type` of the input: `Y-m-d` for `date`, `Y-m-d\TH:i` for `datetime-local`, `H:i` for `time`, `Y-m` for `month`, and `o-\WW` for `week`. The field shows the date in its own timezone, and the server reads the new text in the same timezone. The Serializer makes the date from the field text with its loose parser (`datetime_format: null`), so it reads the format of each input type. Install `symfony/serializer`.
 
 ### Bind a key of an array
 
