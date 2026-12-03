@@ -22,6 +22,12 @@ composer.lock
 /website/dist/
 /website/.astro/
 /website/src/styles/tokens.css
+# The sandbox of the docs website: its build output (make sandbox).
+/website/public/sandbox/build/
+/website/sandbox/app/public/
+# The browser tests of the website (make docs-test).
+/website/test-results/
+/website/playwright-report/
 # The tree-sitter CLI and the PHP grammar that the Phem grammar extends.
 /editors/tree-sitter-phem/node_modules/
 # The phemc binary that bin/phemc downloads (and its temporary file).

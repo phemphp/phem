@@ -8,6 +8,12 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- The docs website runs live examples in the browser, with no server. A reader clicks **Run the
+  example** under the code, and the app of the example runs with PHP 8.5 in the browser
+  (php-wasm), with working events. The counter of the [quickstart](docs/quickstart.md) is the
+  first example. The code blocks of a doc with the same `sandbox="<name>"` are an example, and
+  `make sandbox` compiles them with phemc. See
+  [Contribute to Phem](docs/contributing.md#add-a-live-example-to-the-docs).
 - Find references, document highlight and the rename of the language server work on a global
   constant (`const LIMIT = 10;` or `define('LIMIT', 10)`): its PHP names (`LIMIT`,
   `\App\Ui\LIMIT`, a `use const` import) and the string of `constant('App\\Ui\\LIMIT')` in the

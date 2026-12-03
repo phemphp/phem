@@ -86,6 +86,25 @@ The time includes no network, so one extra request means one extra round trip in
 
 Create an app as in [Getting started](quickstart.md), then require your checkout of this repository with a Composer path repository.
 
+## Add a live example to the docs
+
+The docs website runs an example in the browser of the reader, with no server. The reader sees the `.phem` files of the example in tabs and clicks **Run the example**. The site then starts PHP 8.5 in the browser with [php-wasm](https://github.com/WordPress/wordpress-playground/tree/trunk/packages/php-wasm), and shows the app of the example in an iframe. The events work as in a real app: a service worker sends the requests of the iframe to PHP. The reader cannot edit the files.
+
+An example is the code blocks of one doc with the same `sandbox` name. Each block is a complete `.phem` file, and its `title` is the path of the file in `src/`:
+
+````md
+```php title="src/Ui/Counter.phem" sandbox="counter"
+<?phem
+...
+```
+````
+
+GitHub ignores the `sandbox` name. On the website, the sandbox comes after the last block of the example. The files of `website/sandbox/app/src/` complete each example: `Ui/Layout/Document.phem` (the document of the pages) and `Ui/HomePage.phem` (the page at `/`). A block with the same path replaces the file, and a later block of the example replaces an earlier one. The sandbox opens `/`, so the example needs a page at `/`, or it uses the default home page. A block can be in a list item, but not in a blockquote.
+
+`make sandbox` builds the sandbox into `website/public/sandbox/build/`, and `make docs`, `make docs-build` and `make docs-test` run it first. It installs the Composer packages of the sandbox app (`website/sandbox/app/`, a single-file Symfony app that uses your checkout of `phem/phem`), compiles its assets, compiles each example with phemc, and renders the page `/` of each example. An example that doesn't compile or render stops the build. The website checks each example against the output of `make sandbox`: a missing or old example stops `make docs-build`, and `make docs` shows a warning.
+
+`make docs-test` runs the browser tests of the website (`website/tests/`, Playwright) on a build of the site: they run the example of the quickstart and click its counter. Run it after a change in the sandbox. The browser code is in `website/src/sandbox/`, and the service worker is `website/public/sandbox/sw.js`.
+
 ## Build and install the editor support
 
 `make vscode` and `make phpstorm` build the editor plugins. `cargo test` checks the language server, so you don’t have to install a build to check a change. To try a local build in your own editors, run `make vscode-install` or `make phpstorm-install`, then reload the VS Code window and restart PhpStorm. The users get a change in the editors only with a new release on the marketplaces, after the phem release (see [Release a version](releasing.md)).
@@ -123,7 +142,7 @@ editors/zed/         Zed extension: the language server
 editors/tree-sitter-phem/  the Tree-sitter grammar of the .phem files (`make test-grammar`)
 editors/claude-code/ Claude Code plugin: the language server, the MCP server, the skills and the check hook (`make test-claude-code`)
 docs/                the docs, as plain Markdown (GitHub, the website and LLMs read the same files)
-website/             the docs website (Astro): `make docs`, `make docs-build`
+website/             the docs website (Astro): `make docs`, `make docs-build`, and its sandbox: `make sandbox`, `make docs-test`
 release.sh           releases a version: runs and watches the release workflows, publishes the release
 install.sh           downloads the phemc binary of the latest release (install.ps1 on Windows)
 ```

@@ -41,7 +41,9 @@ behavior.
 
 The docs in `docs/` are plain Markdown: GitHub, the website and LLMs read the same files. Do not
 add frontmatter or MDX to them. A new doc must also go in `website/src/navigation.ts`, or the
-website build fails. Run `make docs-build` after a change in `docs/` or `website/`.
+website build fails. Run `make docs-build` after a change in `docs/` or `website/`. Run
+`make docs-test` after a change in the sandbox of the docs (`website/sandbox/`,
+`website/src/sandbox/`, `website/public/sandbox/`).
 
 ## Changelog
 

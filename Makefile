@@ -1,4 +1,4 @@
-.PHONY: test test-js test-e2e test-claude-code test-grammar eval-agents bench shell lsp lsp-stubs vscode vscode-install phpstorm phpstorm-install phpstorm-verify phpstorm-publish docs docs-build
+.PHONY: test test-js test-e2e test-claude-code test-grammar eval-agents bench shell lsp lsp-stubs vscode vscode-install phpstorm phpstorm-install phpstorm-verify phpstorm-publish docs docs-build docs-test sandbox
 
 # The build context of the dev image is the repository.
 COMPOSE = docker compose -f docker/compose.yaml
@@ -103,11 +103,21 @@ DOCS_NODE = docker run --rm $(DOCS_FLAGS) -e NPM_CONFIG_UPDATE_NOTIFIER=false -e
 		npm ci --no-fund --no-audit &&
 
 docs: DOCS_FLAGS = -it -p 4321:4321
-docs: ## Run the docs website on http://localhost:4321/phem/ (it builds the pages again on each save)
+docs: sandbox ## Run the docs website on http://localhost:4321/phem/ (it builds the pages again on each save)
 	$(DOCS_NODE) npm run dev -- --host 0.0.0.0'
 
-docs-build: ## Build the docs website into website/dist/ and check its links
+sandbox: ## Build the sandbox of the docs website (the examples of docs/, and the app for php-wasm) into website/public/sandbox/build/
+	$(COMPOSE) run --rm dev php website/sandbox/build.php
+
+docs-build: sandbox ## Build the docs website into website/dist/ and check its links
 	$(DOCS_NODE) npm run build'
+
+# The browser tests run in the Playwright image (glibc), so its node_modules stays in a volume of
+# its own. A build of the site has no "Last updated" dates here: git does not run in this image.
+docs-test: sandbox ## Run the browser tests of the docs website (website/tests/: the sandbox) on a build of the site
+	docker run --rm -e CI=1 -e NPM_CONFIG_UPDATE_NOTIFIER=false -e NPM_CONFIG_LOGLEVEL=warn \
+		-v "$(CURDIR):/repo" -v phem-website-test-node-modules:/repo/website/node_modules -w /repo/website \
+		mcr.microsoft.com/playwright:v1.65.2-noble sh -c 'npm ci --no-fund --no-audit && npm run build && npx playwright test'
 
 shell:  ## Open a shell in the dev image (phemc, cargo, composer and PHPUnit)
 	$(COMPOSE) run --rm dev sh
