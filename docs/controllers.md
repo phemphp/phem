@@ -3143,12 +3143,13 @@ The marks belong to the client, so they stay after the morph of an event.
 
 ```php
 #[Component]
-function Document(string $title, Html $children): Node
+function Document(Html $children): Node
 {
     return (
         <html lang="en">
             <head>
-                <title>{{ title }}</title>
+                <Head><title>My app</title></Head>
+                {{ head() }}
                 {{ theme_script() }}
                 {{ importmap('app') }}
             </head>

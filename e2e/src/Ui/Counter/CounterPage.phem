@@ -3,7 +3,7 @@
 namespace App\Ui\Counter;
 
 use Phem\Attribute\{Component, Page, State};
-use Phem\Node;
+use Phem\{Head, Node};
 
 use function App\Ui\Layout\Document;
 
@@ -42,7 +42,8 @@ final class CounterPage
     public function render(): Node
     {
         return (
-            <Document title="Counter">
+            <Document>
+                <Head><title>Counter</title></Head>
                 <button id="increment" type="button" onClick={{ increment }}>Increment</button>
                 <output id="count">{{ count }}</output>
                 <Tally />

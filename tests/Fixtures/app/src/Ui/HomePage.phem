@@ -4,7 +4,7 @@ namespace App\Ui;
 
 use App\Ui\Common\Counter;
 use Phem\Attribute\{Component, Page, State};
-use Phem\Node;
+use Phem\{Head, Node};
 use function App\Ui\Common\{MyButton, Card, Badge, Tag};
 use function App\Ui\Layout\Document;
 
@@ -83,7 +83,8 @@ final class HomePage
         $listItems = array_map(fn($p) => <li key={{ p.id }}>{{ p.title }}</li>, $products);
 
         return (
-            <Document title="Fixture Home">
+            <Document>
+                <Head><title>Fixture Home</title></Head>
                 <main>
                     <h1>Counters that update together</h1>
                     <MyButton count={{ count }} onClick={{ handleClick }} />

@@ -5,7 +5,7 @@ namespace App\Ui\Chat;
 use App\Chat;
 use App\ChatMessage;
 use Phem\Attribute\{Broadcast, BroadcastKey, Component, Page, Path, Prop, State};
-use Phem\Feed;
+use Phem\{Feed, Head};
 use Phem\Node;
 use Phem\Stream\FeedPush;
 use Phem\Stream\Streams;
@@ -99,7 +99,8 @@ final class ChatPage
 
     public function render(): Node
     {
-        return <Document title="Chat {{ room }}"><ChatRoom key={{ room }} room={{ room }} /></Document>;
+        return <Document>
+            <Head><title>Chat {{ room }}</title></Head><ChatRoom key={{ room }} room={{ room }} /></Document>;
     }
 }
 
@@ -120,7 +121,8 @@ final class ChatSwitchPage
         $room = $this->prefix.'-'.$this->current;
 
         return (
-            <Document title="Chat switch">
+            <Document>
+                <Head><title>Chat switch</title></Head>
                 <button id="room-a" type="button" onClick={{ show('a') }}>Room A</button>
                 <button id="room-b" type="button" onClick={{ show('b') }}>Room B</button>
                 <ChatRoom key={{ room }} room={{ room }} />

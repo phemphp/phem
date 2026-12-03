@@ -52,9 +52,10 @@ The transaction wraps only the handler: `render()` and `mount()` run outside it.
 A slow component delays the whole page. Wrap it in a `<Suspense>` boundary, and the page sends the `fallback` slot first and the slow content after:
 
 ```php
-use Phem\Suspense;
+use Phem\{Head, Suspense};
 
-<Document title="Sales">
+<Document>
+    <Head><title>Sales</title></Head>
     <Suspense>
         <Suspense.fallback><p>Loading the sales report…</p></Suspense.fallback>
         <SalesReport />

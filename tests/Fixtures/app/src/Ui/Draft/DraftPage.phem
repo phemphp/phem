@@ -3,7 +3,7 @@
 namespace App\Ui\Draft;
 
 use Phem\Attribute\{Component, Page, Prop, State};
-use Phem\Node;
+use Phem\{Head, Node};
 use Phem\Tests\Fixtures\{PetDraft, Renders, Size};
 use Phem\Validation;
 use Symfony\Component\Validator\Constraints as Assert;
@@ -87,7 +87,8 @@ final class DraftPage
     public function render(): Node
     {
         return (
-            <Document title="Draft">
+            <Document>
+                <Head><title>Draft</title></Head>
                 <PetForm />
             </Document>
         );
@@ -103,7 +104,8 @@ final class EnumPathPage
     public function render(): Node
     {
         return (
-            <Document title="Enum path">
+            <Document>
+                <Head><title>Enum path</title></Head>
                 <input name="size" phem:bind={{ size.value }} />
             </Document>
         );
@@ -124,7 +126,8 @@ final class ArrayObjectPage
     public function render(): Node
     {
         return (
-            <Document title="Array object">
+            <Document>
+                <Head><title>Array object</title></Head>
                 <input name="pet" phem:bind={{ pets.0.name }} />
             </Document>
         );

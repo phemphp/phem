@@ -83,7 +83,7 @@ namespace App\Ui\Scientist;
 
 use App\Model\Scientist;
 use Phem\Attribute\{Page, Path};
-use Phem\Node;
+use Phem\{Head, Node};
 
 use function App\Ui\Layout\Document;
 
@@ -95,7 +95,8 @@ final class ScientistPage
     public function render(): Node
     {
         return (
-            <Document title={{ scientist.name }}>
+            <Document>
+                <Head><title>{{ scientist.name }}</title></Head>
                 <ScientistCard scientist={{ scientist }} />
             </Document>
         );

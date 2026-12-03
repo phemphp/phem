@@ -3,7 +3,7 @@
 namespace App\Ui\Call;
 
 use Phem\Attribute\{Page, State};
-use Phem\Event;
+use Phem\{Event, Head};
 use Phem\Node;
 
 use function App\Ui\Layout\Document;
@@ -31,7 +31,8 @@ final class CallPage
     public function render(): Node
     {
         return (
-            <Document title="Call">
+            <Document>
+                <Head><title>Call</title></Head>
                 <ul id="cards" onCall={{ move }}>
                     {% for card in cards %}
                         <li key={{ card }} id={{ 'card-' ~ card }}>{{ card }}</li>

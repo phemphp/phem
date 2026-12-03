@@ -3,7 +3,7 @@
 namespace App\Ui\Validation;
 
 use Phem\Attribute\{Component, Page, State, Validated};
-use Phem\Bound;
+use Phem\{Bound, Head};
 use Phem\Html;
 use Phem\Node;
 use Phem\Validation;
@@ -84,7 +84,8 @@ final class FieldErrorsPage
     public function render(): Node
     {
         return (
-            <Document title="Field errors">
+            <Document>
+                <Head><title>Field errors</title></Head>
                 <Contact />
             </Document>
         );

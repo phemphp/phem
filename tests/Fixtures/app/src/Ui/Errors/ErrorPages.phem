@@ -3,7 +3,7 @@
 namespace App\Ui\Errors;
 
 use Phem\Attribute\{Component, ErrorPage, Page};
-use Phem\Node;
+use Phem\{Head, Node};
 use Phem\RedirectTo;
 use Phem\Suspense;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
@@ -49,7 +49,8 @@ function ErrorsPage(int $status, FlattenException $exception, Request $request):
     $retry = $request->getRequestUri();
 
     return (
-        <Document title="Error {{ status }}">
+        <Document>
+            <Head><title>Error {{ status }}</title></Head>
             <h1>{{ status }} {{ text }}</h1>
             {% if retryAfter %}<p id="retry-after">Retry after {{ retryAfter }} seconds</p>{% endif %}
             <a id="retry" href={{ retry }}>Try again</a>
@@ -62,7 +63,8 @@ function ErrorsPage(int $status, FlattenException $exception, Request $request):
 function MissingPage(): Node
 {
     return (
-        <Document title="Not here">
+        <Document>
+            <Head><title>Not here</title></Head>
             <h1>Not here</h1>
         </Document>
     );
@@ -73,7 +75,8 @@ function MissingPage(): Node
 function AdminErrorPage(int $status, #[Autowire('%kernel.environment%')] string $environment): Node
 {
     return (
-        <Document title="Admin error">
+        <Document>
+            <Head><title>Admin error</title></Head>
             <h1>Admin error {{ status }}</h1>
             <p id="environment">{{ environment }}</p>
         </Document>
@@ -124,7 +127,8 @@ function UnavailablePage(Request $request): Node
     $host = $request->getSchemeAndHttpHost();
 
     return (
-        <Document title="Back soon">
+        <Document>
+            <Head><title>Back soon</title></Head>
             <h1>Back soon</h1>
             <p id="path">{{ path }}</p>
             <p id="host">{{ host }}</p>

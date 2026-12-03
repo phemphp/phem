@@ -33,7 +33,8 @@ use Twig\Template;
 
 /**
  * The Twig runtime of the compiled templates: `{% component %}`, `phem_on()`, `phem_loading()`,
- * `phem_progress()`, `phem_bind()`, `phem_error()`, `phem_class()` and `phem_attrs()`.
+ * `phem_progress()`, `phem_bind()`, `phem_error()`, `phem_class()`, `phem_attrs()`, `phem_head`
+ * and `head()`.
  */
 final class PhemRuntime implements RuntimeExtensionInterface, ResetInterface
 {
@@ -76,7 +77,7 @@ final class PhemRuntime implements RuntimeExtensionInterface, ResetInterface
      */
     public function template(Template $template, string $fqcn, array $props, mixed $key, array $caller, array $slots = []): string
     {
-        return $this->templates->render($template, $fqcn, $props, $key, $caller, $slots, $this->renderer->pass(...));
+        return $this->renderer->template(fn (): string => $this->templates->render($template, $fqcn, $props, $key, $caller, $slots, $this->renderer->pass(...), $this->renderer->slot(...)));
     }
 
     /**
@@ -118,6 +119,24 @@ final class PhemRuntime implements RuntimeExtensionInterface, ResetInterface
                 $this->renderer->leaveFeedItem();
             }
         }
+    }
+
+    /**
+     * The children of a `<Head>` (`{% apply phem_head %}`): a template that the page puts in its
+     * `<head>` (see Phem\Head).
+     */
+    public function head(string $html): string
+    {
+        return $this->renderer->head($html);
+    }
+
+    /**
+     * `{{ head() }}`: the place of the tags of the `<Head>` tags of the page, in the `<head>` of
+     * the document. The render of the page fills it.
+     */
+    public function headTags(): string
+    {
+        return $this->renderer->headToken();
     }
 
     /**

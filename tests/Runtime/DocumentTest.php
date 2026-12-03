@@ -31,7 +31,7 @@ final class DocumentTest extends TestCase
 
         self::assertStringStartsWith("<!DOCTYPE html>\n<html lang=\"en\">", $html);
         self::assertStringEndsWith('</html>', rtrim($html));
-        self::assertSame(1, substr_count($html, '<title>'), 'one title, in <head>');
+        self::assertSame(1, substr_count($html, '<title data-phem-head'), 'one title, in <head>');
         self::assertSame(1, substr_count($html, 'id="phem-root"'));
     }
 
@@ -39,7 +39,7 @@ final class DocumentTest extends TestCase
     {
         $html = (string) $this->request('GET', '/document/escaped')->getContent();
 
-        self::assertStringContainsString('<title>Tom &amp; Jerry &lt;script&gt; 0</title>', $html, 'the title prop, with the state of the page');
+        self::assertStringContainsString('<title data-phem-head="">Tom &amp; Jerry &lt;script&gt; 0</title>', $html, 'the <Head> of the page, with the state of the page');
         self::assertStringNotContainsString('<script>', $html);
     }
 
@@ -54,17 +54,18 @@ final class DocumentTest extends TestCase
         self::assertSame(200, $response->getStatusCode());
         $data = json_decode((string) $response->getContent(), true);
         self::assertSame(['streams', 'changes', 'signature', 'query', 'events'], array_keys($data));
-        self::assertStringContainsString('<button id="increment" data-phem-on-click="'.$h[1].'" data-phem-c="'.strstr($h[1], '.', true).'">1</button>', $data['streams']);
-        self::assertStringNotContainsString('<title', $data['streams']);
+        self::assertStringContainsString('<template data-phem-head="8"><title>Tom &amp; Jerry &lt;script&gt; 1</title></template>', $data['streams'], 'the <Head> of the page renders again');
+        self::assertStringContainsString('<button id="increment" data-phem-on-click="'.$h[1].'">1</button>', $data['streams']);
+        self::assertStringNotContainsString('<title data-phem-head', $data['streams'], 'the <head> of the document does not render');
         self::assertStringNotContainsString('<html', $data['streams']);
         self::assertStringNotContainsString('phem-root', $data['streams'], 'the content of the root element, without the root element');
         self::assertSame(1, substr_count($data['streams'], '<turbo-stream'));
-        self::assertStringContainsString('<title>Tom &amp; Jerry &lt;script&gt; 0</title>', (string) $this->request('GET', '/document/escaped')->getContent(), 'the server keeps no state');
+        self::assertStringContainsString('<title data-phem-head="">Tom &amp; Jerry &lt;script&gt; 0</title>', (string) $this->request('GET', '/document/escaped')->getContent(), 'the server keeps no state');
     }
 
     public function testTheDocumentHasADefaultTitle(): void
     {
-        self::assertStringContainsString('<title>Fixture</title>', (string) $this->request('GET', '/about')->getContent());
+        self::assertStringContainsString('<title data-phem-head="">Fixture</title>', (string) $this->request('GET', '/about')->getContent());
     }
 
     public function testComponentsOfTheDocumentRenderOutsideTheRoot(): void

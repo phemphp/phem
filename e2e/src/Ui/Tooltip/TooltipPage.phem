@@ -3,7 +3,7 @@
 namespace App\Ui\Tooltip;
 
 use Phem\Attribute\{Page, State};
-use Phem\Node;
+use Phem\{Head, Node};
 
 use function App\Ui\Layout\Document;
 
@@ -22,7 +22,8 @@ final class TooltipPage
     public function render(): Node
     {
         return (
-            <Document title="Tooltip">
+            <Document>
+                <Head><title>Tooltip</title></Head>
                 <style>{{ '
                     .bar { display: flex; margin: 80px 40px }
                     .bar button { width: 60px; height: 32px; margin: 0 }

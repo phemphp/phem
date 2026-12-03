@@ -4,7 +4,7 @@ namespace App\Ui\Transactional;
 
 use App\Guestbook;
 use Phem\Attribute\{Broadcast, Component, Page, Path, Prop, State, Transactional};
-use Phem\Node;
+use Phem\{Head, Node};
 use Phem\Stream\Streams;
 
 use function App\Ui\Layout\Document;
@@ -86,7 +86,8 @@ final class TransactionalPage
     public function render(): Node
     {
         return (
-            <Document title="Notes {{ room }}">
+            <Document>
+                <Head><title>Notes {{ room }}</title></Head>
                 <h1>Notes {{ room }}</h1>
                 <NoteForm room={{ room }} />
                 <SavedNotes room={{ room }} />

@@ -3,7 +3,7 @@
 namespace App\Ui\FormHelpers;
 
 use Phem\Attribute\{Page, State};
-use Phem\Node;
+use Phem\{Head, Node};
 
 use function App\Ui\Layout\Document;
 
@@ -26,7 +26,8 @@ final class FormHelpersPage
     public function render(): Node
     {
         return (
-            <Document title="Form helpers">
+            <Document>
+                <Head><title>Form helpers</title></Head>
                 <div id="bio" data-controller="phem-count">
                     <textarea id="bio-field" phem:bind={{ bio }} maxlength="20" aria-label="Bio" data-phem-count-target="field"></textarea>
                     <span id="bio-count" data-phem-count-target="output">{{ bio|length }}/20</span>

@@ -8,6 +8,26 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- A page and its components set the `<title>`, `<meta>` and `<link>` tags of the page with the
+  built-in `<Head>` (`Phem\Head`). A `<Head>` renders an inert `<template data-phem-head>` with
+  its tags where it stands, and the document prints the winning tags with `{{ head() }}` in its
+  `<head>`. When two tags are duplicates, the deepest tag wins: all the `<title>` tags, and the
+  `<meta>` tags with the same `name`, `property`, `http-equiv` or `charset`. The page wins over
+  its document and its layouts, and a component in the page wins over the page. The templates
+  change with the morph of an event, a streamed `<Suspense>` boundary and a push, and the `phem`
+  controller then puts the winning tags in `<head>` again: `document.title` becomes "(2) Inbox",
+  and when a component goes away, the title of the page comes back. A `<Head>` can have only
+  `<title>`, `<meta>` and `<link>` tags, a component tag in it is an error (E069), and it takes
+  no props (E011). A page with `<Head>` tags and no `{{ head() }}` in its document throws a
+  `\LogicException`. The language server completes `<Head>` and `head()`. See
+  [Pages](docs/pages.md#set-the-title-and-the-meta-tags).
+- **Breaking**: the document has no `title` prop in the docs and the examples any more, and W005
+  reports a `<title>` in the `<head>` of a document too. Move the title of each page to a `<Head>`
+  (`<Document><Head><title>Home</title></Head>…</Document>`), put the default title of the
+  document in a `<Head>`, and print `{{ head() }}` in the `<head>` of the document, in place of
+  `<title>{{ title }}</title>`. A component that renders a `<Head>` next to its root element gets
+  a `<phem-c>` around its HTML: put the `<Head>` inside the root element to keep it. See
+  [Pages](docs/pages.md#wrap-the-pages-in-a-document).
 - Find references, document highlight and the rename of the language server work on a global
   constant (`const LIMIT = 10;` or `define('LIMIT', 10)`): its PHP names (`LIMIT`,
   `\App\Ui\LIMIT`, a `use const` import) and the string of `constant('App\\Ui\\LIMIT')` in the

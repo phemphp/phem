@@ -11,7 +11,7 @@ A `.phem` file opens with `<?phem` and is PHP with markup literals. Pick the sma
 namespace App\Ui;
 
 use Phem\Attribute\{Component, Page, Prop, State};
-use Phem\{Html, Node};
+use Phem\{Head, Html, Node};
 
 // Markup and props: a function component.
 #[Component]
@@ -42,7 +42,7 @@ final class Counter
 #[Page('/counter')]
 function CounterPage(): Node
 {
-    return <Document title="Counter"><Counter label="Clicks" /></Document>;
+    return <Document><Head><title>Counter</title></Head><Counter label="Clicks" /></Document>;
 }
 ```
 
@@ -66,6 +66,7 @@ function CounterPage(): Node
 | `phem:bind={{ query }}` | Link a field to a `#[State]` property or to a `Bound` prop |
 | `phem:loading={{ save }}`, `phem:debounce={{ 300 }}`, `phem:lock` | Directives of the client |
 | `{{ path(AboutPage) }}`, `{{ OrderStatus.Paid }}` | A class name in markup: import it with `use` |
+| `<Head><title>Home</title></Head>`, `{{ head() }}` | The title and the meta tags of a page. The document prints them with `{{ head() }}` in `<head>`. The deepest tag wins |
 
 ## Follow the rules
 

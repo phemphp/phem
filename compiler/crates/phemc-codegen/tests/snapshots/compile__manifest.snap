@@ -511,7 +511,6 @@ expression: "manifest.replacen(&version, r#\"\"version\": \"[version]\"\"#, 1)"
       "source": "Ui/Layout/Document.phem",
       "template": "Ui/Layout/Document.0.twig",
       "props": [
-        "title",
         "children"
       ],
       "slots": [

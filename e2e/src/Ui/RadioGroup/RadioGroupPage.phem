@@ -3,7 +3,7 @@
 namespace App\Ui\RadioGroup;
 
 use Phem\Attribute\{Page, State};
-use Phem\Node;
+use Phem\{Head, Node};
 
 use function App\Ui\Layout\Document;
 
@@ -23,7 +23,8 @@ final class RadioGroupPage
     public function render(): Node
     {
         return (
-            <Document title="Radio group">
+            <Document>
+                <Head><title>Radio group</title></Head>
                 <style>{{ ".radio { display: inline-block; width: 12px; height: 12px; border: 1px solid }" }}</style>
                 <div id="group" data-controller="phem-radio-group" data-phem-radio-group-value-value={{ apple }} aria-label="Apple">
                     <label id="label-fuji">

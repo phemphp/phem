@@ -140,6 +140,7 @@ pub mod codes {
     pub const FEED_CONTENT: &str = "E066";
     pub const PRIVATE_METHOD_CALL: &str = "E067";
     pub const RESERVED_NAME: &str = "E068";
+    pub const HEAD_CONTENT: &str = "E069";
     pub const MISSING_KEY: &str = "W002";
     pub const UNKNOWN_EVENT: &str = "W003";
     pub const FOREIGN_ATTRIBUTE: &str = "W004";

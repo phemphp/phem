@@ -3,17 +3,21 @@
 namespace App\Ui\Layout;
 
 use Phem\Attribute\Component;
-use Phem\{Html, Node, Root};
+use Phem\{Head, Html, Node, Root};
 
-// The document of the fixture pages: a page composes it and gives the title with its `title` prop.
+// The document of the fixture pages: a page composes it and gives its title in a `<Head>`.
 #[Component]
-function Document(?string $title = null, ?Html $children = null): Node
+function Document(?Html $children = null): Node
 {
     return (
         <html lang="en">
             <head>
                 <meta charset="utf-8" />
-                <title>{{ title ?? 'Fixture' }}</title>
+                <Head>
+                    <title>Fixture</title>
+                    <meta name="description" content="The fixture app" />
+                </Head>
+                {{ head() }}
             </head>
             <body className="fixture"><Root>{{ children }}</Root></body>
         </html>

@@ -3,7 +3,7 @@
 namespace App\Ui\Toast;
 
 use Phem\Attribute\Page;
-use Phem\Node;
+use Phem\{Head, Node};
 use Phem\Reply;
 use Phem\ToastType;
 
@@ -22,7 +22,8 @@ final class ToastPage
     public function render(): Node
     {
         return (
-            <Document title="Toast">
+            <Document>
+                <Head><title>Toast</title></Head>
                 <button id="before">Before</button>
                 <button id="export" onClick={{ export }}>Export</button>
                 <div id="toasts" data-controller="phem-toast" data-phem-toast-duration-value={{ 2000 }}></div>

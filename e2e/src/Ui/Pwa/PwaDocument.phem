@@ -3,19 +3,22 @@
 namespace App\Ui\Pwa;
 
 use Phem\Attribute\Component;
-use Phem\{Html, Node, Root};
+use Phem\{Head, Html, Node, Root};
 
 // The document of the PWA pages: pwa_head() registers the service worker of phem.pwa. Its scope
 // is /pwa/ (see config/phem.yaml), so the worker does not control the pages of the other tests.
 // Each page has the install button, so a Turbo visit shows the button again.
 #[Component]
-function PwaDocument(string $title, Html $children): Node
+function PwaDocument(Html $children): Node
 {
     return (
         <html lang="en">
             <head>
                 <meta charset="utf-8" />
-                <title>{{ title }}</title>
+                <Head>
+                    <title>Phem PWA</title>
+                </Head>
+                {{ head() }}
                 <link rel="icon" href="data:," />
                 {{ pwa_head() }}
                 {{ importmap('app') }}

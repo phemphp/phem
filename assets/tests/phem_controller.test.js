@@ -2606,6 +2606,21 @@ describe("<Suspense>", () => {
     expect(sent(0)).toMatchObject({ handler: "b2.load", signature: "s9", state: '{"b1":{"status":"loaded"}}' })
   })
 
+  it("applies the <Head> tags of the boundaries at the end of the stream", async () => {
+    document.head.innerHTML = `<title data-phem-head>Loading the report</title>`
+    document.body.innerHTML = `
+      <div id="phem-root" data-controller="phem" data-action="click->phem#dispatch" data-phem-streaming data-phem-loading-delay-value="0">
+        <phem-c data-phem-c="c1"><template data-phem-head="3"><title>Loading the report</title></template><phem-suspense data-phem-c="b1" data-phem-load="b1.load"><p>Loading…</p></phem-suspense></phem-c>
+      </div>
+      <template data-phem-for="b1"><div id="report" data-phem-c="b1"><template data-phem-head="4"><title>Report ready</title></template>Report</div></template><script>swap()</script>
+      <template data-phem-root-state data-phem-state-value="{}" data-phem-signature-value="s9"></template>`
+    await new Promise((resolve) => setTimeout(resolve, 0))
+
+    expect(document.title).toBe("Report ready")
+    expect(document.head.querySelectorAll("title")).toHaveLength(1)
+    document.head.innerHTML = ""
+  })
+
   it("sends the load event when the page starts, and morphs the children in", async () => {
     respond(`<p id="report">Rows 3</p>`)
     const done = nextDone()
@@ -3408,5 +3423,41 @@ describe("phem_test_hub.js", () => {
     expect(root.hasAttribute("data-phem-push-pending")).toBe(true)
     await vi.waitFor(() => expect(root.hasAttribute("data-phem-push-pending")).toBe(false))
     expect(document.getElementById("entry-1").textContent).toBe("One")
+  })
+})
+
+describe("<Head>", () => {
+  afterEach(() => {
+    document.head.innerHTML = ""
+  })
+
+  it("updates the title and the meta tags after the morph of an event", async () => {
+    document.head.innerHTML = `<title data-phem-head>(3) Inbox</title><meta name="description" content="3 unread" data-phem-head>`
+    const head = (n) => `<template data-phem-head="3"><title>(${n}) Inbox</title><meta name="description" content="${n} unread"></template>`
+    await mount(`${head(3)}<button id="read" data-phem-on-click="c1.read">Read one</button>`)
+    respond(`${head(2)}<button id="read" data-phem-on-click="c1.read">Read two</button>`)
+    const done = nextDone()
+
+    click("#read")
+    await done
+
+    expect(document.title).toBe("(2) Inbox")
+    expect(document.head.querySelectorAll("title")).toHaveLength(1)
+    expect(document.head.querySelector("meta[name=description]").getAttribute("content")).toBe("2 unread")
+    expect(document.getElementById("read").textContent).toBe("Read two")
+  })
+
+  it("gives back the title of the page when a deeper component goes away", async () => {
+    document.head.innerHTML = `<title data-phem-head>Hello</title>`
+    const page = `<template data-phem-head="3"><title>Inbox</title></template>`
+    await mount(`${page}<button id="close" data-phem-on-click="c1.close">Close</button><article><template data-phem-head="4"><title>Hello</title></template></article>`)
+    respond(`${page}<button id="close" data-phem-on-click="c1.close">Close</button>`)
+    const done = nextDone()
+
+    click("#close")
+    await done
+
+    expect(document.title).toBe("Inbox")
+    expect(document.head.querySelectorAll("title")).toHaveLength(1)
   })
 })

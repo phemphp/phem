@@ -327,9 +327,10 @@ Errors start with `E` and stop the build; warnings start with `W` and don’t. H
 | E066 | Invalid content in a `phem:feed` element: content other than one `{% for item in feed %}` loop on the feed, a loop on another value, a loop with `{% else %}` or with a key (`{% for key, item in feed %}`), an item that isn’t one element (text, a Twig output, a Twig tag, or two elements), an item element with an `id`, or an item that reads `loop` or renders a class or a function component tag |
 | E067 | A call of a private method in the markup of a class: Twig calls only a public method |
 | E068 | A class or a function with a reserved name of PHP, which PHP cannot declare: a reserved word (`Switch`, `List`, `Match`, `Default`, `Function`), or for a class the name of a type (`String`, `Int`, `Null`) |
+| E069 | A component tag in a `<Head>`: a `<Head>` can have only `<title>`, `<meta>` and `<link>` tags. Put the tags in the `<Head>`, or put the `<Head>` in the component |
 | W002–W003 | A list item without `key`, or an event that the browser doesn’t send (`onMouseEnter`) |
 | W004 | `#[Page]`, `#[ErrorPage]`, `#[Route]`, `#[Component]`, `#[State]`, `#[Prop]`, `#[Path]`, `#[Context]`, `#[Provide]`, `#[Broadcast]`, `#[BroadcastKey]` or `#[Validated]` without its `use` import (`Phem\Attribute\...`, `Symfony\Component\Routing\Attribute\Route`). Quick fix in the editors |
-| W005 | A `<title>` outside `<head>` and `<svg>`. The document component prints the title, and a page sets it with the `title` prop of the document (`<Document title="Home">`) |
+| W005 | A `<title>` outside `<Head>` and `<svg>`, also in the `<head>` of a document. Put the title of a page, and the default title of the document, in a `<Head>`: `<Head><title>Home</title></Head>` |
 | W006 | `phem:debounce`, `phem:throttle`, `phem:prevent` or `phem:lock` on an element with no handler, `phem:key` on an element with no `onKeyDown` or `onKeyUp`, `phem:poll` on an element with no `onPoll`, or `onPoll` on an element with no `phem:poll` |
 | W007 | `phem:live` on an element with no `phem:bind` |
 | W008 | A `render()` or a function component that isn’t pure: it reads a constructor service, a static property, a superglobal, the clock or a random value (see [Keep `render()` pure](components.md#keep-render-pure)) |

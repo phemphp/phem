@@ -55,7 +55,7 @@ use function Acme\Ui\Badge;
 #[Page('/')]
 function HomePage(): Node
 {
-    return <Document title="Home"><Badge label="New" /></Document>;
+    return <Document><Head><title>Home</title></Head><Badge label="New" /></Document>;
 }
 ```
 
@@ -261,7 +261,8 @@ final class SettingsPage
     public function render(): Node
     {
         return (
-            <Document title="Settings">
+            <Document>
+                <Head><title>Settings</title></Head>
                 <Tabs names={{ ['general', 'security'] }} defaultValue="security" />
                 <Tabs names={{ ['general', 'security'] }} value={{ tab }} onChange={{ show }} />
                 <p>{{ tab }}</p>

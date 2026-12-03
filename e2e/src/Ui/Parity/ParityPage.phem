@@ -3,7 +3,7 @@
 namespace App\Ui\Parity;
 
 use Phem\Attribute\{Page, State};
-use Phem\Node;
+use Phem\{Head, Node};
 
 use function App\Ui\Layout\Document;
 
@@ -26,7 +26,8 @@ final class ParityPage
         $fruits = self::FRUITS;
 
         return (
-            <Document title="Parity">
+            <Document>
+                <Head><title>Parity</title></Head>
                 <style>{{ '#section-panel { transition: opacity 1s; } #section-panel[data-ending-style] { opacity: 0; }' }}</style>
                 <button id="first">First</button>
                 <div id="toasts" data-controller="phem-toast" data-phem-toast-duration-value="0"></div>

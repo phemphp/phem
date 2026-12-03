@@ -28,7 +28,7 @@ namespace App\Ui\Errors;
 
 use App\Ui\HomePage;
 use Phem\Attribute\ErrorPage;
-use Phem\Node;
+use Phem\{Head, Node};
 
 use function App\Ui\Layout\Document;
 
@@ -38,7 +38,8 @@ function ErrorPage(int $status): Node
     $title = 404 === $status ? 'Page not found' : 'Something went wrong';
 
     return (
-        <Document title={{ title }}>
+        <Document>
+            <Head><title>{{ title }}</title></Head>
             <main>
                 <h1>{{ title }}</h1>
                 <a href={{ path(HomePage) }}>Back to the home page</a>
@@ -78,18 +79,19 @@ Pass a status or a list of statuses to the attribute. A page without a status ha
 
 ```php
 use Phem\Attribute\ErrorPage;
+use Phem\Head;
 use Symfony\Component\HttpFoundation\Request;
 
 #[ErrorPage(404)]
 function NotFoundPage(): Node
 {
-    return <Document title="Page not found">…<h1>Page not found</h1>…</Document>;
+    return <Document><Head><title>Page not found</title></Head>…<h1>Page not found</h1>…</Document>;
 }
 
 #[ErrorPage([401, 403])]
 function DeniedPage(int $status): Node
 {
-    return <Document title="Access denied">…<h1>You cannot see this page</h1>…</Document>;
+    return <Document><Head><title>Access denied</title></Head>…<h1>You cannot see this page</h1>…</Document>;
 }
 
 // All the other statuses: 429, 500, 503…
@@ -99,7 +101,7 @@ function ErrorPage(int $status, Request $request): Node
     // The URL that failed, for a "Try again" link.
     $retry = $request->getRequestUri();
 
-    return <Document title="Error {{ status }}">…<a href={{ retry }}>Try again</a>…</Document>;
+    return <Document><Head><title>Error {{ status }}</title></Head>…<a href={{ retry }}>Try again</a>…</Document>;
 }
 ```
 
@@ -164,6 +166,7 @@ An error page accepts the same arguments as a function page: the `Request`, serv
 This page reads the `Retry-After` header of a 429:
 
 ```php
+use Phem\Head;
 use Symfony\Component\ErrorHandler\Exception\FlattenException;
 
 #[ErrorPage(429)]
@@ -171,7 +174,7 @@ function SlowDownPage(FlattenException $exception): Node
 {
     $seconds = $exception->getHeaders()['Retry-After'] ?? 60;
 
-    return <Document title="Too many requests">…<p>Try again in {{ seconds }} seconds.</p>…</Document>;
+    return <Document><Head><title>Too many requests</title></Head>…<p>Try again in {{ seconds }} seconds.</p>…</Document>;
 }
 ```
 

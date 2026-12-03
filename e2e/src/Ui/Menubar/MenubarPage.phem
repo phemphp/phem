@@ -3,7 +3,7 @@
 namespace App\Ui\Menubar;
 
 use Phem\Attribute\{Page, State};
-use Phem\Node;
+use Phem\{Head, Node};
 
 use function App\Ui\Layout\Document;
 
@@ -32,7 +32,8 @@ final class MenubarPage
     public function render(): Node
     {
         return (
-            <Document title="Menubar">
+            <Document>
+                <Head><title>Menubar</title></Head>
                 <div id="bar" data-controller="phem-menubar" style="display: flex; gap: 4px">
                     <div id="file" data-controller="phem-menu">
                         <button id="file-trigger" data-phem-menu-target="trigger">File</button>

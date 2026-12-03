@@ -64,7 +64,8 @@ final class ErrorPageTest extends TestCase
         self::assertSame(404, $response->getStatusCode());
         self::assertSame('text/html; charset=UTF-8', $response->headers->get('Content-Type'));
         self::assertStringStartsWith("<!DOCTYPE html>\n<html lang=\"en\">", $html);
-        self::assertStringContainsString('<title>Not here</title>', $html);
+        self::assertStringContainsString('<title data-phem-head="">Not here</title>', $html, 'the <Head> of the error page');
+        self::assertSame(1, substr_count($html, '<title data-phem-head'), 'the title of the document loses');
         self::assertStringContainsString('>Not here</h1>', $html);
     }
 

@@ -3,7 +3,7 @@
 namespace App\Ui\Feed;
 
 use Phem\Attribute\{Broadcast, BroadcastKey, Component, Page, Path, Prop, State};
-use Phem\Feed;
+use Phem\{Feed, Head};
 use Phem\Node;
 use Phem\Stream\Streams;
 use Phem\Tests\Fixtures\Chat;
@@ -20,7 +20,8 @@ final class ChatPage
 
     public function render(): Node
     {
-        return <Document title="Chat"><ChatRoom key={{ room }} room={{ room }} /></Document>;
+        return <Document>
+            <Head><title>Chat</title></Head><ChatRoom key={{ room }} room={{ room }} /></Document>;
     }
 }
 
@@ -118,7 +119,8 @@ final class ChatHiddenPage
 
     public function render(): Node
     {
-        return <Document title="Chat">{% if open %}<ul phem:feed={{ messages }}>{% for message in messages %}<li>{{ message.text }}</li>{% endfor %}</ul>{% endif %}</Document>;
+        return <Document>
+            <Head><title>Chat</title></Head>{% if open %}<ul phem:feed={{ messages }}>{% for message in messages %}<li>{{ message.text }}</li>{% endfor %}</ul>{% endif %}</Document>;
     }
 }
 
@@ -142,7 +144,8 @@ final class ChatBadPage
     public function render(): Node
     {
         return (
-            <Document title="Chat">
+            <Document>
+                <Head><title>Chat</title></Head>
                 <ul phem:feed={{ messages }}>
                     {% for message in messages %}<li><ChatCell text={{ message.text }} /></li>{% endfor %}
                 </ul>

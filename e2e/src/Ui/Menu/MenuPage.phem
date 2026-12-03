@@ -3,7 +3,7 @@
 namespace App\Ui\Menu;
 
 use Phem\Attribute\{Page, State};
-use Phem\Node;
+use Phem\{Head, Node};
 
 use function App\Ui\Layout\Document;
 
@@ -42,7 +42,8 @@ final class MenuPage
     public function render(): Node
     {
         return (
-            <Document title="Menu">
+            <Document>
+                <Head><title>Menu</title></Head>
                 <div id="menu" data-controller="phem-menu">
                     <button id="trigger" data-phem-menu-target="trigger">Actions</button>
                     <div id="popup" data-phem-menu-target="popup" hidden>

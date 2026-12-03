@@ -92,7 +92,7 @@ fn sets_after(nodes: &[Node], info: &FileInfo) -> bool {
     nodes.iter().any(|n| match n {
         Node::Tag(t) => t.name == "set",
         Node::Block(b) => b.name() == "set" || (!SCOPED_TAGS.contains(&b.name()) && b.branches.iter().any(|br| sets_after(&br.children, info))),
-        Node::Element(e) => !(e.is_component() && !info.is_dynamic(&e.name)) && sets_after(&e.children, info),
+        Node::Element(e) => !(e.is_component() && !info.is_inline(&e.name)) && sets_after(&e.children, info),
         Node::Fragment(f) => sets_after(&f.children, info),
         _ => false,
     })

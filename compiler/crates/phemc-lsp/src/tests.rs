@@ -911,6 +911,15 @@ fn the_builtin_error_boundary_tag_has_its_slot() {
 }
 
 #[test]
+fn the_builtin_head_tag_adds_a_use_import() {
+    let r = run(&format!("{PAGE}function HomePage()\n{{\n    return <div><He|</div>;\n}}\n"));
+    let item = r.get("Head");
+    assert_eq!(item.detail, "Phem\\Head");
+    assert!(item.documentation.as_ref().unwrap().contains("{{ head() }}"));
+    assert!(apply(&r.text, item).contains("namespace App\\Ui;\n\nuse Phem\\Head;\n"));
+}
+
+#[test]
 fn an_import_goes_into_a_group_on_one_line() {
     let r = run(&format!("{PAGE}use function App\\Ui\\Common\\{{Layout}};\n\nfunction HomePage()\n{{\n    return <Av|\n}}\n"));
     assert!(apply(&r.text, r.get("Avatar")).contains("use function App\\Ui\\Common\\{Layout, Avatar};"));
@@ -1219,6 +1228,13 @@ fn braces_show_the_variables_of_the_scope_and_the_functions() {
 
     assert!(r.find("phem_attr").is_none());
     assert_eq!(snippet(r.get("path")), "path($1)$0");
+}
+
+#[test]
+fn braces_show_the_head_function() {
+    let r = run(&twig_fn("", "{{ he|"));
+    let item = r.get("head");
+    assert!(item.documentation.as_ref().is_some_and(|d| d.contains("<Head>")) || item.detail.contains("head()"), "{:?} {:?}", item.detail, item.documentation);
 }
 
 #[test]

@@ -76,17 +76,20 @@ Your app has two components so far. Open them in your editor to see how a page i
 namespace App\Ui\Layout;
 
 use Phem\Attribute\Component;
-use Phem\{Html, Node, Root};
+use Phem\{Head, Html, Node, Root};
 
 #[Component]
-function Document(string $title, Html $children): Node
+function Document(Html $children): Node
 {
     return (
         <html>
             <head>
                 <meta charset="utf-8" />
                 <meta name="viewport" content="width=device-width, initial-scale=1" />
-                <title>{{ title }}</title>
+                <Head>
+                    <title>My app</title>
+                </Head>
+                {{ head() }}
                 {{ importmap('app') }}
             </head>
             <body>
@@ -102,7 +105,7 @@ Two lines in this file make the page interactive:
 - **`<Root>`**: it marks the part of the page where Phem listens for events, such as clicks
 - **`{{ importmap('app') }}`**: it loads `assets/app.js`, which starts the `phem` Stimulus controller in the browser
 
-A page passes its title with the `title` prop: `<Document title="World">`. Everything else inside `<Document>` goes to `children`.
+A page sets its title in a `<Head>`: `<Head><title>World</title></Head>`. It replaces the `<title>` of the `<Head>` of the document, and `{{ head() }}` prints it in `<head>` (see [Set the title and the meta tags](pages.md#set-the-title-and-the-meta-tags)). Everything inside `<Document>` goes to `children`.
 
 ### The home page
 
@@ -114,7 +117,7 @@ A page is a component with the `#[Page]` attribute, and that attribute is also i
 namespace App\Ui;
 
 use Phem\Attribute\Page;
-use Phem\Node;
+use Phem\{Head, Node};
 
 use function App\Ui\Layout\Document;
 
@@ -122,7 +125,8 @@ use function App\Ui\Layout\Document;
 function HomePage(): Node
 {
     return (
-        <Document title="World">
+        <Document>
+            <Head><title>World</title></Head>
             <h1>Hello, World!</h1>
         </Document>
     );
@@ -174,7 +178,8 @@ Next, use the counter twice on the home page. `Counter` is in the same namespace
 function HomePage(): Node
 {
     return (
-        <Document title="World">
+        <Document>
+            <Head><title>World</title></Head>
             <h1>Hello, World!</h1>
             <Counter />
             <Counter />

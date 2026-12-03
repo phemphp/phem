@@ -8,7 +8,7 @@ Add `#[Page]` to a class or a function to make it a page. A page needs no `#[Com
 
 ```php
 use Phem\Attribute\Page;
-use Phem\Node;
+use Phem\{Head, Node};
 
 use function App\Ui\Layout\Document;
 
@@ -18,7 +18,8 @@ final class HomePage
     public function render(): Node
     {
         return (
-            <Document title="Home">
+            <Document>
+                <Head><title>Home</title></Head>
                 <h1>Welcome to my app</h1>
             </Document>
         );
@@ -28,7 +29,7 @@ final class HomePage
 #[Page('/about')]
 function AboutPage(): Node
 {
-    return <Document title="About us"><h1>About us</h1></Document>;
+    return <Document><Head><title>About us</title></Head><h1>About us</h1></Document>;
 }
 ```
 
@@ -46,15 +47,20 @@ The application owns the HTML document. It’s a component in the `.phem` source
 namespace App\Ui\Layout;
 
 use Phem\Attribute\Component;
-use Phem\{Html, Node, Root};
+use Phem\{Head, Html, Node, Root};
 
 #[Component]
-function Document(string $title, Html $children): Node
+function Document(Html $children): Node
 {
     return (
         <html lang="en">
             <head>
-                <title>{{ title }}</title>
+                <meta charset="utf-8" />
+                <Head>
+                    <title>My app</title>
+                    <meta name="description" content="The app of the team" />
+                </Head>
+                {{ head() }}
                 {{ importmap('app') }}
             </head>
             <body><Root>{{ children }}</Root></body>
@@ -63,9 +69,80 @@ function Document(string $title, Html $children): Node
 }
 ```
 
-Each page renders its content inside the document and sets its title with the `title` prop (`<Document title="Home">`), as `HomePage` does above. The title is a string, so it can hold the values of the page: `<Document title="Error {{ status }}">`. The document can have more props and slots, for example a `?Html $head` slot for the `<meta>` tags of a page. For another layout, such as an admin area, write another document component and use it in the pages of that area.
+Each page renders its content inside the document, and sets its title in a `<Head>`, as `HomePage` does above (see [Set the title and the meta tags](#set-the-title-and-the-meta-tags)). The `<Head>` of the document gives the defaults, and `{{ head() }}` prints the tags. For another layout, such as an admin area, write another document component and use it in the pages of that area.
 
-A `<title>` in the markup of a page isn’t the page title, and `phemc` reports it (W005). A `<title>` inside `<head>` or an `<svg>` is valid.
+### Set the title and the meta tags
+
+`<Head>` (`Phem\Head`) is the built-in component that holds the `<title>`, `<meta>` and `<link>` tags of a page. Import it with `use Phem\Head;`. The document prints the winning tags of all the `<Head>` tags of the page with `{{ head() }}` in its `<head>`. A page, or any component of the page, can have a `<Head>`:
+
+```php
+use Phem\Attribute\{Page, State};
+use Phem\{Head, Node};
+
+use function App\Ui\Layout\Document;
+
+#[Page('/inbox')]
+final class InboxPage
+{
+    #[State] public int $unread = 3;
+
+    public function read(): void
+    {
+        --$this->unread;
+    }
+
+    public function render(): Node
+    {
+        return (
+            <Document>
+                <Head>
+                    <title>({{ unread }}) Inbox</title>
+                    <meta name="description" content="{{ unread }} unread messages" />
+                    <meta property="og:title" content="Inbox" />
+                </Head>
+                <button type="button" onClick={{ read }}>Read one</button>
+            </Document>
+        );
+    }
+}
+```
+
+`GET /inbox` renders:
+
+```html
+<head>
+  <meta charset="utf-8">
+  <template data-phem-head="4"><title>My app</title><meta name="description" content="The app of the team"></template>
+  <title data-phem-head="">(3) Inbox</title>
+  <meta name="description" content="3 unread messages" data-phem-head="">
+  <meta property="og:title" content="Inbox" data-phem-head="">
+  <script type="importmap">…</script>
+</head>
+<body>
+  <div id="phem-root" data-controller="phem" …>
+    <phem-c data-phem-c="phem57010d97c286">
+      <template data-phem-head="8"><title>(3) Inbox</title><meta name="description" content="3 unread messages"><meta property="og:title" content="Inbox"></template>
+      <button type="button" data-phem-on-click="…">Read one</button>
+    </phem-c>
+  </div>
+</body>
+```
+
+A `<Head>` renders an inert `<template data-phem-head>` with its tags where it stands. `{{ head() }}` prints the winning tags of all the templates of the page, each with `data-phem-head`. The templates stay in the page, so a morph, a streamed boundary or a push changes them with the rest of the page. After each change, the `phem` controller puts the winning tags in `<head>` again: it changes only the tags with `data-phem-head`.
+
+The rules:
+
+- **Allowed tags**: a `<Head>` can have `<title>`, `<meta>` and `<link>` tags. Another element, or text, throws a `\LogicException` when the page renders. A component tag in a `<Head>` is an error (E069). `<Head>` takes no props (E011).
+- **Duplicates**: all the `<title>` tags are duplicates. Two `<meta>` tags are duplicates when they have the same `name`, `property` or `http-equiv` (in this order, with no case), or when both have `charset`. Two `<link>` tags are duplicates only when they are the same.
+- **The deepest tag wins**: `data-phem-head` on a template is its depth. A component is two levels deeper than the markup that renders it, and the content of a slot is one level deeper than the component that prints it. So the tags of the page win over the defaults of its document and of its layouts, because the page gives their content. The tags of a component in the page win over the tags of the page. With the same depth, the last tag in the page wins. The first tag of a key gives the place of the winning tag in `<head>`.
+- **Events**: the template of a component that an event renders again changes with the morph, and `document.title` becomes "(2) Inbox". When a component goes away, or a `{% if %}` hides its `<Head>`, its template goes away, and the next tag wins: the title of the page comes back.
+- **Streamed boundaries**: a `<Head>` in a `<Suspense>` boundary is in the chunk of the boundary (see [Load slow content after the page](resilience.md#load-slow-content-after-the-page)). The controller puts its tags in `<head>` at the end of the stream. A boundary that fails shows its fallback, and the tags of its content go away.
+- **Pushes**: a `<Head>` in a pushed item or a refresh comes with the push, and its tags change `<head>` too.
+- **One element**: the template is an element. A component that renders a `<Head>` next to its root element gets a `<phem-c>` around its HTML (see [Markup rules](syntax.md#markup-rules)). `<phem-c>` has `display: contents`, so the layout doesn’t change, but it isn’t valid in a `<table>`, a `<tr>` or a `<select>`. To keep the root element, put the `<Head>` inside it: `<article><Head>…</Head>…</article>`.
+
+Print `{{ head() }}` in the `<head>` of the document only: when a page has `<Head>` tags and its document doesn’t print `{{ head() }}`, the render throws a `\LogicException`. Put the default tags of the document in a `<Head>` too, not directly in `<head>`: the controller doesn’t change a tag with no `data-phem-head`, so a `<title>` of the document would stay next to the title of the page.
+
+A `<title>` outside a `<Head>` isn’t the page title, and `phemc` reports it (W005). A `<title>` inside a `<Head>` or an `<svg>` is valid.
 
 ## Render the root element
 
@@ -144,6 +221,7 @@ A class page receives a route value in a public `#[Path]` property whose name is
 
 ```php
 use Phem\Attribute\{Page, Path};
+use Phem\Head;
 
 #[Page('/items/{id}', requirements: ['id' => '\d+'])]
 final class ItemPage
@@ -153,14 +231,14 @@ final class ItemPage
 
     public function render(): Node
     {
-        return <Document title="Item {{ id }}"><h1>Item {{ id }}</h1></Document>;
+        return <Document><Head><title>Item {{ id }}</title></Head><h1>Item {{ id }}</h1></Document>;
     }
 }
 
 #[Page('/tags/{name}')]
 function TagPage(string $name): Node
 {
-    return <Document title="Tag {{ name }}"><h1>{{ name }}</h1></Document>;
+    return <Document><Head><title>Tag {{ name }}</title></Head><h1>{{ name }}</h1></Document>;
 }
 ```
 
@@ -336,7 +414,7 @@ A function page can return a `RedirectTo` or markup. Declare the return type as 
 ```php
 use App\Entity\Order;
 use Phem\Attribute\{Page, Path, State};
-use Phem\Node;
+use Phem\{Head, Node};
 use Phem\RedirectTo;
 
 use function App\Ui\Layout\Document;
@@ -361,7 +439,8 @@ final class OrderPage
     public function render(): Node
     {
         return (
-            <Document title="Order {{ order.id }}">
+            <Document>
+                <Head><title>Order {{ order.id }}</title></Head>
                 <h1>Order {{ order.id }}</h1>
                 <p>{{ note }}</p>
             </Document>

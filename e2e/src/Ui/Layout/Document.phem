@@ -3,18 +3,21 @@
 namespace App\Ui\Layout;
 
 use Phem\Attribute\Component;
-use Phem\{Html, Node, Root};
+use Phem\{Head, Html, Node, Root};
 
 // The HTML document of the e2e pages. It sets the theme before the first paint (for ThemeTest),
 // and loads assets/app.js, which starts the phem controller.
 #[Component]
-function Document(string $title, Html $children): Node
+function Document(Html $children): Node
 {
     return (
         <html lang="en">
             <head>
                 <meta charset="utf-8" />
-                <title>{{ title }}</title>
+                <Head>
+                    <title>Phem e2e</title>
+                </Head>
+                {{ head() }}
                 <link rel="icon" href="data:," />
                 {{ theme_script() }}
                 {{ palette_script(['base', 'contrast']) }}

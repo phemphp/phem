@@ -3,7 +3,7 @@
 namespace App\Ui\MapForm;
 
 use Phem\Attribute\{Component, MapForm, Page, State};
-use Phem\Node;
+use Phem\{Head, Node};
 use Phem\Reply;
 use Phem\Tests\Fixtures\ClosedDates;
 use Phem\Validation;
@@ -94,7 +94,8 @@ final class MapFormPage
     public function render(): Node
     {
         return (
-            <Document title="Map a form">
+            <Document>
+                <Head><title>Map a form</title></Head>
                 <ClosedDays />
                 <QuickClose />
                 <Holidays />

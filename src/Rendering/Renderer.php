@@ -46,6 +46,11 @@ final class Renderer implements ResetInterface
      */
     private ?Fiber $owner = null;
     /**
+     * The depth of the markup that renders now: two more in each component, and one more in the
+     * content of a slot (see head()).
+     */
+    private int $depth = 0;
+    /**
      * The render pass now: each render(), rerender() and detached() starts one (see Phem\Slot).
      */
     private int $pass = 0;
@@ -86,7 +91,14 @@ final class Renderer implements ResetInterface
         $tree->begin();
         $this->pass = ++$this->passes;
 
-        return $this->within($tree, fn (): string => $this->renderComponent($tree, $tree->page, $tree->props, null, null, []), $scope);
+        $html = $this->within($tree, fn (): string => $this->renderComponent($tree, $tree->page, $tree->props, null, null, []), $scope);
+
+        // A scoped pass of an event renders only some fibers: the browser keeps its <head>.
+        if (null !== $scope) {
+            return $html;
+        }
+
+        return $tree->head->fill($html, null !== $tree->rootFiber && '' !== $tree->page ? $tree->page : null);
     }
 
     /**
@@ -196,6 +208,46 @@ final class Renderer implements ResetInterface
         }
 
         return $this->renderComponent($this->tree, $fqcn, $props, $key, $slots, $caller);
+    }
+
+    /**
+     * The template of a `<Head>` (`{% apply phem_head %}`, see HeadTags), with the depth of the
+     * markup that renders it. The content of a slot is one deeper than the component that prints
+     * it, and a component in this content is two deeper. So the page, which gives the content of
+     * its document and its layouts, wins over them, and a component in this content wins over
+     * the page.
+     */
+    public function head(string $html): string
+    {
+        return HeadTags::template($this->depth, $html);
+    }
+
+    /**
+     * Renders the markup of a template component (a component with no fiber), two deeper.
+     *
+     * @param \Closure(): string $render
+     */
+    public function template(\Closure $render): string
+    {
+        return $this->deeper(2, $render);
+    }
+
+    /**
+     * Renders the content of a slot of a template component, one deeper.
+     *
+     * @param \Closure(): string $render
+     */
+    public function slot(\Closure $render): string
+    {
+        return $this->deeper(1, $render);
+    }
+
+    /**
+     * The placeholder of `{{ head() }}` in the current tree, or '' outside a page.
+     */
+    public function headToken(): string
+    {
+        return $this->tree?->head->token() ?? '';
     }
 
     /**
@@ -430,15 +482,16 @@ final class Renderer implements ResetInterface
      */
     private function within(Tree $tree, \Closure $callback, ?RenderScope $scope = null): mixed
     {
-        $previous = [$this->tree, $this->scope, $this->owner];
+        $previous = [$this->tree, $this->scope, $this->owner, $this->depth];
         $this->tree = $tree;
         $this->scope = $scope;
         $this->owner = null;
+        $this->depth = 0;
 
         try {
             return $callback();
         } finally {
-            [$this->tree, $this->scope, $this->owner] = $previous;
+            [$this->tree, $this->scope, $this->owner, $this->depth] = $previous;
         }
     }
 
@@ -473,6 +526,7 @@ final class Renderer implements ResetInterface
         $previous = $fiber->pass > 0 && $fiber->pass === $tree->pass - 1 ? $fiber->inputs() : null;
         $fiber->parent = $parent;
         $fiber->owner = $this->owner;
+        $fiber->depth = $this->depth + 2;
         $fiber->props = $props;
         $fiber->slots = $slots;
         $fiber->caller = $caller;
@@ -532,9 +586,10 @@ final class Renderer implements ResetInterface
             $this->holdRoot($tree, $fiber);
         }
 
+        // The depth of the fiber: a new pass of an event can start at it.
         $tree->push($fiber);
-        $owner = $this->owner;
-        $this->owner = $fiber;
+        [$owner, $depth] = [$this->owner, $this->depth];
+        [$this->owner, $this->depth] = [$fiber, $fiber->depth];
         try {
             $slots = $this->slots($fiber);
             $out = null !== $renderer ? $renderer->render($fiber, $slots) : ($slots['children'] ?? null);
@@ -544,7 +599,7 @@ final class Renderer implements ResetInterface
             $this->contexts->provide($fiber);
             $html = $this->markup->html($out, $this->pass(...));
         } finally {
-            $this->owner = $owner;
+            [$this->owner, $this->depth] = [$owner, $depth];
             $tree->pop();
         }
 
@@ -647,9 +702,24 @@ final class Renderer implements ResetInterface
         $this->owner = $owner;
 
         try {
-            return $render();
+            return $this->deeper(1, $render);
         } finally {
             $this->owner = $previous;
+        }
+    }
+
+    /**
+     * @param \Closure(): string $render
+     */
+    private function deeper(int $levels, \Closure $render): string
+    {
+        $depth = $this->depth;
+        $this->depth += $levels;
+
+        try {
+            return $render();
+        } finally {
+            $this->depth = $depth;
         }
     }
 }

@@ -3,7 +3,7 @@
 namespace App\Ui\SyncTabs;
 
 use Phem\Attribute\Page;
-use Phem\Node;
+use Phem\{Head, Node};
 
 use function App\Ui\Layout\Document;
 
@@ -15,7 +15,8 @@ final class SyncTabsFrames
     public function render(): Node
     {
         return (
-            <Document title="Sync tabs">
+            <Document>
+                <Head><title>Sync tabs</title></Head>
                 <iframe id="first" name="first" title="First tab" src="/sync-tabs/one"></iframe>
                 <iframe id="second" name="second" title="Second tab" src="/sync-tabs/one"></iframe>
                 <iframe id="other" name="other" title="Other page" src="/sync-tabs/two"></iframe>

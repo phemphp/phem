@@ -1429,6 +1429,21 @@ pub fn builtin_components() -> Vec<Component> {
         error_pages: vec![],
         signature: "final class Dynamic\n{\n    public string $tag;\n    public ?Html $children = null;\n}".into(),
         doc: Some("An element whose tag name is a value: `<Dynamic tag={{ tag }}>`. The other attributes and the handlers go to the element. It is an element, not a component: when it is the root of a component, the id of the component goes on it. A void element has no children. The tag cannot start with `phem-`, and it cannot be `script`, `style`, or an element whose attributes load a document or a resource (`iframe`, `object`, `embed`, `base`, `link`, `meta`)."),
+    }, Component {
+        kind: ComponentKind::Class,
+        name: "Head".into(),
+        fqn: "Phem\\Head".into(),
+        page: false,
+        props: vec![],
+        slots: vec![],
+        children: true,
+        rest: false,
+        offset: None,
+        span: None,
+        replaces: None,
+        error_pages: vec![],
+        signature: "final class Head\n{\n    public ?Html $children = null;\n}".into(),
+        doc: Some("The `<title>`, `<meta>` and `<link>` tags of the page. It renders a `<template data-phem-head>` where it stands, and the document prints the winning tags with `{{ head() }}`. The deepest `<title>` wins, and so does the deepest `<meta>` with the same `name`, `property`, `http-equiv` or `charset`. An event that renders it again updates the tags in the browser."),
     }]
 }
 

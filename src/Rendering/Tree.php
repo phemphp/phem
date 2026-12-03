@@ -26,6 +26,10 @@ final class Tree
      * The fiber of the `<Root>` of the last pass (see Phem\Root).
      */
     public ?Fiber $rootFiber = null;
+    /**
+     * The tags of the `<Head>` tags of the tree (see Phem\Head).
+     */
+    public readonly HeadTags $head;
 
     /**
      * @var array<string, Fiber>
@@ -88,6 +92,7 @@ final class Tree
         public readonly SuspenseLoad $suspense = SuspenseLoad::Event,
         private readonly array $feedItems = [],
     ) {
+        $this->head = new HeadTags();
     }
 
     /**

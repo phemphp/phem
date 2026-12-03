@@ -4,7 +4,7 @@ namespace App\Ui\Upload;
 
 use App\FakeStorage;
 use Phem\Attribute\{Page, State};
-use Phem\Event;
+use Phem\{Event, Head};
 use Phem\Node;
 use Phem\Reply;
 use Phem\Upload\DirectFile;
@@ -75,7 +75,8 @@ final class UploadPage
     public function render(): Node
     {
         return (
-            <Document title="Upload">
+            <Document>
+                <Head><title>Upload</title></Head>
                 <form id="video-form" onSubmit={{ saveVideo }}>
                     <input type="file" name="video" data-phem-upload="chunked" />
                     <progress id="video-progress" phem:progress={{ saveVideo }} max="100"></progress>

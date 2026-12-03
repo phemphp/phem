@@ -35,47 +35,7 @@ Features of React 19 and Next.js that Phem does not have yet, from the compariso
 2026-12-02. They fit the Phem approach. The items are in the order of their value. The syntax is
 a proposal, not an existing API.
 
-### 1. Page metadata (React 19 `<title>` hoisting, Next.js `generateMetadata`)
-
-- **Gap:** a page sets its title with the `title` prop of its document, and it has no clean way
-  to add `<meta>` tags. An event updates only the `<Root>`, so the title cannot change after an
-  event.
-- **Example:** a built-in `<Head>` collects its tags during the render, and the document prints
-  them with `{{ head() }}`. The deepest `<title>` wins.
-
-  ```php
-  #[Page('/posts/{slug:post}')]
-  final class PostPage
-  {
-      #[Path] public Post $post;
-
-      public function render(): Node
-      {
-          return (
-              <>
-                  <Head>
-                      <title>{{ post.title }}</title>
-                      <meta name="description" content={{ post.summary }} />
-                  </Head>
-                  <Article post={{ post }} />
-              </>
-          );
-      }
-  }
-  ```
-
-  ```html
-  <head>
-    <title>Hello Phem</title>
-    <meta name="description" content="…">
-    <script type="importmap">…</script>
-  </head>
-  ```
-
-- **To analyze:** `<Head>` replaces W005 and the `title` prop. The stream of an event can also
-  update `document.title` (for example "(3) Inbox").
-
-### 2. Modal routes (Next.js intercepting and parallel routes)
+### 1. Modal routes (Next.js intercepting and parallel routes)
 
 - **Gap:** a click on a photo in a gallery cannot open `/photos/42` in a modal, where the URL
   changes, the Back button closes the modal, and a reload shows the full page. Phem has the
@@ -99,7 +59,7 @@ a proposal, not an existing API.
 - **To analyze:** today the browser sends the events of a page to the page URL. The modal needs
   a second root that sends its events to `/photos/42`.
 
-### 3. Cached pages with partial prerendering (Next.js ISR, `revalidateTag`, PPR)
+### 2. Cached pages with partial prerendering (Next.js ISR, `revalidateTag`, PPR)
 
 - **Gap:** a page has no cache that Phem purges when its data changes. A streamed page has no
   HTTP cache.
@@ -122,7 +82,7 @@ a proposal, not an existing API.
   `<Suspense>` in it loads as `lazy`. The page loads at the speed of a static page and still
   shows data for each user, for example the cart.
 
-### 4. Preload the resources of a page (React 19 `preload()`, `preconnect()`)
+### 3. Preload the resources of a page (React 19 `preload()`, `preconnect()`)
 
 - **Gap:** a component cannot declare its fonts, images and origins, so the browser finds them
   late.
@@ -142,7 +102,7 @@ a proposal, not an existing API.
 - **To analyze:** preload only what the components of the rendered page declare, as React 19
   does.
 
-### 5. Stable ids (React `useId`)
+### 4. Stable ids (React `useId`)
 
 - **Gap:** E020 rejects `useId` with all the other hooks, but the need is real. A `<Field>`
   component must connect `<label htmlFor>` to its input and to `aria-describedby`, and two

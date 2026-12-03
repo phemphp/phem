@@ -195,7 +195,7 @@ fn node(info: &FileInfo, n: &Node, scope: &mut Scope, out: &mut Vec<FreeVar>) {
 
             // The children of a component are slots: blocks with `{% with _phem_caller only %}`.
             // The children of `<Dynamic>` are in the markup of its parent.
-            if e.is_component() && !info.is_dynamic(&e.name) {
+            if e.is_component() && !info.is_inline(&e.name) {
                 scoped(info, &e.children, scope, out);
             } else {
                 children(info, &e.children, scope, out);

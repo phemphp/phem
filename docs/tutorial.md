@@ -31,7 +31,7 @@ Create `src/Ui/Task/TasksPage.phem`:
 namespace App\Ui\Task;
 
 use Phem\Attribute\Page;
-use Phem\Node;
+use Phem\{Head, Node};
 
 use function App\Ui\Layout\Document;
 
@@ -39,7 +39,8 @@ use function App\Ui\Layout\Document;
 function TasksPage(): Node
 {
     return (
-        <Document title="Tasks">
+        <Document>
+            <Head><title>Tasks</title></Head>
             <h1>My tasks</h1>
             <ul>
                 <li>Read the tutorial</li>
@@ -54,7 +55,8 @@ Here’s what this code does:
 
 - **The return value**: the function returns the markup. It follows two rules: close every tag (`<br />`) and return one root element. The parentheses around multi-line markup are optional, but they make it easier to read.
 - **The file location**: page names end with `Page`. A page and its components share one directory per feature, here `src/Ui/Task/`.
-- **`Document`**: it’s the HTML document of your app, from `src/Ui/Layout/Document.phem`. Its `title` prop (`<Document title="Tasks">`) sets the title of the page.
+- **`Document`**: it’s the HTML document of your app, from `src/Ui/Layout/Document.phem`. It prints the tags of the `<Head>` of the page in its `<head>` with `{{ head() }}`.
+- **`<Head>`**: it holds the `<title>` of the page (see [Set the title and the meta tags](pages.md#set-the-title-and-the-meta-tags)). The document prints its tags with `{{ head() }}`.
 
 Save the file and open `/tasks`. The page shows the title and the two tasks.
 
@@ -108,7 +110,8 @@ function TasksPage(): Node
     ];
 
     return (
-        <Document title="Tasks">
+        <Document>
+            <Head><title>Tasks</title></Head>
             <h1>My tasks</h1>
             <ul>
                 {% for task in tasks %}
@@ -232,7 +235,8 @@ Finally, render `<TaskList />` on the page. The page still has no state of its o
 function TasksPage(): Node
 {
     return (
-        <Document title="Tasks">
+        <Document>
+            <Head><title>Tasks</title></Head>
             <h1>My tasks</h1>
             <TaskList />
         </Document>
