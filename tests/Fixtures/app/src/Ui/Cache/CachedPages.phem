@@ -1,0 +1,168 @@
+<?phem
+
+namespace App\Ui\Cache;
+
+use Phem\Attribute\{Broadcast, Cache, Component, Page, State};
+use Phem\{Node, RedirectTo, Suspense};
+use Phem\Tests\Fixtures\Scientist;
+use Phem\Tests\Fixtures\Shop\ShopOrder;
+use Symfony\Component\HttpFoundation\Request;
+
+use function App\Ui\About\AboutPage;
+use function App\Ui\Layout\Document;
+
+// The pages with #[Cache]: a shared HTTP cache keeps their responses (see CachedPageTest).
+
+// A component with #[Broadcast]: its topic is a cache tag of the pages that render it.
+#[Component, Broadcast]
+final class CacheBadge
+{
+    public function render(): Node
+    {
+        return <span id="badge">New</span>;
+    }
+}
+
+#[Component]
+function CacheNotes(): Node
+{
+    return <p class="cache-notes">Notes</p>;
+}
+
+// A class page with a handler, a <Suspense> that renders in the page, and a lazy <Suspense>.
+#[Page('/cache/report'), Cache(maxAge: 60)]
+final class CachedReportPage
+{
+    #[State] public int $clicks = 0;
+
+    public function click(): void
+    {
+        ++$this->clicks;
+    }
+
+    public function render(): Node
+    {
+        return (
+            <Document>
+                <button id="click" onClick={{ click }}>Clicks {{ clicks }}</button>
+                <section id="notes">
+                    <Suspense>
+                        <Suspense.fallback><p id="notes-fallback">Loading the notes…</p></Suspense.fallback>
+                        <CacheNotes />
+                    </Suspense>
+                </section>
+                <section id="later">
+                    <Suspense lazy>
+                        <Suspense.fallback><p id="later-fallback">Loading later…</p></Suspense.fallback>
+                        <CacheNotes />
+                    </Suspense>
+                </section>
+            </Document>
+        );
+    }
+}
+
+// A function page with a route value and a component with #[Broadcast].
+#[Page('/cache/items/{id}'), Cache(maxAge: 120)]
+function CachedItemPage(int $id): Node
+{
+    return (
+        <Document>
+            <h1 id="item">Item {{ id }}</h1>
+            <CacheBadge />
+        </Document>
+    );
+}
+
+// A function page with an entity: no entity is a 404.
+#[Page('/cache/scientists/{id:scientist}'), Cache(maxAge: 60)]
+function CachedScientistPage(Scientist $scientist): Node
+{
+    return (
+        <Document>
+            <h1>{{ scientist.name }}</h1>
+        </Document>
+    );
+}
+
+// A page that reads the session: Symfony makes its response private.
+#[Page('/cache/session'), Cache(maxAge: 60)]
+function CachedSessionPage(Request $request): Node
+{
+    $name = $request->getSession()->get('name', 'guest');
+
+    return (
+        <Document>
+            <h1>Hello {{ name }}</h1>
+        </Document>
+    );
+}
+
+// A shared cache that keeps the page longer than its state is valid.
+#[Page('/cache/long'), Cache(maxAge: 86400)]
+function CachedLongPage(): Node
+{
+    return (
+        <Document>
+            <h1>Long</h1>
+        </Document>
+    );
+}
+
+// A page that redirects from its mount().
+#[Page('/cache/redirect'), Cache(maxAge: 60)]
+final class CachedRedirectPage
+{
+    public function mount(): RedirectTo
+    {
+        return new RedirectTo(AboutPage(...));
+    }
+
+    public function render(): Node
+    {
+        return <Document><h1>Never</h1></Document>;
+    }
+}
+
+// A page with #[Broadcast]: it subscribes, and its response keeps the cookie of the hub with
+// private updates.
+#[Page('/cache/live'), Cache(maxAge: 60), Broadcast]
+function CachedLivePage(): Node
+{
+    return (
+        <Document>
+            <h1>Live</h1>
+        </Document>
+    );
+}
+
+#[Component]
+function CacheBrokenNotes(): Node
+{
+    throw new \RuntimeException('The notes are down.');
+}
+
+// A <Suspense> whose children throw: the page shows the fallback, and the cache must not keep it.
+#[Page('/cache/broken'), Cache(maxAge: 60)]
+function CachedBrokenPage(): Node
+{
+    return (
+        <Document>
+            <Suspense>
+                <Suspense.fallback><p id="broken-fallback">Loading the notes…</p></Suspense.fallback>
+                <CacheBrokenNotes />
+            </Suspense>
+        </Document>
+    );
+}
+
+// A page that a change of an order purges (see CachePurgeContainerTest).
+#[Page('/cache/orders'), Cache(maxAge: 60, on: ShopOrder::class)]
+function CachedOrdersPage(): Node
+{
+    return (
+        <Document>
+            <h1>Orders</h1>
+        </Document>
+    );
+}

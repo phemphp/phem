@@ -29,6 +29,12 @@ phem:
             css: null
             theme: {}
         service: null
+    cache:
+        purger: phem.cache.souin_purger
+        tags_header: Surrogate-Key
+        tags_separator: ', '
+        souin:
+            url: 'http://localhost/souin-api/souin'
     mercure:
         hub_url: '/.well-known/mercure'
         subscriber_key: null
@@ -97,6 +103,17 @@ The `class_merger` options set how `classes()` merges the classes of the caller.
 | `class_merger.service` | `null` | The id of a `Phem\Dom\ClassMerger` service of the app. Set this or `tailwind`, not both |
 
 The valid keys of `theme` are `animate`, `aspect`, `blur`, `breakpoint`, `color`, `container`, `drop-shadow`, `ease`, `font`, `font-weight`, `inset-shadow`, `leading`, `perspective`, `radius`, `shadow`, `spacing`, `text`, `text-shadow` and `tracking`. Another key fails the container build.
+
+## Cache
+
+The `cache` options set the shared HTTP cache of the pages with `#[Cache]`. See [Cache pages in an HTTP cache](caching.md).
+
+| Option | Default | What it does |
+|---|---|---|
+| `cache.purger` | `phem.cache.souin_purger` | The id of the `Phem\Cache\CachePurger` service that purges the cache tags after a Doctrine flush. The default purges the Souin cache of FrankenPHP and needs `symfony/http-client`. `null` turns off the purge |
+| `cache.tags_header` | `Surrogate-Key` | The header of the cache tags of a page response. Souin and Fastly read `Surrogate-Key`, Cloudflare reads `Cache-Tag`. The Souin purger needs `Surrogate-Key` |
+| `cache.tags_separator` | `', '` | The separator of the cache tags in the header: `', '` or `','` for Souin and Cloudflare, `' '` for Fastly and the `xkey` module of Varnish (not with the Souin purger) |
+| `cache.souin.url` | `http://localhost/souin-api/souin` | The URL of the `souin` endpoint of the Souin API, for the server. See [Set up Souin in FrankenPHP](caching.md#set-up-souin-in-frankenphp) |
 
 ## Mercure
 

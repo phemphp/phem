@@ -14,10 +14,12 @@ declare(strict_types=1);
 namespace Phem;
 
 use Doctrine\ORM\EntityManagerInterface;
+use Phem\DependencyInjection\CachePass;
 use Phem\DependencyInjection\ComponentPass;
 use Phem\DependencyInjection\DirectUploaderPass;
 use Phem\DependencyInjection\EntityBroadcastPass;
 use Phem\DependencyInjection\TailwindTheme;
+use Phem\DependencyInjection\TestCachePurgerPass;
 use Phem\DependencyInjection\TestPublisherPass;
 use Phem\DependencyInjection\TestServerErrorsPass;
 use Phem\Dom\TailwindClassMerger;
@@ -52,6 +54,7 @@ use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
 use Symfony\Component\Form\FormTypeExtensionInterface;
+use Symfony\Component\HttpClient\HttpClient;
 use Symfony\Component\HttpKernel\Attribute\RateLimit;
 use Symfony\Component\HttpKernel\Bundle\AbstractBundle;
 use Symfony\Component\RateLimiter\RateLimiterFactoryInterface;
@@ -75,7 +78,7 @@ final class PhemBundle extends AbstractBundle
     }
 
     /**
-     * @param array{build_dir: string, secret: string, state_max_age: int, state_bind_session: bool, state_cache: bool, state_cache_min_size: int, max_event_size: int, max_upload_size: int, upload_chunk_size: int, upload_dir: string, upload_dir_max_size: int, upload_dir_max_files: int, suspense_stream: bool, show_exceptions: bool|null, class_merger: array{tailwind: array{enabled: bool, prefix: string|null, cache: string|null, css: string|null, theme: array<string, list<string>>}, service: string|null}, mercure: array{hub_url: string, subscriber_key: string|null, issuer: string, cookie_name: string, publisher_key: string|null, publish_url: string|null}, pwa: array{enabled: bool, name: string|null, short_name: string|null, description: string|null, lang: string|null, start_url: string, scope: string, display: string, theme_color: string|null, background_color: string|null, icons: list<array{src: string, sizes: string, type: string|null, purpose: string|null}>, offline_page: string|null, manifest_path: string, service_worker_path: string, cache: array{pages: bool, max_pages: int, assets: bool, assets_prefix: string, precache: list<string>}}} $config
+     * @param array{build_dir: string, secret: string, state_max_age: int, state_bind_session: bool, state_cache: bool, state_cache_min_size: int, max_event_size: int, max_upload_size: int, upload_chunk_size: int, upload_dir: string, upload_dir_max_size: int, upload_dir_max_files: int, suspense_stream: bool, cache: array{purger: string|null, tags_header: string, tags_separator: string, souin: array{url: string}}, show_exceptions: bool|null, class_merger: array{tailwind: array{enabled: bool, prefix: string|null, cache: string|null, css: string|null, theme: array<string, list<string>>}, service: string|null}, mercure: array{hub_url: string, subscriber_key: string|null, issuer: string, cookie_name: string, publisher_key: string|null, publish_url: string|null}, pwa: array{enabled: bool, name: string|null, short_name: string|null, description: string|null, lang: string|null, start_url: string, scope: string, display: string, theme_color: string|null, background_color: string|null, icons: list<array{src: string, sizes: string, type: string|null, purpose: string|null}>, offline_page: string|null, manifest_path: string, service_worker_path: string, cache: array{pages: bool, max_pages: int, assets: bool, assets_prefix: string, precache: list<string>}}} $config
      */
     public function loadExtension(array $config, ContainerConfigurator $container, ContainerBuilder $builder): void
     {
@@ -96,6 +99,27 @@ final class PhemBundle extends AbstractBundle
         if (!$config['suspense_stream']) {
             $container->services()->get('phem.page_renderer')->arg(9, null);
             $container->services()->remove('phem.page_stream');
+        }
+
+        $cache = $config['cache'];
+        $container->parameters()
+            ->set('phem.cache.purger', $cache['purger'])
+            ->set('phem.cache.tags_header', $cache['tags_header'])
+            ->set('phem.cache.tags_separator', $cache['tags_separator']);
+        $container->services()->get('phem.listener.cached_page')
+            ->arg(1, $cache['tags_header'])
+            ->arg(2, $cache['tags_separator'])
+            ->arg(3, $config['state_max_age']);
+
+        $souin = class_exists(HttpClient::class);
+        if ($souin) {
+            $container->services()->get('phem.cache.souin_purger')
+                ->arg(1, $cache['souin']['url']);
+        }
+
+        // With no Symfony HttpClient, the Souin purger does not exist (see CachePass).
+        if (null !== $cache['purger'] && ($souin || 'phem.cache.souin_purger' !== $cache['purger'])) {
+            $container->services()->alias('phem.cache.purger', $cache['purger']);
         }
 
         $container->services()->get('phem.error_page_renderer')
@@ -316,7 +340,9 @@ final class PhemBundle extends AbstractBundle
         // Before the autoconfiguration passes, so the component services are autoconfigured.
         $container->addCompilerPass(new ComponentPass(), PassConfig::TYPE_BEFORE_OPTIMIZATION, 200);
         $container->addCompilerPass(new EntityBroadcastPass(), PassConfig::TYPE_BEFORE_OPTIMIZATION, 199);
+        $container->addCompilerPass(new CachePass(), PassConfig::TYPE_BEFORE_OPTIMIZATION, 198);
         $container->addCompilerPass(new TestPublisherPass());
+        $container->addCompilerPass(new TestCachePurgerPass());
         $container->addCompilerPass(new TestServerErrorsPass());
         $container->addCompilerPass(new DirectUploaderPass());
     }

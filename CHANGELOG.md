@@ -8,6 +8,27 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- A class of `#[Broadcast(on:)]` that does not exist fails the container build, not each Doctrine
+  flush.
+- A page with `#[Cache(maxAge: 1800, on: [Post::class])]` gets `Cache-Control: public,
+  s-maxage=1800` and a header with its cache tags: the topics of its URL and of its components
+  with `#[Broadcast]`. After a Doctrine flush that changes an entity of `on:` (or of the
+  `#[Broadcast(on:)]` of the page or of a component that it renders), Phem purges these tags at
+  the end of the request through a `Phem\Cache\CachePurger`, before it publishes the refreshes.
+  The default purger uses the surrogate keys API of Souin, the Caddy cache of FrankenPHP, and
+  needs `symfony/http-client`. The options are `phem.cache.purger`, `phem.cache.tags_header`
+  (default `Surrogate-Key`), `phem.cache.tags_separator` (default `', '`, `' '` for Fastly) and
+  `phem.cache.souin.url`. A `<Suspense>` on a cached page renders its children in the page,
+  with no stream; a lazy boundary still loads with an event. When its children throw, the
+  response gets no cache headers. A cached page that reads the
+  session, whose request a stateless firewall authenticated, that sets a cookie, that gets
+  private updates, or whose `maxAge` is over half of `state_max_age` throws in debug mode, and
+  stays out of the cache with an error in the log in production. `#[Cache]` on a component, a
+  `maxAge` that is not positive, a class of `on:` that does not exist, and a purger that
+  implements `Phem\Cache\CacheTagsFormat` (the Souin purger does) with another header or
+  separator, and a purger that is not a service fail the container build. The state of a
+  cached page is not bound to the session. The tests get a `Phem\Cache\MemoryCachePurger`
+  (`phem.test.cache_purger`). See [Caching](docs/caching.md).
 - A link with `phem:modal` opens its page in a modal over the current page, and the URL becomes
   the URL of the link (Next.js intercepting routes). The browser fetches the page with the
   `X-Phem-Modal: 1` header and shows its `<Root>` in a `<dialog data-phem-modal-route>`, with no

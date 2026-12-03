@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace Phem\Http;
 
+use Phem\Cache\PageCacheTags;
 use Phem\Metadata\ComponentMetadata;
 use Phem\Path\PathResolver;
 use Phem\Rendering\PageRedirect;
@@ -50,13 +51,15 @@ final class PageRenderer
         private readonly ?Subscription $subscription = null,
         private readonly ?PageStream $stream = null,
         private readonly StateSizeLimit $limit = new StateSizeLimit(),
+        private readonly ?PageCacheTags $cacheTags = null,
     ) {
     }
 
     /**
      * The response of the page: its HTML with the `<!DOCTYPE html>`, streamed when it has
-     * `<Suspense>` boundaries to load (see PageStream). A 302 when the `mount()` of the page, or
-     * the function page, returns a Phem\RedirectTo.
+     * `<Suspense>` boundaries to load (see PageStream). A page with #[Cache] renders its
+     * boundaries in the page, and the request gets its cache tags (see PageCacheTags). A 302 when
+     * the `mount()` of the page, or the function page, returns a Phem\RedirectTo.
      *
      * @throws NotFoundHttpException when a #[Path] prop gets no value (for example no entity)
      */
@@ -70,7 +73,7 @@ final class PageRenderer
             throw new NotFoundHttpException($e->getMessage(), $e);
         }
 
-        $tree = new Tree($page, props: $props, values: $values, query: $request->query->all(), suspense: $this->suspenseLoad($request));
+        $tree = new Tree($page, props: $props, values: $values, query: $request->query->all(), suspense: $this->suspenseLoad($page, $request));
 
         try {
             $html = $this->renderer->render($tree);
@@ -81,6 +84,8 @@ final class PageRenderer
         if (null === $tree->rootFiber) {
             throw new \LogicException(\sprintf('The page "%s" renders no <Root>: render it in a document component with `<Root>{{ children }}</Root>` (see "%s").', $page, Root::class));
         }
+
+        $this->cacheTags?->tag($tree, $request);
 
         if (null === $this->stream || !$tree->hasDeferred()) {
             return new Response("<!DOCTYPE html>\n".str_replace($tree->rootToken(), $this->stateAttributes($tree, $request), $html));
@@ -107,8 +112,13 @@ final class PageRenderer
         return RootElement::state($state, $signature, $this->url->of($tree), $this->cache->inlineSize()).('' !== $stream ? ' '.$stream : '');
     }
 
-    private function suspenseLoad(Request $request): SuspenseLoad
+    private function suspenseLoad(string $page, Request $request): SuspenseLoad
     {
+        // A shared cache keeps the full page: no stream, and no fallback of a boundary.
+        if (null !== $this->metadata->cache($page)) {
+            return SuspenseLoad::Inline;
+        }
+
         if (null === $this->stream) {
             return SuspenseLoad::Event;
         }

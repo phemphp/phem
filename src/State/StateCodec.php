@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace Phem\State;
 
+use Phem\Metadata\ComponentMetadata;
 use Symfony\Component\HttpFoundation\Request;
 
 /**
@@ -22,6 +23,9 @@ use Symfony\Component\HttpFoundation\Request;
  * A signature does not make a state trusted: the browser can send back any state that the
  * server signed for the page before. Keep limits and security decisions in the database or the
  * session, not in #[State].
+ *
+ * The state of a page with #[Cache] is not bound to the session: a shared cache gives the same
+ * state to all the visitors.
  */
 final class StateCodec
 {
@@ -36,6 +40,7 @@ final class StateCodec
         private readonly int $maxAge = 3600,
         private readonly bool $bindSession = true,
         private readonly ?\Closure $clock = null,
+        private readonly ComponentMetadata $metadata = new ComponentMetadata(),
     ) {
         if ('' === $secret) {
             throw new \InvalidArgumentException('Phem needs a secret to sign the browser state: set APP_SECRET (framework.secret) or the phem.secret option.');
@@ -88,16 +93,17 @@ final class StateCodec
 
     private function sign(string $json, string $page, int $issuedAt, ?Request $request): string
     {
-        return hash_hmac('sha256', $page."\n".$issuedAt."\n".$this->session($request)."\n".$json, $this->secret);
+        return hash_hmac('sha256', $page."\n".$issuedAt."\n".$this->session($page, $request)."\n".$json, $this->secret);
     }
 
     /**
      * The session id with `bind_session`: the id of the session that the request started, or
-     * else the id in the session cookie. It does not start a session.
+     * else the id in the session cookie. It does not start a session. A page with #[Cache] has
+     * no session id.
      */
-    private function session(?Request $request): string
+    private function session(string $page, ?Request $request): string
     {
-        if (!$this->bindSession || null === $request || !$request->hasSession()) {
+        if (!$this->bindSession || null === $request || !$request->hasSession() || null !== $this->metadata->cache($page)) {
             return '';
         }
 

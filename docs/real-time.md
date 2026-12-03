@@ -142,7 +142,9 @@ Give a list of fields to refresh only after an update of these fields. A field c
 
 A flush doesn’t write the inverse side of an association (`mappedBy`), such as `Order::$lines`. To refresh when the lines change, add `OrderLine::class` to `on:`.
 
-Phem checks the classes and the fields at the first flush. A class that isn’t a Doctrine entity, a field that the entity doesn’t have, or the inverse side of an association throws a `LogicException`.
+A class of `on:` that doesn’t exist fails the container build with a `LogicException`. Phem checks the Doctrine mapping at the first flush: a class that isn’t a Doctrine entity, a field that the entity doesn’t have, or the inverse side of an association throws a `LogicException`.
+
+The same rules purge the pages with `#[Cache]` from a shared HTTP cache (see [Purge the cache when the data changes](caching.md#purge-the-cache-when-the-data-changes)).
 
 ### Know the limits
 

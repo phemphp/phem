@@ -35,25 +35,11 @@ Features of React 19 and Next.js that Phem does not have yet, from the compariso
 2026-12-02. They fit the Phem approach. The items are in the order of their value. The syntax is
 a proposal, not an existing API.
 
-### 1. Cached pages with partial prerendering (Next.js ISR, `revalidateTag`, PPR)
+### 1. Partial prerendering of cached pages (Next.js PPR)
 
-- **Gap:** a page has no cache that Phem purges when its data changes. A streamed page has no
-  HTTP cache.
-- **Example:** `#[Broadcast(on:)]` already knows which URLs show an entity. The same data can
-  purge a cached page:
-
-  ```php
-  #[Page('/posts/{slug:post}'), Cache(maxAge: 3600, on: [Post::class, Comment::class])]
-  final class PostPage { /* … */ }
-  ```
-
-  ```http
-  Cache-Control: public, s-maxage=3600
-  Cache-Tags: phem-post-42
-  ```
-
-  After a flush that changes Post 42, Phem purges the tag in the Symfony HttpCache, or in a CDN
-  through an adapter interface.
+- `#[Cache]` and the purge exist (see docs/caching.md).
+- **Gap:** a cached page renders its `<Suspense>` boundaries in the page, so the cache miss
+  waits for all of them, and the page cannot show data for each user outside a `lazy` boundary.
 - **To analyze:** partial prerendering: the cache keeps the shell of the page, and each
   `<Suspense>` in it loads as `lazy`. The page loads at the speed of a static page and still
   shows data for each user, for example the cart.

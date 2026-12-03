@@ -22,6 +22,8 @@ use Phem\Argument\RequestAttributeValueResolver;
 use Phem\Argument\ServiceValueResolver;
 use Phem\Binding\PropBinder;
 use Phem\BrowserEventDispatcher;
+use Phem\Cache\PageCacheTags;
+use Phem\Cache\SouinCachePurger;
 use Phem\Command\RenderCommand;
 use Phem\Command\WarmupCommand;
 use Phem\Controller\EventController;
@@ -30,6 +32,7 @@ use Phem\Dom\ClassAttribute;
 use Phem\Dom\ClassMerger;
 use Phem\Dom\UniqueClassMerger;
 use Phem\Event;
+use Phem\EventListener\CachedPageListener;
 use Phem\EventListener\PageAttributesListener;
 use Phem\EventListener\PageStreamListener;
 use Phem\EventListener\SourceMapListener;
@@ -121,6 +124,7 @@ use Phem\Upload\UploadController;
 use Phem\Upload\UploadResolver;
 use Phem\Upload\UploadToken;
 use Symfony\Component\DependencyInjection\ContainerInterface;
+use Symfony\Component\HttpClient\HttpClient;
 
 return static function (ContainerConfigurator $container): void {
     $services = $container->services();
@@ -182,7 +186,7 @@ return static function (ContainerConfigurator $container): void {
         ->args([service('phem.metadata')]);
 
     $services->set('phem.state_codec', StateCodec::class)
-        ->args([abstract_arg('secret, set by PhemBundle'), 86400, false]);
+        ->args([abstract_arg('secret, set by PhemBundle'), 86400, false, null, service('phem.metadata')]);
     $services->alias(StateCodec::class, 'phem.state_codec');
 
     $services->set('phem.state_validator', StateValidator::class)
@@ -586,6 +590,35 @@ return static function (ContainerConfigurator $container): void {
         // After the session listener of Symfony (-1000).
         ->tag('kernel.event_listener', ['event' => 'kernel.response', 'method' => 'onKernelResponse', 'priority' => -1001]);
 
+    /*
+     * The shared HTTP cache of the pages with #[Cache]
+     */
+
+    $services->set('phem.page_cache_tags', PageCacheTags::class)
+        ->args([service('phem.topics'), service('phem.metadata')]);
+
+    $services->set('phem.listener.cached_page', CachedPageListener::class)
+        ->args([
+            service('phem.subscription'),
+            abstract_arg('the header of the cache tags, set by PhemBundle'),
+            abstract_arg('the separator of the cache tags, set by PhemBundle'),
+            abstract_arg('the state_max_age option, set by PhemBundle'),
+            param('kernel.debug'),
+            service('logger')->nullOnInvalid(),
+            service('security.untracked_token_storage')->nullOnInvalid(),
+        ])
+        // After the session listener of Symfony (-1000) and the cookie of the hub (-50).
+        ->tag('kernel.event_listener', ['event' => 'kernel.response', 'method' => 'onKernelResponse', 'priority' => -1001]);
+
+    if (class_exists(HttpClient::class)) {
+        $services->set('phem.cache.souin_purger', SouinCachePurger::class)
+            ->args([
+                service('http_client'),
+                abstract_arg('the URL of the Souin API, set by PhemBundle'),
+                service('logger')->nullOnInvalid(),
+            ]);
+    }
+
     $services->set('phem.page_renderer', PageRenderer::class)
         ->args([
             service('phem.renderer'),
@@ -599,6 +632,7 @@ return static function (ContainerConfigurator $container): void {
             service('phem.subscription'),
             service('phem.page_stream'),
             service('phem.state_size_limit'),
+            service('phem.page_cache_tags'),
         ]);
     $services->alias(PageRenderer::class, 'phem.page_renderer');
 

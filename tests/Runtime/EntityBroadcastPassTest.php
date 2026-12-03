@@ -16,6 +16,7 @@ namespace Phem\Tests\Runtime;
 use Phem\DependencyInjection\EntityBroadcastPass;
 use Phem\Tests\Fixtures\ShopAlerts;
 use Phem\Tests\Fixtures\ShopOrderPage;
+use Phem\Tests\Fixtures\UnknownBroadcastEntity;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Config\Resource\ResourceInterface;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
@@ -23,6 +24,7 @@ use Symfony\Component\DependencyInjection\Definition;
 use Symfony\Component\Filesystem\Filesystem;
 
 require_once \dirname(__DIR__).'/Fixtures/EntityBroadcasting.php';
+require_once \dirname(__DIR__).'/Fixtures/InvalidBroadcasts.php';
 
 final class EntityBroadcastPassTest extends TestCase
 {
@@ -73,6 +75,16 @@ final class EntityBroadcastPassTest extends TestCase
 
         self::assertFalse($container->hasDefinition('phem.entity_refreshes'));
         self::assertFalse($container->hasDefinition('phem.entity_broadcast_listener'));
+    }
+
+    public function testAnInvalidOnFailsTheBuild(): void
+    {
+        $container = $this->container([UnknownBroadcastEntity::class => ['kind' => 'class']], []);
+
+        $this->expectException(\LogicException::class);
+        $this->expectExceptionMessage('"'.UnknownBroadcastEntity::class.'" has #[Broadcast(on: ...)] with the class "App\NoSuchEntity", which does not exist.');
+
+        new EntityBroadcastPass()->process($container);
     }
 
     /**

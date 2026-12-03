@@ -14,8 +14,7 @@ declare(strict_types=1);
 namespace Phem\EventListener;
 
 use Phem\Attribute\Page;
-use Symfony\Component\HttpFoundation\Request;
-use Symfony\Component\HttpFoundation\Session\Session;
+use Phem\Http\SessionUse;
 use Symfony\Component\HttpKernel\Event\ResponseEvent;
 
 /**
@@ -36,22 +35,10 @@ final class PwaPageCacheListener
         $request = $event->getRequest();
         $offline = $request->attributes->get(Page::OFFLINE);
 
-        if (true === $offline || (false !== $offline && !self::usedSession($request))) {
+        if (true === $offline || (false !== $offline && !SessionUse::used($request))) {
             return;
         }
 
         $event->getResponse()->headers->set(self::HEADER, 'no');
-    }
-
-    // The rule of the session listener of Symfony (AbstractSessionListener).
-    private static function usedSession(Request $request): bool
-    {
-        if (!$request->hasSession()) {
-            return false;
-        }
-
-        $session = $request->getSession();
-
-        return $session instanceof Session ? 0 !== $session->getUsageIndex() : $session->isStarted();
     }
 }

@@ -35,6 +35,7 @@ export const navigation: NavGroup[] = [
             { slug: 'client-side', label: 'Client-Side' },
             { slug: 'controllers', label: 'Controllers' },
             { slug: 'real-time', label: 'Real-Time' },
+            { slug: 'caching', label: 'Caching' },
             { slug: 'resilience', label: 'Resilience' },
             { slug: 'pwa', label: 'PWA' },
             { slug: 'security', label: 'Security' },

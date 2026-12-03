@@ -33,6 +33,11 @@ final class TestKernel extends PhemTestKernel
             $bundles[] = new WebProfilerBundle();
         }
 
+        // The Doctrine services of Phem, with the `doctrine` service of the test (see CachePurgeContainerTest).
+        if ('doctrine' === $this->environment) {
+            $bundles[] = new DoctrineBundle();
+        }
+
         return $bundles;
     }
 
@@ -82,6 +87,15 @@ final class TestKernel extends PhemTestKernel
                 'cache' => ['pages' => true, 'precache' => ['/']],
             ]]);
             // The pages of Ui/Pwa use the session.
+            $container->extension('framework', ['session' => ['storage_factory_id' => 'session.storage.factory.mock_file']]);
+        }
+
+        if ('cache' === $this->environment || 'cache_nodebug' === $this->environment) {
+            // The pages with #[Cache] with a session, private updates, and the header of Cloudflare (see CachedPageTest).
+            $container->extension('phem', [
+                'cache' => ['purger' => null, 'tags_header' => 'Cache-Tag'],
+                'mercure' => ['subscriber_key' => 'subscriber-key-of-the-tests-32-bytes!'],
+            ]);
             $container->extension('framework', ['session' => ['storage_factory_id' => 'session.storage.factory.mock_file']]);
         }
 

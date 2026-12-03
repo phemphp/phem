@@ -15,6 +15,7 @@ namespace Phem\Metadata;
 
 use Phem\Attribute\Broadcast;
 use Phem\Attribute\BroadcastKey;
+use Phem\Attribute\Cache;
 use Phem\Attribute\Component;
 use Phem\Attribute\Context;
 use Phem\Attribute\Page;
@@ -65,6 +66,16 @@ final class ComponentMetadata
      * @var array<string, array<class-string, list<string>>>
      */
     private array $entityBroadcasts = [];
+
+    /**
+     * @var array<string, array<class-string, list<string>>>
+     */
+    private array $entityCaches = [];
+
+    /**
+     * @var array<string, ?Cache>
+     */
+    private array $caches = [];
 
     /**
      * @var array<string, bool>
@@ -430,22 +441,47 @@ final class ComponentMetadata
      */
     public function entityBroadcasts(string $name): array
     {
-        if (isset($this->entityBroadcasts[$name])) {
-            return $this->entityBroadcasts[$name];
+        return $this->entitiesOf($name, Broadcast::class, $this->entityBroadcasts);
+    }
+
+    /**
+     * The #[Cache] attribute of a page, or null (see Phem\Attribute\Cache).
+     *
+     * @throws \LogicException when #[Cache] is on a component, not on a page
+     */
+    public function cache(string $name): ?Cache
+    {
+        if (\array_key_exists($name, $this->caches)) {
+            return $this->caches[$name];
         }
 
-        $attribute = self::reflect($name)?->getAttributes(Broadcast::class)[0] ?? null;
-
-        $entities = [];
-        foreach ($attribute?->newInstance()->entities() ?? [] as $class => $fields) {
-            if (!class_exists($class) && !interface_exists($class)) {
-                throw new \LogicException(\sprintf('"%s" has #[Broadcast(on: ...)] with the class "%s", which does not exist.', $name, $class));
-            }
-
-            $entities[$class] = $fields;
+        $attribute = self::reflect($name)?->getAttributes(Cache::class)[0] ?? null;
+        if (null === $attribute) {
+            return $this->caches[$name] = null;
         }
 
-        return $this->entityBroadcasts[$name] = $entities;
+        if ($this->isComponent($name)) {
+            throw new \LogicException(\sprintf('"%s" has #[Cache], but it is a component: a shared cache keeps the response of a page. Put #[Cache] on the pages that render it, and #[Broadcast(on: ...)] on the component to purge them.', $name));
+        }
+
+        return $this->caches[$name] = $attribute->newInstance();
+    }
+
+    /**
+     * The entities of #[Cache(on: ...)] of a page, with the fields that purge it after an update
+     * (see Phem\Attribute\Cache::entities()).
+     *
+     * @return array<class-string, list<string>>
+     *
+     * @throws \LogicException when a class of `on` does not exist, or #[Cache] is on a component
+     */
+    public function entityCaches(string $name): array
+    {
+        if (null === $this->cache($name)) {
+            return [];
+        }
+
+        return $this->entitiesOf($name, Cache::class, $this->entityCaches);
     }
 
     /**
@@ -670,6 +706,37 @@ final class ComponentMetadata
         }
 
         return $out;
+    }
+
+    /**
+     * The entities of the `on` argument of #[Broadcast] or #[Cache], with their fields.
+     *
+     * @param class-string<Broadcast|Cache>                    $attribute
+     * @param array<string, array<class-string, list<string>>> $cache
+     *
+     * @return array<class-string, list<string>>
+     *
+     * @throws \LogicException when a class of `on` does not exist
+     */
+    private function entitiesOf(string $name, string $attribute, array &$cache): array
+    {
+        if (isset($cache[$name])) {
+            return $cache[$name];
+        }
+
+        $instance = (self::reflect($name)?->getAttributes($attribute)[0] ?? null)?->newInstance();
+        $short = substr($attribute, strrpos($attribute, '\\') + 1);
+
+        $entities = [];
+        foreach ($instance?->entities() ?? [] as $class => $fields) {
+            if (!class_exists($class) && !interface_exists($class)) {
+                throw new \LogicException(\sprintf('"%s" has #[%s(on: ...)] with the class "%s", which does not exist.', $name, $short, $class));
+            }
+
+            $entities[$class] = $fields;
+        }
+
+        return $cache[$name] = $entities;
     }
 
     /**
