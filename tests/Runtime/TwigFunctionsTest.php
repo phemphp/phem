@@ -242,6 +242,8 @@ final class TwigFunctionsTest extends TestCase
         self::assertSame('data-phem-scroll-into-view data-phem-keep-scroll', (string) $this->runtime()->attrs(['phem:scroll-into-view' => true, 'phem:keep-scroll' => true]));
         self::assertSame('data-phem-keep-scroll="end"', (string) $this->runtime()->attrs(['phem:keep-scroll' => 'end']));
         self::assertSame('', (string) $this->runtime()->attrs(['phem:scroll-into-view' => false, 'phem:keep-scroll' => null]));
+        self::assertSame('data-phem-modal', (string) $this->runtime()->attrs(['phem:modal' => true]));
+        self::assertSame('', (string) $this->runtime()->attrs(['phem:modal' => false]));
     }
 
     public function testKeepScrollTakesTrueOrEnd(): void

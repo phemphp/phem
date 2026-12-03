@@ -1,0 +1,30 @@
+---
+source: crates/phemc-codegen/tests/compile.rs
+expression: f.php
+---
+<?php /* compiled by phemc from Ui/Common/ModalLink.phem; do not edit */
+
+namespace App\Ui\Common;
+
+use Phem\Attribute\{Component, Prop};
+use Phem\Node;
+
+#[Component]
+final class ModalLink
+{
+    #[Prop] public int $id = 42;
+    #[Prop] public bool $inModal = true;
+
+    public function render(): Node
+    {
+        $rest = ['phem:modal' => true];
+
+        return (
+            new \Phem\Element('Ui/Common/ModalLink.0.twig', ['id' => $this->id, 'inModal' => $this->inModal, 'rest' => $rest])
+
+
+
+
+        );
+    }
+}

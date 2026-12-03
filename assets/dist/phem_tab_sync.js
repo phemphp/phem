@@ -3,6 +3,7 @@
 // refreshes its page: its signed state gets the changes of the event.
 //
 //     const sync = new TabSync(() => refresh())
+//     const sync = new TabSync(() => refresh(), "/photos/42") // the page of a modal route
 //     sync.announce()   // an event of this tab changed the page
 //     sync.close()
 //
@@ -62,8 +63,10 @@ export class TabSync {
   #onVisible
   #onShow
 
-  constructor(onChange) {
-    this.#path = pagePath()
+  // `path`: the path of the page of the root, when it is not the page of the browser (a page in a
+  // modal route).
+  constructor(onChange, path = pagePath()) {
+    this.#path = path
     this.#onChange = onChange
     openChannel()
     syncs.add(this)

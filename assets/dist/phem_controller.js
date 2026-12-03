@@ -6,6 +6,8 @@ import "./phem_keyboard.js"
 import "./phem_announcer.js"
 // Listens on each page: the keyboard shortcuts of `phem:shortcut`.
 import "./phem_shortcut.js"
+// Listens on each page: the `phem:modal` links open their page in a modal.
+import "./phem_modal_route.js"
 // Keeps the scroll position of `phem:keep-scroll` in each render, and scrolls to a new
 // `phem:scroll-into-view` element after the morph of an event.
 import { scrollTargets, scrollToNew } from "./phem_scroll.js"
@@ -16,6 +18,8 @@ import { flushClientChanges } from "./phem_client_state.js"
 import { TEMPORARY_ID } from "./phem_ids.js"
 import { fieldsValue, textValue } from "./phem_fields.js"
 import { syncHead } from "./phem_head.js"
+import { activateScripts } from "./phem_scripts.js"
+import { elementById, rootOf } from "./phem_find.js"
 import { matchesKey } from "./phem_keys.js"
 import { OfflineQueue } from "./phem_offline_queue.js"
 import { TabSync } from "./phem_tab_sync.js"
@@ -140,11 +144,55 @@ function formTakesKeys(el, field) {
 // keeps it for the next load of the page.
 class PageLeft extends Error {}
 
-// The URL of the page with no fragment: the key of its events in the offline queue.
-function pageUrl() {
-  const url = new URL(window.location.href)
+// A URL with no fragment: the key of the events of a page in the offline queue.
+function withoutHash(href) {
+  const url = new URL(href, window.location.href)
   url.hash = ""
   return url.href
+}
+
+// The attribute of the streams of a root while the page has a second root (a page in a modal
+// route, see phem_modal_route.js): the root finds their targets in its own element.
+const SCOPE = "data-phem-scope"
+let scopes = 0
+
+// Marks each stream of `streams` (HTML) with the scope of a root.
+function scopeStreams(streams, scope) {
+  const template = document.createElement("template")
+  template.innerHTML = streams
+  for (const stream of template.content.querySelectorAll("turbo-stream")) stream.setAttribute(SCOPE, scope)
+
+  return template.innerHTML
+}
+
+// The targets of a stream in `root` (the root itself or an element in it), as Turbo finds them in
+// the document.
+function targetsIn(root, stream) {
+  const id = stream.getAttribute("target")
+  if (id) {
+    const el = elementById(root, id)
+    return el ? [el] : []
+  }
+
+  const selector = stream.getAttribute("targets")
+  if (!selector) return []
+
+  return [...(root.matches(selector) ? [root] : []), ...root.querySelectorAll(selector)]
+}
+
+// The targets of a stream out of all the roots of the page (the layout of the document), as Turbo
+// finds them in the document.
+function targetsOutOfRoots(stream) {
+  const id = stream.getAttribute("target")
+  if (id) {
+    const el = document.getElementById(id)
+    return el && !rootOf(el) ? [el] : []
+  }
+
+  const selector = stream.getAttribute("targets")
+  if (!selector) return []
+
+  return [...document.querySelectorAll(selector)].filter((el) => !rootOf(el))
 }
 
 // The value of a field of a form, to compare it with a later value.
@@ -646,8 +694,7 @@ function componentOf(el) {
 // in a component.
 function removeDuplicates(target, stream) {
   for (const el of stream.querySelector("template")?.content.children ?? []) {
-    const old = el.id ? document.getElementById(el.id) : null
-    if (old && target.contains(old)) old.remove()
+    elementById(target, el.id)?.remove()
   }
 }
 
@@ -807,18 +854,6 @@ function lockControl(control, lock = lockOf(control)) {
   return lock
 }
 
-// Copies of the scripts of a fragment: a script of a `<template>` does not run when it goes in the
-// page, but a copy does, as in the page.
-function activateScripts(fragment) {
-  for (const script of fragment.querySelectorAll("script")) {
-    const copy = document.createElement("script")
-    for (const { name, value } of script.attributes) copy.setAttribute(name, value)
-    copy.nonce = script.nonce
-    copy.textContent = script.textContent
-    script.replaceWith(copy)
-  }
-}
-
 // The end of a streamed page (see Phem\Http\PageStream): the `<Suspense>` boundaries that the
 // scripts of the stream did not put in the page (a CSP that blocks the scripts), and the state of
 // the page, in the attributes of the root element. False when the stream failed: the page has no
@@ -899,6 +934,28 @@ export default class PhemController extends Controller {
     offlineQueueMaxAge: { type: Number, default: 3600 },
     // After an event of the user, the other tabs of the same page refresh (see TabSync).
     syncTabs: { type: Boolean, default: false },
+    // The URL of the page of this root, while the browser shows another URL or another root:
+    // a page in a modal route, and the page under it (see phem_modal_route.js). With no value,
+    // the root belongs to the URL of the browser.
+    url: String,
+  }
+
+  // The URL of the page of this root: its events go to this URL. A value of another origin does
+  // not count: the events go only to the origin of the page.
+  pageUrl() {
+    if (!this.urlValue) return window.location.href
+
+    const url = new URL(this.urlValue, window.location.href)
+    if (url.origin === window.location.origin) return url.href
+
+    return window.location.href
+  }
+
+  // A `url` value of another origin does not count (see pageUrl()): one error for each new value.
+  urlValueChanged(value) {
+    if (!value || new URL(value, window.location.href).origin === window.location.origin) return
+
+    console.error("[phem] the url value of a root has another origin: its events go to the URL of the page", value)
   }
 
   connect() {
@@ -931,7 +988,7 @@ export default class PhemController extends Controller {
     this.runningJob = null
     this.offlineQueue = this.offlineQueueValue && OfflineQueue.supported() ? new OfflineQueue() : null
     // The events that an earlier load of this page did not send go first (see replayOfflineQueue()).
-    if (this.offlineQueue) this.queue = this.offlineQueue.take(pageUrl(), this.offlineQueueMaxAgeValue).then(
+    if (this.offlineQueue) this.queue = this.offlineQueue.take(withoutHash(this.pageUrl()), this.offlineQueueMaxAgeValue).then(
       (records) => this.replayOfflineQueue(records),
       (e) => console.warn("[phem] the offline queue could not be read", e),
     )
@@ -1097,11 +1154,30 @@ export default class PhemController extends Controller {
 
     // The attributes in the `data-phem-client` list of an element belong to the client (a Stimulus
     // controller): the morph does not change them.
+    // The `url` value of the root belongs to the client too (see phem_modal_route.js).
     this.keepClient = (event) => {
+      const name = event.detail.attributeName
       const names = event.target.getAttribute?.("data-phem-client")
-      if (names && names.split(/\s+/).includes(event.detail.attributeName)) event.preventDefault()
+      if (names && names.split(/\s+/).includes(name)) event.preventDefault()
+      else if (event.target === this.element && name === "data-phem-url-value") event.preventDefault()
     }
     this.element.addEventListener("turbo:before-morph-attribute", this.keepClient)
+
+    // While the page has a second root (a modal route), each stream of this root finds its targets
+    // in this root (see scoped()), and else out of all the roots (the layout of the document) for
+    // the root under the modal, never in the other root: it can have elements with the same ids or the same components.
+    // Before keyMorph, which reads them.
+    this.streamScope = String(++scopes)
+    this.scopeTargets = (event) => {
+      const stream = event.detail.newStream
+      if (stream.getAttribute(SCOPE) !== this.streamScope) return
+
+      // The layout belongs to the page under the modal: a push of both roots changes it once.
+      const own = targetsIn(this.element, stream)
+      const targets = own.length || this.element.closest("[data-phem-modal-route]") ? own : targetsOutOfRoots(stream)
+      Object.defineProperty(stream, "targetElements", { value: targets, configurable: true })
+    }
+    document.addEventListener("turbo:before-stream-render", this.scopeTargets)
 
     // The morph matches the elements by their id, and else by their position. While the morph of a
     // stream runs, each component and each element with a `key` and no id has an id from its fiber
@@ -1116,9 +1192,13 @@ export default class PhemController extends Controller {
       const stream = event.detail.newStream
       if (stream.getAttribute("method") !== "morph") return
 
-      const id = stream.getAttribute("target")
-      const selector = stream.getAttribute("targets")
-      const target = id ? document.getElementById(id) : selector ? document.querySelector(selector) : null
+      // A stream of another root: its scope gives its targets after this listener. A stream with
+      // no target is not a morph of this page.
+      const scope = stream.getAttribute(SCOPE)
+      if (scope !== null && scope !== this.streamScope) return
+      if (!stream.hasAttribute("target") && !stream.hasAttribute("targets")) return
+
+      const target = stream.targetElements[0]
       if (!target || !this.element.contains(target)) return
 
       // The state before the event, for the runs of kept components: the controller sets the
@@ -1228,6 +1308,19 @@ export default class PhemController extends Controller {
     this.guardStart = (event) => {
       if (null !== this.confirmed && event.detail?.url === this.confirmed) this.leaving = true
     }
+    // A modal route asks before the page in it leaves (see mayLeave() in phem_modal_route.js):
+    // the message of the guard of a dirty field.
+    this.guardLeave = (event) => {
+      // The user confirmed: no other question until the page leaves.
+      if (event.detail.confirmed) {
+        this.leaving = true
+        return
+      }
+
+      const guard = this.dirtyGuard()
+      if (guard) event.detail.message = guard.getAttribute("data-phem-guard") || this.guardMessageValue
+    }
+    this.element.addEventListener("phem:leave", this.guardLeave)
     window.addEventListener("beforeunload", this.guardUnload)
     document.addEventListener("turbo:click", this.hashClick)
     document.addEventListener("turbo:click", this.guardClick)
@@ -1278,7 +1371,7 @@ export default class PhemController extends Controller {
     this.openStream()
 
     // An event of another tab of this page: the content of the root element is stale.
-    this.tabSync = this.syncTabsValue && TabSync.supported() ? new TabSync(() => this.markContentStale() && this.scheduleRefresh()) : null
+    this.tabSync = this.syncTabsValue && TabSync.supported() ? new TabSync(() => this.markContentStale() && this.scheduleRefresh(), new URL(this.pageUrl()).pathname) : null
   }
 
   disconnect() {
@@ -1305,6 +1398,7 @@ export default class PhemController extends Controller {
     document.removeEventListener("turbo:before-cache", this.dropForCache)
     this.heldEvents.drop(() => true)
     this.element.removeEventListener("turbo:before-morph-attribute", this.keepClient)
+    document.removeEventListener("turbo:before-stream-render", this.scopeTargets)
     document.removeEventListener("turbo:before-stream-render", this.keyMorph)
     this.element.removeEventListener("focusout", this.flushOnBlur)
     for (const pending of this.pending.values()) pending.forEach(({ timer }) => clearTimeout(timer))
@@ -1314,6 +1408,7 @@ export default class PhemController extends Controller {
     window.removeEventListener("offline", this.queueOffline)
     this.element.removeEventListener("input", this.showDirty)
     this.element.removeEventListener("change", this.showDirty)
+    this.element.removeEventListener("phem:leave", this.guardLeave)
     window.removeEventListener("beforeunload", this.guardUnload)
     document.removeEventListener("turbo:click", this.hashClick)
     document.removeEventListener("turbo:click", this.guardClick)
@@ -1406,8 +1501,8 @@ export default class PhemController extends Controller {
 
     for (const stream of message.content.querySelectorAll("turbo-stream")) {
       const action = stream.getAttribute("action")
-      const target = document.getElementById(stream.getAttribute("target") ?? "")
-      const inRoot = target !== null && this.element.contains(target)
+      const target = elementById(this.element, stream.getAttribute("target"))
+      const inRoot = target !== null
 
       if (action === "phem-refresh") {
         stream.remove()
@@ -1431,7 +1526,7 @@ export default class PhemController extends Controller {
       console.debug("[phem] push", data)
       this.pushing++
       try {
-        renderStreamMessage(message.innerHTML)
+        renderStreamMessage(this.scoped(message.innerHTML))
       } catch (e) {
         // The push did not render: the page is not busy with it.
         this.pushing--
@@ -1487,11 +1582,11 @@ export default class PhemController extends Controller {
 
     for (const component of this.element.querySelectorAll(stream.getAttribute("targets") ?? ":not(*)")) {
       const fiber = component.getAttribute(FIBER)
-      const feed = document.getElementById(`${fiber}-${name}`)
-      if (rendered?.has(fiber) || !feed || !component.contains(feed)) continue
+      const feed = elementById(component, `${fiber}-${name}`)
+      if (rendered?.has(fiber) || !feed) continue
 
       if (operation === "delete") {
-        document.getElementById(`${feed.id}-${stream.getAttribute("data-phem-feed-key")}`)?.remove()
+        elementById(feed, `${feed.id}-${stream.getAttribute("data-phem-feed-key")}`)?.remove()
         continue
       }
 
@@ -1962,7 +2057,7 @@ export default class PhemController extends Controller {
 
       return segment ? { ...entry, state: segment.state, signature: segment.signature } : entry
     })
-    this.offlineQueue.save({ url: pageUrl(), state: this.stateValue, signature: this.signatureValue, events })
+    this.offlineQueue.save({ url: withoutHash(this.pageUrl()), state: this.stateValue, signature: this.signatureValue, events })
   }
 
   // The password inputs of the page: their form field names, and their bound keys.
@@ -2365,6 +2460,18 @@ export default class PhemController extends Controller {
     beforeRender()
     logProfile(handler, event, response)
 
+    // The root left the page while the event ran (a modal that closed, a visit): its answer has no
+    // page to change, not even an error message or a redirect. Its streams would find the
+    // components of another root. Again after the read of the body, which can take time.
+    const left = () => {
+      if (!this.inactive && this.element.isConnected) return false
+
+      notify("done", { ok: response.ok, status: response.status })
+      return true
+    }
+
+    if (left()) return
+
     if (response.status === 409 && replay) {
       // The page shows the render of the state of now: a reload does not help.
       failed(409)
@@ -2396,6 +2503,8 @@ export default class PhemController extends Controller {
 
     if (!response.ok) {
       const text = await response.text()
+      if (left()) return
+
       console.error(`[phem] event failed (${response.status})`, text)
       this.showError(handler, response.status, ids)
       failed(response.status)
@@ -2404,6 +2513,8 @@ export default class PhemController extends Controller {
 
     // A PHP error that PHP prints before the handler (an HTML page with a 200) is not an answer.
     const text = await response.text()
+    if (left()) return
+
     let data
     try {
       data = JSON.parse(text)
@@ -2547,11 +2658,15 @@ export default class PhemController extends Controller {
   // Writes the query of the #[Url] properties into the URL. A key keeps its place, a new key goes
   // at the end, and the other keys do not change. With `canPush`, a changed key in `push` adds a
   // history entry.
+  //
+  // A root with a `url` value writes the query into this value. When the browser shows this URL
+  // (a page in a modal route), the history entry of the modal gets the new URL, and no entry is
+  // added. The page under a modal does not change the URL of the browser.
   updateUrl({ values = {}, push = [] } = {}, canPush) {
     const keys = Object.keys(values)
     if (!keys.length) return
 
-    const url = new URL(window.location.href)
+    const url = new URL(this.pageUrl())
     const out = []
     const before = {}
 
@@ -2577,6 +2692,13 @@ export default class PhemController extends Controller {
     const pushes = canPush && push.some((name) => keys.includes(name) && changed(name))
     url.search = search
 
+    if (this.urlValue) {
+      const shown = withoutHash(this.urlValue) === withoutHash(window.location.href)
+      this.urlValue = url.href
+      if (shown) window.history.replaceState(window.history.state, "", url)
+      return
+    }
+
     const history = Turbo.navigator?.history
     if (history) {
       if (pushes) history.push(url)
@@ -2591,16 +2713,24 @@ export default class PhemController extends Controller {
     if (view) view.lastRenderedLocation = url
   }
 
-  // Loads the page again, with no question of a `data-phem-guard`.
+  // Loads the page again, with no question of a `data-phem-guard`. The page under a modal (its
+  // URL is not the URL of the browser) loads in a new history entry: the entry of the modal stays.
   reload() {
     this.leaving = true
-    Turbo.visit(window.location.href, { action: "replace" })
+    const shown = !this.urlValue || withoutHash(this.urlValue) === withoutHash(window.location.href)
+    Turbo.visit(this.pageUrl(), shown ? { action: "replace" } : {})
+  }
+
+  // The streams of this root, with its scope while the page has a second root (see scopeTargets).
+  scoped(streams) {
+    return this.urlValue ? scopeStreams(streams, this.streamScope) : streams
   }
 
   // Renders the Turbo Streams of a response, in a view transition when the component of the
   // handler opts in. Resolves after the morph.
   renderStreams(streams, handler) {
     const el = this.componentRoot(handler).closest("[data-phem-transition]")
+    streams = this.scoped(streams)
     if (!el || !this.element.contains(el) || !document.startViewTransition || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
       renderStreamMessage(streams)
       return afterStreams()
@@ -2735,8 +2865,10 @@ export default class PhemController extends Controller {
       }
 
       try {
-        // The URL of the page, from the browser: always the same origin.
-        response = files.length && onProgress ? await sendXhr("POST", window.location.href, headers, body, onProgress) : await fetch(window.location.href, { method: "POST", headers, body })
+        // The URL of the page of this root: always the same origin (the URL of the browser, or the
+        // URL of a same-origin link, see phem_modal_route.js).
+        const url = this.pageUrl()
+        response = files.length && onProgress ? await sendXhr("POST", url, headers, body, onProgress) : await fetch(url, { method: "POST", headers, body })
       } catch (e) {
         error = e
       }

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.12.0
+
+- `phem:modal` is in the completion of the attributes, with its doc: a click on the link opens
+  its page in a modal, with the URL of the link. W006 reports `phem:modal` on an element that is
+  not a link with an `href`.
+
 ## 0.11.0
 
 - The built-in `<Head>` tag is in the completion of the tags, with its doc, and `head()` is in

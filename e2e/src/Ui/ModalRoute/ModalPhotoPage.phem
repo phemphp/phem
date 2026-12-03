@@ -1,0 +1,40 @@
+<?phem
+
+namespace App\Ui\ModalRoute;
+
+use Phem\Attribute\{Page, Path, State};
+use Phem\{Head, Node};
+
+use function App\Ui\Layout\Document;
+
+// The page of a photo: a full page, or the content of a modal over ModalGalleryPage
+// (ModalRouteTest). Its counter has the same component id as the counter of the gallery, and its
+// caption field has a guard.
+#[Page('/modal-photos/{id}', requirements: ['id' => '\d+'])]
+final class ModalPhotoPage
+{
+    #[Path] public int $id;
+    #[State] public int $likes = 0;
+    #[State] public string $caption = '';
+
+    public function like(): void
+    {
+        ++$this->likes;
+    }
+
+    public function render(): Node
+    {
+        return (
+            <Document>
+                <Head><title>Photo {{ id }}</title></Head>
+                <h1 id="photo-title">Photo {{ id }}</h1>
+                <button id="like" type="button" onClick={{ like }}>Like</button>
+                <output id="likes">{{ likes }}</output>
+                <a id="next" href={{ path(ModalPhotoPage, {id: id + 1}) }} phem:modal>Next photo</a>
+                <form data-phem-guard="Discard the caption?">
+                    <label>Caption <input id="caption" phem:bind={{ caption }} /></label>
+                </form>
+            </Document>
+        );
+    }
+}

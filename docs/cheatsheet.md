@@ -65,6 +65,7 @@ function CounterPage(): Node
 | `onClick={{ save }}`, `onClick={{ remove(item) }}` | A server handler. A call runs on the click, not during the render |
 | `phem:bind={{ query }}` | Link a field to a `#[State]` property or to a `Bound` prop |
 | `phem:loading={{ save }}`, `phem:debounce={{ 300 }}`, `phem:lock` | Directives of the client |
+| `<a href={{ path(PhotoPage, {id: 42}) }} phem:modal>` | Open the page of the link in a modal, with the URL of the link |
 | `{{ path(AboutPage) }}`, `{{ OrderStatus.Paid }}` | A class name in markup: import it with `use` |
 | `<Head><title>Home</title></Head>`, `{{ head() }}` | The title and the meta tags of a page. The document prints them with `{{ head() }}` in `<head>`. The deepest tag wins |
 

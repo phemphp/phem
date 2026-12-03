@@ -1,0 +1,38 @@
+<?phem
+
+namespace App\Ui\ModalRoute;
+
+use Phem\Attribute\{Page, State};
+use Phem\{Head, Node};
+
+use function App\Ui\Layout\Document;
+
+// A gallery with `phem:modal` links: a photo opens in a modal over the gallery (ModalRouteTest).
+// Its own counter checks that its events still go to its page while the modal is open.
+#[Page('/modal-gallery')]
+final class ModalGalleryPage
+{
+    #[State] public int $stars = 0;
+
+    public function star(): void
+    {
+        ++$this->stars;
+    }
+
+    public function render(): Node
+    {
+        return (
+            <Document>
+                <Head><title>Gallery</title></Head>
+                <h1>Gallery</h1>
+                <button id="star" type="button" onClick={{ star }}>Star</button>
+                <output id="stars">{{ stars }}</output>
+                <ul>
+                    {% for id in [1, 2] %}
+                        <li key={{ id }}><a id="photo-{{ id }}" href={{ path(ModalPhotoPage, {id: id}) }} phem:modal>Photo {{ id }}</a></li>
+                    {% endfor %}
+                </ul>
+            </Document>
+        );
+    }
+}

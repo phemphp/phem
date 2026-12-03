@@ -22,13 +22,26 @@ export function headKey(el) {
   return el.hasAttribute("charset") ? "meta:charset" : null
 }
 
+// The templates of the page that the browser shows. While a page is open in a modal route
+// (phem_modal_route.js), the templates of the page under it do not count: only the templates of
+// the `<head>` (the defaults of the document, such as its stylesheets) and of the modal. The modal
+// keeps the `<head>` templates of the document of its page after them: with the same depth, they
+// win.
+function templates() {
+  const all = document.querySelectorAll("template[data-phem-head]")
+  const modal = document.querySelector("dialog[data-phem-modal-route]")
+  if (!modal) return all
+
+  return [...all].filter((template) => document.head.contains(template) || modal.contains(template))
+}
+
 // The winning tags of the templates of the page, by their key. A tag with no key is its own key:
 // two `<link>` tags are duplicates only when they are the same.
 function winners() {
   const tags = new Map()
   const depths = new Map()
 
-  for (const template of document.querySelectorAll("template[data-phem-head]")) {
+  for (const template of templates()) {
     const depth = Number(template.getAttribute("data-phem-head"))
 
     for (const tag of template.content.children) {

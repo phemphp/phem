@@ -1,0 +1,26 @@
+<?phem
+
+namespace App\Ui\Common;
+
+use Phem\Attribute\{Component, Prop};
+use Phem\Node;
+
+#[Component]
+final class ModalLink
+{
+    #[Prop] public int $id = 42;
+    #[Prop] public bool $inModal = true;
+
+    public function render(): Node
+    {
+        $rest = ['phem:modal' => true];
+
+        return (
+            <nav>
+                <a href="/photos/{{ id }}" phem:modal>Photo</a>
+                <a href="/photos/{{ id }}/edit" phem:modal={{ inModal }}>Edit</a>
+                <a href="/photos/{{ id }}/share" {{ ...rest }}>Share</a>
+            </nav>
+        );
+    }
+}

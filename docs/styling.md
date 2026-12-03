@@ -57,7 +57,7 @@ For the completion of the Tailwind classes in VS Code, see [VS Code](editors.md#
 
 ## Change the default styles of Phem
 
-The `phem.css` file of the client gives a default look to the error message of a failed event and to the toasts (see [Client assets](installation.md#client-assets)). The toast rules are in `:where()`, so a rule of your CSS overrides them with no extra specificity:
+The `phem.css` file of the client gives a default look to the error message of a failed event, to the toasts, and to the modal of a `phem:modal` link (see [Client assets](installation.md#client-assets) and [Style the modal](pages.md#style-the-modal)). The toast and modal rules are in `:where()`, so a rule of your CSS overrides them with no extra specificity:
 
 ```css
 [data-phem-toast] { background: var(--color-ink); border-radius: 0; }
