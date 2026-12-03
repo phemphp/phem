@@ -15,6 +15,7 @@ namespace Phem\Test;
 
 use Phem\BrowserEventDispatcher;
 use Phem\DependencyInjection\TestPublisherPass;
+use Phem\DependencyInjection\TestServerErrorsPass;
 use Phem\Http\FeedStreams;
 use Phem\Metadata\ComponentMetadata;
 use Phem\Rendering\EventRenderer;
@@ -28,12 +29,12 @@ use Phem\Test\Internal\Browser;
 use Phem\Test\Internal\ComponentDriver;
 use Phem\Test\Internal\ErrorPageDriver;
 use Phem\Test\Internal\PageDriver;
+use Phem\Test\Internal\ServerErrors;
 use Phem\Upload\UploadController;
 use Phem\Upload\UploadResolver;
 use PHPUnit\Framework\Attributes\After;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Component\ErrorHandler\ErrorRenderer\ErrorRendererInterface;
-use Symfony\Component\EventDispatcher\EventDispatcherInterface;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\HttpFoundation\Session\SessionFactoryInterface;
@@ -188,13 +189,13 @@ trait InteractsWithPhem
      */
     private function visitIn(Browser $browser, string $uri, array $server): ComponentTester
     {
-        $dispatcher = static::getContainer()->get('event_dispatcher');
-        \assert($dispatcher instanceof EventDispatcherInterface && null !== static::$kernel);
+        $errors = static::getContainer()->get(TestServerErrorsPass::ID);
+        \assert($errors instanceof ServerErrors && null !== static::$kernel);
 
         $publisher = static::getContainer()->get(TestPublisherPass::ID);
         $updates = $publisher instanceof MemoryPublisher ? $publisher->updates(...) : null;
 
-        $driver = new PageDriver(static::$kernel, $dispatcher, $uri, $server, $browser->jar());
+        $driver = new PageDriver(static::$kernel, $errors, $uri, $server, $browser->jar());
 
         return new ComponentTester($driver, $browser, $updates);
     }

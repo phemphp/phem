@@ -18,7 +18,8 @@
         </testsuite>
     </testsuites>
 
-    <source>
+    <!-- The deprecations of Symfony use @trigger_error(): show them too, as the Symfony recipe does. -->
+    <source ignoreSuppressionOfDeprecations="true">
         <include>
             <directory>src</directory>
         </include>

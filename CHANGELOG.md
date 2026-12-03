@@ -28,6 +28,16 @@ that break the code of an application start with **Breaking**.
   `<title>{{ title }}</title>`. A component that renders a `<Head>` next to its root element gets
   a `<phem-c>` around its HTML: put the `<Head>` inside the root element to keep it. See
   [Pages](docs/pages.md#wrap-the-pages-in-a-document).
+- A date field of `#[MapForm]` (`<input type="date">`) and a bound date (`phem:bind`) do not
+  trigger the Symfony Serializer 8.1 deprecation of the loose date parser any more. Symfony 9
+  will throw an exception for these values. Phem now sets `datetime_format: null` in the context
+  of the Serializer, so it reads the format of each date input (`2026-12-24`, `2026-12-24T09:30`,
+  `2026-12`, `2026-W52`), after its default format. A `datetime_format` in
+  `serializationContext` still sets one format. See [Forms](docs/forms.md).
+- `visit()` of `Phem\Test\InteractsWithPhem` does not trigger the Symfony 8.2 deprecations of
+  `CompiledEventDispatcher::addListener()` and `removeListener()` any more. A listener of the
+  container keeps the exception of a server error, so a test still throws it with its trace.
+  Before, `visit()` added a listener to the event dispatcher for each request.
 - Find references, document highlight and the rename of the language server work on a global
   constant (`const LIMIT = 10;` or `define('LIMIT', 10)`): its PHP names (`LIMIT`,
   `\App\Ui\LIMIT`, a `use const` import) and the string of `constant('App\\Ui\\LIMIT')` in the
