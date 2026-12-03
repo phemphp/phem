@@ -1,0 +1,20 @@
+{
+    "name": "phem/sandbox",
+    "description": "The Symfony app of the sandbox of the docs website: it runs in the browser with php-wasm",
+    "type": "project",
+    "license": "MIT",
+    "repositories": [
+        { "type": "path", "url": "var/package", "options": { "symlink": false, "versions": { "phem/phem": "dev-main" } } }
+    ],
+    "require": {
+        "php": ">=8.4",
+        "phem/phem": "dev-main",
+        "symfony/asset": "^8.0",
+        "symfony/asset-mapper": "^8.0",
+        "symfony/runtime": "^8.0"
+    },
+    "config": {
+        "sort-packages": true,
+        "allow-plugins": { "symfony/runtime": true }
+    }
+}

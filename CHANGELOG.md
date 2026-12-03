@@ -8,6 +8,12 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- The docs website runs live examples in the browser, with no server. A reader clicks **Run the
+  example** under the code, and the app of the example runs with PHP 8.5 in the browser
+  (php-wasm), with working events. The counter of the [quickstart](docs/quickstart.md) is the
+  first example. The code blocks of a doc with the same `sandbox="<name>"` are an example, and
+  `make sandbox` compiles them with phemc. See
+  [Contribute to Phem](docs/contributing.md#add-a-live-example-to-the-docs).
 - A date field of `#[MapForm]` (`<input type="date">`) and a bound date (`phem:bind`) do not
   trigger the Symfony Serializer 8.1 deprecation of the loose date parser any more. Symfony 9
   will throw an exception for these values. Phem now sets `datetime_format: null` in the context
