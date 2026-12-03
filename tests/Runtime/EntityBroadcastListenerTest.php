@@ -65,6 +65,7 @@ final class EntityBroadcastListenerTest extends TestCase
     {
         $config = ORMSetup::createAttributeMetadataConfig([\dirname(__DIR__).'/Fixtures/Shop'], true);
         $config->enableNativeLazyObjects(true);
+        $config->setUseSchemaEditorApi(true);
         $this->manager = new EntityManager(DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true], $config), $config);
         new SchemaTool($this->manager)->createSchema($this->manager->getMetadataFactory()->getAllMetadata());
 

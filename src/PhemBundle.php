@@ -19,6 +19,7 @@ use Phem\DependencyInjection\DirectUploaderPass;
 use Phem\DependencyInjection\EntityBroadcastPass;
 use Phem\DependencyInjection\TailwindTheme;
 use Phem\DependencyInjection\TestPublisherPass;
+use Phem\DependencyInjection\TestServerErrorsPass;
 use Phem\Dom\TailwindClassMerger;
 use Phem\EventListener\PwaPageCacheListener;
 use Phem\Handler\HandlerMiddleware;
@@ -316,6 +317,7 @@ final class PhemBundle extends AbstractBundle
         $container->addCompilerPass(new ComponentPass(), PassConfig::TYPE_BEFORE_OPTIMIZATION, 200);
         $container->addCompilerPass(new EntityBroadcastPass(), PassConfig::TYPE_BEFORE_OPTIMIZATION, 199);
         $container->addCompilerPass(new TestPublisherPass());
+        $container->addCompilerPass(new TestServerErrorsPass());
         $container->addCompilerPass(new DirectUploaderPass());
     }
 

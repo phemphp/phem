@@ -60,7 +60,9 @@ final class FormMapper
         $serializer = $this->serializer ?? throw new \LogicException('#[MapForm] needs the Symfony Serializer: install symfony/serializer.');
 
         // The context of the attribute can't turn off the errors: they are the errors of the form.
-        $context = ['collect_denormalization_errors' => true] + $attribute->serializationContext + ['filter_bool' => true];
+        // A date field has the format of its input type (`Y-m-d` for `date`): the loose parser of
+        // the Serializer reads all of them, after the default format.
+        $context = ['collect_denormalization_errors' => true] + $attribute->serializationContext + ['filter_bool' => true, 'datetime_format' => null];
 
         $errors = [];
         try {
