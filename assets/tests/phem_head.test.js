@@ -68,6 +68,19 @@ describe("phem_head", () => {
     expect(document.head.querySelectorAll("link")).toHaveLength(2)
   })
 
+  it("keeps the <Head> of the document in the head for the next sync", () => {
+    document.head.innerHTML = head(4, `<title>My app</title><meta name="description" content="App">`) + `<title data-phem-head="">Inbox</title><meta name="description" content="App" data-phem-head="">`
+    document.body.innerHTML = `<main>${head(8, `<title>Inbox</title>`)}</main>`
+
+    syncHead()
+    document.querySelector("main").innerHTML = ""
+    syncHead()
+
+    expect(document.head.querySelector("template[data-phem-head]")).not.toBeNull()
+    expect(document.title).toBe("My app")
+    expect(document.head.querySelector("meta[name=description]").getAttribute("content")).toBe("App")
+  })
+
   it("leaves the tags of the document alone", () => {
     document.head.innerHTML = `<meta name="viewport" content="width=device-width">`
 

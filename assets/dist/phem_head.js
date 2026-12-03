@@ -48,10 +48,11 @@ function winners() {
 }
 
 // Puts the winning tags of the page in `document.head`. A tag that did not change stays: a
-// `<link rel="stylesheet">` does not load again.
+// `<link rel="stylesheet">` does not load again. The templates stay: the `<Head>` of the document
+// is in `<head>`, and its tags win again when the tags of the page go away.
 export function syncHead() {
   const tags = winners()
-  const current = [...document.head.querySelectorAll("[data-phem-head]")]
+  const current = [...document.head.querySelectorAll("[data-phem-head]:not(template)")]
   let last = current.at(-1) ?? null
 
   for (const el of current) {
