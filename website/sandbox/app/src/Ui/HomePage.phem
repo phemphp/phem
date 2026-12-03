@@ -3,7 +3,7 @@
 namespace App\Ui;
 
 use Phem\Attribute\Page;
-use Phem\Node;
+use Phem\{Head, Node};
 
 use function App\Ui\Layout\Document;
 
@@ -11,7 +11,8 @@ use function App\Ui\Layout\Document;
 function HomePage(): Node
 {
     return (
-        <Document title="World">
+        <Document>
+            <Head><title>World</title></Head>
             <h1>Hello, World!</h1>
         </Document>
     );

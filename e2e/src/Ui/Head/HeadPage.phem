@@ -1,0 +1,97 @@
+<?phem
+
+namespace App\Ui\Head;
+
+use Phem\Attribute\{Component, Page, State};
+use Phem\{Head, Node, Suspense};
+
+use function App\Ui\Layout\Document;
+
+// The content of a boundary that loads after the page, with its own title. The boundary is
+// lazy: the browser loads it with an event (the e2e client reads a streamed response at once).
+#[Component]
+function Report(): Node
+{
+    return (
+        <p id="report">
+            <Head><title>Report ready</title></Head>
+            Report
+        </p>
+    );
+}
+
+// The title and the meta tags of a page (HeadTest): an event updates them.
+#[Page('/head')]
+final class HeadPage
+{
+    #[State] public int $unread = 3;
+
+    public function read(): void
+    {
+        --$this->unread;
+    }
+
+    public function render(): Node
+    {
+        return (
+            <Document>
+                <Head>
+                    <title>({{ unread }}) Inbox</title>
+                    <meta name="description" content="{{ unread }} unread messages" />
+                    <meta property="og:title" content="Inbox" />
+                </Head>
+                <button id="read" type="button" onClick={{ read }}>Read one</button>
+                <output id="unread">{{ unread }}</output>
+            </Document>
+        );
+    }
+}
+
+// A component with its own title, deeper than the page (HeadTest): when it goes away, the title
+// of the page comes back.
+#[Component]
+function Reader(string $subject): Node
+{
+    return (
+        <article id="reader">
+            <Head><title>{{ subject }}</title></Head>
+            <h1>{{ subject }}</h1>
+        </article>
+    );
+}
+
+#[Page('/head/reader')]
+final class ReaderHeadPage
+{
+    #[State] public bool $open = true;
+
+    public function close(): void
+    {
+        $this->open = false;
+    }
+
+    public function render(): Node
+    {
+        return (
+            <Document>
+                <Head><title>Inbox</title></Head>
+                {% if open %}<Reader subject="Hello" />{% endif %}
+                <button id="close" type="button" onClick={{ close }}>Close</button>
+            </Document>
+        );
+    }
+}
+
+#[Page('/head/lazy')]
+function LazyHeadPage(): Node
+{
+    return (
+        <Document>
+            <Head><title>Loading the report</title></Head>
+            <Suspense lazy>
+                <Suspense.fallback><p id="report-fallback">Loading…</p></Suspense.fallback>
+                <Report />
+            </Suspense>
+        </Document>
+    );
+}

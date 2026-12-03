@@ -2,6 +2,10 @@
 
 ## 0.17.0
 
+- The built-in `<Head>` tag is in the completion of the tags, with its doc, and `head()` is in
+  the completion of the Twig functions. W005 now accepts a `<title>` in a `<Head>` and reports
+  a `<title>` in the `<head>` of a document, and its help shows `<Head><title>Home</title></Head>`.
+  A component tag in a `<Head>` is an error (E069).
 - Find references, document highlight and the rename work on a global constant
   (`const LIMIT = 10;`, `define('LIMIT', 10)`): its PHP names and the string of
   `constant('App\\Ui\\LIMIT')` in the Twig code. The move of a `.phem` file changes the names of

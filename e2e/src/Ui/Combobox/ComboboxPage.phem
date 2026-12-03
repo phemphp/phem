@@ -3,7 +3,7 @@
 namespace App\Ui\Combobox;
 
 use Phem\Attribute\{Page, State};
-use Phem\Event;
+use Phem\{Event, Head};
 use Phem\Node;
 
 use function App\Ui\Layout\Document;
@@ -70,7 +70,8 @@ final class ComboboxPage
         $emojis = self::EMOJIS;
 
         return (
-            <Document title="Combobox">
+            <Document>
+                <Head><title>Combobox</title></Head>
                 <div id="combobox" data-controller="phem-combobox">
                     <input id="input" data-phem-combobox-target="input" phem:bind={{ query }} phem:live aria-label="City" />
                     <div id="popup" data-phem-combobox-target="popup" hidden>

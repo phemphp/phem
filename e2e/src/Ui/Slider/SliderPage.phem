@@ -3,7 +3,7 @@
 namespace App\Ui\Slider;
 
 use Phem\Attribute\{Page, State};
-use Phem\Node;
+use Phem\{Head, Node};
 
 use function App\Ui\Layout\Document;
 
@@ -22,7 +22,8 @@ final class SliderPage
     public function render(): Node
     {
         return (
-            <Document title="Slider">
+            <Document>
+                <Head><title>Slider</title></Head>
                 <style>{{ '.control { width: 200px; padding: 10px 0; } .track { height: 4px; background: #ddd; } .indicator { background: #000; } .thumb { width: 16px; height: 16px; background: #fff; border: 1px solid #000; box-sizing: border-box; } .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }' }}</style>
                 <form id="form">
                     <div id="volume" data-controller="phem-slider" data-phem-slider-value-value="25">

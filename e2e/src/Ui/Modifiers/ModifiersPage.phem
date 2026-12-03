@@ -3,7 +3,7 @@
 namespace App\Ui\Modifiers;
 
 use Phem\Attribute\{Page, State};
-use Phem\Event;
+use Phem\{Event, Head};
 use Phem\Node;
 
 use function App\Ui\Layout\Document;
@@ -48,7 +48,8 @@ final class ModifiersPage
     public function render(): Node
     {
         return (
-            <Document title="Modifiers">
+            <Document>
+                <Head><title>Modifiers</title></Head>
                 <textarea id="draft" onKeyDown={{ send }} phem:key="ctrl+Enter Escape"></textarea>
                 <div id="row" onClick={{ open }}>
                     <span id="subject">Hello</span>

@@ -3,7 +3,7 @@
 namespace App\Ui\Popover;
 
 use Phem\Attribute\{Page, State};
-use Phem\Node;
+use Phem\{Head, Node};
 
 use function App\Ui\Layout\Document;
 
@@ -22,7 +22,8 @@ final class PopoverPage
     public function render(): Node
     {
         return (
-            <Document title="Popover">
+            <Document>
+                <Head><title>Popover</title></Head>
                 <div id="share" data-controller="phem-popover" style="margin: 40px 200px">
                     <button id="trigger" data-phem-popover-target="trigger">Share</button>
                     <div id="popup" data-phem-popover-target="popup" popover="manual" hidden style="margin: 0; width: 160px; padding: 8px; border: 1px solid">

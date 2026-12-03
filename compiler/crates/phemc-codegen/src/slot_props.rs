@@ -10,7 +10,7 @@
 //! The check keeps the lexed files between two checks (see `crate::parse_cache`), so a file
 //! that has no slot prop with markup stays shared: only a file with one is copied and changed.
 
-use phemc_analyze::{ComponentDef, FileInfo, Registry, DYNAMIC};
+use phemc_analyze::{is_inline, ComponentDef, FileInfo, Registry};
 use phemc_syntax::markup::{AttrKind, AttrValue, Element, ExprPart, Node, Output};
 use phemc_syntax::php::Lexed;
 use phemc_syntax::Span;
@@ -48,7 +48,7 @@ fn has_slot_props(info: &FileInfo, reg: &Registry, n: &Node) -> bool {
 fn slot_def<'a>(info: &FileInfo, reg: &'a Registry, e: &Element) -> Option<&'a ComponentDef> {
     let fqcn = info.resolve_component(&e.name);
 
-    reg.get(&fqcn).filter(|d| !d.open && fqcn != DYNAMIC)
+    reg.get(&fqcn).filter(|d| !d.open && !is_inline(&fqcn))
 }
 
 /// `name={{ <markup> }}` for an `Html` slot of the component.

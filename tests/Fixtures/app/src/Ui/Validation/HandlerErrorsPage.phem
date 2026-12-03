@@ -3,7 +3,7 @@
 namespace App\Ui\Validation;
 
 use Phem\Attribute\{Component, Page, State, Validated};
-use Phem\Bound;
+use Phem\{Bound, Head};
 use Phem\Node;
 use Phem\Tests\Fixtures\PetDraft;
 use Phem\Validation;
@@ -99,7 +99,8 @@ final class HandlerErrorsPage
     public function render(): Node
     {
         return (
-            <Document title="Handler errors">
+            <Document>
+                <Head><title>Handler errors</title></Head>
                 <CategoryForm />
             </Document>
         );

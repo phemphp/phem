@@ -3,7 +3,7 @@
 namespace App\Ui\NumberField;
 
 use Phem\Attribute\{Page, State};
-use Phem\Node;
+use Phem\{Head, Node};
 
 use function App\Ui\Layout\Document;
 
@@ -22,7 +22,8 @@ final class NumberFieldPage
     public function render(): Node
     {
         return (
-            <Document title="Number field">
+            <Document>
+                <Head><title>Number field</title></Head>
                 <div id="field" data-controller="phem-number-field" data-phem-number-field-value-value="10"
                      data-phem-number-field-min-value="0" data-phem-number-field-max-value="5000"
                      data-phem-number-field-locale-value="de-DE" data-phem-number-field-allow-wheel-scrub-value>

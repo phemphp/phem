@@ -431,7 +431,7 @@ fn a_parent_class_loads_before_its_subclasses() {
 #[test]
 fn root_is_a_built_in_component() {
     let src = |imports: &str| {
-        format!("<?phem\nnamespace App;\n{imports}\n#[\\Phem\\Attribute\\Component]\nfunction Document(?Html $title = null, ?Html $children = null) {{\n    return <html><head><title>{{{{ title ?? 'App' }}}}</title></head><body><Root tag=\"main\" className=\"app\" data-controller=\"extra\">{{{{ children }}}}</Root></body></html>;\n}}\n")
+        format!("<?phem\nnamespace App;\n{imports}\n#[\\Phem\\Attribute\\Component]\nfunction Document(?Html $name = null, ?Html $children = null) {{\n    return <html><head><noscript>{{{{ name ?? 'App' }}}}</noscript></head><body><Root tag=\"main\" className=\"app\" data-controller=\"extra\">{{{{ children }}}}</Root></body></html>;\n}}\n")
     };
 
     let (out, diags) = compile(vec![SourceInput::app("Document.phem", src("use Phem\\{Html, Root};"))]);
@@ -441,7 +441,7 @@ fn root_is_a_built_in_component() {
     let out = out.expect("output");
     assert_eq!(
         out.files[0].templates[0].content,
-        "<html><head><title>{% block title %}{{ title ?? 'App' }}{% endblock %}</title></head><body>{% component embed 'Phem\\\\Root' with {'tag': 'main', 'className': 'app', 'data-controller': 'extra'} only %}{% block children %}{% with _phem_caller only %}{{ children }}{% endwith %}{% endblock %}{% endcomponent %}</body></html>"
+        "<html><head><noscript>{% block name %}{{ name ?? 'App' }}{% endblock %}</noscript></head><body>{% component embed 'Phem\\\\Root' with {'tag': 'main', 'className': 'app', 'data-controller': 'extra'} only %}{% block children %}{% with _phem_caller only %}{{ children }}{% endwith %}{% endblock %}{% endcomponent %}</body></html>"
     );
     assert!(!out.manifest.components.contains_key("Phem\\Root"), "the runtime knows the built-in components");
 
@@ -564,18 +564,23 @@ fn error_boundary_is_a_built_in_component() {
 }
 
 #[test]
-fn a_page_gives_the_title_to_its_document() {
-    let document = "<?phem\nnamespace App;\nuse Phem\\{Html, Root};\n#[\\Phem\\Attribute\\Component]\nfunction Document(?string $title = null, ?Html $children = null) {\n    return <html><head><title>{{ title ?? 'App' }}</title></head><body><Root>{{ children }}</Root></body></html>;\n}\n";
-    let page = "<?phem\nnamespace App;\nuse Phem\\Attribute\\Page;\n#[Page('/')]\nfinal class Home {\n    public string $name = 'Ada';\n    public function render() { return <Document title=\"Hi {{ name }}\"><p>Home</p></Document>; }\n}\n";
+fn a_page_gives_its_title_in_a_head() {
+    let document = "<?phem\nnamespace App;\nuse Phem\\{Head, Html, Root};\n#[\\Phem\\Attribute\\Component]\nfunction Document(?Html $children = null) {\n    return <html><head><Head><title>App</title></Head>{{ head() }}</head><body><Root>{{ children }}</Root></body></html>;\n}\n";
+    let page = "<?phem\nnamespace App;\nuse Phem\\Attribute\\Page;\nuse Phem\\Head;\n#[Page('/')]\nfinal class Home {\n    public string $name = 'Ada';\n    public function render() { return <Document><Head><title>Hi {{ name }}</title></Head><p>Home</p></Document>; }\n}\n";
     let (out, diags) = compile(vec![SourceInput::app("Document.phem", document), SourceInput::app("Home.phem", page)]);
 
     let msgs: Vec<String> = diags.iter().flat_map(|f| f.diags.iter().map(|d| format!("{} {}", d.code, d.message))).collect();
     assert!(msgs.is_empty(), "{msgs:?}");
     let out = out.expect("output");
+    let document = out.files.iter().find(|f| f.rel == "Document.phem").expect("Document.phem");
+    assert_eq!(
+        document.templates[0].content,
+        "<html><head>{% apply phem_head %}<title>App</title>{% endapply %}{{ head() }}</head><body>{% component embed 'Phem\\\\Root' only %}{% block children %}{% with _phem_caller only %}{{ children }}{% endwith %}{% endblock %}{% endcomponent %}</body></html>"
+    );
     let home = out.files.iter().find(|f| f.rel == "Home.phem").expect("Home.phem");
     assert_eq!(
         home.templates[0].content,
-        "{% component embed 'App\\\\Document' with {'title': 'Hi ' ~ (name)} only %}{% block children %}{% with _phem_caller only %}<p>Home</p>{% endwith %}{% endblock %}{% endcomponent %}"
+        "{% component embed 'App\\\\Document' only %}{% block children %}{% with _phem_caller only %}{% apply phem_head %}<title>Hi {{ name }}</title>{% endapply %}<p>Home</p>{% endwith %}{% endblock %}{% endcomponent %}"
     );
     assert_eq!(out.manifest.components["App\\Document"].slots, ["children"]);
 }
@@ -664,17 +669,65 @@ fn a_slot_prop_is_checked_as_a_slot_tag() {
 }
 
 #[test]
-fn a_title_outside_head_and_svg_is_a_warning() {
+fn a_title_outside_head_svg_and_head_component_is_a_warning() {
     let w005 = |markup: &str| codes(&format!("<?phem\nfunction App() {{ $on = true; return {markup}; }}\n")).iter().filter(|c| **c == "W005").count();
 
     assert_eq!(w005("<main><title>Home</title></main>"), 1);
-    assert_eq!(w005("<html><head><title>Home</title></head><body /></html>"), 0, "the title of a document");
+    assert_eq!(w005("<html><head><title>Home</title></head><body /></html>"), 1, "in the <head> of a document: the <Head> tags replace it");
     assert_eq!(w005("<main><svg><title>Icon</title></svg></main>"), 0, "the name of an image");
     assert_eq!(w005("<main><svg><svg><title>a</title></svg><title>b</title></svg></main>"), 0, "nested <svg> elements");
     assert_eq!(w005("<main><svg><title>Icon</title></svg><title>Home</title></main>"), 1, "after the </svg>");
     assert_eq!(w005("<main><head></head><title>Home</title></main>"), 1, "after the </head>");
     assert_eq!(w005("<main>{{ on ? <title>Home</title> : '' }}</main>"), 1, "in a branch of an expression");
     assert_eq!(w005("<main><svg /><title>Home</title></main>"), 1, "a self-closing <svg>");
+
+    let with_head = |markup: &str| -> Vec<phemc_syntax::Diagnostic> {
+        let (_, diags) = compile(vec![SourceInput::app("App.phem", format!("<?phem\nuse Phem\\Head;\nfunction App() {{ return {markup}; }}\n"))]);
+        diags.into_iter().flat_map(|f| f.diags).filter(|d| d.code == "W005").collect()
+    };
+    assert_eq!(with_head("<main><Head><title>Home</title></Head></main>").len(), 0, "the title of the page");
+    assert_eq!(with_head("<html><head><Head><title>App</title></Head>{{ head() }}</head><body /></html>").len(), 0, "the default title of a document");
+    let after = with_head("<main><Head><title>Home</title></Head><title>Home</title></main>");
+    assert_eq!(after.len(), 1, "after the </Head>");
+    assert!(after[0].help.as_deref().is_some_and(|h| h.contains("<Head>")), "the help shows <Head>: {:?}", after[0].help);
+}
+
+#[test]
+fn head_compiles_to_the_phem_head_filter() {
+    let src = "<?phem\nnamespace App;\nuse Phem\\Head;\n#[\\Phem\\Attribute\\Component]\nfunction Inbox(int $unread) {\n    return <main><Head><title>({{ unread }}) Inbox</title><meta name=\"description\" content=\"{{ unread }} unread\" /></Head><p>Hi</p></main>;\n}\n";
+    let (out, diags) = compile(vec![SourceInput::app("Inbox.phem", src.to_string())]);
+
+    let msgs: Vec<String> = diags.iter().flat_map(|f| f.diags.iter().map(|d| format!("{} {}", d.code, d.message))).collect();
+    assert!(msgs.is_empty(), "{msgs:?}");
+    let out = out.expect("output");
+    let twig = &out.files[0].templates[0].content;
+    assert!(twig.contains("{% apply phem_head %}<title>"), "{twig}");
+    assert!(twig.contains("{% endapply %}<p>Hi</p>"), "{twig}");
+    assert!(!twig.contains("{% component"), "{twig}");
+    assert!(!out.manifest.components.contains_key("Phem\\Head"), "phemc compiles the built-in tag");
+}
+
+#[test]
+fn head_has_no_component() {
+    let errors = |markup: &str| -> Vec<String> {
+        let (_, diags) = compile(vec![SourceInput::app("Page.phem", format!("<?phem\nnamespace App;\nuse Phem\\Head;\n#[\\Phem\\Attribute\\Component]\nfunction Seo() {{ return <meta name=\"robots\" content=\"none\" />; }}\n#[\\Phem\\Attribute\\Component]\nfunction Page(bool $on) {{\n    return <main>{markup}</main>;\n}}\n"))]);
+        diags.into_iter().flat_map(|f| f.diags).filter(|d| d.code == "E069").map(|d| d.message).collect()
+    };
+
+    assert_eq!(errors("<Head><title>Home</title><Seo /></Head>"), ["`<Seo>` is a component, and a `<Head>` can have only `<title>`, `<meta>` and `<link>` tags"]);
+    assert_eq!(errors("<Head>{% if on %}<Seo />{% endif %}</Head>").len(), 1, "in a branch of a block");
+    assert_eq!(errors("<Head><Head><title>Home</title></Head></Head>").len(), 1, "a <Head> in a <Head>");
+    assert!(errors("<Head><title>Home</title></Head><Seo />").is_empty(), "after the </Head>");
+}
+
+#[test]
+fn head_takes_no_props() {
+    let src = "<?phem\nnamespace App;\nuse Phem\\Head;\n#[\\Phem\\Attribute\\Component]\nfunction Page() {\n    return <main><Head lang=\"en\"><title>Home</title></Head></main>;\n}\n";
+    let (out, diags) = compile(vec![SourceInput::app("Page.phem", src.to_string())]);
+
+    let msgs: Vec<String> = diags.iter().flat_map(|f| f.diags.iter().map(|d| format!("{} {}", d.code, d.message))).collect();
+    assert_eq!(msgs, ["E011 `<Head>` takes no props"]);
+    assert!(out.is_none());
 }
 
 #[test]

@@ -58,7 +58,8 @@ export const blogPost: Snippet = {
 function BlogPostPage(Post $post): Node
 {
     return (
-        <Document title={{ post.title }}>
+        <Document>
+            <Head><title>{{ post.title }}</title></Head>
             <Article title={{ post.title }}>
                 {{ post.content }}
                 <LikeButton post={{ post }} />

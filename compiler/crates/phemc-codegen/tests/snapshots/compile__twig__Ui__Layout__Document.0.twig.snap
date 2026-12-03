@@ -5,7 +5,10 @@ expression: t.content
 <html lang="en">
             <head>
                 <meta charset="utf-8">
-                <title>{{ title ?? 'Fixture' }}</title>
+                {% apply phem_head %}
+                    <title>Fixture</title>
+                {% endapply %}
+                {{ head() }}
             </head>
             <body class="fixture">{% component embed 'Phem\\Root' only %}{% block children %}{% with _phem_caller only %}{{ children }}{% endwith %}{% endblock %}{% endcomponent %}</body>
         </html>

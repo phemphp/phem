@@ -77,6 +77,10 @@ pub const ERROR_BOUNDARY: &str = "Phem\\ErrorBoundary";
 /// The built-in element with a tag name from a value: `<Dynamic tag={{ tag }}>`. phemc compiles
 /// it to an element in the template of its parent, so the runtime does not know it.
 pub const DYNAMIC: &str = "Phem\\Dynamic";
+/// The built-in tags of the page: `<Head><title>Home</title></Head>`. phemc compiles it to the
+/// `phem_head` filter in the template of its parent, and the document prints the tags with
+/// `{{ head() }}`.
+pub const HEAD: &str = "Phem\\Head";
 /// The type of a prop that takes a #[State] property of the parent: `<TextField phem:bind={{ query }} />`.
 pub const BOUND: &str = "Phem\\Bound";
 /// The type of a property whose items live only in the browser: `<ul phem:feed={{ messages }}>`.
@@ -865,12 +869,38 @@ pub fn builtins() -> Vec<ComponentDef> {
         replaces: None,
         decl: 0,
         inputs: vec![],
+    }, ComponentDef {
+        fqcn: HEAD.into(),
+        kind: Kind::Function,
+        file: String::new(),
+        path: String::new(),
+        template: None,
+        props: vec!["children".into()],
+        slots: vec!["children".into()],
+        required: Vec::new(),
+        rest: false,
+        open: false,
+        bound: Vec::new(),
+        types: BTreeMap::new(),
+        contexts: Vec::new(),
+        provides: Vec::new(),
+        page: false,
+        routed: false,
+        replaces: None,
+        decl: 0,
+        inputs: vec![],
     }]
 }
 
 /// Whether a component is a built-in component of Phem (see `builtins()`).
 pub fn is_builtin(fqcn: &str) -> bool {
-    fqcn == ROOT || fqcn == SUSPENSE || fqcn == ERROR_BOUNDARY || fqcn == DYNAMIC
+    fqcn == ROOT || fqcn == SUSPENSE || fqcn == ERROR_BOUNDARY || fqcn == DYNAMIC || fqcn == HEAD
+}
+
+/// Whether a built-in component compiles in the template of its parent (`<Dynamic>`, `<Head>`):
+/// the runtime does not know it.
+pub fn is_inline(fqcn: &str) -> bool {
+    fqcn == DYNAMIC || fqcn == HEAD
 }
 
 pub fn registry<'a>(files: impl IntoIterator<Item = &'a FileInfo>) -> (Registry, Vec<(String, Diagnostic)>) {

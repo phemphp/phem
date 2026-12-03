@@ -303,7 +303,8 @@ final class CountersPage
     public function render(): Node
     {
         return (
-            <Document title="Counters">
+            <Document>
+                <Head><title>Counters</title></Head>
                 <MyButton count={{ count }} onClick={{ handleClick }} />
                 <MyButton count={{ count }} onClick={{ handleClick }} />
             </Document>

@@ -3,7 +3,7 @@
 namespace App\Ui\Signup;
 
 use Phem\Attribute\{Component, Page, Prop, State};
-use Phem\Event;
+use Phem\{Event, Head};
 use Phem\Node;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 
@@ -93,7 +93,8 @@ final class SignupPage
     public function render(): Node
     {
         return (
-            <Document title="Signup">
+            <Document>
+                <Head><title>Signup</title></Head>
                 <Signup title="Join" />
             </Document>
         );

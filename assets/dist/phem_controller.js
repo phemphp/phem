@@ -15,6 +15,7 @@ import { DialogQuestion } from "./phem_dialog_question.js"
 import { flushClientChanges } from "./phem_client_state.js"
 import { TEMPORARY_ID } from "./phem_ids.js"
 import { fieldsValue, textValue } from "./phem_fields.js"
+import { syncHead } from "./phem_head.js"
 import { matchesKey } from "./phem_keys.js"
 import { OfflineQueue } from "./phem_offline_queue.js"
 import { TabSync } from "./phem_tab_sync.js"
@@ -833,6 +834,9 @@ function finishStream(root) {
     if (template.nextElementSibling?.localName === "script") template.nextElementSibling.remove()
     template.remove()
   }
+
+  // The <Head> tags of the boundaries (see phem_head.js).
+  syncHead()
 
   const state = document.querySelector("template[data-phem-root-state]")
   const failed = !state || state.hasAttribute("data-phem-stream-error")

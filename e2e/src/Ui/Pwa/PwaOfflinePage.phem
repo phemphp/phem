@@ -3,13 +3,14 @@
 namespace App\Ui\Pwa;
 
 use Phem\Attribute\Page;
-use Phem\Node;
+use Phem\{Head, Node};
 
 #[Page('/pwa/offline')]
 function PwaOfflinePage(): Node
 {
     return (
-        <PwaDocument title="Offline">
+        <PwaDocument>
+            <Head><title>Offline</title></Head>
             <h1>Offline</h1>
             <a id="other" href="/pwa/other">Other</a>
         </PwaDocument>

@@ -54,7 +54,7 @@ function Badge(string $label): Node
 #[Page('/about')]
 function AboutPage(): Node
 {
-    return <Document title="About us"><h1>About us</h1><LikeButton /></Document>;
+    return <Document><Head><title>About us</title></Head><h1>About us</h1><LikeButton /></Document>;
 }
 ```
 

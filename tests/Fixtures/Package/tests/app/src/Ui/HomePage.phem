@@ -4,7 +4,7 @@ namespace Acme\Kit\Tests\Ui;
 
 use Phem\Attribute\Page;
 use Phem\Node;
-use Phem\Root;
+use Phem\{Head, Root};
 
 use function Acme\Kit\Button;
 
@@ -14,7 +14,7 @@ function HomePage(): Node
 {
     return (
         <html lang="en">
-            <head><title>Home</title></head>
+            <head><Head><title>Home</title></Head>{{ head() }}</head>
             <body><Root><p id="home"><Button label="Go" /></p></Root></body>
         </html>
     );

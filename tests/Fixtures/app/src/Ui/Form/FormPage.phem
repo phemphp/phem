@@ -4,7 +4,7 @@ namespace App\Ui\Form;
 
 use Phem\Attribute\{Component, Page, State};
 use Phem\Form\TouchedFields;
-use Phem\Node;
+use Phem\{Head, Node};
 use Phem\Tests\Fixtures\{Account, AccountType};
 use Symfony\Component\Form\{FormFactoryInterface, FormInterface};
 use Symfony\Component\HttpFoundation\Request;
@@ -86,7 +86,8 @@ final class FormPage
     public function render(): Node
     {
         return (
-            <Document title="Form">
+            <Document>
+                <Head><title>Form</title></Head>
                 <AccountForm />
             </Document>
         );

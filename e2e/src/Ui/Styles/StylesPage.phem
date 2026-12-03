@@ -3,7 +3,7 @@
 namespace App\Ui\Styles;
 
 use Phem\Attribute\Page;
-use Phem\Node;
+use Phem\{Head, Node};
 
 use function App\Ui\Layout\Document;
 
@@ -15,7 +15,8 @@ final class StylesPage
     public function render(): Node
     {
         return (
-            <Document title="Styles">
+            <Document>
+                <Head><title>Styles</title></Head>
                 <style>{{ '@layer utilities { .flat { border-radius: 0; background: rgb(255, 255, 255); } .shown { display: flex; } }' }}</style>
                 <div id="plain" data-phem-toast data-type="success"><span data-phem-toast-description>Saved</span></div>
                 <div id="styled" class="flat" data-phem-toast data-type="success"><span data-phem-toast-description>Saved</span></div>

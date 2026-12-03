@@ -36,7 +36,8 @@ Then put `pwa_head()` in the `<head>` of your document:
 <html lang="en">
     <head>
         <meta charset="utf-8" />
-        <title>{{ title }}</title>
+        <Head><title>My app</title></Head>
+        {{ head() }}
         {{ theme_script() }}
         {{ pwa_head() }}
         {{ importmap('app') }}
@@ -100,7 +101,8 @@ Write a normal page for `offline_page`:
 function OfflinePage(): Node
 {
     return (
-        <Document title="Offline">
+        <Document>
+            <Head><title>Offline</title></Head>
             <h1>You are offline</h1>
             <p>Connect to the network to load this page.</p>
         </Document>
@@ -161,14 +163,14 @@ Set `offline` on `#[Page]` to change this decision for a page:
 #[IsGranted('ROLE_USER')]
 function NotesPage(): Node
 {
-    return <Document title="Notes"><h1>Notes</h1></Document>;
+    return <Document><Head><title>Notes</title></Head><h1>Notes</h1></Document>;
 }
 
 // Never keep a copy, also with no session (for example, a token in the URL).
 #[Page('/inbox/{token}', offline: false)]
 function InboxPage(string $token): Node
 {
-    return <Document title="Inbox"><h1>Inbox</h1></Document>;
+    return <Document><Head><title>Inbox</title></Head><h1>Inbox</h1></Document>;
 }
 ```
 

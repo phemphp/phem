@@ -57,6 +57,6 @@ final class TableTest extends KernelTestCase
             ->assertSelectorCount(3, '#grid > tbody > tr[data-phem-c]')
             ->assertSelectorCount(3, '#pick > option[data-phem-c]')
             ->assertSelectorTextContains('#click-2', '1 clicks')
-            ->assertSelectorNotExists('template');
+            ->assertSelectorNotExists('template:not([data-phem-head])');
     }
 }

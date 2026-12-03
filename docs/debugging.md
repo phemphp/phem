@@ -79,7 +79,8 @@ For example, put the cursor in the markup of `CounterPage::render()`:
 public function render(): Node
 {
     return (
-        <Document title="Counter">
+        <Document>
+            <Head><title>Counter</title></Head>
             <output id="count">{{ count }}</output>   {# the cursor is here #}
         </Document>
     );

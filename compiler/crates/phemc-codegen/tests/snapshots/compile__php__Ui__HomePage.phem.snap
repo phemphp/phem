@@ -8,7 +8,7 @@ namespace App\Ui;
 
 use App\Ui\Common\Counter;
 use Phem\Attribute\{Component, Page, State};
-use Phem\Node;
+use Phem\{Head, Node};
 use function App\Ui\Common\{MyButton, Card, Badge, Tag};
 use function App\Ui\Layout\Document;
 
@@ -88,6 +88,9 @@ final class HomePage
 
         return (
             new \Phem\Element('Ui/HomePage.6.twig', ['count' => $this->count, 'handleClick' => $this->handleClick(...), 'products' => $products, 'listItems' => $listItems, 'add' => $this->add(...), 'items' => $this->items])
+
+
+
 
 
 

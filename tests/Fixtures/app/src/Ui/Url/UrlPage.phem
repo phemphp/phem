@@ -3,7 +3,7 @@
 namespace App\Ui\Url;
 
 use Phem\Attribute\{Component, Page, State, Url};
-use Phem\Node;
+use Phem\{Head, Node};
 use Phem\Tests\Fixtures\Size;
 
 use function App\Ui\Layout\Document;
@@ -91,7 +91,8 @@ final class UrlPage
     public function render(): Node
     {
         return (
-            <Document title="Url">
+            <Document>
+                <Head><title>Url</title></Head>
                 <button id="tab" onClick={{ open }}>Tab {{ tab }}</button>
                 <Catalog />
             </Document>

@@ -56,7 +56,7 @@ pub(crate) fn uses(info: &FileInfo, lexed: &Lexed, replacements: &Replacements) 
 
 fn walk(info: &FileInfo, replacements: &Replacements, owner: &str, node: &Node, enclosing: &mut Vec<String>, out: &mut Vec<Use>) {
     match node {
-        Node::Element(e) if e.is_component() && !info.is_dynamic(&e.name) => {
+        Node::Element(e) if e.is_component() && !info.is_inline(&e.name) => {
             let tag = info.resolve_component(&e.name);
             let child = replacements.resolve(&tag, Some(owner)).to_string();
             let replaced = (child != tag).then_some(tag);

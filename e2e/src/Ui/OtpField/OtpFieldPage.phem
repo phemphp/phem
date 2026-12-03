@@ -3,7 +3,7 @@
 namespace App\Ui\OtpField;
 
 use Phem\Attribute\{Page, State};
-use Phem\Event;
+use Phem\{Event, Head};
 use Phem\Node;
 
 use function App\Ui\Layout\Document;
@@ -29,7 +29,8 @@ final class OtpFieldPage
     public function render(): Node
     {
         return (
-            <Document title="OTP field">
+            <Document>
+                <Head><title>OTP field</title></Head>
                 <form id="form" onSubmit={{ verify }}>
                     <label id="otp-label" for="otp-1">Verification code</label>
                     <div id="otp" data-controller="phem-otp-field" data-phem-otp-field-auto-submit-value="true">

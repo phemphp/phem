@@ -4,7 +4,7 @@ namespace Acme\Kit;
 
 use Phem\Attribute\Page;
 use Phem\Node;
-use Phem\Root;
+use Phem\{Head, Root};
 
 use function Acme\Kit\Button;
 
@@ -14,7 +14,7 @@ function DemoPage(): Node
 {
     return (
         <html lang="en">
-            <head><title>Demo</title></head>
+            <head><Head><title>Demo</title></Head>{{ head() }}</head>
             <body><Root><p id="demo"><Button label="Demo" /></p></Root></body>
         </html>
     );

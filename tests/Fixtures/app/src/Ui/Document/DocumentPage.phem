@@ -3,7 +3,7 @@
 namespace App\Ui\Document;
 
 use Phem\Attribute\{Component, Page, State};
-use Phem\{Html, Node, Root};
+use Phem\{Head, Html, Node, Root};
 use Symfony\Component\Routing\Attribute\Route;
 
 use function App\Ui\Common\Badge;
@@ -13,11 +13,11 @@ use App\Ui\Toggle;
 // Another document: another component, as another base template. Components can render
 // after the root element.
 #[Component]
-function SpanishDocument(?string $title = null, ?Html $children = null): Node
+function SpanishDocument(?Html $children = null): Node
 {
     return (
         <html lang="es">
-            <head><title>{{ title }}</title></head>
+            <head>{{ head() }}</head>
             <body>
                 <Root tag="main" className={{ ['custom', 'page'] }} data-controller="extra">{{ children }}</Root>
                 <footer id="doc-footer"><Badge label="es" /><Toggle /></footer>
@@ -42,7 +42,8 @@ final class DocumentPage
     public function render(): Node
     {
         return (
-            <SpanishDocument title="Documento {{ count }}">
+            <SpanishDocument>
+                <Head><title>Documento {{ count }}</title></Head>
                 <p id="document">Document</p>
             </SpanishDocument>
         );
@@ -65,7 +66,8 @@ final class EscapedTitlePage
         $name = 'Tom & Jerry <script>';
 
         return (
-            <Document title="{{ name }} {{ n }}">
+            <Document>
+                <Head><title>{{ name }} {{ n }}</title></Head>
                 <button id="increment" onClick={{ increment }}>{{ n }}</button>
             </Document>
         );

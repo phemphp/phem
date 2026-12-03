@@ -3,7 +3,7 @@
 namespace App\Ui\Disabled;
 
 use Phem\Attribute\{Page, State};
-use Phem\Node;
+use Phem\{Head, Node};
 
 use function App\Ui\Layout\Document;
 
@@ -35,7 +35,8 @@ final class DisabledPage
     public function render(): Node
     {
         return (
-            <Document title="Disabled">
+            <Document>
+                <Head><title>Disabled</title></Head>
                 <button id="publish" type="button" onClick={{ publish }} disabled={{ not ready }}>Publish</button>
                 <button id="prepare" type="button" onClick={{ prepare }}>Prepare</button>
                 <output id="published">{{ published }}</output>

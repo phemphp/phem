@@ -75,11 +75,11 @@ final class PathPageTest extends TestCase
     {
         $html = (string) $this->request('GET', '/scientists/1')->getContent();
         self::assertStringContainsString('>Ada: 0</button>', $html);
-        self::assertStringContainsString('<title>Ada</title>', $html, 'the title prop of the page reads the entity');
+        self::assertStringContainsString('<title data-phem-head="">Ada</title>', $html, 'the <Head> of the page reads the entity');
 
         $html = (string) $this->request('GET', '/scientists/by-name/Marie')->getContent();
         self::assertStringContainsString('>Marie: 0</button>', $html);
-        self::assertStringContainsString('<title>Marie</title>', $html);
+        self::assertStringContainsString('<title data-phem-head="">Marie</title>', $html);
     }
 
     public function testRouteValueOfAnEntityThatDoesNotExistIsNotFound(): void
@@ -104,6 +104,7 @@ final class PathPageTest extends TestCase
         $data = json_decode((string) $response->getContent(), true);
         self::assertStringContainsString('Ada: 1', $data['streams']);
         self::assertSame(['streams', 'changes', 'signature', 'query', 'events'], array_keys($data), 'the document does not render again');
+        self::assertMatchesRegularExpression('#<template data-phem-head="\d+"><title>Ada</title></template>#', $data['streams'], 'the <Head> of the page renders again');
     }
 
     public function testFunctionPageGetsTheRouteValueTheRequestAndTheServices(): void

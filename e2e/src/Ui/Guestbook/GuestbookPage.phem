@@ -4,7 +4,7 @@ namespace App\Ui\Guestbook;
 
 use App\Guestbook;
 use Phem\Attribute\{Broadcast, Component, Page, Path, Prop, State};
-use Phem\Node;
+use Phem\{Head, Node};
 use Phem\Stream\Streams;
 
 use function App\Ui\Layout\Document;
@@ -77,7 +77,8 @@ final class GuestbookPage
     public function render(): Node
     {
         return (
-            <Document title="Guestbook {{ room }}">
+            <Document>
+                <Head><title>Guestbook {{ room }}</title></Head>
                 <h1>Guestbook {{ room }}</h1>
                 <GuestbookForm room={{ room }} />
                 <GuestbookEntries room={{ room }} />

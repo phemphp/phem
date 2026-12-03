@@ -7,15 +7,18 @@ expression: f.php
 namespace App\Ui\Layout;
 
 use Phem\Attribute\Component;
-use Phem\{Html, Node, Root};
+use Phem\{Head, Html, Node, Root};
 
-// The document of the fixture pages: a page renders its markup in it, and gives the title
-// with its `title` prop: `<Document title="Home">`.
+// The document of the fixture pages: a page renders its markup in it, and gives its title in
+// a `<Head>`: `<Document><Head><title>Home</title></Head>…</Document>`.
 #[Component]
-function Document(?string $title = null, ?Html $children = null): Node
+function Document(?Html $children = null): Node
 {
     return (
-        new \Phem\Element('Ui/Layout/Document.0.twig', ['title' => $title, 'children' => $children])
+        new \Phem\Element('Ui/Layout/Document.0.twig', ['children' => $children])
+
+
+
 
 
 

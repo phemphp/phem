@@ -79,7 +79,8 @@ final class NotesPage
     public function render(): Node
     {
         return (
-            <Document title="Notes">
+            <Document>
+                <Head><title>Notes</title></Head>
                 <input aria-label="Note" phem:bind={{ draft }} />
                 <button type="button" onClick={{ add }}>Add</button>
                 <ul>{% for note in notes %}<li>{{ note }}</li>{% endfor %}</ul>

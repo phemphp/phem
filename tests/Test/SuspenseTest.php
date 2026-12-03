@@ -52,7 +52,7 @@ final class SuspenseTest extends KernelTestCase
             ->assertSelectorExists('#chart phem-suspense[data-phem-lazy]')
             ->assertSelectorExists('#fatal-fallback')
             ->assertSelectorCount(2, 'phem-suspense[data-phem-load]')
-            ->assertSelectorNotExists('template')
+            ->assertSelectorNotExists('template:not([data-phem-head])')
             ->assertSelectorNotExists('[data-phem-streaming]')
             ->assertState('rows', 3, '#more');
 
@@ -68,7 +68,7 @@ final class SuspenseTest extends KernelTestCase
         self::assertSame('no', $response->headers->get('X-Accel-Buffering'));
 
         $html = StreamedContent::of($response);
-        $shell = substr($html, 0, (int) strpos($html, '<template'));
+        $shell = substr($html, 0, (int) strpos($html, '<template data-phem-for'));
         self::assertStringContainsString('data-phem-streaming', $shell);
         self::assertStringContainsString('Loading the report…', $shell, 'the page shows the fallback first');
         self::assertStringNotContainsString('Rows 3', $shell);
@@ -101,7 +101,7 @@ final class SuspenseTest extends KernelTestCase
         $html = (string) $response->getContent();
         self::assertStringContainsString('Loading the report…', $html);
         self::assertStringNotContainsString('Rows 3', $html);
-        self::assertStringNotContainsString('<template', $html);
+        self::assertStringNotContainsString('<template data-phem-for', $html);
         self::assertSame(0, Renders::of('Report.mount'), 'a slow mount() does not run before the page');
 
         $this->visit('/suspense', ['HTTP_X_TURBO_REQUEST_ID' => 'a1'])

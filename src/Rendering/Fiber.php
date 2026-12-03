@@ -30,6 +30,10 @@ final class Fiber
      * slot, the owner of the fiber of the slot. Null for a fiber in the template of the page.
      */
     public ?Fiber $owner = null;
+    /**
+     * The depth of the `<Head>` tags of its markup (see Renderer::head()).
+     */
+    public int $depth = 0;
 
     /**
      * @var array<string, mixed>

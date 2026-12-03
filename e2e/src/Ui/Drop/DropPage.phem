@@ -3,7 +3,7 @@
 namespace App\Ui\Drop;
 
 use Phem\Attribute\{Page, State};
-use Phem\Event;
+use Phem\{Event, Head};
 use Phem\Node;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
 
@@ -30,7 +30,8 @@ final class DropPage
     public function render(): Node
     {
         return (
-            <Document title="Drop">
+            <Document>
+                <Head><title>Drop</title></Head>
                 <div id="zone" onDrop={{ receive }} style="padding: 2rem; border: 1px dashed">Drop the photos here</div>
                 <textarea id="comment" onPaste={{ receive }}></textarea>
                 <ul id="menu" onContextMenu={{ record }}><li>Row</li></ul>

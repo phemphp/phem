@@ -3,7 +3,7 @@
 namespace App\Ui\Bind;
 
 use Phem\Attribute\{Component, Page, State};
-use Phem\Node;
+use Phem\{Head, Node};
 use Phem\Tests\Fixtures\Size;
 
 use function App\Ui\Layout\Document;
@@ -76,7 +76,8 @@ final class BindPage
     public function render(): Node
     {
         return (
-            <Document title="Bind">
+            <Document>
+                <Head><title>Bind</title></Head>
                 <Profile />
             </Document>
         );
@@ -93,7 +94,8 @@ final class BoundPage
     public function render(): Node
     {
         return (
-            <Document title="Bound page">
+            <Document>
+                <Head><title>Bound page</title></Head>
                 <input name="name" phem:bind={{ name }} phem:live />
                 <p id="hello">Hello {{ name }}</p>
             </Document>
@@ -110,7 +112,8 @@ final class MissingKeyPage
     public function render(): Node
     {
         return (
-            <Document title="Missing key">
+            <Document>
+                <Head><title>Missing key</title></Head>
                 <input name="status" phem:bind={{ filters.status }} />
             </Document>
         );

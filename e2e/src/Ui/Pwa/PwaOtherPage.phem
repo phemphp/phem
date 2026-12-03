@@ -3,13 +3,14 @@
 namespace App\Ui\Pwa;
 
 use Phem\Attribute\Page;
-use Phem\Node;
+use Phem\{Head, Node};
 
 #[Page('/pwa/other')]
 function PwaOtherPage(): Node
 {
     return (
-        <PwaDocument title="Other">
+        <PwaDocument>
+            <Head><title>Other</title></Head>
             <h1>Other</h1>
             <a id="other" href="/pwa/other">Other</a>
         </PwaDocument>

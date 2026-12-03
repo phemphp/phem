@@ -3,7 +3,7 @@
 namespace App\Ui\Field;
 
 use Phem\Attribute\{Page, State};
-use Phem\Event;
+use Phem\{Event, Head};
 use Phem\Node;
 
 use function App\Ui\Layout\Document;
@@ -36,7 +36,8 @@ final class FieldPage
     public function render(): Node
     {
         return (
-            <Document title="Field">
+            <Document>
+                <Head><title>Field</title></Head>
                 <form id="form" onSubmit={{ save }} data-controller="phem-form">
                     <div id="name-field" data-controller="phem-field">
                         <label id="name-label" data-phem-field-target="label">Name</label>

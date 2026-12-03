@@ -3,7 +3,7 @@
 namespace App\Ui\Select;
 
 use Phem\Attribute\{Page, State};
-use Phem\Node;
+use Phem\{Head, Node};
 
 use function App\Ui\Layout\Document;
 
@@ -27,7 +27,8 @@ final class SelectPage
     public function render(): Node
     {
         return (
-            <Document title="Select">
+            <Document>
+                <Head><title>Select</title></Head>
                 <style>{{ '#popup { box-sizing: border-box } #popup[data-side=none] { translate: 0 1px }' }}</style>
                 <div id="apple" data-controller="phem-select" data-phem-select-value-value="honeycrisp" style="margin: 200px 40px 0">
                     <button id="trigger" data-phem-select-target="trigger" aria-label="Apple" style="width: 160px; display: flex; justify-content: space-between">

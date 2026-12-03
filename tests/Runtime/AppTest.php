@@ -92,7 +92,7 @@ final class AppTest extends TestCase
 
         self::assertSame(200, $response->getStatusCode());
         self::assertStringStartsWith("<!DOCTYPE html>\n<html lang=\"en\">", $html);
-        self::assertStringContainsString('<title>Fixture Home</title>', $html, 'the page composes the document, and gives its title');
+        self::assertStringContainsString('<title data-phem-head="">Fixture Home</title>', $html, 'the page composes the document, and gives its title in a <Head>');
         self::assertStringContainsString('<body class="fixture"><div id="phem-root" data-controller="phem" data-action="click->phem#dispatch', html_entity_decode($html));
         self::assertStringNotContainsString('data-phem-page-value', $html, 'the page comes from the route of the event');
         self::assertSame(2, substr_count($html, 'Clicked 0 times'));
@@ -117,7 +117,7 @@ final class AppTest extends TestCase
         $r = $this->click(0);
         self::assertSame(200, $r['status']);
         self::assertSame(2, substr_count($r['data']['streams'], 'Clicked 1 times'));
-        self::assertStringNotContainsString('<title>', $r['data']['streams']);
+        self::assertStringNotContainsString('<title data-phem-head', $r['data']['streams']);
 
         $r = $this->click(1);
         self::assertSame(2, substr_count($r['data']['streams'], 'Clicked 2 times'));
@@ -185,7 +185,7 @@ final class AppTest extends TestCase
         preg_match_all('/data-phem-on-click="([^"]+)"/', $html, $h);
         $this->handlers = $h[1];
 
-        self::assertStringContainsString('<title>Fixture</title>', $html, 'the <title> of an SVG is not the title of the page');
+        self::assertStringContainsString('<title data-phem-head="">Fixture</title>', $html, 'the <title> of an SVG is not the title of the page');
         self::assertStringContainsString('<svg id="icon"><title>Icon</title></svg>', $html);
         self::assertStringContainsString('<p id="body">Body</p>', $html, 'a required slot of a template component');
         self::assertStringContainsString('<footer>Foot 0</footer>', $html, 'the template tests a given slot');
@@ -357,7 +357,7 @@ final class AppTest extends TestCase
     {
         $html = $this->open('/welcome');
 
-        self::assertStringContainsString('<title>Welcome</title>', $html);
+        self::assertStringContainsString('<title data-phem-head="">Welcome</title>', $html);
         self::assertStringContainsString('<p id="welcome">Welcome, Ada!</p>', $html, 'the PHP code of the function');
         self::assertStringContainsString('data-count="0"', $html);
 
@@ -389,14 +389,14 @@ final class AppTest extends TestCase
         $html = html_entity_decode((string) $this->request('GET', '/document')->getContent());
 
         self::assertStringContainsString('<html lang="es">', $html, 'another document component');
-        self::assertStringContainsString('<title>Documento 3</title>', $html, 'the title prop of the page, with its state');
-        self::assertMatchesRegularExpression('#<body>\s*<main id="phem-root" data-controller="phem extra" data-action="click->phem\#dispatch [^"]*" data-phem-state-value="\{\n"_tree":"[^"]*",(?:\n"phem[0-9a-f]+":\{[^}]*\},?){2}\n\}" data-phem-signature-value="[^"]*" data-phem-state-inline-value="4096" class="custom page"><p id="document" data-phem-c="phem[0-9a-f]+">Document</p></main>\s*<footer id="doc-footer">#', $html);
+        self::assertStringContainsString('<title data-phem-head="">Documento 3</title>', $html, 'the <Head> of the page, with its state');
+        self::assertMatchesRegularExpression('#<body>\s*<main id="phem-root" data-controller="phem extra" data-action="click->phem\#dispatch [^"]*" data-phem-state-value="\{\n"_tree":"[^"]*",(?:\n"phem[0-9a-f]+":\{[^}]*\},?){2}\n\}" data-phem-signature-value="[^"]*" data-phem-state-inline-value="4096" class="custom page"><phem-c data-phem-c="phem[0-9a-f]+">\s*<template data-phem-head="\d+"><title>Documento 3</title></template>\s*<p id="document">Document</p>\s*</phem-c></main>\s*<footer id="doc-footer">#', $html);
         // The ids of the states come from the names of the components, so their order can change.
         self::assertMatchesRegularExpression('#\n"phem[0-9a-f]+":\{"count":3\}#', $html);
         self::assertMatchesRegularExpression('#\n"phem[0-9a-f]+":\{"on":false\}#', $html);
 
         $html = (string) $this->request('GET', '/about')->getContent();
-        self::assertStringContainsString('<title>Fixture</title>', $html, 'a page with the title of the document');
+        self::assertStringContainsString('<title data-phem-head="">Fixture</title>', $html, 'a page with the title of the document');
         self::assertStringContainsString('<body class="fixture">', $html);
     }
 
@@ -485,6 +485,6 @@ final class AppTest extends TestCase
 
         self::assertSame(0, $tester->execute(['path' => '/']));
         self::assertStringStartsWith('<!DOCTYPE html>', $tester->getDisplay());
-        self::assertStringContainsString('<title>Fixture Home</title>', $tester->getDisplay());
+        self::assertStringContainsString('<title data-phem-head="">Fixture Home</title>', $tester->getDisplay());
     }
 }

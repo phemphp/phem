@@ -3,7 +3,7 @@
 namespace App\Ui\Tabs;
 
 use Phem\Attribute\{Page, State};
-use Phem\Node;
+use Phem\{Head, Node};
 
 use function App\Ui\Layout\Document;
 
@@ -22,7 +22,8 @@ final class TabsPage
     public function render(): Node
     {
         return (
-            <Document title="Tabs">
+            <Document>
+                <Head><title>Tabs</title></Head>
                 <div id="tabs" data-controller="phem-tabs" data-phem-tabs-active-value="profile">
                     <div id="list" data-phem-tabs-target="list" aria-label="Settings" style="position: relative; border: 2px solid transparent; padding-left: 0.5px">
                         <button id="profile" data-phem-tabs-target="tab" data-value="profile">Profile</button>

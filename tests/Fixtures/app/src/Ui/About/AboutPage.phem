@@ -4,7 +4,7 @@ namespace App\Ui\About;
 
 use App\Ui\Common\Counter;
 use Phem\Attribute\Page;
-use Phem\Node;
+use Phem\{Head, Node};
 
 use function App\Ui\Layout\Document;
 
@@ -27,7 +27,8 @@ function WelcomePage(): Node
     $name = ucfirst('ada');
 
     return (
-        <Document title="Welcome">
+        <Document>
+            <Head><title>Welcome</title></Head>
             <p id="welcome">Welcome, {{ name }}!</p>
             <Counter label="Visits" />
         </Document>

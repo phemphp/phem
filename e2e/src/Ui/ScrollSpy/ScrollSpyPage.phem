@@ -3,7 +3,7 @@
 namespace App\Ui\ScrollSpy;
 
 use Phem\Attribute\{Page, State};
-use Phem\Node;
+use Phem\{Head, Node};
 
 use function App\Ui\Layout\Document;
 
@@ -24,7 +24,8 @@ final class ScrollSpyPage
     public function render(): Node
     {
         return (
-            <Document title="Scroll spy">
+            <Document>
+                <Head><title>Scroll spy</title></Head>
                 <header style="position: sticky; top: 0; height: 60px; background: white">
                     <button id="save" onClick={{ save }}>Save</button>
                     <output id="saves">{{ saves }}</output>

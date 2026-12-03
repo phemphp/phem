@@ -5,7 +5,7 @@ namespace Acme\Kit\Tests\Ui;
 use Phem\Attribute\Page;
 use Phem\Attribute\State;
 use Phem\Node;
-use Phem\Root;
+use Phem\{Head, Root};
 
 use Acme\Kit\Tabs;
 
@@ -28,7 +28,7 @@ final class TabsPage
     {
         return (
             <html lang="en">
-                <head><title>Tabs</title></head>
+                <head><Head><title>Tabs</title></Head>{{ head() }}</head>
                 <body>
                     <Root>
                         <p id="variant"><Button label="Save" variant="outline" className="w-full" /></p>

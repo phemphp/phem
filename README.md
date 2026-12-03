@@ -15,13 +15,14 @@ right beside the code that gives it life:
 namespace App\Ui;
 
 use Phem\Attribute\{Component, Page};
-use Phem\{Html, Node, Root};
+use Phem\{Head, Html, Node, Root};
 
 #[Page('/')]
 function HomePage(): Node
 {
     return (
-        <Document title="Phem">
+        <Document>
+            <Head><title>Phem</title></Head>
             <h2>Hello, Phem!</h2>
             <p>UI server components for Symfony web apps, made of old friends.</p>
         </Document>
@@ -29,12 +30,13 @@ function HomePage(): Node
 }
 
 #[Component]
-function Document(string $title, Html $chidren): Node
+function Document(Html $children): Node
 {
     return (
         <html>
             <head>
-                <title>{{ title }}</title>
+                <Head><title>My app</title></Head>
+                {{ head() }}
                 {{ importmap('app') }}
             </head>
             <body>

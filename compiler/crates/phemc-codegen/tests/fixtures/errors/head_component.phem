@@ -1,0 +1,4 @@
+<?phem // expect: E069
+use Phem\Head;
+function Seo() { return <meta name="robots" content="none" />; }
+function App() { return <main><Head><Seo /></Head></main>; }

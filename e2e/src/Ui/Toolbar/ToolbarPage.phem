@@ -3,7 +3,7 @@
 namespace App\Ui\Toolbar;
 
 use Phem\Attribute\{Page, State};
-use Phem\Node;
+use Phem\{Head, Node};
 
 use function App\Ui\Layout\Document;
 
@@ -28,7 +28,8 @@ final class ToolbarPage
     public function render(): Node
     {
         return (
-            <Document title="Toolbar">
+            <Document>
+                <Head><title>Toolbar</title></Head>
                 <div id="toolbar" data-controller="phem-toolbar" aria-label="Format">
                     <div id="align" data-phem-toolbar-target="group" aria-label="Alignment">
                         <button id="left" type="button" data-phem-toolbar-target="item">Left</button>

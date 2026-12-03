@@ -314,8 +314,8 @@ impl<'a> Lowerer<'a> {
         let name = e.name.to_ascii_lowercase();
         if name == "title" && self.title_scopes == 0 {
             self.diags.push(
-                Diagnostic::warning(codes::TITLE_IN_MARKUP, "a `<title>` outside `<head>` is not the title of the page", e.name_span)
-                    .with_help("put the `<title>` in the `<head>` of the document component, and give the title through a prop, for example `<Document title=\"Home\">`"),
+                Diagnostic::warning(codes::TITLE_IN_MARKUP, "a `<title>` outside `<Head>` is not the title of the page", e.name_span)
+                    .with_help("put the `<title>` in a `<Head>`: `<Head><title>Home</title></Head>`"),
             );
         }
 
@@ -408,7 +408,7 @@ impl<'a> Lowerer<'a> {
         let select = bind.as_ref().and_then(|b| b.select.clone());
         let outer_select = if select.is_some() { std::mem::replace(&mut self.bound_select, select) } else { None };
 
-        let scope = usize::from(name == "head" || name == "svg");
+        let scope = usize::from(name == "svg");
         self.title_scopes += scope;
         match (&error, &feed) {
             (Some(err), _) => out.push_str(&format!("{{{{ {}.message }}}}", err.var)),
@@ -740,9 +740,10 @@ impl<'a> Lowerer<'a> {
                     }
                 }
 
-                // `<Dynamic>` is an element of the item, and an unknown component has its own error.
+                // `<Dynamic>` and `<Head>` are elements of the item, and an unknown component has its own
+                // error.
                 let fqcn = self.info.resolve_component(&e.name);
-                if let Some(def) = self.reg.get(&fqcn).filter(|_| e.is_component() && fqcn != phemc_analyze::DYNAMIC) {
+                if let Some(def) = self.reg.get(&fqcn).filter(|_| e.is_component() && !phemc_analyze::is_inline(&fqcn)) {
                     match def.kind {
                         Kind::Class => components.push((e.name.clone(), "class", e.name_span)),
                         Kind::Function => components.push((e.name.clone(), "function", e.name_span)),
@@ -1855,6 +1856,11 @@ impl<'a> Lowerer<'a> {
             return;
         }
 
+        if fqcn == phemc_analyze::HEAD {
+            self.head(e, out);
+            return;
+        }
+
         // A page renders at its URL, with its document: it has no props, and it is not a tag.
         if def.page {
             self.error(codes::PAGE_AS_TAG, format!("`<{}>` is a page, and a page cannot be a tag", e.name), e.name_span).help =
@@ -2118,6 +2124,45 @@ impl<'a> Lowerer<'a> {
     fn slot_given_twice(&mut self, tag: &str, slot: &str, first: &str, second: &str, span: Span) {
         let help = if first == second { format!("keep one {first}") } else { format!("keep {first} or {second}, not both") };
         self.error(codes::UNKNOWN_SLOT, format!("the slot `{slot}` of `<{tag}>` is given twice"), span).help = Some(help);
+    }
+
+    /// `<Head>`: its children render in a `<template data-phem-head>` (`{% apply phem_head %}`),
+    /// and the document puts them in its `<head>` (see `Phem\Head`). It holds only elements: the
+    /// HTML of a component would be in the template, out of the reach of the morph.
+    fn head(&mut self, e: &Element, out: &mut String) {
+        for a in &e.attrs {
+            let span = match &a.kind {
+                AttrKind::Plain { name_span, .. } => *name_span,
+                AttrKind::Spread(_) => a.span,
+            };
+
+            self.error(codes::UNKNOWN_PROP, format!("`<{}>` takes no props", e.name), span).help =
+                Some("put the `<title>`, `<meta>` and `<link>` tags in it: `<Head><title>Home</title></Head>`".into());
+        }
+
+        self.head_components(&e.children);
+
+        out.push_str("{% apply phem_head %}");
+        self.title_scopes += 1;
+        self.children(e, out);
+        self.title_scopes -= 1;
+        out.push_str("{% endapply %}");
+    }
+
+    /// E069: a component tag in a `<Head>`.
+    fn head_components(&mut self, nodes: &[Node]) {
+        for n in nodes {
+            match n {
+                Node::Element(c) if c.is_component() => {
+                    self.error(codes::HEAD_CONTENT, format!("`<{}>` is a component, and a `<Head>` can have only `<title>`, `<meta>` and `<link>` tags", c.name), c.name_span).help =
+                        Some("put the tags in the `<Head>`, or put the `<Head>` in the component".into());
+                }
+                Node::Element(c) => self.head_components(&c.children),
+                Node::Fragment(f) => self.head_components(&f.children),
+                Node::Block(b) => b.branches.iter().for_each(|branch| self.head_components(&branch.children)),
+                _ => {}
+            }
+        }
     }
 
     /// `<Dynamic tag={{ tag }}>`: an element whose tag name is a value. It is an element in the

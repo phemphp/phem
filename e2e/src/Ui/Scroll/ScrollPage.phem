@@ -6,7 +6,7 @@ use App\Chat;
 use App\ChatMessage;
 use App\Guestbook;
 use Phem\Attribute\{Broadcast, BroadcastKey, Component, Page, Path, Prop, State};
-use Phem\Feed;
+use Phem\{Feed, Head};
 use Phem\Node;
 use Phem\Reply;
 use Phem\Stream\Streams;
@@ -101,7 +101,8 @@ final class ScrollPage
     public function render(): Node
     {
         return (
-            <Document title="Scroll {{ room }}">
+            <Document>
+                <Head><title>Scroll {{ room }}</title></Head>
                 <ScrollThread room={{ room }} end={{ mode is same as('end') }} />
                 <a id="away" href="/counter">Counter</a>
             </Document>
@@ -176,6 +177,7 @@ final class ScrollChatPage
 
     public function render(): Node
     {
-        return <Document title="Scroll chat {{ room }}"><ScrollChat room={{ room }} /></Document>;
+        return <Document>
+            <Head><title>Scroll chat {{ room }}</title></Head><ScrollChat room={{ room }} /></Document>;
     }
 }

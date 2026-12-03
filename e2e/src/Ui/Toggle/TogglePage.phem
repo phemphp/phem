@@ -3,7 +3,7 @@
 namespace App\Ui\Toggle;
 
 use Phem\Attribute\{Page, State};
-use Phem\Node;
+use Phem\{Head, Node};
 
 use function App\Ui\Layout\Document;
 
@@ -23,7 +23,8 @@ final class TogglePage
     public function render(): Node
     {
         return (
-            <Document title="Toggle">
+            <Document>
+                <Head><title>Toggle</title></Head>
                 <style>{{ '.box { display: inline-block; width: 1rem; height: 1rem; border: 1px solid; }' }}</style>
                 <button id="bold" type="button" data-controller="phem-toggle" aria-label="Bold">B</button>
 

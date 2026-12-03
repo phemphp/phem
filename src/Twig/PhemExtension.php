@@ -40,6 +40,8 @@ final class PhemExtension extends AbstractExtension
         return [
             // `{% apply phem_feed_item(feed, item) %}` around the body of the loop of `phem:feed`.
             new TwigFilter('phem_feed_item', [PhemRuntime::class, 'feedItem'], ['is_safe' => ['html']]),
+            // `{% apply phem_head %}` around the children of a `<Head>`.
+            new TwigFilter('phem_head', [PhemRuntime::class, 'head'], ['is_safe' => ['html']]),
         ];
     }
 
@@ -81,6 +83,7 @@ final class PhemExtension extends AbstractExtension
             new TwigFunction('classes', ClassList::of(...)),
             new TwigFunction('theme_script', ThemeScript::render(...)),
             new TwigFunction('palette_script', PaletteScript::render(...)),
+            new TwigFunction('head', [PhemRuntime::class, 'headTags'], $safe),
             new TwigFunction('pwa_head', [PwaHead::class, 'render'], $safe),
             new TwigFunction('phem_method', MemberHandler::of(...)),
             new TwigFunction('phem_call', HandlerCall::bind(...)),

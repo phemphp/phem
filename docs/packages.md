@@ -18,7 +18,7 @@ use function Acme\Ui\Badge;
 #[Page('/')]
 function HomePage(): Node
 {
-    return <Document title="Home"><Badge label="New" /></Document>;
+    return <Document><Head><title>Home</title></Head><Badge label="New" /></Document>;
 }
 ```
 
@@ -97,7 +97,8 @@ Add classes where you use a component, for example `<Button className="w-full" /
    #[Page('/faq')]
    function FaqPage(): Node
    {
-       return <Document title="FAQ">
+       return <Document>
+           <Head><title>FAQ</title></Head>
            <Accordion>
                <AccordionItem value="what">
                    <AccordionHeader><AccordionTrigger>What is Base UI?</AccordionTrigger></AccordionHeader>
@@ -130,11 +131,12 @@ A package page can’t import your `Document`, so it uses a layout component of 
 
 ```php
 use Acme\Ui\Layout;
+use Phem\Head;
 
 #[Component(replaces: Layout::class)]
 function PackageLayout(?Html $children = null): Node
 {
-    return <Document title="Acme">{{ children }}</Document>;
+    return <Document><Head><title>Acme</title></Head>{{ children }}</Document>;
 }
 ```
 
@@ -186,13 +188,15 @@ A page that uses both package components:
 namespace App\Ui;
 
 use Acme\Ui\Alert;
+use Phem\Head;
 use function Acme\Ui\Notice;
 
 #[Page('/replaced')]
 function ReplacedPage(): Node
 {
     return (
-        <Document title="Replaced">
+        <Document>
+            <Head><title>Replaced</title></Head>
             <Alert>Saved</Alert>
             <Notice>Read this</Notice>
         </Document>

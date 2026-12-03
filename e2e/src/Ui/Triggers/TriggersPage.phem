@@ -3,7 +3,7 @@
 namespace App\Ui\Triggers;
 
 use Phem\Attribute\{Page, State};
-use Phem\Node;
+use Phem\{Head, Node};
 
 use function App\Ui\Layout\Document;
 
@@ -32,7 +32,8 @@ final class TriggersPage
         $interval = $this->polls < 3 ? 100 : null;
 
         return (
-            <Document title="Triggers">
+            <Document>
+                <Head><title>Triggers</title></Head>
                 <p id="status" onPoll={{ refresh }} phem:poll={{ interval }}>Polls: {{ polls }}</p>
                 <output id="loads">{{ loads }}</output>
                 <ul id="items">

@@ -3,7 +3,7 @@
 namespace App\Ui\Announce;
 
 use Phem\Attribute\{Component, Page, Prop, State};
-use Phem\Node;
+use Phem\{Head, Node};
 
 use function App\Ui\Layout\Document;
 
@@ -64,6 +64,7 @@ final class AnnouncePage
 {
     public function render(): Node
     {
-        return <Document title="Announce"><AnnounceSearch /></Document>;
+        return <Document>
+            <Head><title>Announce</title></Head><AnnounceSearch /></Document>;
     }
 }

@@ -3,7 +3,7 @@
 namespace App\Ui\Avatar;
 
 use Phem\Attribute\{Page, State};
-use Phem\Node;
+use Phem\{Head, Node};
 
 use function App\Ui\Layout\Document;
 
@@ -30,7 +30,8 @@ final class AvatarPage
     public function render(): Node
     {
         return (
-            <Document title="Avatar">
+            <Document>
+                <Head><title>Avatar</title></Head>
                 <span id="ada" data-controller="phem-avatar">
                     <img id="ada-image" data-phem-avatar-target="image" src={{ src }} alt="Ada Lovelace" width="40" height="40" />
                     <span id="ada-fallback" data-phem-avatar-target="fallback">AL</span>

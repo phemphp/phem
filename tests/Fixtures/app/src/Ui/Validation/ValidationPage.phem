@@ -3,7 +3,7 @@
 namespace App\Ui\Validation;
 
 use Phem\Attribute\{Component, Page, State, Validated};
-use Phem\Node;
+use Phem\{Head, Node};
 use Phem\Validation;
 use Symfony\Component\Validator\Constraints as Assert;
 use Symfony\Component\Validator\Context\ExecutionContextInterface;
@@ -110,7 +110,8 @@ final class ValidationPage
     public function render(): Node
     {
         return (
-            <Document title="Validation">
+            <Document>
+                <Head><title>Validation</title></Head>
                 <Registration />
             </Document>
         );

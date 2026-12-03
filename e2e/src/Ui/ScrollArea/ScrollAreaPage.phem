@@ -3,7 +3,7 @@
 namespace App\Ui\ScrollArea;
 
 use Phem\Attribute\{Page, State};
-use Phem\Node;
+use Phem\{Head, Node};
 
 use function App\Ui\Layout\Document;
 
@@ -22,7 +22,8 @@ final class ScrollAreaPage
     public function render(): Node
     {
         return (
-            <Document title="Scroll area">
+            <Document>
+                <Head><title>Scroll area</title></Head>
                 <div id="area" data-controller="phem-scroll-area" style="width: 200px; height: 100px">
                     <div id="viewport" data-phem-scroll-area-target="viewport" style="height: 100%">
                         <div id="content" data-phem-scroll-area-target="content" style="height: 500px">

@@ -1,0 +1,200 @@
+<?phem
+
+namespace App\Ui\Head;
+
+use App\Ui\Common\Counter;
+use Phem\Attribute\{Component, Page, Prop, State};
+use Phem\{ErrorBoundary, Head, Html, Node, Root, Suspense};
+
+use function App\Ui\Layout\Document;
+
+// The tests of <Head> (see Phem\Rendering\HeadTags).
+
+// A page with its title and its meta tags: they replace the ones of the document. The counter
+// has its own events: they do not render the page.
+#[Page('/head')]
+final class HeadPage
+{
+    #[State] public int $unread = 3;
+
+    public function read(): void
+    {
+        --$this->unread;
+    }
+
+    public function render(): Node
+    {
+        $name = 'Tom & Jerry';
+
+        return (
+            <Document>
+                <Head>
+                    <title>({{ unread }}) Inbox</title>
+                    <meta name="description" content="{{ unread }} unread messages of {{ name }}" />
+                    <meta property="og:title" content="Inbox" />
+                    <link rel="canonical" href="/head" />
+                </Head>
+                <button id="read" type="button" onClick={{ read }}>Read one</button>
+                <Counter />
+            </Document>
+        );
+    }
+}
+
+// A component with its own title: it is deeper than the page.
+#[Component]
+final class Reader
+{
+    #[Prop] public string $subject = '';
+
+    public function render(): Node
+    {
+        return (
+            <article id="reader">
+                <Head><title>{{ subject }}</title></Head>
+                <h1>{{ subject }}</h1>
+            </article>
+        );
+    }
+}
+
+// The reader is before the <Head> of the page, and still wins: it is deeper. The close event
+// removes it, and the title of the page comes back.
+#[Page('/head/nested')]
+final class NestedHeadPage
+{
+    #[State] public bool $open = true;
+
+    public function close(): void
+    {
+        $this->open = false;
+    }
+
+    public function render(): Node
+    {
+        return (
+            <Document>
+                {% if open %}<Reader subject="Hello" />{% endif %}
+                <Head>
+                    <title>Inbox</title>
+                    <meta property="og:title" content="Inbox" />
+                </Head>
+                <button id="close" type="button" onClick={{ close }}>Close</button>
+            </Document>
+        );
+    }
+}
+
+// A layout with a default title after its content: the title of the page, in the content, wins.
+#[Component]
+function Layout(Html $children): Node
+{
+    return (
+        <section>
+            <main>{{ children }}</main>
+            <Head><title>Layout</title></Head>
+        </section>
+    );
+}
+
+#[Page('/head/layout')]
+function LayoutHeadPage(): Node
+{
+    return (
+        <Document>
+            <Layout>
+                <Head><title>Page in a layout</title></Head>
+                <p>Content</p>
+            </Layout>
+        </Document>
+    );
+}
+
+// The content of a boundary that streams after the page, with its own title.
+#[Component]
+function ReportReady(): Node
+{
+    return (
+        <p id="report">
+            <Head><title>Report ready</title></Head>
+            Report
+        </p>
+    );
+}
+
+#[Page('/head/stream')]
+function StreamedHeadPage(): Node
+{
+    return (
+        <Document>
+            <Head><title>Loading the report</title></Head>
+            <Suspense>
+                <Suspense.fallback><p id="report-fallback">Loading…</p></Suspense.fallback>
+                <ReportReady />
+            </Suspense>
+        </Document>
+    );
+}
+
+#[Component]
+function Failing(): Node
+{
+    throw new \RuntimeException('The report failed.');
+}
+
+// A component that sets its title, then a child throws: the fallback of the boundary has no
+// title.
+#[Component]
+function BrokenReport(): Node
+{
+    return (
+        <div>
+            <Head><title>Broken report</title></Head>
+            <Failing />
+        </div>
+    );
+}
+
+#[Page('/head/boundary')]
+function BoundaryHeadPage(): Node
+{
+    return (
+        <Document>
+            <Head><title>Reports</title></Head>
+            <ErrorBoundary>
+                <ErrorBoundary.fallback><p id="report-error">The report failed.</p></ErrorBoundary.fallback>
+                <BrokenReport />
+            </ErrorBoundary>
+        </Document>
+    );
+}
+
+// A document that does not print the tags of the page.
+#[Component]
+function NoHeadDocument(Html $children): Node
+{
+    return (
+        <html lang="en">
+            <head><meta charset="utf-8" /></head>
+            <body><Root>{{ children }}</Root></body>
+        </html>
+    );
+}
+
+#[Page('/head/missing')]
+function MissingHeadPage(): Node
+{
+    return (
+        <NoHeadDocument>
+            <Head><title>Lost</title></Head>
+            <p>Lost</p>
+        </NoHeadDocument>
+    );
+}
+
+// The tags of a pushed item: the template goes with the item.
+#[Component]
+function PushedTitle(): Node
+{
+    return <p><Head><title>Pushed</title></Head>New message</p>;
+}

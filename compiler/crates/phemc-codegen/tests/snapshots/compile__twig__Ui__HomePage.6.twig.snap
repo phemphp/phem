@@ -2,7 +2,10 @@
 source: crates/phemc-codegen/tests/compile.rs
 expression: t.content
 ---
-{% component embed 'App\\Ui\\Layout\\Document' with {'title': 'Fixture Home'} only %}{% block children %}{% with _phem_caller only %}
+{% component embed 'App\\Ui\\Layout\\Document' only %}{% block children %}{% with _phem_caller only %}
+                {% apply phem_head %}
+                    <title>Fixture Home</title>
+                {% endapply %}
                 <main>
                     <h1>Counters that update together</h1>
                     {% component 'App\\Ui\\Common\\MyButton' with {'count': (count), 'onClick': (handleClick)} only %}

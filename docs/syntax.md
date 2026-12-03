@@ -119,7 +119,7 @@ use App\Entity\Order;
 use App\Entity\OrderStatus;
 use App\Ui\Shop\ProductPage;
 use Phem\Attribute\{Page, Path};
-use Phem\Node;
+use Phem\{Head, Node};
 
 use function App\Ui\Layout\Document;
 
@@ -131,7 +131,8 @@ final class StaffOrderPage
     public function render(): Node
     {
         return (
-            <Document title="Order {{ order.id }}">
+            <Document>
+                <Head><title>Order {{ order.id }}</title></Head>
                 {% if order.status == OrderStatus.Cancelled %}<p>Cancelled</p>{% endif %}
                 <select name="status">
                     {% for s in OrderStatus.cases() %}<option key={{ s.value }} value={{ s.value }}>{{ s.name }}</option>{% endfor %}
@@ -350,7 +351,7 @@ Add `#[Page]` to a class or a function to give it a URL. A page needs no `#[Comp
 #[Page('/about')]
 function AboutPage(): Node
 {
-    return <Document title="About us"><h1>About us</h1></Document>;
+    return <Document><Head><title>About us</title></Head><h1>About us</h1></Document>;
 }
 ```
 
@@ -435,7 +436,7 @@ These `data-phem-*` attributes change how the browser treats an element:
 
 ## Built-in components
 
-Phem ships four built-in components in the `Phem` namespace: `<Dynamic>`, `<Root>`, `<Suspense>` and `<ErrorBoundary>`.
+Phem ships five built-in components in the `Phem` namespace: `<Dynamic>`, `<Root>`, `<Head>`, `<Suspense>` and `<ErrorBoundary>`.
 
 ### Dynamic element
 
@@ -460,11 +461,12 @@ The other props become the attributes and handlers of the element. `<Dynamic>` r
 
 ### Other built-in components
 
-The other three built-in components handle the page root, deferred content and errors:
+The other four built-in components handle the page root, the tags of the page, deferred content and errors:
 
 | Component | Use |
 |---|---|
 | `<Root>` (`Phem\Root`) | The root element of a page, in the document of the application. See [The `<Root>` element](pages.md#render-the-root-element) |
+| `<Head>` (`Phem\Head`) | The `<title>`, `<meta>` and `<link>` tags of a page. It renders an inert `<template data-phem-head>` where it stands, and the document prints the winning tags with `{{ head() }}`. See [Set the title and the meta tags](pages.md#set-the-title-and-the-meta-tags) |
 | `<Suspense>` (`Phem\Suspense`) | Loads its content after the page. Slots: `fallback`, `error`. See [Content that loads after the page](resilience.md#load-slow-content-after-the-page) |
 | `<ErrorBoundary>` (`Phem\ErrorBoundary`) | Shows its `fallback` slot when its content throws. See [Errors in a part of the page](resilience.md#show-a-fallback-when-part-of-the-page-fails) |
 

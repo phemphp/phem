@@ -334,6 +334,14 @@ final class TwigFunctionsTest extends TestCase
         return new PhemRuntime(new Renderer(new Manifest('/nonexistent'), new MarkupResolver($twig), []), classes: $classes);
     }
 
+    public function testHeadOutsideAPage(): void
+    {
+        $runtime = $this->runtime();
+
+        self::assertSame('', $runtime->headTags(), 'no page: no tags to print');
+        self::assertSame('<template data-phem-head="0"><title>Home</title></template>', $runtime->head('<title>Home</title>'), 'a <Head> renders its template');
+    }
+
     public function testDynamicTag(): void
     {
         self::assertSame('a', (string) DynamicTag::of('a'));
