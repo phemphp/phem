@@ -8,6 +8,8 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+## 0.13.0 (2026-12-03)
+
 - A page and its components set the `<title>`, `<meta>` and `<link>` tags of the page with the
   built-in `<Head>` (`Phem\Head`). A `<Head>` renders an inert `<template data-phem-head>` with
   its tags where it stands, and the document prints the winning tags with `{{ head() }}` in its
