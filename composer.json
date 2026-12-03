@@ -25,7 +25,7 @@
         "twig/twig": "^3.31.1|^4.0"
     },
     "require-dev": {
-        "doctrine/orm": "^3.7",
+        "doctrine/orm": "^3.8",
         "friendsofphp/php-cs-fixer": "^3.95",
         "phpstan/phpstan": "^2.3.2",
         "phpstan/phpstan-phpunit": "^2.1",

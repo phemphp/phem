@@ -199,9 +199,12 @@ final class BoundValues
             return false;
         }
 
-        // The timezone of the current date, as the field shows it. The key is
-        // DateTimeNormalizer::TIMEZONE_KEY, with no error when the Serializer is not installed.
-        $context = $current instanceof \DateTimeInterface ? ['datetime_timezone' => $current->getTimezone()] : [];
+        // The text of a date has the format of the type of its input (see Attributes::bindValue()):
+        // the loose parser of the Serializer reads all of them, after the default format. The
+        // timezone is the timezone of the current date, as the field shows it. The keys are
+        // DateTimeNormalizer::FORMAT_KEY and TIMEZONE_KEY, with no error when the Serializer is
+        // not installed.
+        $context = ['datetime_format' => null] + ($current instanceof \DateTimeInterface ? ['datetime_timezone' => $current->getTimezone()] : []);
 
         try {
             $out = $this->objects->fromState($class, $value, $context);

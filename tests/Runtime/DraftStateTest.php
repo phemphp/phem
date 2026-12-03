@@ -16,6 +16,7 @@ namespace Phem\Tests\Runtime;
 use Phem\State\StateJson;
 use Phem\Tests\Fixtures\Renders;
 use Phem\Tests\Fixtures\TestKernel;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpFoundation\Request;
 use Twig\Error\RuntimeError;
@@ -122,6 +123,28 @@ final class DraftStateTest extends TestCase
         $this->send(null, [$this->bindKey('born') => '2022-01-31']);
 
         self::assertSame('2022-01-31T00:00:00+02:00', $this->formState()['draft']['born']);
+    }
+
+    /**
+     * The formats of Attributes::bindValue(), for each `type` of a date input.
+     */
+    #[DataProvider('inputDates')]
+    public function testABoundDateReadsTheFormatOfEachInputType(string $text, string $date): void
+    {
+        $this->send(null, [$this->bindKey('born') => $text]);
+
+        self::assertSame($date, $this->formState()['draft']['born']);
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function inputDates(): iterable
+    {
+        yield 'date' => ['2022-01-31', '2022-01-31T00:00:00+02:00'];
+        yield 'datetime-local' => ['2022-01-31T09:30', '2022-01-31T09:30:00+02:00'];
+        yield 'month' => ['2022-01', '2022-01-01T00:00:00+02:00'];
+        yield 'week' => ['2022-W05', '2022-01-31T00:00:00+02:00'];
     }
 
     public function testAPathCannotGoIntoAnEnum(): void

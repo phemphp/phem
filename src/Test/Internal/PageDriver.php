@@ -21,12 +21,9 @@ use Phem\State\PageState;
 use Phem\State\StateJson;
 use Phem\State\UrlQuery;
 use Phem\Upload\UploadResolver;
-use Symfony\Component\EventDispatcher\EventDispatcherInterface;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
-use Symfony\Component\HttpKernel\Event\ExceptionEvent;
 use Symfony\Component\HttpKernel\HttpKernelInterface;
-use Symfony\Component\HttpKernel\KernelEvents;
 use Symfony\Component\HttpKernel\TerminableInterface;
 
 /**
@@ -50,12 +47,13 @@ final class PageDriver implements Driver
     private string $url;
 
     /**
+     * @param ServerErrors          $errors  the listener that keeps the exception of a server error
      * @param array<string, string> $server  more server values and headers (`HTTP_ACCEPT_LANGUAGE`) for each request
      * @param CookieJar             $cookies the cookies of the browser
      */
     public function __construct(
         private readonly HttpKernelInterface $kernel,
-        private readonly EventDispatcherInterface $dispatcher,
+        private readonly ServerErrors $errors,
         private readonly string $uri,
         private readonly array $server = [],
         private readonly CookieJar $cookies = new CookieJar(),
@@ -222,24 +220,18 @@ final class PageDriver implements Driver
      */
     private function send(Request $request): array
     {
-        $error = null;
-        $listener = static function (ExceptionEvent $event) use (&$error): void {
-            $error ??= $event->getThrowable();
-        };
-        $this->dispatcher->addListener(KernelEvents::EXCEPTION, $listener, 2048);
+        // Not the exception of an earlier request.
+        $this->errors->reset();
 
-        try {
-            $response = $this->kernel->handle($request);
+        $response = $this->kernel->handle($request);
 
-            $content = StreamedContent::of($response);
+        $content = StreamedContent::of($response);
 
-            if ($this->kernel instanceof TerminableInterface) {
-                $this->kernel->terminate($request, $response);
-            }
-        } finally {
-            $this->dispatcher->removeListener(KernelEvents::EXCEPTION, $listener);
+        if ($this->kernel instanceof TerminableInterface) {
+            $this->kernel->terminate($request, $response);
         }
 
+        $error = $this->errors->first();
         if ($response->getStatusCode() >= 500 && $error instanceof \Throwable) {
             throw $error;
         }
