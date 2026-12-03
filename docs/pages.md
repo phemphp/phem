@@ -163,7 +163,7 @@ The root element carries the attributes of the `phem` Stimulus controller, which
 
 A page renders exactly one `<Root>`. A page with no `<Root>` or with two is an error, and so is a `<Root>` in a Twig template outside a page.
 
-Events render only the components that can change (see [Keep `render()` pure](components.md#keep-render-pure)), and the browser updates only the content of the `<Root>`. The document around it, such as the title or a footer, doesn’t change. A component after the root element renders, but the `phem` controller doesn’t receive its DOM events. The browser sends the events of a page to the page URL, and only a page route runs them.
+Events render only the components that can change (see [Keep `render()` pure](components.md#keep-render-pure)), and the browser updates only the content of the `<Root>`. The document around it, such as the title or a footer, doesn’t change. A component after the root element renders, but the `phem` controller doesn’t receive its DOM events. The browser sends the events of a page to the page URL, and only a page route runs them. A page in a modal sends its events to its own URL (see [Open a page in a modal](#open-a-page-in-a-modal)).
 
 ## Load the routes of the pages
 
@@ -380,6 +380,114 @@ A link that changes only the hash of the page starts no Turbo visit. The browser
 ```
 
 A click on **Top** scrolls to the top of the page and sets the URL to `…#`. The page does not load again. With `data-turbo-action="replace"` on the link, the jump replaces the history entry and adds no new entry.
+
+## Open a page in a modal
+
+Add `phem:modal` to a link to open its page in a modal over the current page. The URL changes to the URL of the link, so the user can share it. The current page stays under the modal, with its scroll position and its state:
+
+```php
+<?phem
+
+namespace App\Ui\Photos;
+
+use App\Entity\Photo;
+use App\Repository\PhotoRepository;
+use Phem\Attribute\{Page, Path, State};
+use Phem\{Head, Node};
+
+use function App\Ui\Layout\Document;
+
+#[Page('/photos')]
+final class GalleryPage
+{
+    public function __construct(
+        private readonly PhotoRepository $repository,
+    ) {
+    }
+
+    public function render(): Node
+    {
+        $photos = $this->repository->latest();
+
+        return (
+            <Document>
+                <Head><title>Gallery</title></Head>
+                {% for photo in photos %}
+                    <a key={{ photo.id }} href={{ path(PhotoPage, {photo: photo}) }} phem:modal>
+                        <img src={{ photo.thumb }} alt={{ photo.name }} />
+                    </a>
+                {% endfor %}
+            </Document>
+        );
+    }
+}
+
+#[Page('/photos/{id:photo}')]
+final class PhotoPage
+{
+    #[Path] public Photo $photo;
+    #[State] public int $likes = 0;
+
+    public function like(): void
+    {
+        ++$this->likes;
+    }
+
+    public function render(): Node
+    {
+        return (
+            <Document>
+                <Head><title>{{ photo.name }}</title></Head>
+                <img src={{ photo.url }} alt={{ photo.name }} />
+                <button onClick={{ like }}>Like ({{ likes }})</button>
+            </Document>
+        );
+    }
+}
+```
+
+The link renders with `data-phem-modal`. After a click, the browser shows `/photos/42`, and the page has a `<dialog>` with the root element of `PhotoPage`, with no document around it:
+
+```html
+<a href="/photos/42" data-phem-modal><img src="/thumbs/42.jpg" alt="Sunset"></a>
+
+<dialog data-phem-modal-route aria-label="Sunset">
+    <button type="button" data-phem-modal-close aria-label="Close">×</button>
+    <div data-controller="phem" data-phem-url-value="https://example.com/photos/42" …>
+        <img src="/photos/42.jpg" alt="Sunset">
+        <button>Like (0)</button>
+    </div>
+</dialog>
+```
+
+The modal works this way:
+
+- **The page loads as a normal page.** The browser fetches the page of the link, with the `X-Phem-Modal: 1` header, and takes its `<Root>`. The page doesn’t need a change: the same `PhotoPage` is a full page and the content of a modal. A page can read the header to render less in a modal: `$request->headers->has('X-Phem-Modal')`. Then add `Vary: X-Phem-Modal` to its response, so an HTTP cache keeps the two versions apart.
+- **Each page keeps its events.** The events of the modal go to `/photos/42`, and the events of the gallery go to `/photos`, also while the modal is open. Each event changes only the components of its own page.
+- **The history works.** Back closes the modal, and Forward opens it again. Escape, a click on the backdrop and the close button go back in the history to the page under the modal, also after a link to another page or to a fragment in the modal. A link to a fragment (`href="#comments"`) keeps the modal open. A page in the modal with a `data-phem-guard` and a changed field asks before it leaves, with the browser's `confirm()`: on a close, on Back, and on a `phem:modal` link in it. When the browser blocks the dialog, the modal closes (see [Warn before leaving with unsaved changes](forms.md#warn-about-unsaved-changes)).
+- **The page in the modal sets the head.** Its `<Head>` tags win while the modal is open: the title of the browser tab, the `<meta>` tags and the `<link>` tags. The tags of the page under the modal come back when the modal closes. A page with another document (another layout) also gets the stylesheets and the `<style>` blocks of its `<head>` while the modal is open, but not its importmap: the page under the modal must load its JavaScript. The scripts of the page in the modal run, as in a full load. A script with the `nonce` of another response doesn’t run under a CSP with nonces.
+- **A reload shows the full page.** So does a visit to the URL, a shared link, and a click with Ctrl or Cmd (a new tab).
+- **A `phem:modal` link in the modal replaces the page in the modal**, with a new history entry. Another link visits its page, as usual.
+
+The browser visits the page of the link as usual when the link can’t open in a modal: a link with a `target` or a `download`, a link to another origin, and a response that isn’t a page of the same origin with a `<Root>` (an error, or a redirect to another site).
+
+`phem:modal={{ expr }}` turns it on only when the value is `true`. A `#[Url]` property of the page in the modal changes the URL, but it replaces the history entry of the modal and adds no entry. While the modal is open, a push (see [Real-time updates](real-time.md)) changes the elements of the page that receives it. An element of the document out of the two root elements, such as a header, belongs to the page under the modal: only its pushes change it.
+
+### Style the modal
+
+`phem.css` gives the dialog a default look: a box in the center of the screen, a dark backdrop, and the close button at the top right. The rules are in `:where()`, so a rule of your CSS replaces them:
+
+```css
+dialog[data-phem-modal-route] { width: min(64rem, 100vw); border-radius: 0; }
+dialog[data-phem-modal-route]::backdrop { background: rgb(0 0 0 / 0.8); }
+[data-phem-modal-close] { font-size: 2rem; }
+```
+
+The close button has the label "Close" for screen readers. Give it the label in the language of your app with `data-phem-modal-close-label` on the `<Root>` of the document:
+
+```php
+<body><Root data-phem-modal-close-label="Cerrar">{{ children }}</Root></body>
+```
 
 ## Redirect before a page renders
 

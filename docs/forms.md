@@ -730,7 +730,7 @@ Add `data-phem-guard` to an element to ask the user for confirmation before they
 </form>
 ```
 
-Only bound fields and file inputs can be dirty.
+Only bound fields and file inputs can be dirty. A page in a modal asks before the modal closes too, always with `window.confirm()` (see [Open a page in a modal](pages.md#open-a-page-in-a-modal)).
 
 By default, `window.confirm()` asks the question. To ask it in a `<dialog>` of your page, give the selector of the dialog in `data-phem-guard-dialog`, and the label of the accept button in `data-phem-guard-accept`. The dialog is the same as for [`phem-confirm`](controllers.md#ask-in-a-dialog-of-the-page), so one dialog in the layout can serve the two:
 

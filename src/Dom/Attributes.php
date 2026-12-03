@@ -168,6 +168,7 @@ final class Attributes
             'phem:lock' => self::flag('data-phem-lock'),
             'phem:scroll-into-view' => self::flag('data-phem-scroll-into-view'),
             'phem:announce' => self::flag('data-phem-announce'),
+            'phem:modal' => self::flag('data-phem-modal'),
             'phem:keep-scroll' => self::keepScroll(...),
         ];
     }

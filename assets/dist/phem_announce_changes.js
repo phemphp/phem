@@ -18,6 +18,8 @@
 // The message goes to the live region of the page (phem_announcer.js), with the messages of
 // `$reply->announce()` of the same answer.
 
+import { elementById, rootOf } from "./phem_find.js"
+
 const ANNOUNCE = "[data-phem-announce]"
 
 const HIDDEN = '[hidden], [aria-hidden="true"]'
@@ -78,14 +80,18 @@ export function newTexts(before, after) {
   })
 }
 
-// A function that finds the target elements of the stream again: a render can replace them.
+// A function that finds the target elements of the stream again: a render can replace them. The
+// targets stay in the root of the first target: a page in a modal route and the page under it can
+// have the same ids (see phem_find.js).
 function targetsOf(stream) {
   const id = stream.getAttribute("target")
   const selector = stream.getAttribute("targets")
-  if (id) return () => [document.getElementById(id)].filter(Boolean)
-  if (selector) return () => [...document.querySelectorAll(selector)]
+  if (!id && !selector) return () => []
 
-  return () => []
+  const root = rootOf(stream.targetElements[0]) ?? document
+  if (id) return () => [elementById(root, id)].filter(Boolean)
+
+  return () => [...(root !== document && root.matches(selector) ? [root] : []), ...root.querySelectorAll(selector)]
 }
 
 // The text of the element with no hidden content.

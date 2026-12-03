@@ -1,3 +1,4 @@
+import { elementById, rootOf } from "./phem_find.js"
 import { realId } from "./phem_ids.js"
 
 // The scroll position through the morph: `phem:scroll-into-view` and `phem:keep-scroll`.
@@ -86,7 +87,10 @@ function containers(stream) {
 function position(container) {
   const id = realId(container)
   const end = container.getAttribute("data-phem-keep-scroll") === "end"
-  if (end && atEnd(container)) return { container, id, atEnd: true }
+  // The root of the container: the render can replace the container, and the browser finds it
+  // again by its id in this root.
+  const root = rootOf(container) ?? document
+  if (end && atEnd(container)) return { container, root, id, atEnd: true }
 
   const top = container.getBoundingClientRect().top
   const chain = []
@@ -96,7 +100,7 @@ function position(container) {
   const item = chain.findLast(keyOf)
   const offset = (el) => el.getBoundingClientRect().top - top
 
-  return { container, id, atEnd: false, anchor, offset: anchor && offset(anchor), path: item && path(item, container), itemOffset: item && offset(item) }
+  return { container, root, id, atEnd: false, anchor, offset: anchor && offset(anchor), path: item && path(item, container), itemOffset: item && offset(item) }
 }
 
 // The first child in view: an element with no box (`hidden`, a `<template>`) is not in view.
@@ -109,9 +113,9 @@ function firstInView(parent, top) {
   return null
 }
 
-function restore({ container, id, atEnd, anchor, offset, path, itemOffset }) {
-  // A render that replaced the container: the new element with the same id.
-  const el = container.isConnected ? container : id ? document.getElementById(id) : null
+function restore({ container, root, id, atEnd, anchor, offset, path, itemOffset }) {
+  // A render that replaced the container: the new element with the same id, in the same root.
+  const el = container.isConnected ? container : elementById(root, id)
   if (!el) return
 
   if (atEnd) {

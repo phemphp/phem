@@ -1,0 +1,9 @@
+---
+source: crates/phemc-codegen/tests/compile.rs
+expression: t.content
+---
+<nav>
+                <a {{ phem_attr('href', '/photos/' ~ (id)) }} data-phem-modal>Photo</a>
+                <a {{ phem_attr('href', '/photos/' ~ (id) ~ '/edit') }} {{ phem_attr('data-phem-modal', (inModal) is same as(true)) }}>Edit</a>
+                <a {{ phem_attrs({'href': '/photos/' ~ (id) ~ '/share'}, rest) }}>Share</a>
+            </nav>

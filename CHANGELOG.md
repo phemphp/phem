@@ -8,6 +8,26 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- A link with `phem:modal` opens its page in a modal over the current page, and the URL becomes
+  the URL of the link (Next.js intercepting routes). The browser fetches the page with the
+  `X-Phem-Modal: 1` header and shows its `<Root>` in a `<dialog data-phem-modal-route>`, with no
+  document around it. Each root sends its events to its own page: the page in the modal to the
+  URL of the link, and the page under the modal to its URL. Back closes the modal, Forward opens
+  it again, and Escape, the backdrop and the close button go back in the history to the page
+  under the modal, after the question of a `data-phem-guard` with changed fields. The `<Head>`
+  tags of the page in the modal win while it is open, and its scripts and the stylesheets and
+  `<style>` blocks of its `<head>` load. A reload, a new tab and a shared link show the
+  full page. `data-phem-modal-close-label` on the `<Root>` gives the label of the close button.
+  W006 reports `phem:modal` on an element that is not a link with an `href`. `phem.css` gives the modal a default look in
+  `:where()`. The language server completes `phem:modal`. See
+  [Pages](docs/pages.md#open-a-page-in-a-modal).
+- The `phem` controller has a `url` value: the URL of the page of the root. Its events, its
+  offline queue, its tab sync, its reload and its `#[Url]` properties use this URL in place of the
+  URL of the browser. While a page has two roots, the streams, the pushes and the feed changes of
+  each root find their targets in that root, never in the other root. Only the root under the
+  modal changes the elements out of the roots (the layout). An answer that comes after its root
+  left the page changes nothing, and shows no error.
+
 ## 0.13.0 (2026-12-03)
 
 - A page and its components set the `<title>`, `<meta>` and `<link>` tags of the page with the

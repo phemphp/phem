@@ -1,0 +1,168 @@
+<?php
+
+/*
+ * This file is part of the Phem package.
+ *
+ * (c) Yonel Ceruto <open@yceruto.dev>
+ *
+ * For the full copyright and license information, please view the LICENSE
+ * file that was distributed with this source code.
+ */
+
+declare(strict_types=1);
+
+namespace App\Tests;
+
+use Playwright\Locator\LocatorInterface;
+use Playwright\Page\PageInterface;
+
+use function Playwright\Testing\expect;
+
+/**
+ * `phem:modal`: a link opens its page in a modal over the page, with the URL of the link. The two
+ * roots send their events to their own pages. Back closes the modal, and a reload shows the full
+ * page.
+ */
+final class ModalRouteTest extends E2eTestCase
+{
+    public function testThePhotoOpensInAModalWithItsUrl(): void
+    {
+        $page = $this->openPhoto();
+
+        self::assertStringEndsWith('/modal-photos/1', $page->url());
+        self::assertSame('Photo 1', $page->title());
+        expect($this->modal($page)->getByRole('heading', ['name' => 'Photo 1']))->toBeVisible();
+        // The gallery stays under the modal.
+        expect($page->getByRole('heading', ['name' => 'Gallery']))->toBeAttached();
+        self::assertSame(1, $page->locator('h1#photo-title')->count());
+    }
+
+    public function testEachRootSendsItsEventsToItsPage(): void
+    {
+        $page = $this->openPhoto();
+
+        $this->modal($page)->locator('#like')->click();
+        expect($this->modal($page)->locator('#likes'))->toHaveText('1');
+
+        // The gallery is inert under the modal: its event comes from a script.
+        $page->evaluate('() => document.getElementById("star").click()');
+        expect($page->locator('#stars'))->toHaveText('1');
+
+        // Each morph changed only the component of its own root.
+        expect($this->modal($page)->locator('#likes'))->toHaveText('1');
+        self::assertStringEndsWith('/modal-photos/1', $page->url());
+    }
+
+    public function testBackClosesTheModal(): void
+    {
+        $page = $this->openPhoto();
+        $page->evaluate('() => { document.getElementById("star").kept = true }');
+
+        $page->goBack();
+
+        expect($this->modal($page))->toHaveCount(0);
+        // The gallery stays as it is: Turbo does not restore it from its snapshot.
+        self::assertTrue($page->evaluate('() => document.getElementById("star").kept === true'));
+        self::assertStringEndsWith('/modal-gallery', $page->url());
+        self::assertSame('Gallery', $page->title());
+
+        // The gallery sends its events to its URL again.
+        $page->locator('#star')->click();
+        expect($page->locator('#stars'))->toHaveText('1');
+
+        // Forward opens the modal again.
+        $page->goForward();
+        expect($this->modal($page)->getByRole('heading', ['name' => 'Photo 1']))->toBeVisible();
+    }
+
+    public function testEscapeClosesTheModalAndGoesBack(): void
+    {
+        $page = $this->openPhoto();
+
+        $page->keyboard()->press('Escape');
+
+        expect($this->modal($page))->toHaveCount(0);
+        $page->waitForURL('**/modal-gallery');
+    }
+
+    public function testALinkInTheModalReplacesThePhoto(): void
+    {
+        $page = $this->openPhoto();
+
+        $this->modal($page)->locator('#next')->click();
+
+        expect($this->modal($page)->getByRole('heading', ['name' => 'Photo 2']))->toBeVisible();
+        $page->waitForURL('**/modal-photos/2');
+
+        $page->goBack();
+        expect($this->modal($page)->getByRole('heading', ['name' => 'Photo 1']))->toBeVisible();
+        $page->waitForURL('**/modal-photos/1');
+    }
+
+    public function testEscapeAfterASecondPhotoGoesBackToTheGallery(): void
+    {
+        $page = $this->openPhoto();
+        $this->modal($page)->locator('#next')->click();
+        expect($this->modal($page)->getByRole('heading', ['name' => 'Photo 2']))->toBeVisible();
+
+        $page->keyboard()->press('Escape');
+
+        expect($this->modal($page))->toHaveCount(0);
+        $page->waitForURL('**/modal-gallery');
+        self::assertSame('Gallery', $page->title());
+    }
+
+    public function testTheGuardOfThePageKeepsTheModalOnEscapeAndBack(): void
+    {
+        $page = $this->openPhoto();
+        $this->modal($page)->locator('#caption')->fill('Sunset');
+        // The answer of the question of the guard (`window.confirm()`). A real dialog takes time: a false
+        // at once is a dialog that the browser blocked.
+        $page->evaluate('() => { window.asked = []; window.confirm = (message) => { window.asked.push(message); const asked = performance.now(); while (performance.now() - asked < 60); return window.answer } }');
+        $page->evaluate('() => { window.answer = false }');
+
+        $page->keyboard()->press('Escape');
+        expect($this->modal($page)->locator('#caption'))->toHaveValue('Sunset');
+        self::assertStringEndsWith('/modal-photos/1', $page->url());
+
+        $page->goBack();
+        $page->waitForURL('**/modal-photos/1');
+        expect($this->modal($page)->locator('#caption'))->toHaveValue('Sunset');
+        self::assertSame(['Discard the caption?', 'Discard the caption?'], $page->evaluate('() => window.asked'));
+
+        $page->evaluate('() => { window.answer = true }');
+        $page->keyboard()->press('Escape');
+        expect($this->modal($page))->toHaveCount(0);
+        $page->waitForURL('**/modal-gallery');
+    }
+
+    public function testAReloadShowsTheFullPage(): void
+    {
+        $page = $this->openPhoto();
+
+        $page->reload();
+
+        expect($page->getByRole('heading', ['name' => 'Photo 1']))->toBeVisible();
+        expect($this->modal($page))->toHaveCount(0);
+        expect($page->getByRole('heading', ['name' => 'Gallery']))->toHaveCount(0);
+
+        $page->locator('#like')->click();
+        expect($page->locator('#likes'))->toHaveText('1');
+    }
+
+    private function openPhoto(): PageInterface
+    {
+        $page = $this->visit('/modal-gallery');
+        self::assertResponseIsSuccessful();
+
+        $page->locator('#photo-1')->click();
+        expect($this->modal($page)->getByRole('heading', ['name' => 'Photo 1']))->toBeVisible();
+
+        return $page;
+    }
+
+    private function modal(PageInterface $page): LocatorInterface
+    {
+        return $page->locator('dialog[data-phem-modal-route]');
+    }
+}

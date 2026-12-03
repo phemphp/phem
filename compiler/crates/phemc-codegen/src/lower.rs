@@ -320,6 +320,7 @@ impl<'a> Lowerer<'a> {
         }
 
         self.check_modifiers(e);
+        self.check_modal(e, &name);
         let error = self.error_of(e, &name);
         let bind = self.bind(e);
         let feed = self.feed(e);
@@ -1275,6 +1276,31 @@ impl<'a> Lowerer<'a> {
                 );
             }
         }
+    }
+
+    /// W006: `phem:modal` works only on a link with an `href` (or a spread, which can give one).
+    fn check_modal(&mut self, e: &Element, name: &str) {
+        let mut modal = None;
+        let mut has_href = false;
+        for a in &e.attrs {
+            match &a.kind {
+                AttrKind::Spread(_) => return,
+                AttrKind::Plain { name, name_span, .. } if name == MODAL => modal = Some(*name_span),
+                AttrKind::Plain { name, .. } if name == "href" => has_href = true,
+                _ => {}
+            }
+        }
+
+        let Some(span) = modal else { return };
+        if name == "a" && has_href {
+            return;
+        }
+
+        let what = if name == "a" { "the link has no `href`".to_string() } else { format!("`<{name}>` is not a link") };
+        self.diags.push(
+            Diagnostic::warning(codes::MODIFIER_WITHOUT_HANDLER, format!("`phem:modal` does nothing: {what}"), span)
+                .with_help("put it on a link to a page, for example `<a href={{ path(PhotoPage, {id: 42}) }} phem:modal>`"),
+        );
     }
 
     /// The value of a flag (see FLAGS): none, or a bool expression. True renders the attribute.
@@ -2656,8 +2682,12 @@ const LOCK: &str = "phem:lock";
 /// The directives with no value or a bool: true renders `data-phem-…` with no value.
 /// `phem:scroll-into-view`: after the morph of an event of the user, the browser scrolls to the
 /// element when it is new. `phem:announce`: after the morph of an event of the user, the browser
-/// announces the text of the element to screen readers when the text changed.
-const FLAGS: &[&str] = &[STOP, PREVENT, LOCK, "phem:scroll-into-view", "phem:announce"];
+/// announces the text of the element to screen readers when the text changed. `phem:modal`: a
+/// click on the link opens its page in a modal, with the URL of the link.
+const FLAGS: &[&str] = &[STOP, PREVENT, LOCK, "phem:scroll-into-view", "phem:announce", MODAL];
+
+/// `phem:modal`: on a link, a click opens the page of the link in a modal.
+const MODAL: &str = "phem:modal";
 
 /// `phem:keep-scroll`: the item in view of the scroll element stays at its place in each render.
 /// `phem:keep-scroll="end"`: the element also stays at its end when it is at its end.
