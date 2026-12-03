@@ -38,6 +38,17 @@ test('runs the example in two tabs of the docs', async ({ context }) => {
     await run(other);
 });
 
+test('serves only the assets of the sandbox', async ({ page }) => {
+    await run(page);
+    const frame = page.frames().find((candidate) => candidate.url().includes('/sandbox/run/'))!;
+
+    // The service worker answers in the iframe: an asset path that leaves the assets is not found.
+    // The URL parser removes the ".." segments before the request, so these paths keep them out.
+    const paths = ['assets///example.com/x.js', 'assets//sandbox/sw.js', 'assets/%5C%5Cexample.com/x.js', 'assets/..%5C..%5Cx'];
+    const statuses = await frame.evaluate(async (paths) => Promise.all(paths.map(async (path) => (await fetch(new URL(path, location.href))).status)), paths);
+    expect(statuses).toEqual([404, 404, 404, 404]);
+});
+
 test('switches the tabs of the files with the keyboard', async ({ page }) => {
     await page.goto('/quickstart/');
     const tabs = page.locator('.ph-sandbox').getByRole('tab');

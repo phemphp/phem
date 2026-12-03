@@ -23,12 +23,30 @@ self.addEventListener('fetch', (event) => {
     event.respondWith('assets' === path[0] ? asset(path.slice(1).join('/')) : forward(event.request, host, example));
 });
 
-// A new response: it keeps the URL of the request. A module resolves its relative imports from
-// the URL of its response, and the importmap of the app uses the URLs of the iframe.
+// A compiled asset of the app. The URL stays in sandbox/build/assets/: an empty, "." or ".."
+// segment or a backslash (a "/" for the URL parser) could leave it, and "//host" would fetch
+// another site and serve it as a page of this origin. The response is a new one: it keeps the URL
+// of the request. A module resolves its relative imports from the URL of its response, and the
+// importmap of the app uses the URLs of the iframe.
 async function asset(path) {
-    const response = await fetch(new URL(path, assets));
+    const unsafe = path.split('/').some((segment) => ['', '.', '..'].includes(decodeSegment(segment)) || decodeSegment(segment).includes('\\'));
+    const target = new URL(path, assets);
+
+    if (unsafe || target.origin !== assets.origin || !target.pathname.startsWith(assets.pathname)) {
+        return new Response('Not found', { status: 404 });
+    }
+
+    const response = await fetch(target, { redirect: 'error' });
 
     return new Response(response.body, { status: response.status, headers: response.headers });
+}
+
+function decodeSegment(segment) {
+    try {
+        return decodeURIComponent(segment);
+    } catch {
+        return '';
+    }
 }
 
 async function forward(request, host, example) {
