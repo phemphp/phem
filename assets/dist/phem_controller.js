@@ -2461,12 +2461,16 @@ export default class PhemController extends Controller {
     logProfile(handler, event, response)
 
     // The root left the page while the event ran (a modal that closed, a visit): its answer has no
-    // page to change, not even an error message. Its streams would find the components of another
-    // root.
-    if (this.inactive || !this.element.isConnected) {
+    // page to change, not even an error message or a redirect. Its streams would find the
+    // components of another root. Again after the read of the body, which can take time.
+    const left = () => {
+      if (!this.inactive && this.element.isConnected) return false
+
       notify("done", { ok: response.ok, status: response.status })
-      return
+      return true
     }
+
+    if (left()) return
 
     if (response.status === 409 && replay) {
       // The page shows the render of the state of now: a reload does not help.
@@ -2499,6 +2503,8 @@ export default class PhemController extends Controller {
 
     if (!response.ok) {
       const text = await response.text()
+      if (left()) return
+
       console.error(`[phem] event failed (${response.status})`, text)
       this.showError(handler, response.status, ids)
       failed(response.status)
@@ -2507,6 +2513,8 @@ export default class PhemController extends Controller {
 
     // A PHP error that PHP prints before the handler (an HTML page with a 200) is not an answer.
     const text = await response.text()
+    if (left()) return
+
     let data
     try {
       data = JSON.parse(text)

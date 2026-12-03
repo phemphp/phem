@@ -402,7 +402,10 @@ function create(content, from) {
   button.setAttribute("aria-label", base?.getAttribute("data-phem-modal-close-label") || "Close")
   button.textContent = "×"
   dialog.append(button, ...content)
-  document.body.append(dialog)
+  // First in the page: an id that is in the two pages (a field of the same component) gives the
+  // element of the modal to `getElementById()`, to a `<label for>`, to a `form="…"` and to the
+  // lookups of the controllers. The page under the modal is inert while the modal is open.
+  document.body.prepend(dialog)
 
   // Escape, the close button and a tap on the backdrop close the dialog: the history goes back to
   // the page under the modal, and the popstate listener removes the dialog.

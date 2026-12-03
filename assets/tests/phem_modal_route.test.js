@@ -761,6 +761,36 @@ describe("a phem:modal link", () => {
     for (const el of document.head.querySelectorAll("[data-phem-head]")) el.remove()
   })
 
+  it("drops a redirect whose body came after the modal closed", async () => {
+    await gallery()
+    fetch.mockResolvedValueOnce(photoPage(42))
+    await open()
+    // The headers come at once, and the body after the close.
+    let send
+    const body = new ReadableStream({ start: (controller) => (send = controller) })
+    fetch.mockResolvedValueOnce(new Response(body, { status: 200, headers: { "Content-Type": "application/json" } }))
+
+    modalRoot().querySelector("#like").click()
+    await settle()
+    document.dispatchEvent(new Event("turbo:before-render"))
+    send.enqueue(new TextEncoder().encode(JSON.stringify({ redirect: "/elsewhere", changes: {}, signature: "s2" })))
+    send.close()
+    await settle()
+    await settle()
+
+    expect(Turbo.visit).not.toHaveBeenCalled()
+  })
+
+  it("gives the ids of the page in the modal to the document", async () => {
+    await gallery(`<label for="caption">Gallery caption</label><input id="caption"><a id="open" href="/photos/42" data-phem-modal>Photo 42</a>`)
+    const root = `<div id="phem-root" data-controller="phem" data-phem-state-value="{}" data-phem-signature-value="p42"><label for="caption">Caption</label><input id="caption"></div>`
+    fetch.mockResolvedValueOnce(photoPage(42, root))
+    await open()
+
+    expect(document.getElementById("caption")).toBe(modalRoot().querySelector("input"))
+    expect(modalRoot().querySelector("label").control).toBe(modalRoot().querySelector("input"))
+  })
+
   it("shows no error message for an event of a modal that closed", async () => {
     await gallery()
     fetch.mockResolvedValueOnce(photoPage(42))
