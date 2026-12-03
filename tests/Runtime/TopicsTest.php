@@ -26,6 +26,9 @@ use Phem\Tests\Fixtures\KeyedBroadcastingReplacement;
 use Phem\Tests\Fixtures\Scientist;
 use Phem\Tests\Fixtures\Shop\ShopOrder;
 use Phem\Tests\Fixtures\Shop\ShopOrderLine;
+use Phem\Tests\Fixtures\ShopCachedAboutPage;
+use Phem\Tests\Fixtures\ShopCachedOrderPage;
+use Phem\Tests\Fixtures\ShopCachedTwoPathPage;
 use Phem\Tests\Fixtures\ShopLinePage;
 use Phem\Tests\Fixtures\ShopOrderPage;
 use Phem\Tests\Fixtures\ShopTwoPathPage;
@@ -38,6 +41,7 @@ use Symfony\Component\Routing\Router;
 
 require_once \dirname(__DIR__).'/Fixtures/BroadcastingPages.php';
 require_once \dirname(__DIR__).'/Fixtures/EntityBroadcasting.php';
+require_once \dirname(__DIR__).'/Fixtures/CachedPages.php';
 
 final class TopicsTest extends TestCase
 {
@@ -278,6 +282,50 @@ final class TopicsTest extends TestCase
         $this->expectExceptionMessage('The #[Path] prop "order" of "'.ShopOrderPage::class.'" gets a ShopOrder with no identifier yet: refresh its page after the flush.');
 
         self::withEntities()->toPage(ShopOrderPage::class, ['order' => new ShopOrder()]);
+    }
+
+    public function testACachedPageHasTheTopicsOfItsUrlWithNoBroadcast(): void
+    {
+        $topics = self::withEntities();
+        $order = self::order(42);
+
+        $tags = array_map($topics->name(...), $topics->ofCachedPage(ShopCachedOrderPage::class, ['order' => '42'], props: ['order' => $order]));
+
+        self::assertSame(['phem:'.ShopCachedOrderPage::class, 'phem:'.ShopCachedOrderPage::class.'?order%5Bid%5D=42'], $tags, 'no topic of all the pages');
+        self::assertSame($tags[0], $topics->name($topics->pageTopic('\\'.ShopCachedOrderPage::class)));
+        self::assertSame($tags[1], $topics->name($topics->toPageProp(ShopCachedOrderPage::class, 'order', $order)));
+        self::assertSame([], $topics->ofPage(ShopCachedOrderPage::class, ['order' => '42'], props: ['order' => $order]), 'no subscription with no #[Broadcast]');
+    }
+
+    public function testACachedPageWithEntitiesAndMoreRouteValuesHasTheTopicOfEachEntity(): void
+    {
+        $topics = self::withEntities();
+        $order = self::order(42);
+
+        $tags = array_map($topics->name(...), $topics->ofCachedPage(ShopCachedTwoPathPage::class, ['shop' => '1', 'order' => '42'], props: ['shop' => 1, 'order' => $order]));
+
+        self::assertSame([
+            'phem:'.ShopCachedTwoPathPage::class,
+            'phem:'.ShopCachedTwoPathPage::class.'?order%5Bid%5D=42&shop=1',
+            'phem:'.ShopCachedTwoPathPage::class.'?order%5Bid%5D=42',
+        ], $tags);
+        self::assertSame($tags[2], $topics->name($topics->toPageProp(ShopCachedTwoPathPage::class, 'order', $order)));
+    }
+
+    public function testACachedPageHasTheTopicsOfItsComponents(): void
+    {
+        $topics = new Topics();
+
+        $tags = $topics->ofCachedPage(ShopCachedAboutPage::class, [], [BroadcastingComponent::class]);
+
+        self::assertSame(['phem:'.ShopCachedAboutPage::class, 'phem:'.BroadcastingComponent::class], array_map($topics->name(...), $tags));
+    }
+
+    public function testACachedPageWithBroadcastHasTheSameTopicsAsItsSubscriptionWithNoTopicOfAllThePages(): void
+    {
+        $topics = new Topics();
+
+        self::assertSame(array_values(array_diff($topics->ofPage(Broadcasting::class, ['id' => '42']), [Topics::EVERYWHERE])), $topics->ofCachedPage(Broadcasting::class, ['id' => '42']));
     }
 
     private static function withEntities(): Topics

@@ -166,7 +166,7 @@ phem:
 
 With these defaults, a state that leaks, for example in a log or in a HAR file that a user shares, is valid only for one hour, and only in the session of its user. They don’t stop users from sending one of their own older states again: only a check in the handler stops that.
 
-`state_bind_session` doesn’t start a session. A visitor with no session gets states that aren’t bound, so the option protects only the users with a session. A new session id, for example after a login or a logout, makes the older states of the user invalid: the open pages load again on their next event. Set it to `false` when the states must stay valid in all sessions.
+`state_bind_session` doesn’t start a session. A visitor with no session gets states that aren’t bound, so the option protects only the users with a session. A new session id, for example after a login or a logout, makes the older states of the user invalid: the open pages load again on their next event. Set it to `false` when the states must stay valid in all sessions. The state of a page with `#[Cache]` is never bound to the session: a shared cache gives the same state to all the visitors (see [Cache pages in an HTTP cache](caching.md#know-the-limits)).
 
 A page that stays open for longer than `state_max_age` loads again on its next event. A page that gets real-time updates loads again when its hub token expires, also with no event (see [Set up the Mercure hub in FrankenPHP](real-time.md#set-up-the-mercure-hub-in-frankenphp)). Raise `state_max_age` for pages that users leave open.
 

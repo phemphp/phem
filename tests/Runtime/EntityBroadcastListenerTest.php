@@ -22,6 +22,7 @@ use Doctrine\Persistence\ManagerRegistry;
 use Phem\Doctrine\DoctrineEntityFinder;
 use Phem\Doctrine\DoctrineObjectIdentifier;
 use Phem\Doctrine\EntityBroadcastListener;
+use Phem\Doctrine\EntityOnCheck;
 use Phem\Manifest\Manifest;
 use Phem\Metadata\ComponentMetadata;
 use Phem\Rendering\MarkupResolver;
@@ -81,7 +82,7 @@ final class EntityBroadcastListenerTest extends TestCase
         $this->streams = new Streams(new Renderer(new Manifest(sys_get_temp_dir().'/phem-no-build'), new MarkupResolver(new Environment(new ArrayLoader())), []), $this->publisher, $this->topics, false, $this->keys, $this->sender);
 
         $broadcasters = [ShopOrderPage::class, ShopOrdersPage::class, ShopTwoPathPage::class, ShopAlerts::class, ShopLineItem::class, ShopOrderBadge::class];
-        $listener = new EntityBroadcastListener(new EntityRefreshes($this->streams, $this->topics, $this->keys, $broadcasters, $metadata), $doctrine, $this->sender);
+        $listener = new EntityBroadcastListener(new EntityRefreshes($this->streams, $this->topics, $this->keys, $broadcasters, $metadata), new EntityOnCheck($doctrine), $this->sender);
         $this->manager->getEventManager()->addEventListener([Events::onFlush, Events::postFlush], $listener);
     }
 
@@ -256,7 +257,7 @@ final class EntityBroadcastListenerTest extends TestCase
     public function testAFieldOfOnIsNotTheInverseSideOfAnAssociation(): void
     {
         $refreshes = new EntityRefreshes($this->streams, $this->topics, $this->keys, ['Phem\Tests\Fixtures\BroadcastingComponentOfAnInverseSide']);
-        $this->manager->getEventManager()->addEventListener([Events::onFlush], new EntityBroadcastListener($refreshes, $this->doctrine));
+        $this->manager->getEventManager()->addEventListener([Events::onFlush], new EntityBroadcastListener($refreshes, new EntityOnCheck($this->doctrine)));
 
         $this->expectException(\LogicException::class);
         $this->expectExceptionMessage('with the field "lines" of "'.ShopOrder::class.'", but it is the inverse side of an association');
@@ -268,7 +269,7 @@ final class EntityBroadcastListenerTest extends TestCase
     public function testAClassOfOnIsAnEntity(): void
     {
         $refreshes = new EntityRefreshes($this->streams, $this->topics, $this->keys, ['Phem\Tests\Fixtures\BroadcastingComponentOfAnObject']);
-        $this->manager->getEventManager()->addEventListener([Events::onFlush], new EntityBroadcastListener($refreshes, $this->doctrine));
+        $this->manager->getEventManager()->addEventListener([Events::onFlush], new EntityBroadcastListener($refreshes, new EntityOnCheck($this->doctrine)));
 
         $this->expectException(\LogicException::class);
         $this->expectExceptionMessage('"Phem\Tests\Fixtures\BroadcastingComponentOfAnObject" has #[Broadcast(on: ...)] with the class "ArrayObject", which is not a Doctrine entity.');
@@ -280,7 +281,7 @@ final class EntityBroadcastListenerTest extends TestCase
     public function testAFieldOfOnIsAFieldOfTheEntity(): void
     {
         $refreshes = new EntityRefreshes($this->streams, $this->topics, $this->keys, ['Phem\Tests\Fixtures\BroadcastingComponentOfAField']);
-        $this->manager->getEventManager()->addEventListener([Events::onFlush], new EntityBroadcastListener($refreshes, $this->doctrine));
+        $this->manager->getEventManager()->addEventListener([Events::onFlush], new EntityBroadcastListener($refreshes, new EntityOnCheck($this->doctrine)));
 
         $this->expectException(\LogicException::class);
         $this->expectExceptionMessage('with the field "colour" of "'.ShopOrder::class.'", but the entity has no such field or association.');

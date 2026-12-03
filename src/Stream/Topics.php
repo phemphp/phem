@@ -78,23 +78,32 @@ final class Topics implements ResetInterface
     {
         $topics = [];
         if ($this->broadcasts($page)) {
-            $topics[] = $this->topic(self::PREFIX.$page);
-            if ([] !== $values) {
-                $url = $this->values->ofRender($values, $props);
-                $topics[] = $this->scoped($page, $url);
-
-                // One entity selects the URLs of a page with more #[Path] props.
-                if (\count($url) > 1 && [] !== $this->metadata->entityBroadcasts($page)) {
-                    foreach ($this->values->entities($props) as $name) {
-                        if (\array_key_exists($name, $url)) {
-                            $topics[] = $this->scoped($page, [$name => $url[$name]]);
-                        }
-                    }
-                }
-            }
-
+            $topics = $this->pageTopics($page, $values, $props, fn (): bool => [] !== $this->metadata->entityBroadcasts($page));
             $topics[] = self::EVERYWHERE;
         }
+
+        foreach ($components as $component) {
+            $topics[] = $this->topic(self::PREFIX.$component);
+        }
+
+        return $topics;
+    }
+
+    /**
+     * The cache tags of a page render with #[Cache] (see Phem\Attribute\Cache): the topics of
+     * the page, also with no #[Broadcast], and the topic of each component of the page with
+     * #[Broadcast]. A stream to all the pages (EVERYWHERE) does not purge it.
+     *
+     * @param array<string, mixed> $values     the #[Path] route values of the request
+     * @param list<string>         $components the components of the page with #[Broadcast] (see components())
+     * @param array<string, mixed> $props      the resolved props of the page: an entity is its identifier
+     *
+     * @return list<string>
+     */
+    public function ofCachedPage(string $page, array $values, array $components = [], array $props = []): array
+    {
+        $entities = fn (): bool => [] !== $this->metadata->entityBroadcasts($page) || [] !== $this->metadata->entityCaches($page);
+        $topics = $this->pageTopics($page, $values, $props, $entities);
 
         foreach ($components as $component) {
             $topics[] = $this->topic(self::PREFIX.$component);
@@ -164,13 +173,23 @@ final class Topics implements ResetInterface
     /**
      * The topic of the URLs of a page with an entity in one #[Path] prop.
      *
-     * @internal see EntityRefreshes
+     * @internal see EntityTargets
      */
     public function toPageProp(string $page, string $prop, object $entity): string
     {
         $page = ltrim($page, '\\');
 
         return $this->scoped($page, $this->values->ofPublish($page, [$prop => $entity]));
+    }
+
+    /**
+     * The topic of all the URLs of a page, also with no #[Broadcast].
+     *
+     * @internal see EntityTargets
+     */
+    public function pageTopic(string $page): string
+    {
+        return $this->topic(self::PREFIX.ltrim($page, '\\'));
     }
 
     /**
@@ -206,7 +225,7 @@ final class Topics implements ResetInterface
      *
      * @return array<string, ?\ReflectionType>
      *
-     * @internal see EntityRefreshes
+     * @internal see EntityTargets
      */
     public function paths(string $page): array
     {
@@ -216,6 +235,37 @@ final class Topics implements ResetInterface
         }
 
         return array_intersect_key($paths, array_flip($this->routes->of($page)));
+    }
+
+    /**
+     * The topics of a page: all its URLs, its URL, and the URLs of each entity of its URL.
+     *
+     * @param array<string, mixed> $values
+     * @param array<string, mixed> $props
+     * @param \Closure(): bool     $entities whether an entity change selects the URLs of the page
+     *
+     * @return list<string>
+     */
+    private function pageTopics(string $page, array $values, array $props, \Closure $entities): array
+    {
+        $topics = [$this->topic(self::PREFIX.$page)];
+        if ([] === $values) {
+            return $topics;
+        }
+
+        $url = $this->values->ofRender($values, $props);
+        $topics[] = $this->scoped($page, $url);
+
+        // One entity selects the URLs of a page with more #[Path] props.
+        if (\count($url) > 1 && $entities()) {
+            foreach ($this->values->entities($props) as $name) {
+                if (\array_key_exists($name, $url)) {
+                    $topics[] = $this->scoped($page, [$name => $url[$name]]);
+                }
+            }
+        }
+
+        return $topics;
     }
 
     /**

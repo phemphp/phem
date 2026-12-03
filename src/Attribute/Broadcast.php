@@ -13,6 +13,8 @@ declare(strict_types=1);
 
 namespace Phem\Attribute;
 
+use Phem\Metadata\EntitiesOn;
+
 /**
  * A page or a component that gets the Turbo Streams of other requests (see Phem\Stream\Streams):
  * `$this->streams->toPage(GuestbookPage::class)->refresh('entries')`. After each event handler of a
@@ -46,26 +48,6 @@ final class Broadcast
      */
     public function entities(): array
     {
-        $entities = [];
-        foreach ((array) $this->on as $key => $value) {
-            [$class, $fields] = \is_int($key) ? [$value, []] : [$key, $value];
-            if (!\is_string($class) || '' === $class || !\is_array($fields) || !array_is_list($fields)) {
-                throw self::invalid(\is_int($key) ? get_debug_type($value) : $key);
-            }
-
-            $names = [];
-            foreach ($fields as $field) {
-                $names[] = \is_string($field) && '' !== $field ? $field : throw self::invalid($class);
-            }
-
-            $entities[ltrim($class, '\\')] = $names;
-        }
-
-        return $entities;
-    }
-
-    private static function invalid(string $what): \LogicException
-    {
-        return new \LogicException(\sprintf('The "on" argument of #[Broadcast] is a class, a list of classes, or a class with a list of its fields (`[Order::class => [\'status\']]`): "%s" is not one.', $what));
+        return EntitiesOn::parse($this->on, 'Broadcast');
     }
 }

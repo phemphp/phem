@@ -14,10 +14,13 @@ declare(strict_types=1);
 namespace Phem\Tests\Runtime;
 
 use Phem\State\StateCodec;
+use Phem\Tests\Fixtures\ShopCachedAboutPage;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Session\Session;
 use Symfony\Component\HttpFoundation\Session\Storage\MockArraySessionStorage;
+
+require_once \dirname(__DIR__).'/Fixtures/CachedPages.php';
 
 final class StateCodecTest extends TestCase
 {
@@ -99,6 +102,17 @@ final class StateCodecTest extends TestCase
         self::assertSame([], $codec->decode($json, $signature, 'App\\A', $this->request('s1')));
         ++$this->now;
         self::assertNull($codec->decode($json, $signature, 'App\\A', $this->request('s1')), 'too old');
+    }
+
+    /** A shared cache gives the same state to all the visitors of a page with #[Cache]. */
+    public function testTheStateOfACachedPageIsNotBoundToTheSession(): void
+    {
+        $codec = $this->codec(bindSession: true);
+        [$json, $signature] = $codec->encode([], ShopCachedAboutPage::class, $this->request('s1'));
+
+        self::assertSame([], $codec->decode($json, $signature, ShopCachedAboutPage::class, $this->request('s2')), 'another session');
+        self::assertSame([], $codec->decode($json, $signature, ShopCachedAboutPage::class, $this->request(null)), 'no session');
+        self::assertNull($codec->decode($json, $signature, 'App\\A', $this->request('s2')), 'only for its page');
     }
 
     /** The time is in the signature: the server knows the age before it has the JSON (see StateCache). */
