@@ -1,0 +1,19 @@
+<?phem
+
+namespace App\Ui;
+
+use Phem\Attribute\Page;
+use Phem\{Head, Node};
+
+use function App\Ui\Layout\Document;
+
+#[Page('/')]
+function HomePage(): Node
+{
+    return (
+        <Document>
+            <Head><title>World</title></Head>
+            <h1>Hello, World!</h1>
+        </Document>
+    );
+}

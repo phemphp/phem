@@ -139,7 +139,7 @@ Now you’ll add a button that counts its clicks. A component with state is a cl
 
 Create `src/Ui/Counter.phem`:
 
-```php title="src/Ui/Counter.phem"
+```php title="src/Ui/Counter.phem" sandbox="counter"
 <?phem
 
 namespace App\Ui;
@@ -171,9 +171,18 @@ final class Counter
 
 When you click the button, `onClick={{ increment }}` runs `increment()` on the server, and Phem updates the button with the new count.
 
-Next, use the counter twice on the home page. `Counter` is in the same namespace as `HomePage`, so you don’t need to import it. Change the `HomePage()` function in `src/Ui/HomePage.phem`:
+Next, use the counter twice on the home page. `Counter` is in the same namespace as `HomePage`, so you don’t need to import it. Change `src/Ui/HomePage.phem`:
 
-```php title="src/Ui/HomePage.phem"
+```php title="src/Ui/HomePage.phem" sandbox="counter"
+<?phem
+
+namespace App\Ui;
+
+use Phem\Attribute\Page;
+use Phem\{Head, Node};
+
+use function App\Ui\Layout\Document;
+
 #[Page('/')]
 function HomePage(): Node
 {

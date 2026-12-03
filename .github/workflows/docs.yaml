@@ -10,6 +10,12 @@ on:
       - "website/**"
       - "editors/vscode/syntaxes/**"
       - ".github/workflows/docs.yaml"
+      # The sandbox of the docs runs the phem/phem package and its compiler.
+      - "src/**"
+      - "config/**"
+      - "templates/**"
+      - "assets/dist/**"
+      - "compiler/**"
   pull_request:
     paths:
       - "CHANGELOG.md"
@@ -17,6 +23,12 @@ on:
       - "website/**"
       - "editors/vscode/syntaxes/**"
       - ".github/workflows/docs.yaml"
+      # The sandbox of the docs runs the phem/phem package and its compiler.
+      - "src/**"
+      - "config/**"
+      - "templates/**"
+      - "assets/dist/**"
+      - "compiler/**"
   workflow_dispatch:
 permissions: {}
 concurrency:
@@ -39,11 +51,40 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: website/package-lock.json
+      # The sandbox (make sandbox): phemc compiles the examples of the docs, and Composer installs
+      # the app that php-wasm runs in the browser.
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            compiler/target
+          key: cargo-${{ runner.os }}-${{ hashFiles('compiler/Cargo.lock') }}
+          restore-keys: cargo-${{ runner.os }}-
+      - name: Build phemc
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          cargo build --release --locked --manifest-path compiler/Cargo.toml -p phemc-cli
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.5"
+          coverage: none
+          tools: composer:v2
+      - name: Build the sandbox
+        env:
+          PHEMC_BIN: ${{ github.workspace }}/compiler/target/release/phemc
+        run: php website/sandbox/build.php
       - name: Build the site and check its links
         working-directory: website
         run: |
           npm ci --no-fund --no-audit
           npm run build
+      - name: Test the sandbox in a browser
+        working-directory: website
+        run: |
+          npx playwright install --with-deps chromium
+          npx playwright test
       - uses: actions/upload-pages-artifact@v5
         with:
           path: website/dist

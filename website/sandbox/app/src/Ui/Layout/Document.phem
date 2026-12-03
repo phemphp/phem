@@ -1,0 +1,25 @@
+<?phem
+
+namespace App\Ui\Layout;
+
+use Phem\Attribute\Component;
+use Phem\{Head, Html, Node, Root};
+
+#[Component]
+function Document(Html $children): Node
+{
+    return (
+        <html>
+            <head>
+                <meta charset="utf-8" />
+                <meta name="viewport" content="width=device-width, initial-scale=1" />
+                <Head><title>My app</title></Head>
+                {{ head() }}
+                {{ importmap('app') }}
+            </head>
+            <body>
+                <Root>{{ children }}</Root>
+            </body>
+        </html>
+    );
+}
