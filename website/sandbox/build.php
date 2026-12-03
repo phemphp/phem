@@ -30,6 +30,16 @@ $root = dirname(__DIR__, 2);
 $app = __DIR__.'/app';
 $out = dirname(__DIR__).'/public/sandbox/build';
 
+// The phem/phem of this checkout, with the files of its Composer dist (see .gitattributes).
+// Composer does not install a path package inside its own directory, so the app gets a copy. A
+// path package installs again only when it is missing: uncommitted changes go in too.
+remove($app.'/var/package');
+remove($app.'/vendor/phem/phem');
+
+foreach (['bin/phemc', 'src', 'config', 'templates', 'assets/dist', 'assets/package.json', 'composer.json', 'LICENSE', 'README.md'] as $path) {
+    is_dir($root.'/'.$path) ? copyDir($root.'/'.$path, $app.'/var/package/'.$path) : write($app.'/var/package/'.$path, file_get_contents($root.'/'.$path));
+}
+
 // The app: its packages and its compiled assets, as in production. The app has no lock file: it
 // gets the dependencies of the phem/phem of this checkout.
 run('composer update --no-dev --optimize-autoloader --no-interaction --no-progress --quiet', $app);

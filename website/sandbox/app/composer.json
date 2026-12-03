@@ -4,7 +4,7 @@
     "type": "project",
     "license": "MIT",
     "repositories": [
-        { "type": "path", "url": "../../..", "options": { "symlink": false, "versions": { "phem/phem": "dev-main" } } }
+        { "type": "path", "url": "var/package", "options": { "symlink": false, "versions": { "phem/phem": "dev-main" } } }
     ],
     "require": {
         "php": ">=8.4",
