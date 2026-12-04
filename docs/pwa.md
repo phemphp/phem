@@ -138,7 +138,7 @@ GET /account
 
 HTTP/1.1 200 OK
 Content-Type: text/html; charset=UTF-8
-Cache-Control: max-age=0, must-revalidate, private
+Cache-Control: max-age=0, must-revalidate, no-store, private
 X-Phem-Pwa-Cache: no
 ```
 
@@ -175,7 +175,7 @@ A `#[Route]` controller or a route file sets the same thing in its defaults: `de
 
 To protect private pages:
 
-- Send `Cache-Control: no-store` with a private page. The worker never keeps it, even with `offline: true`.
+- Send `Cache-Control: no-store` with a private page. The worker never keeps it, even with `offline: true`. Phem already adds it to every page that used the session, except a page with `offline: true` (see [Clear the History at Logout](security.md#clear-the-history-at-logout)).
 - Send `Clear-Site-Data: "cache", "storage"` with the logout response. You need this for pages with `offline: true` and for the precache, whose copies otherwise stay until logout clears them.
 - Keep private data off the offline page. It's always cached, with the user's cookies. A `precache` path that answers with `X-Phem-Pwa-Cache: no` stays out of the cache.
 

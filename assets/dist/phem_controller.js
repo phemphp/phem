@@ -8,6 +8,8 @@ import "./phem_announcer.js"
 import "./phem_shortcut.js"
 // Listens on each page: the `phem:modal` links open their page in a modal.
 import "./phem_modal_route.js"
+// Listens on each page: clears the Turbo cache of each tab after a logout (`phem_clear_history`).
+import { receiveHistoryToken } from "./phem_history.js"
 // Keeps the scroll position of `phem:keep-scroll` in each render, and scrolls to a new
 // `phem:scroll-into-view` element after the morph of an event.
 import { scrollTargets, scrollToNew } from "./phem_scroll.js"
@@ -2562,6 +2564,10 @@ export default class PhemController extends Controller {
     }
 
     this.hideError()
+
+    // A handler that cleared the history (`$reply->clearHistory()`): the header stays when a
+    // `Clear-Site-Data` header drops the cookie.
+    receiveHistoryToken(response.headers.get("X-Phem-Clear-History"), Boolean(data.redirect))
 
     // The dev-mode check of the server: a component with a render() that is not pure.
     for (const warning of data.warnings ?? []) console.warn("[phem]", warning)

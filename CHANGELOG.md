@@ -8,6 +8,19 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- The Back button no longer shows a private page after a logout. A logout of a Symfony firewall
+  (`LogoutEvent`), `$reply->clearHistory()` in a handler, or `Phem\BrowserHistory::clear()`
+  sets the short-lived `phem_clear_history` cookie, and the client clears the Turbo cache in
+  every tab of the browser: the tab of the next page at once, the other open tabs with a
+  `storage` event, and a tab that missed it when it becomes visible, on `pageshow` and on
+  `popstate`. Each tab dispatches `phem:history-cleared` on `document`. A logout response with
+  `Clear-Site-Data: "cookies"` drops the cookie, so a redirect to the same site also gets the
+  token in its URL (the client removes it), and the answer of an event gets it in the
+  `X-Phem-Clear-History` header. An error response clears nothing. A page that used the
+  session now gets `no-store` in its `Cache-Control`, so the browser keeps no copy of it in its
+  HTTP cache, except a page with `#[Page(offline: true)]` and a response with the
+  `Symfony-Session-NoAutoCacheControl` header. The new option
+  `phem.private_pages_no_store` (default `true`) turns this off.
 - The browser events of a handler that redirects (`RedirectTo`, `RedirectResponse`) now show on
   the next page: toasts, announcements and `$reply->dispatch()` events, one time, for a Turbo
   visit and a full page load. The answer of the event has `events` next to `redirect`, and the

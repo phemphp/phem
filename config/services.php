@@ -22,6 +22,7 @@ use Phem\Argument\RequestAttributeValueResolver;
 use Phem\Argument\ServiceValueResolver;
 use Phem\Binding\PropBinder;
 use Phem\BrowserEventDispatcher;
+use Phem\BrowserHistory;
 use Phem\Cache\PageCacheTags;
 use Phem\Cache\SouinCachePurger;
 use Phem\Command\RenderCommand;
@@ -33,8 +34,10 @@ use Phem\Dom\ClassMerger;
 use Phem\Dom\UniqueClassMerger;
 use Phem\Event;
 use Phem\EventListener\CachedPageListener;
+use Phem\EventListener\ClearHistoryListener;
 use Phem\EventListener\PageAttributesListener;
 use Phem\EventListener\PageStreamListener;
+use Phem\EventListener\PrivatePageCacheListener;
 use Phem\EventListener\SourceMapListener;
 use Phem\EventListener\StreamListener;
 use Phem\Form\FormMapper;
@@ -308,6 +311,20 @@ return static function (ContainerConfigurator $container): void {
     $services->set('phem.browser_event_dispatcher', BrowserEventDispatcher::class)
         ->tag('kernel.reset', ['method' => 'reset']);
     $services->alias(BrowserEventDispatcher::class, 'phem.browser_event_dispatcher');
+
+    // The history of the browser after the user changes (a logout): the cookie of the response
+    // tells all the tabs to clear their Turbo cache.
+    $services->set('phem.browser_history', BrowserHistory::class)
+        ->tag('kernel.reset', ['method' => 'reset']);
+    $services->alias(BrowserHistory::class, 'phem.browser_history');
+    $services->set('phem.listener.clear_history', ClearHistoryListener::class)
+        ->args([service('phem.browser_history')])
+        ->tag('kernel.event_listener', ['event' => 'kernel.response', 'method' => 'onKernelResponse']);
+
+    // No copy of a page of a logged-in user in the HTTP cache of the browser (see
+    // phem.private_pages_no_store). Before the stream of the page (-1001).
+    $services->set('phem.listener.private_page_cache', PrivatePageCacheListener::class)
+        ->tag('kernel.event_listener', ['event' => 'kernel.response', 'method' => 'onKernelResponse', 'priority' => -999]);
 
     $services->set('phem.toasts', Toasts::class)
         ->args([service('phem.browser_event_dispatcher')]);
@@ -702,6 +719,7 @@ return static function (ContainerConfigurator $container): void {
             null,
             service('phem.state_validator'),
             service('phem.state_copies'),
+            service('phem.browser_history'),
         ]);
     $services->alias(EventRenderer::class, 'phem.event_renderer');
 

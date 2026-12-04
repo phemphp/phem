@@ -95,7 +95,12 @@ final class Kernel extends TestKernel implements CompilerPassInterface
             // The repositories of the async search examples of Phem\Ui: the components get them in
             // their constructor.
             ->set(PersonRepository::class)
-            ->set(MovieRepository::class);
+            ->set(MovieRepository::class)
+            // The logout of HistoryTest with Clear-Site-Data.
+            ->set(ClearSiteDataLogout::class)
+                ->args([service('phem.browser_history')])
+                ->public()
+                ->tag('controller.service_arguments');
     }
 
     protected function configureRoutes(RoutingConfigurator $routes): void
@@ -103,6 +108,7 @@ final class Kernel extends TestKernel implements CompilerPassInterface
         parent::configureRoutes($routes);
 
         $routes->add('fake_storage', '/storage/{key}')->controller(FakeStorage::class)->methods(['PUT']);
+        $routes->add('history_logout_clear_site_data', '/history/logout-clear-site-data')->controller(ClearSiteDataLogout::class)->methods(['GET']);
     }
 
     /**

@@ -82,16 +82,7 @@ Do not take the core of Inertia: client rendering, JSON props, `only` / `except`
 server conflict with "the server owns the UI". The items are in the order of their value. The
 syntax is a proposal, not an existing API.
 
-### 1. Clear the history at logout (Inertia `clearHistory`, `encryptHistory`)
-
-- **Gap:** Turbo keeps the snapshots of the recent pages in memory, and the state of Phem is in
-  their DOM. After a logout with a Turbo visit, the Back button can show a private page.
-- **Example:** on the Symfony `LogoutEvent`, or with `$reply->clearHistory()` in a handler, the
-  browser calls `Turbo.cache.clear()` and replaces the history entry.
-- **To analyze:** confirm the gap in an e2e test (log in, open a private page, log out, go back).
-  Check the back-forward cache of the browser for a full page load, and the PWA copies.
-
-### 2. Prefetch modes (Inertia `<Link prefetch>`)
+### 1. Prefetch modes (Inertia `<Link prefetch>`)
 
 - **Gap:** Phem has no prefetch setting, so the Turbo 8 default applies (a prefetch on hover).
   Inertia has the `hover`, `click` and `mount` modes, a `cacheFor` time, and cache tags that a
@@ -104,8 +95,10 @@ syntax is a proposal, not an existing API.
 
 - **To analyze:** confirm the current Turbo behavior and document it. Add a `mount` mode for the
   likely next page. Drop the prefetched pages after an event changes data.
+  A prefetch on hover of a `GET` logout link logs out the user (docs/security.md tells to add
+  `data-turbo-prefetch="false"`).
 
-### 3. Persistent layouts (Inertia persistent layouts)
+### 2. Persistent layouts (Inertia persistent layouts)
 
 - **Gap:** a Turbo visit renders the full document on the server and swaps the `<body>`. The
   layout renders again, and its client state (the scroll of a sidebar, an open menu, an audio

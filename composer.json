@@ -36,6 +36,7 @@
         "symfony/form": "^7.4|^8.0",
         "symfony/http-client": "^7.4|^8.0",
         "symfony/rate-limiter": "^7.4|^8.0",
+        "symfony/security-bundle": "^7.4|^8.0",
         "symfony/security-core": "^7.4|^8.0",
         "symfony/security-http": "^7.4|^8.0",
         "symfony/serializer": "^7.4|^8.0",

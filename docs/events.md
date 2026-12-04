@@ -791,3 +791,4 @@ The default is 0, outside the transaction. To run inside it, set a priority betw
 | `$reply->dispatch('saved', ['id' => 1])` | Sends a browser event to your JavaScript (see [Send events to your JavaScript](#send-events-to-your-javascript)) |
 | `$reply->refresh()` | Renders the whole page after the handler |
 | `$reply->clearFiles()` | Empties the submitted file inputs in the browser (see [Accept file uploads](forms.md#accept-file-uploads)) |
+| `$reply->clearHistory()` | Clears Turbo's cache of old pages in every tab, so Back doesn't show them again (see [Clear the History at Logout](security.md#clear-the-history-at-logout)) |

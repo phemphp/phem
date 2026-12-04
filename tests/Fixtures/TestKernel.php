@@ -14,6 +14,8 @@ declare(strict_types=1);
 namespace Phem\Tests\Fixtures;
 
 use Phem\Test\TestKernel as PhemTestKernel;
+use Symfony\Bundle\FrameworkBundle\Controller\RedirectController;
+use Symfony\Bundle\SecurityBundle\SecurityBundle;
 use Symfony\Bundle\TwigBundle\TwigBundle;
 use Symfony\Bundle\WebProfilerBundle\WebProfilerBundle;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
@@ -36,6 +38,11 @@ final class TestKernel extends PhemTestKernel
         // The Doctrine services of Phem, with the `doctrine` service of the test (see CachePurgeContainerTest).
         if ('doctrine' === $this->environment) {
             $bundles[] = new DoctrineBundle();
+        }
+
+        // A firewall with a logout (see LogoutHistoryTest).
+        if ('security' === $this->environment) {
+            $bundles[] = new SecurityBundle();
         }
 
         return $bundles;
@@ -114,6 +121,20 @@ final class TestKernel extends PhemTestKernel
             ]);
         }
 
+        if ('security' === $this->environment) {
+            // The logout of the firewall clears the history of the browser, also with the cookies of
+            // the site (see LogoutHistoryTest).
+            $container->extension('framework', ['session' => ['storage_factory_id' => 'session.storage.factory.mock_file']]);
+            $container->extension('security', [
+                'providers' => ['users' => ['memory' => ['users' => []]]],
+                'firewalls' => ['main' => [
+                    'lazy' => true,
+                    'provider' => 'users',
+                    'logout' => ['path' => '/logout', 'target' => '/flash/shop', 'clear_site_data' => ['cookies']],
+                ]],
+            ]);
+        }
+
         if ('profiler' === $this->environment) {
             $container->extension('framework', ['profiler' => ['enabled' => true, 'collect' => true]]);
             $container->extension('web_profiler', ['toolbar' => false]);
@@ -152,6 +173,11 @@ final class TestKernel extends PhemTestKernel
         }
 
         parent::configureRoutes($routes);
+
+        // The logout path of the firewall: the firewall answers it before the controller.
+        if ('security' === $this->environment) {
+            $routes->add('logout', '/logout')->controller(RedirectController::class)->defaults(['path' => '/', 'permanent' => false]);
+        }
 
         // The preview of the error pages of Symfony: /_error/{code}.
         $routes->import('@FrameworkBundle/Resources/config/routing/errors.php')->prefix('/_error');

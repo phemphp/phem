@@ -14,6 +14,7 @@ declare(strict_types=1);
 namespace Phem\Rendering;
 
 use Phem\BrowserEventDispatcher;
+use Phem\BrowserHistory;
 use Phem\Event;
 use Phem\Metadata\ComponentMetadata;
 use Phem\Reply;
@@ -41,6 +42,7 @@ final class EventRenderer
         private readonly ?SkippedRenderCheck $check = null,
         private readonly StateValidator $validator = new StateValidator(),
         private readonly StateCopies $copies = new StateCopies(),
+        private readonly BrowserHistory $history = new BrowserHistory(),
     ) {
     }
 
@@ -104,7 +106,7 @@ final class EventRenderer
         foreach ($closures as $closure) {
             // All the handlers get the same event. Each handler call has its own reply.
             $e ??= $event();
-            $reply = new Reply($dispatcher);
+            $reply = new Reply($dispatcher, $this->history);
             $result = $this->renderer->dispatch($tree, $closure, $e, $reply, $request);
             if ($result instanceof RedirectResponse) {
                 return EventOutcome::redirect($result);

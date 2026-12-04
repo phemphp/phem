@@ -28,9 +28,11 @@ final class Reply
 
     /**
      * @param BrowserEventDispatcher $dispatcher sends the browser events with the response
+     * @param BrowserHistory         $history    clears the history of the browser with the response
      */
     public function __construct(
         private readonly BrowserEventDispatcher $dispatcher,
+        private readonly BrowserHistory $history = new BrowserHistory(),
     ) {
         $this->toasts = new Toasts($dispatcher);
         $this->announcements = new Announcements($dispatcher);
@@ -116,6 +118,17 @@ final class Reply
     public function clearFiles(): void
     {
         $this->clearFiles = true;
+    }
+
+    /**
+     * Tells all the tabs of the browser to drop the copies of the pages that they keep in memory,
+     * so the Back button does not show them again (see Phem\BrowserHistory). Call it when the
+     * user changes without a logout of the firewall: a deleted account, another team. It works
+     * with a redirect too.
+     */
+    public function clearHistory(): void
+    {
+        $this->history->clear();
     }
 
     /**

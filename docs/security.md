@@ -162,6 +162,49 @@ These are the defaults. With them, a state that leaks, say in a log or a shared 
 
 A page left open longer than `state_max_age` reloads on its next event. A page with real-time updates also reloads when its hub token expires, even with no event (see [Set Up the Mercure Hub in FrankenPHP](real-time.md#set-up-the-mercure-hub-in-frankenphp)). Raise `state_max_age` for pages users keep open.
 
+## Clear the History at Logout
+
+After a user logs out, the Back button shouldn't bring their pages back. A browser keeps old pages in two places, and Phem clears both:
+
+- **Turbo's cache.** Turbo keeps the last pages you visited in memory and shows them on Back without asking the server. When a Symfony firewall logs the user out, Phem tells every open tab to drop that cache. Back then requests the page again, and your access rules send the user to the login page.
+- **The browser's HTTP cache.** Symfony marks a page that used the session as `private, max-age=0, must-revalidate`, but browsers ignore that on Back and show their stored copy. So Phem adds `no-store` to every page that used the session, and the browser keeps no copy at all.
+
+A firewall logout needs no code:
+
+```yaml
+# config/packages/security.yaml
+security:
+    firewalls:
+        main:
+            logout:
+                path: app_logout
+```
+
+When the user changes without a logout, such as after deleting their account or switching teams, call `$reply->clearHistory()` in the handler:
+
+```php
+public function deleteAccount(Reply $reply): RedirectTo
+{
+    $this->accounts->delete($this->user);
+    $reply->clearHistory();
+
+    return new RedirectTo(GoodbyePage::class);
+}
+```
+
+Outside a handler, in a controller or a page's `mount()`, inject `Phem\BrowserHistory` and call `clear()`.
+
+The response sets a short-lived `phem_clear_history` cookie. It survives the logout's redirect and a full page load, so the next page that loads the phem client sees it and clears the cache in every tab of the browser. A tab in the background clears its cache too, as soon as the browser tells it about the change or it becomes visible again. Each tab dispatches `phem:history-cleared` on `document` when it clears its cache. A handler that throws doesn't clear anything.
+
+This also works with `clear_site_data` on the firewall's logout. When the logout response drops the cookies (`Clear-Site-Data: "cookies"` or `"*"`), Phem adds the token to the URL of a redirect to your own site, and the client removes it from the address bar right away. The answer of an event also carries the token in an `X-Phem-Clear-History` header.
+
+> [!TIP]
+> Turbo prefetches a link when the pointer rests on it, so a plain `GET` logout link can log the user out on hover. Add `data-turbo-prefetch="false"` to the link, or log out with a form.
+
+A page with `#[Page(offline: true)]` doesn't get `no-store`, because the service worker must keep its copy. Neither does a response with Symfony's `Symfony-Session-NoAutoCacheControl` header: it keeps its own `Cache-Control`. Turn `no-store` off everywhere with `private_pages_no_store: false`. It has a cost: Chromium doesn't keep a `no-store` page in its back/forward cache, so a full page load back to it asks the server again. Turbo visits don't use that cache. A form with a CSRF token uses the session too, so a page with such a form gets `no-store` even for an anonymous visitor.
+
+For an installed app, also clear the service worker's copies at logout (see [Keep Private Data Out of the Cache](pwa.md#keep-private-data-out-of-the-cache)).
+
 ## Rate Limit Events
 
 Use Symfony's `#[RateLimit]` attribute to limit a page's events. It needs Symfony 8.1 or later; on older versions it does nothing. Install `symfony/rate-limiter` and configure your limiters:

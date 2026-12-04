@@ -1,0 +1,129 @@
+<?phem
+
+namespace App\Ui\History;
+
+use Phem\Attribute\Page;
+use Phem\{BrowserHistory, Head, Node, RedirectTo, Reply};
+use Symfony\Component\HttpFoundation\{RedirectResponse, Request, RequestStack};
+
+use function App\Ui\Layout\Document;
+
+// The history of the browser after a logout (see HistoryTest): the Back button must not show the
+// private page again. The session keeps the user: the e2e app has no Symfony security, so the
+// logouts clear the history themselves, as the LogoutEvent of a firewall does.
+
+#[Page('/history/login')]
+final class HistoryLoginPage
+{
+    public function logIn(Request $request): RedirectTo
+    {
+        $request->getSession()->set('user', 'Ada');
+
+        return new RedirectTo(HistoryAccountPage::class);
+    }
+
+    public function render(): Node
+    {
+        return (
+            <Document>
+                <Head><title>Log in</title></Head>
+                <h1>Log in</h1>
+                <button id="log-in" onClick={{ logIn }}>Log in</button>
+            </Document>
+        );
+    }
+}
+
+// The private page. Without a user, it redirects to the login page.
+#[Page('/history/account')]
+final class HistoryAccountPage
+{
+    public string $user = '';
+
+    public function __construct(private readonly RequestStack $requests)
+    {
+    }
+
+    public function mount(): ?RedirectTo
+    {
+        $user = $this->requests->getSession()->get('user');
+        if (null === $user) {
+            return new RedirectTo(HistoryLoginPage::class);
+        }
+
+        $this->user = $user;
+
+        return null;
+    }
+
+    // A logout with an event: the browser follows the redirect with a Turbo visit.
+    public function logOut(Request $request, Reply $reply): RedirectTo
+    {
+        $request->getSession()->invalidate();
+        $reply->clearHistory();
+
+        return new RedirectTo(HistoryLoginPage::class);
+    }
+
+    // A logout with an event that also drops the cookies of the site.
+    public function logOutClearSiteData(Request $request, Reply $reply): RedirectResponse
+    {
+        $request->getSession()->invalidate();
+        $reply->clearHistory();
+
+        return new RedirectResponse('/history/login', headers: ['Clear-Site-Data' => '"cookies"']);
+    }
+
+    public function render(): Node
+    {
+        return (
+            <Document>
+                <Head><title>Account</title></Head>
+                <h1>Account</h1>
+                <p id="secret">{{ user }}, your balance is 1,234 EUR.</p>
+                <button id="log-out" onClick={{ logOut }}>Log out</button>
+                <button id="log-out-handler-clear-site-data" onClick={{ logOutClearSiteData }}>Log out (event, Clear-Site-Data)</button>
+                <a id="log-out-link" href="/history/logout" data-turbo-prefetch="false">Log out (link)</a>
+                <a id="log-out-reload" href="/history/logout" data-turbo="false">Log out (full load)</a>
+                <a id="log-out-clear-site-data" href="/history/logout-clear-site-data" data-turbo-prefetch="false">Log out (Clear-Site-Data)</a>
+                <a id="other-link" href="/history/other">Other</a>
+            </Document>
+        );
+    }
+}
+
+// A logout URL, like the logout path of a Symfony firewall: a link visits it, and it redirects.
+#[Page('/history/logout')]
+final class HistoryLogoutPage
+{
+    public function __construct(
+        private readonly RequestStack $requests,
+        private readonly BrowserHistory $history,
+    ) {
+    }
+
+    public function mount(): RedirectTo
+    {
+        $this->requests->getSession()->invalidate();
+        $this->history->clear();
+
+        return new RedirectTo(HistoryLoginPage::class);
+    }
+
+    public function render(): Node
+    {
+        return <Document><h1>Logout</h1></Document>;
+    }
+}
+
+// A public page: a tab leaves the private page for it, and Turbo keeps a copy of the private page.
+#[Page('/history/other')]
+function HistoryOtherPage(): Node
+{
+    return (
+        <Document>
+            <Head><title>Other</title></Head>
+            <h1>Other</h1>
+        </Document>
+    );
+}

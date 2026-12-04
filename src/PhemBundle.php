@@ -23,6 +23,7 @@ use Phem\DependencyInjection\TestCachePurgerPass;
 use Phem\DependencyInjection\TestPublisherPass;
 use Phem\DependencyInjection\TestServerErrorsPass;
 use Phem\Dom\TailwindClassMerger;
+use Phem\EventListener\LogoutHistoryListener;
 use Phem\EventListener\PwaPageCacheListener;
 use Phem\Handler\HandlerMiddleware;
 use Phem\Handler\IsGrantedMiddleware;
@@ -59,6 +60,7 @@ use Symfony\Component\HttpKernel\Attribute\RateLimit;
 use Symfony\Component\HttpKernel\Bundle\AbstractBundle;
 use Symfony\Component\RateLimiter\RateLimiterFactoryInterface;
 use Symfony\Component\Security\Http\Attribute\IsGranted;
+use Symfony\Component\Security\Http\Event\LogoutEvent;
 use TalesFromADev\TailwindMerge\TailwindMerge;
 
 use function Symfony\Component\DependencyInjection\Loader\Configurator\param;
@@ -78,7 +80,7 @@ final class PhemBundle extends AbstractBundle
     }
 
     /**
-     * @param array{build_dir: string, secret: string, state_max_age: int, state_bind_session: bool, state_cache: bool, state_cache_min_size: int, max_event_size: int, max_upload_size: int, upload_chunk_size: int, upload_dir: string, upload_dir_max_size: int, upload_dir_max_files: int, suspense_stream: bool, cache: array{purger: string|null, tags_header: string, tags_separator: string, souin: array{url: string}}, show_exceptions: bool|null, class_merger: array{tailwind: array{enabled: bool, prefix: string|null, cache: string|null, css: string|null, theme: array<string, list<string>>}, service: string|null}, mercure: array{hub_url: string, subscriber_key: string|null, issuer: string, cookie_name: string, publisher_key: string|null, publish_url: string|null}, pwa: array{enabled: bool, name: string|null, short_name: string|null, description: string|null, lang: string|null, start_url: string, scope: string, display: string, theme_color: string|null, background_color: string|null, icons: list<array{src: string, sizes: string, type: string|null, purpose: string|null}>, offline_page: string|null, manifest_path: string, service_worker_path: string, cache: array{pages: bool, max_pages: int, assets: bool, assets_prefix: string, precache: list<string>}}} $config
+     * @param array{build_dir: string, secret: string, state_max_age: int, state_bind_session: bool, state_cache: bool, state_cache_min_size: int, max_event_size: int, max_upload_size: int, upload_chunk_size: int, upload_dir: string, upload_dir_max_size: int, upload_dir_max_files: int, suspense_stream: bool, private_pages_no_store: bool, cache: array{purger: string|null, tags_header: string, tags_separator: string, souin: array{url: string}}, show_exceptions: bool|null, class_merger: array{tailwind: array{enabled: bool, prefix: string|null, cache: string|null, css: string|null, theme: array<string, list<string>>}, service: string|null}, mercure: array{hub_url: string, subscriber_key: string|null, issuer: string, cookie_name: string, publisher_key: string|null, publish_url: string|null}, pwa: array{enabled: bool, name: string|null, short_name: string|null, description: string|null, lang: string|null, start_url: string, scope: string, display: string, theme_color: string|null, background_color: string|null, icons: list<array{src: string, sizes: string, type: string|null, purpose: string|null}>, offline_page: string|null, manifest_path: string, service_worker_path: string, cache: array{pages: bool, max_pages: int, assets: bool, assets_prefix: string, precache: list<string>}}} $config
      */
     public function loadExtension(array $config, ContainerConfigurator $container, ContainerBuilder $builder): void
     {
@@ -99,6 +101,10 @@ final class PhemBundle extends AbstractBundle
         if (!$config['suspense_stream']) {
             $container->services()->get('phem.page_renderer')->arg(9, null);
             $container->services()->remove('phem.page_stream');
+        }
+
+        if (!$config['private_pages_no_store']) {
+            $container->services()->remove('phem.listener.private_page_cache');
         }
 
         $cache = $config['cache'];
@@ -257,6 +263,14 @@ final class PhemBundle extends AbstractBundle
             $container->services()->set('phem.handler_middleware.rate_limit', RateLimitMiddleware::class)
                 ->args([tagged_locator('rate_limiter', 'name'), service('controller.expression_language')->nullOnInvalid(), service('request_stack')])
                 ->tag('phem.handler_middleware', ['priority' => 100]);
+        }
+
+        if (class_exists(LogoutEvent::class)) {
+            // A logout of a firewall clears the history of the browser. Symfony gives the
+            // listeners of LogoutEvent to the dispatcher of each firewall.
+            $container->services()->set('phem.listener.logout_history', LogoutHistoryListener::class)
+                ->args([service('phem.browser_history')])
+                ->tag('kernel.event_listener', ['event' => LogoutEvent::class, 'method' => 'onLogout']);
         }
 
         if (class_exists(IsGranted::class)) {
