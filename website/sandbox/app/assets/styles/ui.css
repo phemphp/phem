@@ -1,7 +1,17 @@
 @import "tailwindcss";
 
-/* The theme of the website: `<html>` gets `data-theme="light"` or `data-theme="dark"`. */
+/* The theme of the website: `<html>` gets `data-theme="light"` or `data-theme="dark"`. The color
+scheme of the preview is the one of the page that shows it, so the browser keeps the iframe
+transparent. */
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+:root {
+    color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+    color-scheme: dark;
+}
 
 /* The theme and the components of Phem\Ui, and the classes of their examples. */
 @import "../../vendor/phem/phem/assets/ui/theme.css";

@@ -125,3 +125,44 @@ test('keeps the links of an example in its preview', async ({ page }) => {
     await expect(preview.locator('a[href^="/"]').first()).toBeAttached();
     expect(await page.evaluate(() => document.querySelector<HTMLIFrameElement>('.ui-demo iframe')!.contentWindow!.location.pathname)).toBe(url);
 });
+
+test('opens a dialog of a preview over the whole page', async ({ page }) => {
+    await page.goto('/ui/dialog/');
+    const frame = page.locator('.ui-demo').first().locator('iframe');
+    const preview = page.locator('.ui-demo').first().frameLocator('iframe');
+    const box = (await frame.boundingBox())!;
+
+    // While the dialog is open, the iframe covers the window, and the trigger stays at its place.
+    await preview.getByRole('button', { name: 'View notifications' }).click();
+    await expect(preview.getByRole('dialog', { name: 'Notifications' })).toBeVisible();
+    await expect(frame).toHaveClass(/ui-demo__frame--overlay/);
+    expect(await frame.boundingBox()).toMatchObject({ x: 0, y: 0, width: page.viewportSize()!.width, height: page.viewportSize()!.height });
+    const trigger = (await preview.getByRole('button', { name: 'View notifications' }).boundingBox())!;
+    expect(trigger.y).toBeGreaterThan(box.y);
+    expect(trigger.y + trigger.height).toBeLessThan(box.y + box.height);
+
+    // The close puts the iframe back in its box.
+    await preview.getByRole('button', { name: 'Close' }).click();
+    await expect(frame).not.toHaveClass(/ui-demo__frame--overlay/);
+    expect((await frame.boundingBox())!.y).toBeCloseTo(box.y, 0);
+});
+
+test('opens a menu of a preview over the whole page', async ({ page }) => {
+    await page.goto('/ui/menu/');
+    const frame = page.locator('.ui-demo').first().locator('iframe');
+    const preview = page.locator('.ui-demo').first().frameLocator('iframe');
+    const box = (await frame.boundingBox())!;
+
+    await preview.getByRole('button', { name: 'Song' }).click();
+    const menu = preview.getByRole('menu');
+    await expect(menu).toBeVisible();
+
+    // The iframe covers the window: the box does not clip the menu.
+    await expect(frame).toHaveClass(/ui-demo__frame--overlay/);
+    expect(await frame.boundingBox()).toMatchObject({ x: 0, y: 0, width: page.viewportSize()!.width, height: page.viewportSize()!.height });
+
+    // A click on the page outside the menu closes it.
+    await page.mouse.click(5, box.y + 10);
+    await expect(menu).toHaveCount(0);
+    await expect(frame).not.toHaveClass(/ui-demo__frame--overlay/);
+});

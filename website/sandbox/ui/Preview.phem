@@ -11,6 +11,9 @@ use Phem\{Head, Html, Node, Root};
  * the Tailwind CSS and the phem controllers, so the example works with no PHP. The sandbox runs
  * the same page with php-wasm for an example that sends events.
  *
+ * The background is on <main>, not on <body>: the canvas of the page stays transparent, for the
+ * full-page popups of assets/ui.js.
+ *
  * The script takes the theme of the website page that shows the preview, and its changes. A page
  * with no parent (opened on its own) keeps its theme. The script has no quote and no character
  * that the escape of the output changes.
@@ -28,9 +31,9 @@ function Preview(string $title, Html $children): Node
                 {{ head() }}
                 {{ importmap('ui') }}
             </head>
-            <body className="bg-background text-foreground antialiased">
+            <body className="text-foreground antialiased">
                 <Root>
-                    <main className="flex min-h-80 items-center justify-center p-10">{{ children }}</main>
+                    <main className="flex min-h-80 items-center justify-center bg-background p-10">{{ children }}</main>
                 </Root>
             </body>
         </html>
