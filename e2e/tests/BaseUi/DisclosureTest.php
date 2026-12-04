@@ -32,9 +32,9 @@ final class DisclosureTest extends BaseUiTestCase
         $page = $this->visitComponent('accordion');
         $hero = $page->getByRole('region', ['name' => 'Demo']);
 
-        $what = $hero->getByRole('button', ['name' => 'What is Base UI?']);
+        $what = $hero->getByRole('button', ['name' => 'What is Phem?']);
         $start = $hero->getByRole('button', ['name' => 'How do I get started?']);
-        $answer = $hero->locator('text=Base UI is a library of high-quality');
+        $answer = $hero->locator('text=Phem is a library of UI server components');
 
         expect($answer)->toBeHidden();
         $what->click();
@@ -77,10 +77,10 @@ final class DisclosureTest extends BaseUiTestCase
         $page = $this->visitComponent('accordion');
         $example = $page->getByRole('region', ['name' => 'Open multiple panels']);
 
-        $example->getByRole('button', ['name' => 'What is Base UI?'])->click();
+        $example->getByRole('button', ['name' => 'What is Phem?'])->click();
         $example->getByRole('button', ['name' => 'How do I get started?'])->click();
-        expect($example->locator('text=Base UI is a library of high-quality'))->toBeVisible();
-        expect($example->locator('text=Head to the “Quick start” guide'))->toBeVisible();
+        expect($example->locator('text=Phem is a library of UI server components'))->toBeVisible();
+        expect($example->locator('text=Head to the “Quickstart” guide'))->toBeVisible();
     }
 
     public function testAccordionHidesTheClosedPanelsUntilFound(): void

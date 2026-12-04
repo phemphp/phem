@@ -84,7 +84,7 @@ const DIALOG_SECTIONS = [
     ],
     [
         'Performance',
-        'Children are mounted lazily when the dialog opens. If the dialog can reopen often, consider the `keepMounted` prop sparingly to perform the work only once on mount to avoid re-initializing complex React trees on each open.',
+        'The content of the dialog is in the first render of the page. If it is slow to render, put it in a `<Suspense>`: the page sends a fallback first and the content after, so the page does not wait for it. With `lazy`, the browser loads the content when the fallback comes into view.',
     ],
     [
         'When a popover is better',

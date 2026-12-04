@@ -18,21 +18,21 @@ function AccordionHeroDemo(): Node
         <Accordion>
             <AccordionItem value="what">
                 <AccordionHeader>
-                    <AccordionTrigger>What is Base UI?</AccordionTrigger>
+                    <AccordionTrigger>What is Phem?</AccordionTrigger>
                 </AccordionHeader>
-                <AccordionPanel>Base UI is a library of high-quality unstyled React components for design systems and web apps.</AccordionPanel>
+                <AccordionPanel>Phem is a library of UI server components for Symfony web apps.</AccordionPanel>
             </AccordionItem>
             <AccordionItem value="start">
                 <AccordionHeader>
                     <AccordionTrigger>How do I get started?</AccordionTrigger>
                 </AccordionHeader>
-                <AccordionPanel>Head to the “Quick start” guide in the docs. If you’ve used unstyled libraries before, you’ll feel at home.</AccordionPanel>
+                <AccordionPanel>Head to the “Quickstart” guide in the docs. If you’ve used Symfony before, you’ll feel at home.</AccordionPanel>
             </AccordionItem>
             <AccordionItem value="use">
                 <AccordionHeader>
                     <AccordionTrigger>Can I use it for my project?</AccordionTrigger>
                 </AccordionHeader>
-                <AccordionPanel>Of course! Base UI is free and open source.</AccordionPanel>
+                <AccordionPanel>Of course! Phem is free and open source.</AccordionPanel>
             </AccordionItem>
         </Accordion>
     );
@@ -51,21 +51,21 @@ function AccordionMultipleDemo(): Node
         <Accordion id="multiple" multiple>
             <AccordionItem value="what">
                 <AccordionHeader>
-                    <AccordionTrigger>What is Base UI?</AccordionTrigger>
+                    <AccordionTrigger>What is Phem?</AccordionTrigger>
                 </AccordionHeader>
-                <AccordionPanel>Base UI is a library of high-quality unstyled React components for design systems and web apps.</AccordionPanel>
+                <AccordionPanel>Phem is a library of UI server components for Symfony web apps.</AccordionPanel>
             </AccordionItem>
             <AccordionItem value="start">
                 <AccordionHeader>
                     <AccordionTrigger>How do I get started?</AccordionTrigger>
                 </AccordionHeader>
-                <AccordionPanel>Head to the “Quick start” guide in the docs. If you’ve used unstyled libraries before, you’ll feel at home.</AccordionPanel>
+                <AccordionPanel>Head to the “Quickstart” guide in the docs. If you’ve used Symfony before, you’ll feel at home.</AccordionPanel>
             </AccordionItem>
             <AccordionItem value="use">
                 <AccordionHeader>
                     <AccordionTrigger>Can I use it for my project?</AccordionTrigger>
                 </AccordionHeader>
-                <AccordionPanel>Of course! Base UI is free and open source.</AccordionPanel>
+                <AccordionPanel>Of course! Phem is free and open source.</AccordionPanel>
             </AccordionItem>
         </Accordion>
     );

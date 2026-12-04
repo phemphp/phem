@@ -8,6 +8,9 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- The examples of `Phem\Ui` describe Phem, not the React library of Base UI: the Accordion
+  answers, the Performance text of the Dialog (`<Suspense>`, not `keepMounted`) and the links of
+  the Navigation Menu (no `/react/` prefix).
 - The Promise and Varying heights examples of `Phem\Ui` Toast have their own `ToastViewport`
   (`promise`, `varying`), as the other examples: they show their toasts on their own page too.
 - The `NavigationMenuPositioner` of `Phem\Ui` shows in the top layer (`popover="manual"`), as the

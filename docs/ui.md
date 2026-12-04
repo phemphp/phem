@@ -63,8 +63,8 @@ See each component with its examples, their code and its API reference on the [C
            <Head><title>FAQ</title></Head>
            <Accordion>
                <AccordionItem value="what">
-                   <AccordionHeader><AccordionTrigger>What is Base UI?</AccordionTrigger></AccordionHeader>
-                   <AccordionPanel>A library of unstyled components.</AccordionPanel>
+                   <AccordionHeader><AccordionTrigger>What is Phem?</AccordionTrigger></AccordionHeader>
+                   <AccordionPanel>A library of UI server components for Symfony web apps.</AccordionPanel>
                </AccordionItem>
            </Accordion>
        </Document>;
