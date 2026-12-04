@@ -16,7 +16,6 @@
 /bench export-ignore
 /compiler export-ignore
 /cover.png export-ignore
-/demo export-ignore
 /docker export-ignore
 # The docs, but the guide of the Phem\Ui components: phemc gives it to the coding agents
 # (extra.phem.guide of composer.json).

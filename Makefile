@@ -1,9 +1,9 @@
-.PHONY: test test-js test-e2e test-ui test-demo demo demo-watch test-claude-code test-grammar eval-agents bench shell lsp lsp-stubs vscode vscode-install phpstorm phpstorm-install phpstorm-verify phpstorm-publish docs docs-build docs-test sandbox
+.PHONY: test test-js test-e2e test-ui test-claude-code test-grammar eval-agents bench shell lsp lsp-stubs vscode vscode-install phpstorm phpstorm-install phpstorm-verify phpstorm-publish docs docs-build docs-test sandbox
 
 # The build context of the dev image is the repository.
 COMPOSE = docker compose -f docker/compose.yaml
 
-test: test-js test-e2e test-ui test-demo test-claude-code test-grammar ## Run cargo test, PHPUnit, the JS tests, the e2e tests, the checks of the Phem\Ui components, the browser tests of their demo, the tests of the Claude Code plugin and the tests of the Tree-sitter grammar
+test: test-js test-e2e test-ui test-claude-code test-grammar ## Run cargo test, PHPUnit, the JS tests, the e2e tests (with the browser tests of the Phem\Ui examples), the checks of the Phem\Ui components, the tests of the Claude Code plugin and the tests of the Tree-sitter grammar
 	$(COMPOSE) run --rm --build dev
 
 eval-agents: ## Run the agent eval of the Claude Code plugin: real `claude -p` sessions, with the account of the user (about $0.30 a run). Pass options with ARGS="--tasks=otp-form --repeat=2"
@@ -37,18 +37,6 @@ test-e2e: ## Run the e2e tests in Chromium (e2e/, Playwright PHP). Pass PHPUnit 
 # The Phem\Ui components (src/Ui/). PHPUnit runs their render tests (tests/Ui/).
 test-ui: ## Check the Phem\Ui components and their examples with phemc, and run the retrieval eval of the search
 	$(COMPOSE) run --rm --build dev sh -c 'phemc check tests/Ui/app/src --examples-of phem/phem && phemc search --eval tests/Ui/retrieval.yaml --src tests/Ui/app/src'
-
-test-demo: ## Run the browser tests of the demo of the Phem\Ui components (demo/, Playwright PHP). Pass PHPUnit options with ARGS="--filter Dialog"
-	$(COMPOSE) run --rm --build -w /app/demo e2e bin/test $(ARGS)
-
-demo: ## Build the production image of the demo of the Phem\Ui components (demo/etc/Dockerfile) and serve it with FrankenPHP on http://localhost:8100
-	@test -f demo/.env.local || printf 'APP_SECRET=%s\n' "$$(od -An -tx1 -N32 /dev/urandom | tr -d ' \n')" > demo/.env.local
-	docker build -f demo/etc/Dockerfile -t phem-ui-demo .
-	docker run --rm --init -p 8100:8080 phem-ui-demo
-
-demo-watch: ## Serve the demo of the Phem\Ui components in the dev environment on http://localhost:8100: FrankenPHP restarts after a change (demo/etc/watch)
-	docker build -f demo/etc/Dockerfile --target watch -t phem-ui-demo-watch .
-	docker run --rm --init -p 8100:8080 -v "$(CURDIR):/app" phem-ui-demo-watch
 
 bench:  ## Run the benchmark of the client/server flow (bench/run.php): server time, bytes, requests
 	$(COMPOSE) run --rm --build dev php bench/run.php

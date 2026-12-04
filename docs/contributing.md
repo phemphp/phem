@@ -7,12 +7,11 @@ This guide is for work on Phem itself: the runtime, the Base UI components, the 
 You only need Docker. Run these commands from the root of the repository:
 
 ```sh
-make test      # the JS tests, the e2e tests, the checks of the Base UI components, the browser tests of their demo, the Claude Code plugin tests, the grammar tests, cargo test and PHPUnit
+make test      # the JS tests, the e2e tests (with the browser tests of the Base UI examples), the checks of the Base UI components, the Claude Code plugin tests, the grammar tests, cargo test and PHPUnit
 make eval-agents  # real Claude Code sessions with the plugin, scored with phemc (uses your Claude account)
 make test-e2e  # only the e2e tests: Chromium and the e2e app (e2e/)
 make test-grammar  # only the tests of the Tree-sitter grammar (editors/tree-sitter-phem/)
 make test-ui   # only the phemc check of the Base UI components and their examples, and the retrieval eval
-make test-demo # only the browser tests of the demo of the Base UI components (demo/)
 make bench     # the benchmark of the client/server flow (bench/run.php)
 make shell     # a shell in the dev image: phemc (built from compiler/), cargo, composer, PHPUnit
 make vscode    # the VS Code extension for .phem files (editors/vscode/phem-<version>.vsix)
@@ -90,22 +89,8 @@ The components use only the public API of phem: the components, the controllers 
 - **Examples**: each example is one use case of base-ui.com. Give it a docblock: its title, then the text of its section on base-ui.com. The text of the title before the first colon is the name of the example (`Close confirmation: a close with a text asks first.`). The docblock of the hero example (`DialogHeroDemo`) starts with the description of the component on base-ui.com. `make test-ui` checks the examples and runs the retrieval eval of the search (`tests/Ui/retrieval.yaml`).
 - **Browser tests**: `e2e/tests/BaseUi/` tests the examples with their Tailwind CSS and their controllers, in Chromium: `make test-e2e ARGS="tests/BaseUi"`. The page of a family (`/base-ui/dialog`) has a region for each example of `examples/ui/Dialog.phem`. The hero example (`DialogHeroDemo`) is the region "Demo", and another example has its name: `$page->getByRole('region', ['name' => 'Close confirmation'])`. `e2e/bin/base-ui-pages` writes these pages from the examples of `phemc examples`.
 - **Components pages**: the website has a page for each family of examples, `/ui/dialog/` for `examples/ui/Dialog.phem`. `make sandbox` writes their data with phemc to `website/public/sandbox/build/ui.json`: the parts and their props (`phemc components`), and the docblock and the source of each example (`phemc examples`). The description of a family is the first paragraph of the docblock of its hero example (`DialogHeroDemo`). The build also renders each example to a static page (`ui/<example>.html`, with the layout `website/sandbox/ui/Preview.phem`) with the Tailwind CSS of `website/sandbox/app/assets/styles/ui.css` and all the controllers of phem. The page shows it in an iframe, so the example works with no PHP. An example that sends events (a handler, a bound field or a poll in its HTML) needs PHP: its static preview stays inert until the reader clicks **Run the example**. The sandbox then runs the same page with php-wasm, with the phemc output of all the previews (`examples/ui.json`, the sandbox example `ui`). `make docs-test` checks a static preview and an example with events (`website/tests/ui.spec.ts`).
-- **Demo**: the gallery of the examples (`demo/`), a Symfony app that requires phem from the repository (a Composer path repository). `make test-demo` runs its browser tests (`demo/tests/`) in the e2e image. A failed test saves a screenshot and the HTML of the page in `demo/var/failures/`.
 
-```sh
-make demo        # the gallery on http://localhost:8100 (FrankenPHP, production image)
-make demo-watch  # the same gallery in the dev environment, restarted after each change
-```
-
-The demo runs in its own production image (`demo/etc/Dockerfile`, with its `Caddyfile` and PHP settings): FrankenPHP in worker mode, `APP_ENV=prod`. The image builds phemc from `compiler/`. The image copies `demo/.env.local` (not in git) with the `APP_SECRET` of the demo. `make demo` writes it with a random secret when it is missing. Rebuild the image after each change (`make demo` does it).
-
-While you work on a component or a controller, run `make demo-watch`. It serves the same gallery with the `watch` stage of `demo/etc/Dockerfile`: FrankenPHP in worker mode, `APP_ENV=dev`, on a bind mount of the repository. `demo/etc/watch` reloads the demo after each change:
-
-- **`.phem` files** (the demo and the components): `phemc watch` rebuilds them and restarts FrankenPHP
-- **PHP classes and config files** (the demo and the components): the `watch` options of the worker restart the workers
-- **Controllers and CSS** (`assets/`): AssetMapper serves the new file on the next request, and `tailwind:build --watch` rebuilds the CSS
-
-Stop `make demo` first: both use port 8100.
+To see the components in a browser while you work on them, run `make docs`. It builds the sandbox and serves the website on http://localhost:4321, with the Components pages at `/ui/`. After a change of a component, an example, the theme or a controller, run `make sandbox` again and reload the page: the previews are static files of the build.
 
 ## Measure a change to the client/server flow
 
@@ -154,7 +139,7 @@ The editors use the Phem language server (`phemc lsp`). For what each editor sup
 
 ## Find your way around the repository
 
-The repository root is the `phem/phem` Composer package. The compiler, editor support, docs, docs website and demo live in the same repository, and `.gitattributes` keeps them out of the Composer dist:
+The repository root is the `phem/phem` Composer package. The compiler, editor support, docs and docs website live in the same repository, and `.gitattributes` keeps them out of the Composer dist:
 
 ```text
 src/ config/ templates/  phem/phem (Composer): PhemBundle, Renderer, Twig extension, controllers,
@@ -164,7 +149,6 @@ assets/              the phem Stimulus controller (a Symfony UX package for Asse
 bin/phemc            the phemc launcher: downloads the binary of the release on the first run
 tests/               PHPUnit tests of the package (assets/tests/: the Vitest tests of the controller)
 e2e/                 the e2e tests in Chromium (Playwright PHP) and their Symfony app: `make test-e2e`
-demo/                the gallery of the Base UI components and its browser tests: `make demo`, `make test-demo`
 bench/               the benchmark of the client/server flow: `make bench`
 compiler/            Rust workspace: phemc-syntax, phemc-twig-scan, phemc-analyze, phemc-codegen, phemc-fmt, phemc-lsp, phemc-cli
 docker/              the dev image (Dockerfile, compose.yaml, entrypoint.sh): `make test`, `make shell`

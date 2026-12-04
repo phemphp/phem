@@ -182,29 +182,4 @@ Problems of the test suites. No open item.
 
 ## Base UI components
 
-Work on the Base UI components (`src/Ui/`), after the merge of phem/ui-base into phem/phem
-(PR #7).
-
-### 1. Show the components on the website, and remove the demo
-
-- **Gap:** the components have two galleries: the demo app (`demo/`, its Dockerfile, `make demo`,
-  `make demo-watch`, `make test-demo`, and the `Gallery` and `Highlighter` classes) and the docs
-  website. The website can run `.phem` code in the browser (the sandbox: php-wasm and a service
-  worker for the events). One place is simpler.
-- **Example:** a new top menu item, **Components**, with one page for each family (Dialog,
-  Menu…). The build generates each page from the files that exist: the description, the imports,
-  the props and the parts from the docblocks of `src/Ui/Dialog.phem` (as `phemc components
-  Dialog` shows), and one section for each example of `examples/ui/Dialog.phem`, with its docblock
-  text, a live preview and a Code tab with its source. `docs/ui.md` stays the guide (setup,
-  theme) and links to the Components pages.
-- **To analyze:**
-  - The CSS: the sandbox app has no Tailwind build. Compile the theme and the classes of the
-    examples once, in the sandbox build (as `tailwind:build` in the demo).
-  - The load time: php-wasm starts on a click, which is slow for 186 examples. Show each example
-    as HTML that the build renders, with the phem controllers (dialogs, menus, selects and tabs
-    need no PHP). Start php-wasm only for the examples that send events (async search, forms).
-  - The browser tests: the 119 Playwright tests of the demo are the only real-browser tests of
-    the components with their controllers. Move them to the e2e app (`e2e/`), with a small page
-    for each family, before the demo goes.
-  - Then remove `demo/`, its Makefile targets, its lines in `.gitignore` and `.gitattributes`,
-    and its sections in `docs/contributing.md` and `CLAUDE.md`.
+Work on the Base UI components (`src/Ui/`). No open item.
