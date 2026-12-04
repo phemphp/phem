@@ -72,3 +72,15 @@
 .ph-sandbox__status { margin: 0; color: var(--ink-muted); font: 400 14px/20px var(--font-sans); }
 .ph-sandbox__status:empty { display: none; }
 .ph-sandbox__frame { display: block; width: 100%; height: 200px; border: 0; background: #fff; color-scheme: light; }
+/* The Components pages (pages/ui/[slug].astro): each example in tabs, its preview in an iframe
+   (components/UiExample.astro) and its code. The preview page has the colors of the theme of the
+   components, and follows the theme of the site. */
+.ui-demo { margin: var(--space-4) 0 var(--space-6); border: 1px solid var(--surface-sunken); border-radius: var(--radius-xl); overflow: hidden; background: var(--surface); }
+.ui-demo__tabs { padding: var(--space-1) var(--space-2) 0; border-bottom: 1px solid var(--surface-sunken); }
+.ui-demo__preview[hidden], .ui-demo__code[hidden] { display: none; }
+.ui-demo__frame { display: block; width: 100%; height: 320px; border: 0; }
+.ui-demo .ph-code { margin: 0; border-radius: 0; }
+.ui-demo .ph-code pre { max-height: 560px; }
+.ui-example, .ui-part { scroll-margin-top: var(--space-16); }
+.ui-required { color: var(--ink-muted); font-size: 13px; }
+.ui-source { color: var(--ink-muted); }

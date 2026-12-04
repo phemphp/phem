@@ -9,14 +9,17 @@ import Footer from '../components/Footer.astro';
 import Header from '../components/Header.astro';
 import MobileNav from '../components/MobileNav.astro';
 import SearchDialog from '../components/SearchDialog.astro';
+import type { NavGroup } from '../navigation';
 
 interface Props {
     title: string;
     description?: string;
     current?: string;
+    nav?: NavGroup[];
+    navLabel?: string;
 }
 
-const { title, description, current } = Astro.props;
+const { title, description, current, nav, navLabel } = Astro.props;
 ---
 <!doctype html>
 <html lang="en">
@@ -35,7 +38,7 @@ const { title, description, current } = Astro.props;
             <Header current={current} />
         </div>
         <slot />
-        <MobileNav current={current} />
+        <MobileNav current={current} nav={nav} label={navLabel} />
         <SearchDialog />
         <Footer />
     </body>

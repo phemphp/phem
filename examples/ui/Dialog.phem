@@ -98,9 +98,9 @@ const DIALOG_SECTIONS = [
 
 
 /**
- * The hero: a dialog with its trigger in the root.
- *
  * A popup that opens on top of the entire page.
+ *
+ * The hero: a dialog with its trigger in the root.
  */
 #[Component]
 function DialogHeroDemo(): Node

@@ -9,6 +9,7 @@ import SidebarNav from '../components/SidebarNav.astro';
 import TableOfContents from '../components/TableOfContents.astro';
 import type { Doc } from '../docs';
 import { pages } from '../navigation';
+import { navigation as components } from '../ui';
 import Base from './Base.astro';
 
 interface Props {
@@ -17,10 +18,13 @@ interface Props {
 
 const { doc } = Astro.props;
 const label = pages.find((page) => page.slug === doc.slug)?.label ?? doc.title;
+// The guide of the Base UI components has the navigation of the Components pages.
+const nav = 'ui' === doc.slug ? components() : undefined;
+const navLabel = nav ? 'Components' : undefined;
 ---
-<Base title={`${doc.title} | Phem`} current={doc.slug}>
+<Base title={`${doc.title} | Phem`} current={doc.slug} nav={nav} navLabel={navLabel}>
     <div class="ph-docs">
-        <SidebarNav current={doc.slug} pill />
+        <SidebarNav current={doc.slug} groups={nav} label={navLabel} pill />
         <main class="ph-docs__main" id="main">
             <div class="ph-docs__content">
                 <Breadcrumbs slug={doc.slug} label={label} />

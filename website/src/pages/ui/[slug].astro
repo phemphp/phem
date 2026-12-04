@@ -1,0 +1,94 @@
+---
+// The page of one family of the Base UI components (src/ui.ts): its description, its hero example,
+// one section for each other example with a live preview and its code, and the API reference of
+// its parts. The previews are static pages in an iframe: the phem controllers make them work with
+// no PHP.
+import Icon from '../../components/Icon.astro';
+import SidebarNav from '../../components/SidebarNav.astro';
+import TableOfContents from '../../components/TableOfContents.astro';
+import UiExample from '../../components/UiExample.astro';
+import Base from '../../layouts/Base.astro';
+import { highlight } from '../../shiki/highlight';
+import { repository } from '../../site';
+import { anchor, families, headings, inline, navigation } from '../../ui';
+
+export function getStaticPaths() {
+    return families().map((family) => ({ params: { slug: family.slug }, props: { family } }));
+}
+
+const { family } = Astro.props;
+const current = `ui/${family.slug}`;
+const hero = family.examples.find((example) => example.hero)!;
+const examples = family.examples.filter((example) => !example.hero);
+// The examples of the family are in examples/ui/AlertDialog.phem.
+const file = `examples/ui/${family.name.replace(/ /g, '')}.phem`;
+const nav = navigation();
+---
+<Base title={`${family.name} | Phem`} description={family.description} current={current} nav={nav} navLabel="Components">
+    <div class="ph-docs">
+        <SidebarNav current={current} groups={nav} label="Components" pill />
+        <main class="ph-docs__main" id="main">
+            <div class="ph-docs__content">
+                <nav class="ph-breadcrumbs" aria-label="Breadcrumb">
+                    <ol>
+                        <li><a href="/ui/">Components</a></li>
+                        <li><Icon name="chevron-right" /><span aria-current="page">{family.name}</span></li>
+                    </ol>
+                </nav>
+                <article class="ph-prose ui-page">
+                    <h1>{family.name}</h1>
+                    <p class="ph-lead">{family.description}</p>
+                    <UiExample example={hero} title={family.name} />
+                    {hero.doc.length > 0 && hero.doc.map((paragraph) => <p set:html={inline(paragraph)} />)}
+
+                    {examples.length > 0 && <h2 id="examples">Examples</h2>}
+                    {examples.map((example) => (
+                        <section class="ui-example" aria-labelledby={anchor(example.title)}>
+                            <h3 id={anchor(example.title)}>{example.title}</h3>
+                            {example.doc.map((paragraph) => <p set:html={inline(paragraph)} />)}
+                            <UiExample example={example} title={example.title} />
+                        </section>
+                    ))}
+
+                    <h2 id="api-reference">API reference</h2>
+                    <p>Import the components of the family:</p>
+                    <Fragment set:html={await highlight(family.import.replace(/; /g, ';\n'))} />
+                    {family.parts.map((part) => (
+                        <section class="ui-part" aria-labelledby={anchor(part.name)}>
+                            <h3 id={anchor(part.name)}><code>{part.name}</code></h3>
+                            {part.doc.map((paragraph) => <p set:html={inline(paragraph)} />)}
+                            {part.props.length > 0 && (
+                                <div class="ph-table-wrap">
+                                    <table class="ph-table">
+                                        <thead>
+                                            <tr><th scope="col">Prop</th><th scope="col">Type</th><th scope="col">Default</th></tr>
+                                        </thead>
+                                        <tbody>
+                                            {part.props.map((prop) => (
+                                                <tr>
+                                                    <td><code>{prop.rest ? `...${prop.name}` : prop.name}</code>{prop.required && <span class="ui-required"> (required)</span>}</td>
+                                                    <td><code>{prop.values?.length ? prop.values.map((value) => `'${value}'`).join(' | ') : prop.type}</code></td>
+                                                    <td>{null === prop.default ? '—' : <code>{prop.default}</code>}</td>
+                                                </tr>
+                                            ))}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            )}
+                        </section>
+                    ))}
+                    <p class="ui-source">The source of the examples: <a href={`${repository}/blob/main/${file}`}><code>{file}</code></a>.</p>
+                </article>
+            </div>
+        </main>
+        <aside class="ph-docs__aside">
+            <TableOfContents headings={headings(family)} editUrl={`${repository}/edit/main/${file}`} />
+        </aside>
+    </div>
+</Base>
+
+<script>
+    import { setUpPreviews } from '../../scripts/ui-previews';
+
+    setUpPreviews();
+</script>

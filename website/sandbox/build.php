@@ -19,6 +19,8 @@ declare(strict_types=1);
  * - assets/: the compiled assets of the app. The service worker serves them.
  * - examples/<doc>-<name>.json: the sources and the phemc output of each example of the docs.
  *   The website checks the sources against the code blocks (src/markdown/sandbox.ts).
+ * - ui.json and ui/<example>.html: the Base UI components and their examples, for the Components
+ *   pages of the website (src/pages/ui/[slug].astro). See uiFamilies() and uiPreviews().
  *
  * An example is the code blocks of one doc with the same `sandbox` name:
  * ```php title="src/Ui/Counter.phem" sandbox="counter". The files of app/src/ complete each
@@ -45,6 +47,8 @@ foreach (['bin/phemc', 'src', 'config', 'templates', 'assets/dist', 'assets/ui',
 run('composer update --no-dev --optimize-autoloader --no-interaction --no-progress --quiet', $app);
 remove($app.'/public/assets');
 run('php index.php importmap:install', $app, ['APP_ENV' => 'prod']);
+// The Tailwind CSS of the previews of the Base UI examples (assets/styles/ui.css).
+run('php index.php tailwind:build --minify', $app, ['APP_ENV' => 'prod']);
 run('php index.php asset-map:compile', $app, ['APP_ENV' => 'prod']);
 
 remove($out);
@@ -80,6 +84,11 @@ foreach ($examples as $id => $files) {
     file_put_contents($out.'/examples/'.$id.'.json', json_encode($json, \JSON_UNESCAPED_SLASHES | \JSON_THROW_ON_ERROR));
 }
 
+// The Base UI components and a static preview of each example (the Components pages).
+$families = uiFamilies($app, $phemc);
+uiPreviews($families, $app, $phemc, $out);
+file_put_contents($out.'/ui.json', json_encode(['families' => $families], \JSON_UNESCAPED_SLASHES | \JSON_UNESCAPED_UNICODE | \JSON_THROW_ON_ERROR));
+
 remove($app.'/var/phem');
 remove($app.'/var/cache');
 
@@ -111,7 +120,7 @@ $tar->compress(Phar::GZ);
 unset($tar);
 unlink($out.'/app.tar');
 
-printf("sandbox: %d example(s), app.tar.gz %.1f MB\n", count($examples), filesize($out.'/app.tar.gz') / 1e6);
+printf("sandbox: %d example(s), %d Base UI families, app.tar.gz %.1f MB\n", count($examples), count($families), filesize($out.'/app.tar.gz') / 1e6);
 
 /**
  * The examples of the docs: the files of each `sandbox` name of each doc, by the id
@@ -207,6 +216,193 @@ function textFiles(string $dir): array
     ksort($files);
 
     return $files;
+}
+
+/**
+ * The Base UI components of phem/phem, from phemc: one family for each file of its examples
+ * (examples/ui/Dialog.phem), in the alphabetical order.
+ *
+ * - name and slug: `Alert Dialog` and `alert-dialog` for AlertDialog.phem
+ * - description: the first paragraph of the docblock of the hero example (`DialogHeroDemo`)
+ * - import, doc and parts: the `use` statements, the docblock and the parts of the root component
+ *   (`phemc components Dialog`), with the docblock and the props of each part. The root is the
+ *   first component of the hero example with the name of the family (SwitchRoot for Switch).
+ * - examples: the other examples of the file, in its order. The title is the text of the first
+ *   line of the docblock before its colon, and the code is the source that `phemc examples` shows.
+ *
+ * @return list<array<string, mixed>>
+ */
+function uiFamilies(string $app, string $phemc): array
+{
+    $examples = [];
+
+    foreach (phemc($phemc, ['examples'], $app) as $summary) {
+        if ('phem/phem' !== $summary['package']) {
+            continue;
+        }
+
+        $example = phemc($phemc, ['examples', $summary['key']], $app);
+        $examples[$example['family']][] = $example;
+    }
+
+    // The examples of a family in the order of their file.
+    foreach ($examples as &$list) {
+        $code = (string) file_get_contents($app.'/'.$list[0]['path']);
+        usort($list, static fn (array $a, array $b): int => strpos($code, 'function '.$a['name'].'(') <=> strpos($code, 'function '.$b['name'].'('));
+    }
+
+    unset($list);
+    ksort($examples);
+
+    $families = [];
+
+    foreach ($examples as $family => $list) {
+        $hero = array_values(array_filter($list, static fn (array $example): bool => str_ends_with($example['name'], 'HeroDemo')))[0] ?? fail(sprintf('The examples of %s have no hero example (%sHeroDemo).', $family, $family));
+        // The root component: the first component of the hero example with the name of the
+        // family (SwitchRoot for Switch).
+        $uses = array_map(static fn (string $fqcn): string => substr((string) strrchr('\\'.$fqcn, '\\'), 1), $hero['uses']);
+        $root = phemc($phemc, ['components', array_values(array_filter($uses, static fn (string $name): bool => str_starts_with($name, $family)))[0] ?? $uses[0]], $app);
+        $names = [...treeNames($root['anatomy']['tree'] ?? ['name' => $root['name']]), ...$root['anatomy']['others'] ?? []];
+
+        $families[] = [
+            'slug' => slug($family),
+            'name' => trim((string) preg_replace('/(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])/', ' ', $family)),
+            'description' => $hero['doc'][0],
+            'import' => $root['import'] ?? '',
+            'doc' => $root['doc'],
+            'parts' => array_map(static function (string $name) use ($phemc, $app): array {
+                $part = phemc($phemc, ['components', $name], $app);
+
+                return ['name' => $part['name'], 'doc' => $part['doc'], 'props' => $part['props']];
+            }, array_values(array_unique([$root['name'], ...$names]))),
+            'examples' => array_map(static fn (array $example): array => [
+                'name' => $example['name'],
+                'slug' => slug(substr($example['name'], 0, -4)),
+                'hero' => $example === $hero,
+                'title' => rtrim(explode(':', $example['doc'][0], 2)[0], '.'),
+                // The note of a hero example on what it shows ("The hero: …") is for the readers
+                // of the source only.
+                'doc' => array_values(array_filter(array_slice($example['doc'], 1), static fn (string $paragraph): bool => !str_starts_with($paragraph, 'The hero:'))),
+                'code' => source($example),
+            ], $list),
+        ];
+    }
+
+    return $families;
+}
+
+/**
+ * Renders a static page of each example of the families into ui/<example>.html. phemc compiles a
+ * preview page for each example (the Preview layout of website/sandbox/ui/) with the examples of
+ * phem/phem, and the app renders it, as in production. The URLs of the assets become the URLs of
+ * the website (/sandbox/build/assets/), and the page takes the theme of the page that shows it.
+ *
+ * @param list<array<string, mixed>> $families
+ */
+function uiPreviews(array $families, string $app, string $phemc, string $out): void
+{
+    $src = $app.'/var/ui/src';
+    remove($app.'/var/ui');
+    write($src.'/Ui/Preview/Preview.phem', file_get_contents(__DIR__.'/ui/Preview.phem'));
+
+    foreach ($families as $family) {
+        foreach ($family['examples'] as $example) {
+            $use = str_contains($example['code'], 'function '.$example['name'].'(') ? 'use function' : 'use';
+
+            write($src.'/Ui/Preview/'.$example['name'].'Page.phem', <<<PHEM
+                <?phem
+
+                namespace App\\Ui\\Preview;
+
+                use Phem\\Attribute\\Page;
+                use Phem\\Node;
+
+                {$use} Phem\\Ui\\Examples\\{$example['name']};
+
+                #[Page('/ui/{$example['slug']}')]
+                function {$example['name']}Page(): Node
+                {
+                    return (
+                        <Preview title="{$family['name']}">
+                            <{$example['name']} />
+                        </Preview>
+                    );
+                }
+
+                PHEM);
+        }
+    }
+
+    run(sprintf('%s build var/ui/src --out var/ui/phem --no-warmup --examples-of phem/phem', escapeshellarg($phemc)), $app);
+    remove($app.'/var/phem');
+    remove($app.'/var/cache');
+    copyDir($app.'/var/ui/phem', $app.'/var/phem');
+
+    // Before the module scripts: the theme of the website page, and its changes.
+    $theme = '<script>(() => { try { const page = parent.document.documentElement; const sync = () => document.documentElement.dataset.theme = page.dataset.theme ?? "light"; sync(); new MutationObserver(sync).observe(page, { attributes: true, attributeFilter: ["data-theme"] }) } catch {} })()</script>';
+
+    foreach ($families as $family) {
+        foreach ($family['examples'] as $example) {
+            $file = $out.'/ui/'.$example['slug'].'.html';
+            write($file, '');
+            run(sprintf('php index.php phem:render %s > %s', escapeshellarg('/ui/'.$example['slug']), escapeshellarg($file)), $app, ['APP_ENV' => 'prod']);
+
+            $html = str_replace(['"/assets/', '<head>'], ['"/sandbox/build/assets/', '<head>'.$theme], (string) file_get_contents($file));
+            file_put_contents($file, $html);
+        }
+    }
+}
+
+/**
+ * The source of an example as `phemc examples` shows it: the `use` statements, the constants, the
+ * example, and its helper components.
+ *
+ * @param array<string, mixed> $example
+ */
+function source(array $example): string
+{
+    $classes = array_filter($example['imports'] ?? [], static fn (string $use): bool => !str_starts_with($use, 'use function '));
+    $functions = array_diff($example['imports'] ?? [], $classes);
+    $uses = implode("\n\n", array_filter([implode("\n", $classes), implode("\n", $functions)]));
+
+    return implode("\n\n", array_filter(['<?phem', $uses, ...$example['declarations'] ?? [], $example['code'], ...$example['helpers'] ?? []]))."\n";
+}
+
+/**
+ * The names of the components of an anatomy tree of phemc, the root first.
+ *
+ * @param array{name: string, parts?: list<array<string, mixed>>} $tree
+ *
+ * @return list<string>
+ */
+function treeNames(array $tree): array
+{
+    return [$tree['name'], ...array_merge(...array_map('treeNames', $tree['parts'] ?? []))];
+}
+
+/** The slug of a name: `alert-dialog` for AlertDialog, `otp-field` for OTPField. */
+function slug(string $name): string
+{
+    return strtolower((string) preg_replace('/(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])/', '-', $name));
+}
+
+/**
+ * The JSON output of a phemc command of the project: `phemc examples --format json`.
+ *
+ * @param list<string> $args
+ */
+function phemc(string $phemc, array $args, string $cwd): mixed
+{
+    $command = implode(' ', array_map('escapeshellarg', [$phemc, ...$args, '--format', 'json']));
+    $process = proc_open($command, [1 => ['pipe', 'w'], 2 => \STDERR], $pipes, $cwd);
+    $json = stream_get_contents($pipes[1]);
+    fclose($pipes[1]);
+
+    if (0 !== proc_close($process)) {
+        fail(sprintf('"%s" failed.', $command));
+    }
+
+    return json_decode((string) $json, true, flags: \JSON_THROW_ON_ERROR);
 }
 
 /**

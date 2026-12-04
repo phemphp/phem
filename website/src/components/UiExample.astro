@@ -1,0 +1,26 @@
+---
+// One Base UI example in two tabs (the Tabs of the design system, bundle.js): "Preview", its
+// static page in an iframe (src/scripts/ui-previews.ts sizes it), and "Code", its source.
+import { highlight } from '../shiki/highlight';
+import { type Example, preview } from '../ui';
+
+interface Props {
+    example: Example;
+    title: string;
+}
+
+const { example, title } = Astro.props;
+const id = `example-${example.slug}`;
+---
+<div class="ui-demo" data-ph-tabs="">
+    <div class="ph-tabs__list ui-demo__tabs" role="tablist" aria-label={`${title}: preview and code`}>
+        <button class="ph-tabs__tab" type="button" role="tab" id={`${id}-preview-tab`} aria-controls={`${id}-preview`} aria-selected="true">Preview</button>
+        <button class="ph-tabs__tab" type="button" role="tab" id={`${id}-code-tab`} aria-controls={`${id}-code`} aria-selected="false" tabindex="-1">Code</button>
+    </div>
+    <div class="ui-demo__preview" role="tabpanel" id={`${id}-preview`} aria-labelledby={`${id}-preview-tab`}>
+        <iframe class="ui-demo__frame" src={preview(example)} title={`${title}: preview`} loading="lazy" data-ui-preview></iframe>
+    </div>
+    <div class="ui-demo__code" role="tabpanel" id={`${id}-code`} aria-labelledby={`${id}-code-tab`} hidden>
+        <Fragment set:html={await highlight(example.code)} />
+    </div>
+</div>

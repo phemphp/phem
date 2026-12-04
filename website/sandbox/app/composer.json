@@ -11,7 +11,11 @@
         "phem/phem": "dev-main",
         "symfony/asset": "^8.0",
         "symfony/asset-mapper": "^8.0",
-        "symfony/runtime": "^8.0"
+        "symfony/runtime": "^8.0",
+        "symfonycasts/tailwind-bundle": "^1.0"
+    },
+    "autoload": {
+        "psr-4": { "Phem\\Ui\\Examples\\": "vendor/phem/phem/examples/ui/" }
     },
     "config": {
         "sort-packages": true,

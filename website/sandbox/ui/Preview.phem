@@ -1,0 +1,32 @@
+<?phem
+
+namespace App\Ui\Preview;
+
+use Phem\Attribute\Component;
+use Phem\{Head, Html, Node, Root};
+
+/**
+ * The page of the preview of one Base UI example on the Components pages of the website. The
+ * build (website/sandbox/build.php) renders it to a static HTML file: the `ui` entrypoint loads
+ * the Tailwind CSS and the phem controllers, so the example works with no PHP.
+ */
+#[Component]
+function Preview(string $title, Html $children): Node
+{
+    return (
+        <html lang="en">
+            <head>
+                <meta charset="utf-8" />
+                <meta name="viewport" content="width=device-width, initial-scale=1" />
+                <Head><title>{{ title }}</title></Head>
+                {{ head() }}
+                {{ importmap('ui') }}
+            </head>
+            <body className="bg-background text-foreground antialiased">
+                <Root>
+                    <main className="flex min-h-80 items-center justify-center p-10">{{ children }}</main>
+                </Root>
+            </body>
+        </html>
+    );
+}

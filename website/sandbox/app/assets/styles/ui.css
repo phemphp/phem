@@ -1,0 +1,20 @@
+@import "tailwindcss";
+
+/* The theme of the website: `<html>` gets `data-theme="light"` or `data-theme="dark"`. */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+/* The theme and the components of Phem\Ui, and the classes of their examples. */
+@import "../../vendor/phem/phem/assets/ui/theme.css";
+@source "../../vendor/phem/phem/examples/ui";
+
+/* The pulse of a toast that an update with the same id replays (the Toast examples). */
+@keyframes toast-pulse {
+    0%,
+    100% {
+        scale: 1;
+    }
+
+    50% {
+        scale: 1.04;
+    }
+}

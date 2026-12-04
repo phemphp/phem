@@ -8,10 +8,10 @@ use Phem\Node;
 use function Phem\Ui\{PreviewCard, PreviewCardArrow, PreviewCardPayload, PreviewCardPopup, PreviewCardTrigger, PreviewCardViewport};
 
 /**
- * The hero: a preview card on a link in a text.
- *
  * A link that shows a destination preview without interrupting keyboard or screen reader
  * navigation.
+ *
+ * The hero: a preview card on a link in a text.
  */
 #[Component]
 function PreviewCardHeroDemo(): Node

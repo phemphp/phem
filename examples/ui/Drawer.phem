@@ -44,9 +44,9 @@ const DRAWER_ACTIONS = [
 
 
 /**
- * The hero: a drawer that slides in from the right side.
- *
  * A panel that slides in from the edge of the screen.
+ *
+ * The hero: a drawer that slides in from the right side.
  */
 #[Component]
 function DrawerHeroDemo(): Node
