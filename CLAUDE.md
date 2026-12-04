@@ -12,24 +12,29 @@ This project has no release yet. We are still designing it, so the public API ca
 ## Repository layout
 
 The repository root is the `phem/phem` Composer package (`src/`, `config/`, `templates/`,
-`assets/`, `bin/phemc`). The compiler (`compiler/`), the editor support (`editors/`), the docs
-(`docs/`), the docs website (`website/`) and the Docker dev image (`docker/`) live in the same
-repository, so one change can update all of them. `.gitattributes` keeps them out of the Composer
-dist.
+`assets/`, `examples/`, `bin/phemc`). The compiler (`compiler/`), the editor support (`editors/`),
+the docs (`docs/`), the docs website (`website/`), the demo of the Base UI components (`demo/`) and
+the Docker dev image (`docker/`) live in the same repository, so one change can update all of
+them. `.gitattributes` keeps them out of the Composer dist (except `docs/ui.md`, the guide of the
+components).
 
-### phem/ui-base
+### Base UI components
 
-The `phem/ui-base` package (the Base UI components, styled with Tailwind CSS) and its demo live in
-their own repository: https://github.com/phemphp/ui-base (local checkout: `../ui/base`). It
-requires the `phem/phem` release from Packagist.
+The Base UI components (styled with Tailwind CSS v4) are in `src/Ui/` (namespace `Phem\Ui`). Their
+theme is `assets/ui/theme.css`, their examples are in `examples/ui/` (namespace
+`Phem\Ui\Examples`), their doc and guide is `docs/ui.md`, their render tests are in `tests/Ui/`,
+and their gallery is `demo/`. The old `phem/ui-base` package and repository are replaced.
 
-- The components use only the public API of phem. `src/`, `config/`, `templates/`, `assets/`,
-  `compiler/` and `editors/` never use a class, a file or a selector of phem/ui-base. The tests of
-  `compiler/` use their own fixture packages.
-- A missing behavior goes into phem (a controller, a component), not into phem/ui-base.
-- A change in phem that changes or breaks a component needs a change in phem/ui-base after the
-  phem release. Tell the user which components it changes. The changelog of phem/ui-base has the
-  change of the components.
+- The components use only the public API of phem: the components, the controllers and their
+  documented attributes. The core (`src/` except `src/Ui/`, `config/`, `templates/`,
+  `assets/dist/`, `compiler/`, `editors/`) never uses a class, a file or a selector of `src/Ui/`.
+  The tests of `compiler/` use their own fixture packages.
+- A missing behavior goes into the core (a controller, a component), not into a component of
+  `src/Ui/`.
+- A change of a controller or of a core component that changes a component of `src/Ui/` changes
+  the component, its examples, its tests and `docs/ui.md` in the same change.
+- Run `make test-ui` after a change in `src/Ui/` or `examples/ui/`, and `make test-demo` after a
+  change that a real browser must check.
 
 ## Docs
 

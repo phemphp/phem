@@ -88,21 +88,17 @@ After a new `make lsp` in a running session, run `/reload-plugins`.
 ### Measure the plugin
 
 `make eval-agents` runs the agent eval (`evals/run.php`): real Claude Code sessions (`claude -p`)
-on the tasks of `evals/tasks.php`, in three conditions:
+on the tasks of `evals/tasks.php`, in two conditions:
 
-- **before**: phem/ui-base before the work for the agents (no examples, no aliases), and no plugin
-- **baseline**: phem/ui-base of the working tree, and no plugin
-- **plugin**: phem/ui-base of the working tree, and this plugin
-
-phem/ui-base comes from a checkout of https://github.com/phemphp/ui-base: `../ui/base` next to
-the phem repository, or the path of `--ui-base=<path>`.
+- **baseline**: phem/phem of the working tree, with its Base UI components, and no plugin
+- **plugin**: phem/phem of the working tree, and this plugin
 
 Each run gets a new app in `var/agent-evals/<time>/`. A run passes when `phemc check` gives no
 error and the file has the tags and the patterns of its task. The eval prints a table and writes
 `summary.md` and `results.json`. It uses your Claude account: each run costs about $0.20 to $0.50.
 
 ```sh
-make eval-agents                                        # all the tasks, the three conditions
+make eval-agents                                        # all the tasks, the two conditions
 make eval-agents ARGS="--tasks=otp-form --repeat=3"     # one task, three times each
 php editors/claude-code/evals/run.php --docker --dry-run  # build and score the apps, no session
 ```

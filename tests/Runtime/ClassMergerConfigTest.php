@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace Phem\Tests\Runtime;
 
+use Phem\DependencyInjection\TailwindTheme;
 use Phem\Dom\TailwindClassMerger;
 use Phem\Dom\UniqueClassMerger;
 use Phem\PhemBundle;
@@ -24,42 +25,56 @@ use TalesFromADev\TailwindMerge\TailwindMerge;
 
 final class ClassMergerConfigTest extends TestCase
 {
-    public function testTheDefaultMergerRemovesTheDuplicates(): void
+    private const UI_THEME = __DIR__.'/../../assets/ui/theme.css';
+
+    public function testTheDefaultMergerIsTheTailwindMergerWithTheThemeOfTheComponents(): void
     {
         $container = self::load([]);
 
-        self::assertSame('phem.class_merger.unique', (string) $container->getAlias('phem.class_merger'));
-        self::assertSame(UniqueClassMerger::class, $container->getDefinition('phem.class_merger.unique')->getClass());
-        self::assertEquals(new Reference('phem.class_merger'), $container->getDefinition('phem.class_attribute')->getArgument(0));
-    }
-
-    public function testTheTailwindMerger(): void
-    {
-        $container = self::load(['class_merger' => ['tailwind' => ['prefix' => 'tw', 'cache' => 'app.psr16_cache']]]);
-
         self::assertSame('phem.class_merger.tailwind', (string) $container->getAlias('phem.class_merger'));
         self::assertSame(TailwindClassMerger::class, $container->getDefinition('phem.class_merger.tailwind')->getClass());
+        self::assertEquals(new Reference('phem.class_merger'), $container->getDefinition('phem.class_attribute')->getArgument(0));
 
         $tailwind = $container->getDefinition('phem.class_merger.tailwind.merge');
         self::assertSame(TailwindMerge::class, $tailwind->getClass());
-        self::assertSame(['prefix' => 'tw'], $tailwind->getArgument(0));
+        self::assertSame(['theme' => self::uiTheme()], $tailwind->getArgument(0));
+        self::assertNull($tailwind->getArgument(1));
+
+        $resources = array_map(strval(...), $container->getResources());
+        self::assertContains(realpath(self::UI_THEME), $resources, 'a change of the theme rebuilds the container');
+    }
+
+    public function testTheThemeOfTheComponentsHasTheirTokens(): void
+    {
+        $theme = self::uiTheme();
+
+        self::assertContains('control', $theme['radius']);
+        self::assertContains('popup', $theme['shadow']);
+    }
+
+    public function testTheTailwindMergerTakesItsOptions(): void
+    {
+        $container = self::load(['class_merger' => ['tailwind' => ['prefix' => 'tw', 'cache' => 'app.psr16_cache']]]);
+
+        $tailwind = $container->getDefinition('phem.class_merger.tailwind.merge');
+        self::assertSame(['prefix' => 'tw', 'theme' => self::uiTheme()], $tailwind->getArgument(0));
         self::assertEquals(new Reference('app.psr16_cache'), $tailwind->getArgument(1));
     }
 
-    public function testTheTailwindMergerWithNoOption(): void
+    public function testADisabledTailwindMergerRemovesTheDuplicatesOnly(): void
     {
-        $container = self::load(['class_merger' => ['tailwind' => true]]);
+        $container = self::load(['class_merger' => ['tailwind' => false]]);
 
-        $tailwind = $container->getDefinition('phem.class_merger.tailwind.merge');
-        self::assertSame([], $tailwind->getArgument(0));
-        self::assertNull($tailwind->getArgument(1));
+        self::assertSame('phem.class_merger.unique', (string) $container->getAlias('phem.class_merger'));
+        self::assertSame(UniqueClassMerger::class, $container->getDefinition('phem.class_merger.unique')->getClass());
+        self::assertFalse($container->hasDefinition('phem.class_merger.tailwind.merge'));
     }
 
     public function testTheTailwindMergerTakesTheTheme(): void
     {
         $container = self::load(['class_merger' => ['tailwind' => ['theme' => ['text' => ['caption', 'price-lg'], 'font-weight' => ['heavy']]]]]);
 
-        self::assertSame(['theme' => ['text' => ['caption', 'price-lg'], 'font-weight' => ['heavy']]], $container->getDefinition('phem.class_merger.tailwind.merge')->getArgument(0));
+        self::assertSame(['theme' => [...self::uiTheme(), 'text' => ['caption', 'price-lg'], 'font-weight' => ['heavy']]], $container->getDefinition('phem.class_merger.tailwind.merge')->getArgument(0), 'the names of the configuration replace the names of the theme');
     }
 
     public function testTheTailwindMergerReadsTheThemeOfTheCss(): void
@@ -103,12 +118,28 @@ final class ClassMergerConfigTest extends TestCase
         self::assertSame('app.class_merger', (string) $container->getAlias('phem.class_merger'));
     }
 
-    public function testOneMergerOnly(): void
+    public function testTheMergerOfTheApplicationReplacesTheTailwindMerger(): void
+    {
+        $container = self::load(['class_merger' => ['service' => 'app.class_merger']]);
+
+        self::assertSame('app.class_merger', (string) $container->getAlias('phem.class_merger'));
+        self::assertFalse($container->hasDefinition('phem.class_merger.tailwind.merge'));
+    }
+
+    public function testTheMergerOfTheApplicationAndTheOptionsOfTheTailwindMerger(): void
     {
         $this->expectException(InvalidConfigurationException::class);
-        $this->expectExceptionMessage('Configure phem.class_merger.tailwind or phem.class_merger.service, not both.');
+        $this->expectExceptionMessage('Configure phem.class_merger.service or the options of phem.class_merger.tailwind, not both.');
 
-        self::load(['class_merger' => ['tailwind' => true, 'service' => 'app.class_merger']]);
+        self::load(['class_merger' => ['tailwind' => ['prefix' => 'tw'], 'service' => 'app.class_merger']]);
+    }
+
+    /**
+     * @return array<string, list<string>>
+     */
+    private static function uiTheme(): array
+    {
+        return TailwindTheme::fromCss(self::UI_THEME)->names;
     }
 
     /**

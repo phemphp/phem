@@ -107,6 +107,14 @@ final class ClassListTest extends TestCase
         self::assertSame('p-2 text-sm', $merger->merge(['p-2', 'text-sm']));
     }
 
+    public function testTheTailwindMergerRemovesTheDuplicatesOfTheOtherClasses(): void
+    {
+        $merger = new TailwindClassMerger(new TailwindMerge());
+
+        self::assertSame('btn btn-md wide', $merger->merge(['btn', 'btn-md', 'btn', 'wide']));
+        self::assertSame('', $merger->merge([]));
+    }
+
     public function testTheTailwindMergerTakesThePrefix(): void
     {
         $merger = new TailwindClassMerger(new TailwindMerge(['prefix' => 'tw']));

@@ -6,6 +6,8 @@ FROM ${FRANKENPHP_IMAGE}
 RUN apt-get update \
  && apt-get install -y --no-install-recommends git unzip gcc libc6-dev \
  && rm -rf /var/lib/apt/lists/*
+# The `format` and `locale` props of the Phem\Ui Meter and Progress (ValueFormat) use NumberFormatter.
+RUN install-php-extensions intl
 COPY --from=composer:2 /usr/bin/composer /usr/local/bin/composer
 ENV COMPOSER_ALLOW_SUPERUSER=1
 COPY --from=rust:1-bookworm /usr/local/rustup /usr/local/rustup

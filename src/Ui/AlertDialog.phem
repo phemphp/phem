@@ -1,0 +1,78 @@
+<?phem
+
+namespace Phem\Ui;
+
+use Phem\Attribute\Component;
+use Phem\{Html, Node};
+
+/**
+ * A dialog that asks the user to confirm an action: Base UI AlertDialog.Root, on the
+ * `phem-dialog` controller. The popup has `role="alertdialog"`. Escape and a close button close it,
+ * and a tap on the backdrop does not.
+ *
+ * The other props are the props of Dialog: `handle` links detached triggers (an
+ * AlertDialogTrigger with the same `handle`), and `triggerId` is the `id` of the trigger that
+ * opened it.
+ *
+ * @aliases confirm, confirmation, destructive action, are you sure
+ */
+#[Component]
+function AlertDialog(bool $defaultOpen = false, ?Html $children = null, mixed ...$rest): Node
+{
+    return <Dialog data-slot="alert-dialog" defaultOpen={{ defaultOpen }} disablePointerDismissal {{ ...rest }}>{{ children }}</Dialog>;
+}
+
+/**
+ * The button that opens the alert dialog. With a `handle`, it is a detached trigger: it can be
+ * anywhere in the page.
+ */
+#[Component]
+function AlertDialogTrigger(?Html $children = null, mixed ...$rest): Node
+{
+    return <DialogTrigger data-slot="alert-dialog-trigger" {{ ...rest }}>{{ children }}</DialogTrigger>;
+}
+
+/**
+ * The box of the alert dialog: a DialogPopup with the `alertdialog` role. A press outside does not
+ * close it.
+ */
+#[Component]
+function AlertDialogPopup(?Html $children = null, mixed ...$rest): Node
+{
+    return <DialogPopup data-slot="alert-dialog-popup" role="alertdialog" {{ ...rest }}>{{ children }}</DialogPopup>;
+}
+
+/** The heading of the alert dialog. It names the alert dialog (`aria-labelledby`). */
+#[Component]
+function AlertDialogTitle(?Html $children = null, mixed ...$rest): Node
+{
+    return <DialogTitle data-slot="alert-dialog-title" {{ ...rest }}>{{ children }}</DialogTitle>;
+}
+
+/** The text that describes the alert dialog (`aria-describedby`). */
+#[Component]
+function AlertDialogDescription(?Html $children = null, mixed ...$rest): Node
+{
+    return <DialogDescription data-slot="alert-dialog-description" {{ ...rest }}>{{ children }}</DialogDescription>;
+}
+
+/** A button that closes the alert dialog, for example "Cancel" or the button of the action. */
+#[Component]
+function AlertDialogClose(?Html $children = null, mixed ...$rest): Node
+{
+    return <DialogClose data-slot="alert-dialog-close" {{ ...rest }}>{{ children }}</DialogClose>;
+}
+
+/** The container that places the popup, as the Viewport of Base UI (see DialogViewport). */
+#[Component]
+function AlertDialogViewport(?Html $children = null, mixed ...$rest): Node
+{
+    return <DialogViewport data-slot="alert-dialog-viewport" {{ ...rest }}>{{ children }}</DialogViewport>;
+}
+
+/** The text of the `payload` of the trigger that opened the alert dialog, or its children. */
+#[Component]
+function AlertDialogPayload(?Html $children = null, mixed ...$rest): Node
+{
+    return <DialogPayload data-slot="alert-dialog-payload" {{ ...rest }}>{{ children }}</DialogPayload>;
+}

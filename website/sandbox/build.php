@@ -36,7 +36,7 @@ $out = dirname(__DIR__).'/public/sandbox/build';
 remove($app.'/var/package');
 remove($app.'/vendor/phem/phem');
 
-foreach (['bin/phemc', 'src', 'config', 'templates', 'assets/dist', 'assets/package.json', 'composer.json', 'LICENSE', 'README.md'] as $path) {
+foreach (['bin/phemc', 'src', 'config', 'templates', 'assets/dist', 'assets/ui', 'assets/package.json', 'examples/ui', 'docs/ui.md', 'composer.json', 'LICENSE', 'README.md'] as $path) {
     is_dir($root.'/'.$path) ? copyDir($root.'/'.$path, $app.'/var/package/'.$path) : write($app.'/var/package/'.$path, file_get_contents($root.'/'.$path));
 }
 

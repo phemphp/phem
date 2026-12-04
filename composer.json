@@ -22,6 +22,7 @@
         "symfony/routing": "^7.4|^8.0",
         "symfony/stimulus-bundle": "^3.6",
         "symfony/twig-bundle": "^7.4|^8.0",
+        "tales-from-a-dev/tailwind-merge-php": "^0.5",
         "twig/twig": "^3.31.1|^4.0"
     },
     "require-dev": {
@@ -39,10 +40,10 @@
         "symfony/security-http": "^7.4|^8.0",
         "symfony/serializer": "^7.4|^8.0",
         "symfony/validator": "^7.4|^8.0",
-        "symfony/web-profiler-bundle": "^7.4|^8.0",
-        "tales-from-a-dev/tailwind-merge-php": "^0.5"
+        "symfony/web-profiler-bundle": "^7.4|^8.0"
     },
     "suggest": {
+        "ext-intl": "For the `format` and `locale` props of the Phem\\Ui Meter and Progress components",
         "doctrine/doctrine-bundle": "To run the event handlers of #[Transactional] handlers in a Doctrine ORM transaction, and to give #[Path] props the entities of their route values",
         "phpunit/phpunit": "To test the components and the pages with Phem\\Test\\InteractsWithPhem",
         "symfony/asset-mapper": "To load the phem Stimulus controller and its CSS with an importmap (the phemjs assets)",
@@ -51,8 +52,10 @@
         "symfony/rate-limiter": "To limit the events of a page or of one handler with the #[RateLimit] attribute of Symfony 8.1",
         "symfony/security-bundle": "To protect a page, its events or one event handler with the #[IsGranted] attribute",
         "symfony/serializer": "To map the form of an event to the object of a #[MapForm] handler parameter, and to keep objects in #[State]",
-        "symfony/validator": "To validate the #[State] properties of a component with a Validation property while the user types, and before a #[Validated] handler",
-        "tales-from-a-dev/tailwind-merge-php": "To merge the conflicting Tailwind CSS classes of a ClassList (phem.class_merger.tailwind)"
+        "symfony/validator": "To validate the #[State] properties of a component with a Validation property while the user types, and before a #[Validated] handler"
+    },
+    "conflict": {
+        "phem/ui-base": "*"
     },
     "bin": ["bin/phemc"],
     "autoload": {
@@ -60,12 +63,18 @@
         "files": ["src/functions.php"]
     },
     "autoload-dev": {
-        "psr-4": { "Phem\\Tests\\": "tests/" }
+        "psr-4": {
+            "Phem\\Tests\\": "tests/",
+            "Phem\\Ui\\Examples\\": "examples/ui/"
+        }
     },
     "scripts": {
         "cs": "php-cs-fixer fix --dry-run --diff",
         "cs-fix": "php-cs-fixer fix",
         "phpstan": "phpstan analyse --memory-limit=1G"
+    },
+    "extra": {
+        "phem": { "source": "src/Ui", "examples": "examples/ui", "guide": "docs/ui.md" }
     },
     "config": { "sort-packages": true }
 }

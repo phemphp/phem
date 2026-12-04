@@ -1,0 +1,65 @@
+<?phem
+
+namespace Phem\Tests\Ui\App;
+
+use Phem\Attribute\Component;
+use Phem\Node;
+
+use function Phem\Ui\{FieldsetLegend, MeterIndicator, MeterLabel, MeterTrack, MeterValue, ProgressIndicator, ProgressLabel, ProgressTrack, ProgressValue};
+use Phem\Ui\{Fieldset, Input, Meter, Progress, Separator};
+
+#[Component]
+function ProgressDemo(?float $value = 20): Node
+{
+    return (
+        <Progress id="export" value={{ value }}>
+            <ProgressLabel>Export data</ProgressLabel>
+            <ProgressValue />
+            <ProgressTrack><ProgressIndicator /></ProgressTrack>
+        </Progress>
+    );
+}
+
+/** A meter with the `format` and the `locale` of Base UI. */
+#[Component]
+function MeterFormatDemo(): Node
+{
+    return <Meter value={{ 1234.5 }} max={{ 2000 }} format={{ {style: 'decimal'} }} locale="de-DE" />;
+}
+
+#[Component]
+function MeterDemo(): Node
+{
+    return (
+        <Meter id="storage" value={{ 24 }}>
+            <MeterLabel>Storage Used</MeterLabel>
+            <MeterValue />
+            <MeterTrack><MeterIndicator /></MeterTrack>
+        </Meter>
+    );
+}
+
+/** A disabled fieldset: the browser disables each control in it. */
+#[Component]
+function FieldsetDisabledDemo(): Node
+{
+    return (
+        <Fieldset disabled>
+            <FieldsetLegend>Billing details</FieldsetLegend>
+            <Input name="company" />
+            <Input name="tax" />
+        </Fieldset>
+    );
+}
+
+#[Component]
+function FieldsetDemo(): Node
+{
+    return (
+        <Fieldset>
+            <FieldsetLegend>Billing details</FieldsetLegend>
+            <Input name="company" placeholder="Enter company name" />
+            <Separator orientation="vertical" />
+        </Fieldset>
+    );
+}

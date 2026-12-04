@@ -8,6 +8,25 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- **Breaking**: the Base UI components of `phem/ui-base` 0.8.5 are now part of `phem/phem`, in
+  the `Phem\Ui` namespace (was `Phem\Ui\Base`): `use Phem\Ui\Dialog;`. Remove `phem/ui-base`
+  from `composer.json` (phem conflicts with it) and `PhemUiBaseBundle` from
+  `config/bundles.php`. The theme is `vendor/phem/phem/assets/ui/theme.css` (AssetMapper:
+  `@phem/ui/theme.css`), the examples are in `examples/ui/` (`Phem\Ui\Examples`), and the guide
+  is `docs/ui.md`. `phemc components` lists the components under `phem/phem`. The `format` and
+  `locale` props of `Meter` and `Progress` need `ext-intl`. See `docs/ui.md`.
+- Fix: a `Checkbox` with `nativeButton`, or a `SwitchRoot` with `nativeButton` or
+  `uncheckedValue`, bound with `phem:bind` to a bool state now updates the state. It keeps a
+  hidden checkbox input for the binding, not an `<input type="hidden">`, which sent a string. A
+  `CheckboxGroup` with `disabled` now disables its checkboxes, the `parent` checkbox included.
+- **Breaking**: the Tailwind CSS v4 class merger is on by default, and phem requires
+  `tales-from-a-dev/tailwind-merge-php`. It also removes the duplicates of the other classes.
+  With no `phem.class_merger.tailwind.css`, it reads the theme of the components, so it knows
+  `rounded-control`, `rounded-popup` and `shadow-popup`. `class_merger.tailwind: false` gives the
+  merger that only removes the duplicates. `class_merger.service` replaces the Tailwind merger.
+  With an option of `class_merger.tailwind` (`prefix`, `cache`, `css`, `theme`) too, the container
+  build fails: "Configure phem.class_merger.service or the options of phem.class_merger.tailwind,
+  not both".
 - A class of `#[Broadcast(on:)]` that does not exist fails the container build, not each Doctrine
   flush.
 - A page with `#[Cache(maxAge: 1800, on: [Post::class])]` gets `Cache-Control: public,
