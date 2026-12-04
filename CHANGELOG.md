@@ -8,6 +8,8 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- The Promise and Varying heights examples of `Phem\Ui` Toast have their own `ToastViewport`
+  (`promise`, `varying`), as the other examples: they show their toasts on their own page too.
 - The `NavigationMenuPositioner` of `Phem\Ui` shows in the top layer (`popover="manual"`), as the
   popups of the other components: the `overflow` of an element around the menu does not cut its
   popup.

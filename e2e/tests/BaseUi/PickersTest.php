@@ -1299,10 +1299,10 @@ final class PickersTest extends BaseUiTestCase
 
         // Promise: the loading toast of the click becomes the toast of the answer.
         $region('Promise')->getByRole('button', ['name' => 'Run promise'])->click();
-        expect($main->getByText('Loading data…'))->toBeAttached();
-        expect($main->locator('[data-phem-toast][data-type="loading"]'))->toHaveCount(1);
-        expect($main->locator('[data-phem-toast][data-type="loading"]'))->toHaveCount(0, ['timeout' => 10000]);
-        $promise = $main->locator('[data-phem-toast-id="promise-1"]');
+        expect($viewport('promise')->getByText('Loading data…'))->toBeAttached();
+        expect($viewport('promise')->locator('[data-phem-toast][data-type="loading"]'))->toHaveCount(1);
+        expect($viewport('promise')->locator('[data-phem-toast][data-type="loading"]'))->toHaveCount(0, ['timeout' => 10000]);
+        $promise = $viewport('promise')->locator('[data-phem-toast-id="promise-1"]');
         expect($promise)->toHaveCount(1);
         self::assertContains($promise->locator('[data-phem-toast-description]')->textContent(), ['Success: operation completed', 'Error: operation failed']);
 
@@ -1322,6 +1322,6 @@ final class PickersTest extends BaseUiTestCase
 
         // Varying heights: a toast with one of the texts.
         $region('Varying heights')->getByRole('button', ['name' => 'Create varying height toast'])->click();
-        expect($main->locator('[data-phem-toast]')->first())->toContainText('created');
+        expect($viewport('varying')->locator('[data-phem-toast]')->first())->toContainText('created');
     }
 }

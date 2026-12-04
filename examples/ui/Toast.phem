@@ -8,8 +8,8 @@ use Phem\Ui\{Button, ToastViewport};
 
 use function Phem\Ui\{ToastClose, ToastContent, ToastData, ToastDescription, ToastRoot, ToastTitle};
 
-// The viewport with no name shows the toasts with no `viewport` option: the toasts of
-// the other examples also show in it.
+// The viewport with no name shows the toasts with no `viewport` option. Each other example has
+// its own named viewport, so it works alone: on its page, and in an app that copies it.
 /**
  * Generates toast notifications.
  */
@@ -188,9 +188,9 @@ final class ToastPromiseDemo
         usleep(2_000_000);
 
         if (random_int(1, 10) <= 7) {
-            $reply->toast('Success: operation completed', ToastType::Success, id: $id);
+            $reply->toast('Success: operation completed', ToastType::Success, id: $id, viewport: 'promise');
         } else {
-            $reply->toast('Error: operation failed', ToastType::Error, id: $id);
+            $reply->toast('Error: operation failed', ToastType::Error, id: $id, viewport: 'promise');
         }
     }
 
@@ -201,10 +201,14 @@ final class ToastPromiseDemo
             'type' => 'loading',
             'id' => 'promise-'.($this->promises + 1),
             'duration' => 0,
+            'viewport' => 'promise',
         ]);
 
         return (
-            <Button onClick={{ run }} data-phem-toast-show={{ loading }}>Run promise</Button>
+            <div className="contents">
+                <Button onClick={{ run }} data-phem-toast-show={{ loading }}>Run promise</Button>
+                <ToastViewport name="promise" />
+            </div>
         );
     }
 }
@@ -319,13 +323,17 @@ final class ToastVaryingHeightsDemo
         $reply->toast(
             self::TEXTS[random_int(0, \count(self::TEXTS) - 1)],
             title: 'Toast '.$this->count.' created',
+            viewport: 'varying',
         );
     }
 
     public function render(): Node
     {
         return (
-            <Button onClick={{ create }}>Create varying height toast</Button>
+            <div className="contents">
+                <Button onClick={{ create }}>Create varying height toast</Button>
+                <ToastViewport name="varying" />
+            </div>
         );
     }
 }
