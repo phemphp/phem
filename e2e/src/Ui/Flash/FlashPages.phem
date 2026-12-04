@@ -1,0 +1,108 @@
+<?phem
+
+namespace App\Ui\Flash;
+
+use Phem\Attribute\Page;
+use Phem\{Head, Node, RedirectTo, Reply, Toasts, ToastType};
+use Symfony\Component\HttpFoundation\RedirectResponse;
+
+use function App\Ui\Layout\Document;
+
+// The browser events of a redirect (see FlashTest): the next page shows them, one time.
+
+// The list: the target of the redirects, with the viewport of the toasts.
+#[Page('/flash')]
+function FlashListPage(): Node
+{
+    return (
+        <Document>
+            <Head><title>Items</title></Head>
+            <h1>Items</h1>
+            <a id="item-link" href="/flash/item">Item</a>
+            <a id="guard-link" href="/flash/guard" data-turbo-prefetch="false">Checkout</a>
+            <a id="other-link" href="/flash/other">Other</a>
+            <div id="toasts" data-controller="phem-toast"></div>
+        </Document>
+    );
+}
+
+// Handlers that show a toast, dispatch a browser event and redirect.
+#[Page('/flash/item')]
+final class FlashItemPage
+{
+    public function delete(Reply $reply): RedirectTo
+    {
+        $reply->toast('The item is deleted.', ToastType::Success);
+        $reply->dispatch('item-deleted', ['id' => 7]);
+
+        return new RedirectTo(FlashListPage(...));
+    }
+
+    public function archive(Reply $reply): RedirectResponse
+    {
+        $reply->toast('The item is archived.');
+
+        return new RedirectResponse('/flash/reload');
+    }
+
+    public function render(): Node
+    {
+        return (
+            <Document>
+                <Head><title>Item</title></Head>
+                <h1>Item</h1>
+                <button id="delete" onClick={{ delete }}>Delete</button>
+                <button id="archive" onClick={{ archive }}>Archive</button>
+            </Document>
+        );
+    }
+}
+
+// A page that Turbo cannot show with a visit: the browser loads it again, in full.
+#[Page('/flash/reload')]
+function FlashReloadPage(): Node
+{
+    return (
+        <Document>
+            <Head>
+                <title>Archive</title>
+                <meta name="turbo-visit-control" content="reload" />
+            </Head>
+            <h1>Archive</h1>
+            <div id="toasts" data-controller="phem-toast"></div>
+        </Document>
+    );
+}
+
+// A page whose mount() shows a toast and redirects: the flash bag of the session keeps it.
+#[Page('/flash/guard')]
+final class FlashGuardPage
+{
+    public function __construct(private readonly Toasts $toasts)
+    {
+    }
+
+    public function mount(): RedirectTo
+    {
+        $this->toasts->warning('Your cart is empty.');
+
+        return new RedirectTo(FlashListPage(...));
+    }
+
+    public function render(): Node
+    {
+        return <Document><h1>Checkout</h1></Document>;
+    }
+}
+
+#[Page('/flash/other')]
+function FlashOtherPage(): Node
+{
+    return (
+        <Document>
+            <Head><title>Other</title></Head>
+            <h1>Other</h1>
+            <a id="list-link" href="/flash">Items</a>
+        </Document>
+    );
+}

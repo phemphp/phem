@@ -194,8 +194,9 @@ final class EventController
         }
 
         if (null !== $outcome->redirect) {
-            // The browser visits the URL: the page does not render, and its events are dropped.
-            return self::redirect($outcome->redirect);
+            // The browser visits the URL: the page does not render, and the next page shows its
+            // browser events.
+            return self::redirect($outcome->redirect, $this->dispatcher->dispatched());
         }
 
         // A new access token for the hub, before the old one expires (see Subscription).
@@ -259,11 +260,19 @@ final class EventController
     }
 
     /**
-     * The answer of a redirect: its URL, with the headers and the cookies of the redirect response.
+     * The answer of a redirect: its URL and the browser events for the next page, with the
+     * headers and the cookies of the redirect response.
+     *
+     * @param list<array{name: string, detail: mixed}> $events
      */
-    private static function redirect(RedirectResponse $response): JsonResponse
+    private static function redirect(RedirectResponse $response, array $events): JsonResponse
     {
-        $json = self::json(['redirect' => self::redirectUrl($response)]);
+        $data = ['redirect' => self::redirectUrl($response)];
+        if ([] !== $events) {
+            $data['events'] = $events;
+        }
+
+        $json = self::json($data);
         foreach ($response->headers->allPreserveCaseWithoutCookies() as $name => $values) {
             if (!\in_array(strtolower($name), self::REDIRECT_HEADERS, true)) {
                 $json->headers->set($name, $values);

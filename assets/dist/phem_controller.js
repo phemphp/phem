@@ -23,6 +23,7 @@ import { elementById, rootOf } from "./phem_find.js"
 import { matchesKey } from "./phem_keys.js"
 import { OfflineQueue } from "./phem_offline_queue.js"
 import { TabSync } from "./phem_tab_sync.js"
+import { keepFlash, takeFlash } from "./phem_flash.js"
 import { UPLOAD_MODES, UploadFailed, sendXhr, upload } from "./phem_upload.js"
 
 const TEXT_INPUTS = new Set(["text", "search", "email", "url", "tel", "password", "number", "date", "time", "datetime-local", "month", "week", "color", "range"])
@@ -93,6 +94,10 @@ function eventType(event) {
 
 // The uploads of `data-phem-upload` that run at the same time, for an event with many files.
 const UPLOAD_CONCURRENCY = 3
+
+// The longest wait in ms of the browser events of a redirect for a lazy `phem-toast` controller
+// (see showFlash()).
+const FLASH_WAIT = 3000
 
 // The name of the multipart parts of the files of a drop or a paste (Phem\Event::FILES).
 const TRANSFERRED_FILES = "_phem_files[]"
@@ -975,11 +980,14 @@ export default class PhemController extends Controller {
 
       if (!finishStream(this.element)) {
         console.error("[phem] the stream of the page failed: the page has no events")
+        // The page does not show the browser events of the redirect, and no later page does.
+        takeFlash(this.element)
         return
       }
     }
 
     this.inactive = false
+    this.showFlash()
     this.queue = Promise.resolve()
     // The events of the user in the queue, in their order: they keep their bound values while one
     // of them waits for the connection, and the offline queue keeps them (see saveOfflineQueue()).
@@ -1372,6 +1380,34 @@ export default class PhemController extends Controller {
 
     // An event of another tab of this page: the content of the root element is stale.
     this.tabSync = this.syncTabsValue && TabSync.supported() ? new TabSync(() => this.markContentStale() && this.scheduleRefresh(), new URL(this.pageUrl()).pathname) : null
+  }
+
+  // Dispatches the browser events of a redirect to this page (see phem_flash.js), one time, on
+  // the root element. Stimulus connects the root element before its children: the timer lets the
+  // `phem-toast` controller and the controllers of the application connect first. A lazy
+  // `phem-toast` controller loads its module first (at most FLASH_WAIT ms).
+  showFlash() {
+    const events = takeFlash(this.element)
+    if (events.length === 0) return
+
+    const started = Date.now()
+    const dispatch = () => {
+      const viewports = [...document.querySelectorAll('[data-controller~="phem-toast"]')]
+      if (Date.now() - started < FLASH_WAIT && viewports.some((el) => !this.application.getControllerForElementAndIdentifier(el, "phem-toast"))) {
+        setTimeout(dispatch, 20)
+        return
+      }
+
+      // A fast second visit removed this page: the next page shows the events.
+      if (!this.element.isConnected) {
+        keepFlash(events)
+        return
+      }
+
+      for (const { name, detail } of events) this.element.dispatchEvent(new CustomEvent(`phem:${name}`, { detail, bubbles: true }))
+    }
+
+    setTimeout(dispatch)
   }
 
   disconnect() {
@@ -2545,6 +2581,9 @@ export default class PhemController extends Controller {
       this.leaving = true
       this.announceEvent(handler, event, data)
       notify("done", { ok: true, status: response.status, redirect: url.href })
+      // The next page dispatches the browser events of the handler (see showFlash()). A page of
+      // another site does not have a phem root: the events are dropped.
+      if (url.origin === window.location.origin) keepFlash(data.events, url.href)
       Turbo.visit(url.href)
       return
     }

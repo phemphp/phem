@@ -16,7 +16,8 @@ namespace Phem;
 /**
  * Sends browser events with the response of an event: after the morph, the browser dispatches
  * a `CustomEvent` named `phem:<name>`, with the detail. A handler sends them with its reply (see
- * Phem\Reply). A handler that fails or that returns a redirect sends none.
+ * Phem\Reply). A handler that fails sends none. After a redirect (of a handler, or of the
+ * `mount()` of a page), the next page dispatches them on its root element, one time.
  */
 final class BrowserEventDispatcher
 {

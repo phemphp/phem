@@ -137,7 +137,7 @@ final class PageDriver implements Driver
         }
 
         if (\is_string($data['redirect'] ?? null)) {
-            return EventResult::redirect($this->redirect = $data['redirect']);
+            return EventResult::redirect($this->redirect = $data['redirect'], \is_array($data['events'] ?? null) ? $data['events'] : []);
         }
 
         // As the browser: the runs of kept fibers are in the shape before the event, and the

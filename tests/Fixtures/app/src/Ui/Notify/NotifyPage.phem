@@ -87,6 +87,7 @@ final class Notifier
     public function leave(Reply $reply): RedirectResponse
     {
         $reply->dispatch('toast', ['message' => 'Bye']);
+        $reply->announce('You left the page.');
 
         return new RedirectResponse('/about');
     }

@@ -51,6 +51,7 @@ use Phem\Http\ErrorPages;
 use Phem\Http\ErrorPagesWarmer;
 use Phem\Http\EventBody;
 use Phem\Http\FeedStreams;
+use Phem\Http\FlashedEvents;
 use Phem\Http\PageRenderer;
 use Phem\Http\PageStream;
 use Phem\Http\StatelessPageRenderer;
@@ -633,8 +634,12 @@ return static function (ContainerConfigurator $container): void {
             service('phem.page_stream'),
             service('phem.state_size_limit'),
             service('phem.page_cache_tags'),
+            service('phem.browser_event_dispatcher'),
+            service('phem.flashed_events'),
         ]);
     $services->alias(PageRenderer::class, 'phem.page_renderer');
+
+    $services->set('phem.flashed_events', FlashedEvents::class);
 
     $services->set('phem.controller.page', PageController::class)
         ->public()

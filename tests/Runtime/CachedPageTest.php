@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace Phem\Tests\Runtime;
 
+use Phem\Http\FlashedEvents;
 use Phem\PhemBundle;
 use Phem\Stream\Topics;
 use Phem\Tests\Fixtures\RecordingLogger;
@@ -20,6 +21,7 @@ use Phem\Tests\Fixtures\TestKernel;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Config\Definition\Exception\InvalidConfigurationException;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
+use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
@@ -151,6 +153,31 @@ final class CachedPageTest extends TestCase
 
         self::assertSame(500, $response->getStatusCode());
         self::assertStringContainsString('The page "App\Ui\Cache\CachedSessionPage" has #[Cache], but it read the session, so Symfony made its response private.', (string) $response->getContent());
+    }
+
+    public function testARedirectToACachedPageDropsItsBrowserEvents(): void
+    {
+        $this->kernel = new TestKernel('cache', true);
+        $this->kernel->boot();
+
+        // The mount() of the guard shows a toast, but the cached page does not read the session:
+        // the toast must not show on a later page.
+        $guard = $this->kernel->handle(Request::create('/flash/guard?to=cached'));
+        self::assertSame(302, $guard->getStatusCode());
+
+        $cookies = [];
+        foreach ($guard->headers->getCookies() as $cookie) {
+            $cookies[$cookie->getName()] = (string) $cookie->getValue();
+        }
+
+        self::assertArrayNotHasKey(FlashedEvents::COOKIE, $cookies);
+
+        $response = $this->kernel->handle(Request::create('/flash/cached', cookies: $cookies));
+
+        self::assertSame(200, $response->getStatusCode(), 'no exception in debug: the page did not read the session');
+        self::assertSame('public, s-maxage=60', $response->headers->get('Cache-Control'));
+        self::assertStringNotContainsString('data-phem-flash', (string) $response->getContent());
+        self::assertStringNotContainsString('data-phem-flash', (string) $this->kernel->handle(Request::create('/flash/shop', cookies: $cookies))->getContent(), 'a later page');
     }
 
     public function testACachedPageThatReadsTheSessionStaysPrivateInProduction(): void

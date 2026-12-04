@@ -52,9 +52,12 @@ final class EventResult
         return new self($updates, $dispatched, $sender, clearFiles: $clearFiles, rendered: $rendered, streams: $streams);
     }
 
-    public static function redirect(string $url): self
+    /**
+     * @param list<array{name: string, detail: mixed}> $dispatched the browser events that the next page shows
+     */
+    public static function redirect(string $url, array $dispatched = []): self
     {
-        return new self(redirect: $url);
+        return new self(dispatched: $dispatched, redirect: $url);
     }
 
     public static function reload(): self

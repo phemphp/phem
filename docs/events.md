@@ -449,6 +449,20 @@ public function delete(): RedirectTo
 
 Name a class page by its class, or a function page by its callable (`ScientistPage(...)` with `use function`). The second argument holds route values, and any extra values go in the query string. The `headers` argument adds response headers, and the redirect's headers and cookies go with the event's answer. For a URL that isn't a page, return a Symfony `RedirectResponse`.
 
+The handler's browser events go with the redirect: its toasts, announcements and `$reply->dispatch()` events fire once on the next page, after it renders. The answer of the event carries them next to the URL:
+
+```json
+{
+    "redirect": "/scientists",
+    "events": [
+        {"name": "toast", "detail": {"message": "The scientist is deleted.", "type": "success"}},
+        {"name": "scientist-deleted", "detail": {"id": 7}}
+    ]
+}
+```
+
+The browser keeps them in `sessionStorage` until the next page connects, so they also survive a full page load. A redirect to another site drops them. See [Show a Toast After a Redirect](controllers.md#show-a-toast-after-a-redirect).
+
 ## Send Events to Your JavaScript
 
 Call `$reply->dispatch()` to send an event to the JavaScript on the page:
@@ -467,7 +481,7 @@ After the morph, the browser dispatches `phem:saved` on the component's element,
 <div data-controller="chart" data-action="phem:saved@window->chart#reload"></div>
 ```
 
-A service can dispatch events too by injecting `Phem\BrowserEventDispatcher`, and its events keep their order with the handler's. A handler that fails or redirects dispatches nothing.
+A service can dispatch events too by injecting `Phem\BrowserEventDispatcher`, and its events keep their order with the handler's. A handler that fails dispatches nothing. After a [redirect](#redirect-after-a-handler), the events fire on the next page's root element (`#phem-root`), so listen on `window` for them.
 
 Names can contain letters, digits and `_ - . :`, and the detail must be JSON-encodable. Phem reserves `call`, `before-queue`, `queue`, `send`, `receive`, `done`, `error`, `rate-limited`, `upload-progress` and `clear-files`. Anything else throws an `InvalidArgumentException`.
 
@@ -508,7 +522,7 @@ public function search(Reply $reply): void
 }
 ```
 
-After the morph, the browser puts the message in a hidden, polite live region that's in the page from the start. Repeating the same message reads it again. An empty message throws an `InvalidArgumentException`, and a handler that fails or redirects announces nothing.
+After the morph, the browser puts the message in a hidden, polite live region that's in the page from the start. Repeating the same message reads it again. An empty message throws an `InvalidArgumentException`, and a handler that fails announces nothing. After a redirect, the next page announces the message.
 
 A component or service that the handler calls can inject `Phem\Announcements` and call `$this->announcements->announce('3 results')`. In a test, check the message with `assertAnnounced('3 results')`.
 

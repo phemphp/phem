@@ -187,7 +187,7 @@ If the children throw, the page shows the error slot, or a fallback that the bro
 
 A cached page is shared by every visitor, so it can't contain anything specific to one of them. Phem catches the common mistakes: in debug mode the page throws a `LogicException`, and in production Phem logs an error and sends the response without cache headers.
 
-- **No session.** Reading the session (the user, a flash message, a CSRF token) makes Symfony send `Cache-Control: private`. Load user data in a `<Suspense lazy>` instead.
+- **No session.** Reading the session (the user, a flash message, a CSRF token) makes Symfony send `Cache-Control: private`. Load user data in a `<Suspense lazy>` instead. A [`mount()` redirect](pages.md#show-a-toast-on-the-target-page) to a cached page drops its toasts, since the page never reads the session, but the toasts of a handler that redirects to it still show, since the browser carries them.
 - **No stateless firewall.** A stateless firewall (an API token, say) can show one user's data without a session, and Symfony doesn't mark it private. Keep cached pages out of stateless firewalls. An `Authorization` header alone, such as a proxy's basic auth on a staging server, is fine.
 - **No private updates.** A cached page with `#[Broadcast]` (on the page or a component) needs public updates, with no `phem.mercure.subscriber_key`, because private updates set a hub cookie for one visitor.
 - **No cookies.** A response that sets a cookie, such as a remember-me or locale cookie, can't be cached.

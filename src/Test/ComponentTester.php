@@ -827,10 +827,17 @@ final class ComponentTester
             $this->redirect = $result->redirect;
             $this->reload = $result->reload;
 
-            if (200 !== $result->status || null !== $result->redirect) {
-                // The browser leaves the page, or the event failed: the next events do not run,
-                // and the browser events of the action are lost.
+            if (200 !== $result->status) {
+                // The event failed: the next events do not run, and the browser events of the
+                // action are lost.
                 $this->dispatched = [];
+                break;
+            }
+
+            if (null !== $result->redirect) {
+                // The browser leaves the page: the next events do not run, and the next page shows
+                // the browser events of the redirect. The page that leaves showed the others.
+                $this->dispatched = $result->dispatched;
                 break;
             }
 

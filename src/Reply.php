@@ -17,7 +17,7 @@ namespace Phem;
  * The reply of an event handler: the toasts, the screen reader messages and the browser events
  * that go with the response, and what the browser does after the morph. The handler declares
  * `Reply $reply` at any position, alone or with the Event, or not at all. A handler that fails
- * or that returns a redirect sends no browser events.
+ * sends no browser events. After a redirect, the next page shows them.
  */
 final class Reply
 {

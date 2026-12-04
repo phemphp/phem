@@ -43,11 +43,22 @@ final class RedirectTest extends TestCase
         self::assertSame(['redirect' => '/items/5?tab=notes'], $this->json('/go', '#item'), 'a class page, with a route value and the query string');
     }
 
-    public function testHandlerThatRedirectsDropsItsBrowserEvents(): void
+    public function testHandlerThatRedirectsSendsItsBrowserEvents(): void
     {
         $response = $this->click('/notify', '#leave');
 
-        self::assertSame(['redirect' => '/about'], json_decode((string) $response->getContent(), true));
+        self::assertSame(['redirect' => '/about', 'events' => [['name' => 'toast', 'detail' => ['message' => 'Bye']], ['name' => 'announce', 'detail' => ['message' => 'You left the page.']]]], json_decode((string) $response->getContent(), true));
+    }
+
+    public function testRedirectWithNoBrowserEventsHasNoEvents(): void
+    {
+        self::assertSame(['redirect' => '/about'], $this->json('/go', '#about'));
+        self::assertSame(['redirect' => '/about'], json_decode((string) $this->click('/leave', '#leave')->getContent(), true));
+    }
+
+    public function testMountThatRedirectsInAnEventSendsTheEventsOfTheHandler(): void
+    {
+        self::assertSame(['redirect' => '/about', 'events' => [['name' => 'toast', 'detail' => ['message' => 'Closed']]]], $this->json('/flash/closing', '#close'));
     }
 
     public function testResponseHasTheBrowserEventsOfTheHandler(): void

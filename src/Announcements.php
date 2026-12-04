@@ -16,7 +16,7 @@ namespace Phem;
 /**
  * Announces messages to screen readers after the response of an event, with no toast on the
  * screen. A handler calls `$reply->announce()`. A component or a service that the handler calls
- * gets this class with autowiring.
+ * gets this class with autowiring. After a redirect, the next page announces the messages.
  */
 final class Announcements
 {

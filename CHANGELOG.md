@@ -8,6 +8,18 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- The browser events of a handler that redirects (`RedirectTo`, `RedirectResponse`) now show on
+  the next page: toasts, announcements and `$reply->dispatch()` events, one time, for a Turbo
+  visit and a full page load. The answer of the event has `events` next to `redirect`, and the
+  browser keeps them in `sessionStorage` until the next page connects. The toasts of a `mount()`
+  that redirects on a page load go in the session (not in the flash bag of the application), and
+  the next page renders them in `data-phem-flash` on its root element. A short-lived
+  `phem_flash` cookie marks the browser that has events waiting, so the other pages do not read
+  the session. A chain of redirects keeps the events of each one, and events older than 60
+  seconds are dropped. A redirect to a page with `#[Cache]` or on a stateless route drops them,
+  and the service worker of the PWA does not keep a page that shows them. A redirect to another
+  site drops the events, and so does a Turbo visit to another URL before a page shows them.
+  `assertToast()`, `assertDispatched()` and `assertAnnounced()` see the events of a redirect.
 - The examples of `Phem\Ui` describe Phem, not the React library of Base UI: the Accordion
   answers, the Performance text of the Dialog (`<Suspense>`, not `keepMounted`) and the links of
   the Navigation Menu (no `/react/` prefix).

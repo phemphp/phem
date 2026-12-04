@@ -1,0 +1,142 @@
+<?phem
+
+namespace App\Ui\Flash;
+
+use Phem\Attribute\{Cache, Component, Page};
+use Phem\{Node, RedirectTo, Reply, Suspense, Toasts};
+use Symfony\Component\HttpFoundation\RequestStack;
+
+use function App\Ui\About\AboutPage;
+use function App\Ui\Layout\Document;
+
+// The browser events of a redirect (see FlashTest): the next page shows them.
+
+// A page whose mount() shows a toast and redirects: the session keeps the toast. The `to`
+// query parameter picks the target page.
+#[Page('/flash/guard')]
+final class FlashGuardPage
+{
+    public function __construct(
+        private readonly Toasts $toasts,
+        private readonly RequestStack $requests,
+    ) {
+    }
+
+    public function mount(): RedirectTo
+    {
+        $this->toasts->warning('Your cart is empty.');
+
+        return match ($this->requests->getCurrentRequest()?->query->get('to')) {
+            'streamed' => new RedirectTo(FlashStreamedPage(...)),
+            'cached' => new RedirectTo(FlashCachedPage(...)),
+            'offline' => new RedirectTo(FlashOfflinePage(...)),
+            default => new RedirectTo(FlashShopPage(...)),
+        };
+    }
+
+    public function render(): Node
+    {
+        return <Document><h1>Checkout</h1></Document>;
+    }
+}
+
+// The first redirect of a chain: its toast comes before the toast of the guard.
+#[Page('/flash/chain')]
+final class FlashChainPage
+{
+    public function __construct(
+        private readonly Toasts $toasts,
+    ) {
+    }
+
+    public function mount(): RedirectTo
+    {
+        $this->toasts->info('Welcome back.');
+
+        return new RedirectTo(FlashGuardPage::class);
+    }
+
+    public function render(): Node
+    {
+        return <Document><h1>Chain</h1></Document>;
+    }
+}
+
+#[Page('/flash/shop')]
+function FlashShopPage(): Node
+{
+    return (
+        <Document>
+            <h1>Shop</h1>
+        </Document>
+    );
+}
+
+#[Component]
+function FlashReport(): Node
+{
+    return <p id="report">Report</p>;
+}
+
+// A page with a <Suspense>: its response is streamed.
+#[Page('/flash/streamed')]
+function FlashStreamedPage(): Node
+{
+    return (
+        <Document>
+            <Suspense>
+                <Suspense.fallback><p id="report-fallback">Loading…</p></Suspense.fallback>
+                <FlashReport />
+            </Suspense>
+        </Document>
+    );
+}
+
+// A page that a shared cache keeps: it does not read the session.
+#[Page('/flash/cached'), Cache(maxAge: 60)]
+function FlashCachedPage(): Node
+{
+    return (
+        <Document>
+            <h1>Cached</h1>
+        </Document>
+    );
+}
+
+// A page that the service worker keeps, also with the session.
+#[Page('/flash/offline', offline: true)]
+function FlashOfflinePage(): Node
+{
+    return (
+        <Document>
+            <h1>Offline</h1>
+        </Document>
+    );
+}
+
+// A page with no #[State]: its mount() runs again after the handler, and redirects.
+#[Page('/flash/closing')]
+final class FlashClosingPage
+{
+    private bool $closed = false;
+
+    public function mount(): ?RedirectTo
+    {
+        return $this->closed ? new RedirectTo(AboutPage(...)) : null;
+    }
+
+    public function close(Reply $reply): void
+    {
+        $this->closed = true;
+        $reply->toast('Closed');
+    }
+
+    public function render(): Node
+    {
+        return (
+            <Document>
+                <button id="close" onClick={{ close }}>Close</button>
+            </Document>
+        );
+    }
+}

@@ -735,10 +735,12 @@ final class InteractsWithPhemTest extends KernelTestCase
         $tester->click('#send')->assertDispatched('submitted', ['action' => 'send']);
     }
 
-    public function testAHandlerThatRedirectsDispatchesNoBrowserEvents(): void
+    public function testAHandlerThatRedirectsSendsItsBrowserEventsToTheNextPage(): void
     {
-        $this->mount(self::NOTIFIER)->click('#leave')->assertRedirect('/about')->assertNotDispatched('toast');
-        $this->visit('/notify')->click('#leave')->assertRedirect('/about')->assertNotDispatched('toast');
+        $this->mount(self::NOTIFIER)->click('#leave')->assertRedirect('/about')->assertToast('Bye')->assertDispatched('toast', ['message' => 'Bye']);
+        $this->visit('/notify')->click('#leave')->assertRedirect('/about')->assertToast('Bye')->assertDispatched('toast', ['message' => 'Bye'])->assertAnnounced('You left the page.');
+        $this->visit('/flash/closing')->click('#close')->assertRedirect('/about')->assertToast('Closed');
+        $this->visit('/go')->click('#about')->assertRedirect('/about')->assertNotDispatched('toast');
     }
 
     public function testVisitGetsTheBrowserEventsOverHttp(): void

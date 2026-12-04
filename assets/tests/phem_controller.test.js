@@ -1,5 +1,5 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest"
-import { Application } from "@hotwired/stimulus"
+import { Application, Controller } from "@hotwired/stimulus"
 import * as Turbo from "@hotwired/turbo"
 import PhemController from "../dist/phem_controller.js"
 import { createRequire } from "node:module"
@@ -3459,5 +3459,152 @@ describe("<Head>", () => {
 
     expect(document.title).toBe("Inbox")
     expect(document.head.querySelectorAll("title")).toHaveLength(1)
+  })
+})
+
+describe("the browser events of a redirect", () => {
+  beforeEach(() => {
+    sessionStorage.clear()
+  })
+
+  it("keeps the events of the answer before the visit", async () => {
+    await mount(`<button data-phem-on-click="c1.delete">Delete</button>`)
+    const events = [{ name: "toast", detail: { message: "Deleted" } }]
+    let kept = null
+    Turbo.visit.mockImplementationOnce(() => {
+      kept = JSON.parse(sessionStorage.getItem("phem:flash"))
+    })
+    fetch.mockResolvedValueOnce(new Response(JSON.stringify({ redirect: "/items", events }), { status: 200 }))
+    const toasts = []
+    const listener = (e) => toasts.push(e.detail)
+    window.addEventListener("phem:toast", listener)
+    onTestFinished(() => window.removeEventListener("phem:toast", listener))
+    const done = nextDone()
+    click("button")
+    await done
+
+    expect(Turbo.visit).toHaveBeenCalledExactlyOnceWith("http://localhost:3000/items")
+    expect(kept.events).toEqual(events)
+    // The page that leaves does not show them.
+    expect(toasts).toEqual([])
+  })
+
+  it("drops the events of a redirect to another site", async () => {
+    await mount(`<button data-phem-on-click="c1.delete">Delete</button>`)
+    fetch.mockResolvedValueOnce(new Response(JSON.stringify({ redirect: "https://other.example/x", events: [{ name: "toast", detail: { message: "Bye" } }] }), { status: 200 }))
+    const done = nextDone()
+    click("button")
+    await done
+
+    expect(Turbo.visit).toHaveBeenCalledExactlyOnceWith("https://other.example/x")
+    expect(sessionStorage.getItem("phem:flash")).toBeNull()
+  })
+
+  it("dispatches the events of data-phem-flash one time, on the root element, after the children connect", async () => {
+    class ChildController extends Controller {
+      connect() {
+        this.element.closest("#phem-root").addEventListener("phem:toast", (e) => calls.push(["child", e.detail]))
+      }
+    }
+    const calls = []
+    application.register("flash-child", ChildController)
+    const flash = JSON.stringify([{ name: "toast", detail: { message: "Bye" } }, { name: "item-deleted", detail: { id: 7 } }]).replaceAll('"', "&quot;")
+    const listener = (e) => calls.push([e.type, e.target.id, e.detail])
+    window.addEventListener("phem:toast", listener)
+    window.addEventListener("phem:item-deleted", listener)
+    onTestFinished(() => {
+      window.removeEventListener("phem:toast", listener)
+      window.removeEventListener("phem:item-deleted", listener)
+    })
+
+    await mount(`<div data-controller="flash-child"></div>`, `data-phem-flash="${flash}"`)
+    await new Promise((resolve) => setTimeout(resolve, 0))
+
+    expect(calls).toEqual([
+      ["child", { message: "Bye" }],
+      ["phem:toast", "phem-root", { message: "Bye" }],
+      ["phem:item-deleted", "phem-root", { id: 7 }],
+    ])
+    expect(document.getElementById("phem-root").hasAttribute("data-phem-flash")).toBe(false)
+  })
+
+  it("waits for a lazy phem-toast controller", async () => {
+    sessionStorage.setItem("phem:flash", JSON.stringify({ at: Date.now(), events: [{ name: "toast", detail: { message: "Deleted" } }] }))
+    const calls = []
+    const listener = (e) => calls.push(["toast", e.detail])
+    window.addEventListener("phem:toast", listener)
+    onTestFinished(() => window.removeEventListener("phem:toast", listener))
+
+    await mount(`<div id="toasts" data-controller="phem-toast"></div>`)
+    await new Promise((resolve) => setTimeout(resolve, 50))
+
+    expect(calls).toEqual([])
+
+    // The module of the lazy controller loads.
+    application.register("phem-toast", class extends Controller {
+      connect() {
+        calls.push(["connect"])
+      }
+    })
+    await new Promise((resolve) => setTimeout(resolve, 50))
+
+    expect(calls).toEqual([["connect"], ["toast", { message: "Deleted" }]])
+  })
+
+  it("dispatches the events after FLASH_WAIT when a phem-toast controller never loads", async () => {
+    sessionStorage.setItem("phem:flash", JSON.stringify({ at: Date.now(), events: [{ name: "toast", detail: { message: "Deleted" } }] }))
+    const toasts = []
+    const listener = (e) => toasts.push(e.detail)
+    window.addEventListener("phem:toast", listener)
+    onTestFinished(() => window.removeEventListener("phem:toast", listener))
+    // The module of the controller never loads.
+    const lookup = vi.spyOn(Application.prototype, "getControllerForElementAndIdentifier").mockReturnValue(null)
+    onTestFinished(() => lookup.mockRestore())
+
+    await mount(`<div data-controller="phem-toast"></div>`)
+    await new Promise((resolve) => setTimeout(resolve, 50))
+
+    expect(toasts).toEqual([])
+
+    // FLASH_WAIT passes.
+    const now = Date.now()
+    const clock = vi.spyOn(Date, "now").mockReturnValue(now + 3001)
+    onTestFinished(() => clock.mockRestore())
+    await new Promise((resolve) => setTimeout(resolve, 50))
+
+    expect(toasts).toEqual([{ message: "Deleted" }])
+  })
+
+  it("drops the events when the stream of the page failed", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {})
+    onTestFinished(() => error.mockRestore())
+    sessionStorage.setItem("phem:flash", JSON.stringify({ at: Date.now(), events: [{ name: "toast", detail: { message: "Deleted" } }] }))
+    const toasts = []
+    const listener = (e) => toasts.push(e.detail)
+    window.addEventListener("phem:toast", listener)
+    onTestFinished(() => window.removeEventListener("phem:toast", listener))
+
+    document.body.innerHTML = `
+      <div id="phem-root" data-controller="phem" data-phem-streaming data-phem-flash="[]"><p>Items</p></div>
+      <template data-phem-root-state data-phem-stream-error></template>`
+    await new Promise((resolve) => setTimeout(resolve, 50))
+
+    expect(toasts).toEqual([])
+    expect(sessionStorage.getItem("phem:flash")).toBeNull()
+    expect(document.getElementById("phem-root").hasAttribute("data-phem-flash")).toBe(false)
+  })
+
+  it("dispatches the kept events of the visit", async () => {
+    sessionStorage.setItem("phem:flash", JSON.stringify({ at: Date.now(), events: [{ name: "toast", detail: { message: "Deleted" } }] }))
+    const toasts = []
+    const listener = (e) => toasts.push(e.detail)
+    window.addEventListener("phem:toast", listener)
+    onTestFinished(() => window.removeEventListener("phem:toast", listener))
+
+    await mount(`<p>Items</p>`)
+    await new Promise((resolve) => setTimeout(resolve, 0))
+
+    expect(toasts).toEqual([{ message: "Deleted" }])
+    expect(sessionStorage.getItem("phem:flash")).toBeNull()
   })
 })

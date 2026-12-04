@@ -17,7 +17,8 @@ namespace Phem;
  * Shows toast messages after the response of an event: it sends a `phem:toast` browser event (see
  * Phem\BrowserEventDispatcher), and the `phem-toast` controller shows it. A handler calls
  * `$reply->toast()`. A component or a service that the handler calls gets this class with
- * autowiring: `$this->toasts->error('The schedule starts before it ends.')`.
+ * autowiring: `$this->toasts->error('The schedule starts before it ends.')`. After a redirect,
+ * the next page shows the toasts.
  */
 final class Toasts
 {

@@ -2568,7 +2568,7 @@ $this->toasts->success('Saved', 8000);
 
 An empty message, or a duration below 0 or above `Toasts::MAX_DURATION` (2147483647 ms), throws an `InvalidArgumentException`.
 
-Toasts arrive only with an event's response: a handler that fails or redirects shows none, and neither does a page load. A toast is a `phem:toast` [browser event](events.md#send-events-to-your-javascript) with a detail like `{"message": "Saved", "type": "success"}`, and the `show` action turns any other browser event's detail into a toast: `data-action="phem:saved@window->phem-toast#show"`.
+Toasts arrive with an event's response, or on the next page after a redirect (see [Show a Toast After a Redirect](#show-a-toast-after-a-redirect)). A handler that fails shows none, and neither does a page load that renders. A toast is a `phem:toast` [browser event](events.md#send-events-to-your-javascript) with a detail like `{"message": "Saved", "type": "success"}`, and the `show` action turns any other browser event's detail into a toast: `data-action="phem:saved@window->phem-toast#show"`.
 
 The same type, title and message as a toast already on screen doesn't stack a second one: it restarts the existing toast's timer. So two quick `$reply->toast('Saved')` calls show one toast.
 
@@ -2586,6 +2586,35 @@ While a modal `<dialog>` is open, new toasts still show, and their timers pause 
 | `side`, `side-offset` | `top`, `0` | The position of anchored toasts |
 
 For example, `data-phem-toast-duration-value={{ 8000 }}`.
+
+### Show a Toast After a Redirect
+
+A handler that changes data often sends the user to another page. Its toasts go with it and show on the next page:
+
+```php
+use Phem\Attribute\Transactional;
+use Phem\RedirectTo;
+use Phem\Reply;
+use Phem\ToastType;
+
+#[Transactional]
+public function delete(Reply $reply): RedirectTo
+{
+    $this->scientists->remove($this->scientist);
+    $reply->toast('The scientist is deleted.', ToastType::Success);
+
+    return new RedirectTo(ScientistsPage::class);
+}
+```
+
+The event's response carries the toast next to the URL, the browser keeps it in `sessionStorage` for the visit, and `/scientists` shows it once after it renders. The next page needs its own `phem-toast` element. This works for a Turbo visit and for a full page load, and the page itself doesn't change, so a `#[Cache]` page still gets the toast. Going back, reloading, or a copy in the Turbo or PWA cache never shows it again. The same goes for announcements and any other [browser event](events.md#redirect-after-a-handler) of the handler.
+
+A page's `mount()` can show toasts too, when it [redirects before the page renders](pages.md#redirect-before-a-page-renders). That redirect is a plain `302` with no JavaScript in between, so the toasts wait in the session and need `framework.session` on. Without a session, they're dropped. They don't go in your `app.flashes`, and a short-lived `phem_flash` cookie tells Phem when to look, so your other pages never touch the session for this. A chain of redirects keeps the toasts of each one, and toasts that no page shows within 60 seconds are dropped. A page with `#[Cache]` never reads the session, so it stays public, and a redirect to it drops the toasts. So does a stateless route.
+
+> [!NOTE]
+> Turbo prefetches a link when the user hovers it. A prefetch of a page whose `mount()` redirects drops the toasts, and the click then shows the prefetched page without them. Add `data-turbo-prefetch="false"` to links to such a page.
+
+A redirect to another site drops the toasts. So does a redirect that never renders a page (a download, a visit that a `turbo:before-visit` listener cancels): the next Turbo visit to another URL drops them, so they don't pop up later on an unrelated page.
 
 ### Keyboard and Accessibility
 

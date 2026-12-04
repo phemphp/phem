@@ -564,3 +564,45 @@ During an event, a page redirects only when it renders, and then the browser vis
 - After the handler, the page renders again only when the handler is the page's own method, or calls `$reply->refresh()`.
 
 Only a page can redirect from `mount()`. Any other component throws a `LogicException`, so redirect from a handler instead.
+
+### Show a Toast on the Target Page
+
+A page that redirects can tell the user why. Inject `Phem\Toasts` and call it before you return the `RedirectTo`:
+
+```php
+use Phem\Attribute\Page;
+use Phem\Node;
+use Phem\RedirectTo;
+use Phem\Toasts;
+
+#[Page('/checkout')]
+final class CheckoutPage
+{
+    public function __construct(
+        private readonly Cart $cart,
+        private readonly Toasts $toasts,
+    ) {
+    }
+
+    public function mount(): ?RedirectTo
+    {
+        if ($this->cart->isEmpty()) {
+            $this->toasts->warning('Your cart is empty.');
+
+            return new RedirectTo(ShopPage::class);
+        }
+
+        return null;
+    }
+
+    // render() …
+}
+```
+
+`GET /checkout` answers `302 Location: /shop`, and the session keeps the toast. The next render of `/shop` puts it on the root element, and the browser removes the attribute and shows the toast once:
+
+```html
+<div id="phem-root" data-controller="phem" … data-phem-flash="[{&quot;name&quot;:&quot;toast&quot;,&quot;detail&quot;:{&quot;message&quot;:&quot;Your cart is empty.&quot;,&quot;type&quot;:&quot;warning&quot;}}]">
+```
+
+This needs `framework.session`. Without it, the toast is dropped. A visitor with no session cookie doesn't get a session started for this, a page reads the session only right after such a redirect, and a redirect to a page with `#[Cache]` drops the toast, since that page never reads the session. See [Show a Toast After a Redirect](controllers.md#show-a-toast-after-a-redirect).

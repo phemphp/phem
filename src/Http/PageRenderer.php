@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace Phem\Http;
 
+use Phem\BrowserEventDispatcher;
 use Phem\Cache\PageCacheTags;
 use Phem\Metadata\ComponentMetadata;
 use Phem\Path\PathResolver;
@@ -22,6 +23,7 @@ use Phem\Rendering\RootElement;
 use Phem\Rendering\SuspenseLoad;
 use Phem\Rendering\Tree;
 use Phem\Root;
+use Phem\Routing\PageName;
 use Phem\Routing\PageUrlGenerator;
 use Phem\State\StateAccessor;
 use Phem\State\StateCache;
@@ -52,6 +54,8 @@ final class PageRenderer
         private readonly ?PageStream $stream = null,
         private readonly StateSizeLimit $limit = new StateSizeLimit(),
         private readonly ?PageCacheTags $cacheTags = null,
+        private readonly BrowserEventDispatcher $dispatcher = new BrowserEventDispatcher(),
+        private readonly ?FlashedEvents $flash = null,
     ) {
     }
 
@@ -59,7 +63,9 @@ final class PageRenderer
      * The response of the page: its HTML with the `<!DOCTYPE html>`, streamed when it has
      * `<Suspense>` boundaries to load (see PageStream). A page with #[Cache] renders its
      * boundaries in the page, and the request gets its cache tags (see PageCacheTags). A 302 when
-     * the `mount()` of the page, or the function page, returns a Phem\RedirectTo.
+     * the `mount()` of the page, or the function page, returns a Phem\RedirectTo: its browser
+     * events go to the next page in the session (see FlashedEvents), unless the next page has
+     * #[Cache]. The root element of the next page has them in `data-phem-flash`.
      *
      * @throws NotFoundHttpException when a #[Path] prop gets no value (for example no entity)
      */
@@ -78,7 +84,14 @@ final class PageRenderer
         try {
             $html = $this->renderer->render($tree);
         } catch (PageRedirect $e) {
-            return $this->urls->redirect($e->redirect);
+            $response = $this->urls->redirect($e->redirect);
+
+            // A page with #[Cache] does not read the session: its events would show on a later page.
+            if (null === $this->metadata->cache(PageName::of($e->redirect->page))) {
+                $this->flash?->keep($request, $response, $this->dispatcher->dispatched());
+            }
+
+            return $response;
         }
 
         if (null === $tree->rootFiber) {
@@ -87,14 +100,35 @@ final class PageRenderer
 
         $this->cacheTags?->tag($tree, $request);
 
+        $flash = RootElement::flash($this->flashedEvents($page, $request));
+
         if (null === $this->stream || !$tree->hasDeferred()) {
-            return new Response("<!DOCTYPE html>\n".str_replace($tree->rootToken(), $this->stateAttributes($tree, $request), $html));
+            $response = new Response("<!DOCTYPE html>\n".str_replace($tree->rootToken(), $this->stateAttributes($tree, $request).$flash, $html));
+        } else {
+            // The cookie of the hub goes with the headers, before the boundaries render.
+            $this->subscription?->renew($page, $values, $request, $this->subscription->components($tree), $props);
+
+            $response = $this->stream->response($tree, $request, "<!DOCTYPE html>\n".str_replace($tree->rootToken(), 'data-phem-streaming'.$flash, $html), fn (): string => $this->stateAttributes($tree, $request));
         }
 
-        // The cookie of the hub goes with the headers, before the boundaries render.
-        $this->subscription?->renew($page, $values, $request, $this->subscription->components($tree), $props);
+        $this->flash?->forget($request, $response);
 
-        return $this->stream->response($tree, $request, "<!DOCTYPE html>\n".str_replace($tree->rootToken(), 'data-phem-streaming', $html), fn (): string => $this->stateAttributes($tree, $request));
+        return $response;
+    }
+
+    /**
+     * The browser events of the redirect to this page (see FlashedEvents). A page with #[Cache]
+     * is public: it does not read the session.
+     *
+     * @return list<array{name: string, detail: mixed}>
+     */
+    private function flashedEvents(string $page, Request $request): array
+    {
+        if (null === $this->flash || null !== $this->metadata->cache($page)) {
+            return [];
+        }
+
+        return $this->flash->take($request);
     }
 
     /**

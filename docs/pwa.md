@@ -131,7 +131,7 @@ A page with a streamed `<Suspense>` sends `Cache-Control: no-store, private` on 
 
 ### Keep Private Data Out of the Cache
 
-Copies stay in the browser, so on a shared computer the next person could see them while offline. Phem decides per request: when the request used the session (a logged-in user, a flash message, a CSRF token), it sends `X-Phem-Pwa-Cache: no`, and the worker doesn't keep the page. If it already had a copy, it removes it, so the user sees the offline page instead of an earlier visit. A `no-store` response leaves an older copy in place.
+Copies stay in the browser, so on a shared computer the next person could see them while offline. Phem decides per request: when the request used the session (a logged-in user, a flash message, a CSRF token), it sends `X-Phem-Pwa-Cache: no`, and the worker doesn't keep the page. If it already had a copy, it removes it, so the user sees the offline page instead of an earlier visit. A `no-store` response leaves an older copy in place. A page that shows the toasts of a [`mount()` redirect](pages.md#show-a-toast-on-the-target-page) is never kept either, even with `#[Page(offline: true)]`.
 
 ```http
 GET /account

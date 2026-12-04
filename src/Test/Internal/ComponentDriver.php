@@ -160,7 +160,8 @@ final class ComponentDriver implements Driver
             }
 
             if (null !== $outcome->redirect) {
-                return EventResult::redirect($this->redirect = $outcome->redirect->getTargetUrl());
+                // As the browser gets them: JSON values.
+                return EventResult::redirect($this->redirect = $outcome->redirect->getTargetUrl(), json_decode(json_encode($this->dispatcher->dispatched(), \JSON_THROW_ON_ERROR), true, 512, \JSON_THROW_ON_ERROR));
             }
 
             $this->tree = $tree;

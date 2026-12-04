@@ -90,6 +90,11 @@ final class TestKernel extends PhemTestKernel
             $container->extension('framework', ['session' => ['storage_factory_id' => 'session.storage.factory.mock_file']]);
         }
 
+        if ('flash' === $this->environment) {
+            // The browser events of a page-load redirect go in the session (see FlashTest).
+            $container->extension('framework', ['session' => ['storage_factory_id' => 'session.storage.factory.mock_file']]);
+        }
+
         if ('cache' === $this->environment || 'cache_nodebug' === $this->environment) {
             // The pages with #[Cache] with a session, private updates, and the header of Cloudflare (see CachedPageTest).
             $container->extension('phem', [

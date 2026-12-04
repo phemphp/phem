@@ -15,6 +15,7 @@ namespace Phem\Tests\Runtime;
 
 use Phem\Attribute\Page;
 use Phem\EventListener\PwaPageCacheListener;
+use Phem\Http\FlashedEvents;
 use Phem\PhemBundle;
 use Phem\Pwa\OfflineRoutesLoader;
 use Phem\Pwa\PwaHead;
@@ -456,6 +457,38 @@ final class PwaTest extends TestCase
 
         self::assertSame(200, $inbox->getStatusCode());
         self::assertSame('no', $inbox->headers->get(PwaPageCacheListener::HEADER), 'the page has offline: false');
+    }
+
+    public function testAPageThatShowsFlashedEventsIsNotKept(): void
+    {
+        $request = new Request(attributes: [Page::OFFLINE => true, FlashedEvents::ATTRIBUTE => true]);
+
+        self::assertSame('no', self::pageCache($request)->headers->get(PwaPageCacheListener::HEADER));
+    }
+
+    public function testTheApplicationMarksAnOfflinePageThatShowsFlashedEvents(): void
+    {
+        $this->pwaKernel();
+
+        $guard = $this->kernel?->handle(Request::create('/flash/guard?to=offline'));
+        self::assertInstanceOf(Response::class, $guard);
+        self::assertSame(302, $guard->getStatusCode());
+
+        $cookies = [];
+        foreach ($guard->headers->getCookies() as $cookie) {
+            $cookies[$cookie->getName()] = (string) $cookie->getValue();
+        }
+
+        $offline = $this->kernel?->handle(Request::create('/flash/offline', cookies: $cookies));
+        self::assertInstanceOf(Response::class, $offline);
+
+        self::assertStringContainsString('data-phem-flash', (string) $offline->getContent());
+        self::assertSame('no', $offline->headers->get(PwaPageCacheListener::HEADER), 'the page has offline: true, but it shows the events of the session');
+
+        $again = $this->kernel?->handle(Request::create('/flash/offline', cookies: $cookies));
+        self::assertInstanceOf(Response::class, $again);
+
+        self::assertFalse($again->headers->has(PwaPageCacheListener::HEADER), 'the page shows no events');
     }
 
     private static function offlineRoutes(Route $route): RouteCollection

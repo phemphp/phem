@@ -75,4 +75,11 @@ final class HttpTest extends TestCase
             }
         }
     }
+
+    public function testRootElementHasTheFlashedEvents(): void
+    {
+        self::assertSame('', RootElement::flash([]));
+        self::assertSame(' data-phem-flash="[{&quot;name&quot;:&quot;toast&quot;,&quot;detail&quot;:{&quot;message&quot;:&quot;Café &lt;b&gt;&quot;}}]"', RootElement::flash([['name' => 'toast', 'detail' => ['message' => 'Café <b>']]]));
+        self::assertStringNotContainsString('forged', (new RootElement())->render(['data-phem-flash' => 'forged'], RootElement::state('{}', 'sig'), ''), 'the application cannot set the flashed events');
+    }
 }

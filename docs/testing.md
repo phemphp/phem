@@ -118,7 +118,14 @@ $this->visit('/dashboard')
 
 ## Check the HTML and State
 
-Every assertion returns the tester, so you can keep chaining:
+Every assertion returns the tester, so you can keep chaining. After a handler that redirects, `assertToast()`, `assertDispatched()` and `assertAnnounced()` check the browser events that the next page gets:
+
+```php
+$this->visit('/scientists/7')
+    ->click('#delete')
+    ->assertRedirect('/scientists')
+    ->assertToast('The scientist is deleted.', ToastType::Success);
+```
 
 | Assertion | Checks |
 |---|---|

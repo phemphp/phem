@@ -82,40 +82,7 @@ Do not take the core of Inertia: client rendering, JSON props, `only` / `except`
 server conflict with "the server owns the UI". The items are in the order of their value. The
 syntax is a proposal, not an existing API.
 
-### 1. Toasts that survive a redirect (Inertia `flash`)
-
-- **Gap:** "A handler that fails or redirects shows no toast. A toast of a page load doesn't
-  show." (docs/controllers.md). The usual pattern "delete, redirect to the list, show Deleted"
-  does not work. Inertia v3 sends `flash` in its page object, and inertia-laravel keeps the flash
-  data through redirects and version changes.
-- **Example:**
-
-  ```php
-  #[Transactional]
-  public function delete(Toasts $toasts): RedirectTo
-  {
-      $this->scientists->remove($this->scientist);
-      $toasts->success('The scientist is deleted.');   // today: lost
-
-      return new RedirectTo(ScientistsPage::class);
-  }
-  ```
-
-  The next page renders the toasts in the `<Root>`, and `phem-toast` shows them:
-
-  ```html
-  <div id="phem-root" data-controller="phem" …>
-    <template data-phem-toasts>[{"message":"The scientist is deleted.","type":"success"}]</template>
-    …
-  </div>
-  ```
-
-- **To analyze:** keep the pending toasts in the flash bag of the session when a handler
-  redirects (`RedirectTo` and a Symfony `RedirectResponse`), and show them on the first render of
-  the next page. A page that reads the session becomes private: check `#[Cache]` and the PWA
-  copies. Decide whether the browser events of a handler (`$reply`) survive a redirect too.
-
-### 2. Clear the history at logout (Inertia `clearHistory`, `encryptHistory`)
+### 1. Clear the history at logout (Inertia `clearHistory`, `encryptHistory`)
 
 - **Gap:** Turbo keeps the snapshots of the recent pages in memory, and the state of Phem is in
   their DOM. After a logout with a Turbo visit, the Back button can show a private page.
@@ -124,7 +91,7 @@ syntax is a proposal, not an existing API.
 - **To analyze:** confirm the gap in an e2e test (log in, open a private page, log out, go back).
   Check the back-forward cache of the browser for a full page load, and the PWA copies.
 
-### 3. Prefetch modes (Inertia `<Link prefetch>`)
+### 2. Prefetch modes (Inertia `<Link prefetch>`)
 
 - **Gap:** Phem has no prefetch setting, so the Turbo 8 default applies (a prefetch on hover).
   Inertia has the `hover`, `click` and `mount` modes, a `cacheFor` time, and cache tags that a
@@ -138,7 +105,7 @@ syntax is a proposal, not an existing API.
 - **To analyze:** confirm the current Turbo behavior and document it. Add a `mount` mode for the
   likely next page. Drop the prefetched pages after an event changes data.
 
-### 4. Persistent layouts (Inertia persistent layouts)
+### 3. Persistent layouts (Inertia persistent layouts)
 
 - **Gap:** a Turbo visit renders the full document on the server and swaps the `<body>`. The
   layout renders again, and its client state (the scroll of a sidebar, an open menu, an audio

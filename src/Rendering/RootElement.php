@@ -30,7 +30,7 @@ final class RootElement
     /**
      * The attributes that the application cannot change.
      */
-    private const OWN = ['data-phem-state-value' => true, 'data-phem-signature-value' => true, 'data-phem-query-value' => true, 'data-phem-state-inline-value' => true, 'data-phem-stream-value' => true, 'data-phem-streaming' => true];
+    private const OWN = ['data-phem-state-value' => true, 'data-phem-signature-value' => true, 'data-phem-query-value' => true, 'data-phem-state-inline-value' => true, 'data-phem-stream-value' => true, 'data-phem-streaming' => true, 'data-phem-flash' => true];
 
     public function __construct(private readonly ClassAttribute $classes = new ClassAttribute())
     {
@@ -99,6 +99,21 @@ final class RootElement
         }
 
         return $html;
+    }
+
+    /**
+     * The attribute of the browser events that the page shows after a page-load redirect (see
+     * Phem\Http\FlashedEvents), or an empty string for no events.
+     *
+     * @param list<array{name: string, detail: mixed}> $events
+     */
+    public static function flash(array $events): string
+    {
+        if ([] === $events) {
+            return '';
+        }
+
+        return ' '.Attributes::attr('data-phem-flash', json_encode($events, \JSON_THROW_ON_ERROR | \JSON_UNESCAPED_SLASHES | \JSON_UNESCAPED_UNICODE));
     }
 
     private static function join(string $own, mixed $app): string
