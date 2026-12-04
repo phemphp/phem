@@ -18,11 +18,13 @@ use Phem\DependencyInjection\CachePass;
 use Phem\DependencyInjection\ComponentPass;
 use Phem\DependencyInjection\DirectUploaderPass;
 use Phem\DependencyInjection\EntityBroadcastPass;
+use Phem\DependencyInjection\TailwindClassMap;
 use Phem\DependencyInjection\TailwindTheme;
 use Phem\DependencyInjection\TestCachePurgerPass;
 use Phem\DependencyInjection\TestPublisherPass;
 use Phem\DependencyInjection\TestServerErrorsPass;
 use Phem\Dom\TailwindClassMerger;
+use Phem\Dom\TailwindMerge\TailwindMerge;
 use Phem\EventListener\PwaPageCacheListener;
 use Phem\Handler\HandlerMiddleware;
 use Phem\Handler\IsGrantedMiddleware;
@@ -59,7 +61,6 @@ use Symfony\Component\HttpKernel\Attribute\RateLimit;
 use Symfony\Component\HttpKernel\Bundle\AbstractBundle;
 use Symfony\Component\RateLimiter\RateLimiterFactoryInterface;
 use Symfony\Component\Security\Http\Attribute\IsGranted;
-use TalesFromADev\TailwindMerge\TailwindMerge;
 
 use function Symfony\Component\DependencyInjection\Loader\Configurator\param;
 use function Symfony\Component\DependencyInjection\Loader\Configurator\service;
@@ -126,30 +127,33 @@ final class PhemBundle extends AbstractBundle
             ->arg(4, $config['show_exceptions'] ?? param('kernel.debug'));
 
         $merger = $config['class_merger'];
-        if ($merger['tailwind']['enabled']) {
+        if (null !== $merger['service']) {
+            $container->services()->alias('phem.class_merger', $merger['service']);
+        } elseif ($merger['tailwind']['enabled']) {
             $tailwind = $merger['tailwind'];
-            $theme = $tailwind['theme'];
 
-            if (null !== $tailwind['css']) {
-                $css = TailwindTheme::fromCss($tailwind['css']);
-                foreach ($css->files as $file) {
-                    $builder->addResource(new FileResource($file));
-                }
-
-                // The names of the configuration win over the names of the CSS.
-                $theme = [...$css->names, ...$theme];
+            // The theme of the Phem\Ui components, when the app gives no entry CSS.
+            $css = TailwindTheme::fromCss($tailwind['css'] ?? \dirname(__DIR__).'/assets/ui/theme.css');
+            foreach ($css->files as $file) {
+                $builder->addResource(new FileResource($file));
             }
 
+            // The names of the configuration win over the names of the CSS.
+            $theme = [...$css->names, ...$tailwind['theme']];
+
             // A theme turns off the precompiled class map of TailwindMerge: give it only when it
-            // has names.
+            // has names, with the class map of these names, compiled once here.
+            $theme = array_filter($theme);
             $container->services()
                 ->set('phem.class_merger.tailwind.merge', TailwindMerge::class)
-                    ->args([array_filter(['prefix' => $tailwind['prefix'], 'theme' => array_filter($theme)]), null !== $tailwind['cache'] ? service($tailwind['cache']) : null])
+                    ->args([
+                        array_filter(['prefix' => $tailwind['prefix'], 'theme' => $theme]),
+                        null !== $tailwind['cache'] ? service($tailwind['cache']) : null,
+                        [] !== $theme ? TailwindClassMap::compile($theme) : null,
+                    ])
                 ->set('phem.class_merger.tailwind', TailwindClassMerger::class)
                     ->args([service('phem.class_merger.tailwind.merge')])
                 ->alias('phem.class_merger', 'phem.class_merger.tailwind');
-        } elseif (null !== $merger['service']) {
-            $container->services()->alias('phem.class_merger', $merger['service']);
         }
 
         $container->services()->get('phem.event_body')
@@ -325,7 +329,8 @@ final class PhemBundle extends AbstractBundle
         if (interface_exists(AssetMapperInterface::class)) {
             $builder->prependExtensionConfig('framework', [
                 'asset_mapper' => [
-                    'paths' => [\dirname(__DIR__).'/assets/dist' => 'phemjs'],
+                    // The theme of the Phem\Ui components: `@phem/ui/theme.css`.
+                    'paths' => [\dirname(__DIR__).'/assets/dist' => 'phemjs', \dirname(__DIR__).'/assets/ui' => '@phem/ui'],
                 ],
             ]);
         }

@@ -37,3 +37,9 @@ composer.lock
 # The design plans that we keep are listed below.
 /.claude/plans/*
 !/.claude/plans/agent-knowledge.md
+# The demo of the Phem\Ui components: its importmap packages, its compiled assets and the files
+# that Symfony writes in its config/.
+/demo/assets/vendor/
+/demo/public/assets/
+/demo/config/reference.php
+/demo/config/schema.json

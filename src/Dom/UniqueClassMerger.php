@@ -14,7 +14,8 @@ declare(strict_types=1);
 namespace Phem\Dom;
 
 /**
- * The default ClassMerger: removes the duplicates, and keeps the place of the first one.
+ * A ClassMerger that removes the duplicates only, and keeps the place of the first one
+ * (`phem.class_merger.tailwind: false`).
  */
 final class UniqueClassMerger implements ClassMerger
 {

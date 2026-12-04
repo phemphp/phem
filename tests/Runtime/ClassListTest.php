@@ -15,12 +15,13 @@ namespace Phem\Tests\Runtime;
 
 use Phem\Binding\SpreadProps;
 use Phem\ClassList;
+use Phem\DependencyInjection\TailwindClassMap;
 use Phem\Dom\ClassAttribute;
 use Phem\Dom\TailwindClassMerger;
+use Phem\Dom\TailwindMerge\TailwindMerge;
 use Phem\Dom\UniqueClassMerger;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
-use TalesFromADev\TailwindMerge\TailwindMerge;
 
 use function Phem\classes;
 
@@ -107,6 +108,14 @@ final class ClassListTest extends TestCase
         self::assertSame('p-2 text-sm', $merger->merge(['p-2', 'text-sm']));
     }
 
+    public function testTheTailwindMergerRemovesTheDuplicatesOfTheOtherClasses(): void
+    {
+        $merger = new TailwindClassMerger(new TailwindMerge());
+
+        self::assertSame('btn btn-md wide', $merger->merge(['btn', 'btn-md', 'btn', 'wide']));
+        self::assertSame('', $merger->merge([]));
+    }
+
     public function testTheTailwindMergerTakesThePrefix(): void
     {
         $merger = new TailwindClassMerger(new TailwindMerge(['prefix' => 'tw']));
@@ -125,6 +134,16 @@ final class ClassListTest extends TestCase
         self::assertSame('class="text-caption text-ink-muted"', (string) $attribute->render($classes), 'a size and a color');
         self::assertSame('class="text-label"', (string) $attribute->render(ClassList::of('text-caption text-label')), 'the later size wins');
         self::assertSame('class="text-caption"', (string) $attribute->render(ClassList::of('text-lg text-caption')), 'a custom size and a default size are in the same group');
+    }
+
+    public function testTheTailwindMergerTakesTheClassMapOfTheTheme(): void
+    {
+        $theme = ['text' => ['caption', 'label']];
+        $merger = new TailwindClassMerger(new TailwindMerge(['theme' => $theme], null, TailwindClassMap::compile($theme)));
+
+        self::assertSame('text-caption text-ink-muted', $merger->merge(['text-caption', 'text-ink-muted']), 'a size and a color');
+        self::assertSame('text-label', $merger->merge(['text-caption', 'text-label']), 'the later size wins');
+        self::assertSame('text-caption', $merger->merge(['text-lg', 'text-caption']), 'a custom size and a default size are in the same group');
     }
 
     public function testTheClassAttribute(): void

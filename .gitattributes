@@ -1,5 +1,5 @@
 # Keep the Composer dist of phem/phem small: only bin/, src/, config/, templates/, assets/dist/,
-# assets/package.json, composer.json, LICENSE and README.md.
+# assets/ui/, assets/package.json, examples/ui/, docs/ui.md, composer.json, LICENSE and README.md.
 /.claude export-ignore
 /.claude-plugin export-ignore
 /.gitattributes export-ignore
@@ -14,10 +14,15 @@
 /website export-ignore
 /assets/vitest.config.js export-ignore
 /bench export-ignore
+/bin/compile-tailwind-class-map.php export-ignore
 /compiler export-ignore
 /cover.png export-ignore
+/demo export-ignore
 /docker export-ignore
-/docs export-ignore
+# The docs, but the guide of the Phem\Ui components: phemc gives it to the coding agents
+# (extra.phem.guide of composer.json).
+/docs/** export-ignore
+/docs/ui.md -export-ignore
 /e2e export-ignore
 /editors export-ignore
 /install.ps1 export-ignore

@@ -144,11 +144,11 @@ printf '%s\n' \
   | vendor/bin/phemc mcp
 ```
 
-The server gives one response on each line. With `phem/ui-base`, the first result of the search is an example:
+The server gives one response on each line. The first result of the search is an example of the [Base UI components](ui.md):
 
 ```text
 {"id":1,"jsonrpc":"2.0","result":{"capabilities":{"tools":{"listChanged":false}},"instructions":"Phem: `.phem` files are PHP with markup literals, …","protocolVersion":"2025-06-18","serverInfo":{"name":"phem","title":"Phem","version":"0.6.0"}}}
-{"id":2,"jsonrpc":"2.0","result":{"content":[{"text":"# Search: confirmation dialog\n\n…1. `Phem\\Ui\\Base\\Examples\\DialogCloseConfirmationDemo` (example) …","type":"text"}],"isError":false}}
+{"id":2,"jsonrpc":"2.0","result":{"content":[{"text":"# Search: confirmation dialog\n\n…1. `Phem\\Ui\\Examples\\DialogCloseConfirmationDemo` (example) …","type":"text"}],"isError":false}}
 ```
 
 ## Tool reference

@@ -13,11 +13,12 @@ declare(strict_types=1);
 
 namespace Phem\Dom;
 
-use TalesFromADev\TailwindMerge\TailwindMergeInterface;
+use Phem\Dom\TailwindMerge\TailwindMergeInterface;
 
 /**
- * A ClassMerger for Tailwind CSS v4 (`tales-from-a-dev/tailwind-merge-php`): a later class removes
- * the earlier classes of the same group, so `px-2` and then `px-4` gives `px-4`.
+ * The default ClassMerger, for Tailwind CSS v4 (Phem\Dom\TailwindMerge): a later class removes
+ * the earlier classes of the same group, so `px-2` and then `px-4` gives `px-4`. It also removes
+ * the duplicates of the other classes, and keeps the place of the first one.
  */
 final class TailwindClassMerger implements ClassMerger
 {
@@ -27,6 +28,9 @@ final class TailwindClassMerger implements ClassMerger
 
     public function merge(array $classes): string
     {
-        return $this->tailwind->merge($classes);
+        // TailwindMerge keeps the classes that are not Tailwind classes, also the duplicates.
+        $merged = explode(' ', $this->tailwind->merge($classes));
+
+        return implode(' ', array_unique($merged));
     }
 }

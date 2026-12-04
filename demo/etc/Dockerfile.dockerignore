@@ -1,0 +1,22 @@
+# The build context of demo/etc/Dockerfile is the root of the repository. Keep the local
+# dependencies and the build output out of it.
+**/.git
+**/.DS_Store
+**/node_modules
+**/vendor
+**/var
+.claude
+.phpunit.cache
+composer.lock
+demo/composer.lock
+demo/assets/vendor
+demo/public/assets
+demo/config/reference.php
+# The parts of the phem repository that the demo does not use.
+compiler/target
+# The docs, but the guide of the components: phemc needs it (extra.phem.guide).
+docs/*
+!docs/ui.md
+e2e
+editors
+website

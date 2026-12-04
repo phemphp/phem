@@ -15,7 +15,7 @@ The `phemc` commands give the agent four kinds of text. Each text has a stable k
 
 `phemc search` searches all of them. The same query always gives the same result, and the commands need no network and no API key.
 
-The texts are small. The docs of Phem are about 170,000 tokens, and the agent needs its context for your code. The section map of the docs (`phemc docs --toc`) is about 7,600 tokens, the map of the components of `phem/ui-base` (`phemc components`) is about 1,800 tokens, and one component or one doc section is about 500 tokens.
+The texts are small. The docs of Phem are about 170,000 tokens, and the agent needs its context for your code. The section map of the docs (`phemc docs --toc`) is about 7,600 tokens, the map of the [Base UI components](ui.md) (`phemc components`) is about 1,800 tokens, and one component or one doc section is about 500 tokens.
 
 ## Follow the workflow
 

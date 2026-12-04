@@ -1,0 +1,108 @@
+# The retrieval eval of phem/ui-base (`make check`): prompts of real UI tasks, and the keys that
+# `phemc search` must give in its top 20. Add a prompt when an agent did not find a component or an
+# example that it needed. See the "Help coding agents use the components" section of
+# docs/package-authoring.md in phem.
+
+# The components.
+- query: dropdown menu of actions
+  expect: [Phem\Ui\Menu]
+- query: modal dialog
+  expect: [Phem\Ui\Dialog]
+- query: confirm a destructive action
+  expect: [Phem\Ui\AlertDialog]
+- query: tooltip on hover
+  expect: [Phem\Ui\Tooltip]
+- query: tabs
+  expect: [Phem\Ui\Tabs]
+- query: accordion of collapsible sections
+  expect: [Phem\Ui\Accordion]
+- query: toggle switch
+  expect: [Phem\Ui\SwitchRoot]
+- query: checkbox
+  expect: [Phem\Ui\Checkbox]
+- query: radio buttons
+  expect: [Phem\Ui\RadioGroup]
+- query: select dropdown
+  expect: [Phem\Ui\Select]
+- query: autocomplete search input
+  expect: [Phem\Ui\Autocomplete]
+- query: combobox with multiple choices
+  expect: [Phem\Ui\Combobox]
+- query: range slider
+  expect: [Phem\Ui\Slider]
+- query: progress bar
+  expect: [Phem\Ui\Progress]
+- query: toast notification
+  expect: [Phem\Ui\ToastViewport]
+- query: side drawer sheet
+  expect: [Phem\Ui\Drawer]
+- query: one-time code input
+  expect: [Phem\Ui\OTPField]
+- query: number input with steps
+  expect: [Phem\Ui\NumberField]
+- query: avatar with a fallback
+  expect: [Phem\Ui\Avatar]
+- query: popover
+  expect: [Phem\Ui\Popover]
+- query: right click menu
+  expect: [Phem\Ui\ContextMenu]
+- query: toolbar of buttons
+  expect: [Phem\Ui\Toolbar]
+- query: form field with a label and an error
+  expect: [Phem\Ui\Field]
+- query: navigation menu
+  expect: [Phem\Ui\NavigationMenu]
+
+# The examples.
+- query: open a dialog from a menu item
+  expect: [Phem\Ui\Examples\DialogFromMenuDemo]
+- query: nested dialogs
+  expect: [Phem\Ui\Examples\DialogNestedDemo]
+- query: ask before closing a dialog with unsaved text
+  expect: [Phem\Ui\Examples\DialogCloseConfirmationDemo]
+- query: a long dialog that scrolls
+  expect: [Phem\Ui\Examples\DialogOutsideScrollDemo, Phem\Ui\Examples\DialogInsideScrollDemo]
+- query: search people on the server while typing
+  expect: [Phem\Ui\Examples\AutocompleteAsyncDemo, Phem\Ui\Examples\ComboboxAsyncSingleDemo]
+- query: command palette
+  expect: [Phem\Ui\Examples\AutocompleteCommandPaletteDemo]
+- query: button with a loading state
+  expect: [Phem\Ui\Examples\ButtonLoadingDemo]
+- query: a parent checkbox that selects all
+  expect: [Phem\Ui\Examples\CheckboxGroupParentDemo]
+- query: drawer with snap points
+  expect: [Phem\Ui\Examples\DrawerSnapPointsDemo]
+- query: mobile navigation sheet
+  expect: [Phem\Ui\Examples\DrawerMobileNavDemo]
+- query: menu with a submenu
+  expect: [Phem\Ui\Examples\MenuSubmenuDemo]
+- query: menu with checkbox items
+  expect: [Phem\Ui\Examples\MenuCheckboxDemo]
+- query: open a menu on hover
+  expect: [Phem\Ui\Examples\MenuHoverDemo]
+- query: toast with an undo action
+  expect: [Phem\Ui\Examples\ToastUndoDemo]
+- query: toast while a promise loads
+  expect: [Phem\Ui\Examples\ToastPromiseDemo]
+- query: select with multiple values
+  expect: [Phem\Ui\Examples\SelectMultipleDemo]
+- query: grouped options in a select
+  expect: [Phem\Ui\Examples\SelectGroupedDemo]
+- query: slider with two thumbs for a range
+  expect: [Phem\Ui\Examples\SliderRangeDemo]
+- query: vertical slider
+  expect: [Phem\Ui\Examples\SliderVerticalDemo]
+- query: tabs whose hidden panels the browser search finds
+  expect: [Phem\Ui\Examples\TabsHiddenUntilFoundDemo]
+- query: tooltip in a toolbar
+  expect: [Phem\Ui\Examples\ToolbarTooltipDemo]
+- query: create a new item from the combobox text
+  expect: [Phem\Ui\Examples\ComboboxCreatableDemo]
+- query: map a form to an object with errors
+  expect: [Phem\Ui\Examples\FormMapFormDemo]
+- query: one popover from several triggers
+  expect: [Phem\Ui\Examples\PopoverMultipleDemo]
+- query: switch in a form
+  expect: [Phem\Ui\Examples\SwitchFormDemo]
+- query: masked one-time code
+  expect: [Phem\Ui\Examples\OTPFieldMaskDemo]

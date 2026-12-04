@@ -17,10 +17,21 @@ parameters:
     excludePaths:
         - tests/Fixtures/app/var
         - tests/Fixtures/Package/var
+        # The tests of the copy of tales-from-a-dev/tailwind-merge-php: upstream analyses src only.
+        - tests/TailwindMerge
     # The runtime supports Symfony 7.4 and later: do not read the version of the installed one.
     dynamicConstantNames:
         - Symfony\Component\HttpKernel\Kernel::VERSION_ID
     ignoreErrors:
+        # The copy of tales-from-a-dev/tailwind-merge-php: the same errors as in its baseline.
+        -
+            identifier: return.type
+            path: src/Dom/TailwindMerge/Support/Config.php
+            count: 1
+        -
+            identifier: assign.propertyType
+            path: src/Dom/TailwindMerge/Support/Config.php
+            count: 1
         # Twig prints a Markup without escaping. Twig\Markup is @final since Twig 3.28.
         -
             identifier: class.extendsFinalByPhpDoc

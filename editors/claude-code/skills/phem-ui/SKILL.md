@@ -1,6 +1,6 @@
 ---
 name: phem-ui
-description: Build UI with the Phem components of the installed packages (for example phem/ui-base) - dialogs, menus, forms and fields, selects, comboboxes, tabs, tooltips, toasts, drawers. Use it when a task in a Phem app needs an interactive UI part, before you write the markup.
+description: Build UI with the Phem components of the installed packages (for example the Base UI components of phem) - dialogs, menus, forms and fields, selects, comboboxes, tabs, tooltips, toasts, drawers. Use it when a task in a Phem app needs an interactive UI part, before you write the markup.
 allowed-tools: Bash(vendor/bin/phemc:*)
 ---
 

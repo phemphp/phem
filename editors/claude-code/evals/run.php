@@ -2,29 +2,22 @@
 
 /*
  * The agent eval of Phem: real Claude Code sessions (`claude -p`) on the tasks of tasks.php, in
- * three conditions, scored with phemc. It uses the account of the user: each run costs about
+ * two conditions, scored with phemc. It uses the account of the user: each run costs about
  * $0.20 to $0.50.
  *
- *   php editors/claude-code/evals/run.php [--conditions=before,baseline,plugin] [--tasks=a,b]
+ *   php editors/claude-code/evals/run.php [--conditions=baseline,plugin] [--tasks=a,b]
  *       [--repeat=1] [--jobs=4] [--model=sonnet] [--docker | --phemc=/path/to/phemc] [--dry-run]
- *       [--ui-base=../ui/base] [--before=<ref>]
  *
  * `--dry-run` builds the apps and scores them with no session (no cost): a test of the eval.
  * `--rescore=<dir>` scores the runs of an earlier eval again, for example after a change of the
  * checks of a task.
  *
  * The conditions:
- * - before: phem/ui-base before the work for the agents (no examples, no aliases, fewer
- *   docblocks: the `--before` ref of the phem/ui-base checkout), and no plugin;
- * - baseline: phem/ui-base of the working tree of the checkout, and no plugin;
- * - plugin: phem/ui-base of the working tree of the checkout, and the Claude Code plugin of
- *   editors/claude-code.
+ * - baseline: phem/phem of the working tree (with its Base UI components), and no plugin;
+ * - plugin: phem/phem of the working tree, and the Claude Code plugin of editors/claude-code.
  *
- * `--ui-base` is the checkout of https://github.com/phemphp/ui-base (default: ../ui/base, next to
- * the phem repository).
- *
- * Each run gets a new app in var/agent-evals/<time>/<condition>/<task>-<n>/, with phem/phem and
- * phem/ui-base in vendor/, as Composer installs them. Its vendor/bin/phemc runs `--phemc`, or with
+ * Each run gets a new app in var/agent-evals/<time>/<condition>/<task>-<n>/, with phem/phem in
+ * vendor/, as Composer installs it. Its vendor/bin/phemc runs `--phemc`, or with
  * `--docker` the phemc of the dev image (docker/compose.yaml). A run passes when phemc check gives
  * no error, and the file has the tags and the patterns of the task. The results go to
  * results.json and summary.md.
@@ -33,15 +26,13 @@
 declare(strict_types=1);
 
 $repo = dirname(__DIR__, 3);
-$options = getopt('', ['conditions:', 'tasks:', 'repeat:', 'jobs:', 'model:', 'docker', 'phemc:', 'before:', 'ui-base:', 'timeout:', 'dry-run', 'rescore:']);
+$options = getopt('', ['conditions:', 'tasks:', 'repeat:', 'jobs:', 'model:', 'docker', 'phemc:', 'timeout:', 'dry-run', 'rescore:']);
 $allTasks = require __DIR__.'/tasks.php';
-$conditions = explode(',', $options['conditions'] ?? 'before,baseline,plugin');
+$conditions = explode(',', $options['conditions'] ?? 'baseline,plugin');
 $taskIds = isset($options['tasks']) ? explode(',', $options['tasks']) : array_keys($allTasks);
 $repeat = (int) ($options['repeat'] ?? 1);
 $jobs = max(1, (int) ($options['jobs'] ?? 4));
 $model = $options['model'] ?? 'sonnet';
-$before = $options['before'] ?? 'a32ff46';
-$uiBase = rtrim($options['ui-base'] ?? dirname($repo).'/ui/base', '/');
 $timeout = (int) ($options['timeout'] ?? 600);
 
 // A rescore runs the vendor/bin/phemc of each app.
@@ -59,12 +50,7 @@ if (!isset($options['docker']) && !isset($options['phemc'])) {
     exit(1);
 }
 
-if (!is_file("$uiBase/composer.json")) {
-    fwrite(STDERR, "No phem/ui-base checkout in $uiBase. Give --ui-base=<path>.\n");
-    exit(1);
-}
-
-foreach (array_diff($conditions, ['before', 'baseline', 'plugin']) as $unknown) {
+foreach (array_diff($conditions, ['baseline', 'plugin']) as $unknown) {
     fwrite(STDERR, "Unknown condition: $unknown\n");
     exit(1);
 }
@@ -83,7 +69,7 @@ foreach ($conditions as $condition) {
     foreach ($taskIds as $id) {
         for ($n = 1; $n <= $repeat; ++$n) {
             $dir = "$out/$condition/$id-$n";
-            make_app($dir, $condition);
+            make_app($dir);
             $runs[] = ['condition' => $condition, 'task' => $id, 'n' => $n, 'dir' => $dir];
         }
     }
@@ -124,41 +110,31 @@ file_put_contents("$out/results.json", json_encode($results, \JSON_PRETTY_PRINT 
 file_put_contents("$out/summary.md", summary($results));
 echo "\n".summary($results);
 
-/** A new app for a run: phem/phem and phem/ui-base in vendor/, and the shim of phemc. */
-function make_app(string $dir, string $condition): void
+/** A new app for a run: phem/phem in vendor/, and the shim of phemc. */
+function make_app(string $dir): void
 {
-    global $repo, $before, $uiBase;
+    global $repo;
 
     @mkdir("$dir/src/Ui", 0777, true);
     @mkdir("$dir/vendor/composer", 0777, true);
     @mkdir("$dir/vendor/bin", 0777, true);
-    file_put_contents("$dir/composer.json", json_encode(['name' => 'acme/app', 'require' => ['phem/phem' => '^0.7', 'phem/ui-base' => '^0.1']], \JSON_PRETTY_PRINT)."\n");
+    file_put_contents("$dir/composer.json", json_encode(['name' => 'acme/app', 'require' => ['phem/phem' => '^0.13']], \JSON_PRETTY_PRINT)."\n");
 
-    // phem/phem, as its Composer dist: the PHP code, with no docs.
-    copy_tree("$repo/src", "$dir/vendor/phem/phem/src");
-    copy("$repo/composer.json", "$dir/vendor/phem/phem/composer.json");
-    copy("$repo/README.md", "$dir/vendor/phem/phem/README.md");
-
-    // phem/ui-base: of the working tree of the checkout, or of its `before` ref.
-    $ui = "$dir/vendor/phem/ui-base";
-    if ('before' === $condition) {
-        foreach (explode("\n", trim((string) shell_exec('cd '.escapeshellarg($uiBase).' && git ls-tree -r --name-only '.escapeshellarg($before).' -- src assets README.md composer.json'))) as $file) {
-            @mkdir(dirname("$ui/$file"), 0777, true);
-            file_put_contents("$ui/$file", (string) shell_exec('cd '.escapeshellarg($uiBase).' && git show '.escapeshellarg("$before:$file")));
-        }
-    } else {
-        foreach (['src', 'examples', 'assets'] as $sub) {
-            copy_tree("$uiBase/$sub", "$ui/$sub");
-        }
-
-        copy("$uiBase/README.md", "$ui/README.md");
-        copy("$uiBase/composer.json", "$ui/composer.json");
+    // phem/phem, as its Composer dist: the PHP code and the Base UI components, with their
+    // examples, their theme and their guide, and no other docs.
+    $phem = "$dir/vendor/phem/phem";
+    foreach (['src', 'examples', 'assets/ui'] as $sub) {
+        copy_tree("$repo/$sub", "$phem/$sub");
     }
 
-    $extra = json_decode((string) file_get_contents("$ui/composer.json"), true)['extra']['phem'];
+    @mkdir("$phem/docs", 0777, true);
+    copy("$repo/docs/ui.md", "$phem/docs/ui.md");
+    copy("$repo/composer.json", "$phem/composer.json");
+    copy("$repo/README.md", "$phem/README.md");
+
+    $extra = json_decode((string) file_get_contents("$repo/composer.json"), true)['extra']['phem'];
     $installed = ['packages' => [
-        ['name' => 'phem/phem', 'install-path' => '../phem/phem'],
-        ['name' => 'phem/ui-base', 'install-path' => '../phem/ui-base', 'extra' => ['phem' => $extra]],
+        ['name' => 'phem/phem', 'install-path' => '../phem/phem', 'extra' => ['phem' => $extra]],
     ]];
     file_put_contents("$dir/vendor/composer/installed.json", json_encode($installed, \JSON_PRETTY_PRINT | \JSON_UNESCAPED_SLASHES)."\n");
 

@@ -7,7 +7,7 @@ use Phem\{Head, Node};
 
 use function App\Ui\Layout\Document;
 
-// A select of one apple, with its item over the trigger (the CSS of phem/ui-base: a border-box
+// A select of one apple, with its item over the trigger (the CSS of the Phem\Ui Select: a border-box
 // popup moved 1 px down, and a list with `max-height: var(--available-height)`), and a select of
 // more than one fruit, in a short list with scroll arrows and a button that sends an event.
 #[Page('/select')]

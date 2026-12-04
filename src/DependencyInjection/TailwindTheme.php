@@ -15,12 +15,12 @@ namespace Phem\DependencyInjection;
 
 /**
  * The custom names of the `@theme` blocks of a Tailwind CSS v4 entry file, by theme key of
- * tailwind-merge-php (`--text-caption: 0.875rem;` gives `text: [caption]`).
+ * TailwindMerge (`--text-caption: 0.875rem;` gives `text: [caption]`).
  */
 final class TailwindTheme
 {
     /**
-     * The theme keys of tailwind-merge-php.
+     * The theme keys of TailwindMerge.
      */
     public const KEYS = ['animate', 'aspect', 'blur', 'breakpoint', 'color', 'container', 'drop-shadow', 'ease', 'font', 'font-weight', 'inset-shadow', 'leading', 'perspective', 'radius', 'shadow', 'spacing', 'text', 'text-shadow', 'tracking'];
 

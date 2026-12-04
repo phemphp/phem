@@ -16,7 +16,6 @@ namespace Symfony\Component\Config\Definition\Configurator;
 use Phem\DependencyInjection\TailwindTheme;
 use Phem\Pwa\WebAppManifest;
 use Symfony\Component\HttpClient\HttpClient;
-use TalesFromADev\TailwindMerge\TailwindMerge;
 
 return static function (DefinitionConfigurator $definition): void {
     // The options of phem.pwa that are not paths (a path starts with "/").
@@ -93,12 +92,12 @@ return static function (DefinitionConfigurator $definition): void {
                 ->defaultNull()
             ->end()
             ->arrayNode('class_merger')
-                ->info('Merges the classes of a ClassList (`classes()`) when the attribute renders. By default, it removes the duplicates.')
+                ->info('Merges the classes of a ClassList (`classes()`) when the attribute renders. By default, it is the Tailwind CSS v4 merger.')
                 ->addDefaultsIfNotSet()
                 ->children()
                     ->arrayNode('tailwind')
-                        ->info('The Tailwind CSS v4 merger (tales-from-a-dev/tailwind-merge-php): a later class removes the earlier classes of the same group (`px-2` and then `px-4` gives `px-4`)')
-                        ->canBeEnabled()
+                        ->info('The Tailwind CSS v4 merger: a later class removes the earlier classes of the same group (`px-2` and then `px-4` gives `px-4`). Disabled, the merger only removes the duplicates.')
+                        ->canBeDisabled()
                         ->children()
                             ->scalarNode('prefix')
                                 ->info('The prefix of the Tailwind classes (`@import "tailwindcss" prefix(tw);`), with no colon')
@@ -109,7 +108,7 @@ return static function (DefinitionConfigurator $definition): void {
                                 ->defaultNull()
                             ->end()
                             ->scalarNode('css')
-                                ->info('The Tailwind entry CSS (`%kernel.project_dir%/assets/styles/app.css`). When the container builds, Phem reads the custom names of its `@theme` blocks and of the blocks of its relative imports, as the theme option. A change of these files rebuilds the container in debug mode.')
+                                ->info('The Tailwind entry CSS (`%kernel.project_dir%/assets/styles/app.css`). When the container builds, Phem reads the custom names of its `@theme` blocks and of the blocks of its relative imports, as the theme option. A change of these files rebuilds the container in debug mode. Null reads the theme of the Phem\\Ui components (`assets/ui/theme.css` of phem): an entry CSS must import it.')
                                 ->defaultNull()
                                 ->validate()
                                     ->ifTrue(static fn (mixed $file): bool => \is_string($file) && !is_file($file))
@@ -135,17 +134,13 @@ return static function (DefinitionConfigurator $definition): void {
                         ->end()
                     ->end()
                     ->scalarNode('service')
-                        ->info('The id of the Phem\\Dom\\ClassMerger service of the application')
+                        ->info('The id of the Phem\\Dom\\ClassMerger service of the application. It replaces the Tailwind merger.')
                         ->defaultNull()
                     ->end()
                 ->end()
                 ->validate()
-                    ->ifTrue(static fn (array $merger): bool => $merger['tailwind']['enabled'] && null !== $merger['service'])
-                    ->thenInvalid('Configure phem.class_merger.tailwind or phem.class_merger.service, not both.')
-                ->end()
-                ->validate()
-                    ->ifTrue(static fn (array $merger): bool => $merger['tailwind']['enabled'] && !class_exists(TailwindMerge::class))
-                    ->thenInvalid('The phem.class_merger.tailwind option needs TailwindMerge: run "composer require tales-from-a-dev/tailwind-merge-php".')
+                    ->ifTrue(static fn (array $merger): bool => null !== $merger['service'] && ([] !== array_filter([$merger['tailwind']['prefix'], $merger['tailwind']['cache'], $merger['tailwind']['css']], static fn (mixed $option): bool => null !== $option) || [] !== $merger['tailwind']['theme']))
+                    ->thenInvalid('Configure phem.class_merger.service or the options of phem.class_merger.tailwind, not both.')
                 ->end()
             ->end()
             ->arrayNode('mercure')

@@ -91,16 +91,16 @@ phem:
 
 ## Class merger
 
-The `class_merger` options set how `classes()` merges the classes of the caller. By default, it removes the duplicates only. See [Style components](styling.md).
+The `class_merger` options set how `classes()` merges the classes of the caller. By default, it is the Tailwind CSS v4 merger. See [Merge Tailwind classes](styling.md#merge-tailwind-classes).
 
 | Option | Default | What it does |
 |---|---|---|
-| `class_merger.tailwind` | off | Turns on the Tailwind CSS v4 merger. It needs `tales-from-a-dev/tailwind-merge-php` |
+| `class_merger.tailwind` | on | The Tailwind CSS v4 merger. `false` gives a merger that only removes the duplicates |
 | `class_merger.tailwind.prefix` | `null` | The prefix of the Tailwind classes, with no colon (`tw`) |
 | `class_merger.tailwind.cache` | `null` | The id of a PSR-16 cache service for the merged classes |
-| `class_merger.tailwind.css` | `null` | The Tailwind entry CSS. Phem reads the custom names of its `@theme` blocks when the container builds. The file must exist |
+| `class_merger.tailwind.css` | `null` | The Tailwind entry CSS. Phem reads the custom names of its `@theme` blocks when the container builds. The file must exist. `null` reads the theme of the Base UI components (`assets/ui/theme.css` of phem) |
 | `class_merger.tailwind.theme` | `{}` | Custom theme names by theme key (`text: [caption, price-lg]`). They replace the names that Phem reads from the `css` file |
-| `class_merger.service` | `null` | The id of a `Phem\Dom\ClassMerger` service of the app. Set this or `tailwind`, not both |
+| `class_merger.service` | `null` | The id of a `Phem\Dom\ClassMerger` service of the app. It replaces the Tailwind merger. Do not set it with an option of `tailwind` |
 
 The valid keys of `theme` are `animate`, `aspect`, `blur`, `breakpoint`, `color`, `container`, `drop-shadow`, `ease`, `font`, `font-weight`, `inset-shadow`, `leading`, `perspective`, `radius`, `shadow`, `spacing`, `text`, `text-shadow` and `tracking`. Another key fails the container build.
 

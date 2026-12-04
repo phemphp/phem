@@ -97,6 +97,85 @@ a proposal, not an existing API.
 
 - **To analyze:** the id must stay the same between the first render and each event.
 
+## Features from Inertia
+
+Features of Inertia v3 (core v3.11, inertia-laravel v3.8) that Phem does not have yet, from the
+comparison of 2026-12-04. Phem already covers most Inertia data features in its own way:
+`<Suspense>` for deferred props, the changed-component render for partial reloads, `onVisible`
+and `Phem\Feed` for infinite scroll, `onPoll` for polling, `#[Broadcast]` for live props, the
+validation while the user types for Precognition, and `phem-optimistic` for optimistic forms.
+Do not take the core of Inertia: client rendering, JSON props, `only` / `except` and a Node SSR
+server conflict with "the server owns the UI". The items are in the order of their value. The
+syntax is a proposal, not an existing API.
+
+### 1. Toasts that survive a redirect (Inertia `flash`)
+
+- **Gap:** "A handler that fails or redirects shows no toast. A toast of a page load doesn't
+  show." (docs/controllers.md). The usual pattern "delete, redirect to the list, show Deleted"
+  does not work. Inertia v3 sends `flash` in its page object, and inertia-laravel keeps the flash
+  data through redirects and version changes.
+- **Example:**
+
+  ```php
+  #[Transactional]
+  public function delete(Toasts $toasts): RedirectTo
+  {
+      $this->scientists->remove($this->scientist);
+      $toasts->success('The scientist is deleted.');   // today: lost
+
+      return new RedirectTo(ScientistsPage::class);
+  }
+  ```
+
+  The next page renders the toasts in the `<Root>`, and `phem-toast` shows them:
+
+  ```html
+  <div id="phem-root" data-controller="phem" …>
+    <template data-phem-toasts>[{"message":"The scientist is deleted.","type":"success"}]</template>
+    …
+  </div>
+  ```
+
+- **To analyze:** keep the pending toasts in the flash bag of the session when a handler
+  redirects (`RedirectTo` and a Symfony `RedirectResponse`), and show them on the first render of
+  the next page. A page that reads the session becomes private: check `#[Cache]` and the PWA
+  copies. Decide whether the browser events of a handler (`$reply`) survive a redirect too.
+
+### 2. Clear the history at logout (Inertia `clearHistory`, `encryptHistory`)
+
+- **Gap:** Turbo keeps the snapshots of the recent pages in memory, and the state of Phem is in
+  their DOM. After a logout with a Turbo visit, the Back button can show a private page.
+- **Example:** on the Symfony `LogoutEvent`, or with `$reply->clearHistory()` in a handler, the
+  browser calls `Turbo.cache.clear()` and replaces the history entry.
+- **To analyze:** confirm the gap in an e2e test (log in, open a private page, log out, go back).
+  Check the back-forward cache of the browser for a full page load, and the PWA copies.
+
+### 3. Prefetch modes (Inertia `<Link prefetch>`)
+
+- **Gap:** Phem has no prefetch setting, so the Turbo 8 default applies (a prefetch on hover).
+  Inertia has the `hover`, `click` and `mount` modes, a `cacheFor` time, and cache tags that a
+  form submit invalidates.
+- **Example:**
+
+  ```php
+  <a href={{ path(CheckoutPage) }} phem:prefetch="mount">Checkout</a>
+  ```
+
+- **To analyze:** confirm the current Turbo behavior and document it. Add a `mount` mode for the
+  likely next page. Drop the prefetched pages after an event changes data.
+
+### 4. Persistent layouts (Inertia persistent layouts)
+
+- **Gap:** a Turbo visit renders the full document on the server and swaps the `<body>`. The
+  layout renders again, and its client state (the scroll of a sidebar, an open menu, an audio
+  player, the `#[State]` of the layout) is lost, except with `data-turbo-permanent`. In Inertia,
+  the layout stays mounted between visits.
+- **Example:** two pages that use the same `AppLayout`. A visit from one to the other renders
+  only the page part, and the morph keeps the sidebar with its state.
+- **To analyze:** a large change. The layout and the page share one signed state in the
+  `<Root>`, so a visit that renders only the page must merge the state. Compare with a Turbo
+  Frame that advances the URL. Write a design before the code.
+
 ## Tests
 
 Problems of the test suites. No open item.
