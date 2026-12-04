@@ -1,0 +1,10 @@
+---
+// The "#" link of a heading to itself, as src/markdown/anchors.ts gives to the h2 and h3 of the
+// docs (design system: Prose). Put it last in the heading.
+interface Props {
+    id: string;
+}
+
+const { id } = Astro.props;
+---
+<a class="ph-anchor" href={`#${id}`} aria-label="Link to this section">#</a>

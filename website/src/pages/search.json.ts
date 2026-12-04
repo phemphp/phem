@@ -1,13 +1,13 @@
 import type { APIRoute } from 'astro';
 import { docs } from '../docs';
-import { pages } from '../navigation';
+import { allPages } from '../navigation';
 import { families, headings } from '../ui';
 
 // The items of the search dialog: the pages, and their h2 and h3 headings. The Components pages
 // (src/ui.ts) come after the docs.
 export const GET: APIRoute = async () => {
     const all = await docs();
-    const label = (slug: string) => pages.find((page) => page.slug === slug)!.label;
+    const label = (slug: string) => allPages.find((page) => page.slug === slug)!.label;
 
     return Response.json({
         pages: [

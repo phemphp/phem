@@ -3,6 +3,7 @@
 // one section for each other example with a live preview and its code, and the API reference of
 // its parts. The previews are static pages in an iframe: the phem controllers make them work with
 // no PHP.
+import HeadingAnchor from '../../components/HeadingAnchor.astro';
 import Icon from '../../components/Icon.astro';
 import PrevNext from '../../components/PrevNext.astro';
 import SidebarNav from '../../components/SidebarNav.astro';
@@ -42,21 +43,21 @@ const nav = navigation();
                     <UiExample example={hero} title={family.name} />
                     {hero.doc.length > 0 && hero.doc.map((paragraph) => <p set:html={inline(paragraph)} />)}
 
-                    {examples.length > 0 && <h2 id="examples">Examples</h2>}
+                    {examples.length > 0 && <h2 id="examples">Examples<HeadingAnchor id="examples" /></h2>}
                     {examples.map((example) => (
-                        <section class="ui-example" aria-labelledby={anchor(example.title)}>
-                            <h3 id={anchor(example.title)}>{example.title}</h3>
+                        <section class="ui-example" aria-labelledby={`${anchor(example.title)}-title`}>
+                            <h3 id={anchor(example.title)}><span id={`${anchor(example.title)}-title`}>{example.title}</span><HeadingAnchor id={anchor(example.title)} /></h3>
                             {example.doc.map((paragraph) => <p set:html={inline(paragraph)} />)}
                             <UiExample example={example} title={example.title} />
                         </section>
                     ))}
 
-                    <h2 id="api-reference">API reference</h2>
+                    <h2 id="api-reference">API reference<HeadingAnchor id="api-reference" /></h2>
                     <p>Import the components of the family:</p>
                     <Fragment set:html={await highlight(family.import.replace(/; /g, ';\n'))} />
                     {family.parts.map((part) => (
-                        <section class="ui-part" aria-labelledby={anchor(part.name)}>
-                            <h3 id={anchor(part.name)}><code>{part.name}</code></h3>
+                        <section class="ui-part" aria-labelledby={`${anchor(part.name)}-title`}>
+                            <h3 id={anchor(part.name)}><code id={`${anchor(part.name)}-title`}>{part.name}</code><HeadingAnchor id={anchor(part.name)} /></h3>
                             {part.doc.map((paragraph) => <p set:html={inline(paragraph)} />)}
                             {part.props.length > 0 && (
                                 <div class="ph-table-wrap">

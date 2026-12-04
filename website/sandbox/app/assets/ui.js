@@ -24,12 +24,14 @@ document.addEventListener('auxclick', leaves)
 // page (the `ui-demo__frame--overlay` class of its site.css), with a transparent background, and
 // the content of the preview stays at the place of the box: the backdrop of a dialog covers the
 // page, and a menu goes past the box. A spacer keeps the place of the box in the page. Only a popup
-// that opens after the load turns the overlay on.
+// that opens after the load turns the overlay on. The toasts of an example (`data-phem-toast`) have
+// a `fixed` place in the window, so the iframe also covers the window while there is a toast.
 const frame = window.frameElement
 
 if (null !== frame) {
     const page = frame.ownerDocument
     const isOpen = () => null !== document.querySelector('dialog[open], :popover-open')
+    const hasToasts = () => null !== document.querySelector('[data-phem-toast]')
     let spacer = null
 
     // The content of the preview at the place of the box, in the iframe that covers the window.
@@ -50,29 +52,69 @@ if (null !== frame) {
         frame.classList.add('ui-demo__frame--overlay')
         place()
         page.defaultView.addEventListener('resize', place)
+        page.addEventListener('scroll', place, { passive: true })
 
         // The anchored popups take their place again in the larger window.
         window.dispatchEvent(new Event('resize'))
     }
 
     const uncover = () => {
-        if (null === spacer || isOpen()) {
+        if (null === spacer || isOpen() || hasToasts()) {
             return
         }
 
         page.defaultView.removeEventListener('resize', place)
+        page.removeEventListener('scroll', place)
+        frame.style.removeProperty('pointer-events')
         frame.classList.remove('ui-demo__frame--overlay')
         spacer.remove()
         spacer = null
         document.body.removeAttribute('style')
     }
 
+    // A dialog or a popup takes the pointer in the whole window: a press outside closes it.
+    const open = () => {
+        cover()
+        frame.style.removeProperty('pointer-events')
+    }
+
     // A popover: before it shows, so it takes its place in the larger window.
-    document.addEventListener('beforetoggle', (event) => ('open' === event.newState ? cover() : null), true)
+    document.addEventListener('beforetoggle', (event) => ('open' === event.newState ? open() : null), true)
     document.addEventListener('toggle', (event) => ('closed' === event.newState ? uncover() : null), true)
 
     // A dialog: its `open` attribute.
-    new MutationObserver(() => (isOpen() ? cover() : uncover())).observe(document.documentElement, { subtree: true, attributeFilter: ['open'] })
+    new MutationObserver(() => (isOpen() ? open() : uncover())).observe(document.documentElement, { subtree: true, attributeFilter: ['open'] })
+
+    // A toast: it comes and goes in its `phem-toast` element.
+    const isToast = (node) => node instanceof Element && node.matches('[data-phem-toast]')
+
+    new MutationObserver((records) => {
+        if (records.some((record) => [...record.addedNodes, ...record.removedNodes].some(isToast))) {
+            hasToasts() ? cover() : uncover()
+        }
+    }).observe(document.body, { subtree: true, childList: true })
+
+    // The toasts do not block the website page: while there is no dialog and no popup, the pointer
+    // goes through the iframe out of the box and of the toasts. The iframe covers the window from
+    // its corner, so the point of an event is the same in the two documents. A margin around a toast
+    // covers the gap between two toasts of an expanded stack.
+    const inside = (event, box, margin = 0) => event.clientX >= box.left - margin && event.clientX <= box.right + margin && event.clientY >= box.top - margin && event.clientY <= box.bottom + margin
+    const reaches = (event) => inside(event, spacer.getBoundingClientRect()) || [...document.querySelectorAll('[data-phem-toast]')].some((el) => inside(event, el.getBoundingClientRect(), 16))
+
+    const through = (event) => {
+        if (null === spacer) {
+            return
+        }
+
+        if (isOpen() || reaches(event)) {
+            frame.style.removeProperty('pointer-events')
+        } else {
+            frame.style.pointerEvents = 'none'
+        }
+    }
+
+    page.addEventListener('pointermove', through)
+    document.addEventListener('pointermove', through)
 
     // A context menu opens at the point of its `contextmenu` event (or at the focused element for
     // the keyboard), and keeps that point. The cover moves the content in the window of the

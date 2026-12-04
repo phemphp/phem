@@ -19,7 +19,7 @@ test('shows the examples of a family with a working preview', async ({ page }) =
 
 test('shows the code of an example in its Code tab', async ({ page }) => {
     await page.goto('/ui/dialog/');
-    const state = page.locator('.ui-example', { has: page.getByRole('heading', { name: 'State', exact: true }) });
+    const state = page.getByRole('region', { name: 'State', exact: true });
 
     await state.getByRole('tab', { name: 'Code' }).click();
     await expect(state.getByRole('tab', { name: 'Code' })).toHaveAttribute('aria-selected', 'true');
@@ -52,7 +52,7 @@ test('lists the families in the Components navigation', async ({ page }) => {
 test('runs an example that sends events with PHP in the browser', async ({ page }) => {
     test.setTimeout(120_000);
     await page.goto('/ui/autocomplete/');
-    const example = page.locator('.ui-example', { has: page.getByRole('heading', { name: 'Async search', exact: true }) });
+    const example = page.getByRole('region', { name: 'Async search', exact: true });
     const frame = example.locator('iframe');
 
     // The static page has no PHP to answer its events: it is inert until the run.
@@ -79,7 +79,7 @@ test('shows the static preview of the examples with no events', async ({ page })
 test('keeps the examples in the order of their file', async ({ page }) => {
     // ButtonLoadingDemo is a class: it comes after the function ButtonAnotherTagDemo.
     await page.goto('/ui/button/');
-    await expect(page.locator('.ui-example h3')).toHaveText(['Rendering as another tag', 'Loading states']);
+    await expect(page.locator('.ui-example h3 > span')).toHaveText(['Rendering as another tag', 'Loading states']);
 });
 
 test('opens a preview on its own', async ({ page }) => {
@@ -99,7 +99,7 @@ test('finds the Components pages in the search', async ({ request }) => {
 test('runs an example with #[MapForm]: the Serializer and the Validator are in the sandbox', async ({ page }) => {
     test.setTimeout(120_000);
     await page.goto('/ui/form/');
-    const example = page.locator('.ui-example', { has: page.getByRole('heading', { name: 'Validate with #[MapForm]', exact: true }) });
+    const example = page.getByRole('region', { name: 'Validate with #[MapForm]', exact: true });
 
     await example.getByRole('button', { name: 'Run the example' }).click();
     await expect(example.locator('iframe')).not.toHaveAttribute('inert', '', { timeout: 60_000 });
@@ -209,4 +209,55 @@ test('opens a context menu of a preview at the point of the first right click', 
     await expect(frame).not.toHaveClass(/ui-demo__frame--overlay/);
     await page.mouse.click(5, 5, { button: 'right' });
     await expect(frame).not.toHaveClass(/ui-demo__frame--overlay/);
+});
+
+test('shows a toast of a preview in the corner of the window, and keeps the page usable', async ({ page }) => {
+    test.setTimeout(120_000);
+    await page.goto('/ui/toast/');
+    const hero = page.locator('.ui-demo').first();
+    const frame = hero.locator('iframe');
+
+    await hero.getByRole('button', { name: 'Run the example' }).click();
+    await expect(frame).not.toHaveAttribute('inert', '', { timeout: 60_000 });
+
+    // The iframe covers the window: the toast is in the corner of the window, not of the box.
+    const app = hero.frameLocator('iframe');
+    await app.getByRole('button', { name: 'Create toast' }).click({ timeout: 60_000 });
+    const toast = app.locator('[data-phem-toast]');
+    await expect(toast).toBeVisible({ timeout: 30_000 });
+    await expect(frame).toHaveClass(/ui-demo__frame--overlay/);
+    const viewport = page.viewportSize()!;
+    const box = (await toast.boundingBox())!;
+    expect(box.x + box.width).toBeGreaterThan(viewport.width - 100);
+    expect(box.y + box.height).toBeGreaterThan(viewport.height - 100);
+
+    // Out of the box and of the toast, the pointer goes through the iframe to the page.
+    await page.mouse.move(5, 5);
+    await expect(frame).toHaveCSS('pointer-events', 'none');
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await expect(frame).not.toHaveCSS('pointer-events', 'none');
+
+    // The pointer leaves the toast, so its time goes on. The end of the last toast puts the iframe
+    // back in its box.
+    await page.mouse.move(5, 5);
+    await expect(toast).toHaveCount(0, { timeout: 15_000 });
+    await expect(frame).not.toHaveClass(/ui-demo__frame--overlay/);
+});
+
+test('links each heading of a Components page to itself', async ({ page }) => {
+    await page.goto('/ui/dialog/');
+
+    await expect(page.locator('#examples .ph-anchor')).toHaveAttribute('href', '#examples');
+    await expect(page.locator('#close-confirmation .ph-anchor')).toHaveAttribute('href', '#close-confirmation');
+    await expect(page.locator('#api-reference .ph-anchor')).toHaveAttribute('href', '#api-reference');
+    await expect(page.getByRole('region', { name: 'Close confirmation', exact: true })).toBeAttached();
+});
+
+test('keeps the guide of the Base UI components out of the docs navigation', async ({ page }) => {
+    await page.goto('/introduction/');
+    await expect(page.getByRole('navigation', { name: 'Documentation' }).getByRole('link', { name: 'Base UI Components' })).toHaveCount(0);
+
+    // The guide stays in the Components navigation, as its overview.
+    await page.goto('/ui/');
+    await expect(page.getByRole('navigation', { name: 'Components' }).getByRole('link', { name: 'Overview' })).toBeVisible();
 });

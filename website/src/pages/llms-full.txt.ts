@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { APIRoute } from 'astro';
 import { docs } from '../docs';
-import { navigation } from '../navigation';
+import { allPages } from '../navigation';
 
 // The docs that a user needs, in one file for LLMs (https://llmstxt.org): the raw Markdown of
 // each doc, in the order of the navigation. The changelog is not in it. Each doc starts with a
@@ -13,7 +13,7 @@ export const GET: APIRoute = async ({ site }) => {
     const all = await docs();
     const parts = ['# Phem', '', '> UI server components for Symfony web apps. A .phem file is PHP with markup in it: phemc compiles it to PHP and Twig.', ''];
 
-    for (const page of navigation.flatMap((group) => group.pages)) {
+    for (const page of allPages) {
         if (SKIPPED.includes(page.slug)) {
             continue;
         }

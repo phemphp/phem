@@ -1,6 +1,6 @@
 import type { APIRoute } from 'astro';
 import { docs } from '../docs';
-import { navigation } from '../navigation';
+import { navigation, others } from '../navigation';
 
 // The list of the docs for LLMs (https://llmstxt.org): one line for each doc, with a link to
 // its raw Markdown.
@@ -13,7 +13,7 @@ export const GET: APIRoute = async ({ site }) => {
         '',
     ];
 
-    for (const group of navigation) {
+    for (const group of [...navigation, others]) {
         lines.push(`## ${group.title}`, '');
 
         for (const page of group.pages) {

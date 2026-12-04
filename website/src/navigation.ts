@@ -1,5 +1,6 @@
 // The order of the docs. The sidebar, the drawer, the breadcrumbs, the pager and the search read
-// it. Each file of docs/ and CHANGELOG.md must be in it once (the build fails on a missing or an unknown file).
+// it. Each file of docs/ and CHANGELOG.md must be in it or in `others` once (the build fails on a
+// missing or an unknown file).
 export interface NavPage {
     slug: string;
     label: string;
@@ -34,7 +35,6 @@ export const navigation: NavGroup[] = [
             { slug: 'styling', label: 'Styling' },
             { slug: 'client-side', label: 'Client-Side' },
             { slug: 'controllers', label: 'Controllers' },
-            { slug: 'ui', label: 'Base UI Components' },
             { slug: 'real-time', label: 'Real-Time' },
             { slug: 'caching', label: 'Caching' },
             { slug: 'resilience', label: 'Resilience' },
@@ -74,7 +74,21 @@ export const navigation: NavGroup[] = [
     },
 ];
 
+// The docs that are not in the navigation of the docs. The guide of the Base UI components
+// (docs/ui.md) is the overview of the Components pages, so it is in their navigation (src/ui.ts).
+// The search and the files for LLMs have these docs after the others.
+export const others: NavGroup = {
+    title: 'Base UI',
+    pages: [
+        { slug: 'ui', label: 'Base UI Components' },
+    ],
+};
+
+// The pages of the navigation of the docs: the sidebar and the pager.
 export const pages: NavPage[] = navigation.flatMap((group) => group.pages);
+
+// All the docs.
+export const allPages: NavPage[] = [...pages, ...others.pages];
 
 export function groupOf(slug: string): NavGroup | undefined {
     return navigation.find((group) => group.pages.some((page) => page.slug === slug));

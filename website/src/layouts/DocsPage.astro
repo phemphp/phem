@@ -9,7 +9,7 @@ import PrevNext from '../components/PrevNext.astro';
 import SidebarNav from '../components/SidebarNav.astro';
 import TableOfContents from '../components/TableOfContents.astro';
 import type { Doc } from '../docs';
-import { pages } from '../navigation';
+import { allPages } from '../navigation';
 import { navigation as components } from '../ui';
 import Base from './Base.astro';
 
@@ -18,7 +18,7 @@ interface Props {
 }
 
 const { doc } = Astro.props;
-const label = pages.find((page) => page.slug === doc.slug)?.label ?? doc.title;
+const label = allPages.find((page) => page.slug === doc.slug)?.label ?? doc.title;
 // The guide of the Base UI components has the navigation, the breadcrumbs and the pager of the
 // Components pages.
 const nav = 'ui' === doc.slug ? components() : undefined;
