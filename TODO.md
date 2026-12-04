@@ -3,13 +3,6 @@
 Work that we plan to do later. Analyze one item at a time: confirm the gap, write a plan, then
 implement it with its tests, docs and changelog.
 
-## Editor support
-
-The gaps of the language server (`compiler/crates/phemc-lsp`), the VS Code extension
-(`editors/vscode`), the PhpStorm plugin (`editors/phpstorm`) and the Zed extension
-(`editors/zed`), from the audits of 2026-11-30 and 2026-12-01. No open item. A change of the
-language server needs a release of the plugins.
-
 ## Features from React and Next.js
 
 Features of React 19 and Next.js that Phem does not have yet, from the comparison of
@@ -156,11 +149,3 @@ syntax is a proposal, not an existing API.
 - **To analyze:** a large change. The layout and the page share one signed state in the
   `<Root>`, so a visit that renders only the page must merge the state. Compare with a Turbo
   Frame that advances the URL. Write a design before the code.
-
-## Tests
-
-Problems of the test suites. No open item.
-
-## Base UI components
-
-Work on the Base UI components (`src/Ui/`). No open item.
