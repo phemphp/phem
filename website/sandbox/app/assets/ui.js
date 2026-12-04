@@ -73,4 +73,42 @@ if (null !== frame) {
 
     // A dialog: its `open` attribute.
     new MutationObserver(() => (isOpen() ? cover() : uncover())).observe(document.documentElement, { subtree: true, attributeFilter: ['open'] })
+
+    // A context menu opens at the point of its `contextmenu` event (or at the focused element for
+    // the keyboard), and keeps that point. The cover moves the content in the window of the
+    // iframe, so the cover comes first: the event goes again to its target with the point in the
+    // larger window, before a controller reads it. The point (0, 0) of the keyboard stays. With no
+    // popup in the next frame, the iframe goes back in its box.
+    window.addEventListener('contextmenu', (event) => {
+        if (!event.isTrusted || null !== spacer) {
+            return
+        }
+
+        event.stopImmediatePropagation()
+        cover()
+
+        const box = spacer.getBoundingClientRect()
+        const keyboard = 0 === event.clientX && 0 === event.clientY
+        const copy = new MouseEvent('contextmenu', {
+            bubbles: true,
+            cancelable: true,
+            composed: true,
+            button: event.button,
+            buttons: event.buttons,
+            clientX: keyboard ? 0 : event.clientX + box.left,
+            clientY: keyboard ? 0 : event.clientY + box.top,
+            screenX: event.screenX,
+            screenY: event.screenY,
+            ctrlKey: event.ctrlKey,
+            shiftKey: event.shiftKey,
+            altKey: event.altKey,
+            metaKey: event.metaKey,
+        })
+
+        if (!event.target.dispatchEvent(copy)) {
+            event.preventDefault()
+        }
+
+        requestAnimationFrame(uncover)
+    }, true)
 }

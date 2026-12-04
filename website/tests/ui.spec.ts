@@ -186,3 +186,27 @@ test('opens a navigation menu of a preview over the whole page', async ({ page }
     await expect(popup).toBeHidden();
     await expect(frame).not.toHaveClass(/ui-demo__frame--overlay/);
 });
+
+test('opens a context menu of a preview at the point of the first right click', async ({ page }) => {
+    await page.goto('/ui/context-menu/');
+    const frame = page.locator('.ui-demo').first().locator('iframe');
+    const preview = page.locator('.ui-demo').first().frameLocator('iframe');
+    const area = (await preview.getByText('Right click here').boundingBox())!;
+    const x = area.x + area.width / 2;
+    const y = area.y + area.height / 2;
+
+    // The cover of the window does not move the point: the menu opens at the pointer.
+    await page.mouse.click(x, y, { button: 'right' });
+    const menu = preview.getByRole('menu');
+    await expect(menu).toBeVisible();
+    await expect(frame).toHaveClass(/ui-demo__frame--overlay/);
+    const box = (await menu.boundingBox())!;
+    expect(Math.abs(box.x - x)).toBeLessThan(10);
+    expect(Math.abs(box.y - y)).toBeLessThan(10);
+
+    // A right click outside the area does not cover the window.
+    await page.keyboard.press('Escape');
+    await expect(frame).not.toHaveClass(/ui-demo__frame--overlay/);
+    await page.mouse.click(5, 5, { button: 'right' });
+    await expect(frame).not.toHaveClass(/ui-demo__frame--overlay/);
+});
