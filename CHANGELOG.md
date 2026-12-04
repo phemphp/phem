@@ -8,6 +8,9 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- The `NavigationMenuPositioner` of `Phem\Ui` shows in the top layer (`popover="manual"`), as the
+  popups of the other components: the `overflow` of an element around the menu does not cut its
+  popup.
 - `Phem\Test\TestKernel::examplesOf()` gives the packages whose examples phemc compiles too
   (`phemc build --examples-of`), so the tests of a package can render its examples. The default
   is no package.

@@ -166,3 +166,23 @@ test('opens a menu of a preview over the whole page', async ({ page }) => {
     await expect(menu).toHaveCount(0);
     await expect(frame).not.toHaveClass(/ui-demo__frame--overlay/);
 });
+
+test('opens a navigation menu of a preview over the whole page', async ({ page }) => {
+    await page.goto('/ui/navigation-menu/');
+    const frame = page.locator('.ui-demo').first().locator('iframe');
+    const preview = page.locator('.ui-demo').first().frameLocator('iframe');
+    const box = (await frame.boundingBox())!;
+
+    await preview.getByRole('button', { name: 'Overview' }).click();
+    const popup = preview.locator('[data-slot="navigation-menu-popup"]');
+    await expect(popup).toBeVisible();
+
+    // The iframe covers the window: the box does not clip the popup.
+    await expect(frame).toHaveClass(/ui-demo__frame--overlay/);
+    expect(await frame.boundingBox()).toMatchObject({ x: 0, y: 0, width: page.viewportSize()!.width, height: page.viewportSize()!.height });
+
+    // A click on the page outside the menu closes it.
+    await page.mouse.click(5, box.y + 10);
+    await expect(popup).toBeHidden();
+    await expect(frame).not.toHaveClass(/ui-demo__frame--overlay/);
+});

@@ -11,7 +11,8 @@ use Phem\{Dynamic, Html, Node};
  * animates its size between the items.
  *
  * Put a NavigationMenuPositioner after the list, with a NavigationMenuPopup and a
- * NavigationMenuViewport in it. The props of the Base UI Positioner are props of the root.
+ * NavigationMenuViewport in it. The props of the Base UI Positioner are props of the root. The
+ * positioner goes in the top layer (`popover="manual"`), so it needs no Portal.
  *
  * A NavigationMenu in a NavigationMenuContent is a submenu, as in Base UI: a `<div>` with the width
  * of its place, and its arrow keys move the focus in the content of the parent menu.
@@ -151,7 +152,10 @@ function NavigationMenuBackdrop(mixed ...$rest): Node
     return <div data-slot="navigation-menu-backdrop" data-phem-navigation-menu-target="backdrop" hidden className={{ classes('[&[hidden]]:hidden') }} {{ ...rest }} />;
 }
 
-/** The box that goes next to the trigger of the open item. */
+/**
+ * The box that goes next to the trigger of the open item. It shows in the top layer
+ * (`popover="manual"`): no `overflow` of an element around the menu cuts it.
+ */
 #[Component]
 function NavigationMenuPositioner(?Html $children = null, mixed ...$rest): Node
 {
@@ -159,8 +163,9 @@ function NavigationMenuPositioner(?Html $children = null, mixed ...$rest): Node
         <div
             data-slot="navigation-menu-positioner"
             data-phem-navigation-menu-target="positioner"
+            popover="manual"
             hidden
-            className={{ classes("z-10 h-[var(--positioner-height)] w-[var(--positioner-width)] max-w-[var(--available-width)] transition-[top,left,right,bottom] duration-[var(--duration)] ease-[var(--easing)] before:absolute before:content-[''] data-instant:transition-none data-[side=bottom]:before:top-[-10px] data-[side=bottom]:before:right-0 data-[side=bottom]:before:left-0 data-[side=bottom]:before:h-2.5 data-[side=left]:before:top-0 data-[side=left]:before:right-[-10px] data-[side=left]:before:bottom-0 data-[side=left]:before:w-2.5 data-[side=right]:before:top-0 data-[side=right]:before:bottom-0 data-[side=right]:before:left-[-10px] data-[side=right]:before:w-2.5 data-[side=top]:before:right-0 data-[side=top]:before:bottom-[-10px] data-[side=top]:before:left-0 data-[side=top]:before:h-2.5 [&[hidden]]:hidden") }}
+            className={{ classes("m-0 inset-auto overflow-visible border-0 bg-transparent p-0 text-inherit z-10 h-[var(--positioner-height)] w-[var(--positioner-width)] max-w-[var(--available-width)] transition-[top,left,right,bottom] duration-[var(--duration)] ease-[var(--easing)] before:absolute before:content-[''] data-instant:transition-none data-[side=bottom]:before:top-[-10px] data-[side=bottom]:before:right-0 data-[side=bottom]:before:left-0 data-[side=bottom]:before:h-2.5 data-[side=left]:before:top-0 data-[side=left]:before:right-[-10px] data-[side=left]:before:bottom-0 data-[side=left]:before:w-2.5 data-[side=right]:before:top-0 data-[side=right]:before:bottom-0 data-[side=right]:before:left-[-10px] data-[side=right]:before:w-2.5 data-[side=top]:before:right-0 data-[side=top]:before:bottom-[-10px] data-[side=top]:before:left-0 data-[side=top]:before:h-2.5 [&[hidden]]:hidden") }}
             {{ ...rest }}
         >
             {{ children }}
