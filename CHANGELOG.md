@@ -19,16 +19,14 @@ that break the code of an application start with **Breaking**.
   `uncheckedValue`, bound with `phem:bind` to a bool state now updates the state. It keeps a
   hidden checkbox input for the binding, not an `<input type="hidden">`, which sent a string. A
   `CheckboxGroup` with `disabled` now disables its checkboxes, the `parent` checkbox included.
-- **Breaking**: the Tailwind CSS v4 class merger is built in (`Phem\Dom\TailwindMerge`, a copy of
-  `tales-from-a-dev/tailwind-merge-php` 0.5.1) and on by default. It also removes the duplicates
-  of the other classes. With no `phem.class_merger.tailwind.css`, it reads the theme of the
-  components, so it knows `rounded-control`, `rounded-popup` and `shadow-popup`. Remove
-  `tales-from-a-dev/tailwind-merge-php` from `composer.json`. `class_merger.tailwind: false`
-  gives the merger that only removes the duplicates. `class_merger.service` replaces the
-  Tailwind merger. With an option of `class_merger.tailwind` (`prefix`, `cache`, `css`, `theme`)
-  too, the container build fails: "Configure phem.class_merger.service or the options of
-  phem.class_merger.tailwind, not both". The container keeps the class map of the theme, compiled
-  when it builds, so a request does not build it.
+- **Breaking**: the Tailwind CSS v4 class merger is on by default, and phem requires
+  `tales-from-a-dev/tailwind-merge-php`. It also removes the duplicates of the other classes.
+  With no `phem.class_merger.tailwind.css`, it reads the theme of the components, so it knows
+  `rounded-control`, `rounded-popup` and `shadow-popup`. `class_merger.tailwind: false` gives the
+  merger that only removes the duplicates. `class_merger.service` replaces the Tailwind merger.
+  With an option of `class_merger.tailwind` (`prefix`, `cache`, `css`, `theme`) too, the container
+  build fails: "Configure phem.class_merger.service or the options of phem.class_merger.tailwind,
+  not both".
 - A class of `#[Broadcast(on:)]` that does not exist fails the container build, not each Doctrine
   flush.
 - A page with `#[Cache(maxAge: 1800, on: [Post::class])]` gets `Cache-Control: public,

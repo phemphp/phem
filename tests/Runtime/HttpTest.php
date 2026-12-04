@@ -16,12 +16,12 @@ namespace Phem\Tests\Runtime;
 use Phem\ClassList;
 use Phem\Dom\ClassAttribute;
 use Phem\Dom\TailwindClassMerger;
-use Phem\Dom\TailwindMerge\TailwindMerge;
 use Phem\Http\TurboStreams;
 use Phem\Rendering\Fiber;
 use Phem\Rendering\RootElement;
 use Phem\State\PageState;
 use PHPUnit\Framework\TestCase;
+use TalesFromADev\TailwindMerge\TailwindMerge;
 
 final class HttpTest extends TestCase
 {

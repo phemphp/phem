@@ -19,7 +19,6 @@ use Phem\Dom\ClassAttribute;
 use Phem\Dom\ClassMerger;
 use Phem\Dom\DynamicTag;
 use Phem\Dom\TailwindClassMerger;
-use Phem\Dom\TailwindMerge\TailwindMerge;
 use Phem\Element;
 use Phem\Html;
 use Phem\HtmlList;
@@ -29,6 +28,7 @@ use Phem\Rendering\Renderer;
 use Phem\Twig\PhemRuntime;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use TalesFromADev\TailwindMerge\TailwindMerge;
 use Twig\Environment;
 use Twig\Loader\ArrayLoader;
 

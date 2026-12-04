@@ -13,16 +13,15 @@ declare(strict_types=1);
 
 namespace Phem\Tests\Runtime;
 
-use Phem\DependencyInjection\TailwindClassMap;
 use Phem\DependencyInjection\TailwindTheme;
 use Phem\Dom\TailwindClassMerger;
-use Phem\Dom\TailwindMerge\TailwindMerge;
 use Phem\Dom\UniqueClassMerger;
 use Phem\PhemBundle;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Config\Definition\Exception\InvalidConfigurationException;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Reference;
+use TalesFromADev\TailwindMerge\TailwindMerge;
 
 final class ClassMergerConfigTest extends TestCase
 {
@@ -133,15 +132,6 @@ final class ClassMergerConfigTest extends TestCase
         $this->expectExceptionMessage('Configure phem.class_merger.service or the options of phem.class_merger.tailwind, not both.');
 
         self::load(['class_merger' => ['tailwind' => ['prefix' => 'tw'], 'service' => 'app.class_merger']]);
-    }
-
-    public function testTheContainerHasTheClassMapOfTheTheme(): void
-    {
-        $tailwind = self::load([])->getDefinition('phem.class_merger.tailwind.merge');
-
-        self::assertEquals(TailwindClassMap::compile(self::uiTheme()), $tailwind->getArgument(2));
-        self::assertSame('rounded', $tailwind->getArgument(2)['literals']['rounded-control'] ?? null, 'a name of the theme is in the class map');
-        self::assertNull(self::load(['class_merger' => ['tailwind' => ['css' => __DIR__.'/../Fixtures/tailwind/empty.css']]])->getDefinition('phem.class_merger.tailwind.merge')->getArgument(2), 'no theme: TailwindMerge uses its own precompiled class map');
     }
 
     /**

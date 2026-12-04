@@ -103,8 +103,6 @@ While you work on a component or a controller, run `make demo-watch`. It serves 
 
 Stop `make demo` first: both use port 8100.
 
-The Tailwind class merger (`src/Dom/TailwindMerge/`) is a copy of [tales-from-a-dev/tailwind-merge-php](https://github.com/tales-from-a-dev/tailwind-merge-php) v0.5.1 (MIT), with the namespace of phem, and its tests are in `tests/TailwindMerge/`. After a change of its default class groups or theme, run `php bin/compile-tailwind-class-map.php` in the dev image: it writes `Support/DefaultClassMap.php` again.
-
 ## Measure a change to the client/server flow
 
 `make bench` runs the pages of `tests/Fixtures/app` (and its bench pages in `src/Ui/Bench/`) the way a browser sends their events. It prints the median server time, the bytes of each request and response, the requests per step, and the writes to the state cache.

@@ -27,7 +27,7 @@ Position decides who wins. `classes()` before the spread sets defaults that the 
 
 ## Merge Tailwind classes
 
-The merger of `classes()` is the Tailwind merger (Tailwind CSS v4). It removes the earlier classes of the same group, so `px-2` then `px-4` gives `px-4`, and it removes the duplicates of the other classes. It is on by default, and needs no package. Point it to your input CSS:
+The merger of `classes()` is the Tailwind merger (Tailwind CSS v4). It removes the earlier classes of the same group, so `px-2` then `px-4` gives `px-4`, and it removes the duplicates of the other classes. It is on by default, with [tales-from-a-dev/tailwind-merge-php](https://github.com/tales-from-a-dev/tailwind-merge-php), a dependency of phem. Point it to your input CSS:
 
 ```yaml
 # config/packages/phem.yaml

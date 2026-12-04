@@ -36,13 +36,6 @@ and their gallery is `demo/`. The old `phem/ui-base` package and repository are 
 - Run `make test-ui` after a change in `src/Ui/` or `examples/ui/`, and `make test-demo` after a
   change that a real browser must check.
 
-### TailwindMerge
-
-`src/Dom/TailwindMerge/` is a copy of `tales-from-a-dev/tailwind-merge-php` v0.5.1 (MIT), with the
-`Phem\Dom\TailwindMerge` namespace. Its tests are in `tests/TailwindMerge/`. php-cs-fixer skips
-both, and phpstan skips the tests, as upstream. Keep the license header of each file. After a
-change of its default class groups or theme, run `php bin/compile-tailwind-class-map.php`.
-
 ## Docs
 
 Update the docs in `docs/` in the same change when you add a feature or change a behavior. This

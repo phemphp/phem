@@ -90,7 +90,7 @@
             "dist": {
                 "type": "path",
                 "url": "..",
-                "reference": "e5576b47cb0017d03eeb8896d8fc6b9158187163"
+                "reference": "808450b359ef6f5221269857f9540f68140f3b92"
             },
             "require": {
                 "php": ">=8.4",
@@ -104,10 +104,14 @@
                 "symfony/routing": "^7.4|^8.0",
                 "symfony/stimulus-bundle": "^3.6",
                 "symfony/twig-bundle": "^7.4|^8.0",
-                "twig/twig": "^3.31.1"
+                "tales-from-a-dev/tailwind-merge-php": "^0.5",
+                "twig/twig": "^3.31.1|^4.0"
+            },
+            "conflict": {
+                "phem/ui-base": "*"
             },
             "require-dev": {
-                "doctrine/orm": "^3.7",
+                "doctrine/orm": "^3.8",
                 "friendsofphp/php-cs-fixer": "^3.95",
                 "phpstan/phpstan": "^2.3.2",
                 "phpstan/phpstan-phpunit": "^2.1",
@@ -121,11 +125,11 @@
                 "symfony/security-http": "^7.4|^8.0",
                 "symfony/serializer": "^7.4|^8.0",
                 "symfony/validator": "^7.4|^8.0",
-                "symfony/web-profiler-bundle": "^7.4|^8.0",
-                "tales-from-a-dev/tailwind-merge-php": "^0.5"
+                "symfony/web-profiler-bundle": "^7.4|^8.0"
             },
             "suggest": {
                 "doctrine/doctrine-bundle": "To run the event handlers of #[Transactional] handlers in a Doctrine ORM transaction, and to give #[Path] props the entities of their route values",
+                "ext-intl": "For the `format` and `locale` props of the Phem\\Ui Meter and Progress components",
                 "phpunit/phpunit": "To test the components and the pages with Phem\\Test\\InteractsWithPhem",
                 "symfony/asset-mapper": "To load the phem Stimulus controller and its CSS with an importmap (the phemjs assets)",
                 "symfony/form": "To validate a Symfony form while the user types: the errors of the touched fields only",
@@ -133,13 +137,19 @@
                 "symfony/rate-limiter": "To limit the events of a page or of one handler with the #[RateLimit] attribute of Symfony 8.1",
                 "symfony/security-bundle": "To protect a page, its events or one event handler with the #[IsGranted] attribute",
                 "symfony/serializer": "To map the form of an event to the object of a #[MapForm] handler parameter, and to keep objects in #[State]",
-                "symfony/validator": "To validate the #[State] properties of a component with a Validation property while the user types, and before a #[Validated] handler",
-                "tales-from-a-dev/tailwind-merge-php": "To merge the conflicting Tailwind CSS classes of a ClassList (phem.class_merger.tailwind)"
+                "symfony/validator": "To validate the #[State] properties of a component with a Validation property while the user types, and before a #[Validated] handler"
             },
             "bin": [
                 "bin/phemc"
             ],
             "type": "symfony-bundle",
+            "extra": {
+                "phem": {
+                    "source": "src/Ui",
+                    "examples": "examples/ui",
+                    "guide": "docs/ui.md"
+                }
+            },
             "autoload": {
                 "psr-4": {
                     "Phem\\": "src/"
@@ -150,7 +160,8 @@
             },
             "autoload-dev": {
                 "psr-4": {
-                    "Phem\\Tests\\": "tests/"
+                    "Phem\\Tests\\": "tests/",
+                    "Phem\\Ui\\Examples\\": "examples/ui/"
                 }
             },
             "scripts": {
@@ -392,6 +403,58 @@
             },
             "time": "2024-09-11T13:17:53+00:00",
             "published-time": "2024-09-11T13:21:14+00:00"
+        },
+        {
+            "name": "psr/simple-cache",
+            "version": "3.0.0",
+            "source": {
+                "type": "git",
+                "url": "https://github.com/php-fig/simple-cache.git",
+                "reference": "764e0b3939f5ca87cb904f570ef9be2d78a07865"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://api.github.com/repos/php-fig/simple-cache/zipball/764e0b3939f5ca87cb904f570ef9be2d78a07865",
+                "reference": "764e0b3939f5ca87cb904f570ef9be2d78a07865",
+                "shasum": ""
+            },
+            "require": {
+                "php": ">=8.0.0"
+            },
+            "type": "library",
+            "extra": {
+                "branch-alias": {
+                    "dev-master": "3.0.x-dev"
+                }
+            },
+            "autoload": {
+                "psr-4": {
+                    "Psr\\SimpleCache\\": "src/"
+                }
+            },
+            "notification-url": "https://packagist.org/downloads/",
+            "license": [
+                "MIT"
+            ],
+            "authors": [
+                {
+                    "name": "PHP-FIG",
+                    "homepage": "https://www.php-fig.org/"
+                }
+            ],
+            "description": "Common interfaces for simple caching",
+            "keywords": [
+                "cache",
+                "caching",
+                "psr",
+                "psr-16",
+                "simple-cache"
+            ],
+            "support": {
+                "source": "https://github.com/php-fig/simple-cache/tree/3.0.0"
+            },
+            "time": "2021-10-29T13:26:27+00:00",
+            "published-time": "2021-10-29T13:27:19+00:00"
         },
         {
             "name": "symfony/asset-mapper",
@@ -3269,6 +3332,64 @@
             ],
             "time": "2026-11-04T08:39:20+00:00",
             "published-time": "2026-11-04T11:31:03+00:00"
+        },
+        {
+            "name": "tales-from-a-dev/tailwind-merge-php",
+            "version": "v0.5.1",
+            "source": {
+                "type": "git",
+                "url": "https://github.com/tales-from-a-dev/tailwind-merge-php.git",
+                "reference": "38cc6f8dc65c7f46357f41e1a56b974e70fab8b4"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://api.github.com/repos/tales-from-a-dev/tailwind-merge-php/zipball/38cc6f8dc65c7f46357f41e1a56b974e70fab8b4",
+                "reference": "38cc6f8dc65c7f46357f41e1a56b974e70fab8b4",
+                "shasum": ""
+            },
+            "require": {
+                "php": ">=8.1",
+                "psr/simple-cache": "^1.0 || ^2.0 || ^3.0"
+            },
+            "require-dev": {
+                "friendsofphp/php-cs-fixer": "^3.89",
+                "phpstan/phpstan": "^2.1",
+                "phpunit/phpunit": "^10.5"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "TalesFromADev\\TailwindMerge\\": "src/"
+                }
+            },
+            "notification-url": "https://packagist.org/downloads/",
+            "license": [
+                "MIT"
+            ],
+            "authors": [
+                {
+                    "name": "Sandro Gehri",
+                    "email": "sandrogehri@gmail.com"
+                },
+                {
+                    "name": "Romain Monteil",
+                    "email": "monteil.romain@gmail.com"
+                }
+            ],
+            "description": "TailwindMerge for PHP merges multiple Tailwind CSS classes by automatically resolving conflicts between them",
+            "homepage": "https://github.com/tales-from-a-dev/tailwind-merge-php",
+            "keywords": [
+                "classes",
+                "merge",
+                "php",
+                "tailwindcss"
+            ],
+            "support": {
+                "issues": "https://github.com/tales-from-a-dev/tailwind-merge-php/issues",
+                "source": "https://github.com/tales-from-a-dev/tailwind-merge-php/tree/v0.5.1"
+            },
+            "time": "2026-11-06T15:54:21+00:00",
+            "published-time": "2026-11-06T15:57:51+00:00"
         },
         {
             "name": "twig/twig",

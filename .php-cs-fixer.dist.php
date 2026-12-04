@@ -15,8 +15,6 @@ $finder = (new PhpCsFixer\Finder())
     ->in([__DIR__.'/src', __DIR__.'/config', __DIR__.'/tests'])
     // The PHP that phemc, Twig and Symfony generate in the var/ of the test apps.
     ->exclude(['Fixtures/app/var', 'Fixtures/Package/var'])
-    // The copy of tales-from-a-dev/tailwind-merge-php and its tests keep their own header and style.
-    ->exclude(['Dom/TailwindMerge', 'TailwindMerge'])
 ;
 
 return (new PhpCsFixer\Config())
