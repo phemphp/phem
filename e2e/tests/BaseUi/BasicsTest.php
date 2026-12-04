@@ -1,19 +1,28 @@
 <?php
 
+/*
+ * This file is part of the Phem package.
+ *
+ * (c) Yonel Ceruto <open@yceruto.dev>
+ *
+ * For the full copyright and license information, please view the LICENSE
+ * file that was distributed with this source code.
+ */
+
 declare(strict_types=1);
 
-namespace App\Tests;
+namespace App\Tests\BaseUi;
 
 use function Playwright\Testing\expect;
 
 /** The components with no controller: the markup and the ARIA of the server render. */
-final class BasicsTest extends DemoTestCase
+final class BasicsTest extends BaseUiTestCase
 {
     public function testButton(): void
     {
         $page = $this->visitComponent('button');
 
-        $button = $page->getByRole('region', ['name' => 'Demo'])->locator('[data-demo="preview"]')->getByRole('button', ['name' => 'Submit']);
+        $button = $page->getByRole('region', ['name' => 'Demo'])->getByRole('button', ['name' => 'Submit']);
         expect($button)->toHaveAttribute('type', 'button');
         $button->focus();
         expect($button)->toBeFocused();
@@ -33,7 +42,7 @@ final class BasicsTest extends DemoTestCase
     public function testButtonKeepsTheFocusInItsLoadingState(): void
     {
         $page = $this->visitComponent('button');
-        $example = $page->getByRole('region', ['name' => 'Loading states'])->locator('[data-demo="preview"]');
+        $example = $page->getByRole('region', ['name' => 'Loading states']);
 
         $button = $example->getByRole('button');
         expect($button)->toHaveAttribute('aria-labelledby', 'loading-label');
@@ -97,7 +106,7 @@ final class BasicsTest extends DemoTestCase
     public function testProgress(): void
     {
         $page = $this->visitComponent('progress');
-        $hero = $page->getByRole('region', ['name' => 'Demo'])->locator('[data-demo="preview"]');
+        $hero = $page->getByRole('region', ['name' => 'Demo']);
 
         $progress = $hero->getByRole('progressbar', ['name' => 'Export data']);
         expect($progress)->toHaveAttribute('data-progressing', '');

@@ -1,12 +1,21 @@
 <?php
 
+/*
+ * This file is part of the Phem package.
+ *
+ * (c) Yonel Ceruto <open@yceruto.dev>
+ *
+ * For the full copyright and license information, please view the LICENSE
+ * file that was distributed with this source code.
+ */
+
 declare(strict_types=1);
 
-namespace App\Tests;
+namespace App\Tests\BaseUi;
 
 use function Playwright\Testing\expect;
 
-final class ControlsTest extends DemoTestCase
+final class ControlsTest extends BaseUiTestCase
 {
     public function testToggle(): void
     {
@@ -26,7 +35,7 @@ final class ControlsTest extends DemoTestCase
     public function testSwitch(): void
     {
         $page = $this->visitComponent('switch');
-        $hero = $page->getByRole('region', ['name' => 'Demo'])->locator('[data-demo="preview"]');
+        $hero = $page->getByRole('region', ['name' => 'Demo']);
 
         $switch = $hero->getByRole('switch', ['name' => 'Notifications']);
         expect($switch)->toHaveAttribute('aria-checked', 'true');
@@ -46,7 +55,7 @@ final class ControlsTest extends DemoTestCase
         $page = $this->visitComponent('switch');
 
         // A native button with a sibling label.
-        $native = $page->getByRole('region', ['name' => 'Rendering as a native button'])->locator('[data-demo="preview"]')->getByRole('switch', ['name' => 'Notifications']);
+        $native = $page->getByRole('region', ['name' => 'Rendering as a native button'])->getByRole('switch', ['name' => 'Notifications']);
         self::assertSame('BUTTON', $native->evaluate('el => el.tagName'));
         $page->locator('label[for="notifications-switch"]')->click();
         expect($native)->toHaveAttribute('aria-checked', 'true');
@@ -54,7 +63,7 @@ final class ControlsTest extends DemoTestCase
         expect($native)->toHaveAttribute('aria-checked', 'false');
 
         // In a Field: the form gets the value.
-        $field = $page->getByRole('region', ['name' => 'Form integration'])->locator('[data-demo="preview"]')->getByRole('switch', ['name' => 'Notifications']);
+        $field = $page->getByRole('region', ['name' => 'Form integration'])->getByRole('switch', ['name' => 'Notifications']);
         $field->click();
         expect($field)->toHaveAttribute('aria-checked', 'true');
         expect($page->locator('input[name="notifications"]'))->toBeChecked();
@@ -64,7 +73,7 @@ final class ControlsTest extends DemoTestCase
     {
         $page = $this->visitComponent('checkbox');
 
-        $checkbox = $page->getByRole('region', ['name' => 'Demo'])->locator('[data-demo="preview"]')->getByRole('checkbox', ['name' => 'Enable notifications']);
+        $checkbox = $page->getByRole('region', ['name' => 'Demo'])->getByRole('checkbox', ['name' => 'Enable notifications']);
         expect($checkbox)->toHaveAttribute('aria-checked', 'true');
 
         $checkbox->click();
@@ -78,12 +87,12 @@ final class ControlsTest extends DemoTestCase
 
         // An enclosing label: a click on its text checks the checkbox.
         $terms = $page->getByRole('checkbox', ['name' => 'Accept terms and conditions']);
-        $page->getByRole('region', ['name' => 'Labeling a checkbox'])->locator('[data-demo="preview"]')->getByText('Accept terms and conditions')->click();
+        $page->getByRole('region', ['name' => 'Labeling a checkbox'])->getByText('Accept terms and conditions')->click();
         expect($terms)->toHaveAttribute('aria-checked', 'true');
 
         // A native button with a sibling label: the label names it, a click on the label and
         // Space check it.
-        $native = $page->getByRole('region', ['name' => 'Rendering as a native button'])->locator('[data-demo="preview"]')->getByRole('checkbox', ['name' => 'Enable notifications']);
+        $native = $page->getByRole('region', ['name' => 'Rendering as a native button'])->getByRole('checkbox', ['name' => 'Enable notifications']);
         self::assertSame('BUTTON', $native->evaluate('el => el.tagName'));
         $page->locator('label[for="notifications-checkbox"]')->click();
         expect($native)->toHaveAttribute('aria-checked', 'true');
@@ -101,7 +110,7 @@ final class ControlsTest extends DemoTestCase
     public function testCheckboxGroupKeepsItsValue(): void
     {
         $page = $this->visitComponent('checkbox-group');
-        $hero = $page->getByRole('region', ['name' => 'Demo'])->locator('[data-demo="preview"]');
+        $hero = $page->getByRole('region', ['name' => 'Demo']);
 
         $fuji = $hero->getByRole('checkbox', ['name' => 'Fuji']);
         $gala = $hero->getByRole('checkbox', ['name' => 'Gala']);
@@ -118,7 +127,7 @@ final class ControlsTest extends DemoTestCase
     public function testCheckboxGroupWithNativeButtons(): void
     {
         $page = $this->visitComponent('checkbox-group');
-        $example = $page->getByRole('region', ['name' => 'Rendering as a native button'])->locator('[data-demo="preview"]');
+        $example = $page->getByRole('region', ['name' => 'Rendering as a native button']);
 
         $example->locator('label[for="protocol-https"]')->click();
         expect($example->getByRole('checkbox', ['name' => 'HTTPS']))->toHaveAttribute('aria-checked', 'true');
@@ -128,7 +137,7 @@ final class ControlsTest extends DemoTestCase
     public function testCheckboxGroupParentCheckbox(): void
     {
         $page = $this->visitComponent('checkbox-group');
-        $example = $page->getByRole('region', ['name' => 'Parent checkbox'])->locator('[data-demo="preview"]');
+        $example = $page->getByRole('region', ['name' => 'Parent checkbox']);
 
         $apples = $example->getByRole('checkbox', ['name' => 'Apples']);
         $fuji = $example->getByRole('checkbox', ['name' => 'Fuji']);
@@ -150,7 +159,7 @@ final class ControlsTest extends DemoTestCase
     public function testCheckboxGroupNestedParentCheckbox(): void
     {
         $page = $this->visitComponent('checkbox-group');
-        $example = $page->getByRole('region', ['name' => 'Nested parent checkbox'])->locator('[data-demo="preview"]');
+        $example = $page->getByRole('region', ['name' => 'Nested parent checkbox']);
 
         $all = $example->getByRole('checkbox', ['name' => 'User Permissions']);
         $users = $example->getByRole('checkbox', ['name' => 'Manage Users']);
@@ -179,10 +188,10 @@ final class ControlsTest extends DemoTestCase
     public function testTheWrappingLabelNamesTheCheckboxAndTheSwitch(): void
     {
         $page = $this->visitComponent('checkbox');
-        expect($page->getByRole('region', ['name' => 'Demo'])->locator('[data-demo="preview"]')->getByRole('checkbox', ['name' => 'Enable notifications']))->toHaveCount(1);
+        expect($page->getByRole('region', ['name' => 'Demo'])->getByRole('checkbox', ['name' => 'Enable notifications']))->toHaveCount(1);
 
         $page = $this->visitComponent('switch');
-        expect($page->getByRole('region', ['name' => 'Demo'])->locator('[data-demo="preview"]')->getByRole('switch', ['name' => 'Notifications']))->toHaveCount(1);
+        expect($page->getByRole('region', ['name' => 'Demo'])->getByRole('switch', ['name' => 'Notifications']))->toHaveCount(1);
     }
 
     public function testRadioGroup(): void
@@ -212,7 +221,7 @@ final class ControlsTest extends DemoTestCase
 
         // A native button with a sibling label: a click on the label checks it, and the arrow keys
         // move the check.
-        $native = $page->getByRole('region', ['name' => 'Rendering as a native button'])->locator('[data-demo="preview"]');
+        $native = $page->getByRole('region', ['name' => 'Rendering as a native button']);
         $hdd = $native->getByRole('radio', ['name' => 'HDD']);
         self::assertSame('BUTTON', $hdd->evaluate('el => el.tagName'));
         $native->locator('label[for="storage-type-hdd"]')->click();
@@ -222,7 +231,7 @@ final class ControlsTest extends DemoTestCase
         expect($native->getByRole('radio', ['name' => 'SSD']))->toHaveAttribute('aria-checked', 'true');
 
         // In a Field and a Fieldset: the form gets the value.
-        $form = $page->getByRole('region', ['name' => 'Form integration'])->locator('[data-demo="preview"]');
+        $form = $page->getByRole('region', ['name' => 'Form integration']);
         $form->getByRole('radio', ['name' => 'HDD'])->click();
         expect($form->locator('input[name="storageType"]'))->toHaveValue('hdd');
     }
@@ -246,7 +255,7 @@ final class ControlsTest extends DemoTestCase
     public function testToggleGroupMovesWithHomeAndEnd(): void
     {
         $page = $this->visitComponent('toggle-group');
-        $hero = $page->getByRole('region', ['name' => 'Demo'])->locator('[data-demo="preview"]');
+        $hero = $page->getByRole('region', ['name' => 'Demo']);
 
         $hero->getByRole('button', ['name' => 'Align center'])->focus();
         $page->keyboard()->press('End');
@@ -258,7 +267,7 @@ final class ControlsTest extends DemoTestCase
     public function testToggleGroupPressesMultipleItems(): void
     {
         $page = $this->visitComponent('toggle-group');
-        $example = $page->getByRole('region', ['name' => 'Multiple'])->locator('[data-demo="preview"]');
+        $example = $page->getByRole('region', ['name' => 'Multiple']);
 
         $bold = $example->getByRole('button', ['name' => 'Bold']);
         $underline = $example->getByRole('button', ['name' => 'Underline']);
@@ -275,7 +284,7 @@ final class ControlsTest extends DemoTestCase
     public function testToolbarMovesTheFocusWithTheArrowKeys(): void
     {
         $page = $this->visitComponent('toolbar');
-        $hero = $page->getByRole('region', ['name' => 'Demo'])->locator('[data-demo="preview"]');
+        $hero = $page->getByRole('region', ['name' => 'Demo']);
 
         expect($hero->getByRole('toolbar'))->toHaveAttribute('aria-orientation', 'horizontal');
 
@@ -293,7 +302,7 @@ final class ControlsTest extends DemoTestCase
     public function testTheSelectOfAToolbarIsAnItem(): void
     {
         $page = $this->visitComponent('toolbar');
-        $hero = $page->getByRole('region', ['name' => 'Demo'])->locator('[data-demo="preview"]');
+        $hero = $page->getByRole('region', ['name' => 'Demo']);
         $trigger = $hero->locator('[data-slot="select-trigger"]');
 
         // The arrow keys go to the trigger of the select, and Enter opens it.
@@ -312,7 +321,7 @@ final class ControlsTest extends DemoTestCase
         $page = $this->visitComponent('toolbar');
 
         // A menu trigger is an item of the toolbar: the arrow keys go to it, and Enter opens it.
-        $menu = $page->getByRole('region', ['name' => 'Using with Menu'])->locator('[data-demo="preview"]');
+        $menu = $page->getByRole('region', ['name' => 'Using with Menu']);
         $menu->getByRole('button', ['name' => 'Save'])->focus();
         $page->keyboard()->press('ArrowRight');
         $export = $menu->getByRole('button', ['name' => 'Export']);
@@ -323,13 +332,13 @@ final class ControlsTest extends DemoTestCase
         $page->keyboard()->press('Escape');
 
         // The tooltip triggers are items of the toolbar.
-        $tooltip = $page->getByRole('region', ['name' => 'Using with Tooltip'])->locator('[data-demo="preview"]');
+        $tooltip = $page->getByRole('region', ['name' => 'Using with Tooltip']);
         $tooltip->getByRole('button', ['name' => 'Bold'])->focus();
         $page->keyboard()->press('ArrowRight');
         expect($tooltip->getByRole('button', ['name' => 'Italic']))->toBeFocused();
 
         // The input of a number field is an item of the toolbar.
-        $zoom = $page->getByRole('region', ['name' => 'Using with NumberField'])->locator('[data-demo="preview"]');
+        $zoom = $page->getByRole('region', ['name' => 'Using with NumberField']);
         $zoom->getByRole('button', ['name' => 'Fit'])->focus();
         $page->keyboard()->press('ArrowRight');
         $input = $zoom->getByRole('textbox', ['name' => 'Zoom']);
@@ -341,7 +350,7 @@ final class ControlsTest extends DemoTestCase
     public function testTogglesOfAToolbarWithTooltips(): void
     {
         $page = $this->visitComponent('toolbar');
-        $demo = $page->getByRole('region', ['name' => 'Using toggles with Tooltip'])->locator('[data-demo="preview"]');
+        $demo = $page->getByRole('region', ['name' => 'Using toggles with Tooltip']);
         $popup = $page->locator('[data-phem-tooltip-target="popup"]:not([hidden])');
         $bold = $demo->getByRole('button', ['name' => 'Bold']);
         $italic = $demo->getByRole('button', ['name' => 'Italic']);
@@ -377,13 +386,13 @@ final class ControlsTest extends DemoTestCase
         $page = $this->visitComponent('avatar');
 
         // The second avatar has no image.
-        expect($page->getByRole('region', ['name' => 'Demo'])->locator('[data-demo="preview"]')->getByText('LT', ['exact' => true])->last())->toBeVisible();
+        expect($page->getByRole('region', ['name' => 'Demo'])->getByText('LT', ['exact' => true])->last())->toBeVisible();
     }
 
     public function testAvatarShowsTheImageOrTheFallback(): void
     {
         $page = $this->visitComponent('avatar');
-        $hero = $page->getByRole('region', ['name' => 'Demo'])->locator('[data-demo="preview"]');
+        $hero = $page->getByRole('region', ['name' => 'Demo']);
         $image = $hero->locator('[data-slot="avatar-image"]');
         $fallback = $hero->locator('[data-slot="avatar-fallback"]')->first();
 

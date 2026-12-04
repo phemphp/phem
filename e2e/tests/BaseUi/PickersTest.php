@@ -1,17 +1,26 @@
 <?php
 
+/*
+ * This file is part of the Phem package.
+ *
+ * (c) Yonel Ceruto <open@yceruto.dev>
+ *
+ * For the full copyright and license information, please view the LICENSE
+ * file that was distributed with this source code.
+ */
+
 declare(strict_types=1);
 
-namespace App\Tests;
+namespace App\Tests\BaseUi;
 
 use function Playwright\Testing\expect;
 
-final class PickersTest extends DemoTestCase
+final class PickersTest extends BaseUiTestCase
 {
     public function testComboboxFiltersTheItemsInTheBrowser(): void
     {
         $page = $this->visitComponent('combobox');
-        $hero = $page->getByRole('region', ['name' => 'Demo'])->locator('[data-demo="preview"]');
+        $hero = $page->getByRole('region', ['name' => 'Demo']);
 
         $input = $hero->getByRole('combobox', ['name' => 'Choose a fruit']);
         $clear = $hero->getByRole('button', ['name' => 'Clear selection']);
@@ -53,7 +62,7 @@ final class PickersTest extends DemoTestCase
     public function testComboboxClearButtonTriggerButtonAndEscape(): void
     {
         $page = $this->visitComponent('combobox');
-        $hero = $page->getByRole('region', ['name' => 'Demo'])->locator('[data-demo="preview"]');
+        $hero = $page->getByRole('region', ['name' => 'Demo']);
         $input = $hero->getByRole('combobox', ['name' => 'Choose a fruit']);
         $listbox = $page->getByRole('listbox');
 
@@ -83,7 +92,7 @@ final class PickersTest extends DemoTestCase
     public function testComboboxAsyncSearchKeepsANewSelectionOfTheKeyboard(): void
     {
         $page = $this->visitComponent('combobox');
-        $async = $page->getByRole('region', ['name' => 'Async search (single)'])->locator('[data-demo="preview"]');
+        $async = $page->getByRole('region', ['name' => 'Async search (single)']);
         $reviewer = $async->getByRole('combobox', ['name' => 'Assign reviewer']);
         $clear = $async->getByRole('button', ['name' => 'Clear selection']);
         $lindsay = $async->getByRole('option', ['name' => 'Lindsay Walton']);
@@ -121,7 +130,7 @@ final class PickersTest extends DemoTestCase
     public function testComboboxAsyncSearchKeepsTheTextThatTheUserDeletes(): void
     {
         $page = $this->visitComponent('combobox');
-        $async = $page->getByRole('region', ['name' => 'Async search (single)'])->locator('[data-demo="preview"]');
+        $async = $page->getByRole('region', ['name' => 'Async search (single)']);
         $reviewer = $async->getByRole('combobox', ['name' => 'Assign reviewer']);
         $lindsay = $async->getByRole('option', ['name' => 'Lindsay Walton']);
 
@@ -156,7 +165,7 @@ final class PickersTest extends DemoTestCase
             }
             JS);
 
-        $form = $page->getByRole('region', ['name' => 'Async search in a form'])->locator('[data-demo="preview"]');
+        $form = $page->getByRole('region', ['name' => 'Async search in a form']);
         $owner = $form->getByRole('combobox', ['name' => 'Owner']);
         $reviewers = $form->getByRole('combobox', ['name' => 'Reviewers']);
         $submit = $form->getByRole('button', ['name' => 'Submit']);
@@ -222,7 +231,7 @@ final class PickersTest extends DemoTestCase
             JS);
 
         // Multiple: the chip shows at once, with a spinner, and the chip of the server replaces it.
-        $multiple = $page->getByRole('region', ['name' => 'Async search (multiple)'])->locator('[data-demo="preview"]');
+        $multiple = $page->getByRole('region', ['name' => 'Async search (multiple)']);
         $reviewers = $multiple->getByRole('combobox', ['name' => 'Assign reviewers']);
         $tom = $multiple->locator('[data-phem-combobox-target="chip"]')->filter(['hasText' => 'Tom Cook']);
         $reviewers->fill('tom');
@@ -245,7 +254,7 @@ final class PickersTest extends DemoTestCase
 
         // Single: the clear button shows the spinner while the server assigns the person, and the
         // warning when it fails. Then the selection goes.
-        $single = $page->getByRole('region', ['name' => 'Async search (single)'])->locator('[data-demo="preview"]');
+        $single = $page->getByRole('region', ['name' => 'Async search (single)']);
         $reviewer = $single->getByRole('combobox', ['name' => 'Assign reviewer']);
         $clear = $single->getByRole('button', ['name' => 'Clear selection']);
         $reviewer->fill('marvin');
@@ -277,7 +286,7 @@ final class PickersTest extends DemoTestCase
         $page = $this->visitComponent('combobox');
 
         // IDs: the input shows the label of the default value, and the form gets the ID.
-        $ids = $page->getByRole('region', ['name' => 'Value selection with IDs'])->locator('[data-demo="preview"]');
+        $ids = $page->getByRole('region', ['name' => 'Value selection with IDs']);
         $fruit = $ids->getByRole('combobox', ['name' => 'Choose a fruit']);
         expect($fruit)->toHaveValue('Banana');
         expect($ids->locator('input[name="fruit"]'))->toHaveValue('banana');
@@ -288,7 +297,7 @@ final class PickersTest extends DemoTestCase
 
         // Multiple: the browser keeps the chosen languages. A click on an item adds a chip, and
         // the popup stays open.
-        $multiple = $page->getByRole('region', ['name' => 'Multiple select'])->locator('[data-demo="preview"]');
+        $multiple = $page->getByRole('region', ['name' => 'Multiple select']);
         $languages = $multiple->getByRole('combobox', ['name' => 'Programming languages']);
         expect($languages)->toHaveAttribute('placeholder', 'e.g. TypeScript');
         expect($multiple->getByRole('button', ['name' => 'Remove TypeScript']))->toHaveCount(0);
@@ -322,7 +331,7 @@ final class PickersTest extends DemoTestCase
 
         // The input in the popup: the trigger opens it with the focus in the input, and a choice
         // shows the label on the trigger.
-        $inside = $page->getByRole('region', ['name' => 'Input inside popup'])->locator('[data-demo="preview"]');
+        $inside = $page->getByRole('region', ['name' => 'Input inside popup']);
         $country = $inside->getByRole('button', ['name' => 'Country']);
         expect($country)->toContainText('Select country');
         $country->click();
@@ -336,7 +345,7 @@ final class PickersTest extends DemoTestCase
 
         // Async search: the handler of the input searches, and the browser keeps the selection
         // and the selected person. A click on the input opens the popup.
-        $async = $page->getByRole('region', ['name' => 'Async search (single)'])->locator('[data-demo="preview"]');
+        $async = $page->getByRole('region', ['name' => 'Async search (single)']);
         $reviewer = $async->getByRole('combobox', ['name' => 'Assign reviewer']);
         $clear = $async->getByRole('button', ['name' => 'Clear selection']);
         $reviewer->click();
@@ -411,7 +420,7 @@ final class PickersTest extends DemoTestCase
         expect($reviewer)->toHaveValue('');
 
         // Async search with chips. A click on the input opens the popup.
-        $multiple = $page->getByRole('region', ['name' => 'Async search (multiple)'])->locator('[data-demo="preview"]');
+        $multiple = $page->getByRole('region', ['name' => 'Async search (multiple)']);
         $reviewers = $multiple->getByRole('combobox', ['name' => 'Assign reviewers']);
         $reviewers->click();
         expect($multiple->locator('text=Start typing to search people…'))->toBeVisible();
@@ -458,7 +467,7 @@ final class PickersTest extends DemoTestCase
         $page->keyboard()->press('Escape');
 
         // Creatable: a new text shows a Create item, which opens a dialog with the text.
-        $creatable = $page->getByRole('region', ['name' => 'Creatable'])->locator('[data-demo="preview"]');
+        $creatable = $page->getByRole('region', ['name' => 'Creatable']);
         $labels = $creatable->getByRole('combobox', ['name' => 'Labels']);
         $labels->fill('urgent');
         $creatable->getByRole('option', ['name' => 'Create "urgent"'])->click();
@@ -470,7 +479,7 @@ final class PickersTest extends DemoTestCase
         expect($creatable->getByRole('button', ['name' => 'Remove urgent']))->toBeVisible();
 
         // Large datasets: the server renders the first 50 matches, and the status gives the total.
-        $large = $page->getByRole('region', ['name' => 'Large datasets'])->locator('[data-demo="preview"]');
+        $large = $page->getByRole('region', ['name' => 'Large datasets']);
         $items = $large->getByRole('combobox', ['name' => 'Search 10,000 items']);
         $items->fill('1');
         expect($large->locator('[data-phem-combobox-target="item"]'))->toHaveCount(50);
@@ -480,7 +489,7 @@ final class PickersTest extends DemoTestCase
         $page->keyboard()->press('Escape');
 
         // Grouped: the filter hides a group with no match.
-        $produce = $page->getByRole('region', ['name' => 'Grouped'])->locator('[data-demo="preview"]')->getByRole('combobox', ['name' => 'Select produce']);
+        $produce = $page->getByRole('region', ['name' => 'Grouped'])->getByRole('combobox', ['name' => 'Select produce']);
         $produce->fill('ka');
         expect($page->getByRole('group', ['name' => 'Vegetables']))->toBeVisible();
         expect($page->getByRole('group', ['name' => 'Fruits']))->toBeHidden();
@@ -491,7 +500,7 @@ final class PickersTest extends DemoTestCase
     {
         $page = $this->visitComponent('autocomplete');
 
-        $hero = $page->getByRole('region', ['name' => 'Demo'])->locator('[data-demo="preview"]');
+        $hero = $page->getByRole('region', ['name' => 'Demo']);
         $input = $hero->getByRole('combobox', ['name' => 'Search tags']);
 
         // The input shows its focus ring, as the input of the Base UI demo.
@@ -566,7 +575,7 @@ final class PickersTest extends DemoTestCase
     public function testAutocompleteKeepsTheHighlightWhenThePointerLeaves(): void
     {
         $page = $this->visitComponent('autocomplete');
-        $page->getByRole('region', ['name' => 'Command palette'])->locator('[data-demo="preview"]')->getByRole('button', ['name' => 'Open command palette'])->click();
+        $page->getByRole('region', ['name' => 'Command palette'])->getByRole('button', ['name' => 'Open command palette'])->click();
         $dialog = $page->getByRole('dialog', ['name' => 'Command palette']);
         $option = $dialog->getByRole('option')->nth(2);
 
@@ -584,7 +593,7 @@ final class PickersTest extends DemoTestCase
 
         // Async search: the handler of the input searches, and the status shows the state of the
         // search. With no text, the popup does not open.
-        $async = $page->getByRole('region', ['name' => 'Async search'])->locator('[data-demo="preview"]');
+        $async = $page->getByRole('region', ['name' => 'Async search']);
         $movies = $async->getByRole('combobox', ['name' => 'Search movies by name or year']);
         $movies->focus();
         $page->keyboard()->press('ArrowDown');
@@ -620,7 +629,7 @@ final class PickersTest extends DemoTestCase
 
         // Inline: the arrow keys write the label of the highlighted item in the input, and the list
         // stays filtered on the typed text.
-        $inlineDemo = $page->getByRole('region', ['name' => 'Inline autocomplete'])->locator('[data-demo="preview"]');
+        $inlineDemo = $page->getByRole('region', ['name' => 'Inline autocomplete']);
         $inline = $inlineDemo->getByRole('combobox', ['name' => 'Search tags']);
         expect($inline)->toHaveAttribute('aria-autocomplete', 'both');
         $inline->pressSequentially('co');
@@ -661,7 +670,7 @@ final class PickersTest extends DemoTestCase
         expect($inline)->toHaveAttribute('aria-expanded', 'false');
 
         // Grouped: the browser does all the steps: no request goes to the server.
-        $grouped = $page->getByRole('region', ['name' => 'Grouped'])->locator('[data-demo="preview"]');
+        $grouped = $page->getByRole('region', ['name' => 'Grouped']);
         $tag = $grouped->getByRole('combobox', ['name' => 'Select a tag']);
         $resources = '() => performance.getEntriesByType("resource").length';
         $requests = $page->evaluate($resources);
@@ -728,7 +737,7 @@ final class PickersTest extends DemoTestCase
         // and in each keyword of an item. The items keep the order of the data, and the browser
         // marks the text that has the query. No request goes to the server.
         $requests = $page->evaluate($resources);
-        $fuzzy = $page->getByRole('region', ['name' => 'Fuzzy matching'])->locator('[data-demo="preview"]');
+        $fuzzy = $page->getByRole('region', ['name' => 'Fuzzy matching']);
         $docs = $fuzzy->getByRole('combobox', ['name' => 'Fuzzy search documentation']);
         $results = $fuzzy->getByRole('option');
         $docs->pressSequentially('rct hks');
@@ -772,7 +781,7 @@ final class PickersTest extends DemoTestCase
         // Limit results: 8 items show, and the browser counts the hidden matches for the status.
         // The browser filters: no request.
         $requests = $page->evaluate($resources);
-        $limit = $page->getByRole('region', ['name' => 'Limit results'])->locator('[data-demo="preview"]');
+        $limit = $page->getByRole('region', ['name' => 'Limit results']);
         $limited = $limit->getByRole('combobox', ['name' => 'Limit results to 8']);
         $items = $limit->locator('[data-phem-combobox-target="item"]:not([hidden])');
 
@@ -806,7 +815,7 @@ final class PickersTest extends DemoTestCase
         // Auto highlight: the first match gets the highlight as the user types. The browser does
         // all the steps: no request goes to the server.
         $requests = $page->evaluate($resources);
-        $highlight = $page->getByRole('region', ['name' => 'Auto highlight'])->locator('[data-demo="preview"]');
+        $highlight = $page->getByRole('region', ['name' => 'Auto highlight']);
         $tags = $highlight->getByRole('combobox', ['name' => 'Auto highlight on type']);
         $first = $highlight->getByRole('option', ['name' => 'component: accordion', 'exact' => true]);
         $tags->pressSequentially('comp');
@@ -850,7 +859,7 @@ final class PickersTest extends DemoTestCase
 
         // Command palette: the inline list always has a highlight, the list scrolls, and a choice
         // closes the dialog. The browser filters and chooses: no request goes to the server.
-        $palette = $page->getByRole('region', ['name' => 'Command palette'])->locator('[data-demo="preview"]');
+        $palette = $page->getByRole('region', ['name' => 'Command palette']);
         $fetches = "() => performance.getEntriesByType('resource').filter((e) => e.initiatorType === 'fetch').length";
         $sent = $page->evaluate($fetches);
         $open = $palette->getByRole('button', ['name' => 'Open command palette']);
@@ -902,7 +911,7 @@ final class PickersTest extends DemoTestCase
 
         // Grid layout: the browser filters the emojis and fills the rows again, and a choice
         // inserts the emoji at the caret of the message, with no request to the server.
-        $grid = $page->getByRole('region', ['name' => 'Grid layout'])->locator('[data-demo="preview"]');
+        $grid = $page->getByRole('region', ['name' => 'Grid layout']);
         $message = $grid->getByRole('textbox', ['name' => 'Message']);
         $search = $grid->getByRole('combobox', ['name' => 'Search emojis']);
         $emojis = $grid->getByRole('grid', ['name' => 'Emoji results']);
@@ -950,7 +959,7 @@ final class PickersTest extends DemoTestCase
         self::assertSame($sent, $page->evaluate($fetches));
 
         // Virtualized: a click on the input opens the first 50 items, with the total in the status.
-        $virtualized = $page->getByRole('region', ['name' => 'Virtualized'])->locator('[data-demo="preview"]');
+        $virtualized = $page->getByRole('region', ['name' => 'Virtualized']);
         $many = $virtualized->getByRole('combobox', ['name' => 'Search 10,000 items']);
         $many->click();
         expect($virtualized->getByRole('option'))->toHaveCount(50);
@@ -1048,15 +1057,15 @@ final class PickersTest extends DemoTestCase
         $page = $this->visitComponent('select');
 
         // The value shows the label of the item, and the label focuses the trigger.
-        $formatted = $page->getByRole('region', ['name' => 'Formatting the value'])->locator('[data-demo="preview"]');
+        $formatted = $page->getByRole('region', ['name' => 'Formatting the value']);
         expect($formatted->getByRole('combobox', ['name' => 'Theme']))->toHaveText('System default');
-        $labeled = $page->getByRole('region', ['name' => 'Labeling a select'])->locator('[data-demo="preview"]');
+        $labeled = $page->getByRole('region', ['name' => 'Labeling a select']);
         $labeled->getByText('Theme')->click();
         expect($labeled->getByRole('combobox', ['name' => 'Theme']))->toBeFocused();
         expect($page->getByRole('listbox'))->toBeHidden();
 
         // The placeholder.
-        expect($page->getByRole('region', ['name' => 'Placeholder values'])->locator('[data-demo="preview"]')->getByRole('combobox', ['name' => 'Theme']))->toHaveAttribute('data-placeholder', '');
+        expect($page->getByRole('region', ['name' => 'Placeholder values'])->getByRole('combobox', ['name' => 'Theme']))->toHaveAttribute('data-placeholder', '');
 
         // Multiple: the template gives the text of two values or more.
         $languages = $page->getByRole('combobox', ['name' => 'Languages']);
@@ -1110,7 +1119,7 @@ final class PickersTest extends DemoTestCase
     public function testScrollAreaShowsItsScrollbar(): void
     {
         $page = $this->visitComponent('scroll-area');
-        $hero = $page->getByRole('region', ['name' => 'Demo'])->locator('[data-demo="preview"]');
+        $hero = $page->getByRole('region', ['name' => 'Demo']);
 
         $root = $hero->locator('[data-controller~="phem-scroll-area"]');
         expect($root)->toHaveAttribute('data-has-overflow-y', '');
@@ -1125,7 +1134,7 @@ final class PickersTest extends DemoTestCase
     public function testScrollAreaThumbDragTrackClickAndScrolling(): void
     {
         $page = $this->visitComponent('scroll-area');
-        $hero = $page->getByRole('region', ['name' => 'Demo'])->locator('[data-demo="preview"]');
+        $hero = $page->getByRole('region', ['name' => 'Demo']);
         $root = $hero->locator('[data-slot="scroll-area"]');
         $viewport = $hero->locator('[data-slot="scroll-area-viewport"]');
         $top = 'el => el.scrollTop';
@@ -1149,7 +1158,7 @@ final class PickersTest extends DemoTestCase
         // A click on the track under the thumb scrolls further.
         $bar = $hero->locator('[data-slot="scroll-area-scrollbar"]')->first()->boundingBox();
         $mouse->click($bar['x'] + $bar['width'] / 2, $bar['y'] + $bar['height'] - 4);
-        $page->waitForFunction('([top]) => document.querySelector(\'[data-demo="preview"] [data-slot="scroll-area-viewport"]\').scrollTop > top', [$dragged]);
+        $page->waitForFunction('([top]) => document.querySelector(\'main section [data-slot="scroll-area-viewport"]\').scrollTop > top', [$dragged]);
     }
 
     public function testScrollAreaExamples(): void
@@ -1157,19 +1166,19 @@ final class PickersTest extends DemoTestCase
         $page = $this->visitComponent('scroll-area');
 
         // Both scrollbars and a corner.
-        $both = $page->getByRole('region', ['name' => 'Both scrollbars'])->locator('[data-demo="preview"]')->locator('[data-controller~="phem-scroll-area"]');
+        $both = $page->getByRole('region', ['name' => 'Both scrollbars'])->locator('[data-controller~="phem-scroll-area"]');
         expect($both)->toHaveAttribute('data-has-overflow-x', '');
         expect($both)->toHaveAttribute('data-has-overflow-y', '');
         expect($both->locator('[data-phem-scroll-area-target="corner"]'))->not()->toHaveAttribute('hidden', '');
 
         // The fade reads the overflow variables of the viewport.
-        $fade = $page->getByRole('region', ['name' => 'Gradient scroll fade'])->locator('[data-demo="preview"]')->locator('[data-phem-scroll-area-target="viewport"]');
+        $fade = $page->getByRole('region', ['name' => 'Gradient scroll fade'])->locator('[data-phem-scroll-area-target="viewport"]');
         self::assertSame('0px', $fade->evaluate('el => getComputedStyle(el).getPropertyValue("--scroll-area-overflow-y-start").trim()'));
         $fade->evaluate('(el) => el.scrollTo(0, 100)');
         expect($fade)->toHaveCSS('--scroll-area-overflow-y-start', '100px');
 
         // A tab list in a viewport: it scrolls, and the tabs still work.
-        $tabs = $page->getByRole('region', ['name' => 'Combining with Tabs'])->locator('[data-demo="preview"]');
+        $tabs = $page->getByRole('region', ['name' => 'Combining with Tabs']);
         expect($tabs->locator('[data-controller~="phem-scroll-area"]'))->toHaveAttribute('data-has-overflow-x', '');
         $tabs->getByRole('tab', ['name' => 'Notifications'])->click();
         expect($tabs->getByRole('tabpanel'))->toHaveText('Notifications');
@@ -1184,7 +1193,7 @@ final class PickersTest extends DemoTestCase
         $stack = $page->locator('[data-controller~="phem-toast"]')->first();
         $stack->evaluate('(el) => el.setAttribute("data-phem-toast-duration-value", "60000")');
 
-        $button = $page->getByRole('region', ['name' => 'Demo', 'exact' => true])->locator('[data-demo="preview"]')->getByRole('button', ['name' => 'Create toast']);
+        $button = $page->getByRole('region', ['name' => 'Demo', 'exact' => true])->getByRole('button', ['name' => 'Create toast']);
         $button->click();
         expect($stack->getByText('Toast 1 created'))->toBeVisible();
         expect($stack->getByText('This is a toast notification.'))->toBeVisible();
@@ -1204,7 +1213,7 @@ final class PickersTest extends DemoTestCase
         $page = $this->visitComponent('toast');
         $stack = $page->locator('[data-controller~="phem-toast"]')->first();
         $stack->evaluate('(el) => el.setAttribute("data-phem-toast-duration-value", "60000")');
-        $button = $page->getByRole('region', ['name' => 'Demo', 'exact' => true])->locator('[data-demo="preview"]')->getByRole('button', ['name' => 'Create toast']);
+        $button = $page->getByRole('region', ['name' => 'Demo', 'exact' => true])->getByRole('button', ['name' => 'Create toast']);
         $toasts = $stack->locator('[data-slot="toast"]');
 
         // The close button closes the toast.
@@ -1242,7 +1251,7 @@ final class PickersTest extends DemoTestCase
         $region = $page->getByRole('region', ['name' => 'Notifications'])->first();
         $region->evaluate('(el) => el.setAttribute("data-phem-toast-duration-value", "60000")');
 
-        $page->getByRole('region', ['name' => 'Demo', 'exact' => true])->locator('[data-demo="preview"]')->getByRole('button', ['name' => 'Create toast'])->click();
+        $page->getByRole('region', ['name' => 'Demo', 'exact' => true])->getByRole('button', ['name' => 'Create toast'])->click();
         // Each toast is a dialog that is not modal, as in Base UI.
         expect($region->getByRole('dialog'))->toHaveCount(1);
 
@@ -1253,7 +1262,7 @@ final class PickersTest extends DemoTestCase
     public function testToastExamples(): void
     {
         $page = $this->visitComponent('toast');
-        $region = fn (string $name) => $page->getByRole('region', ['name' => $name, 'exact' => true])->locator('[data-demo="preview"]');
+        $region = fn (string $name) => $page->getByRole('region', ['name' => $name, 'exact' => true]);
         $viewport = fn (string $name) => $page->locator('[data-phem-toast-name-value="'.$name.'"]');
         $main = $page->locator('[data-controller~="phem-toast"]:not([data-phem-toast-name-value])');
         $main->evaluate('(el) => el.setAttribute("data-phem-toast-duration-value", "60000")');

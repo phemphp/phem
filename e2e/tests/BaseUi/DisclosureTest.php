@@ -1,12 +1,21 @@
 <?php
 
+/*
+ * This file is part of the Phem package.
+ *
+ * (c) Yonel Ceruto <open@yceruto.dev>
+ *
+ * For the full copyright and license information, please view the LICENSE
+ * file that was distributed with this source code.
+ */
+
 declare(strict_types=1);
 
-namespace App\Tests;
+namespace App\Tests\BaseUi;
 
 use function Playwright\Testing\expect;
 
-final class DisclosureTest extends DemoTestCase
+final class DisclosureTest extends BaseUiTestCase
 {
     // Fires `beforematch` on the panel, and counts the height animations that its open starts.
     private const FOUND_ANIMATIONS = <<<'JS'
@@ -21,7 +30,7 @@ final class DisclosureTest extends DemoTestCase
     public function testAccordionOpensOneItemAtATime(): void
     {
         $page = $this->visitComponent('accordion');
-        $hero = $page->getByRole('region', ['name' => 'Demo'])->locator('[data-demo="preview"]');
+        $hero = $page->getByRole('region', ['name' => 'Demo']);
 
         $what = $hero->getByRole('button', ['name' => 'What is Base UI?']);
         $start = $hero->getByRole('button', ['name' => 'How do I get started?']);
@@ -48,7 +57,7 @@ final class DisclosureTest extends DemoTestCase
     public function testAccordionWithRovingFocusMovesWithTheArrowKeysHomeAndEnd(): void
     {
         $page = $this->visitComponent('accordion');
-        $hero = $page->getByRole('region', ['name' => 'Demo'])->locator('[data-demo="preview"]');
+        $hero = $page->getByRole('region', ['name' => 'Demo']);
         $triggers = $hero->locator('[data-slot="accordion-trigger"]');
 
         // The demo of Base UI has no `rovingFocus`: the value turns it on.
@@ -66,7 +75,7 @@ final class DisclosureTest extends DemoTestCase
     public function testAccordionOpensMultiplePanels(): void
     {
         $page = $this->visitComponent('accordion');
-        $example = $page->getByRole('region', ['name' => 'Open multiple panels'])->locator('[data-demo="preview"]');
+        $example = $page->getByRole('region', ['name' => 'Open multiple panels']);
 
         $example->getByRole('button', ['name' => 'What is Base UI?'])->click();
         $example->getByRole('button', ['name' => 'How do I get started?'])->click();
@@ -77,7 +86,7 @@ final class DisclosureTest extends DemoTestCase
     public function testAccordionHidesTheClosedPanelsUntilFound(): void
     {
         $page = $this->visitComponent('accordion');
-        $example = $page->getByRole('region', ['name' => 'Hidden until found'])->locator('[data-demo="preview"]');
+        $example = $page->getByRole('region', ['name' => 'Hidden until found']);
         $panel = $example->locator('text=restocking fee')->locator('xpath=ancestor::*[@data-phem-accordion-target="panel"]');
 
         expect($panel)->toHaveAttribute('hidden', 'until-found');
@@ -97,39 +106,10 @@ final class DisclosureTest extends DemoTestCase
         self::assertSame(0, $panel->evaluate('panel => Math.round(panel.getBoundingClientRect().height)'));
     }
 
-    public function testAccordionShowsTheSourceOfEachDemo(): void
-    {
-        $page = $this->visitComponent('accordion');
-        $page->context()->grantPermissions(['clipboard-read', 'clipboard-write']);
-
-        $sources = $page->locator('[data-demo="source"]');
-        expect($sources)->toHaveCount(3);
-
-        $source = $page->getByRole('region', ['name' => 'Open multiple panels'])->locator('[data-demo="source"]');
-        // The classes first, then the functions, each in the alphabetical order.
-        $code = $source->locator('code');
-        expect($code)->toContainText("use Phem\\Node;\nuse Phem\\Ui\\{Accordion, AccordionItem};\nuse function Phem\\Ui\\{AccordionHeader, AccordionPanel, AccordionTrigger};");
-        expect($code)->toContainText('<Accordion id="multiple" multiple>');
-        expect($code)->not()->toContainText('DemoPage');
-
-        // A long code shows its first lines. "Show code" shows all of it, and "Hide code" hides it again.
-        $clipped = 'box => box.scrollHeight > box.clientHeight';
-        self::assertTrue($source->locator('[data-phem-clipboard-target="source"]')->evaluate($clipped));
-        $source->getByText('Show code')->click();
-        expect($source->getByRole('checkbox', ['name' => 'Show code']))->toBeChecked();
-        self::assertFalse($source->locator('[data-phem-clipboard-target="source"]')->evaluate($clipped));
-        $source->getByText('Hide code')->click();
-        self::assertTrue($source->locator('[data-phem-clipboard-target="source"]')->evaluate($clipped));
-
-        $source->getByRole('button', ['name' => 'Copy code'])->click();
-        expect($source->getByRole('status'))->toHaveText('Copied');
-        self::assertStringStartsWith('<?phem', $page->evaluate('() => navigator.clipboard.readText()'));
-    }
-
     public function testCollapsible(): void
     {
         $page = $this->visitComponent('collapsible');
-        $hero = $page->getByRole('region', ['name' => 'Demo'])->locator('[data-demo="preview"]');
+        $hero = $page->getByRole('region', ['name' => 'Demo']);
 
         $trigger = $hero->getByRole('button', ['name' => 'Recovery keys']);
         expect($hero->getByText('alien-bean-pasta'))->toBeHidden();
@@ -146,7 +126,7 @@ final class DisclosureTest extends DemoTestCase
     public function testCollapsibleOpensWithTheKeyboardAndMeasuresItsPanel(): void
     {
         $page = $this->visitComponent('collapsible');
-        $hero = $page->getByRole('region', ['name' => 'Demo'])->locator('[data-demo="preview"]');
+        $hero = $page->getByRole('region', ['name' => 'Demo']);
         $trigger = $hero->getByRole('button', ['name' => 'Recovery keys']);
         $panel = $hero->locator('[data-slot="collapsible-panel"]');
 
@@ -167,7 +147,7 @@ final class DisclosureTest extends DemoTestCase
     public function testCollapsibleHidesItsPanelUntilFound(): void
     {
         $page = $this->visitComponent('collapsible');
-        $example = $page->getByRole('region', ['name' => 'Hidden until found'])->locator('[data-demo="preview"]');
+        $example = $page->getByRole('region', ['name' => 'Hidden until found']);
         $panel = $example->locator('[data-phem-collapsible-target="panel"]');
 
         expect($panel)->toHaveAttribute('hidden', 'until-found');
@@ -190,7 +170,7 @@ final class DisclosureTest extends DemoTestCase
     public function testTabs(): void
     {
         $page = $this->visitComponent('tabs');
-        $hero = $page->getByRole('region', ['name' => 'Demo'])->locator('[data-demo="preview"]');
+        $hero = $page->getByRole('region', ['name' => 'Demo']);
 
         $overview = $hero->getByRole('tab', ['name' => 'Overview']);
         $projects = $hero->getByRole('tab', ['name' => 'Projects']);
@@ -214,7 +194,7 @@ final class DisclosureTest extends DemoTestCase
     public function testTheTabsIndicatorHasThePlaceOfTheSelectedTab(): void
     {
         $page = $this->visitComponent('tabs');
-        $hero = $page->getByRole('region', ['name' => 'Demo'])->locator('[data-demo="preview"]');
+        $hero = $page->getByRole('region', ['name' => 'Demo']);
         $indicator = $hero->locator('[data-slot="tabs-indicator"]');
         $place = 'el => [el.getBoundingClientRect().left - el.closest("[data-slot=tabs-list]").getBoundingClientRect().left + "px", el.getBoundingClientRect().width + "px"]';
         $variables = 'el => [getComputedStyle(el).getPropertyValue("--active-tab-left").trim(), getComputedStyle(el).getPropertyValue("--active-tab-width").trim()]';
@@ -231,7 +211,7 @@ final class DisclosureTest extends DemoTestCase
     public function testTabsAnimateTheirPanels(): void
     {
         $page = $this->visitComponent('tabs');
-        $example = $page->getByRole('region', ['name' => 'Animated panels'])->locator('[data-demo="preview"]');
+        $example = $page->getByRole('region', ['name' => 'Animated panels']);
 
         $example->getByRole('tab', ['name' => 'Account'])->click();
         expect($example->getByRole('tabpanel'))->toHaveText('Profile and preferences.');
@@ -241,7 +221,7 @@ final class DisclosureTest extends DemoTestCase
     public function testTabsHiddenUntilFound(): void
     {
         $page = $this->visitComponent('tabs');
-        $example = $page->getByRole('region', ['name' => 'Hidden until found'])->locator('[data-demo="preview"]');
+        $example = $page->getByRole('region', ['name' => 'Hidden until found']);
 
         // The panels that are not selected stay searchable.
         $panel = $example->locator('[data-phem-tabs-target="panel"][data-value="projects"]');

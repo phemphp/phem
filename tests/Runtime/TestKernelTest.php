@@ -20,8 +20,9 @@ use PHPUnit\Framework\TestCase;
 use Symfony\Component\Filesystem\Filesystem;
 
 /**
- * How Phem\Test\TestKernel finds phemc: PHEMC_BIN, then `vendor/bin/phemc` of the project, then
- * `phemc` in the PATH. The fake phemc scripts fail, so the build fails with their output.
+ * How Phem\Test\TestKernel finds and runs phemc: PHEMC_BIN, then `vendor/bin/phemc` of the
+ * project, then `phemc` in the PATH. The fake phemc scripts fail, so the build fails with their
+ * output.
  */
 final class TestKernelTest extends TestCase
 {
@@ -69,6 +70,32 @@ final class TestKernelTest extends TestCase
         self::assertSame("phemc build failed:\nvendor phemc build src --out build/phem --no-warmup", $this->bootFailure('build/phem'));
     }
 
+    public function testTheBuildCompilesTheExamplesOfThePackages(): void
+    {
+        $this->script('vendor/bin/phemc', 'vendor phemc');
+
+        self::assertSame("phemc build failed:\nvendor phemc build src --out var/phem --no-warmup --examples-of acme/ui --examples-of acme/icons", $this->bootFailure(examples: ['acme/ui', 'acme/icons']));
+    }
+
+    public function testAKernelWithOtherExamplesBuildsAgain(): void
+    {
+        // A phemc that works: it writes its arguments in a log.
+        $log = $this->dir.'/phemc.log';
+        $phemc = $this->dir.'/vendor/bin/phemc';
+        (new Filesystem())->dumpFile($phemc, "#!/bin/sh\necho \"\$*\" >> {$log}\n");
+        chmod($phemc, 0o755);
+
+        foreach ([[], ['acme/ui'], ['acme/ui']] as $examples) {
+            try {
+                $this->kernel(examples: $examples)->boot();
+            } catch (\Throwable) {
+                // The fake phemc writes no build: only the compile counts.
+            }
+        }
+
+        self::assertSame("build src --out var/phem --no-warmup\nbuild src --out var/phem --no-warmup --examples-of acme/ui\n", file_get_contents($log));
+    }
+
     public function testNoPhemcSkipsTheTest(): void
     {
         putenv('PATH=/nonexistent');
@@ -81,10 +108,13 @@ final class TestKernelTest extends TestCase
         }
     }
 
-    private function bootFailure(string $buildDir = 'var/phem'): string
+    /**
+     * @param list<string> $examples
+     */
+    private function bootFailure(string $buildDir = 'var/phem', array $examples = []): string
     {
         try {
-            $this->kernel($buildDir)->boot();
+            $this->kernel($buildDir, $examples)->boot();
         } catch (AssertionFailedError $e) {
             return $e->getMessage();
         }
@@ -102,10 +132,16 @@ final class TestKernelTest extends TestCase
         return $path;
     }
 
-    private function kernel(string $buildDir = 'var/phem'): TestKernel
+    /**
+     * @param list<string> $examples
+     */
+    private function kernel(string $buildDir = 'var/phem', array $examples = []): TestKernel
     {
-        return new class('test', false, $this->dir, $buildDir) extends TestKernel {
-            public function __construct(string $environment, bool $debug, private readonly string $dir, private readonly string $build)
+        return new class('test', false, $this->dir, $buildDir, $examples) extends TestKernel {
+            /**
+             * @param list<string> $examples
+             */
+            public function __construct(string $environment, bool $debug, private readonly string $dir, private readonly string $build, private readonly array $examples)
             {
                 parent::__construct($environment, $debug);
             }
@@ -123,6 +159,11 @@ final class TestKernelTest extends TestCase
             protected function buildDir(): string
             {
                 return $this->build;
+            }
+
+            protected function examplesOf(): array
+            {
+                return $this->examples;
             }
         };
     }

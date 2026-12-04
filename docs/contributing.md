@@ -34,16 +34,18 @@ make test-e2e
 make test-e2e ARGS="--filter Smoke"
 ```
 
-The `e2e` service of `docker/compose.yaml` builds `e2e/Dockerfile`: the dev image with Node.js and the Chromium of Playwright. `e2e/bin/test` installs the Composer packages of `e2e/` and the importmap, removes the data and the failures of the last run, starts the hub of `e2e/Caddyfile` on `localhost:3000`, and runs PHPUnit. The app compiles its `.phem` sources with the `phemc` of `compiler/` (`PHEMC_BIN` of the image).
+The `e2e` service of `docker/compose.yaml` builds `e2e/Dockerfile`: the dev image with Node.js and the Chromium of Playwright. `e2e/bin/test` installs the Composer packages of `e2e/` and the importmap, writes the pages of the Base UI examples, builds their Tailwind CSS, removes the data and the failures of the last run, starts the hub of `e2e/Caddyfile` on `localhost:3000`, and runs PHPUnit. The app compiles its `.phem` sources with the `phemc` of `compiler/` (`PHEMC_BIN` of the image).
 
 The e2e app is a Symfony project in `e2e/`, with its own `composer.json`. It requires this checkout of `phem/phem` with a Composer path repository:
 
 ```text
 e2e/src/Kernel.php       the kernel: a Phem\Test\TestKernel, with the services of the pages
 e2e/src/Ui/              the .phem pages: /counter, /guestbook/{room}, /transactional/{room}, /chat/{room}, /chat-switch/{prefix}
-e2e/config/              phem.yaml (the hub), playwright.yaml (the hosts of the kernel), framework.yaml
-e2e/assets/              app.js, controllers.json (the importmap of importmap.php)
+e2e/src/BaseUi/          the pages of the Base UI examples, /base-ui/{family}: bin/base-ui-pages writes them (not in git)
+e2e/config/              phem.yaml (the hub), playwright.yaml (the hosts of the kernel), framework.yaml, tailwind.yaml
+e2e/assets/              app.js, base-ui.js and styles/base-ui.css (the pages of the Base UI examples), controllers.json (the importmap of importmap.php)
 e2e/tests/               the specs: SmokeTest.php, FeedTest.php, and E2eTestCase.php (the base class)
+e2e/tests/BaseUi/        the specs of the Base UI examples, and BaseUiTestCase.php (their base class)
 e2e/var/                 the phemc output, the SQLite file of the pages, the hub log, the failures of the last run
 ```
 
@@ -85,7 +87,8 @@ The [Base UI components](ui.md) are in `src/Ui/` (namespace `Phem\Ui`), their th
 The components use only the public API of phem: the components, the controllers and their documented attributes. The core (`src/` except `src/Ui/`, `config/`, `templates/`, `assets/dist/`, `compiler/`) never uses a class, a file or a selector of `src/Ui/`. A missing behavior goes into the core (a controller, a component), not into a component of `src/Ui/`.
 
 - **Render tests**: `tests/Ui/` (PHPUnit). Their kernel (`tests/Ui/Kernel.php`) compiles `src/Ui/` as the components of the root package, and `tests/Ui/app/src/` as the app.
-- **Examples**: each example is one use case of base-ui.com. Give it a docblock: its title, then the text of its section on base-ui.com. `make test-ui` checks the examples and runs the retrieval eval of the search (`tests/Ui/retrieval.yaml`).
+- **Examples**: each example is one use case of base-ui.com. Give it a docblock: its title, then the text of its section on base-ui.com. The text of the title before the first colon is the name of the example (`Close confirmation: a close with a text asks first.`). `make test-ui` checks the examples and runs the retrieval eval of the search (`tests/Ui/retrieval.yaml`).
+- **Browser tests**: `e2e/tests/BaseUi/` tests the examples with their Tailwind CSS and their controllers, in Chromium: `make test-e2e ARGS="tests/BaseUi"`. The page of a family (`/base-ui/dialog`) has a region for each example of `examples/ui/Dialog.phem`. The hero example (`DialogHeroDemo`) is the region "Demo", and another example has its name: `$page->getByRole('region', ['name' => 'Close confirmation'])`. `e2e/bin/base-ui-pages` writes these pages from the examples of `phemc examples`.
 - **Demo**: the gallery of the examples (`demo/`), a Symfony app that requires phem from the repository (a Composer path repository). `make test-demo` runs its browser tests (`demo/tests/`) in the e2e image. A failed test saves a screenshot and the HTML of the page in `demo/var/failures/`.
 
 ```sh

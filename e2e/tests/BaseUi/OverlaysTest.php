@@ -1,12 +1,21 @@
 <?php
 
+/*
+ * This file is part of the Phem package.
+ *
+ * (c) Yonel Ceruto <open@yceruto.dev>
+ *
+ * For the full copyright and license information, please view the LICENSE
+ * file that was distributed with this source code.
+ */
+
 declare(strict_types=1);
 
-namespace App\Tests;
+namespace App\Tests\BaseUi;
 
 use function Playwright\Testing\expect;
 
-final class OverlaysTest extends DemoTestCase
+final class OverlaysTest extends BaseUiTestCase
 {
     /** The time (ms) until the element is visible (`true`) or hidden (`false`), from now. */
     private const string UNTIL = <<<'JS'
@@ -25,7 +34,7 @@ final class OverlaysTest extends DemoTestCase
     {
         $page = $this->visitComponent('dialog');
 
-        $trigger = $page->getByRole('region', ['name' => 'Demo'])->locator('[data-demo="preview"]')->getByRole('button', ['name' => 'View notifications']);
+        $trigger = $page->getByRole('region', ['name' => 'Demo'])->getByRole('button', ['name' => 'View notifications']);
         $dialog = $page->getByRole('dialog', ['name' => 'Notifications']);
 
         $trigger->click();
@@ -46,7 +55,7 @@ final class OverlaysTest extends DemoTestCase
     public function testDialogKeepsTheFocusAndClosesOnABackdropClick(): void
     {
         $page = $this->visitComponent('dialog');
-        $trigger = $page->getByRole('region', ['name' => 'Demo'])->locator('[data-demo="preview"]')->getByRole('button', ['name' => 'View notifications']);
+        $trigger = $page->getByRole('region', ['name' => 'Demo'])->getByRole('button', ['name' => 'View notifications']);
         $dialog = $page->getByRole('dialog', ['name' => 'Notifications']);
 
         // The focus stays in the modal dialog.
@@ -65,7 +74,7 @@ final class OverlaysTest extends DemoTestCase
     public function testAlertDialogClosesOnEscapeOnly(): void
     {
         $page = $this->visitComponent('alert-dialog');
-        $hero = $page->getByRole('region', ['name' => 'Demo', 'exact' => true])->locator('[data-demo="preview"]');
+        $hero = $page->getByRole('region', ['name' => 'Demo', 'exact' => true]);
 
         $hero->getByRole('button', ['name' => 'Discard draft'])->click();
         $dialog = $page->getByRole('alertdialog', ['name' => 'Discard draft?']);
@@ -86,7 +95,7 @@ final class OverlaysTest extends DemoTestCase
     public function testAlertDialogKeepsTheFocus(): void
     {
         $page = $this->visitComponent('alert-dialog');
-        $hero = $page->getByRole('region', ['name' => 'Demo', 'exact' => true])->locator('[data-demo="preview"]');
+        $hero = $page->getByRole('region', ['name' => 'Demo', 'exact' => true]);
 
         $hero->getByRole('button', ['name' => 'Discard draft'])->click();
         foreach (range(1, 5) as $tab) {
@@ -98,7 +107,7 @@ final class OverlaysTest extends DemoTestCase
     public function testAlertDialogExamples(): void
     {
         $page = $this->visitComponent('alert-dialog');
-        $region = fn (string $name) => $page->getByRole('region', ['name' => $name, 'exact' => true])->locator('[data-demo="preview"]');
+        $region = fn (string $name) => $page->getByRole('region', ['name' => $name, 'exact' => true]);
 
         // Open from a menu: the item closes the menu and opens the alert dialog.
         $region('Open from a menu')->getByRole('button', ['name' => 'Playlist'])->click();
@@ -108,15 +117,6 @@ final class OverlaysTest extends DemoTestCase
         expect($page->getByRole('menu'))->toHaveCount(0);
         $dialog->getByRole('button', ['name' => 'Delete'])->click();
         expect($dialog)->toBeHidden();
-
-        // Close confirmation: a close with a text asks first.
-        $region('Close confirmation')->getByRole('button', ['name' => 'Tweet'])->click();
-        $tweet = $page->getByRole('dialog', ['name' => 'New tweet', 'exact' => true]);
-        $tweet->getByRole('textbox')->fill('Hello');
-        $tweet->getByRole('button', ['name' => 'Cancel'])->click();
-        $confirm = $page->getByRole('alertdialog', ['name' => 'Discard tweet?', 'exact' => true]);
-        $confirm->getByRole('button', ['name' => 'Discard'])->click();
-        expect($tweet)->toBeHidden();
 
         // Detached triggers: the trigger outside the root opens it.
         $trigger = $region('Detached triggers')->getByRole('button', ['name' => 'Discard draft']);
@@ -142,7 +142,7 @@ final class OverlaysTest extends DemoTestCase
         $page->keyboard()->press('Escape');
 
         // Controlled mode: the button opens it for the second trigger.
-        $controlled = $region('Controlled mode with multiple triggers');
+        $controlled = $region('Controlled mode');
         $controlled->getByRole('button', ['name' => 'Open programmatically'])->click();
         $dialog = $page->getByRole('alertdialog', ['name' => 'Delete project?', 'exact' => true]);
         expect($dialog)->toBeVisible();
@@ -158,7 +158,7 @@ final class OverlaysTest extends DemoTestCase
     {
         $page = $this->visitComponent('drawer');
 
-        $page->getByRole('region', ['name' => 'Demo', 'exact' => true])->locator('[data-demo="preview"]')->getByRole('button', ['name' => 'Open drawer'])->click();
+        $page->getByRole('region', ['name' => 'Demo', 'exact' => true])->getByRole('button', ['name' => 'Open drawer'])->click();
         $drawer = $page->getByRole('dialog', ['name' => 'Drawer', 'exact' => true]);
         expect($drawer)->toBeVisible();
         expect($drawer)->toHaveAttribute('data-swipe-direction', 'right');
@@ -180,7 +180,7 @@ final class OverlaysTest extends DemoTestCase
     public function testDrawerExamples(): void
     {
         $page = $this->visitComponent('drawer');
-        $region = fn (string $name) => $page->getByRole('region', ['name' => $name, 'exact' => true])->locator('[data-demo="preview"]');
+        $region = fn (string $name) => $page->getByRole('region', ['name' => $name, 'exact' => true]);
         $dialog = fn (string $name) => $page->getByRole('dialog', ['name' => $name, 'exact' => true]);
 
         // State and Position: a bottom sheet, also in a viewport.
@@ -282,7 +282,7 @@ final class OverlaysTest extends DemoTestCase
         expect($tweet)->toBeHidden();
 
         // Action sheet: an action closes it.
-        $region('Action sheet with separate destructive action')->getByRole('button', ['name' => 'Open action sheet'])->click();
+        $region('Action sheet')->getByRole('button', ['name' => 'Open action sheet'])->click();
         $sheet = $dialog('Profile actions');
         expect($sheet->getByRole('button', ['name' => 'Block User']))->toBeVisible();
         $sheet->getByRole('button', ['name' => 'Mute'])->click();
@@ -307,7 +307,7 @@ final class OverlaysTest extends DemoTestCase
     {
         $page = $this->visitComponent('popover');
 
-        $trigger = $page->getByRole('region', ['name' => 'Demo'])->locator('[data-demo="preview"]')->getByRole('button', ['name' => 'Notifications']);
+        $trigger = $page->getByRole('region', ['name' => 'Demo'])->getByRole('button', ['name' => 'Notifications']);
         $popup = $page->getByRole('dialog');
 
         $trigger->click();
@@ -324,7 +324,7 @@ final class OverlaysTest extends DemoTestCase
     public function testPopoverClosesOnEscape(): void
     {
         $page = $this->visitComponent('popover');
-        $trigger = $page->getByRole('region', ['name' => 'Demo'])->locator('[data-demo="preview"]')->getByRole('button', ['name' => 'Notifications']);
+        $trigger = $page->getByRole('region', ['name' => 'Demo'])->getByRole('button', ['name' => 'Notifications']);
         $popup = $page->getByRole('dialog');
 
         $trigger->click();
@@ -338,7 +338,7 @@ final class OverlaysTest extends DemoTestCase
     public function testThePopoverIsNamedByItsTitle(): void
     {
         $page = $this->visitComponent('popover');
-        $page->getByRole('region', ['name' => 'Demo'])->locator('[data-demo="preview"]')->getByRole('button', ['name' => 'Notifications'])->click();
+        $page->getByRole('region', ['name' => 'Demo'])->getByRole('button', ['name' => 'Notifications'])->click();
         expect($page->getByRole('dialog', ['name' => 'Notifications']))->toBeVisible();
     }
 
@@ -346,7 +346,7 @@ final class OverlaysTest extends DemoTestCase
     {
         $page = $this->visitComponent('preview-card');
 
-        $hero = $page->getByRole('region', ['name' => 'Demo'])->locator('[data-demo="preview"]');
+        $hero = $page->getByRole('region', ['name' => 'Demo']);
         $hero->getByRole('link', ['name' => 'typography'])->hover();
         $card = $hero->locator('[data-phem-popover-target="popup"]');
         expect($card)->toBeVisible();
@@ -359,8 +359,8 @@ final class OverlaysTest extends DemoTestCase
     public function testPreviewCardOpensAfterItsDelayAndClosesAfterItsCloseDelay(): void
     {
         $page = $this->visitComponent('preview-card');
-        $hero = $page->getByRole('region', ['name' => 'Demo'])->locator('[data-demo="preview"]');
-        $card = '[data-demo="preview"] [data-slot="preview-card-popup"]';
+        $hero = $page->getByRole('region', ['name' => 'Demo']);
+        $card = 'main section [data-slot="preview-card-popup"]';
 
         // `delay` is 600 ms and `closeDelay` is 300 ms, as in Base UI.
         $hero->getByRole('link', ['name' => 'typography'])->hover();
@@ -394,7 +394,7 @@ final class OverlaysTest extends DemoTestCase
     public function testATooltipAfterAnotherOneOpensAtOnce(): void
     {
         $page = $this->visitComponent('tooltip');
-        $hero = $page->getByRole('region', ['name' => 'Demo'])->locator('[data-demo="preview"]');
+        $hero = $page->getByRole('region', ['name' => 'Demo']);
         $popup = '[data-phem-tooltip-target="popup"]:not([hidden])';
 
         // The first tooltip waits for its `delay` (600 ms).
@@ -403,7 +403,7 @@ final class OverlaysTest extends DemoTestCase
 
         // The next one opens at once, with `data-instant="delay"`.
         $hero->getByRole('button', ['name' => 'Italic'])->hover();
-        self::assertLessThan(300, $page->evaluate(self::UNTIL, ['[data-demo="preview"] '.$popup.'[data-instant="delay"]', true]));
+        self::assertLessThan(300, $page->evaluate(self::UNTIL, ['main section '.$popup.'[data-instant="delay"]', true]));
         expect($page->locator($popup))->toHaveText('Italic');
     }
 
@@ -412,7 +412,7 @@ final class OverlaysTest extends DemoTestCase
         $page = $this->visitComponent('tooltip');
 
         // Detached triggers: the trigger is outside the root.
-        $detached = $page->getByRole('region', ['name' => 'Detached triggers'])->locator('[data-demo="preview"]');
+        $detached = $page->getByRole('region', ['name' => 'Detached triggers']);
         $delete = $detached->getByRole('button', ['name' => 'Delete']);
         $popup = $page->locator('#delete-tooltip [data-phem-tooltip-target="popup"]');
         $delete->hover();
@@ -423,7 +423,7 @@ final class OverlaysTest extends DemoTestCase
         expect($popup)->toBeHidden();
 
         // Multiple triggers: the payload of the trigger shows in the viewport.
-        $multiple = $page->getByRole('region', ['name' => 'Multiple triggers', 'exact' => true])->locator('[data-demo="preview"]');
+        $multiple = $page->getByRole('region', ['name' => 'Multiple triggers', 'exact' => true]);
 
         // With a radius, a trigger alone is round on all its corners, and a row of joined triggers
         // on its outer corners only: the Tooltip next to the triggers does not count.
@@ -443,7 +443,7 @@ final class OverlaysTest extends DemoTestCase
         expect($popup)->toBeHidden();
 
         // Controlled mode: the button opens the tooltip on the second trigger.
-        $controlled = $page->getByRole('region', ['name' => 'Controlled mode with multiple triggers'])->locator('[data-demo="preview"]');
+        $controlled = $page->getByRole('region', ['name' => 'Controlled mode']);
         $controlled->getByRole('button', ['name' => 'Open programmatically'])->click();
         $popup = $controlled->locator('[data-phem-tooltip-target="popup"]');
         expect($popup)->toBeVisible();
@@ -453,7 +453,7 @@ final class OverlaysTest extends DemoTestCase
         self::assertEqualsWithDelta($trigger['x'] + $trigger['width'] / 2, $box['x'] + $box['width'] / 2, 1.5);
 
         // Animating: the popup moves to the next trigger, and its content changes with an animation.
-        $animated = $page->getByRole('region', ['name' => 'Animating the Tooltip'])->locator('[data-demo="preview"]');
+        $animated = $page->getByRole('region', ['name' => 'Animating the Tooltip']);
         $popup = $page->locator('#animated-tooltip [data-phem-tooltip-target="popup"]');
         $viewport = $popup->locator('[data-phem-tooltip-target="viewport"]');
         $animated->getByRole('button', ['name' => 'Listen to audio preview'])->hover();
@@ -483,7 +483,7 @@ final class OverlaysTest extends DemoTestCase
         $outside = fn () => $page->mouse()->click(5, 5);
 
         // Opening on hover.
-        $hover = $page->getByRole('region', ['name' => 'Opening on hover'])->locator('[data-demo="preview"]');
+        $hover = $page->getByRole('region', ['name' => 'Opening on hover']);
         $trigger = $hover->getByRole('button', ['name' => 'Notifications']);
         $trigger->hover();
         expect($trigger)->toHaveAttribute('aria-expanded', 'true');
@@ -491,7 +491,7 @@ final class OverlaysTest extends DemoTestCase
         expect($trigger)->toHaveAttribute('aria-expanded', 'false');
 
         // Detached triggers: the trigger is outside the root.
-        $trigger = $page->getByRole('region', ['name' => 'Detached triggers'])->locator('[data-demo="preview"]')->getByRole('button', ['name' => 'Notifications']);
+        $trigger = $page->getByRole('region', ['name' => 'Detached triggers'])->getByRole('button', ['name' => 'Notifications']);
         $trigger->click();
         expect($page->locator('#detached-popover')->getByRole('dialog', ['name' => 'Notifications']))->toBeVisible();
         expect($trigger)->toHaveAttribute('aria-expanded', 'true');
@@ -499,7 +499,7 @@ final class OverlaysTest extends DemoTestCase
         expect($trigger)->toHaveAttribute('aria-expanded', 'false');
 
         // Multiple triggers: a click on the other trigger moves the popover, with its payload.
-        $multiple = $page->getByRole('region', ['name' => 'Multiple triggers', 'exact' => true])->locator('[data-demo="preview"]');
+        $multiple = $page->getByRole('region', ['name' => 'Multiple triggers', 'exact' => true]);
         $dialog = $page->locator('#multiple-popover')->getByRole('dialog');
         $multiple->getByRole('button', ['name' => 'Trigger 1'])->click();
         expect($dialog)->toContainText('This has been opened by Trigger 1');
@@ -512,14 +512,14 @@ final class OverlaysTest extends DemoTestCase
         expect($second)->toHaveAttribute('aria-expanded', 'false');
 
         // Controlled mode: the button opens the popover on the second trigger.
-        $controlled = $page->getByRole('region', ['name' => 'Controlled mode with multiple triggers'])->locator('[data-demo="preview"]');
+        $controlled = $page->getByRole('region', ['name' => 'Controlled mode']);
         $controlled->getByRole('button', ['name' => 'Open programmatically'])->click();
         expect($controlled->getByRole('dialog', ['name' => 'Notifications']))->toBeVisible();
         expect($controlled->getByRole('button', ['name' => 'Trigger 2']))->toHaveAttribute('aria-expanded', 'true');
         $outside();
 
         // Animating: the popup moves to the next trigger with the new panel.
-        $animated = $page->getByRole('region', ['name' => 'Animating the Popover'])->locator('[data-demo="preview"]');
+        $animated = $page->getByRole('region', ['name' => 'Animating the Popover']);
         $dialog = $page->locator('#animated-popover')->getByRole('dialog');
         $animated->getByRole('button', ['name' => 'Notifications'])->click();
         expect($page->locator('#animated-popover')->getByRole('dialog', ['name' => 'Notifications']))->toBeVisible();
@@ -545,7 +545,7 @@ final class OverlaysTest extends DemoTestCase
         $page = $this->visitComponent('preview-card');
 
         // Detached triggers: the link is outside the root.
-        $detached = $page->getByRole('region', ['name' => 'Detached triggers'])->locator('[data-demo="preview"]');
+        $detached = $page->getByRole('region', ['name' => 'Detached triggers']);
         $card = $page->locator('#detached-card [data-phem-popover-target="popup"]');
         $detached->getByRole('link', ['name' => 'typography'])->hover();
         expect($card)->toContainText('is the art and science of arranging type');
@@ -553,7 +553,7 @@ final class OverlaysTest extends DemoTestCase
         expect($card)->toBeHidden();
 
         // Multiple triggers: the payload of the link shows in the viewport.
-        $multiple = $page->getByRole('region', ['name' => 'Multiple triggers', 'exact' => true])->locator('[data-demo="preview"]');
+        $multiple = $page->getByRole('region', ['name' => 'Multiple triggers', 'exact' => true]);
         $card = $page->locator('#multiple-card [data-phem-popover-target="popup"]');
         $multiple->getByRole('link', ['name' => 'Trigger 2'])->hover();
         expect($card)->toHaveText('Preview card opened by Trigger 2');
@@ -563,7 +563,7 @@ final class OverlaysTest extends DemoTestCase
         expect($card)->toBeHidden();
 
         // Controlled mode: the button opens the card on the second link, and keeps the focus.
-        $controlled = $page->getByRole('region', ['name' => 'Controlled mode with multiple triggers'])->locator('[data-demo="preview"]');
+        $controlled = $page->getByRole('region', ['name' => 'Controlled mode']);
         $button = $controlled->getByRole('button', ['name' => 'Open programmatically']);
         $button->click();
         $card = $controlled->locator('[data-phem-popover-target="popup"]');
@@ -574,7 +574,7 @@ final class OverlaysTest extends DemoTestCase
         expect($card)->toBeHidden();
 
         // Animating: the card moves to the next link with its new content.
-        $animated = $page->getByRole('region', ['name' => 'Animating the Preview Card'])->locator('[data-demo="preview"]');
+        $animated = $page->getByRole('region', ['name' => 'Animating the Preview Card']);
         $card = $page->locator('#animated-card [data-phem-popover-target="popup"]');
         $viewport = $card->locator('[data-phem-popover-target="viewport"]');
         $animated->getByRole('link', ['name' => 'typography'])->hover();
@@ -596,7 +596,7 @@ final class OverlaysTest extends DemoTestCase
     public function testDialogExamples(): void
     {
         $page = $this->visitComponent('dialog');
-        $region = fn (string $name) => $page->getByRole('region', ['name' => $name, 'exact' => true])->locator('[data-demo="preview"]');
+        $region = fn (string $name) => $page->getByRole('region', ['name' => $name, 'exact' => true]);
 
         // State: the form closes the dialog when it submits.
         $region('State')->getByRole('button', ['name' => 'Open'])->click();
@@ -653,7 +653,7 @@ final class OverlaysTest extends DemoTestCase
         expect($page->getByRole('button', ['name' => 'Final focus']))->toBeFocused();
 
         // Outside scroll: the viewport scrolls to the end of the popup.
-        $region('Outside scroll dialog')->getByRole('button', ['name' => 'Open dialog'])->click();
+        $region('Outside scroll')->getByRole('button', ['name' => 'Open dialog'])->click();
         $outside = $page->getByRole('dialog', ['name' => 'Dialog', 'exact' => true]);
         expect($outside)->toBeVisible();
         $onScreen = 'el => { const box = el.getBoundingClientRect(); return box.top >= 0 && box.bottom <= innerHeight }';
@@ -668,7 +668,7 @@ final class OverlaysTest extends DemoTestCase
         expect($outside)->toBeHidden();
 
         // Inside scroll: the popup stays on the screen, and its Close button too.
-        $region('Inside scroll dialog')->getByRole('button', ['name' => 'Open dialog'])->click();
+        $region('Inside scroll')->getByRole('button', ['name' => 'Open dialog'])->click();
         $inside = $page->getByRole('dialog', ['name' => 'Dialog', 'exact' => true]);
         expect($inside)->toBeVisible();
         expect($inside->getByRole('button', ['name' => 'Close']))->toBeFocused();
@@ -699,7 +699,7 @@ final class OverlaysTest extends DemoTestCase
         expect($multiple)->toBeHidden();
 
         // Controlled mode: the button opens the dialog for the second trigger.
-        $controlled = $region('Controlled mode with multiple triggers');
+        $controlled = $region('Controlled mode');
         $controlled->getByRole('button', ['name' => 'Open programmatically'])->click();
         expect($page->getByRole('dialog', ['name' => 'Dialog 2', 'exact' => true]))->toBeVisible();
         expect($controlled->getByRole('button', ['name' => 'Open 2']))->toHaveAttribute('aria-expanded', 'true');

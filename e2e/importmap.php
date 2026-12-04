@@ -10,6 +10,11 @@ return [
         'path' => './assets/app.js',
         'entrypoint' => true,
     ],
+    // The pages of the Phem\Ui examples (src/BaseUi/).
+    'base-ui' => [
+        'path' => './assets/base-ui.js',
+        'entrypoint' => true,
+    ],
     '@hotwired/stimulus' => [
         'version' => '3.2.2',
     ],

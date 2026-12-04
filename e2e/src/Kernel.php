@@ -14,12 +14,15 @@ declare(strict_types=1);
 namespace App;
 
 use Phem\Test\TestKernel;
+use Phem\Ui\Examples\MovieRepository;
+use Phem\Ui\Examples\PersonRepository;
 use Playwright\Symfony\PlaywrightSymfonyBundle;
 use Symfony\Component\DependencyInjection\Compiler\CompilerPassInterface;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
 use Symfony\Component\HttpKernel\Kernel as BaseKernel;
 use Symfony\Component\Routing\Loader\Configurator\RoutingConfigurator;
+use Symfonycasts\TailwindBundle\SymfonycastsTailwindBundle;
 
 use function Symfony\Component\DependencyInjection\Loader\Configurator\service;
 
@@ -28,13 +31,14 @@ use function Symfony\Component\DependencyInjection\Loader\Configurator\service;
  * kernel, in the process of PHPUnit: the app needs no web server.
  *
  * On boot, TestKernel compiles the `.phem` sources of src/ with phemc into var/phem/. Add a page
- * in src/Ui/ and its service below.
+ * in src/Ui/ and its service below. It compiles the examples of the Phem\Ui components too: the
+ * pages of src/BaseUi/ (bin/base-ui-pages) render them.
  */
 final class Kernel extends TestKernel implements CompilerPassInterface
 {
     public function registerBundles(): iterable
     {
-        return [...parent::registerBundles(), new PlaywrightSymfonyBundle()];
+        return [...parent::registerBundles(), new PlaywrightSymfonyBundle(), new SymfonycastsTailwindBundle()];
     }
 
     public function boot(): void
@@ -53,6 +57,11 @@ final class Kernel extends TestKernel implements CompilerPassInterface
     protected function sourceDir(): string
     {
         return 'src';
+    }
+
+    protected function examplesOf(): array
+    {
+        return ['phem/phem'];
     }
 
     protected function configureContainer(ContainerConfigurator $container): void
@@ -82,7 +91,11 @@ final class Kernel extends TestKernel implements CompilerPassInterface
                 ->args(['%kernel.project_dir%/var/storage'])
                 ->autoconfigure()
                 ->public()
-                ->tag('controller.service_arguments');
+                ->tag('controller.service_arguments')
+            // The repositories of the async search examples of Phem\Ui: the components get them in
+            // their constructor.
+            ->set(PersonRepository::class)
+            ->set(MovieRepository::class);
     }
 
     protected function configureRoutes(RoutingConfigurator $routes): void

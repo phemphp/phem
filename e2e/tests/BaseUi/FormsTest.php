@@ -1,20 +1,29 @@
 <?php
 
+/*
+ * This file is part of the Phem package.
+ *
+ * (c) Yonel Ceruto <open@yceruto.dev>
+ *
+ * For the full copyright and license information, please view the LICENSE
+ * file that was distributed with this source code.
+ */
+
 declare(strict_types=1);
 
-namespace App\Tests;
+namespace App\Tests\BaseUi;
 
 use Playwright\Locator\LocatorInterface;
 use Playwright\Page\PageInterface;
 
 use function Playwright\Testing\expect;
 
-final class FormsTest extends DemoTestCase
+final class FormsTest extends BaseUiTestCase
 {
     public function testFieldTracksItsStateAndValidatesOnSubmit(): void
     {
         $page = $this->visitComponent('field');
-        $hero = $page->getByRole('region', ['name' => 'Demo'])->locator('[data-demo="preview"]');
+        $hero = $page->getByRole('region', ['name' => 'Demo']);
 
         $input = $hero->getByRole('textbox', ['name' => 'Name']);
         $error = $hero->getByText('Please enter your name');
@@ -40,7 +49,7 @@ final class FormsTest extends DemoTestCase
     public function testFieldShowsItsErrorAfterAValidation(): void
     {
         $page = $this->visitComponent('field');
-        $hero = $page->getByRole('region', ['name' => 'Demo'])->locator('[data-demo="preview"]');
+        $hero = $page->getByRole('region', ['name' => 'Demo']);
         $input = $hero->getByRole('textbox', ['name' => 'Name']);
         $error = $hero->getByText('Please enter your name');
 
@@ -63,7 +72,7 @@ final class FormsTest extends DemoTestCase
     public function testFormShowsTheErrorOfTheServerAndFocusesAnInvalidField(): void
     {
         $page = $this->visitComponent('form');
-        $hero = $page->getByRole('region', ['name' => 'Demo'])->locator('[data-demo="preview"]');
+        $hero = $page->getByRole('region', ['name' => 'Demo']);
 
         $input = $hero->getByRole('textbox', ['name' => 'Username']);
         $submit = $hero->getByRole('button', ['name' => 'Submit']);
@@ -89,7 +98,7 @@ final class FormsTest extends DemoTestCase
     public function testFormMapsItsValuesToAnObjectAndShowsTheErrorsOfTheValidator(): void
     {
         $page = $this->visitComponent('form');
-        $form = $page->getByRole('region', ['name' => 'Validate with #[MapForm]'])->locator('[data-demo="preview"]');
+        $form = $page->getByRole('region', ['name' => 'Validate with #[MapForm]']);
 
         // The object is not valid: the handler does not run, and each error goes to its field.
         $form->getByRole('textbox', ['name' => 'Age'])->fill('-2');
@@ -147,7 +156,7 @@ final class FormsTest extends DemoTestCase
     public function testNumberFieldRepeatsTheStepWhileTheButtonIsHeld(): void
     {
         $page = $this->visitComponent('number-field');
-        $hero = $page->getByRole('region', ['name' => 'Demo'])->locator('[data-demo="preview"]');
+        $hero = $page->getByRole('region', ['name' => 'Demo']);
         $input = $hero->getByRole('textbox', ['name' => 'Amount']);
 
         // One step, then a step each 60 ms after 400 ms.
@@ -158,7 +167,7 @@ final class FormsTest extends DemoTestCase
     public function testNumberFieldScrubAreaChangesTheValue(): void
     {
         $page = $this->visitComponent('number-field');
-        $hero = $page->getByRole('region', ['name' => 'Demo'])->locator('[data-demo="preview"]');
+        $hero = $page->getByRole('region', ['name' => 'Demo']);
         $input = $hero->getByRole('textbox', ['name' => 'Amount']);
 
         // The movements of a locked pointer in a headless browser come with the moves back to the
@@ -180,7 +189,7 @@ final class FormsTest extends DemoTestCase
     public function testNumberFieldWheelAndLimits(): void
     {
         $page = $this->visitComponent('number-field');
-        $hero = $page->getByRole('region', ['name' => 'Demo'])->locator('[data-demo="preview"]');
+        $hero = $page->getByRole('region', ['name' => 'Demo']);
         $input = $hero->getByRole('textbox', ['name' => 'Amount']);
         $root = $hero->locator('[data-slot="number-field"]');
 
@@ -203,7 +212,7 @@ final class FormsTest extends DemoTestCase
     public function testOtpFieldMovesToTheNextSlot(): void
     {
         $page = $this->visitComponent('otp-field');
-        $hero = $page->getByRole('region', ['name' => 'Demo'])->locator('[data-demo="preview"]');
+        $hero = $page->getByRole('region', ['name' => 'Demo']);
 
         $first = $hero->getByRole('textbox', ['name' => 'Verification code']);
         $first->focus();
@@ -227,7 +236,7 @@ final class FormsTest extends DemoTestCase
     public function testOtpFieldPasteFillsAllTheSlots(): void
     {
         $page = $this->visitComponent('otp-field');
-        $hero = $page->getByRole('region', ['name' => 'Demo'])->locator('[data-demo="preview"]');
+        $hero = $page->getByRole('region', ['name' => 'Demo']);
 
         $hero->getByRole('textbox', ['name' => 'Verification code'])->click();
         // A paste event with the text (the PHP client can run the script two times).
@@ -242,41 +251,41 @@ final class FormsTest extends DemoTestCase
         $page = $this->visitComponent('otp-field');
 
         // The label names the first slot, and the other slots get their own label.
-        $labeled = $page->getByRole('region', ['name' => 'Labeling an OTP field'])->locator('[data-demo="preview"]');
+        $labeled = $page->getByRole('region', ['name' => 'Labeling an OTP field']);
         expect($labeled->getByRole('textbox', ['name' => 'Verification code']))->toHaveAttribute('id', 'labeled-1');
         expect($labeled->getByRole('textbox', ['name' => 'Character 2 of 6']))->toBeVisible();
 
         // In a Field, the label names the first slot, and the form gets the code.
-        $form = $page->getByRole('region', ['name' => 'Form integration'])->locator('[data-demo="preview"]');
+        $form = $page->getByRole('region', ['name' => 'Form integration']);
         $form->getByRole('textbox', ['name' => 'Verification code'])->focus();
         $page->keyboard()->type('123456');
         expect($form->locator('input[name="verificationCode"]'))->toHaveValue('123456');
 
         // Alphanumeric: letters and digits.
-        $recovery = $page->getByRole('region', ['name' => 'Alphanumeric verification codes'])->locator('[data-demo="preview"]');
+        $recovery = $page->getByRole('region', ['name' => 'Alphanumeric verification codes']);
         $recovery->getByRole('textbox', ['name' => 'Recovery code'])->focus();
         $page->keyboard()->type('a7c');
         expect($recovery->getByRole('textbox', ['name' => 'Character 3 of 6']))->toHaveValue('c');
 
         // The separator of a grouped layout.
-        expect($page->getByRole('region', ['name' => 'Grouped layouts'])->locator('[data-demo="preview"]')->getByRole('separator'))->toHaveAttribute('data-orientation', 'horizontal');
+        expect($page->getByRole('region', ['name' => 'Grouped layouts'])->getByRole('separator'))->toHaveAttribute('data-orientation', 'horizontal');
 
         // Custom normalization: the letters become capital letters, and a dash is refused.
-        $normalized = $page->getByRole('region', ['name' => 'Custom normalization'])->locator('[data-demo="preview"]');
+        $normalized = $page->getByRole('region', ['name' => 'Custom normalization']);
         $normalized->getByRole('textbox', ['name' => 'Recovery code'])->focus();
         $page->keyboard()->type('a-b');
         expect($normalized->getByRole('textbox', ['name' => 'Recovery code']))->toHaveValue('A');
         expect($normalized->getByRole('textbox', ['name' => 'Character 2 of 6']))->toHaveValue('B');
 
         // Masked entry: the slots are password inputs.
-        expect($page->getByRole('region', ['name' => 'Masked entry'])->locator('[data-demo="preview"]')->locator('input[data-phem-otp-field-target="input"]')->first())->toHaveAttribute('type', 'password');
+        expect($page->getByRole('region', ['name' => 'Masked entry'])->locator('input[data-phem-otp-field-target="input"]')->first())->toHaveAttribute('type', 'password');
     }
 
     public function testSliderMovesWithTheKeyboard(): void
     {
         $page = $this->visitComponent('slider');
 
-        $thumb = $page->getByRole('region', ['name' => 'Demo'])->locator('[data-demo="preview"]')->getByRole('slider', ['name' => 'Volume']);
+        $thumb = $page->getByRole('region', ['name' => 'Demo'])->getByRole('slider', ['name' => 'Volume']);
         expect($thumb)->toHaveValue('25');
 
         $thumb->focus();
@@ -291,7 +300,7 @@ final class FormsTest extends DemoTestCase
     public function testSliderMovesWithAPointerDrag(): void
     {
         $page = $this->visitComponent('slider');
-        $hero = $page->getByRole('region', ['name' => 'Demo'])->locator('[data-demo="preview"]');
+        $hero = $page->getByRole('region', ['name' => 'Demo']);
         $thumb = $hero->getByRole('slider', ['name' => 'Volume']);
         $control = $hero->locator('[data-slot="slider-control"]')->boundingBox();
         $y = $control['y'] + $control['height'] / 2;
@@ -314,12 +323,12 @@ final class FormsTest extends DemoTestCase
         $page = $this->visitComponent('slider');
 
         // A range: each thumb has its own name and value.
-        $range = $page->getByRole('region', ['name' => 'Range slider'])->locator('[data-demo="preview"]');
+        $range = $page->getByRole('region', ['name' => 'Range slider']);
         expect($range->getByRole('slider', ['name' => 'Minimum value']))->toHaveValue('25');
         expect($range->getByRole('slider', ['name' => 'Maximum value']))->toHaveValue('45');
 
         // The steps: an arrow key adds the step, Shift with an arrow key the large step.
-        $speed = $page->getByRole('region', ['name' => 'Steps'])->locator('[data-demo="preview"]')->getByRole('slider', ['name' => 'Playback speed']);
+        $speed = $page->getByRole('region', ['name' => 'Steps'])->getByRole('slider', ['name' => 'Playback speed']);
         $speed->focus();
         $page->keyboard()->press('ArrowRight');
         expect($speed)->toHaveValue('500');
@@ -327,7 +336,7 @@ final class FormsTest extends DemoTestCase
         expect($speed)->toHaveValue('700');
 
         // The edge alignment keeps the thumb in the control at the max.
-        $edge = $page->getByRole('region', ['name' => 'Thumb alignment'])->locator('[data-demo="preview"]');
+        $edge = $page->getByRole('region', ['name' => 'Thumb alignment']);
         $edge->getByRole('slider', ['name' => 'Volume'])->focus();
         $page->keyboard()->press('End');
         $right = $edge->locator('[data-phem-slider-target="thumb"]')->evaluate('el => el.getBoundingClientRect().right');
@@ -335,14 +344,14 @@ final class FormsTest extends DemoTestCase
         self::assertLessThanOrEqual($control + 0.5, $right);
 
         // Vertical: ArrowUp raises the value.
-        $vertical = $page->getByRole('region', ['name' => 'Vertical'])->locator('[data-demo="preview"]')->getByRole('slider', ['name' => 'Volume']);
+        $vertical = $page->getByRole('region', ['name' => 'Vertical'])->getByRole('slider', ['name' => 'Volume']);
         expect($vertical)->toHaveAttribute('aria-orientation', 'vertical');
         $vertical->focus();
         $page->keyboard()->press('ArrowUp');
         expect($vertical)->toHaveValue('36');
 
         // In a form, the inputs have the name of the slider.
-        $form = $page->getByRole('region', ['name' => 'Form integration'])->locator('[data-demo="preview"]');
+        $form = $page->getByRole('region', ['name' => 'Form integration']);
         expect($form->locator('input[name="volume"]'))->toHaveValue('50');
         expect($form->locator('input[name="price[]"]'))->toHaveCount(2);
     }

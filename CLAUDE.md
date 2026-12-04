@@ -33,8 +33,9 @@ and their gallery is `demo/`. The old `phem/ui-base` package and repository are 
   `src/Ui/`.
 - A change of a controller or of a core component that changes a component of `src/Ui/` changes
   the component, its examples, its tests and `docs/ui.md` in the same change.
-- Run `make test-ui` after a change in `src/Ui/` or `examples/ui/`, and `make test-demo` after a
-  change that a real browser must check.
+- Run `make test-ui` after a change in `src/Ui/` or `examples/ui/`, and
+  `make test-e2e ARGS="tests/BaseUi"` (the browser tests of the examples, `e2e/tests/BaseUi/`)
+  after a change that a real browser must check.
 
 ## Docs
 

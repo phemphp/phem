@@ -1,18 +1,27 @@
 <?php
 
+/*
+ * This file is part of the Phem package.
+ *
+ * (c) Yonel Ceruto <open@yceruto.dev>
+ *
+ * For the full copyright and license information, please view the LICENSE
+ * file that was distributed with this source code.
+ */
+
 declare(strict_types=1);
 
-namespace App\Tests;
+namespace App\Tests\BaseUi;
 
 use function Playwright\Testing\expect;
 
-final class MenusTest extends DemoTestCase
+final class MenusTest extends BaseUiTestCase
 {
     public function testMenuOpensAndTheKeyboardMovesTheHighlight(): void
     {
         $page = $this->visitComponent('menu');
 
-        $trigger = $page->getByRole('region', ['name' => 'Demo', 'exact' => true])->locator('[data-demo="preview"]')->getByRole('button', ['name' => 'Song']);
+        $trigger = $page->getByRole('region', ['name' => 'Demo', 'exact' => true])->getByRole('button', ['name' => 'Song']);
         $trigger->click();
         expect($page->getByRole('menu'))->toBeVisible();
         expect($trigger)->toHaveAttribute('aria-expanded', 'true');
@@ -45,7 +54,7 @@ final class MenusTest extends DemoTestCase
     public function testMenuHomeAndADisabledItem(): void
     {
         $page = $this->visitComponent('menu');
-        $trigger = $page->getByRole('region', ['name' => 'Demo', 'exact' => true])->locator('[data-demo="preview"]')->getByRole('button', ['name' => 'Song']);
+        $trigger = $page->getByRole('region', ['name' => 'Demo', 'exact' => true])->getByRole('button', ['name' => 'Song']);
 
         // The keys go to the menu after it opens and takes the focus.
         $trigger->click();
@@ -67,7 +76,7 @@ final class MenusTest extends DemoTestCase
     public function testMenuCheckboxItemsKeepTheirStateInTheBrowser(): void
     {
         $page = $this->visitComponent('menu');
-        $page->getByRole('region', ['name' => 'Group labels', 'exact' => true])->locator('[data-demo="preview"]')->getByRole('button', ['name' => 'View'])->click();
+        $page->getByRole('region', ['name' => 'Group labels', 'exact' => true])->getByRole('button', ['name' => 'View'])->click();
 
         // With `defaultChecked` and no handler, the browser keeps the state, and the menu stays open.
         $minimap = $page->getByRole('menuitemcheckbox', ['name' => 'Minimap']);
@@ -85,7 +94,7 @@ final class MenusTest extends DemoTestCase
     public function testMenuExamples(): void
     {
         $page = $this->visitComponent('menu');
-        $region = fn (string $name) => $page->getByRole('region', ['name' => $name, 'exact' => true])->locator('[data-demo="preview"]');
+        $region = fn (string $name) => $page->getByRole('region', ['name' => $name, 'exact' => true]);
         $menu = $page->getByRole('menu');
         $texts = function ($locator, array $texts): void {
             expect($locator)->toHaveCount(\count($texts));
@@ -184,7 +193,7 @@ final class MenusTest extends DemoTestCase
         expect($menu)->toHaveCount(0);
 
         // Controlled mode: the button opens the menu next to the second trigger.
-        $controlled = $region('Controlled mode with multiple triggers');
+        $controlled = $region('Controlled mode');
         $controlled->getByRole('button', ['name' => 'Open playback (controlled)'])->click();
         $texts($menu->getByRole('menuitem'), ['Play', 'Add to queue']);
         expect($controlled->getByRole('button', ['name' => 'Playback', 'exact' => true]))->toHaveAttribute('aria-expanded', 'true');
@@ -252,7 +261,7 @@ final class MenusTest extends DemoTestCase
     {
         $page = $this->visitComponent('context-menu');
 
-        $page->getByRole('region', ['name' => 'Demo'])->locator('[data-demo="preview"]')->getByText('Right click here')->click(['button' => 'right']);
+        $page->getByRole('region', ['name' => 'Demo'])->getByText('Right click here')->click(['button' => 'right']);
         $menu = $page->getByRole('menu');
         expect($menu)->toBeVisible();
         expect($page->getByRole('menuitem', ['name' => 'Favorite']))->toBeVisible();
@@ -264,7 +273,7 @@ final class MenusTest extends DemoTestCase
     public function testContextMenuOpensAtThePointerAndHasTheKeyboard(): void
     {
         $page = $this->visitComponent('context-menu');
-        $area = $page->getByRole('region', ['name' => 'Demo'])->locator('[data-demo="preview"]')->getByText('Right click here');
+        $area = $page->getByRole('region', ['name' => 'Demo'])->getByText('Right click here');
         $box = $area->boundingBox();
         $x = $box['x'] + 20;
         $y = $box['y'] + 20;
@@ -290,7 +299,7 @@ final class MenusTest extends DemoTestCase
         $page = $this->visitComponent('context-menu');
 
         // The same actions in the context menu of the card and in its menu button.
-        $card = $page->getByRole('region', ['name' => 'Using with Menu'])->locator('[data-demo="preview"]');
+        $card = $page->getByRole('region', ['name' => 'Using with Menu']);
         $card->getByText('Station Hofplein')->click(['button' => 'right']);
         expect($page->getByRole('menuitem', ['name' => 'Copy link']))->toBeVisible();
         $page->keyboard()->press('Escape');
@@ -301,7 +310,7 @@ final class MenusTest extends DemoTestCase
         $page->keyboard()->press('Escape');
 
         // The submenu of a context menu.
-        $page->getByRole('region', ['name' => 'Nested menu'])->locator('[data-demo="preview"]')->getByText('Right click here')->click(['button' => 'right']);
+        $page->getByRole('region', ['name' => 'Nested menu'])->getByText('Right click here')->click(['button' => 'right']);
         $page->getByRole('menuitem', ['name' => 'Add to Playlist'])->hover();
         expect($page->getByRole('menuitem', ['name' => 'New playlist…']))->toBeVisible();
     }
@@ -361,7 +370,7 @@ final class MenusTest extends DemoTestCase
     public function testNavigationMenuArrowKeysAndTheVariablesOfTheContent(): void
     {
         $page = $this->visitComponent('navigation-menu');
-        $hero = $page->getByRole('region', ['name' => 'Demo'])->locator('[data-demo="preview"]');
+        $hero = $page->getByRole('region', ['name' => 'Demo']);
         $overview = $hero->getByRole('button', ['name' => 'Overview']);
         $handbook = $hero->getByRole('button', ['name' => 'Handbook']);
 
@@ -388,7 +397,7 @@ final class MenusTest extends DemoTestCase
     public function testNavigationMenuOpensItsContentInTheViewport(): void
     {
         $page = $this->visitComponent('navigation-menu');
-        $hero = $page->getByRole('region', ['name' => 'Demo'])->locator('[data-demo="preview"]');
+        $hero = $page->getByRole('region', ['name' => 'Demo']);
 
         $overview = $hero->getByRole('button', ['name' => 'Overview']);
         $overview->click();
@@ -406,7 +415,7 @@ final class MenusTest extends DemoTestCase
     public function testNavigationMenuNestedSubmenus(): void
     {
         $page = $this->visitComponent('navigation-menu');
-        $example = $page->getByRole('region', ['name' => 'Nested submenus'])->locator('[data-demo="preview"]');
+        $example = $page->getByRole('region', ['name' => 'Nested submenus']);
 
         $overview = $example->getByRole('button', ['name' => 'Overview']);
         $overview->click();
@@ -457,7 +466,7 @@ final class MenusTest extends DemoTestCase
     public function testNavigationMenuNestedInlineSubmenus(): void
     {
         $page = $this->visitComponent('navigation-menu');
-        $example = $page->getByRole('region', ['name' => 'Nested inline submenus'])->locator('[data-demo="preview"]');
+        $example = $page->getByRole('region', ['name' => 'Nested inline submenus']);
 
         // The inner menu shows its default item in the panel of the outer menu.
         $product = $example->getByRole('button', ['name' => 'Product']);
@@ -480,7 +489,7 @@ final class MenusTest extends DemoTestCase
     public function testNavigationMenuLargeMenu(): void
     {
         $page = $this->visitComponent('navigation-menu');
-        $example = $page->getByRole('region', ['name' => 'Large menus'])->locator('[data-demo="preview"]');
+        $example = $page->getByRole('region', ['name' => 'Large menus']);
 
         $example->getByRole('button', ['name' => 'Components'])->click();
         expect($example->getByRole('link', ['name' => 'Accordion']))->toBeVisible();
