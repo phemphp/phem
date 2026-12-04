@@ -7,6 +7,170 @@
                 "autoimport": {
                     "@phem/phem/dist/phem.css": true
                 }
+            },
+            "optimistic": {
+                "enabled": true,
+                "fetch": "lazy"
+            },
+            "collapsible": {
+                "enabled": true,
+                "fetch": "lazy"
+            },
+            "accordion": {
+                "enabled": true,
+                "fetch": "lazy"
+            },
+            "depends": {
+                "enabled": true,
+                "fetch": "lazy"
+            },
+            "dialog": {
+                "enabled": true,
+                "fetch": "lazy"
+            },
+            "popover": {
+                "enabled": true,
+                "fetch": "lazy"
+            },
+            "tooltip": {
+                "enabled": true,
+                "fetch": "lazy"
+            },
+            "menu": {
+                "enabled": true,
+                "fetch": "lazy"
+            },
+            "context-menu": {
+                "enabled": true,
+                "fetch": "lazy"
+            },
+            "combobox": {
+                "enabled": true,
+                "fetch": "lazy"
+            },
+            "tabs": {
+                "enabled": true,
+                "fetch": "lazy"
+            },
+            "toast": {
+                "enabled": true,
+                "fetch": "lazy"
+            },
+            "clipboard": {
+                "enabled": true,
+                "fetch": "lazy"
+            },
+            "autofocus": {
+                "enabled": true,
+                "fetch": "lazy"
+            },
+            "confirm": {
+                "enabled": true,
+                "fetch": "lazy"
+            },
+            "sortable": {
+                "enabled": true,
+                "fetch": "lazy"
+            },
+            "count": {
+                "enabled": true,
+                "fetch": "lazy"
+            },
+            "reveal": {
+                "enabled": true,
+                "fetch": "lazy"
+            },
+            "checkbox-group": {
+                "enabled": true,
+                "fetch": "lazy"
+            },
+            "time": {
+                "enabled": true,
+                "fetch": "lazy"
+            },
+            "scrollspy": {
+                "enabled": true,
+                "fetch": "lazy"
+            },
+            "theme": {
+                "enabled": true,
+                "fetch": "lazy"
+            },
+            "palette": {
+                "enabled": true,
+                "fetch": "lazy"
+            },
+            "install": {
+                "enabled": true,
+                "fetch": "lazy"
+            },
+            "image-input": {
+                "enabled": true,
+                "fetch": "lazy"
+            },
+            "toggle": {
+                "enabled": true,
+                "fetch": "lazy"
+            },
+            "toggle-group": {
+                "enabled": true,
+                "fetch": "lazy"
+            },
+            "toolbar": {
+                "enabled": true,
+                "fetch": "lazy"
+            },
+            "radio-group": {
+                "enabled": true,
+                "fetch": "lazy"
+            },
+            "button": {
+                "enabled": true,
+                "fetch": "lazy"
+            },
+            "avatar": {
+                "enabled": true,
+                "fetch": "lazy"
+            },
+            "field": {
+                "enabled": true,
+                "fetch": "lazy"
+            },
+            "form": {
+                "enabled": true,
+                "fetch": "lazy"
+            },
+            "number-field": {
+                "enabled": true,
+                "fetch": "lazy"
+            },
+            "otp-field": {
+                "enabled": true,
+                "fetch": "lazy"
+            },
+            "slider": {
+                "enabled": true,
+                "fetch": "lazy"
+            },
+            "scroll-area": {
+                "enabled": true,
+                "fetch": "lazy"
+            },
+            "select": {
+                "enabled": true,
+                "fetch": "lazy"
+            },
+            "menubar": {
+                "enabled": true,
+                "fetch": "lazy"
+            },
+            "navigation-menu": {
+                "enabled": true,
+                "fetch": "lazy"
+            },
+            "drawer-provider": {
+                "enabled": true,
+                "fetch": "lazy"
             }
         }
     },

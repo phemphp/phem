@@ -131,7 +131,8 @@ function NavigationMenuContent(?Html $children = null, mixed ...$rest): Node
 
 /**
  * A link. In the list, it has the look of a trigger. In a content, it is a card: give it the
- * `card` prop. Give the link of the current page `aria-current="page"`.
+ * `card` prop. Give the link of the current page `aria-current="page"`. It renders an `<a>`, so
+ * Turbo opens its page with client-side routing.
  */
 #[Component]
 function NavigationMenuLink(string $href, bool $card = false, ?Html $children = null, mixed ...$rest): Node

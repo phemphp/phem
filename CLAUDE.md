@@ -13,17 +13,18 @@ This project has no release yet. We are still designing it, so the public API ca
 
 The repository root is the `phem/phem` Composer package (`src/`, `config/`, `templates/`,
 `assets/`, `examples/`, `bin/phemc`). The compiler (`compiler/`), the editor support (`editors/`),
-the docs (`docs/`), the docs website (`website/`), the demo of the Base UI components (`demo/`) and
-the Docker dev image (`docker/`) live in the same repository, so one change can update all of
-them. `.gitattributes` keeps them out of the Composer dist (except `docs/ui.md`, the guide of the
-components).
+the docs (`docs/`), the docs website (`website/`, with the Components pages of the Base UI
+components) and the Docker dev image (`docker/`) live in the same repository, so one change can
+update all of them. `.gitattributes` keeps them out of the Composer dist (except `docs/ui.md`, the
+guide of the components).
 
 ### Base UI components
 
 The Base UI components (styled with Tailwind CSS v4) are in `src/Ui/` (namespace `Phem\Ui`). Their
 theme is `assets/ui/theme.css`, their examples are in `examples/ui/` (namespace
 `Phem\Ui\Examples`), their doc and guide is `docs/ui.md`, their render tests are in `tests/Ui/`,
-and their gallery is `demo/`. The old `phem/ui-base` package and repository are replaced.
+their browser tests are in `e2e/tests/BaseUi/`, and their gallery is the Components pages of the
+website (`website/src/pages/ui/`). The old `phem/ui-base` package and repository are replaced.
 
 - The components use only the public API of phem: the components, the controllers and their
   documented attributes. The core (`src/` except `src/Ui/`, `config/`, `templates/`,
@@ -33,8 +34,9 @@ and their gallery is `demo/`. The old `phem/ui-base` package and repository are 
   `src/Ui/`.
 - A change of a controller or of a core component that changes a component of `src/Ui/` changes
   the component, its examples, its tests and `docs/ui.md` in the same change.
-- Run `make test-ui` after a change in `src/Ui/` or `examples/ui/`, and `make test-demo` after a
-  change that a real browser must check.
+- Run `make test-ui` after a change in `src/Ui/` or `examples/ui/`, and
+  `make test-e2e ARGS="tests/BaseUi"` (the browser tests of the examples, `e2e/tests/BaseUi/`)
+  after a change that a real browser must check.
 
 ## Docs
 

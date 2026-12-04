@@ -8,7 +8,9 @@ interface Props {
 }
 
 const { current } = Astro.props;
-const section = 'tutorial' === current ? 'tutorial' : current ? 'docs' : undefined;
+// The guide of the Base UI components (docs/ui.md) and the Components pages are the Components
+// section.
+const section = 'tutorial' === current ? 'tutorial' : 'ui' === current || current?.startsWith('ui/') ? 'components' : current ? 'docs' : undefined;
 ---
 <a class="ph-skip" href="#main">Skip to content</a>
 <header class="ph-header">
@@ -19,6 +21,7 @@ const section = 'tutorial' === current ? 'tutorial' : current ? 'docs' : undefin
         <nav class="ph-header__nav" aria-label="Main">
             <a class="ph-header__link" href="/introduction/" aria-current={'docs' === section ? 'page' : undefined}>Docs</a>
             <a class="ph-header__link" href="/tutorial/" aria-current={'tutorial' === section ? 'page' : undefined}>Tutorial</a>
+            <a class="ph-header__link" href="/ui/" aria-current={'components' === section ? 'page' : undefined}>Components</a>
         </nav>
         <div class="ph-header__end">
             <button class="ph-search-trigger" type="button" data-ph-search-open>

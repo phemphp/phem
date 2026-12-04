@@ -9,9 +9,9 @@ use Phem\Ui\Tooltip;
 use function Phem\Ui\{TooltipArrow, TooltipPopup, TooltipTrigger, TooltipViewport};
 
 /**
- * The hero: a toolbar with a tooltip on each button.
- *
  * A popup that appears when an element is hovered or focused, showing a hint for sighted users.
+ *
+ * The hero: a toolbar with a tooltip on each button.
  */
 #[Component]
 function TooltipHeroDemo(): Node

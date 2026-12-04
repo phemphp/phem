@@ -1,15 +1,18 @@
 ---
-// Design system: PrevNext, in the order of the navigation.
-import { pages } from '../navigation';
+// Design system: PrevNext, in the order of the navigation. `items` replaces the pages of the docs
+// (the Components pages, src/ui.ts).
+import { type NavPage, pages } from '../navigation';
 import Icon from './Icon.astro';
 
 interface Props {
     slug: string;
+    items?: NavPage[];
 }
 
-const index = pages.findIndex((page) => page.slug === Astro.props.slug);
-const prev = pages[index - 1];
-const next = pages[index + 1];
+const { slug, items = pages } = Astro.props;
+const index = items.findIndex((page) => page.slug === slug);
+const prev = items[index - 1];
+const next = items[index + 1];
 ---
 <nav class="ph-pager" aria-label="Pagination">
     {prev && (

@@ -19,6 +19,10 @@ use Phem\{Html, Node};
  * The triggers and the close buttons of the other components render this Button, so a replacement
  * of it (`#[Component(replaces: Button::class)]`) changes them too.
  *
+ * Do not render a link with `tag="a"`: a link has its own semantics, and `tag` needs a tag that
+ * can take the semantics of a button. Style the `<a>` element directly when a link must look like
+ * a button.
+ *
  * @aliases submit, action, link button
  */
 #[Component]

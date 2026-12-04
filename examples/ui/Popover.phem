@@ -8,9 +8,9 @@ use Phem\Node;
 use function Phem\Ui\{Avatar, AvatarImage, Popover, PopoverArrow, PopoverDescription, PopoverPayload, PopoverPopup, PopoverTitle, PopoverTrigger, PopoverViewport};
 
 /**
- * The hero: a popover with its trigger in the root.
- *
  * An accessible popup anchored to a button.
+ *
+ * The hero: a popover with its trigger in the root.
  */
 #[Component]
 function PopoverHeroDemo(): Node

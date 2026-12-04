@@ -16,6 +16,10 @@ on:
       - "templates/**"
       - "assets/dist/**"
       - "compiler/**"
+      # The Components pages show the Base UI components, their theme and their examples.
+      - "assets/ui/**"
+      - "examples/ui/**"
+      - "composer.json"
   pull_request:
     paths:
       - "CHANGELOG.md"
@@ -29,6 +33,10 @@ on:
       - "templates/**"
       - "assets/dist/**"
       - "compiler/**"
+      # The Components pages show the Base UI components, their theme and their examples.
+      - "assets/ui/**"
+      - "examples/ui/**"
+      - "composer.json"
   workflow_dispatch:
 permissions: {}
 concurrency:

@@ -1,0 +1,126 @@
+#!/usr/bin/env php
+<?php
+
+/*
+ * This file is part of the Phem package.
+ *
+ * (c) Yonel Ceruto <open@yceruto.dev>
+ *
+ * For the full copyright and license information, please view the LICENSE
+ * file that was distributed with this source code.
+ */
+
+declare(strict_types=1);
+
+// Writes a page for each family of the Phem\Ui examples (examples/ui/<Family>.phem) in
+// src/BaseUi/, for the tests of tests/BaseUi/: `/base-ui/alert-dialog` renders each example of
+// AlertDialog.phem in a region. The region of the hero example (`…HeroDemo`) is "Demo". The region
+// of another example has the title of its docblock: the text before the first colon. bin/test runs
+// this script, and git ignores its output.
+
+$root = dirname(__DIR__);
+$out = $root.'/src/BaseUi';
+
+// The examples that phemc compiles: the installed phem/phem (its `extra.phem.examples`).
+$examples = $root.'/vendor/phem/phem/examples/ui';
+
+// The examples of phemc: the components with a docblock that are not helpers of other examples.
+$phemc = getenv('PHEMC_BIN') ?: 'vendor/bin/phemc';
+exec(sprintf('cd %s && %s examples --format json', escapeshellarg($root), escapeshellarg($phemc)), $lines, $code);
+if (0 !== $code) {
+    fwrite(STDERR, "phemc examples failed:\n".implode("\n", $lines)."\n");
+    exit(1);
+}
+
+$titles = [];
+
+foreach (json_decode(implode("\n", $lines), true, flags: JSON_THROW_ON_ERROR) as $example) {
+    if (str_starts_with($example['key'], 'Phem\\Ui\\Examples\\')) {
+        $titles[substr($example['key'], strlen('Phem\\Ui\\Examples\\'))] = $example['title'];
+    }
+}
+
+if (is_dir($out)) {
+    array_map('unlink', glob($out.'/*.phem') ?: []);
+} else {
+    mkdir($out, 0o777, true);
+}
+
+$written = [];
+foreach (glob($examples.'/*.phem') ?: [] as $file) {
+    $family = basename($file, '.phem');
+    $slug = strtolower((string) preg_replace('/(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])/', '-', $family));
+
+    // The examples of the file, in the order of the file.
+    preg_match_all('/^#\[Component[^\n]*\n(?:final )?(function|class) (\w+)/m', (string) file_get_contents($file), $matches, PREG_SET_ORDER);
+
+    $functions = [];
+    $classes = [];
+    $regions = [];
+
+    foreach ($matches as [, $kind, $name]) {
+        if (!isset($titles[$name])) {
+            continue;
+        }
+
+        $title = str_ends_with($name, 'HeroDemo') ? 'Demo' : rtrim(explode(':', $titles[$name], 2)[0], '.');
+        if (1 === preg_match('/["{}<>`&]/', $title)) {
+            fwrite(STDERR, sprintf("The title \"%s\" of the example %s has a character that a region name cannot have.\n", $title, $name));
+            exit(1);
+        }
+
+        $written[$name] = true;
+
+        if ('function' === $kind) {
+            $functions[] = $name;
+        } else {
+            $classes[] = $name;
+        }
+
+        $regions[] = sprintf('            <BaseUiExample title="%s">'."\n".'                <%s />'."\n".'            </BaseUiExample>', $title, $name);
+    }
+
+    if ([] === $regions) {
+        continue;
+    }
+
+    $uses = "use Phem\\Attribute\\Page;\nuse Phem\\Node;\n";
+    if ([] !== $classes) {
+        $uses .= 'use Phem\\Ui\\Examples\\{'.implode(', ', $classes)."};\n";
+    }
+
+    $uses .= "\nuse function App\\Ui\\Layout\\{BaseUiExample, BaseUiPage};\n";
+    if ([] !== $functions) {
+        $uses .= 'use function Phem\\Ui\\Examples\\{'.implode(', ', $functions)."};\n";
+    }
+
+    $regions = implode("\n", $regions);
+    $name = trim((string) preg_replace('/(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])/', ' ', $family));
+
+    file_put_contents($out.'/'.$family.'Page.phem', <<<PHEM
+        <?phem
+
+        // Written by bin/base-ui-pages from examples/ui/{$family}.phem.
+
+        namespace App\\BaseUi;
+
+        {$uses}
+        #[Page('/base-ui/{$slug}')]
+        function {$family}Page(): Node
+        {
+            return (
+                <BaseUiPage title="{$name}">
+        {$regions}
+                </BaseUiPage>
+            );
+        }
+
+        PHEM);
+}
+
+// Each example of phemc has a region: an example that the files do not have is an error.
+$missing = array_diff_key($titles, $written);
+if ([] !== $missing) {
+    fwrite(STDERR, sprintf("These examples of phemc are not in %s: %s.\n", $examples, implode(', ', array_keys($missing))));
+    exit(1);
+}

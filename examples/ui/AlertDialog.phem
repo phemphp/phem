@@ -9,9 +9,9 @@ use Phem\Ui\{Align, Menu};
 use function Phem\Ui\{AlertDialog, AlertDialogClose, AlertDialogDescription, AlertDialogPayload, AlertDialogPopup, AlertDialogTitle, AlertDialogTrigger, MenuItem, MenuPopup, MenuSeparator, MenuTrigger};
 
 /**
- * The hero: an alert dialog with its trigger in the root.
- *
  * A dialog that requires a user response to proceed.
+ *
+ * The hero: an alert dialog with its trigger in the root.
  */
 #[Component]
 function AlertDialogHeroDemo(): Node

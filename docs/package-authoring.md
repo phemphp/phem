@@ -540,6 +540,7 @@ The test kernel works like this:
 - **Package as an app sees it**: `phemc` also reads `extra.phem.source` from the root `composer.json` and compiles the package as a package, so its pages need a route import
 - **Bundles and routes**: FrameworkBundle, TwigBundle, StimulusBundle, and PhemBundle, with `framework.test` and the `routing.controllers` routes. Override `registerBundles()`, `configureContainer()`, or `configureRoutes()` to add more, and call the parent method.
 - **Directories**: override `sourceDir()` for another test app directory, and `buildDir()` for another `phemc` output directory. The default is `var/phem`, which is also the `phem.build_dir` option.
+- **Examples**: override `examplesOf()` to compile the [examples](#help-coding-agents-use-the-components) of packages too, as `phemc build --examples-of` does. It returns the package names, for example `['acme/ui']`. The default is no package.
 
 The tests use `InteractsWithPhem`, as in an app (see [Test components and pages](testing.md)):
 

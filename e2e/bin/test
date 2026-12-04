@@ -6,11 +6,17 @@ cd /app/e2e
 
 composer install --quiet --no-interaction
 
+# The pages of the Phem\Ui examples (src/BaseUi/), before the kernel compiles the sources, and
+# their Tailwind CSS.
+bin/base-ui-pages
+
 # importmap:install boots the kernel (phemc and the container): only when the importmap changed.
 if [ ! -d assets/vendor ] || [ importmap.php -nt assets/vendor ]; then
     bin/console importmap:install --quiet
     touch assets/vendor
 fi
+
+bin/console tailwind:build --quiet
 
 # Each run starts with no data and no failures: a changed schema applies, and var/failures/ has
 # the failures of this run only.

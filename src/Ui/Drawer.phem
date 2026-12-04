@@ -57,6 +57,17 @@ enum SwipeDirection: string
  * With `virtualKeyboard` (Base UI Drawer.VirtualKeyboardProvider), the popup gets
  * `--drawer-keyboard-inset` while the keyboard of the device is open.
  *
+ * Animate the open, the close, the swipes and the stack with CSS: the popup gets
+ * `data-starting-style` when it starts to open and `data-ending-style` when it starts to close.
+ * `--nested-drawers` is the depth in the stack (`0` for the frontmost drawer), and
+ * `--drawer-height` and `--drawer-frontmost-height` align the drawers behind it when the heights
+ * are not the same. A drawer behind the frontmost one gets `data-nested-drawer-open`, and
+ * `data-nested-drawer-swiping` while the frontmost one moves. `--drawer-swipe-movement-x`,
+ * `--drawer-swipe-movement-y` and `--drawer-snap-point-offset` give the drag and snap offsets,
+ * `data-swipe-direction` with `data-ending-style` gives the direction of the close,
+ * `--drawer-swipe-progress` fades the backdrop, and `--drawer-swipe-strength` scales the duration
+ * of the release.
+ *
  * @aliases sheet, side panel, bottom sheet, off-canvas, slide-over
  */
 #[Component, Provide]

@@ -1,19 +1,21 @@
 ---
 // Design system: SidebarNav. The drawer (MobileNav) uses the same markup. With "pill", one
 // highlight slides to the link under the pointer, and back to the current page when the pointer
-// leaves the nav.
-import { navigation } from '../navigation';
+// leaves the nav. `groups` replaces the docs navigation (the Components pages, src/ui.ts).
+import { type NavGroup, navigation } from '../navigation';
 
 interface Props {
     current?: string;
     pill?: boolean;
+    groups?: NavGroup[];
+    label?: string;
 }
 
-const { current, pill = false } = Astro.props;
+const { current, pill = false, groups = navigation, label = 'Documentation' } = Astro.props;
 ---
-<nav class="ph-nav" aria-label="Documentation" data-nav-pill={pill ? '' : undefined}>
+<nav class="ph-nav" aria-label={label} data-nav-pill={pill ? '' : undefined}>
     {pill && <span class="nav-pill" aria-hidden="true"></span>}
-    {navigation.map((group) => (
+    {groups.map((group) => (
         <div class="ph-nav__group">
             <p class="ph-nav__title">{group.title}</p>
             {group.pages.map((page) => (

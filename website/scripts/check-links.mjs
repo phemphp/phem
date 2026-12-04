@@ -1,5 +1,7 @@
 // Checks the internal links of the built site (dist/): each page and each #anchor must exist.
-// The docs keep relative .md links for GitHub, so a typo there shows here, not on GitHub.
+// The docs keep relative .md links for GitHub, so a typo there shows here, not on GitHub. The
+// pages of sandbox/ are not pages of the site: the previews of the Base UI examples link to the
+// paths of their sample data (a navigation menu of base-ui.com). Their assets must exist.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 
@@ -18,8 +20,13 @@ const errors = [];
 
 for (const [file, { html }] of pages) {
     const page = `/${file.replace(/index\.html$/, '')}`;
+    const preview = file.startsWith('sandbox/');
 
-    for (const [, href] of html.matchAll(/<[a-z][^>]*\shref="([^"]+)"/g)) {
+    for (const [, tag, href] of html.matchAll(/<([a-z]+)[^>]*\shref="([^"]+)"/g)) {
+        if (preview && 'link' !== tag) {
+            continue;
+        }
+
         const url = new URL(href.replaceAll('&amp;', '&'), `https://site${page}`);
 
         if ('https://site' !== url.origin) {

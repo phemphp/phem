@@ -1,0 +1,41 @@
+<?phem
+
+namespace App\Ui\Preview;
+
+use Phem\Attribute\Component;
+use Phem\{Head, Html, Node, Root};
+
+/**
+ * The page of the preview of one Base UI example on the Components pages of the website. The
+ * build (website/sandbox/build.php) renders it to a static HTML file: the `ui` entrypoint loads
+ * the Tailwind CSS and the phem controllers, so the example works with no PHP. The sandbox runs
+ * the same page with php-wasm for an example that sends events.
+ *
+ * The background is on <main>, not on <body>: the canvas of the page stays transparent, for the
+ * full-page popups of assets/ui.js.
+ *
+ * The script takes the theme of the website page that shows the preview, and its changes. A page
+ * with no parent (opened on its own) keeps its theme. The script has no quote and no character
+ * that the escape of the output changes.
+ */
+#[Component]
+function Preview(string $title, Html $children): Node
+{
+    return (
+        <html lang="en">
+            <head>
+                <meta charset="utf-8" />
+                <meta name="viewport" content="width=device-width, initial-scale=1" />
+                <Head><title>{{ title }}</title></Head>
+                <script>{{ '(function () { if (window.parent === window) { return; } try { var page = window.parent.document.documentElement; var sync = function () { if (page.dataset.theme) { document.documentElement.dataset.theme = page.dataset.theme; } }; sync(); new MutationObserver(sync).observe(page, { attributes: true }); } catch (error) {} })();' }}</script>
+                {{ head() }}
+                {{ importmap('ui') }}
+            </head>
+            <body className="text-foreground antialiased">
+                <Root>
+                    <main className="flex min-h-80 items-center justify-center bg-background p-10">{{ children }}</main>
+                </Root>
+            </body>
+        </html>
+    );
+}

@@ -1,0 +1,168 @@
+import { expect, test } from '@playwright/test';
+
+// The Components pages (src/pages/ui/[slug].astro): each example of a Base UI family in a static
+// preview, with its code. The previews work with the phem controllers only: no PHP runs.
+test('shows the examples of a family with a working preview', async ({ page }) => {
+    await page.goto('/ui/dialog/');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Dialog');
+    await expect(page.locator('.ph-lead')).toHaveText('A popup that opens on top of the entire page.');
+    await expect(page.getByRole('heading', { level: 3, name: 'Close confirmation' })).toBeVisible();
+
+    // The dialog of the hero example opens in its preview.
+    const hero = page.locator('.ui-demo').first();
+    const preview = hero.frameLocator('iframe');
+    await preview.getByRole('button', { name: 'View notifications' }).click();
+    await expect(preview.getByRole('dialog', { name: 'Notifications' })).toBeVisible();
+    await preview.getByRole('button', { name: 'Close' }).click();
+    await expect(preview.getByRole('dialog', { name: 'Notifications' })).toBeHidden();
+});
+
+test('shows the code of an example in its Code tab', async ({ page }) => {
+    await page.goto('/ui/dialog/');
+    const state = page.locator('.ui-example', { has: page.getByRole('heading', { name: 'State', exact: true }) });
+
+    await state.getByRole('tab', { name: 'Code' }).click();
+    await expect(state.getByRole('tab', { name: 'Code' })).toHaveAttribute('aria-selected', 'true');
+    await expect(state.locator('.ui-demo__preview')).toBeHidden();
+    await expect(state.locator('.ui-demo__code')).toContainText('function DialogStateDemo(): Node');
+    await expect(state.locator('.ui-demo__code')).toContainText('use function Phem\\Ui\\{DialogClose, DialogPopup, DialogTitle, DialogTrigger};');
+});
+
+test('follows the theme of the site', async ({ page }) => {
+    await page.goto('/ui/button/');
+    const html = page.locator('.ui-demo').first().frameLocator('iframe').locator('html');
+
+    await page.evaluate(() => document.documentElement.setAttribute('data-theme', 'dark'));
+    await expect(html).toHaveAttribute('data-theme', 'dark');
+    await page.evaluate(() => document.documentElement.setAttribute('data-theme', 'light'));
+    await expect(html).toHaveAttribute('data-theme', 'light');
+});
+
+test('lists the families in the Components navigation', async ({ page }) => {
+    await page.goto('/ui/');
+    const nav = page.getByRole('navigation', { name: 'Components' }).first();
+
+    await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Components' })).toHaveAttribute('aria-current', 'page');
+    await expect(nav.getByRole('link', { name: 'Alert Dialog' })).toHaveAttribute('href', '/ui/alert-dialog/');
+    await nav.getByRole('link', { name: 'OTP Field' }).click();
+    await expect(page).toHaveURL('/ui/otp-field/');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('OTP Field');
+});
+
+test('runs an example that sends events with PHP in the browser', async ({ page }) => {
+    test.setTimeout(120_000);
+    await page.goto('/ui/autocomplete/');
+    const example = page.locator('.ui-example', { has: page.getByRole('heading', { name: 'Async search', exact: true }) });
+    const frame = example.locator('iframe');
+
+    // The static page has no PHP to answer its events: it is inert until the run.
+    await expect(frame).toHaveAttribute('inert', '');
+    await example.getByRole('button', { name: 'Run the example' }).click();
+    await expect(frame).not.toHaveAttribute('inert');
+    await expect(frame).toHaveAttribute('src', /\/sandbox\/run\/[^/]+\/ui\/ui\/autocomplete-async$/);
+
+    // The handler of the input searches the movies in PHP.
+    const app = example.frameLocator('iframe');
+    await app.getByRole('combobox', { name: 'Search movies by name or year' }).fill('Pulp', { timeout: 60_000 });
+    await expect(app.getByRole('option', { name: /Pulp Fiction/ })).toBeVisible({ timeout: 30_000 });
+    await expect(example.getByRole('button', { name: 'Reset' })).toBeVisible();
+});
+
+test('shows the static preview of the examples with no events', async ({ page }) => {
+    await page.goto('/ui/autocomplete/');
+    const hero = page.locator('.ui-demo').first();
+
+    await expect(hero.getByRole('button', { name: 'Run the example' })).toHaveCount(0);
+    await expect(hero.locator('iframe')).not.toHaveAttribute('inert');
+});
+
+test('keeps the examples in the order of their file', async ({ page }) => {
+    // ButtonLoadingDemo is a class: it comes after the function ButtonAnotherTagDemo.
+    await page.goto('/ui/button/');
+    await expect(page.locator('.ui-example h3')).toHaveText(['Rendering as another tag', 'Loading states']);
+});
+
+test('opens a preview on its own', async ({ page }) => {
+    // With no parent page, the preview keeps its theme: the theme script does not loop.
+    await page.goto('/sandbox/build/ui/dialog-state.html');
+    await expect(page.getByRole('button', { name: 'Open' })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.dataset.theme)).toBeUndefined();
+});
+
+test('finds the Components pages in the search', async ({ request }) => {
+    const { pages, sections } = await (await request.get('/search.json')).json();
+
+    expect(pages).toContainEqual({ title: 'Combobox', path: 'Components › Combobox', href: '/ui/combobox/' });
+    expect(sections).toContainEqual({ title: 'Async search', path: 'Autocomplete › Async search', href: '/ui/autocomplete/#async-search' });
+});
+
+test('runs an example with #[MapForm]: the Serializer and the Validator are in the sandbox', async ({ page }) => {
+    test.setTimeout(120_000);
+    await page.goto('/ui/form/');
+    const example = page.locator('.ui-example', { has: page.getByRole('heading', { name: 'Validate with #[MapForm]', exact: true }) });
+
+    await example.getByRole('button', { name: 'Run the example' }).click();
+    await expect(example.locator('iframe')).not.toHaveAttribute('inert', '', { timeout: 60_000 });
+
+    const app = example.frameLocator('iframe');
+    await app.getByRole('textbox', { name: 'Name' }).fill('Ada');
+    await app.getByRole('textbox', { name: 'Age' }).fill('36');
+    await app.getByRole('button', { name: 'Submit' }).click();
+    await expect(app.getByText('Saved Ada, 36', { exact: true })).toBeVisible({ timeout: 30_000 });
+});
+
+test('keeps the links of an example in its preview', async ({ page }) => {
+    await page.goto('/ui/navigation-menu/');
+    const frame = page.locator('.ui-demo').first().locator('iframe');
+    const url = await frame.getAttribute('src');
+    const preview = page.locator('.ui-demo').first().frameLocator('iframe');
+
+    // The link goes to a page of base-ui.com that the website does not have: the click does nothing.
+    const link = preview.locator('a[href^="/"]').first();
+    await link.dispatchEvent('click');
+    // A navigation would start after the click: give it the time to show.
+    await page.waitForTimeout(500);
+    await expect(preview.locator('a[href^="/"]').first()).toBeAttached();
+    expect(await page.evaluate(() => document.querySelector<HTMLIFrameElement>('.ui-demo iframe')!.contentWindow!.location.pathname)).toBe(url);
+});
+
+test('opens a dialog of a preview over the whole page', async ({ page }) => {
+    await page.goto('/ui/dialog/');
+    const frame = page.locator('.ui-demo').first().locator('iframe');
+    const preview = page.locator('.ui-demo').first().frameLocator('iframe');
+    const box = (await frame.boundingBox())!;
+
+    // While the dialog is open, the iframe covers the window, and the trigger stays at its place.
+    await preview.getByRole('button', { name: 'View notifications' }).click();
+    await expect(preview.getByRole('dialog', { name: 'Notifications' })).toBeVisible();
+    await expect(frame).toHaveClass(/ui-demo__frame--overlay/);
+    expect(await frame.boundingBox()).toMatchObject({ x: 0, y: 0, width: page.viewportSize()!.width, height: page.viewportSize()!.height });
+    const trigger = (await preview.getByRole('button', { name: 'View notifications' }).boundingBox())!;
+    expect(trigger.y).toBeGreaterThan(box.y);
+    expect(trigger.y + trigger.height).toBeLessThan(box.y + box.height);
+
+    // The close puts the iframe back in its box.
+    await preview.getByRole('button', { name: 'Close' }).click();
+    await expect(frame).not.toHaveClass(/ui-demo__frame--overlay/);
+    expect((await frame.boundingBox())!.y).toBeCloseTo(box.y, 0);
+});
+
+test('opens a menu of a preview over the whole page', async ({ page }) => {
+    await page.goto('/ui/menu/');
+    const frame = page.locator('.ui-demo').first().locator('iframe');
+    const preview = page.locator('.ui-demo').first().frameLocator('iframe');
+    const box = (await frame.boundingBox())!;
+
+    await preview.getByRole('button', { name: 'Song' }).click();
+    const menu = preview.getByRole('menu');
+    await expect(menu).toBeVisible();
+
+    // The iframe covers the window: the box does not clip the menu.
+    await expect(frame).toHaveClass(/ui-demo__frame--overlay/);
+    expect(await frame.boundingBox()).toMatchObject({ x: 0, y: 0, width: page.viewportSize()!.width, height: page.viewportSize()!.height });
+
+    // A click on the page outside the menu closes it.
+    await page.mouse.click(5, box.y + 10);
+    await expect(menu).toHaveCount(0);
+    await expect(frame).not.toHaveClass(/ui-demo__frame--overlay/);
+});

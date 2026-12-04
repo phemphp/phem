@@ -1,0 +1,76 @@
+@import "tailwindcss";
+
+/* The theme switch (phem-theme): `<html>` gets `data-theme="light"` or `data-theme="dark"`. */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+/* The theme and the components of Phem\Ui. In an app: @import "../../vendor/phem/phem/assets/ui/theme.css"; */
+@import "../../../assets/ui/theme.css";
+
+/*
+ * A second theme: the neutral theme of shadcn/ui, with the lines of docs/ui.md for the shadcn look.
+ * `<html data-palette="shadcn">` turns it on: tests/BaseUi/ThemeTest.php sets it. The `base`
+ * palette needs no rules: it is the default of the theme. The rules have a higher specificity than
+ * the rules of the theme, also in dark mode.
+ */
+:root[data-palette="shadcn"] {
+    --radius: 0.625rem;
+    --background: oklch(1 0 0);
+    --foreground: oklch(0.145 0 0);
+    --popover: oklch(1 0 0);
+    --popover-foreground: oklch(0.145 0 0);
+    --primary: oklch(0.205 0 0);
+    --primary-foreground: oklch(0.985 0 0);
+    --muted: oklch(0.97 0 0);
+    --muted-foreground: oklch(0.556 0 0);
+    --accent: oklch(0.97 0 0);
+    --accent-foreground: oklch(0.205 0 0);
+    --destructive: oklch(0.577 0.245 27.325);
+    --border: oklch(0.922 0 0);
+    --input: oklch(0.922 0 0);
+    --ring: oklch(0.708 0 0);
+
+    --highlight: var(--accent);
+    --highlight-foreground: var(--accent-foreground);
+    --separator: var(--border);
+    --popup-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+    --disabled-foreground: var(--foreground);
+    --disabled-border: var(--input);
+    --disabled-opacity: 0.5;
+    --control-height: 2.25rem;
+    --drawer-overlay: var(--overlay);
+    --link: var(--primary);
+    --match: var(--primary);
+}
+
+:root[data-palette="shadcn"][data-theme="dark"] {
+    --background: oklch(0.145 0 0);
+    --foreground: oklch(0.985 0 0);
+    --popover: oklch(0.205 0 0);
+    --popover-foreground: oklch(0.985 0 0);
+    --primary: oklch(0.922 0 0);
+    --primary-foreground: oklch(0.205 0 0);
+    --muted: oklch(0.269 0 0);
+    --muted-foreground: oklch(0.708 0 0);
+    --accent: oklch(0.269 0 0);
+    --accent-foreground: oklch(0.985 0 0);
+    --destructive: oklch(0.704 0.191 22.216);
+    --border: oklch(1 0 0 / 10%);
+    --input: oklch(1 0 0 / 15%);
+    --ring: oklch(0.556 0 0);
+}
+
+/* The pages of the examples (src/BaseUi/), and the examples of the Phem\Ui components. */
+@source "../../src/BaseUi";
+@source "../../../examples/ui";
+
+/* The pulse of a toast that an update with the same id replays (the Toast demo). */
+@keyframes toast-pulse {
+    0%,
+    100% {
+        scale: 1;
+    }
+
+    50% {
+        scale: 1.04;
+    }
+}

@@ -2,6 +2,8 @@
 
 Phem has the components of [Base UI](https://base-ui.com/react/components) (dialogs, menus, selects, comboboxes, tabs, toasts, fields and more), styled with Tailwind CSS v4. They are in the `Phem\Ui` namespace of `phem/phem`: you install nothing more. The `.phem` files hold the markup and the Tailwind classes. The headless Stimulus controllers of phem (`phem-dialog`, `phem-menu`, `phem-combobox`…) give the behavior in the browser.
 
+See each component with its examples, their code and its API reference on the [Components pages](https://phem.dev/ui/dialog/) of the website. This guide shows how to set them up and customize them.
+
 ## Set up the components
 
 1. Import the theme in your input CSS. The theme sets the colors, the radius and the shadows, and adds the sources of the components to the build, so you need no `@source` for them:

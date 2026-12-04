@@ -1,0 +1,7 @@
+# The Tailwind CSS of the pages of the Phem\Ui examples (src/BaseUi/): `bin/console tailwind:build`
+# (bin/test) compiles assets/styles/base-ui.css. The other pages do not load it.
+symfonycasts_tailwind:
+    binary_version: 'v4.1.11'
+    input_css: ['%kernel.project_dir%/assets/styles/base-ui.css']
+    # With no build, AssetMapper fails: it does not serve the input CSS, which has no styles.
+    strict_mode: true

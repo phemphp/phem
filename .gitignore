@@ -8,6 +8,8 @@ var/
 composer.lock
 # The e2e app is a project: its lock file pins the versions of the e2e tests.
 !/e2e/composer.lock
+# The pages of the Phem\Ui examples in the e2e app: bin/base-ui-pages writes them.
+/e2e/src/BaseUi/
 .phpunit.cache/
 .phpunit.result.cache
 .php-cs-fixer.cache
@@ -37,9 +39,3 @@ composer.lock
 # The design plans that we keep are listed below.
 /.claude/plans/*
 !/.claude/plans/agent-knowledge.md
-# The demo of the Phem\Ui components: its importmap packages, its compiled assets and the files
-# that Symfony writes in its config/.
-/demo/assets/vendor/
-/demo/public/assets/
-/demo/config/reference.php
-/demo/config/schema.json

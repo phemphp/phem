@@ -36,7 +36,8 @@ abstract class TestKernel extends Kernel
     use MicroKernelTrait;
 
     /**
-     * @var array<string, true> the project dirs that phemc compiled in this process
+     * @var array<string, true> the builds of phemc in this process: the project dir, the source
+     *                          dir, the build dir and the examples of each build
      */
     private static array $built = [];
 
@@ -69,6 +70,17 @@ abstract class TestKernel extends Kernel
         return 'var/phem';
     }
 
+    /**
+     * The Composer packages whose examples phemc compiles too (`phemc build --examples-of`), for
+     * the tests of the examples of a package.
+     *
+     * @return list<string>
+     */
+    protected function examplesOf(): array
+    {
+        return [];
+    }
+
     protected function configureContainer(ContainerConfigurator $container): void
     {
         $container->extension('framework', [
@@ -93,7 +105,8 @@ abstract class TestKernel extends Kernel
     private function compileSources(): void
     {
         $projectDir = $this->getProjectDir();
-        if (isset(self::$built[$projectDir])) {
+        $build = implode("\0", [$projectDir, $this->sourceDir(), $this->buildDir(), ...$this->examplesOf()]);
+        if (isset(self::$built[$build])) {
             return;
         }
 
@@ -102,14 +115,16 @@ abstract class TestKernel extends Kernel
             TestCase::markTestSkipped('phemc is not installed (install phem/phem, build phemc with cargo, or set PHEMC_BIN).');
         }
 
-        exec(\sprintf('cd %s && %s build %s --out %s --no-warmup 2>&1', escapeshellarg($projectDir), escapeshellarg($phemc), escapeshellarg($this->sourceDir()), escapeshellarg($this->buildDir())), $out, $code);
+        $examples = implode('', array_map(static fn (string $package): string => ' --examples-of '.escapeshellarg($package), $this->examplesOf()));
+
+        exec(\sprintf('cd %s && %s build %s --out %s --no-warmup%s 2>&1', escapeshellarg($projectDir), escapeshellarg($phemc), escapeshellarg($this->sourceDir()), escapeshellarg($this->buildDir()), $examples), $out, $code);
         if (0 !== $code) {
             TestCase::fail("phemc build failed:\n".implode("\n", $out));
         }
 
         // The cache of all the environments: the phemc output is in var/phem.
         (new Filesystem())->remove($projectDir.'/var/cache');
-        self::$built[$projectDir] = true;
+        self::$built[$build] = true;
     }
 
     private function phemc(string $projectDir): ?string

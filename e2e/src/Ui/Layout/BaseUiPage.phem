@@ -1,0 +1,51 @@
+<?phem
+
+namespace App\Ui\Layout;
+
+use Phem\Attribute\Component;
+use Phem\{Head, Html, Node, Root};
+
+/**
+ * The document of the pages of the Phem\Ui examples (src/BaseUi/, from bin/base-ui-pages): the
+ * Tailwind CSS of the components and Stimulus (the `base-ui` entrypoint), and the examples in a
+ * column. The other e2e pages use Document, with no Tailwind CSS.
+ */
+#[Component]
+function BaseUiPage(string $title, Html $children): Node
+{
+    return (
+        <html lang="en">
+            <head>
+                <meta charset="utf-8" />
+                <meta name="viewport" content="width=device-width, initial-scale=1" />
+                <Head>
+                    <title>{{ title }} · Phem e2e</title>
+                </Head>
+                {{ head() }}
+                <link rel="icon" href="data:," />
+                {{ theme_script() }}
+                {{ palette_script(['base', 'shadcn']) }}
+                {{ importmap('base-ui') }}
+            </head>
+            <body className="min-h-dvh bg-background text-foreground antialiased">
+                <Root>
+                    <main className="mx-auto flex w-full max-w-3xl min-w-0 flex-col gap-6 px-4 py-10">
+                        <h1 className="text-3xl font-bold">{{ title }}</h1>
+                        {{ children }}
+                    </main>
+                </Root>
+            </body>
+        </html>
+    );
+}
+
+/** One example: a region with the title of the example, and the example in the middle. */
+#[Component]
+function BaseUiExample(string $title, Html $children): Node
+{
+    return (
+        <section aria-label={{ title }} className="flex min-h-80 items-center justify-center rounded-lg border border-neutral-200 p-10 dark:border-neutral-800">
+            {{ children }}
+        </section>
+    );
+}

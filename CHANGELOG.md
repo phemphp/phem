@@ -8,6 +8,9 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- `Phem\Test\TestKernel::examplesOf()` gives the packages whose examples phemc compiles too
+  (`phemc build --examples-of`), so the tests of a package can render its examples. The default
+  is no package.
 - **Breaking**: the Base UI components of `phem/ui-base` 0.8.5 are now part of `phem/phem`, in
   the `Phem\Ui` namespace (was `Phem\Ui\Base`): `use Phem\Ui\Dialog;`. Remove `phem/ui-base`
   from `composer.json` (phem conflicts with it) and `PhemUiBaseBundle` from
