@@ -9,7 +9,8 @@ use Phem\{Bound, Dynamic, Html, Node};
  * A control that turns a setting on and off: Base UI Switch.Root (`switch` is a reserved word in PHP), on the `phem-toggle` controller.
  *
  * Put it in a `<label>` with its text. A hidden checkbox keeps the state for a form (`name`, `value`).
- * Bind it to a state of the app with `phem:bind`: the checkbox gets the bound value.
+ * Bind it to a bool state of the app with `phem:bind`: the checkbox gets the bound value, also with
+ * `nativeButton` or `uncheckedValue` (a bound switch sends no `uncheckedValue`).
  *
  * @aliases switch, toggle switch, on off
  */
@@ -41,7 +42,8 @@ class SwitchRoot
     {
         $on = $this->isChecked();
 
-        $hiddenInput = $this->nativeButton || null !== $this->uncheckedValue;
+        // A hidden input sends a string: a bound switch keeps a checkbox, which sends a bool.
+        $hiddenInput = ($this->nativeButton || null !== $this->uncheckedValue) && null === $this->checked;
 
         return (
             <Dynamic
@@ -69,7 +71,7 @@ class SwitchRoot
             >
                 {{ children }}
                 {% if hiddenInput %}
-                    <input type="hidden" phem:bind={{ checked }} data-phem-toggle-target="input" />
+                    <input type="hidden" data-phem-toggle-target="input" />
                 {% else %}
                     <input type="checkbox" hidden phem:bind={{ checked }} checked={{ on }} data-phem-toggle-target="input" />
                 {% endif %}

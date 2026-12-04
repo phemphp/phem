@@ -99,6 +99,22 @@ final class ControlsTest extends UiTestCase
             ->assertSelectorNotExists('button#news input[type="checkbox"]');
     }
 
+    public function testABoundNativeButtonKeepsACheckboxInputForTheBool(): void
+    {
+        // A hidden input sends a string, and a bool state takes only a bool.
+        $this->mount(self::APP.'BoundNativeButtonDemo')
+            ->assertSelectorExists('button#news[aria-checked="true"] input[type="checkbox"][hidden][data-phem-bind][checked][data-phem-toggle-target="input"]')
+            ->assertSelectorExists('button#wifi[aria-checked="false"] input[type="checkbox"][hidden][data-phem-bind]:not([checked])')
+            ->assertSelectorNotExists('input[type="hidden"]');
+    }
+
+    public function testADisabledCheckboxGroupDisablesItsCheckboxes(): void
+    {
+        $this->mount(self::APP.'DisabledCheckboxGroupDemo')
+            ->assertSelectorExists('[data-phem-checkbox-group-target="parent"][data-disabled][data-phem-toggle-disabled-value="true"]')
+            ->assertSelectorExists('[data-phem-checkbox-group-target="item"][data-value="fuji"][data-disabled][data-phem-toggle-disabled-value="true"]');
+    }
+
     public function testTheCheckboxGroupOwnsTheStateOfItsCheckboxes(): void
     {
         $this->mount(self::APP.'CheckboxGroupDemo')

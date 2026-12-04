@@ -15,6 +15,10 @@ that break the code of an application start with **Breaking**.
   `@phem/ui/theme.css`), the examples are in `examples/ui/` (`Phem\Ui\Examples`), and the guide
   is `docs/ui.md`. `phemc components` lists the components under `phem/phem`. The `format` and
   `locale` props of `Meter` and `Progress` need `ext-intl`. See `docs/ui.md`.
+- Fix: a `Checkbox` with `nativeButton`, or a `SwitchRoot` with `nativeButton` or
+  `uncheckedValue`, bound with `phem:bind` to a bool state now updates the state. It keeps a
+  hidden checkbox input for the binding, not an `<input type="hidden">`, which sent a string. A
+  `CheckboxGroup` with `disabled` now disables its checkboxes, the `parent` checkbox included.
 - **Breaking**: the Tailwind CSS v4 class merger is built in (`Phem\Dom\TailwindMerge`, a copy of
   `tales-from-a-dev/tailwind-merge-php` 0.5.1) and on by default. It also removes the duplicates
   of the other classes. With no `phem.class_merger.tailwind.css`, it reads the theme of the

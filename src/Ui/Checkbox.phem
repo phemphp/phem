@@ -9,8 +9,9 @@ use Phem\{Bound, Dynamic, Html, Node};
  * A box that the user checks and unchecks: Base UI Checkbox.Root, on the `phem-toggle` controller.
  *
  * Put it in a `<label>` with its text. A hidden checkbox keeps the state for a form (`name`, `value`).
- * Bind it with `phem:bind`. With `nativeButton`, it is a `<button>` for a sibling `<label for>` (give
- * it an `id`), and a hidden input keeps the state. In a CheckboxGroup, the group owns the state: give the checkbox a `value`,
+ * Bind it to a bool state with `phem:bind`. With `nativeButton`, it is a `<button>` for a sibling
+ * `<label for>` (give it an `id`), and a hidden input keeps the state (a hidden checkbox when it is
+ * bound). In a CheckboxGroup, the group owns the state: give the checkbox a `value`,
  * and `parent` to the checkbox that checks all the items.
  *
  * @aliases check box, tick, checkmark
@@ -42,6 +43,14 @@ class Checkbox
         };
     }
 
+    /**
+     * A checkbox in a disabled group is disabled too, the `parent` checkbox included.
+     */
+    public function isDisabled(): bool
+    {
+        return $this->disabled || (null !== $this->group && $this->group->disabled);
+    }
+
     public function isIndeterminate(): bool
     {
         return null !== $this->group && $this->parent ? $this->group->someChecked() : $this->indeterminate;
@@ -53,7 +62,11 @@ class Checkbox
         $mixed = !$on && $this->isIndeterminate();
         $target = null === $this->group ? null : ($this->parent ? 'parent' : 'item');
         $owned = null !== $this->group;
+        $inactive = $this->isDisabled();
         $base = Style::CHECKBOX;
+
+        // A hidden input sends a string: a bound checkbox keeps a checkbox input, which sends a bool.
+        $hiddenInput = $this->nativeButton && null === $this->checked;
 
         return (
             <Dynamic
@@ -66,13 +79,13 @@ class Checkbox
                 data-checked={{ on ? '' : null }}
                 data-unchecked={{ on or mixed ? null : '' }}
                 data-indeterminate={{ mixed ? '' : null }}
-                data-disabled={{ disabled ? '' : null }}
+                data-disabled={{ inactive ? '' : null }}
                 data-readonly={{ readOnly ? '' : null }}
                 data-value={{ value }}
                 data-controller="phem-toggle"
                 data-phem-toggle-checked-value={{ not owned and on ? 'true' : null }}
                 data-phem-toggle-indeterminate-value={{ not owned and mixed ? 'true' : null }}
-                data-phem-toggle-disabled-value={{ disabled ? 'true' : null }}
+                data-phem-toggle-disabled-value={{ inactive ? 'true' : null }}
                 data-phem-toggle-read-only-value={{ readOnly ? 'true' : null }}
                 data-phem-toggle-required-value={{ required ? 'true' : null }}
                 data-phem-toggle-name-value={{ name }}
@@ -82,8 +95,8 @@ class Checkbox
                 {{ ...attrs }}
             >
                 {{ children }}
-                {% if nativeButton %}
-                    <input type="hidden" phem:bind={{ checked }} data-phem-toggle-target="input" />
+                {% if hiddenInput %}
+                    <input type="hidden" data-phem-toggle-target="input" />
                 {% else %}
                     <input type="checkbox" hidden phem:bind={{ checked }} checked={{ on }} data-phem-toggle-target="input" />
                 {% endif %}
@@ -120,8 +133,9 @@ function CheckboxIndicator(#[Context] Checkbox $checkbox, ?Html $children = null
 /**
  * A group of checkboxes with one state: Base UI CheckboxGroup, on the `phem-checkbox-group`
  * controller. `defaultValue` lists the values of the checked checkboxes, and `allValues` the values
- * that a `parent` checkbox checks. Label it with `aria-labelledby`. With a `value`, a group in a
- * group is an item of the outer group: the outer parent checks all its checkboxes.
+ * that a `parent` checkbox checks. Label it with `aria-labelledby`. With `disabled`, all its
+ * checkboxes are disabled. With a `value`, a group in a group is an item of the outer group: the
+ * outer parent checks all its checkboxes.
  *
  * @aliases checkboxes, multiple choice, select all
  */

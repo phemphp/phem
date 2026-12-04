@@ -90,6 +90,34 @@ function NativeButtonCheckboxDemo(): Node
 }
 
 #[Component]
+final class BoundNativeButtonDemo
+{
+    #[State] public bool $news = true;
+    #[State] public bool $wifi = false;
+
+    public function render(): Node
+    {
+        return (
+            <div>
+                <Checkbox id="news" nativeButton phem:bind={{ news }}><CheckboxIndicator /></Checkbox>
+                <SwitchRoot id="wifi" uncheckedValue="off" nativeButton phem:bind={{ wifi }}><SwitchThumb /></SwitchRoot>
+            </div>
+        );
+    }
+}
+
+#[Component]
+function DisabledCheckboxGroupDemo(): Node
+{
+    return (
+        <CheckboxGroup disabled defaultValue={{ ['fuji'] }} allValues={{ ['fuji', 'gala'] }}>
+            <label><Checkbox parent><CheckboxIndicator /></Checkbox> All</label>
+            <label><Checkbox value="fuji"><CheckboxIndicator /></Checkbox> Fuji</label>
+        </CheckboxGroup>
+    );
+}
+
+#[Component]
 function CheckboxGroupDemo(): Node
 {
     return (
