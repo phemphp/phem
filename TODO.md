@@ -7,27 +7,8 @@ implement it with its tests, docs and changelog.
 
 The gaps of the language server (`compiler/crates/phemc-lsp`), the VS Code extension
 (`editors/vscode`), the PhpStorm plugin (`editors/phpstorm`) and the Zed extension
-(`editors/zed`), from the audit of 2026-12-01. The audit of 2026-11-30 has no open item. The
-items are in the order of their value. A change of the language server needs a release of the
-plugins.
-
-### 1. Performance of a change
-
-- **Gap:** since 2026-12-02, the check keeps the lex, the scan and the emit of the unchanged
-  files (`CheckCache` in `phemc-codegen`). With the wasm server in Node, a change gets its
-  diagnostics in 28 ms in a project of 500 files of 7 kB (115 ms before), and in 71 ms (max
-  190 ms) with 2000 files of 0.6 kB (92 ms before). The time that is left is spread over each
-  file: with one thread and 2000 files, the hash and the copy of the kept parse take 8 ms, the
-  checks across the files 9 ms, the emit keys 6 ms, and the read of the files from the disk 7 ms.
-- **Example:** in a project with 2000 `.phem` files, the time from a key press to the
-  diagnostics of the file. Proposal: less than 50 ms.
-- **To analyze:** only if a real project is slow. Keep the `FileInfo` of the cache in an `Arc`,
-  as the lexed files, so that a check does not copy it. Keep the texts of the app files only for
-  the clients that send the file events (`watch_registration`): the other clients need the read
-  from the disk. The timing test: `PHEM_FILES=2000 PHEM_BLOCKS=0 cargo test --release -p
-  phemc-lsp change_time -- --ignored --nocapture` (`RAYON_NUM_THREADS=1` gives the one thread of
-  wasm). The incremental sync and a debounce are not necessary: a `didChange` takes 20 µs, and
-  the server checks only when no message waits.
+(`editors/zed`), from the audits of 2026-11-30 and 2026-12-01. No open item. A change of the
+language server needs a release of the plugins.
 
 ## Features from React and Next.js
 
