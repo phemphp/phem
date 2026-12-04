@@ -95,3 +95,5 @@
 /* A preview with an open dialog or popup covers the window (website/sandbox/app/assets/ui.js): its
    page puts the example back at the place of the box, and a spacer keeps that place. */
 .ui-demo__frame--overlay { position: fixed; inset: 0; width: 100vw; height: 100vh !important; z-index: var(--z-dialog); }
+/* With only toasts, the preview stays under the header and under the preview of an open popup. */
+.ui-demo__frame--passive { z-index: calc(var(--z-header) - 1); }

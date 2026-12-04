@@ -33,12 +33,44 @@ if (null !== frame) {
     const isOpen = () => null !== document.querySelector('dialog[open], :popover-open')
     const hasToasts = () => null !== document.querySelector('[data-phem-toast]')
     let spacer = null
+    let following = 0
 
-    // The content of the preview at the place of the box, in the iframe that covers the window.
+    // The content of the preview at the place of the box, in the iframe that covers the window. The
+    // anchored popups and toasts (phem_position.js) follow the resize of the window of the preview,
+    // so they take their place again next to their anchor.
     const place = () => {
         const box = spacer.getBoundingClientRect()
 
         Object.assign(document.body.style, { position: 'absolute', margin: '0', top: `${box.top}px`, left: `${box.left}px`, width: `${box.width}px` })
+        window.dispatchEvent(new Event('resize'))
+    }
+
+    // With no dialog and no popup, the toasts do not block the website page: the iframe goes under
+    // the header of the website (the `ui-demo__frame--passive` class), and a clip path keeps only
+    // the box and the toasts. The browser sends the pointer of the rest of the window to the page, for
+    // a mouse and for a touch. The margin covers the shadow of a toast and the gap between two
+    // toasts of an expanded stack. The iframe covers the window from its corner, so a box of the page
+    // and a box of the preview have the same coordinates.
+    const outline = (box, margin = 0) => `M${box.left - margin} ${box.top - margin}H${box.right + margin}V${box.bottom + margin}H${box.left - margin}Z`
+
+    const fit = () => {
+        if (isOpen()) {
+            frame.classList.remove('ui-demo__frame--passive')
+            frame.style.removeProperty('clip-path')
+
+            return
+        }
+
+        const toasts = [...document.querySelectorAll('[data-phem-toast]')].map((el) => outline(el.getBoundingClientRect(), 16))
+
+        frame.classList.add('ui-demo__frame--passive')
+        frame.style.clipPath = `path('${[outline(spacer.getBoundingClientRect()), ...toasts].join(' ')}')`
+    }
+
+    // Each frame follows the moves of the toasts.
+    const follow = () => {
+        fit()
+        following = requestAnimationFrame(follow)
     }
 
     const cover = () => {
@@ -53,68 +85,122 @@ if (null !== frame) {
         place()
         page.defaultView.addEventListener('resize', place)
         page.addEventListener('scroll', place, { passive: true })
-
-        // The anchored popups take their place again in the larger window.
-        window.dispatchEvent(new Event('resize'))
+        follow()
     }
 
-    const uncover = () => {
-        if (null === spacer || isOpen() || hasToasts()) {
+    // `force` puts the iframe back in its box also with an open popup: the page of the preview goes.
+    const uncover = (force = false) => {
+        if (null === spacer || (!force && (isOpen() || hasToasts()))) {
             return
         }
 
+        cancelAnimationFrame(following)
         page.defaultView.removeEventListener('resize', place)
         page.removeEventListener('scroll', place)
-        frame.style.removeProperty('pointer-events')
-        frame.classList.remove('ui-demo__frame--overlay')
+        frame.style.removeProperty('clip-path')
+        frame.classList.remove('ui-demo__frame--overlay', 'ui-demo__frame--passive')
         spacer.remove()
         spacer = null
         document.body.removeAttribute('style')
     }
 
-    // A dialog or a popup takes the pointer in the whole window: a press outside closes it.
-    const open = () => {
-        cover()
-        frame.style.removeProperty('pointer-events')
+    // The website page does not scroll while a dialog is open, or a popup that a press or a key
+    // opened: the iframe covers the window, so a scroll of the page would move the example and leave
+    // the popup at its place. A popup that the pointer opened (a tooltip, a preview card) does not
+    // lock the page: a scroll moves it with its trigger. The gutter of the scrollbar stays, so the
+    // page does not move to the side. A popup keeps its own scroll (a long list of options). A toast
+    // does not lock the page.
+    const PRESS = 1000
+    let pressedAt = -Infinity
+    let locked = null
+
+    const press = (event) => {
+        if (event.isTrusted) {
+            pressedAt = performance.now()
+        }
     }
 
-    // A popover: before it shows, so it takes its place in the larger window.
-    document.addEventListener('beforetoggle', (event) => ('open' === event.newState ? open() : null), true)
-    document.addEventListener('toggle', (event) => ('closed' === event.newState ? uncover() : null), true)
+    document.addEventListener('pointerdown', press, true)
+    document.addEventListener('keydown', press, true)
 
-    // A dialog: its `open` attribute.
-    new MutationObserver(() => (isOpen() ? open() : uncover())).observe(document.documentElement, { subtree: true, attributeFilter: ['open'] })
-
-    // A toast: it comes and goes in its `phem-toast` element.
-    const isToast = (node) => node instanceof Element && node.matches('[data-phem-toast]')
-
-    new MutationObserver((records) => {
-        if (records.some((record) => [...record.addedNodes, ...record.removedNodes].some(isToast))) {
-            hasToasts() ? cover() : uncover()
-        }
-    }).observe(document.body, { subtree: true, childList: true })
-
-    // The toasts do not block the website page: while there is no dialog and no popup, the pointer
-    // goes through the iframe out of the box and of the toasts. The iframe covers the window from
-    // its corner, so the point of an event is the same in the two documents. A margin around a toast
-    // covers the gap between two toasts of an expanded stack.
-    const inside = (event, box, margin = 0) => event.clientX >= box.left - margin && event.clientX <= box.right + margin && event.clientY >= box.top - margin && event.clientY <= box.bottom + margin
-    const reaches = (event) => inside(event, spacer.getBoundingClientRect()) || [...document.querySelectorAll('[data-phem-toast]')].some((el) => inside(event, el.getBoundingClientRect(), 16))
-
-    const through = (event) => {
-        if (null === spacer) {
+    const lock = () => {
+        if (null !== locked || (null === document.querySelector('dialog[open]') && performance.now() - pressedAt > PRESS)) {
             return
         }
 
-        if (isOpen() || reaches(event)) {
-            frame.style.removeProperty('pointer-events')
-        } else {
-            frame.style.pointerEvents = 'none'
+        const root = page.documentElement
+        locked = { overflow: root.style.overflow, gutter: root.style.scrollbarGutter }
+
+        if (page.defaultView.innerWidth > root.clientWidth) {
+            root.style.scrollbarGutter = 'stable'
         }
+
+        root.style.overflow = 'hidden'
     }
 
-    page.addEventListener('pointermove', through)
-    document.addEventListener('pointermove', through)
+    const unlock = (force = false) => {
+        if (null === locked || (!force && isOpen())) {
+            return
+        }
+
+        const root = page.documentElement
+        root.style.overflow = locked.overflow
+        root.style.scrollbarGutter = locked.gutter
+        locked = null
+    }
+
+    // A dialog or a popup takes the pointer in the whole window: a press outside closes it.
+    const open = () => {
+        cover()
+        frame.classList.remove('ui-demo__frame--passive')
+        frame.style.removeProperty('clip-path')
+        lock()
+    }
+
+    const close = () => {
+        unlock()
+        uncover()
+    }
+
+    // A popup can go with no event: a cancelled open, a popup or a dialog that leaves the page.
+    const settle = () => (isOpen() ? null : close())
+
+    // A popover: before it shows, so it takes its place in the larger window.
+    document.addEventListener('beforetoggle', (event) => {
+        if ('open' === event.newState) {
+            open()
+            requestAnimationFrame(settle)
+        }
+    }, true)
+    document.addEventListener('toggle', (event) => ('closed' === event.newState ? close() : null), true)
+
+    // A dialog: its `open` attribute.
+    new MutationObserver(() => (isOpen() ? open() : close())).observe(document.documentElement, { subtree: true, attributeFilter: ['open'] })
+
+    // A toast comes and goes in its `phem-toast` element. A popup or a dialog that leaves the page
+    // (a morph) has no `toggle` event.
+    const isToast = (node) => node instanceof Element && node.matches('[data-phem-toast]')
+    const hasPopup = (node) => node instanceof Element && null !== (node.matches('[popover], dialog') ? node : node.querySelector('[popover], dialog'))
+
+    new MutationObserver((records) => {
+        const added = records.flatMap((record) => [...record.addedNodes])
+        const removed = records.flatMap((record) => [...record.removedNodes])
+
+        if ([...added, ...removed].some(isToast)) {
+            hasToasts() ? cover() : uncover()
+        }
+
+        if (removed.some(hasPopup)) {
+            settle()
+        }
+    }).observe(document.body, { subtree: true, childList: true })
+
+    // The page of the preview goes (a run of the example, a reload): the website page gets its scroll
+    // and its box again.
+    window.addEventListener('pagehide', () => {
+        unlock(true)
+        uncover(true)
+    })
 
     // A context menu opens at the point of its `contextmenu` event (or at the focused element for
     // the keyboard), and keeps that point. The cover moves the content in the window of the
@@ -151,6 +237,6 @@ if (null !== frame) {
             event.preventDefault()
         }
 
-        requestAnimationFrame(uncover)
+        requestAnimationFrame(() => uncover())
     }, true)
 }

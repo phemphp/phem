@@ -231,11 +231,12 @@ test('shows a toast of a preview in the corner of the window, and keeps the page
     expect(box.x + box.width).toBeGreaterThan(viewport.width - 100);
     expect(box.y + box.height).toBeGreaterThan(viewport.height - 100);
 
-    // Out of the box and of the toast, the pointer goes through the iframe to the page.
-    await page.mouse.move(5, 5);
-    await expect(frame).toHaveCSS('pointer-events', 'none');
-    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-    await expect(frame).not.toHaveCSS('pointer-events', 'none');
+    // The iframe takes the pointer only in the box and on the toast: a press out of them (a tap
+    // too) goes to the page, and the iframe stays under the header.
+    await expect(frame).toHaveClass(/ui-demo__frame--passive/);
+    const hit = (x: number, y: number) => page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.tagName, [x, y]);
+    expect(await hit(5, viewport.height / 2)).not.toBe('IFRAME');
+    expect(await hit(box.x + box.width / 2, box.y + box.height / 2)).toBe('IFRAME');
 
     // The pointer leaves the toast, so its time goes on. The end of the last toast puts the iframe
     // back in its box.
@@ -260,4 +261,75 @@ test('keeps the guide of the Base UI components out of the docs navigation', asy
     // The guide stays in the Components navigation, as its overview.
     await page.goto('/ui/');
     await expect(page.getByRole('navigation', { name: 'Components' }).getByRole('link', { name: 'Overview' })).toBeVisible();
+});
+
+test('locks the scroll of the page while a popup of a preview is open', async ({ page }) => {
+    await page.goto('/ui/autocomplete/');
+    const preview = page.locator('.ui-demo').first().frameLocator('iframe');
+    const input = preview.getByRole('combobox', { name: 'Search tags' });
+
+    await input.click();
+    await input.pressSequentially('f');
+    const list = preview.getByRole('listbox');
+    await expect(list).toBeVisible();
+    const before = (await list.boundingBox())!;
+
+    // The wheel does not move the page: the popup stays next to its input.
+    await page.mouse.move(page.viewportSize()!.width / 2, page.viewportSize()!.height - 50);
+    await page.mouse.wheel(0, 300);
+    await page.waitForTimeout(200);
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+    expect((await list.boundingBox())!.y).toBeCloseTo(before.y, 0);
+
+    // The close gives the scroll back.
+    await input.press('Escape');
+    await expect(list).toBeHidden();
+    await page.mouse.wheel(0, 300);
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+});
+
+test('keeps the scroll of the page while a popup that the pointer opened is open', async ({ page }) => {
+    await page.goto('/ui/tooltip/');
+    const frame = page.locator('.ui-demo').first().locator('iframe');
+    const preview = page.locator('.ui-demo').first().frameLocator('iframe');
+
+    // A tooltip opens on hover: the page still scrolls, and the tooltip goes with its trigger.
+    await preview.getByRole('button', { name: 'Bold' }).hover();
+    await expect(preview.locator('[data-slot="tooltip-popup"]:popover-open')).toBeVisible();
+    await expect(frame).toHaveClass(/ui-demo__frame--overlay/);
+    expect(await page.evaluate(() => document.documentElement.style.overflow)).toBe('');
+    await page.mouse.wheel(0, 300);
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+});
+
+test('gives the scroll back when the page of an open preview goes', async ({ page }) => {
+    await page.goto('/ui/autocomplete/');
+    const frame = page.locator('.ui-demo').first().locator('iframe');
+    const preview = page.locator('.ui-demo').first().frameLocator('iframe');
+    const input = preview.getByRole('combobox', { name: 'Search tags' });
+
+    await input.click();
+    await input.pressSequentially('f');
+    await expect(preview.getByRole('listbox')).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.style.overflow)).toBe('hidden');
+
+    // A reload of the preview has no `toggle` event: the page gets its scroll and its box again.
+    await frame.evaluate((iframe: HTMLIFrameElement) => iframe.contentWindow!.location.reload());
+    await expect(frame).not.toHaveClass(/ui-demo__frame--overlay/);
+    expect(await page.evaluate(() => document.documentElement.style.overflow)).toBe('');
+});
+
+test('runs the promise example of the toasts on its own page', async ({ page }) => {
+    test.setTimeout(120_000);
+    await page.goto('/ui/toast/');
+    const example = page.getByRole('region', { name: 'Promise', exact: true });
+
+    await example.getByRole('button', { name: 'Run the example' }).click();
+    await expect(example.locator('iframe')).not.toHaveAttribute('inert', '', { timeout: 60_000 });
+
+    // The loading toast of the click becomes the toast of the answer, in the viewport of the example.
+    const app = example.frameLocator('iframe');
+    await app.getByRole('button', { name: 'Run promise' }).click({ timeout: 60_000 });
+    await expect(app.getByText('Loading data…')).toBeVisible();
+    await expect(app.getByText(/^(Success: operation completed|Error: operation failed)$/)).toBeVisible({ timeout: 30_000 });
 });
