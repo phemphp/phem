@@ -95,3 +95,18 @@ test('finds the Components pages in the search', async ({ request }) => {
     expect(pages).toContainEqual({ title: 'Combobox', path: 'Components › Combobox', href: '/ui/combobox/' });
     expect(sections).toContainEqual({ title: 'Async search', path: 'Autocomplete › Async search', href: '/ui/autocomplete/#async-search' });
 });
+
+test('runs an example with #[MapForm]: the Serializer and the Validator are in the sandbox', async ({ page }) => {
+    test.setTimeout(120_000);
+    await page.goto('/ui/form/');
+    const example = page.locator('.ui-example', { has: page.getByRole('heading', { name: 'Validate with #[MapForm]', exact: true }) });
+
+    await example.getByRole('button', { name: 'Run the example' }).click();
+    await expect(example.locator('iframe')).not.toHaveAttribute('inert', '', { timeout: 60_000 });
+
+    const app = example.frameLocator('iframe');
+    await app.getByRole('textbox', { name: 'Name' }).fill('Ada');
+    await app.getByRole('textbox', { name: 'Age' }).fill('36');
+    await app.getByRole('button', { name: 'Submit' }).click();
+    await expect(app.getByText('Saved Ada, 36', { exact: true })).toBeVisible({ timeout: 30_000 });
+});
