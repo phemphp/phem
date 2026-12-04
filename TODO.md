@@ -208,21 +208,3 @@ Work on the Base UI components (`src/Ui/`), after the merge of phem/ui-base into
     for each family, before the demo goes.
   - Then remove `demo/`, its Makefile targets, its lines in `.gitignore` and `.gitattributes`,
     and its sections in `docs/contributing.md` and `CLAUDE.md`.
-
-### 2. Keep the Tailwind class map between the requests
-
-- **Gap:** with no `class_merger.tailwind.css`, phem gives TailwindMerge the theme names of the
-  components (`assets/ui/theme.css`). A theme turns off the precompiled class map of
-  `tales-from-a-dev/tailwind-merge-php`, so the merger builds the class map at runtime. Under
-  PHP-FPM, each request builds it again on its first merge, also in an app that does not use the
-  components. The `cache` option (a PSR-16 service) keeps the merged class lists between the
-  requests, but it is off by default.
-- **Example:** with no config, the second request that renders `<Button className="w-full">`
-  gets its merged classes from the cache, and builds no class map.
-- **To analyze:**
-  - Give the merger a PSR-16 cache by default: a pool of `cache.app` (Symfony `Psr16Cache`), as
-    the pool of StateCache. `class_merger.tailwind.cache` still replaces it. Measure the gain with
-    `make bench`: a class list that is not in the cache still builds the class map.
-  - Or an upstream change: a `TailwindMerge` that takes a class map compiled before. Phem then
-    compiles the class map of the theme when the container builds, and the container keeps it as
-    a constant array (opcache).
