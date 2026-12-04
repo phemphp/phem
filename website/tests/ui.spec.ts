@@ -110,3 +110,18 @@ test('runs an example with #[MapForm]: the Serializer and the Validator are in t
     await app.getByRole('button', { name: 'Submit' }).click();
     await expect(app.getByText('Saved Ada, 36', { exact: true })).toBeVisible({ timeout: 30_000 });
 });
+
+test('keeps the links of an example in its preview', async ({ page }) => {
+    await page.goto('/ui/navigation-menu/');
+    const frame = page.locator('.ui-demo').first().locator('iframe');
+    const url = await frame.getAttribute('src');
+    const preview = page.locator('.ui-demo').first().frameLocator('iframe');
+
+    // The link goes to a page of base-ui.com that the website does not have: the click does nothing.
+    const link = preview.locator('a[href^="/"]').first();
+    await link.dispatchEvent('click');
+    // A navigation would start after the click: give it the time to show.
+    await page.waitForTimeout(500);
+    await expect(preview.locator('a[href^="/"]').first()).toBeAttached();
+    expect(await page.evaluate(() => document.querySelector<HTMLIFrameElement>('.ui-demo iframe')!.contentWindow!.location.pathname)).toBe(url);
+});
