@@ -1,28 +1,24 @@
-# Deploy a Phem app
+# Deploy a Phem App
 
-Serve your Phem app with [FrankenPHP](https://frankenphp.dev) or PHP-FPM, build it for production, and package it in a Docker image with static error pages for the web server. You need an app from [Getting started](quickstart.md). Run every command from the root of your app.
+A compiled Phem app is a regular Symfony app, so you can serve it with [FrankenPHP](https://frankenphp.dev) or PHP-FPM. This page starts from an app made with [Getting started](quickstart.md), and every command runs from the app's root.
 
-## Serve the app
+## Serve the App
 
-The compiled application runs as any Symfony application, with FrankenPHP in worker mode or with PHP-FPM. With FrankenPHP, run this in the project directory:
+With FrankenPHP, run this in the project directory:
 
 ```sh
 frankenphp run --config Caddyfile
 ```
 
-The server setup has these parts:
+FrankenPHP runs `public/index.php` in worker mode: Symfony Runtime boots the kernel once and passes it many requests, resetting services (`kernel.reset`) between them. Caddy serves the files of `public/` at `/`. With PHP-FPM, use `public/index.php` as the front controller, as in any Symfony app.
 
-- **Front controller**: `public/index.php` uses Symfony Runtime. In a FrankenPHP worker, Symfony Runtime boots the kernel once and passes it many requests, and the kernel resets its services (`kernel.reset`) between requests. With PHP-FPM, use `public/index.php` as the front controller
-- **Static files**: Caddy serves the files of `public/` at `/`, and a directory serves its `index.html`. In development, Symfony serves the AssetMapper assets at `/assets/`
-- **Worker options**: `FRANKENPHP_WORKER_CONFIG` adds options to the worker. For example, `watch ./src/**/*.php` restarts the workers when a PHP class changes
-- **Environment**: `APP_ENV=dev`, the default in `.env`, shows the Symfony error pages with the `.phem` location
-- **Database**: the application expects the database to exist. Create it before the first run, for example with `bin/console doctrine:schema:create` and `bin/console doctrine:fixtures:load`. In Docker, run these commands in the entrypoint, only when the database doesn’t exist yet
+`FRANKENPHP_WORKER_CONFIG` adds options to the worker. For example, `watch ./src/**/*.php` restarts the workers when a PHP class changes. For a loop that also rebuilds the `.phem` files, see [`phemc watch`](compiler.md#phemc-watch).
 
-For a watch loop that rebuilds and restarts the server, see [`phemc watch`](compiler.md#phemc-watch).
+Create the database before the first run, for example with `bin/console doctrine:schema:create` and `bin/console doctrine:fixtures:load`. In Docker, do it in the entrypoint, and only when the database doesn't exist yet.
 
-## Build for production
+## Build for Production
 
-In production, Symfony doesn’t check its cache for changes, so rebuild the cache after each `phemc build`. Run this sequence:
+In production, Symfony doesn't check its cache for changes, so rebuild the cache after every `phemc build`:
 
 ```sh
 export APP_ENV=prod APP_DEBUG=0
@@ -32,17 +28,18 @@ rm -rf var/cache/prod && php bin/console cache:warmup
 php bin/console asset-map:compile
 ```
 
-Each step has one job:
+`phemc build --no-warmup` compiles the sources and skips the Twig warmup, because `cache:warmup` does it next. `cache:warmup` builds the container, the routes, the Twig cache, the route values of page links, and the OPcache preload file of the components. `asset-map:compile` writes the assets to `public/assets/`.
 
-- **`vendor/bin/phemc build src --no-warmup`**: compiles the sources. `cache:warmup` runs the Twig warmup later, so the build skips it
-- **`cache:warmup`**: builds the container (with the component services), the routes, the Twig cache of the `phemc` templates, the route values of the page links (`path(ProductPage, {product: product})`), and the OPcache preload file of the components
-- **`asset-map:compile`**: writes the assets to `public/assets/`
+### Set the Secret
 
-Set a random `APP_SECRET`, for example in `.env.local`. The `phem.secret` option defaults to `%kernel.secret%`. It signs the component state in the browser, the Mercure topics, the broadcast keys and the feed items. Keep the same secret from one deploy to the next, and give all the servers of the app the same secret. A new secret makes the open pages reload on their next event.
+Set a random `APP_SECRET`, for example in `.env.local`. `phem.secret` defaults to `%kernel.secret%`, and it signs the component state in the browser, the Mercure topics, the broadcast keys and the feed items.
 
-### Turn on the OPcache preload
+> [!WARNING]
+> Keep the same secret from one deploy to the next, and use the same one on every server of the app. A new secret makes every open page reload on its next event.
 
-`config/preload.php` loads the preload file of the Symfony container. `cache:warmup` writes `phem-preload.php` in the kernel build directory (`var/cache/prod/` by default), and Symfony adds it to that file, so `config/preload.php` needs no change. Enable the preload in `php.ini`:
+### Turn On the OPcache Preload
+
+`cache:warmup` writes a `phem-preload.php` file to the kernel build directory, and Symfony adds it to its container preload file, so `config/preload.php` needs no change. Turn on the preload in `php.ini`:
 
 ```ini
 opcache.validate_timestamps=0
@@ -50,13 +47,9 @@ opcache.preload=/app/config/preload.php
 opcache.preload_user=root
 ```
 
-## Build a Docker image
+## Build a Docker Image
 
-The image uses FrankenPHP and runs the production build. You need [Docker](https://docs.docker.com/get-docker/).
-
-### Add the production files
-
-The image needs four files next to your app code. Add them with this layout:
+This image uses FrankenPHP and runs the production build. You need [Docker](https://docs.docker.com/get-docker/) and four files next to your app code:
 
 ```text
 my-app/
@@ -67,9 +60,9 @@ my-app/
 └── Dockerfile              the production image
 ```
 
-#### Write the Dockerfile
+### Write the Dockerfile
 
-The `Dockerfile` starts from FrankenPHP (PHP 8.5 and Caddy). It installs the packages without dev dependencies, compiles the `.phem` files, builds the Symfony cache, and writes the assets to `public/assets/`:
+The `Dockerfile` starts from FrankenPHP (PHP 8.5 and Caddy) and runs the [production build](#build-for-production):
 
 ```dockerfile
 # syntax=docker/dockerfile:1.7
@@ -92,15 +85,11 @@ COPY docker/php-prod.ini /usr/local/etc/php/conf.d/zz-app.ini
 CMD ["frankenphp", "run", "--config", "Caddyfile"]
 ```
 
-The image writes a random `APP_SECRET` to `.env.local` at build time, so the build can boot the kernel. Each build gets a new value, so give the real secret when the container starts. A real environment variable overrides `.env.local`, also an empty one, so set `APP_SECRET` in the shell first:
+The random `APP_SECRET` only lets the build boot the kernel. Each build gets a new one, so pass the real secret when the container starts.
 
-```sh
-docker run --rm -p 8080:8080 -e APP_SECRET="$APP_SECRET" my-app
-```
+### Exclude Local Files
 
-#### Exclude local files from the build
-
-Keep local dependencies, caches, and secrets out of the image with `.dockerignore`:
+Keep local dependencies, caches and secrets out of the image with `.dockerignore`:
 
 ```text
 .git
@@ -111,9 +100,9 @@ assets/vendor
 .env.local
 ```
 
-#### Add the OPcache settings
+### Add the OPcache Settings
 
-`docker/php-prod.ini` turns on the OPcache preload (see [Turn on the OPcache preload](#turn-on-the-opcache-preload)). PHP then loads the Symfony container and the compiled components from `config/preload.php` once, at startup:
+`docker/php-prod.ini` turns on the [OPcache preload](#turn-on-the-opcache-preload), so PHP loads the container and the compiled components once, at startup:
 
 ```ini
 opcache.validate_timestamps=0
@@ -121,9 +110,9 @@ opcache.preload=/app/config/preload.php
 opcache.preload_user=root
 ```
 
-#### Run the app in worker mode
+### Run the App in Worker Mode
 
-The `Caddyfile` runs `public/index.php` in FrankenPHP worker mode. Each worker boots the kernel once and then handles many requests:
+The `Caddyfile` runs `public/index.php` in FrankenPHP worker mode:
 
 ```caddyfile
 {
@@ -143,26 +132,24 @@ The `Caddyfile` runs `public/index.php` in FrankenPHP worker mode. Each worker b
 }
 ```
 
-### Build and run the image
+### Build and Run the Image
 
-Build the image and start a container on port 8080 with the secret of the app:
+Build the image and start a container on port 8080 with your app's secret:
 
 ```sh
 docker build -t my-app .
 docker run --rm -p 8080:8080 -e APP_SECRET="$APP_SECRET" my-app
 ```
 
-Open `http://localhost:8080`. In production, Symfony doesn’t check the cache for changes, so rebuild the image after each change.
+Open `http://localhost:8080`. A real environment variable overrides `.env.local`, even an empty one, so make sure `APP_SECRET` is set in your shell. Rebuild the image after each change.
 
-To use FrankenPHP in development too, see [`phemc watch`](compiler.md#phemc-watch).
+### Add Static Error Pages for the Web Server
 
-### Add static error pages for the web server
-
-When your app doesn’t answer, the web server or proxy in front of it shows its own error. To show your app’s [error pages](error-pages.md) there too, write them to files in the image after `cache:warmup`:
+When your app doesn't answer, the web server or proxy in front of it shows its own error. To show your app's [error pages](error-pages.md) there too, write them to files after `cache:warmup`:
 
 ```dockerfile
  && php bin/console cache:warmup \
  && php bin/console error:dump public/errors 502 503 504 --force \
 ```
 
-The image sets `APP_DEBUG=0`, so the files don’t show the exception. Set `framework.router.default_uri` to your site’s URL so the links in the pages use its host. To make nginx or Caddy serve the files, see [Serve error pages when PHP is down](error-pages.md#serve-error-pages-when-php-is-down).
+The image sets `APP_DEBUG=0`, so the files don't show the exception. Set `framework.router.default_uri` to your site's URL so links in the pages use its host. To make nginx or Caddy serve the files, see [Serve error pages when PHP is down](error-pages.md#serve-error-pages-when-php-is-down).

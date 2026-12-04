@@ -1,8 +1,17 @@
-# Configuration reference
+# Configuration Reference
 
-Phem works with no config file: the defaults match the layout of the Flex recipe (see [Install and configure Phem](installation.md)). This page lists all the options of the `phem` key, with their defaults. Put the options that you change in `config/packages/phem.yaml`.
+Phem works without a config file: the defaults match the layout of the Flex recipe (see [Install and configure Phem](installation.md)). When you need to change an option, put it under the `phem` key in `config/packages/phem.yaml`:
 
-## The full tree
+```yaml
+# config/packages/phem.yaml
+phem:
+    state_max_age: 7200
+    max_upload_size: 16777216
+```
+
+## The Full Tree
+
+Every option, with its default:
 
 ```yaml
 # config/packages/phem.yaml
@@ -23,7 +32,7 @@ phem:
     show_exceptions: null
     class_merger:
         tailwind:
-            enabled: false
+            enabled: true
             prefix: null
             cache: null
             css: null
@@ -65,93 +74,120 @@ phem:
             precache: []
 ```
 
-## Build and state
+## Build and State
 
 | Option | Default | What it does |
 |---|---|---|
-| `build_dir` | `%kernel.project_dir%/var/phem` | The output directory of `phemc`. It must be the `--out` of `phemc build`. See [Build directory configuration](compiler.md#build-directory-configuration) |
-| `secret` | `%kernel.secret%` | The key that signs the state, the Mercure topics, the broadcast keys and the feed items. See [Build for production](deployment.md#build-for-production) |
-| `state_max_age` | `3600` | The seconds that a signed state is valid. `0` is no limit. An older state reloads the page. See [The page reloads after an event](failed-events.md#the-page-reloads-after-an-event) |
-| `state_bind_session` | `true` | Signs the session id with the state, so the state of a session isn’t valid in another session. A login or a logout reloads the open pages on their next event. See [Keep security decisions out of the state](security.md#keep-security-decisions-out-of-the-state) |
-| `state_cache` | `true` | Keeps each signed state in the `cache.phem.state` pool, so an event can send only its signature. See [An event makes two requests](failed-events.md#an-event-makes-two-requests) |
-| `state_cache_min_size` | `4096` | The bytes of the smallest state that the pool keeps. `0` keeps all the states |
+| `build_dir` | `%kernel.project_dir%/var/phem` | Where `phemc` writes its output. It must match the `--out` of `phemc build`. See [Build directory configuration](compiler.md#build-directory-configuration) |
+| `secret` | `%kernel.secret%` | The key that signs state, Mercure topics, broadcast keys and feed items. See [Build for production](deployment.md#build-for-production) |
+| `state_max_age` | `3600` | How many seconds a signed state stays valid. `0` means no limit. An expired state reloads the page. See [The page reloads after an event](failed-events.md#the-page-reloads-after-an-event) |
+| `state_bind_session` | `true` | Signs the session id into the state, so one session's state isn't valid in another. Logging in or out reloads open pages on their next event. See [Keep security decisions out of the state](security.md#keep-security-decisions-out-of-the-state) |
+| `state_cache` | `true` | Stores each signed state in the `cache.phem.state` pool, so an event can send just the signature. See [An event makes two requests](failed-events.md#an-event-makes-two-requests) |
+| `state_cache_min_size` | `4096` | The smallest state, in bytes, that the pool stores. `0` stores every state |
 
-## Events and rendering
-
-| Option | Default | What it does |
-|---|---|---|
-| `max_event_size` | `1048576` | The maximum size of an event body in bytes, with the state of the page. `0` is no limit. A larger event gets a `413`. See [An event fails with a 413](failed-events.md#an-event-fails-with-a-413) |
-| `max_upload_size` | `8388608` | The maximum size of the files of one event in bytes, together. `0` is no limit. The files of `data-phem-upload` count too. See [Accept file uploads](forms.md#accept-file-uploads) |
-| `upload_chunk_size` | `2097152` | The size in bytes of a chunk of a file with `data-phem-upload="chunked"`. Keep it under the `post_max_size` option of PHP. See [Upload a large file in chunks](forms.md#upload-a-large-file-in-chunks) |
-| `upload_dir` | `'%kernel.project_dir%/var/phem_uploads'` | The directory of the chunked uploads until their event. All the servers of the app must share it |
-| `upload_dir_max_size` | `1073741824` | The maximum size in bytes of the chunked uploads in `upload_dir` together. Each upload counts at least one chunk. `0` is no limit. A new upload over the limit gets a `507` |
-| `upload_dir_max_files` | `1000` | The maximum number of chunked uploads in `upload_dir`. `0` is no limit. A new upload over the limit gets a `507`. An upload with no chunk goes after 15 minutes |
-| `suspense_stream` | `true` | Streams the `<Suspense>` boundaries that aren’t lazy in the response of the page. With `false`, the browser loads them with an event after the page. See [Load slow content after the page](resilience.md#load-slow-content-after-the-page) |
-| `show_exceptions` | `null` | Shows the Symfony exception page for an HTTP error, not the `#[ErrorPage]` of the app. `null` is the debug mode of the kernel. See [Preview an error page in debug mode](error-pages.md#preview-an-error-page-in-debug-mode) |
-
-## Class merger
-
-The `class_merger` options set how `classes()` merges the classes of the caller. By default, it is the Tailwind CSS v4 merger. See [Merge Tailwind classes](styling.md#merge-tailwind-classes).
+## Events and Rendering
 
 | Option | Default | What it does |
 |---|---|---|
-| `class_merger.tailwind` | on | The Tailwind CSS v4 merger. `false` gives a merger that only removes the duplicates |
-| `class_merger.tailwind.prefix` | `null` | The prefix of the Tailwind classes, with no colon (`tw`) |
-| `class_merger.tailwind.cache` | `null` | The id of a PSR-16 cache service for the merged classes |
-| `class_merger.tailwind.css` | `null` | The Tailwind entry CSS. Phem reads the custom names of its `@theme` blocks when the container builds. The file must exist. `null` reads the theme of the Base UI components (`assets/ui/theme.css` of phem) |
-| `class_merger.tailwind.theme` | `{}` | Custom theme names by theme key (`text: [caption, price-lg]`). They replace the names that Phem reads from the `css` file |
-| `class_merger.service` | `null` | The id of a `Phem\Dom\ClassMerger` service of the app. It replaces the Tailwind merger. Do not set it with an option of `tailwind` |
+| `max_event_size` | `1048576` | The maximum event body size in bytes, page state included. `0` means no limit. A larger event gets a `413`. See [An event fails with a 413](failed-events.md#an-event-fails-with-a-413) |
+| `max_upload_size` | `8388608` | The maximum total size in bytes of one event's files. `0` means no limit. Files sent with `data-phem-upload` count too. See [Accept file uploads](forms.md#accept-file-uploads) |
+| `upload_chunk_size` | `2097152` | The chunk size in bytes for files with `data-phem-upload="chunked"`. Keep it below PHP's `post_max_size`. See [Upload a large file in chunks](forms.md#upload-a-large-file-in-chunks) |
+| `upload_dir` | `'%kernel.project_dir%/var/phem_uploads'` | Where chunked uploads wait for their event. Every server of the app must share it |
+| `upload_dir_max_size` | `1073741824` | The maximum total size in bytes of the chunked uploads in `upload_dir`. Each upload counts as at least one chunk. `0` means no limit. A new upload over the limit gets a `507` |
+| `upload_dir_max_files` | `1000` | The maximum number of chunked uploads in `upload_dir`. `0` means no limit. A new upload over the limit gets a `507`. An upload that receives no chunk is removed after 15 minutes |
+| `suspense_stream` | `true` | Streams non-lazy `<Suspense>` boundaries in the page response. With `false`, the browser loads them with an event after the page. See [Load slow content after the page](resilience.md#load-slow-content-after-the-page) |
+| `show_exceptions` | `null` | Shows Symfony's exception page for HTTP errors instead of your app's `#[ErrorPage]`. `null` follows the kernel's debug mode. See [Preview an error page in debug mode](error-pages.md#preview-an-error-page-in-debug-mode) |
 
-The valid keys of `theme` are `animate`, `aspect`, `blur`, `breakpoint`, `color`, `container`, `drop-shadow`, `ease`, `font`, `font-weight`, `inset-shadow`, `leading`, `perspective`, `radius`, `shadow`, `spacing`, `text`, `text-shadow` and `tracking`. Another key fails the container build.
+## Class Merger
+
+```yaml
+phem:
+    class_merger:
+        tailwind:
+            prefix: tw
+```
+
+The `class_merger` options control how `classes()` merges a caller's classes. The default is the Tailwind CSS v4 merger. See [Merge Tailwind classes](styling.md#merge-tailwind-classes).
+
+| Option | Default | What it does |
+|---|---|---|
+| `class_merger.tailwind` | `true` | The Tailwind CSS v4 merger. `false` switches to a merger that only removes duplicates |
+| `class_merger.tailwind.prefix` | `null` | The Tailwind class prefix, without the colon (`tw`) |
+| `class_merger.tailwind.cache` | `null` | The id of a PSR-16 cache service for merged classes |
+| `class_merger.tailwind.css` | `null` | Your Tailwind entry CSS. Phem reads the custom names in its `@theme` blocks when the container builds, so the file must exist. `null` reads the Base UI components' theme (phem's `assets/ui/theme.css`) |
+| `class_merger.tailwind.theme` | `{}` | Custom theme names by theme key (`text: [caption, price-lg]`). They replace the names Phem reads from the `css` file |
+| `class_merger.service` | `null` | The id of your own `Phem\Dom\ClassMerger` service, replacing the Tailwind merger. Don't combine it with `tailwind` options |
+
+The valid `theme` keys are `animate`, `aspect`, `blur`, `breakpoint`, `color`, `container`, `drop-shadow`, `ease`, `font`, `font-weight`, `inset-shadow`, `leading`, `perspective`, `radius`, `shadow`, `spacing`, `text`, `text-shadow` and `tracking`. Any other key fails the container build.
 
 ## Cache
 
-The `cache` options set the shared HTTP cache of the pages with `#[Cache]`. See [Cache pages in an HTTP cache](caching.md).
+```yaml
+phem:
+    cache:
+        tags_header: Cache-Tag
+        purger: null
+```
+
+The `cache` options configure the shared HTTP cache for pages with `#[Cache]`. See [Cache pages in an HTTP cache](caching.md).
 
 | Option | Default | What it does |
 |---|---|---|
-| `cache.purger` | `phem.cache.souin_purger` | The id of the `Phem\Cache\CachePurger` service that purges the cache tags after a Doctrine flush. The default purges the Souin cache of FrankenPHP and needs `symfony/http-client`. `null` turns off the purge |
-| `cache.tags_header` | `Surrogate-Key` | The header of the cache tags of a page response. Souin and Fastly read `Surrogate-Key`, Cloudflare reads `Cache-Tag`. The Souin purger needs `Surrogate-Key` |
-| `cache.tags_separator` | `', '` | The separator of the cache tags in the header: `', '` or `','` for Souin and Cloudflare, `' '` for Fastly and the `xkey` module of Varnish (not with the Souin purger) |
-| `cache.souin.url` | `http://localhost/souin-api/souin` | The URL of the `souin` endpoint of the Souin API, for the server. See [Set up Souin in FrankenPHP](caching.md#set-up-souin-in-frankenphp) |
+| `cache.purger` | `phem.cache.souin_purger` | The id of the `Phem\Cache\CachePurger` service that purges cache tags after a Doctrine flush. The default purges FrankenPHP's Souin cache and needs `symfony/http-client`. `null` turns purging off |
+| `cache.tags_header` | `Surrogate-Key` | The response header that carries a page's cache tags. Souin and Fastly read `Surrogate-Key`, Cloudflare reads `Cache-Tag`. The Souin purger needs `Surrogate-Key` |
+| `cache.tags_separator` | `', '` | The separator between tags in the header: `', '` or `','` for Souin and Cloudflare, `' '` for Fastly and Varnish's `xkey` module (not with the Souin purger) |
+| `cache.souin.url` | `http://localhost/souin-api/souin` | The server-side URL of the Souin API's `souin` endpoint. See [Set up Souin in FrankenPHP](caching.md#set-up-souin-in-frankenphp) |
 
 ## Mercure
 
-The `mercure` options set the hub that delivers the updates of the pages with `#[Broadcast]`. See [Push updates to other browsers](real-time.md#set-up-the-mercure-hub-in-frankenphp).
+```yaml
+phem:
+    mercure:
+        subscriber_key: '%env(MERCURE_SUBSCRIBER_JWT_KEY)%'
+```
+
+The `mercure` options configure the hub that delivers updates for pages with `#[Broadcast]`. See [Push updates to other browsers](real-time.md#set-up-the-mercure-hub-in-frankenphp).
 
 | Option | Default | What it does |
 |---|---|---|
-| `mercure.hub_url` | `/.well-known/mercure` | The URL of the hub, as the browser connects to it. It is also the audience of the access token. Give an absolute URL for a hub on another host |
-| `mercure.subscriber_key` | `null` | The subscriber key of the hub. With a key, the updates are private. With `null`, they are public, and the hub needs the `anonymous` directive |
-| `mercure.issuer` | `phem` | The name of the `issuer` block of the hub in the Caddyfile (`issuer phem { … }`). The two names must be the same |
-| `mercure.cookie_name` | `__Secure-mercure_access_token` | The cookie of the access token. It must be the `cookie_name` of the hub |
-| `mercure.publisher_key` | `null` | The publisher key of the hub. With a key, a process with no FrankenPHP request (PHP-FPM, `symfony serve`, a command, a Messenger worker) publishes with the HTTP API of the hub. It needs `publish_url` and `symfony/http-client` |
-| `mercure.publish_url` | `null` | The URL of the hub for the server, for example `http://mercure/.well-known/mercure`. See [Use a standalone Mercure hub](real-time.md#use-a-standalone-mercure-hub) |
+| `mercure.hub_url` | `/.well-known/mercure` | The hub's URL as the browser connects to it, and the access token's audience. Use an absolute URL for a hub on another host |
+| `mercure.subscriber_key` | `null` | The hub's subscriber key. With a key, updates are private. With `null`, they're public, and the hub needs the `anonymous` directive |
+| `mercure.issuer` | `phem` | The name of the hub's `issuer` block in the Caddyfile (`issuer phem { … }`). The two names must match |
+| `mercure.cookie_name` | `__Secure-mercure_access_token` | The access token cookie. It must match the hub's `cookie_name` |
+| `mercure.publisher_key` | `null` | The hub's publisher key. With a key, a process outside a FrankenPHP request (PHP-FPM, `symfony serve`, a command, a Messenger worker) publishes through the hub's HTTP API. It needs `publish_url` and `symfony/http-client` |
+| `mercure.publish_url` | `null` | The hub's URL as the server reaches it, like `http://mercure/.well-known/mercure`. See [Use a standalone Mercure hub](real-time.md#use-a-standalone-mercure-hub) |
 
 ## PWA
 
-The `pwa` options make the app a Progressive Web App: a web app manifest, a service worker and the tags of `pwa_head()`. They are off by default. See [Make your app a Progressive Web App](pwa.md).
+```yaml
+phem:
+    pwa:
+        enabled: true
+        name: 'Acme Tasks'
+```
+
+The `pwa` options turn your app into a Progressive Web App: a web app manifest, a service worker and the tags printed by `pwa_head()`. They're off by default. See [Make your app a Progressive Web App](pwa.md).
 
 | Option | Default | What it does |
 |---|---|---|
-| `pwa.enabled` | `false` | Turns on the PWA. Phem adds the routes of the manifest and of the service worker |
-| `pwa.name` | `null` | The name of the app. It is required when the PWA is on |
-| `pwa.short_name` | `null` | The name under the icon of the installed app |
+| `pwa.enabled` | `false` | Turns the PWA on. Phem adds routes for the manifest and the service worker |
+| `pwa.name` | `null` | The app's name. Required when the PWA is on |
+| `pwa.short_name` | `null` | The name under the installed app's icon |
 | `pwa.description` | `null` | What the app does |
-| `pwa.lang` | `null` | The language of the name and of the description |
-| `pwa.start_url` | `/` | The URL that the installed app opens first |
-| `pwa.scope` | `/` | The URLs of the app, and the scope of the service worker |
+| `pwa.lang` | `null` | The language of the name and description |
+| `pwa.start_url` | `/` | The URL the installed app opens first |
+| `pwa.scope` | `/` | The URLs that belong to the app, and the service worker's scope |
 | `pwa.display` | `standalone` | `fullscreen`, `standalone`, `minimal-ui` or `browser` |
-| `pwa.theme_color` | `null` | The color of the title bar, and the `<meta name="theme-color">` of `pwa_head()` |
-| `pwa.background_color` | `null` | The color of the splash screen |
+| `pwa.theme_color` | `null` | The title bar color, and the `<meta name="theme-color">` printed by `pwa_head()` |
+| `pwa.background_color` | `null` | The splash screen color |
 | `pwa.icons` | `[]` | The icons: `src` (an asset, an absolute path or a URL), `sizes` (`any`), `type` (from the extension) and `purpose`. See [Give the icons](pwa.md#give-the-icons) |
-| `pwa.offline_page` | `null` | The path of the page that the service worker shows when the network fails. See [Show a page when the network fails](pwa.md#show-a-page-when-the-network-fails) |
-| `pwa.manifest_path` | `/manifest.webmanifest` | The path of the web app manifest |
-| `pwa.service_worker_path` | `/sw.js` | The path of the service worker. Keep it at the root of the scope |
+| `pwa.offline_page` | `null` | The path of the page the service worker shows when the network fails. See [Show a page when the network fails](pwa.md#show-a-page-when-the-network-fails) |
+| `pwa.manifest_path` | `/manifest.webmanifest` | The web app manifest's path |
+| `pwa.service_worker_path` | `/sw.js` | The service worker's path. Keep it at the root of the scope |
 | `pwa.cache.pages` | `false` | Keeps a copy of each page (network first). See [Keep a copy of each page](pwa.md#keep-a-copy-of-each-page) |
-| `pwa.cache.max_pages` | `50` | The maximum number of pages in the cache. The oldest page goes first |
-| `pwa.cache.assets` | `true` | Keeps the files under `assets_prefix` (cache first). See [Keep the assets in the cache](pwa.md#keep-the-assets-in-the-cache) |
+| `pwa.cache.max_pages` | `50` | The maximum number of cached pages. The oldest goes first |
+| `pwa.cache.assets` | `true` | Caches the files under `assets_prefix` (cache first). See [Keep the assets in the cache](pwa.md#keep-the-assets-in-the-cache) |
 | `pwa.cache.assets_prefix` | `/assets/` | The path of the versioned assets (`framework.asset_mapper.public_prefix`) |
-| `pwa.cache.precache` | `[]` | More paths that the service worker keeps when it installs |
+| `pwa.cache.precache` | `[]` | Extra paths the service worker caches when it installs |
 
-All the paths must start with `/`, or the container build fails.
+Every path must start with `/`, or the container build fails.

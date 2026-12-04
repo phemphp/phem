@@ -1,18 +1,18 @@
-# Create your first Phem app
+# Create Your First Phem App
 
-In this guide, you create a new Symfony app, install Phem, and build a page with an interactive counter. It takes about 10 minutes. When you’re done, you’ll have a dev server that compiles your `.phem` files each time you save them.
+In about 10 minutes, you'll create a Symfony app, install Phem, and add a counter button to its home page. You'll end up with a dev server that recompiles your `.phem` files every time you save.
 
-## Before you begin
+## Before You Begin
 
-You need these tools on your machine:
+You need:
 
-- **[Symfony CLI](https://symfony.com/download)**: it creates the app and runs the dev server
-- **PHP 8.4 or later**: Phem doesn’t run on older versions
-- **[Composer](https://getcomposer.org)**: it installs Phem
+- **[Symfony CLI](https://symfony.com/download)** to create the app and run the dev server
+- **PHP 8.4 or later**
+- **[Composer](https://getcomposer.org)** to install Phem
 
-## Step 1: Create the app and install Phem
+## Create the App and Install Phem
 
-Start with a new Symfony web app, then add the `phem/phem` package. Run these commands:
+Create a Symfony web app and add the `phem/phem` package:
 
 ```sh
 symfony new my-app --webapp
@@ -20,9 +20,9 @@ cd my-app
 composer require phem/phem
 ```
 
-Symfony Flex asks before it runs the Phem recipe, because the recipe comes from the Flex “contrib” repository. Answer `y`. Run all the other commands in this guide from the `my-app/` directory.
+Flex asks before it runs the Phem recipe, because the recipe lives in the Flex "contrib" repository. Answer `y`. Run the rest of the commands in this guide from `my-app/`.
 
-The recipe sets up everything Phem needs, so you don’t create a config file or a routes file. It adds the first page of your app and the HTML document that wraps it:
+The recipe configures everything, so there's no config file or routes file to write. It adds a home page and the HTML document that wraps every page:
 
 ```text
 my-app/
@@ -35,22 +35,20 @@ my-app/
 ```
 
 > [!TIP]
-> If Composer finished without asking about the recipe, Flex skipped it. Allow the contrib recipes and install the recipe again:
+> If Composer didn't ask about the recipe, Flex skipped it. Allow contrib recipes and install it again:
 >
 > ```sh
 > composer config extra.symfony.allow-contrib true
 > composer recipes:install phem/phem --force
 > ```
 
-## Step 2: Start the dev server
-
-The Symfony dev server serves your app and also runs `phemc`, the Phem compiler, in watch mode. Start it:
+## Start the Dev Server
 
 ```sh
 symfony serve
 ```
 
-On the first start, the watcher downloads `phemc` and compiles your `.phem` files. You’ll see output like this:
+Besides serving the app, `symfony serve` runs `phemc`, the Phem compiler, in watch mode. On the first start, the watcher downloads `phemc` and compiles your `.phem` files:
 
 ```text
 [phemc] Downloading phemc v0.3.1 (phemc-mac-arm64)...
@@ -60,15 +58,15 @@ On the first start, the watcher downloads `phemc` and compiles your `.phem` file
 [phemc] phemc: watching 1 source dir(s) for changes
 ```
 
-Open the URL that `symfony serve` prints. By default, it’s `https://127.0.0.1:8000`. The page shows “Hello, World!”. Keep the server running for the rest of this guide.
+Open the URL that `symfony serve` prints (`https://127.0.0.1:8000` by default). You'll see "Hello, World!". Leave the server running.
 
-## Step 3: Look at the document and the home page
+## Look at the Document and the Home Page
 
-Your app has two components so far. Open them in your editor to see how a page is built.
+The recipe gave you two components. Open them to see how a page fits together.
 
-### The HTML document
+### The HTML Document
 
-`src/Ui/Layout/Document.phem` is the HTML document that every page renders into. It is the layout of all the pages, so it lives in `src/Ui/Layout/`:
+`src/Ui/Layout/Document.phem` holds the `<html>`, `<head>` and `<body>` that every page renders into:
 
 ```php title="src/Ui/Layout/Document.phem"
 <?phem
@@ -79,7 +77,7 @@ use Phem\Attribute\Component;
 use Phem\{Head, Html, Node, Root};
 
 #[Component]
-function Document(Html $children): Node
+function Document(Html $children, string $title = 'My app'): Node
 {
     return (
         <html>
@@ -87,7 +85,7 @@ function Document(Html $children): Node
                 <meta charset="utf-8" />
                 <meta name="viewport" content="width=device-width, initial-scale=1" />
                 <Head>
-                    <title>My app</title>
+                    <title>{{ title }}</title>
                 </Head>
                 {{ head() }}
                 {{ importmap('app') }}
@@ -100,16 +98,16 @@ function Document(Html $children): Node
 }
 ```
 
-Two lines in this file make the page interactive:
+Two lines make the page interactive:
 
-- **`<Root>`**: it marks the part of the page where Phem listens for events, such as clicks
-- **`{{ importmap('app') }}`**: it loads `assets/app.js`, which starts the `phem` Stimulus controller in the browser
+- **`<Root>`** marks the part of the page where Phem listens for events like clicks.
+- **`{{ importmap('app') }}`** loads `assets/app.js`, which starts the `phem` Stimulus controller in the browser.
 
-A page sets its title in a `<Head>`: `<Head><title>World</title></Head>`. It replaces the `<title>` of the `<Head>` of the document, and `{{ head() }}` prints it in `<head>` (see [Set the title and the meta tags](pages.md#set-the-title-and-the-meta-tags)). Everything inside `<Document>` goes to `children`.
+Whatever a page puts inside `<Document>` arrives as `children`. A page sets its own title with the `title` prop, `<Document title="World">`, and `{{ head() }}` prints it (see [Wrap the pages in a document](pages.md#wrap-the-pages-in-a-document)).
 
-### The home page
+### The Home Page
 
-A page is a component with the `#[Page]` attribute, and that attribute is also its Symfony route. Page names end with `Page`. This page has no state, so it’s a function that returns markup:
+A page is a component with a `#[Page]` attribute, and that attribute is its Symfony route. This one has no state, so it's a plain function:
 
 ```php title="src/Ui/HomePage.phem"
 <?phem
@@ -117,7 +115,7 @@ A page is a component with the `#[Page]` attribute, and that attribute is also i
 namespace App\Ui;
 
 use Phem\Attribute\Page;
-use Phem\{Head, Node};
+use Phem\Node;
 
 use function App\Ui\Layout\Document;
 
@@ -125,17 +123,18 @@ use function App\Ui\Layout\Document;
 function HomePage(): Node
 {
     return (
-        <Document>
-            <Head><title>World</title></Head>
+        <Document title="World">
             <h1>Hello, World!</h1>
         </Document>
     );
 }
 ```
 
-## Step 4: Add an interactive counter
+By convention, page names end with `Page`.
 
-Now you’ll add a button that counts its clicks. A component with state is a class: its `#[State]` properties hold the state, and its methods handle the events. The browser keeps the state between events, and the event handler runs on the server.
+## Add a Counter
+
+A component that remembers something between clicks is a class. Its `#[State]` properties hold the values, and its methods handle events on the server.
 
 Create `src/Ui/Counter.phem`:
 
@@ -169,9 +168,11 @@ final class Counter
 }
 ```
 
-When you click the button, `onClick={{ increment }}` runs `increment()` on the server, and Phem updates the button with the new count.
+Clicking the button runs `increment()` on the server, and Phem updates the button with the new count.
 
-Next, use the counter twice on the home page. `Counter` is in the same namespace as `HomePage`, so you don’t need to import it. Change `src/Ui/HomePage.phem`:
+## Put Two Counters on the Page
+
+Add the counter to the home page twice. `Counter` is in the same namespace as `HomePage`, so you don't need to import it:
 
 ```php title="src/Ui/HomePage.phem" sandbox="counter"
 <?phem
@@ -179,7 +180,7 @@ Next, use the counter twice on the home page. `Counter` is in the same namespace
 namespace App\Ui;
 
 use Phem\Attribute\Page;
-use Phem\{Head, Node};
+use Phem\Node;
 
 use function App\Ui\Layout\Document;
 
@@ -187,8 +188,7 @@ use function App\Ui\Layout\Document;
 function HomePage(): Node
 {
     return (
-        <Document>
-            <Head><title>World</title></Head>
+        <Document title="World">
             <h1>Hello, World!</h1>
             <Counter />
             <Counter />
@@ -197,7 +197,7 @@ function HomePage(): Node
 }
 ```
 
-Save both files. The watcher compiles them again:
+Save both files, and the watcher rebuilds:
 
 ```text
 [phemc] phemc: change detected, rebuilding
@@ -206,20 +206,13 @@ Save both files. The watcher compiles them again:
 [phemc] phem: dumped the router cache in 4 ms
 ```
 
-Reload the page and click the buttons. Each button counts its own clicks, because each `<Counter />` has its own state.
+Reload the page and click the buttons. Each one keeps its own count, because each `<Counter />` has its own state.
 
-If a file has an error, the watcher prints the error with its line in the `.phem` file and keeps the previous build. To follow the watcher output from another terminal, run `symfony server:log`.
+If a file has an error, the watcher prints it with the line in your `.phem` file and keeps serving the previous build. To follow the watcher output from another terminal, run `symfony server:log`.
 
-## Next steps
+## Next Steps
 
-You now have a working Phem app. Here’s where to go from here:
-
-- [Build a task list](tutorial.md): add props, lists, forms, and tests, one step at a time
-- [Compiler](compiler.md): the `phemc` commands, diagnostics, and editor support
-- [Deployment](deployment.md): serve the app, build it for production, and build a Docker image
-- [Philosophy and conventions](principles.md): the rules to keep in mind when you design with Phem
-- [The `.phem` syntax](syntax.md): markup, props, slots, lists, directives, and attributes
-- [Components and state](components.md): the anatomy of a component, state, `mount()`, context, and URL state
-- [Handle events](events.md): handlers, loading states, and redirects
-- [Handle forms](forms.md): bound fields, forms, validation, and uploads
-- [Testing components and pages](testing.md): test your components without a browser
+- [Build a task list](tutorial.md) to learn props, lists, forms and tests step by step.
+- [The compiler reference](compiler.md) covers the `phemc` commands, diagnostics and editor support.
+- [Deployment](deployment.md) shows how to build for production and package a Docker image.
+- [Components and state](components.md) and [Handle events](events.md) go deeper into what you just used.

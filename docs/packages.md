@@ -1,16 +1,16 @@
-# Use and customize component packages
+# Use and Customize Component Packages
 
-Install a Composer package of `.phem` components and use its components like your own. This guide also shows how to import the pages of a package, replace one of its components, merge Tailwind classes, and add its styles to your Tailwind build. To write a package, see [Make a component package](package-authoring.md). For the Base UI components of phem, see [Base UI components](ui.md).
+A Composer package can ship `.phem` components that you use like your own, and you can restyle or replace any of them without forking the package. To write a package, see [Make a component package](package-authoring.md). Phem's own components are in [Base UI components](ui.md).
 
-## Install a package
+## Install a Package
 
-Require the package. `phemc watch` (the worker of `symfony serve`) sees the change of `vendor/composer/installed.json` and compiles the package’s `.phem` files with your app:
+Require the package:
 
 ```sh
 composer require acme/ui
 ```
 
-Import a component of the package and use it as a tag:
+`phemc watch` (the worker of `symfony serve`) notices the new package and compiles its `.phem` files with your app. Import a component and use it as a tag:
 
 ```php
 use function Acme\Ui\Badge;
@@ -18,15 +18,19 @@ use function Acme\Ui\Badge;
 #[Page('/')]
 function HomePage(): Node
 {
-    return <Document><Head><title>Home</title></Head><Badge label="New" /></Document>;
+    return (
+        <Document title="Home">
+            <Badge label="New" />
+        </Document>
+    );
 }
 ```
 
-Add classes where you use a component, for example `<Button className="w-full" />`. The package’s classes stay, and `classes()` merges yours in (see [Merge of classes](syntax.md#merge-of-classes)).
+To restyle a single use, pass a class: `<Button className="w-full" />`. The package's classes stay, and yours merge in (see [Merge of classes](syntax.md#merge-of-classes)).
 
-## Import the pages of a package
+## Import the Pages of a Package
 
-A package’s `#[Page]` pages aren’t routes of your app until you import them. The `routing.controllers` resource (and the `phem` resource `.`) only loads your app’s pages. Import a package’s pages by its name, with a prefix if you like:
+A package's `#[Page]` pages aren't routes in your app until you import them. Import them by package name, with an optional prefix:
 
 ```yaml
 # config/routes/acme_ui.yaml
@@ -36,26 +40,29 @@ acme_ui:
     prefix: /ui
 ```
 
-The routes come from the build. After `composer require`, `phemc watch` builds again and rebuilds your app’s routes. Without the watcher, the import has no routes until the next `phemc build`. Naming a package that isn’t installed is an error, and the message lists the packages that have pages.
+The routes come from the build, so they appear after `phemc watch` or `phemc build` has run. Naming a package that isn't installed is an error, and the message lists the packages that have pages.
 
-### Render package pages in your document
+### Render Package Pages in Your Document
 
-A package page can’t import your `Document`, so it uses a layout component of the package. Replace that layout with a component that renders your `Document`, and the package pages get your document:
+A package page can't import your `Document`, so it uses a layout component from the package. Replace that layout with one that renders your `Document`:
 
 ```php
 use Acme\Ui\Layout;
-use Phem\Head;
 
 #[Component(replaces: Layout::class)]
 function PackageLayout(?Html $children = null): Node
 {
-    return <Document><Head><title>Acme</title></Head>{{ children }}</Document>;
+    return (
+        <Document title="Acme">
+            {{ children }}
+        </Document>
+    );
 }
 ```
 
-## Replace a component of a package
+## Replace a Component of a Package
 
-Put `#[Component(replaces: ...)]` on a component of your app. Every tag of the original then renders your replacement: in your app, and in the components and pages of all packages. Inside the replacement, a tag of the original stays the original, so the replacement can wrap it.
+Add `#[Component(replaces: ...)]` to a component of your app. Every tag of the original then renders your replacement, in your app and inside every package's components and pages. Inside the replacement, a tag of the original still means the original, so the replacement can wrap it.
 
 Take this package, where `Notice` uses `Alert`:
 
@@ -69,15 +76,18 @@ function Alert(string $type = 'info', ?Html $children = null): Node
     return <div className="alert alert-{{ type }}" role="alert">{{ children }}</div>;
 }
 
-// The Notice of the package renders the replacement of the app.
 #[Component]
 function Notice(?Html $children = null): Node
 {
-    return <section className="notice"><Alert type="warning">{{ children }}</Alert></section>;
+    return (
+        <section className="notice">
+            <Alert type="warning">{{ children }}</Alert>
+        </section>
+    );
 }
 ```
 
-The app replaces `Alert` with a version that adds a label and wraps the original:
+Your app replaces `Alert` with a version that adds a label and wraps the original:
 
 ```php
 // src/Ui/Common/Alert.phem
@@ -90,69 +100,47 @@ function Alert(string $type = 'info', ?Html $children = null): Node
 {
     $label = 'warning' === $type ? 'Careful' : 'Note';
 
-    return <UiAlert type={{ type }}><strong>{{ label }}</strong> {{ children }}</UiAlert>;
-}
-```
-
-A page that uses both package components:
-
-```php
-// src/Ui/ReplacedPage.phem
-namespace App\Ui;
-
-use Acme\Ui\Alert;
-use Phem\Head;
-use function Acme\Ui\Notice;
-
-#[Page('/replaced')]
-function ReplacedPage(): Node
-{
     return (
-        <Document>
-            <Head><title>Replaced</title></Head>
-            <Alert>Saved</Alert>
-            <Notice>Read this</Notice>
-        </Document>
+        <UiAlert type={{ type }}>
+            <strong>{{ label }}</strong>
+            {{ children }}
+        </UiAlert>
     );
 }
 ```
 
-Both alerts render the replacement, including the one inside `Notice`:
+Now `<Alert>Saved</Alert>` and `<Notice>Read this</Notice>` both render the replacement, including the alert inside `Notice`:
 
 ```html
-<div class="alert alert-info" role="alert" data-phem-c="phemf06a118edb20"><strong>Note</strong> Saved</div>
-<section class="notice"><div class="alert alert-warning" role="alert" data-phem-c="phem57a1d908ae81"><strong>Careful</strong> Read this</div></section>
+<div class="alert alert-info" role="alert" data-phem-c="phemf06a118edb20">
+    <strong>Note</strong>
+    Saved
+</div>
+<section class="notice">
+    <div class="alert alert-warning" role="alert" data-phem-c="phem57a1d908ae81">
+        <strong>Careful</strong>
+        Read this
+    </div>
+</section>
 ```
 
-`phemc` rewrites the tags at compile time. The template of `Notice` renders the replacement, and the template of the replacement renders the original:
+`phemc` rewrites the tags at compile time, so there's no runtime lookup. Set `replaces` to `Name::class` (or the class name as a string). For a function component, import it with `use`, not `use function`. PHP doesn't check that the class exists, in either form, so check the name. A component can't replace itself: `replaces: self::class` is E017.
 
-```twig
-{# vendor/acme/ui/Alert.1.twig (Notice) #}
-<section class="notice">{% component embed 'App\\Ui\\Common\\Alert' with {'type': 'warning'} only %}...{% endcomponent %}</section>
-
-{# Ui/Common/Alert.0.twig (the replacement) #}
-{% component embed 'Acme\\Ui\\Alert' with {'type': (type)} only %}...{% endcomponent %}
-```
-
-Set `replaces` to `Name::class` or a string with the class name (`self::class` is E017). For a function component, also use `Name::class` with a `use` import, not `use function`. PHP doesn’t check that the class exists.
-
-### Rules for replacements
+### Rules for Replacements
 
 `phemc` checks each replacement against the original:
 
-- **App only**: Only the app replaces a component. `replaces` in a package is E017. A theme package extends the classes of a base package instead (see [Share behavior between theme packages](package-authoring.md#share-behavior-between-theme-packages)).
-- **One replacement per component**: A second replacement is E017. So is a replacement of a replacement, of a page, or of a built-in component (`<Root>`, `<Suspense>`), and a page that replaces a component, because a page isn’t a tag. A component can’t replace itself, but a tag of the replacement inside itself is fine. `replaces: null` means no replacement.
-- **Compatible props and slots**: The replacement accepts every prop and slot of the original, or has a rest prop (`mixed ...$rest`). It requires no prop or slot that the original doesn’t require. A `Bound` prop of the original stays `Bound`, so `phem:bind` on a tag of the original passes a `Bound`. Otherwise `phemc` reports E016. Other types aren’t compared, because PHP checks them.
-- **Class replacements**: In a class replacement, a tag of the original stays the original in all its methods, including methods of its parent classes and traits in the sources (up to the original).
-- **Original checks**: Tags of the original keep the original’s checks. An unknown prop is E011, even when the replacement has a rest prop.
-- **Contexts**: A consumer finds its provider by type. A replacement of a provider extends the original’s class or wraps the original, so the package’s consumers still find it. A required context of the replacement with no provider above a tag of the original is E015 at the tag, and the message names the replacement.
-- **Streams**: A replacement gets the streams of the original with `#[Broadcast]`. `$streams->toComponent(Counter::class)` also refreshes the replacements of `Counter`, with the `#[BroadcastKey]` props of `Counter`.
-- **Plain Twig templates**: `{% component 'Acme\\Ui\\Alert' %}` in a plain Twig template of your app also renders the replacement, because the manifest keeps the replacements. A plain Twig template isn’t inside the replacement, so it can’t render the original. Wrap the original in the replacement’s `.phem` markup instead.
-- **Tooling**: The profiler shows which component each replacement replaces. In the editor, go to definition on a tag of the original opens the replacement, and hover shows both. A prop or slot of the tag goes to the replacement’s prop or slot, or to the original when the replacement takes it in its rest prop. The editor follows the `phemc` rules: with no valid replacement, the tag goes to the original.
+- **Only the app replaces.** `replaces` in a package is E017. Theme packages extend a base package instead (see [Share behavior between theme packages](package-authoring.md#share-behavior-between-theme-packages)).
+- **One replacement per component.** A second replacement is E017, and so is replacing a replacement, a page, a built-in component like `<Root>` or `<Suspense>`, or `self::class`. A page can't be a replacement either.
+- **Compatible props and slots.** The replacement accepts every prop and slot of the original, or has a rest prop (`mixed ...$rest`), and requires nothing the original doesn't. A `Bound` prop must stay `Bound`. Otherwise it's E016.
+- **The original's checks still apply.** An unknown prop on a tag of the original is E011, even if the replacement has a rest prop.
+- **Contexts.** Consumers find a provider by type, so a replacement of a provider should extend or wrap the original. If the replacement needs a context that isn't provided above a tag, `phemc` reports E015 at that tag.
 
-## Add a package to your Tailwind build
+A few things follow the replacement automatically. It receives the original's streams (`$streams->toComponent(Counter::class)` refreshes replacements of `Counter` too). `{% component 'Acme\\Ui\\Alert' %}` in a plain Twig template renders the replacement. The profiler shows what each replacement replaces, and in the editor, go to definition on a tag of the original opens the replacement.
 
-Tailwind CSS v4 skips the files in `.gitignore`, and `vendor/` is in it. Add each package’s `.phem` root to your input CSS with `@source`. The `.phem` sources contain the classes, so Tailwind doesn’t need the compiled templates in `var/phem`:
+## Add a Package to Your Tailwind Build
+
+Tailwind CSS v4 skips files in `.gitignore`, which includes `vendor/`. Add each package's `.phem` directory with `@source`:
 
 ```css
 /* assets/styles/app.css */
@@ -161,7 +149,9 @@ Tailwind CSS v4 skips the files in `.gitignore`, and `vendor/` is in it. Add eac
 @source "../../vendor/acme/ui/src/Ui";
 ```
 
-When a theme package (shadcn, for example) ships its CSS variables and `@theme` block in a CSS file, import that file too, so your Tailwind build reads it:
+The classes live in the `.phem` sources, so Tailwind doesn't need the compiled templates in `var/phem`.
+
+If the package ships its theme (CSS variables and an `@theme` block) in a CSS file, import that too:
 
 ```css
 /* assets/styles/app.css */
@@ -171,10 +161,10 @@ When a theme package (shadcn, for example) ships its CSS variables and `@theme` 
 @source "../../vendor/acme/ui/src/Ui";
 ```
 
-With the Tailwind merger, pass your input CSS to the `css` option (see [Turn on the Tailwind class merger](styling.md#merge-tailwind-classes)). Phem reads the `@theme` blocks of relative imports too, so it also reads the package’s theme.
+Point the Tailwind merger's `css` option to your input CSS (see [Merge Tailwind classes](styling.md#merge-tailwind-classes)). Phem follows relative imports, so it reads the package's theme as well.
 
-Packages ship their Stimulus controllers in the Symfony UX format, so Flex adds them to `assets/controllers.json` when you install the package. You don’t need to register them by hand.
+Packages ship their Stimulus controllers in the Symfony UX format, so Flex adds them to `assets/controllers.json` when you install the package.
 
-## How phemc builds your packages
+## How phemc Builds Your Packages
 
-`phemc build`, `check` and `watch` compile the `.phem` files of your app and of the installed packages together. For how they find the packages, the output paths and the errors of a package, see [Build the Composer packages](compiler.md#build-the-composer-packages).
+`phemc build`, `check` and `watch` compile your app's `.phem` files and those of every installed package together. For how packages are found, where their output goes and how their errors are reported, see [Build the Composer packages](compiler.md#build-the-composer-packages).

@@ -1,10 +1,10 @@
-# Handle slow and failing work on the server
+# Handle Slow and Failing Work on the Server
 
-This guide shows you how to control what happens on the server around your handlers and your slow components. You’ll save handler changes in a database transaction, stream slow content after the page, and show a fallback when part of the page fails. To push changes to other browsers, see [Push updates to other browsers](real-time.md).
+Some handlers need to save several changes at once, some components are slow, and some can fail. This page shows how to keep each of those from breaking the page. To push changes to other browsers, see [Push Updates to Other Browsers](real-time.md).
 
-## Save handler changes in a transaction
+## Save Handler Changes in a Transaction
 
-Add `#[Transactional]` to a handler method to run it in a Doctrine transaction, or add it to the class to cover every handler. Phem flushes and commits when the handler returns, and rolls back when it throws, so the handler doesn’t call `flush()`:
+Add `#[Transactional]` to a handler method to run it in a Doctrine transaction, or to the class to cover every handler. Phem flushes and commits when the handler returns and rolls back when it throws, so you don't call `flush()` yourself:
 
 ```php
 use Doctrine\ORM\EntityManagerInterface;
@@ -45,39 +45,44 @@ final class TodoItem
 }
 ```
 
-The transaction wraps only the handler: `render()` and `mount()` run outside it. A handler that a parent passes as a prop follows the parent’s attribute.
+The transaction only wraps the handler; `render()` and `mount()` run outside it. A handler that a parent passes down as a prop follows the parent's attribute.
 
-## Load slow content after the page
+## Load Slow Content After the Page
 
-A slow component delays the whole page. Wrap it in a `<Suspense>` boundary, and the page sends the `fallback` slot first and the slow content after:
+One slow component delays the whole page. Wrap it in `<Suspense>`, and the page sends the `fallback` slot right away and the slow content when it's ready:
 
 ```php
-use Phem\{Head, Suspense};
+use Phem\Suspense;
 
-<Document>
-    <Head><title>Sales</title></Head>
+<Document title="Sales">
     <Suspense>
-        <Suspense.fallback><p>Loading the sales report…</p></Suspense.fallback>
+        <Suspense.fallback>
+            <p>Loading the sales report…</p>
+        </Suspense.fallback>
         <SalesReport />
     </Suspense>
     <Suspense lazy>
-        <Suspense.fallback><p>Loading the chart…</p></Suspense.fallback>
-        <Suspense.error><p>The chart is not available now.</p></Suspense.error>
+        <Suspense.fallback>
+            <p>Loading the chart…</p>
+        </Suspense.fallback>
+        <Suspense.error>
+            <p>The chart isn't available right now.</p>
+        </Suspense.error>
         <ActivityChart />
     </Suspense>
 </Document>
 ```
 
-A boundary loads its content in one of two ways:
+By default, a boundary is streamed: the same response sends the page with its fallbacks, then one chunk per boundary. With `lazy`, the browser loads the content with an event once the fallback scrolls into view.
 
-- **Streamed (default)**: the same response sends the page with the fallbacks, then one chunk for each boundary
-- **`lazy`**: the browser loads the content with an event when the fallback scrolls into view
+If the content throws, the `error` slot shows. Without an `error` slot, the fallback stays (a streamed boundary retries with an event, and that event fails).
 
-When the content throws, the `error` slot shows. With no `error` slot, the fallback stays: a streamed boundary loads again with an event, and the event fails.
+### Know the Limits of Streaming
 
-### Know the limits of streaming
-
-A Turbo visit can’t read a stream, so it loads the boundaries with an event, as `lazy` does. A streamed page has no HTTP cache and no web debug toolbar, and the service worker of a [PWA](pwa.md#keep-a-copy-of-each-page) keeps no copy of it. A page with `#[Cache]` doesn’t stream: it renders its boundaries in the page (see [Use `<Suspense>` on a cached page](caching.md#use-suspense-on-a-cached-page)). Turn off any buffering between PHP and the browser, such as compression in a proxy.
+- Turbo visits can't read a stream, so they load the boundaries with an event, like `lazy`.
+- A streamed page has no HTTP cache and no web debug toolbar, and a [PWA](pwa.md#keep-a-copy-of-each-page) keeps no copy of it.
+- A page with `#[Cache]` doesn't stream; it renders its boundaries inline (see [Use `<Suspense>` on a Cached Page](caching.md#use-suspense-on-a-cached-page)).
+- Turn off any buffering between PHP and the browser, such as compression in a proxy, or the chunks arrive all at once.
 
 To load every boundary with an event instead of streaming, turn off `suspense_stream`:
 
@@ -87,17 +92,19 @@ phem:
     suspense_stream: false
 ```
 
-## Show a fallback when part of the page fails
+## Show a Fallback When Part of the Page Fails
 
-An exception while rendering one component makes the whole event fail. When a part of the page can fail, wrap it in an `<ErrorBoundary>`. If the content throws, the `fallback` slot shows in its place:
+An exception while rendering any component fails the whole request. When part of the page might fail, wrap it in `<ErrorBoundary>`, and its `fallback` slot shows in its place:
 
 ```php
 use Phem\ErrorBoundary;
 
 <ErrorBoundary>
-    <ErrorBoundary.fallback><p>The stock quote is not available now.</p></ErrorBoundary.fallback>
+    <ErrorBoundary.fallback>
+        <p>The stock quote isn't available right now.</p>
+    </ErrorBoundary.fallback>
     <StockQuote />
 </ErrorBoundary>
 ```
 
-Phem logs the exception, and each render tries the content again. The boundary catches errors in the render and in `mount()`, but not in a handler. When the whole request fails with a 404 or a 500, the browser gets the app’s [error page](error-pages.md).
+Phem logs the exception and tries the content again on each render. The boundary catches errors in rendering and in `mount()`, but not in handlers. When a whole request fails with a 404 or a 500, the browser gets your app's [error page](error-pages.md).

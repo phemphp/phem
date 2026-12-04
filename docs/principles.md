@@ -1,10 +1,10 @@
-# Design components that fit how Phem works
+# Design Components That Fit How Phem Works
 
-Phem rests on a few ideas: the server owns the UI, state is disposable UI state, and Symfony does everything that isn’t a component. Each rule on this page follows from one of those ideas and comes with an example, so you can apply it when you write a component or design a page. The page ends with a checklist to review a component before you finish it. For the syntax itself, read [The `.phem` syntax](syntax.md).
+Phem rests on a few ideas: the server owns the UI, state is disposable, and Symfony handles everything that isn't a component. The rules on this page follow from those ideas, and the checklist at the end helps you review a component before you call it done.
 
-## Let the server own the UI
+## Let the Server Own the UI
 
-In Phem, the server decides what the page shows, and the browser only displays it. Event handlers run on the server; the browser sends events and morphs the HTML that comes back. The server keeps no session between events, because the browser carries the signed state.
+In Phem, the server decides what the page shows, and the browser displays it. You don't write a client store, an API layer or JSON endpoints.
 
 ```php
 #[Component]
@@ -29,11 +29,13 @@ final class LikeButton
 }
 ```
 
-When you click the button, `toggle()` runs on the server, Phem renders the component again, and the browser morphs the new button into the page. You don’t write a client store, an API layer, or a JSON endpoint. The trade-off is that every event is a round trip, so plan for it (see [Design for the round trip](#design-for-the-round-trip)).
+Clicking the button runs `toggle()` on the server. Phem renders the component again, and the browser morphs the new button into the page. The browser carries the signed state, so the server keeps no session between events.
 
-## Use the smallest form of a component
+The trade-off is that every event is a round trip, so [design for it](#design-for-the-round-trip).
 
-Each component form costs a bit more than the one before it, so start small and move up only when you need to:
+## Use the Smallest Form of a Component
+
+Each form of a component costs a little more than the one before it. Start small, and move up only when you need to:
 
 | You need | Use |
 |---|---|
@@ -42,7 +44,7 @@ Each component form costs a bit more than the one before it, so start small and 
 | state, handlers, or services | a `#[Component]` class |
 | a URL | `#[Page]` on a function or a class |
 
-A template component is the fastest form, because Phem renders it as plain Twig without calling PHP. A function page has no state of its own, but the components inside it can:
+A template component is the fastest, because Phem renders it as plain Twig without calling PHP. A function page has no state of its own, but the components inside it can:
 
 ```php
 #[Component]
@@ -54,28 +56,35 @@ function Badge(string $label): Node
 #[Page('/about')]
 function AboutPage(): Node
 {
-    return <Document><Head><title>About us</title></Head><h1>About us</h1><LikeButton /></Document>;
+    return (
+        <Document title="About us">
+            <h1>About us</h1>
+            <LikeButton />
+        </Document>
+    );
 }
 ```
 
-A function without `#[Component]` is a plain PHP function. Use it for helpers.
+A function without `#[Component]` is a plain PHP function, which is what you want for helpers.
 
-## Keep `render()` pure
+## Keep `render()` Pure
 
-A pure `render()` gives the same markup for the same inputs, and Phem depends on that to render only the components that can change. The output of `render()` must depend only on the props, the `#[State]` properties, the `#[Context]` properties, and the properties that `mount()` or a handler set in the same request. Load data in `mount()` or in a handler, never in `render()`. The compiler reports warning W008 when `render()` isn’t pure. For the details, read [Keep `render()` pure](components.md#keep-render-pure).
+Phem only renders the components that can change, and it can only know that if `render()` returns the same markup for the same inputs. So `render()` should read only props, `#[State]` and `#[Context]` properties, and properties that `mount()` or a handler set in the same request. Load data in `mount()` or a handler, never in `render()`.
 
-## Treat state as UI state, not trusted data
+The compiler reports warning W008 when `render()` isn't pure. See [Keep `render()` pure](components.md#keep-render-pure) for details.
 
-State lives in the browser, so treat it like a note the user carries for you. The server signs it, which stops the user from editing it, but the browser can still send back an older state that the server signed earlier, until that signature expires. State values are JSON values (scalars, arrays), backed enums, or plain objects that the Serializer encodes as JSON.
+## Treat State as UI State, Not Trusted Data
 
-Here’s a poll where a vote limit in state would be a bug, because a user could replay an older state and vote again:
+State lives in the browser, so think of it as a note the user carries for you. The signature stops the user from editing it, but the browser can still send back an older state the server signed earlier, until that signature expires.
+
+A vote limit in state is a bug, because replaying an older state restores the votes:
 
 ```php
 // Wrong: replaying an older state restores the votes.
 #[State] public int $votesLeft = 3;
 ```
 
-Keep the limit in the database instead, and keep in state only what the UI shows. Here `Poll` and `PollOption` are Doctrine entities, and `Poll::vote()` counts the votes of the user in the database before it adds one:
+Keep the limit in the database, and keep in state only what the UI shows. Here `Poll` and `PollOption` are Doctrine entities, and `Poll::vote()` counts the user's votes in the database before it adds one:
 
 ```php
 #[Component]
@@ -98,20 +107,22 @@ final class PollVote
                 {% for option in poll.options %}
                     <button key={{ option.id }} onClick={{ vote(option) }}>{{ option.label }}</button>
                 {% endfor %}
-                {% if voted %}<p>Thank you for your vote.</p>{% endif %}
+                {% if voted %}
+                    <p>Thank you for your vote.</p>
+                {% endif %}
             </div>
         );
     }
 }
 ```
 
-A replay of an older state only shows the buttons again with `voted` false. The next vote still goes through `Poll::vote()`, which stops it.
+Replaying an older state just shows the buttons again with `voted` false. The next vote still goes through `Poll::vote()`, which refuses it.
 
-As a rule, put in `#[State]` only values you can lose or undo: an open panel, a tab, a search term, a draft. Put filters, tabs, and page numbers in the URL with `#[Url]`, so they survive a reload and a shared link.
+As a rule, put in `#[State]` only values you can afford to lose or have rolled back: an open panel, a tab, a search term, a draft. State holds JSON values (scalars, arrays), backed enums, or plain objects the Serializer can encode. Put filters, tabs and page numbers in the URL with `#[Url]`, so they survive a reload and a shared link.
 
-## Pass data down and events up
+## Pass Data Down and Events Up
 
-Data flows from parent to child through props, and changes flow back up through handlers. When two components show the same data, lift that data to their nearest common parent. In this example, the parent owns one `count` and passes it, with one handler, to two buttons, so both buttons update together:
+Data flows from parent to child through props, and changes flow back up through handlers. When two components show the same data, lift it to their nearest common parent. Here the parent owns one `count` and passes it, with one handler, to two buttons, so both update together:
 
 ```php
 #[Component]
@@ -129,7 +140,7 @@ function MyButton(int $count, Closure $onClick): Node
 <MyButton count={{ count }} onClick={{ handleClick }} />
 ```
 
-Props aren’t the only way to get a value into a component. Pick the channel that matches where the value comes from:
+Props aren't the only way in. Pick the channel that matches where the value comes from:
 
 | The value | Channel |
 |---|---|
@@ -137,7 +148,7 @@ Props aren’t the only way to get a value into a component. Pick the channel th
 | depends on the position in the tree (a theme, the nearest `<Tabs>`) | `#[Provide]` and `#[Context]` |
 | is the same for the whole request (the current user, a repository) | a service in the constructor |
 
-A repository is the same everywhere in the tree, so it’s a service, not a context:
+A repository is the same everywhere in the tree, so it's a service, not a context:
 
 ```php
 public function __construct(
@@ -146,9 +157,9 @@ public function __construct(
 }
 ```
 
-## Compute in PHP, show in Twig
+## Compute in PHP, Show in Twig
 
-Markup is Twig, and Twig is good at showing values but awkward at computing them. Prepare values in PHP before the `return`, and keep the markup to output:
+Twig is good at showing values and awkward at computing them. Prepare values in PHP before the `return`, and keep the markup for output:
 
 ```php
 // Wrong: business logic in the markup.
@@ -160,7 +171,7 @@ $total = $this->order->totalWithTax();
 return <p>{{ total }}</p>;
 ```
 
-A markup literal is a value, a `Phem\Element`. You can store it in a variable, put it in an array, or return it, but don’t cast it to a string in PHP:
+A markup literal is a value (a `Phem\Element`). You can store it in a variable, put it in an array or return it, but don't cast it to a string in PHP:
 
 ```php
 $content = $isLoggedIn ? <AdminPanel /> : <LoginForm />;
@@ -168,9 +179,9 @@ $content = $isLoggedIn ? <AdminPanel /> : <LoginForm />;
 return <div>{{ content }}</div>;
 ```
 
-## Pass handlers instead of calling them
+## Pass Handlers Instead of Calling Them
 
-`onClick={{ save }}` passes the `save` method; it doesn’t call it. To give the handler a value of the render, write a call: `onClick={{ remove(s) }}` doesn’t run `remove()` during the render either. Phem keeps the handler with its arguments, and runs it when the user clicks. The object that owns the handler renders again after the event:
+`onClick={{ save }}` passes the `save` method; it doesn't call it. Writing a call like `onClick={{ remove(s) }}` doesn't run `remove()` during the render either. Phem stores the handler with its arguments and runs it on click:
 
 ```php
 public function render(): Node
@@ -187,19 +198,21 @@ public function render(): Node
 }
 ```
 
-Each row gets its own handler with its own scientist, so a click removes the right row even after the list changes. A closure that captures the value in PHP does the same: `$remove = fn () => $this->remove($s)`. Give a `key` to every list item, too: when an item before it goes away, the browser keeps the right element, with its focus and its Stimulus controller.
+Each row gets a handler bound to its own scientist, so a click removes the right row even after the list changes. A PHP closure that captures the value works too: `$remove = fn () => $this->remove($s)`. The component that owns the handler renders again after the event.
 
-## Use Symfony for everything else
+Give every list item a `key`, too. When an earlier item goes away, the browser keeps the right element, with its focus and its Stimulus controller.
 
-Phem adds a component model on top of Symfony and doesn’t replace any of it. For each job, use the Symfony tool you already know:
+## Use Symfony for Everything Else
 
-- **Routes**: `#[Page]` extends `#[Route]` and takes the same options
-- **Security**: an event is a `POST` to the page’s URL, so `access_control`, the firewall, and `#[IsGranted]` protect events too
-- **Services**: a class component is an autowired service, and each component instance gets a new object
-- **Forms**: use a Symfony form and call `$form->handleRequest($request)` in the handler
-- **Doctrine**: add `#[Transactional]`, and Phem flushes and commits after the handler, so don’t call `flush()` yourself
+Phem adds components to Symfony and replaces none of it. Use the tools you already know:
 
-This page combines several of them. Symfony security restricts it to administrators, Doctrine loads the `User` from the `{id:user}` route value, and the rename is saved when Phem commits the transaction:
+- **Routes**: `#[Page]` extends `#[Route]` and takes the same options.
+- **Security**: an event is a `POST` to the page's URL, so `access_control`, the firewall and `#[IsGranted]` protect events too.
+- **Services**: a class component is an autowired service, and each instance is a new object.
+- **Forms**: use a Symfony form and call `$form->handleRequest($request)` in the handler.
+- **Doctrine**: add `#[Transactional]` and Phem flushes and commits after the handler, so don't call `flush()` yourself.
+
+This page uses several of them. Security restricts it to administrators, Doctrine loads the `User` from the `{id:user}` route value, and the rename is saved when Phem commits:
 
 ```php
 #[IsGranted('ROLE_ADMIN')]
@@ -218,9 +231,9 @@ final class EditUserPage
 }
 ```
 
-## Keep browser-only work in the browser
+## Keep Browser-Only Work in the Browser
 
-Some changes don’t need the server at all: opening a menu, toggling a class, focusing a field. Write those as Stimulus controllers, and mark the attributes the client owns with `data-phem-client` so the morph leaves them alone:
+Opening a menu, toggling a class or focusing a field doesn't need the server. Write those as Stimulus controllers, and mark the attributes the client owns with `data-phem-client` so the morph leaves them alone:
 
 ```html
 <span data-controller="dropdown">
@@ -235,21 +248,25 @@ Some changes don’t need the server at all: opening a menu, toggling a class, f
 </span>
 ```
 
-The dropdown opens and closes in the browser, while the **Star** button inside it still sends an event to the server. For an element that a JavaScript library controls (a chart, a map, an editor), add `data-phem-ignore` so the morph skips it. Before you write a new controller, check the [built-in ones](controllers.md), such as `phem-popover`, `phem-menu`, `phem-optimistic`, and `phem-confirm`.
+The dropdown opens and closes in the browser, while the **Star** button inside it still sends an event to the server.
 
-## Design for the round trip
+For an element a JavaScript library controls (a chart, a map, an editor), add `data-phem-ignore` so the morph skips it. Before you write a controller, check the [built-in ones](controllers.md), such as `phem-popover`, `phem-menu`, `phem-optimistic` and `phem-confirm`.
 
-Every event goes to the server, and its cost grows with the size of the component tree on the path to the handler. These techniques keep pages fast:
+## Design for the Round Trip
 
-- **Pagination**: show long lists in pages, because a click on one row runs the `render()` of the whole list
-- **Suspense**: put a slow part in a `<Suspense>` boundary, so the page doesn’t wait for it
-- **Error boundaries**: put a part that can fail in an `<ErrorBoundary>`, so one broken widget doesn’t break the page
+Every event goes to the server, and its cost grows with the component tree on the path to the handler. Keep pages fast with:
 
-This chart loads after the page and shows a fallback message if it fails:
+- **Pagination**: a click on one row runs the `render()` of the whole list, so split long lists into pages.
+- **Suspense**: put a slow part in a `<Suspense>` boundary, so the page doesn't wait for it.
+- **Error boundaries**: put a part that can fail in an `<ErrorBoundary>`, so one broken widget doesn't break the page.
+
+This chart loads after the page, and shows a fallback if it fails:
 
 ```php
 <Suspense lazy>
-    <Suspense.fallback><p>Loading the chart…</p></Suspense.fallback>
+    <Suspense.fallback>
+        <p>Loading the chart…</p>
+    </Suspense.fallback>
     <ErrorBoundary>
         <ErrorBoundary.fallback>
             <p>The chart is not available now.</p>
@@ -259,19 +276,19 @@ This chart loads after the page and shows a fallback message if it fails:
 </Suspense>
 ```
 
-## Let the compiler find errors
+## Let the Compiler Find Errors
 
-`phemc` checks your markup at build time, so mistakes show up before a user sees them. It checks closed tags, a single root element, known components, props and slots, and impure renders. Treat every warning as a defect, and run the check in continuous integration (CI):
+`phemc` checks your markup at build time: closed tags, a single root, known components, props and slots, and impure renders. Treat every warning as a defect, and run the check in CI:
 
 ```sh
 vendor/bin/phemc check src
 ```
 
-Give each prop a precise type and each component the return type `Node`. The compiler, PHP, and PHPStan then check every call for you. To run PHPStan on the compiled PHP, read [Static analysis](compiler.md#static-analysis-phpstan).
+Give each prop a precise type and each component the `Node` return type, so the compiler, PHP and PHPStan check every call. To run PHPStan on the compiled PHP, see [Static analysis](compiler.md#static-analysis-phpstan).
 
-## Test without a browser
+## Test Without a Browser
 
-Phem’s test helpers render components on the server, so your tests don’t need a browser. Test a component with `mount()`, and test a page, including its security rules, with `visit()`. A test can click, type, and check both the HTML and the state:
+Phem's test helpers render components on the server. Test a component with `mount()`, and a page, including its security rules, with `visit()`:
 
 ```php
 $this->mount(Counter::class, ['label' => 'Clicks'])
@@ -280,17 +297,17 @@ $this->mount(Counter::class, ['label' => 'Clicks'])
     ->assertState('count', 1);
 ```
 
-For the full API, read [Testing components and pages](testing.md).
+See [Testing components and pages](testing.md) for the full API.
 
-## Review a component before you finish it
+## Review a Component Before You Finish It
 
-Each item below checks one rule from this page. Before you call a component done, confirm that:
+Before you call a component done, check that:
 
-- It uses the smallest form that does the job
-- `render()` reads only props, state, and context
-- A user can lose or replay every `#[State]` value without risk
-- Filters, tabs, and page numbers survive a reload, through `#[Url]`
-- Each value comes through the right channel: a prop, a context, or a service
-- Every list item has a `key`
-- The database, not the state, holds every limit and security decision
-- `phemc check` reports no diagnostics
+- It uses the smallest form that does the job.
+- `render()` reads only props, state and context.
+- A user can lose or replay every `#[State]` value without risk.
+- Filters, tabs and page numbers survive a reload, through `#[Url]`.
+- Each value comes through the right channel: a prop, a context or a service.
+- Every list item has a `key`.
+- The database, not the state, holds every limit and security decision.
+- `phemc check` reports no diagnostics.

@@ -1,66 +1,29 @@
-# Build UI with the built-in controllers
+# Build UI With the Built-in Controllers
 
-This guide shows you how to use the Stimulus controllers that Phem ships for common UI patterns: a section that opens, an accordion, a section that shows from the value of a field, a popover, a tooltip, a menu, a menu bar, a navigation menu, a context menu, a combobox, a select, a sortable list, a modal dialog, a drawer, tabs, a toggle button, a switch or a checkbox, a toggle group, a toolbar, a radio group, a button that is not a `<button>`, an avatar, a field with validation, a number field, a one-time code field, a slider, a scroll area, a table of contents that marks the section in view, a theme switch, toasts, a copy button, a count of characters, an image input with a preview, a password that shows, a "select all" box, a local time, the focus after an event and a confirmation. Their state belongs to the client, so it stays after the morph of an event.
+Phem ships Stimulus controllers for the common UI patterns: popovers, menus, dialogs, tabs, comboboxes, toasts and more. They keep their state in the browser, so an open menu stays open when an event updates the page.
 
-The controllers follow the design of [Base UI](https://base-ui.com): they ship no CSS, and your markup gives all the elements. A UI library can put its own styled markup on them.
+The controllers follow the design of [Base UI](https://base-ui.com): they ship no CSS, and your markup provides every element. A UI library can put its own styled markup on top of them.
 
-## Enable the controllers
+## Enable the Controllers
 
-The controllers are off by default. Enable each one that you use in `assets/controllers.json`:
+The controllers are off by default. Enable the ones you use in `assets/controllers.json`:
 
 ```json
 "@phem/phem": {
-    "optimistic": { "enabled": true, "fetch": "lazy" },
-    "collapsible": { "enabled": true, "fetch": "lazy" },
-    "accordion": { "enabled": true, "fetch": "lazy" },
-    "depends": { "enabled": true, "fetch": "lazy" },
-    "dialog": { "enabled": true, "fetch": "lazy" },
     "popover": { "enabled": true, "fetch": "lazy" },
-    "tooltip": { "enabled": true, "fetch": "lazy" },
-    "menu": { "enabled": true, "fetch": "lazy" },
-    "context-menu": { "enabled": true, "fetch": "lazy" },
-    "combobox": { "enabled": true, "fetch": "lazy" },
-    "tabs": { "enabled": true, "fetch": "lazy" },
-    "toast": { "enabled": true, "fetch": "lazy" },
-    "clipboard": { "enabled": true, "fetch": "lazy" },
-    "autofocus": { "enabled": true, "fetch": "lazy" },
-    "confirm": { "enabled": true, "fetch": "lazy" },
-    "sortable": { "enabled": true, "fetch": "lazy" },
-    "count": { "enabled": true, "fetch": "lazy" },
-    "reveal": { "enabled": true, "fetch": "lazy" },
-    "checkbox-group": { "enabled": true, "fetch": "lazy" },
-    "time": { "enabled": true, "fetch": "lazy" },
-    "scrollspy": { "enabled": true, "fetch": "lazy" },
-    "image-input": { "enabled": true, "fetch": "lazy" },
-    "toggle": { "enabled": true, "fetch": "lazy" },
-    "toggle-group": { "enabled": true, "fetch": "lazy" },
-    "toolbar": { "enabled": true, "fetch": "lazy" },
-    "radio-group": { "enabled": true, "fetch": "lazy" },
-    "avatar": { "enabled": true, "fetch": "lazy" },
-    "button": { "enabled": true, "fetch": "lazy" },
-    "field": { "enabled": true, "fetch": "lazy" },
-    "form": { "enabled": true, "fetch": "lazy" },
-    "number-field": { "enabled": true, "fetch": "lazy" },
-    "otp-field": { "enabled": true, "fetch": "lazy" },
-    "slider": { "enabled": true, "fetch": "lazy" },
-    "scroll-area": { "enabled": true, "fetch": "lazy" },
-    "select": { "enabled": true, "fetch": "lazy" },
-    "menubar": { "enabled": true, "fetch": "lazy" },
-    "navigation-menu": { "enabled": true, "fetch": "lazy" },
-    "drawer-provider": { "enabled": true, "fetch": "lazy" },
-    "install": { "enabled": true, "fetch": "lazy" }
+    "dialog": { "enabled": true, "fetch": "lazy" }
 }
 ```
 
-For `phem-optimistic`, see [Update the page before the server answers](client-side.md#update-the-page-before-the-server-answers). For `phem-install`, see [Add an install button](pwa.md#add-an-install-button).
+Each controller has its own key. The [Controller Reference](#controller-reference) at the end of this page lists them all. `optimistic` is covered in [Update the page before the server answers](client-side.md#update-the-page-before-the-server-answers), and `install` in [Add an install button](pwa.md#add-an-install-button).
 
-## Learn the conventions
+## Learn the Conventions
 
-All the controllers use the same rules. When you know them, you can style each controller.
+All the controllers follow the same rules. Once you know them, you can style any of them.
 
 ### Parts
 
-Each element of a pattern is a part: a Stimulus target with a name, such as `trigger`, `popup`, `arrow`, `close`, `item` or `panel`. Mark each part with `data-<controller>-target`:
+Each element of a pattern is a part: a Stimulus target such as `trigger`, `popup`, `arrow`, `close`, `item` or `panel`. Mark it with `data-<controller>-target`:
 
 ```html
 <div data-controller="phem-popover">
@@ -69,38 +32,38 @@ Each element of a pattern is a part: a Stimulus target with a name, such as `tri
 </div>
 ```
 
-The editors complete the controller names in `data-controller`, the parts and the `-value` attributes, and show their docs on hover.
+The editors complete the controller names, the parts and the `-value` attributes, and show their docs on hover.
 
-The controller adds the roles and the ARIA attributes of the pattern, such as `role="dialog"`, `aria-expanded` and `aria-controls`. An attribute that your markup gives stays. A controller gives no `id` to a part. The morph of an event matches the elements by their id, and removes an id that the server render does not have. When an ARIA attribute must point to a part with no `id`, the controller uses an element reference of ARIA, such as `ariaControlsElements`. The browser then shows the attribute with an empty value, for example `aria-controls=""`. When the part has an `id`, the attribute gets the id.
+The controller adds the roles and ARIA attributes of the pattern, such as `role="dialog"`, `aria-expanded` and `aria-controls`. Attributes your markup already sets stay. The controller never adds an `id` to a part, because the morph matches elements by id. When an ARIA attribute must point to a part without an `id`, the browser shows it with an empty value, like `aria-controls=""`. That's expected: the link is still there.
 
-### State in data attributes
+### State in Data Attributes
 
-The controller shows its state in data attributes. Use them in your CSS, or as Tailwind variants (`data-open:opacity-100`):
+Each controller exposes its state as data attributes. Use them in your CSS, or as Tailwind variants (`data-open:opacity-100`):
 
 | Attribute | Part | When |
 |---|---|---|
-| `data-open`, `data-closed` | The root, the popup, the panel | The part is open, or closed. The `nav`, the lists and the arrow of a navigation menu get `data-open` while an item is open |
+| `data-open`, `data-closed` | The root, the popup, the panel | The part is open or closed. The `nav`, the lists and the arrow of a navigation menu get `data-open` while an item is open |
 | `data-popup-open` | A trigger | Its popup is open |
 | `data-panel-open` | A trigger of `phem-collapsible` | Its panel is open |
-| `data-side`, `data-align` | A positioned popup, its arrow, the popup of a navigation menu | The side and the alignment after a flip: `top`, `bottom`, `left`, `right`, `inline-start`, `inline-end`, and `start`, `center`, `end` |
-| `data-highlighted` | An item of a menu or of a combobox | The item has the focus, or the highlight |
-| `data-selected` | An item of a combobox with `multiple` | The item is chosen (`aria-selected="true"`) |
-| `data-expanded` | The `phem-toast` element, a toast | The pointer or the focus is on the stack |
-| `data-swiping`, `data-swipe-direction` | A toast, a drawer | The user swipes the part, and the direction of the swipe (a toast gets the direction at the first move of the swipe) |
-| `data-pressed` | A toggle button, an item of a toggle group, the trigger of a menu, a context menu, a popover or a select | The button is pressed, or its popup is open |
-| `data-checked`, `data-unchecked`, `data-indeterminate` | A switch, a checkbox, a radio, their indicator | The control is checked, not checked, or mixed |
-| `data-valid`, `data-invalid`, `data-dirty`, `data-touched`, `data-filled`, `data-focused` | The parts of a field | The state of the validation and of the input of the user |
+| `data-side`, `data-align` | A positioned popup, its arrow | The side (`top`, `bottom`, `left`, `right`, `inline-start`, `inline-end`) and alignment (`start`, `center`, `end`) after a flip |
+| `data-highlighted` | An item of a menu or combobox | The item has the focus or the highlight |
+| `data-selected` | An item of a combobox with `multiple` | The item is chosen |
+| `data-expanded` | The `phem-toast` element, a toast | The pointer or focus is on the stack |
+| `data-swiping`, `data-swipe-direction` | A toast, a drawer | The user is swiping it, and in which direction |
+| `data-pressed` | A toggle button, a toggle group item, the trigger of a menu, context menu, popover or select | The button is pressed, or its popup is open |
+| `data-checked`, `data-unchecked`, `data-indeterminate` | A switch, checkbox or radio, and its indicator | The control is checked, unchecked or mixed |
+| `data-valid`, `data-invalid`, `data-dirty`, `data-touched`, `data-filled`, `data-focused` | The parts of a field | The validation state and the user's input |
 | `data-dragging`, `data-scrolling` | A slider, a scroll area | The user drags a thumb, or scrolls |
 | `data-disabled` | An item, a tab | The element is disabled |
-| `data-readonly`, `data-required` | A form control | The control is read-only, or required |
+| `data-readonly`, `data-required` | A form control | The control is read-only or required |
 | `data-orientation` | The parts of `phem-tabs` | `horizontal` or `vertical` |
-| `data-active` | A tab, a link of `phem-scrollspy` | The tab is selected, or the section of the link is in view |
-| `data-starting-style`, `data-ending-style` | A part that opens or closes | The first frame of the open, and the time of the close |
-| `data-instant` | A popup, the positioner of a navigation menu | The cause of a change that Base UI makes with no animation (`click`, `dismiss`, `focus`, `delay`, `group`), or the first open of a navigation menu. The CSS stops the animation with `[data-instant] { transition: none }` |
+| `data-active` | A tab, a link of `phem-scrollspy` | The tab is selected, or the link's section is in view |
+| `data-starting-style`, `data-ending-style` | A part that opens or closes | The first frame of the open, and the duration of the close |
+| `data-instant` | A popup | The change shouldn't animate (see [Animations](#animations)) |
 
 ### Animations
 
-A part that opens gets `data-starting-style` for its first frame. A part that closes gets `data-ending-style`, and gets `hidden` only when its animations end. An animation that runs forever (a spinner in the part) does not delay the close. A popup in the top layer (a `popover` popup, a `<dialog>`) gets `data-starting-style` before it shows, so its open animation and the open animation of its `::backdrop` run. Use a CSS transition between the two states:
+A part that opens gets `data-starting-style` for its first frame. A part that closes gets `data-ending-style`, and only gets `hidden` once its animations end. Use a CSS transition between the two states:
 
 ```css
 .popup {
@@ -117,51 +80,52 @@ A part that opens gets `data-starting-style` for its first frame. A part that cl
 }
 ```
 
-A popup gets `data-instant` with the cause of a change that Base UI makes with no animation: `click` (Enter or Space), `dismiss` (Escape), `focus` (the keyboard focus), `delay` (a tooltip of a group) and `group` (a move from one menu of a menubar to another). The attribute does not stop the animation. Add `[data-instant] { transition: none }` (Tailwind `data-instant:transition-none`) to make this change at once, as in Base UI. With no such rule, the change animates. A change with the pointer removes the attribute.
+Some changes don't animate in Base UI: a keyboard open, an Escape close, a move between the menus of a menubar. For those, the popup gets `data-instant` with the cause (`click`, `dismiss`, `focus`, `delay` or `group`). The attribute alone doesn't stop the animation: add the `[data-instant] { transition: none }` rule above (Tailwind `data-instant:transition-none`) if you want that behavior.
 
-A transition can go back in the middle: a popup that opens again before the end of its close animation does not jump. A keyframe animation on `[data-closed]` also works. A part with no animation closes at once.
+A transition can reverse halfway, so a popup that reopens during its close animation doesn't jump. A keyframe animation on `[data-closed]` works too, and a part without any animation closes at once.
 
-### Press outside
+### Press Outside
 
-A popup, a dialog that is not a modal and a navigation menu close at a press outside them. A press that starts in the popup and ends outside it (for example a text selection with the mouse) does not close it, as in Base UI. A press in a popup closes only the popups that opened after it. A menu and a select close at the press of the mouse (the `pointerdown`). For a touch, they close at the end of the touch (in 1 s), or when the touch moves more than 10 px (a scroll), as in Base UI. A long touch does not close them.
+Popups, non-modal dialogs and navigation menus close when the user presses outside them. A press that starts inside and ends outside, like a text selection, doesn't count. A scroll or a long press on a touch screen doesn't close a menu or a select either.
 
 ### Position
 
-`phem-popover`, `phem-tooltip`, `phem-menu`, `phem-context-menu`, `phem-combobox`, `phem-select` and `phem-navigation-menu` place their popup next to their anchor (the trigger, or the input). The popup gets its `top` and `left`, so a `transform` of the popup stays free for an animation. A popup in the top layer (an open `popover`) gets `position: absolute` and a place in the page, as in Base UI: a scroll of the page moves it with its anchor in the same frame. Other popups, and a popup with an anchor in a `fixed` or `sticky` box or at the point of the pointer (`phem-context-menu`), get `position: fixed` and a place in the viewport. These values set the position:
+`phem-popover`, `phem-tooltip`, `phem-menu`, `phem-context-menu`, `phem-combobox`, `phem-select` and `phem-navigation-menu` place their popup next to its anchor (the trigger or the input). The controller sets the popup's `top` and `left`, so its `transform` stays free for your animations. Set these values to change the position:
 
 | Value | Default | Effect |
 |---|---|---|
-| `side` | `bottom` (`top` for a tooltip) | The side of the anchor: `top`, `bottom`, `left`, `right`, `inline-start` or `inline-end` |
-| `align` | `center` (`start` for a menu and a combobox) | The alignment on the other axis: `start`, `center` or `end` |
-| `side-offset` | `0` | The distance (px) from the anchor |
-| `align-offset` | `0` | The shift (px) on the other axis |
-| `collision-padding` | `5` | The space (px) to keep from the edges of the viewport |
-| `collision-padding-inline` | the same as `collision-padding` | The space (px) to keep from the left and the right edges only |
-| `flip` | `true` | `false` keeps the popup on its side when it does not fit |
-| `arrow-padding` | `5` | The space (px) between the arrow and the corners of the popup |
+| `side` | `bottom` (`top` for a tooltip) | `top`, `bottom`, `left`, `right`, `inline-start` or `inline-end` |
+| `align` | `center` (`start` for a menu and a combobox) | `start`, `center` or `end` on the other axis |
+| `side-offset` | `0` | Distance (px) from the anchor |
+| `align-offset` | `0` | Shift (px) on the other axis |
+| `collision-padding` | `5` | Space (px) to keep from the viewport edges |
+| `collision-padding-inline` | same as `collision-padding` | Space (px) to keep from the left and right edges only |
+| `flip` | `true` | `false` keeps the popup on its side when it doesn't fit |
+| `arrow-padding` | `5` | Space (px) between the arrow and the popup's corners |
 
-When the popup does not fit on its side, it goes to the other side (a flip). On the other axis, it moves to stay in the viewport (a shift). It follows its anchor on a scroll and on a resize. It goes to its place at once: a CSS transition of `top` and `left` does not animate the first place, or a move after a scroll or a resize, as in Base UI. The transition animates only the move of an open popup to another trigger (see [Open one tooltip from several triggers](#open-one-tooltip-from-several-triggers)). The popup gets these CSS variables:
+For example, `data-phem-popover-side-value="top"`. When the popup doesn't fit, it flips to the other side and shifts to stay in the viewport. It follows its anchor on scroll and resize. The popup also gets these CSS variables:
 
-- `--anchor-width` and `--anchor-height`: the size of the anchor, for example for a list as wide as its input
-- `--available-width` and `--available-height`: the space from the anchor to the edge of the viewport, for a `max-height`
-- `--transform-origin`: the point of the anchor, for a scale animation. A popup with `align` `start` or `end` and no arrow grows from its aligned edge (`0%` or `100%` on the other axis, as in Base UI). On a top or a bottom side in a right-to-left page, `start` is the right edge (`100%`). When the popup shifts more than 1 px to stay in the viewport, the origin goes back to the point of the anchor
+- `--anchor-width` and `--anchor-height`: the anchor's size, for a list as wide as its input.
+- `--available-width` and `--available-height`: the space up to the viewport edge, for a `max-height`.
+- `--transform-origin`: the point a scale animation should grow from.
 
-The `arrow` part gets its `left` (on a top or bottom side) or its `top` (on a left or right side), so it points at the center of the anchor. The value starts at the padding box of the popup, so give the arrow `position: absolute`. Put it on the edge of the popup with `[data-side]`:
+The `arrow` part gets its `left` or `top` so it points at the anchor's center. Give it `position: absolute`, and put it on the popup's edge with `[data-side]`:
 
 ```css
 .arrow[data-side="bottom"] { top: -8px; }
 .arrow[data-side="top"] { bottom: -8px; rotate: 180deg; }
 ```
 
-An element around the popup with `overflow: hidden`, a `transform` or a `filter` can cut or move a `position: fixed` popup. Add the `popover="manual"` attribute to the popup: the controller shows it in the top layer of the page, above all the other elements.
+> [!TIP]
+> A parent with `overflow: hidden`, a `transform` or a `filter` can clip a positioned popup. Add `popover="manual"` to the popup, and the controller shows it in the top layer, above everything else.
 
-### The morph
+### The Morph
 
-The state of a controller belongs to the client. The morph after an event does not change the state attributes and the position. The `open` value (or the `active` value of `phem-tabs`) is the state: the server render gives its first value, and a server render with a new value sets the state. For example, a handler opens a dialog with `data-phem-dialog-open-value={{ editing }}`. A state that the user changed after the request of the event left keeps the value of the user, as a bound field does: the server render did not know it. For example, the user presses an arrow key of a radio group with `phem:live` two times, and the answer of the first key does not check the first radio again.
+A controller's state belongs to the browser, so the morph after an event doesn't touch its state attributes or position. The `open` value (or `active` for `phem-tabs`) is the exception: the server render sets its initial value, and a render with a new value changes the state. For example, a handler can open a dialog with `data-phem-dialog-open-value={{ editing }}`. If the user changed the state while the request was in flight, the user's change wins, just as with a bound field.
 
-## Show and hide a section
+## Show and Hide a Section
 
-`phem-collapsible` shows and hides its panels in place, for a "more" text, a section of a form or an item of an accordion:
+`phem-collapsible` shows and hides a panel in place, for a "more" text or an optional section of a form:
 
 ```html
 <div data-controller="phem-collapsible">
@@ -172,34 +136,28 @@ The state of a controller belongs to the client. The morph after an event does n
 </div>
 ```
 
-A click on a trigger opens and closes the panel. The `toggle`, `open` and `close` actions do the same from another element. After a click, at the end of the open animation, the browser shows:
+Clicking **Details** opens and closes the panel. The `toggle`, `open` and `close` actions do the same from any other element. Set `data-phem-collapsible-open-value="true"` to start open.
 
-```html
-<div data-controller="phem-collapsible" data-phem-collapsible-open-value="true" data-open>
-    <button data-phem-collapsible-target="trigger" aria-controls="" aria-expanded="true" data-panel-open>Details</button>
-    <div data-phem-collapsible-target="panel" data-open
-         style="--collapsible-panel-height: auto; --collapsible-panel-width: auto;">...</div>
-</div>
-```
+The root and the panel get `data-open` or `data-closed`, and the trigger gets `aria-expanded` and `data-panel-open`. A collapsible doesn't close on Escape or a click outside; for a dropdown, use `phem-popover` or `phem-menu`.
 
-The panel has no `id`, so the trigger points to it with an element reference (`ariaControlsElements`). When each panel has an `id`, the trigger gets the ids in `aria-controls`. An `aria-controls` that your markup gives stays.
+### Animate the Height
 
-The controller element and the panel get `data-open` or `data-closed`. During an open and a close, they also get `data-starting-style` and `data-ending-style` (see [Animations](#animations)), as the root of a Base UI Collapsible. So a style of the element can change with the panel, for example the icon of the trigger: `.section[data-ending-style] .icon { rotate: 0deg; }`. The `data-ending-style` of the element stays until the end of the animations of the panel.
-
-The panel gets the size of its content in `--collapsible-panel-height` and `--collapsible-panel-width`, for a transition of its height. During the open, the size is in px, so the transition goes from 0 to the height of the content. At the end of the open animations, the two variables become `auto`, so content that grows after the open (an image that loads, a morph that adds a line) is not cut. A panel that is open on load gets `auto` at once. After the morph, an open panel also gets `auto`, unless its open animation still runs: then it keeps the size in px until the end of the animation. A close measures the panel again in px, so the close starts from its real height. At the end of the close, the two variables become `0px`. A panel with `hidden="until-found"` stays in the layout (`content-visibility: hidden`, not `display: none`), so with `0px` it does not get its open height again as an empty block. The controller measures the content with no alignment (`justify-content`, `align-items`, `align-content` and `justify-items`), so a panel that puts its content at its end (`justify-content: flex-end`) gets the correct size:
+The panel gets its content's size in `--collapsible-panel-height` and `--collapsible-panel-width`:
 
 ```css
 .panel { height: var(--collapsible-panel-height); overflow: hidden; transition: height 200ms; }
 .panel[data-starting-style], .panel[data-ending-style] { height: 0; }
 ```
 
-An open panel has `auto` in the variables, and `auto` is not a length. So do not use the variables in `calc()`, in `max-height`, or in a keyframe of an open panel. Use them only in `height` (or `width`), and put the closed size on `[data-starting-style]` and `[data-ending-style]`, as in the example. For example, change `max-height: calc(var(--collapsible-panel-height) + 1rem)` to `height: var(--collapsible-panel-height)` with a `padding-block` of `0.5rem` on the panel.
+The variables are px values during the animation and `auto` once the panel is open, so content that grows later isn't cut. Because `auto` isn't a length, use them only in `height` or `width`, not in `calc()`, `max-height` or a keyframe.
 
-Set `data-phem-collapsible-open-value="true"` to open it on load. With `data-phem-collapsible-hidden-until-found-value="true"`, a closed panel has `hidden="until-found"`: the search of the browser (Ctrl+F) finds its text and opens it. This open has no animation, as in Base UI: the browser scrolls to the text, and a height animation would move the text away. The panel gets `data-instant` and the `auto` size at once. A panel with `data-phem-collapsible-hidden-until-found` does the same. A collapsible does not close on Escape or on a click outside. For a dropdown, use `phem-popover` or `phem-menu`.
+### Let the Browser Search Find the Collapsible Text
 
-### Remember a dismissed banner
+With `data-phem-collapsible-hidden-until-found-value="true"`, a closed panel gets `hidden="until-found"`: the browser's find (Ctrl+F) sees its text and opens the panel, without an animation. Add `data-phem-collapsible-hidden-until-found` to a single panel to do this for that panel only.
 
-Set `data-phem-collapsible-persist-value` to a key, and the state goes in `localStorage`. A banner that the user closed stays closed after a reload:
+### Remember a Dismissed Banner
+
+Set `data-phem-collapsible-persist-value` to a key, and the state goes in `localStorage`. A banner the user closed stays closed after a reload:
 
 ```html
 <div data-controller="phem-collapsible"
@@ -212,50 +170,46 @@ Set `data-phem-collapsible-persist-value` to a key, and the state goes in `local
 </div>
 ```
 
-After a click on the trigger, `localStorage` has `phem-collapsible:promo-2026` with the value `false`. On the next load, the stored state wins over the `open` value of the server render, and the panel closes when the controller connects. Use a new key for a new banner. When the key changes, the controller takes the stored state of the new key, or the `open` value of the server render.
+The stored state wins over the server's `open` value. Use a new key for a new banner. Only the user's clicks and the `toggle`, `open` and `close` actions store the state, and other collapsibles with the same key follow it, even in other tabs.
 
-Only a click on a trigger and the `toggle`, `open` and `close` actions store the state. An open by the search of the browser (`hiddenUntilFound`) or by a new `open` value of the server render does not. The other collapsibles with the same key get the stored state at once, also in the other tabs. When the browser blocks `localStorage` (for example in some private windows), the state lives until the reload.
+The server still renders the banner open, so a dismissed banner flashes until the controller connects and closes it.
 
-The server renders the banner open, so a dismissed banner shows until the controller connects, and then closes.
+## Open One Item of an Accordion at a Time
 
-## Open one item of an accordion at a time
-
-`phem-accordion` shows a list of items that open and close. When one item opens, the other items close:
+`phem-accordion` shows a list of items that open and close. Opening one closes the others:
 
 ```html
 <div data-controller="phem-accordion">
     <div data-value="shipping" data-phem-accordion-target="item">
-        <h3 data-phem-accordion-target="header"><button id="shipping-trigger" data-phem-accordion-target="trigger">Shipping</button></h3>
+        <h3 data-phem-accordion-target="header">
+            <button id="shipping-trigger" data-phem-accordion-target="trigger">Shipping</button>
+        </h3>
         <div id="shipping-panel" data-phem-accordion-target="panel" hidden>Two days.</div>
     </div>
     <div data-value="returns" data-phem-accordion-target="item">
-        <h3 data-phem-accordion-target="header"><button id="returns-trigger" data-phem-accordion-target="trigger">Returns</button></h3>
+        <h3 data-phem-accordion-target="header">
+            <button id="returns-trigger" data-phem-accordion-target="trigger">Returns</button>
+        </h3>
         <div id="returns-panel" data-phem-accordion-target="panel" hidden>Thirty days.</div>
     </div>
 </div>
 ```
 
-Each `item` has one `trigger` and one `panel`. A click on a trigger opens and closes its item. Tab moves the focus between the triggers, as the accordion pattern of the ARIA Authoring Practices says now. With `data-phem-accordion-roving-focus-value="true"`, ArrowDown, ArrowUp, Home and End also move the focus between the triggers. Then, with `data-phem-accordion-orientation-value="horizontal"`, ArrowRight and ArrowLeft move it, and from the last trigger ArrowDown goes to the first one, unless `data-phem-accordion-loop-focus-value="false"`. A `header` part (the heading around a trigger) gets `data-open` or `data-closed`, and each part of an item gets `data-index` (the position of the item, from 0). A disabled trigger (`disabled` or `aria-disabled="true"`) does not open, and does not get the focus: its item, its header, the trigger and its panel get `data-disabled`, also when the morph of an event changes the trigger. The controller element and each panel get `data-orientation` (`vertical`, or the `orientation` value). After a click on **Returns**, at the end of the open animation, the browser shows:
+Each `item` has one `trigger` and one `panel`. Clicking a trigger opens or closes its item. Every part of an item gets `data-open` or `data-closed` and `data-index` (its position, from 0), and the root and panels get `data-orientation`. A disabled trigger (`disabled` or `aria-disabled="true"`) doesn't open, and its item's parts get `data-disabled`.
 
-```html
-<div data-value="returns" data-phem-accordion-target="item" data-open data-index="1">
-    <h3 data-phem-accordion-target="header" data-open data-index="1">
-        <button id="returns-trigger" data-phem-accordion-target="trigger" aria-expanded="true"
-                aria-controls="returns-panel" data-panel-open data-index="1">Returns</button>
-    </h3>
-    <div id="returns-panel" data-phem-accordion-target="panel" role="region"
-         aria-labelledby="returns-trigger" data-open data-index="1" data-orientation="vertical"
-         style="--accordion-panel-height: auto; --accordion-panel-width: auto;">Thirty days.</div>
-</div>
-```
+Give each trigger and panel an `id`, for example `id={{ 'faq-' ~ key ~ '-panel' }}` in a loop. The controller links them with `aria-controls` and `aria-labelledby` (and gives the panel `role="region"`) only when both have one.
 
-Give each trigger and each panel an `id`, for example `id={{ 'faq-' ~ key ~ '-panel' }}` in a loop. The controller links a trigger and its panel with `aria-controls` and `aria-labelledby` only when both have an id. It gives them no id itself: the morph of an event does not match an element whose id the server render does not have, and replaces it, with the state of its content.
+Set `data-phem-accordion-multiple-value="true"` to let several items stay open. The `open` value lists the open items, each identified by its `data-value`, its `key` or its index, so the server can open one with `data-phem-accordion-open-value={{ ['returns'] }}`.
 
-Set `data-phem-accordion-multiple-value="true"` to let more than one item open. The `open` value is the list of the open items. An item is its `data-value` attribute, its `key`, or its index. The server opens an item with `data-phem-accordion-open-value={{ ['returns'] }}`. A panel gets `--accordion-panel-height` and `--accordion-panel-width`, for a transition of its height, with the same px, `auto` and `0px` values as a panel of `phem-collapsible`. With `data-phem-accordion-hidden-until-found-value="true"`, the search of the browser (Ctrl+F) opens the item that has the text, with no animation, as a panel of `phem-collapsible`. To do this for one panel only, add `data-phem-accordion-hidden-until-found` to the panel.
+Panels animate like a collapsible's, with `--accordion-panel-height` and `--accordion-panel-width`. `data-phem-accordion-hidden-until-found-value="true"` (or `data-phem-accordion-hidden-until-found` on one panel) lets the browser's find open an item.
 
-## Show a section from the value of a field
+### Accordion Keyboard
 
-`phem-depends` shows a panel when a field has a value, with no round trip. Use it for an "Other" option that asks for a text, or for a checkbox that shows more fields:
+Tab moves between the triggers. With `data-phem-accordion-roving-focus-value="true"`, ArrowDown, ArrowUp, Home and End move between them too (ArrowRight and ArrowLeft with `data-phem-accordion-orientation-value="horizontal"`). The focus wraps from the last trigger to the first unless `data-phem-accordion-loop-focus-value="false"`.
+
+## Show a Section From the Value of a Field
+
+`phem-depends` shows a panel when a field has a certain value, without a round trip. Use it for an "Other" option that asks for text, or a checkbox that reveals more fields:
 
 ```html
 <div data-controller="phem-depends">
@@ -269,31 +223,25 @@ Set `data-phem-accordion-multiple-value="true"` to let more than one item open. 
 </div>
 ```
 
-A panel shows when the value of the field is one of the words of its `data-phem-depends-match` attribute, for example `data-phem-depends-match="price quality"`. With `data-phem-depends-match` and no value, a panel shows when the field has a value. After the user selects **Other**, the browser shows:
+The panel shows when the field's value is one of the words in `data-phem-depends-match`, like `data-phem-depends-match="price quality"`. An empty `data-phem-depends-match` shows the panel whenever the field has any value. The panel gets `data-open`, and the root gets the field's current words in `data-field-value`.
 
-```html
-<div data-controller="phem-depends" data-field-value="other">
-    ...
-    <div data-phem-depends-target="panel" data-phem-depends-match="other" data-open>
-        <input aria-label="Other reason" ... />
-    </div>
-</div>
-```
-
-The `field` targets are one field:
+The `field` targets act as one field:
 
 | Field | Its value |
 |---|---|
-| A `<select>`, a text field | The value. An empty text has no value |
+| A `<select>`, a text field | The value. Empty text has no value |
 | A checkbox | `checked` or `unchecked` |
-| A group of checkboxes: more than one checkbox, a `phem:bind` list, or a `name` that ends with `[]` | The checked values: a panel shows when one of its words is checked |
-| A group of radio buttons | The value of the checked button |
+| A group of checkboxes (several checkboxes, a `phem:bind` list, or a `name` ending in `[]`) | The checked values: the panel shows when any of its words is checked |
+| A group of radio buttons | The checked button's value |
 
-A hidden panel disables its form controls, so a form submit does not send them. A control that the controller disables gets `data-phem-depends-disabled`, and a control that the server render disables stays disabled. The controller element gets the words of the field in `data-field-value`. A `phem:bind` property keeps its value when its panel hides, so the handler must not use the value of a hidden field. The server must also validate the fields: the controller only changes what the user sees. The state comes from the field, so it stays right after the morph of an event.
+A hidden panel disables its form controls, so a submit doesn't send them. Those controls get `data-phem-depends-disabled`.
 
-## Show a popover
+> [!WARNING]
+> A `phem:bind` property keeps its value when its panel hides, so your handler shouldn't trust the value of a hidden field. Validate on the server too: the controller only changes what the user sees.
 
-`phem-popover` shows a popup next to its trigger, for a share box, a filter form or a date picker:
+## Show a Popover
+
+`phem-popover` shows a panel next to its trigger: a share box, a filter form, a date picker.
 
 ```html
 <div data-controller="phem-popover" data-phem-popover-align-value="end">
@@ -308,26 +256,31 @@ A hidden panel disables its form controls, so a form submit does not send them. 
 </div>
 ```
 
-A click on the trigger opens and closes the popup, and a click on a `close` part closes it. The popup is open after the morph of the **Copy the link** event, at its place. After a click, the browser shows:
+Clicking **Share** opens the panel. Clicking it again, or clicking **Close**, closes it. The panel stays open, in place, when a handler inside it like `copyLink` updates the page.
+
+### Popover Keyboard and Focus
+
+Opening the popover moves focus to its `[autofocus]` element, or to the first thing you can tab to. Escape, a click outside, or tabbing away closes it and returns focus to the trigger.
+
+To keep it open until the user clicks a trigger or **Close**, add `data-phem-popover-dismiss-value="false"`.
+
+### Popover Accessibility
+
+The panel gets `role="dialog"`. Screen readers announce it by its `title` part and describe it by its `description` part, and you don't need to add ids. A popup with its own `aria-label` keeps it.
+
+### Open on Hover
 
 ```html
-<button data-phem-popover-target="trigger" aria-haspopup="dialog" aria-expanded="true" data-popup-open data-pressed>Share</button>
-<div data-phem-popover-target="popup" popover="manual" role="dialog" aria-labelledby="share-title" aria-describedby="" tabindex="-1"
-     data-open data-side="bottom" data-align="end"
-     style="position: fixed; top: 61px; left: 240px; --anchor-width: 52px; --available-height: 654px; ...">
+<div data-controller="phem-popover" data-phem-popover-open-on-hover-value="true">
 ```
 
-The popup gets `role="dialog"`, `aria-labelledby` (the `title` part) and `aria-describedby` (the `description` part), so a screen reader names the popup. A popup with an `aria-label` keeps it, and gets no `aria-labelledby`. A part with an `id` gets a link with its id, as the title above. A part with no `id`, as the description above, gets a link with the element references of ARIA (`ariaLabelledByElements`, `ariaDescribedByElements`), and the browser shows `aria-describedby=""`. The trigger points to a popup with no `id` with `ariaControlsElements`. The controller gives the parts no `id`, because the morph must match each element to the server render.
+The panel opens after the pointer rests on the trigger for the `delay` value (300 ms), and closes after the `close-delay` value (0 ms) once the pointer leaves both. The user can move the pointer diagonally into the panel without closing it. Touch and keyboard users can still click to open it.
 
-Open moves the focus into the popup: to its `[autofocus]` element, or else to the first element that Tab goes to (a field, a button, a link), or else to the popup itself. After an open with a touch, the focus goes to the popup, so the keyboard of the device does not show. Escape closes the popup. When the focus is in the popup, it goes back to the trigger: Escape on a popup that the pointer opened keeps the focus where it is. A click outside and the focus out of the popover close it too. After a click outside on an element that takes no focus (a text, an image), the focus goes back to the trigger, as in Base UI. After a click outside on an element that takes the focus (a field), the focus stays there. Safari does not give the focus to a button or a link at a click, so there a click on a button outside also gives the focus back to the trigger, as in Base UI. A popup that the hover opened keeps the focus where it is. Each time the focus goes back to the trigger (Escape, a `close` part, a click outside), it uses `preventScroll`: the page does not scroll to the trigger. Set `data-phem-popover-dismiss-value="false"` to keep it open on Escape, on a click outside and on the focus out. Then Escape goes to the popup or the dialog around the popover, which closes.
+### Open One Popover From Several Triggers
 
-With `data-phem-popover-open-on-hover-value="true"`, the pointer on the trigger opens the popup after the `delay` value (300 ms), and the pointer out of the trigger and of the popup closes it after the `close-delay` value (0 ms: at once). The pointer can go from the trigger to the popup, also on a diagonal path, as the `safePolygon` of Base UI. While it is in the safe space, the popup stays open. The safe space is the triangle from the point where the pointer left the trigger to the popup, and the gap between the trigger and the popup. For example, with `data-phem-popover-side-offset-value="8"`, the pointer crosses the 8 px below the trigger, and the popup closes only when the pointer goes out of that space. A pointer that leaves the trigger away from the popup closes it at once. A popover with `open-on-hover` is good for a preview card, because a touch screen and the keyboard can still open it.
+One popover can serve several triggers. Each `trigger` part is one, and so is any element in the page with `data-phem-popover-for` set to the root's `id` (a detached trigger). The popover opens next to the trigger you click. Clicking another trigger moves it there, and clicking the same one closes it.
 
-### Open one popover from several triggers
-
-One popover can have several triggers, as the tooltips of [Open one tooltip from several triggers](#open-one-tooltip-from-several-triggers). Each `trigger` part is a trigger, and an element anywhere in the page with `data-phem-popover-for` and the `id` of the controller element is a detached trigger. A click on a trigger opens the popover next to it. While the popover is open, a click on another trigger moves it there, and a click on the same trigger closes it. With `open-on-hover`, the pointer on another trigger moves it at once. A click on a detached trigger is not a click outside.
-
-The `viewport` part shows the content of the trigger: give the trigger a `data-phem-popover-payload`, and put a `<template data-payload>` with the same value in the viewport. The viewport shows a copy of the content of the template. A payload with no template shows as text.
+To change the content per trigger, give each trigger a `data-phem-popover-payload`, and put a matching `<template data-payload>` in the `viewport` part. A payload without a template shows as text:
 
 ```html
 <button data-phem-popover-for="panels" data-phem-popover-payload="notifications">Notifications</button>
@@ -349,29 +302,11 @@ The `viewport` part shows the content of the trigger: give the trigger a `data-p
 </div>
 ```
 
-After a click on **Profile**, the browser shows:
+The viewport shows a copy of the template in a `<div data-current>`, and the popup takes its name from the `title` part inside it. Moves between triggers animate like a tooltip's (see [Open one tooltip from several triggers](#open-one-tooltip-from-several-triggers)). The `open` action takes a `trigger-id` param: `<button data-action="phem-popover#open" data-phem-popover-trigger-id-param="profile">`.
 
-```html
-<button data-phem-popover-for="panels" data-phem-popover-payload="profile" aria-haspopup="dialog" aria-expanded="true" data-popup-open data-pressed>Profile</button>
-<div id="panels" data-controller="phem-popover" data-phem-popover-open-value="true" data-phem-popover-trigger-id-value="">
-    <div data-phem-popover-target="popup" role="dialog" aria-labelledby="" data-open ...>
-        <div data-phem-popover-target="viewport">
-            <template data-payload="notifications">...</template>
-            <template data-payload="profile">...</template>
-            <div data-current data-open>
-                <h2 data-phem-popover-target="title">Jason Eventon</h2>
-                <a href="/settings">Profile settings</a>
-            </div>
-        </div>
-    </div>
-</div>
-```
+### Show a Preview Card of a Link
 
-The popup gets the name of the `title` part of the content. The other triggers get `aria-expanded="false"`. The animations of the move, of the size and of the content, `data-activation-direction`, and the `trigger-id` value are the same as for a tooltip. The `open` action takes a `trigger-id` param: `<button data-action="phem-popover#open" data-phem-popover-trigger-id-param="profile">`.
-
-### Show a preview card of a link
-
-A popover with `open-on-hover` and a link trigger (`<a href>`) is a preview card, as the PreviewCard of Base UI. Base UI waits 600 ms to open it and 300 ms to close it:
+A popover with `open-on-hover` and a link as its trigger is a preview card. Base UI waits 600 ms to open it and 300 ms to close it:
 
 ```html
 <div data-controller="phem-popover" data-phem-popover-open-on-hover-value="true"
@@ -383,16 +318,9 @@ A popover with `open-on-hover` and a link trigger (`<a href>`) is a preview card
 </div>
 ```
 
-A click on the link opens the link, not the popup. The keyboard focus on the link opens the popup after the delay, and the focus out closes it at once: the close delay is for the pointer. A popup that the focus opened gets `data-instant="focus"`, also when the focus out closes it, so a `[data-instant]` rule can stop its animation, as in Base UI. Escape closes the card with `data-instant="dismiss"`, and the pointer removes the attribute. The focus stays on the link. A click outside closes the card, and the focus does not move. The card only adds to the link, for a mouse and for the eyes: the link stays the only part that Tab goes to. So the link gets no `aria-haspopup`, `aria-expanded` or `aria-controls`, and the popup gets no role. The popup stays in the accessibility tree, as in Base UI: a screen reader can read it in the reading order of the page. Its links and fields get `tabindex="-1"`: Tab goes from the link to the next element of the page. Put the information of the card on the page of the link too. When the pointer is on **Ada**, the browser shows:
+Clicking the link follows it. Hovering or focusing it opens the card after the delay. The card only adds to the link, so it gets no role, the link gets no popup ARIA, and Tab skips the links inside the card. Put the card's information on the linked page too.
 
-```html
-<a href="/users/ada" data-phem-popover-target="trigger" data-popup-open>Ada</a>
-<div data-phem-popover-target="popup" data-open data-side="bottom" data-align="center" style="...">
-    <img src="/ada.png" alt=""> <a href="/users/ada/posts" tabindex="-1">Posts</a>
-</div>
-```
-
-A preview card can have several links, as a popover with [several triggers](#open-one-popover-from-several-triggers): give each link `data-phem-popover-for` and a `data-phem-popover-payload`, and put the cards in `<template data-payload>` parts of the `viewport`. The pointer on another link of an open card moves the card at once. The keyboard focus on another link moves it too, and the focus out to that link does not close it. The `open` action does not move the focus into a preview card: the focus stays on the element that called it.
+A card can serve several links: give each link `data-phem-popover-for` and a `data-phem-popover-payload`, and put the cards in `<template data-payload>` parts of the `viewport`:
 
 ```html
 <p>
@@ -410,9 +338,9 @@ A preview card can have several links, as a popover with [several triggers](#ope
 </div>
 ```
 
-## Show a tooltip
+## Show a Tooltip
 
-`phem-tooltip` shows a short text next to an element, on hover and on the focus of the keyboard:
+`phem-tooltip` shows a short label next to an element on hover and on keyboard focus:
 
 ```html
 <button onClick={{ archive }} data-controller="phem-tooltip" aria-label="Archive">
@@ -421,23 +349,17 @@ A preview card can have several links, as a popover with [several triggers](#ope
 </button>
 ```
 
-The trigger is the controller element, or a `trigger` part in it. The pointer on the trigger opens the tooltip after the `delay` value (600 ms), and the pointer out closes it after the `close-delay` value (0 ms). The pointer can go on the tooltip, unless `data-phem-tooltip-hoverable-value="false"`: it can cross the gap between the trigger and the tooltip (the `side-offset` value), as for a popover with `open-on-hover`. A pointer that goes away from the tooltip closes it. The focus of the keyboard (`:focus-visible`) opens it at once. Escape, the blur and a press on the trigger close it: the tooltip closes at the press of the pointer (`pointerdown`), before the click, and at the click of Enter or Space, as in Base UI. Set `data-phem-tooltip-close-on-click-value="false"` to keep it open on a press.
+The trigger is the root, or a `trigger` part inside it. The tooltip opens after the pointer rests on it for the `delay` value (600 ms) and closes after the `close-delay` value (0 ms). Keyboard focus opens it at once. Escape, a blur, or pressing the trigger closes it; set `data-phem-tooltip-close-on-click-value="false"` to keep it open on a press. The pointer can move onto the tooltip unless `data-phem-tooltip-hoverable-value="false"`.
 
-A tooltip that opens less than 400 ms after another tooltip closed opens with no delay, and gets `data-instant="delay"`, so a `[data-instant]` rule can stop its animation, as in a toolbar. The tooltip that closed also gets `data-instant="delay"` while its close animation runs, so with the `[data-instant]` rule the page shows one tooltip at a time. A focus that moves from one trigger to the next with Tab also ends the close of the other tooltip at once:
+A tooltip that opens within 400 ms of another one closing skips the delay and gets `data-instant="delay"`. Add this rule to show one tooltip at a time as the pointer moves along a toolbar:
 
 ```css
 [data-phem-tooltip-target="popup"][data-instant] { transition: none }
 ```
 
-While the tooltip is open, the browser shows:
+### Tooltip Accessibility
 
-```html
-<button data-controller="phem-tooltip" aria-label="Archive" data-popup-open>
-    <span data-phem-tooltip-target="popup" data-open data-side="top" data-align="center" style="...">Archive</span>
-</button>
-```
-
-When the text of the tooltip is the accessible name of the trigger, as above, the tooltip gets no ARIA: a screen reader reads the name one time. The name is the text of the `aria-labelledby` elements, else `aria-label`, else the text of the trigger (with the `alt` of an image), else `title`. A tooltip with another text describes the trigger: the popup gets `role="tooltip"`, and the trigger gets `aria-describedby`. The link stays while the tooltip is closed, so a screen reader reads the description before the user hovers or focuses the trigger:
+When the tooltip's text is the trigger's accessible name, as above, the tooltip gets no ARIA, so screen readers don't read the name twice. When it says something else, it describes the trigger: the popup gets `role="tooltip"` and the trigger gets `aria-describedby`, even while it's closed.
 
 ```html
 <button data-controller="phem-tooltip" aria-label="Archive">
@@ -445,21 +367,11 @@ When the text of the tooltip is the accessible name of the trigger, as above, th
 </button>
 ```
 
-The browser shows:
+Touch screens show no tooltip. Give the trigger its own label for touch and screen-reader users, and don't put important information only in a tooltip: use a popover with `open-on-hover` instead.
 
-```html
-<button data-controller="phem-tooltip" aria-label="Archive" aria-describedby="archive-tip">
-    <span id="archive-tip" data-phem-tooltip-target="popup" hidden role="tooltip">Moves the message out of the inbox</span>
-</button>
-```
+### Open One Tooltip From Several Triggers
 
-A popup with no `id` gets the link with an element reference (`ariaDescribedByElements`). A `role` on the popup and an `aria-describedby` on the trigger that your markup gives stay. With a `viewport` part, the text changes with the trigger, so only the trigger of the open tooltip gets `aria-describedby`.
-
-A tooltip helps only the users of a pointer and of a keyboard. A touch shows no tooltip. Give the trigger its own label (here `aria-label`) for a touch screen and for a screen reader. Do not put important information only in a tooltip: use a popover with `open-on-hover`.
-
-### Open one tooltip from several triggers
-
-One tooltip can have several triggers. Each `trigger` part in the controller element is a trigger. A trigger can also be anywhere in the page: give it `data-phem-tooltip-for` with the `id` of the controller element, as the detached triggers of Base UI. The tooltip goes next to the trigger that opened it, and shows the `data-phem-tooltip-payload` text of this trigger in its `viewport` part:
+One tooltip can serve several triggers: each `trigger` part, and any element with `data-phem-tooltip-for` set to the root's `id`. The tooltip moves to the trigger that opened it and shows its `data-phem-tooltip-payload` in the `viewport` part:
 
 ```html
 <div class="toolbar">
@@ -474,18 +386,9 @@ One tooltip can have several triggers. Each `trigger` part in the controller ele
 </span>
 ```
 
-While the tooltip is open, the pointer or the keyboard focus on another trigger moves it at once, with no delay. The trigger of the tooltip gets `data-popup-open`. A trigger with no payload shows the content of the server render of the viewport. A payload can also name a `<template data-payload>` in the viewport, for a content with markup (see [Open one popover from several triggers](#open-one-popover-from-several-triggers)). When the pointer goes from **Listen to audio preview** to **Set a timer**, the browser shows:
+While it's open, hovering or focusing another trigger moves it at once. A payload can also name a `<template data-payload>` in the viewport for markup content (see [Open one popover from several triggers](#open-one-popover-from-several-triggers)). A trigger without a payload shows the viewport's server-rendered content.
 
-```html
-<span data-phem-tooltip-target="viewport" data-activation-direction="right">
-    <span data-previous data-closed data-ending-style style="position: absolute; top: 4px; left: 8px; width: 149px;">Listen to audio preview</span>
-    <span data-current data-open data-starting-style>Set a timer</span>
-</span>
-```
-
-The content is in a `<span>` when the viewport is a `<span>`, and in a `<div>` for another viewport. A `<div>` in a `<span>` is not valid HTML, and its text goes on a new line.
-
-The new content gets `data-starting-style` for its first frame. The old content keeps its place with `position: absolute`, gets `data-ending-style`, and goes when its animations end. `data-activation-direction` is the direction of the new trigger from the old one: up to two words, `left` or `right`, and `up` or `down`. Match one word with `~=`, as `[data-activation-direction~="right"]`. The popup gets the size of its content in `--popup-width` and `--popup-height`: they are `auto` at rest, and px values during a change (see [Build a navigation menu](#build-a-navigation-menu)). Animate the move, the size and the content with CSS:
+During a move, the new content gets `data-current` and `data-starting-style`, and the old one gets `data-previous` and `data-ending-style` until its animation ends. Both get `data-activation-direction`, the direction of the new trigger from the old one: up to two words among `left`, `right`, `up` and `down` (match one with `~=`). The popup gets its content's size in `--popup-width` and `--popup-height` during the change, and `auto` at rest:
 
 ```css
 [data-phem-tooltip-target="popup"] {
@@ -498,15 +401,15 @@ The new content gets `data-starting-style` for its first frame. The old content 
 [data-activation-direction~="right"] [data-previous][data-ending-style] { translate: -50%; opacity: 0 }
 ```
 
-The `open` value is the state, and the `trigger-id` value is the `id` of the trigger of the open tooltip. The server opens the tooltip next to a trigger with `data-phem-tooltip-open-value="true"` and `data-phem-tooltip-trigger-id-value="timer"`, and a new render moves it or closes it. An element in the controller element opens the tooltip with the `show` action, and a `trigger-id` param for another trigger than the first one:
+The `trigger-id` value holds the `id` of the open tooltip's trigger. The server opens the tooltip next to a trigger with `data-phem-tooltip-open-value="true"` and `data-phem-tooltip-trigger-id-value="timer"`. From inside the root, the `show` action does the same:
 
 ```html
 <button data-action="phem-tooltip#show" data-phem-tooltip-trigger-id-param="timer">Open</button>
 ```
 
-## Build a menu of actions
+## Build a Menu of Actions
 
-`phem-menu` shows a list of actions in a popup, with the keyboard of a menu:
+`phem-menu` shows a list of actions in a popup, with full menu keyboard support:
 
 ```html
 <div data-controller="phem-menu">
@@ -525,43 +428,43 @@ The `open` value is the state, and the `trigger-id` value is the `id` of the tri
 </div>
 ```
 
-The parts get these roles: the popup `menu`, an item `menuitem`, a group `group` (with `aria-labelledby` to its `groupLabel`), and a separator `separator`. An item can have the role `menuitemcheckbox` or `menuitemradio`: see [Add checkbox items and radio items](#add-checkbox-items-and-radio-items).
+The menu opens when the user presses the trigger. Clicking an item runs its handler and closes the menu. An item with `data-phem-menu-close-on-click="false"`, like **Pin**, keeps the menu open, so the user sees the new `aria-checked` after the update. A press outside or moving focus away closes the menu too.
+
+The user can also press the trigger, drag to an item and release to pick it, like in a desktop menu.
+
+With `data-phem-menu-open-on-hover-value="true"`, the menu opens when the pointer rests on the trigger for the `delay` value (100 ms).
+
+### Menu Keyboard and Focus
 
 | Key | On | Action |
 |---|---|---|
-| Click, Enter, Space | The trigger | A press of the mouse opens or closes the menu. A touch, Enter and Space use the click. The keyboard puts the focus on the first item |
-| ArrowDown | The trigger | Opens the menu on the first item |
+| Enter, Space, ArrowDown | The trigger | Opens the menu on the first item |
 | ArrowDown, ArrowUp | An item | Moves the focus (ArrowRight and ArrowLeft with `data-phem-menu-orientation-value="horizontal"`) |
-| Home, End | An item | Moves the focus to the first item, or to the last item |
-| A letter | An item | Moves the focus to the next item that starts with the letter. A letter that matches no item starts a new text |
+| Home, End | An item | Moves to the first or last item |
+| A letter | An item | Moves to the next item that starts with it |
 | Enter, Space | An item | Clicks the item |
-| Escape | The menu | Closes the menu, and gives the focus back to the trigger |
-| Tab | The menu | Closes the menu |
-| Shift+Tab | The menu | Closes the menu, and gives the focus to the trigger |
+| Escape | The menu | Closes the menu and returns focus to the trigger |
+| Tab, Shift+Tab | The menu | Closes the menu (Shift+Tab focuses the trigger) |
 
-The menu opens at the press of the mouse on the trigger, as in Base UI, and not at the click. So a press on the trigger, a move to an item and a release 200 ms or more after the press click the item: its handler runs, and the menu closes. A release before 200 ms does nothing, so a quick click on the trigger does not run the item that opens under the pointer. A release outside the menu keeps it open. To stop the open, cancel the `pointerdown` of the trigger: a `click` listener comes after the open. ArrowUp on a closed trigger does nothing.
+The focus wraps from the last item to the first unless `data-phem-menu-loop-focus-value="false"`. Moving the pointer over an item highlights it unless `data-phem-menu-highlight-item-on-hover-value="false"`. The highlighted item gets `data-highlighted`.
 
-The keys and the pointer skip an item with the `disabled` attribute, which cannot get the focus. An item with `aria-disabled="true"` gets the focus and `data-highlighted`, as a disabled item of a Base UI menu, so a keyboard user can find it. A click or Enter on it does nothing: its handler does not run, and the menu stays open. The first focus of a menu that opens skips the two kinds. For example, `<div data-phem-menu-target="item" aria-disabled="true" onClick={{ archive }}>Archive</div>` gets `data-disabled`, and ArrowDown stops on it. From the last item, ArrowDown goes to the first item, unless `data-phem-menu-loop-focus-value="false"`. A move of the pointer on an item gives it the focus, unless `data-phem-menu-highlight-item-on-hover-value="false"`. An item that comes under a pointer that does not move, for example when the menu opens under it, does not get the focus: the focus of the keyboard stays. The item with the focus gets `data-highlighted`. When the pointer goes out of the item, and not to another item (to a separator, a label or out of the popup), the item loses the highlight: the focus goes to the popup. The highlight of the keyboard stays when the pointer goes out.
+The keys skip an item with `disabled`. An item with `aria-disabled="true"` can still get the focus, so keyboard users can find it, but clicking it does nothing. Both get `data-disabled`.
 
-After a change with the keyboard, the popup gets `data-instant` with the cause. Add a `[data-instant] { transition: none }` rule to make the change with no animation, as in Base UI. The value is `click` after Enter or Space on the trigger or on an item, and `dismiss` after Escape. With no such rule, a keyboard change and an Escape close animate. A change with the pointer removes the attribute:
+### Menu Accessibility
 
-```html
-<div data-phem-menu-target="popup" role="menu" data-closed data-instant="dismiss" hidden>...</div>
-```
+The popup gets `role="menu"`, items get `menuitem`, a group gets `group` (labelled by its `groupLabel`), and a separator gets `separator`. The trigger gets `aria-haspopup="menu"` and `aria-expanded`, plus `data-popup-open` and `data-pressed` while the menu is open.
 
-A click on an item runs its own handler, and closes the menu. The item with `data-phem-menu-close-on-click="false"` keeps the menu open, as **Pin** above: after its event, the morph shows the new `aria-checked` in the open menu. A press outside (each button, the right button too) and the focus out of the menu close it. After a press outside, the focus goes to the trigger, unless the press gives the focus to another element, for example a text field. With `data-phem-menu-open-on-hover-value="true"`, the pointer on the trigger opens the menu after the `delay` value (100 ms).
+### Events and Scripting
 
-The menu sends `phem-menu:open` when it opens and `phem-menu:close` when it closes. A script can open the menu with the focus on an item: `menu.open("first")` or `menu.open("last")`. The `open` action (`data-action="phem-menu#open"`) puts the focus on the popup.
+The menu dispatches `phem-menu:open` and `phem-menu:close`. A script can open it with the focus on an item, with `menu.open("first")` or `menu.open("last")`. The `open` action (`data-action="phem-menu#open"`) focuses the popup.
 
-The trigger gets `aria-haspopup="menu"` and `aria-expanded`, and `aria-controls`, `data-popup-open` and `data-pressed` while the menu is open, as in Base UI. An `aria-controls` of the server render stays, also on a closed menu. The trigger of a submenu does not get `data-pressed`. The popup and a `groupLabel` need no `id`: with no id, the trigger and the group point to them with element references (`ariaControlsElements` and `ariaLabelledByElements`). With an id, they get `aria-controls` and `aria-labelledby`. The item with the highlight gets `tabindex="0"`, and the other items get `tabindex="-1"`.
+To put menus in a bar, see [Build a menu bar](#build-a-menu-bar).
 
-To put menus in a bar, as the menu bar of an application, see [Build a menu bar](#build-a-menu-bar). In a vertical menubar, ArrowRight (ArrowLeft in a right-to-left page) opens the menu in place of ArrowDown and ArrowUp, and its popup goes on the `inline-end` side of the trigger.
+### Add Checkbox Items and Radio Items
 
-### Add checkbox items and radio items
+An item with `role="menuitemcheckbox"` or `role="menuitemradio"` is checkable. Without a handler, the browser keeps its state:
 
-An item with `role="menuitemcheckbox"` or `role="menuitemradio"` is an item that the user checks. With no handler, the browser keeps its state:
-
-```phem
+```php
 <div data-controller="phem-menu">
     <button data-phem-menu-target="trigger">View</button>
     <div data-phem-menu-target="popup" hidden>
@@ -575,26 +478,19 @@ An item with `role="menuitemcheckbox"` or `role="menuitemradio"` is an item that
 </div>
 ```
 
-A click on a checkbox item checks or unchecks it. A click on a radio item checks it, and unchecks the other radio items of its group: the radio items in the same `group` part, or the radio items in no group. A disabled item does not change. The item gets `data-checked` or `data-unchecked` with its `aria-checked`. With `data-phem-menu-close-on-click="false"`, the menu stays open, as in a menu of Base UI. After a click on **Grid**, the browser shows:
+Clicking a checkbox item toggles it. Clicking a radio item checks it and unchecks the other radio items in its `group` part (or the other ungrouped ones). Each item gets `data-checked` or `data-unchecked` to match its `aria-checked`. The server's `aria-checked` is the initial state, and a new value from the server replaces it.
 
-```html
-<button data-phem-menu-target="item" role="menuitemradio" data-value="list" aria-checked="false" tabindex="-1" data-unchecked>List</button>
-<button data-phem-menu-target="item" role="menuitemradio" data-value="grid" aria-checked="true" tabindex="-1" data-checked data-highlighted>Grid</button>
-```
+After a change, the item dispatches `phem-menu:change` (`phem-context-menu:change` in a context menu) with `checked` and `value` (the item's `data-value`) in its detail:
 
-The `aria-checked` of the server render is the first state. The state of the browser stays after the morph of an event. When the server render gives a new `aria-checked`, the new value sets the state: a radio item that the server checks unchecks the other radio items of its group. A page in the Turbo cache has the state of the server render.
-
-The item sends `phem-menu:change` (`phem-context-menu:change` in a context menu) after a change. The detail has `checked`, and `value` (the `data-value` of the item):
-
-```phem
+```php
 <div data-controller="phem-menu" data-action="phem-menu:change->layout#set">
 ```
 
-An item with a handler (`onClick`) takes its state from the server, as **Pin** in the first menu. A click does not change the item in the browser and sends no `phem-menu:change`: the handler changes the state, and the morph shows the new `aria-checked`. So a handler that fails or refuses the change leaves the item as it was.
+An item with an `onClick` handler takes its state from the server instead, like **Pin** in the first menu: the click doesn't change it in the browser, and the update shows the new `aria-checked`. So a handler that refuses the change leaves the item as it was.
 
-### Add a submenu
+### Add a Submenu
 
-Put a `phem-menu` in the popup of a menu. Its trigger is an item of the menu around it:
+Put a `phem-menu` inside the popup of a menu. Its trigger becomes an item of the outer menu:
 
 ```html
 <div data-controller="phem-menu">
@@ -614,37 +510,21 @@ Put a `phem-menu` in the popup of a menu. Its trigger is an item of the menu aro
 </div>
 ```
 
-The arrow keys of the menu go to **Move to** as to the other items. The pointer on it opens the submenu after the `delay` value (100 ms), and the focus stays on it. While the submenu is open, the pointer on another item of the menu gives it the focus after 150 ms, so the pointer can cross an item on its way to the submenu. The pointer that leaves **Move to** away from the submenu (for example straight down to the next item) closes the submenu at once, as in Base UI, also when the popup of the submenu goes far below its trigger. When the submenu closes before the end of the 150 ms, the item gets the focus at once. The 150 ms apply only before the pointer enters the submenu. In the submenu, the pointer removes the highlight from **Move to** (the focus stays on it). When the pointer goes from the submenu to empty space, the submenu stays open, as in Base UI. The pointer on another item of the menu closes it at once. A trigger with `aria-disabled="true"` does not open the submenu. Set `data-phem-menu-open-on-hover-value="false"` on the submenu to open it only with a click or a key. After ArrowRight on **Move to**, the browser shows:
+Hovering **Move to** opens the submenu after 100 ms, and the pointer can cross other items on its way there. Click, Enter, Space or ArrowRight opens it with the focus on its first item. ArrowLeft, Escape or Shift+Tab closes it and returns focus to **Move to** (the arrows swap in a right-to-left page). Clicking an item in the submenu runs its handler and closes all the menus.
 
-```html
-<button data-phem-menu-target="trigger" role="menuitem" tabindex="-1" aria-haspopup="menu"
-        aria-controls="" aria-expanded="true" data-popup-open>Move to</button>
-<div data-phem-menu-target="popup" role="menu" tabindex="-1" data-nested
-     data-open data-side="inline-end" data-align="start" style="...">
-    <button data-phem-menu-target="item" role="menuitem" tabindex="0" data-highlighted>Inbox</button>
-```
+The submenu's popup opens on the `inline-end` side and gets `data-nested`. A trigger with `aria-disabled="true"` doesn't open it. Set `data-phem-menu-open-on-hover-value="false"` on the submenu to open it only with a click or a key.
 
-The popup of a submenu gets `data-nested`. `aria-controls=""` is the attribute of an element reference: the popup has no id. The trigger has no `aria-controls` while the submenu is closed.
+### Lock the Page While the Menu Is Open
 
-| Key | On | Action |
-|---|---|---|
-| Click, Enter, Space, ArrowRight | The trigger of the submenu | Opens the submenu. The keyboard puts the focus on its first item |
-| ArrowLeft, Escape | The submenu | Closes the submenu, and gives the focus back to its trigger |
-| Shift+Tab | The submenu | Closes the submenu, and gives the focus back to its trigger |
+Set `data-phem-menu-modal-value="true"` for a modal menu. While it's open, the page doesn't scroll and nothing outside the menu reacts to the pointer. A press outside closes the menu without clicking what's underneath.
 
-In a right-to-left page, ArrowLeft opens the submenu and ArrowRight closes it. The popup of a submenu goes on the `inline-end` side of its trigger. A click on an item of a submenu runs its handler and closes all the menus. When the menu closes, its submenus close too.
+A menu opened on hover doesn't lock the page, since the lock would take the pointer away from the trigger.
 
-### Lock the page while the menu is open
+### Open One Menu From Several Triggers
 
-Set `data-phem-menu-modal-value="true"` for a modal menu. While it is open, the page does not scroll, and the elements out of the menu get no hover and no click: the body gets `pointer-events: none`, and the popup `pointer-events: auto`. A press outside closes the menu, and the element under the pointer does not get the click. The width of the scroll bar stays, so the page does not move. A Turbo visit gives the page its styles back before Turbo keeps the page in its cache.
+One menu can serve several triggers, like a popover (see [Open one popover from several triggers](#open-one-popover-from-several-triggers)). Each `trigger` part is one, and so is any element with `data-phem-menu-for` set to the root's `id`. The menu opens next to the trigger that opened it, and Escape returns focus there. Pressing another trigger moves an open menu, except a modal one, which closes instead.
 
-A menu that the pointer opened (`data-phem-menu-open-on-hover-value="true"`) does not lock the page, as in Base UI: the lock would take the pointer from the trigger, and the menu would close. The same menu locks the page when a click or a key opens it.
-
-### Open one menu from several triggers
-
-One menu can have several triggers, as a popover (see [Open one popover from several triggers](#open-one-popover-from-several-triggers)). Each `trigger` part is a trigger, and an element anywhere in the page with `data-phem-menu-for` and the `id` of the controller element is a detached trigger. A submenu has only its own trigger. The menu opens next to the trigger that opened it, and Escape gives the focus back to this trigger. While a menu that is not modal is open, a press on another trigger moves it there (with `open-on-hover`, the pointer does it). A modal menu closes at a press on another trigger, as in Base UI: the lock of the page takes the pointer from the other triggers.
-
-The `viewport` part shows the content of the trigger: give the trigger a `data-phem-menu-payload`, and put a `<template data-payload>` with the same value in the viewport. The items of the copy are items of the menu.
+To change the items per trigger, give each trigger a `data-phem-menu-payload` and put a matching `<template data-payload>` in the `viewport` part. The copied items work like any other:
 
 ```html
 <button data-phem-menu-for="file-menu" data-phem-menu-payload="file">File</button>
@@ -665,29 +545,11 @@ The `viewport` part shows the content of the trigger: give the trigger a `data-p
 </div>
 ```
 
-After a click on **Edit**, the browser shows:
+Moves between triggers animate like a tooltip's, with `--popup-width`, `--popup-height` and `data-activation-direction`. The `open` action takes a `trigger-id` param: `<button data-action="phem-menu#open" data-phem-menu-trigger-id-param="edit-trigger">`.
 
-```html
-<button data-phem-menu-for="file-menu" data-phem-menu-payload="edit" aria-haspopup="menu" aria-expanded="true" data-popup-open data-pressed>Edit</button>
-<div id="file-menu" data-controller="phem-menu" data-phem-menu-open-value="true">
-    <div data-phem-menu-target="popup" role="menu" tabindex="-1" data-open ...>
-        <div data-phem-menu-target="viewport">
-            <template data-payload="file">...</template>
-            <template data-payload="edit">...</template>
-            <div data-current>
-                <button data-phem-menu-target="item" role="menuitem" tabindex="-1">Undo</button>
-                <button data-phem-menu-target="item" role="menuitem" tabindex="-1">Redo</button>
-            </div>
-        </div>
-    </div>
-</div>
-```
+### Filter the Items
 
-The other triggers get `aria-expanded="false"`. The animations of the move, of the size (`--popup-width` and `--popup-height`) and of the content, `data-activation-direction`, and the `trigger-id` value are the same as for a tooltip. The `open` action takes a `trigger-id` param: `<button data-action="phem-menu#open" data-phem-menu-trigger-id-param="edit-trigger">`.
-
-### Filter the items
-
-An `input` part filters the items of the `list` part, as the FilterProvider of Base UI. Its text hides the items (and the triggers of the submenus) whose text does not contain it, with no case, no accents and no punctuation. The `data-label` attribute of an item replaces its text. A `group` part with no item to show gets `hidden`, and the `empty` part shows only when no item matches. A click on the `clear` part empties the input. The query resets when the menu closes: the input dispatches an `input` event, so that a server filter also gets the empty query. The filter shows again only the items that it hid: an item that the server render hides stays hidden.
+An `input` part filters the items of the `list` part as the user types:
 
 ```html
 <div data-controller="phem-menu" data-phem-menu-auto-highlight-value="input">
@@ -705,38 +567,15 @@ An `input` part filters the items of the `list` part, as the FilterProvider of B
 </div>
 ```
 
-After a click on **Actions** and the text `as`, the browser shows:
+Typing hides the items whose text doesn't contain the query, ignoring case, accents and punctuation. An item's `data-label` replaces its text for matching. A `group` with no visible items hides, the `empty` part shows when nothing matches, and the `clear` part empties the input. The query resets when the menu closes.
 
-```html
-<div data-phem-menu-target="popup" role="dialog" tabindex="-1" data-open ...>
-    <input data-phem-menu-target="input" aria-label="Filter actions" role="searchbox" aria-controls="..." aria-activedescendant="...">
-    <button data-phem-menu-target="clear" aria-label="Clear">×</button>
-    <div data-phem-menu-target="empty" hidden>No actions found.</div>
-    <div data-phem-menu-target="list" role="menu">
-        <button data-phem-menu-target="item" role="menuitem" hidden>Save</button>
-        <button data-phem-menu-target="item" role="menuitem" data-highlighted>Save as…</button>
-        <button data-phem-menu-target="item" role="menuitem" data-label="Move to folder" hidden>Move</button>
-    </div>
-</div>
-```
+The input keeps the focus while the arrow keys move the highlight, and Enter clicks the highlighted item. The `auto-highlight` value `input` highlights the first match while there's a query, and `always` does it even with an empty query. ArrowRight or Enter on a submenu's trigger opens it, and ArrowLeft or Escape goes back.
 
-The popup is a `dialog` with the `searchbox` and the `menu`. An open with a click or the keyboard gives the focus to the input. An open on hover or with a touch gives it to the popup, so the keyboard of the device does not show. The arrow keys move the highlight while the input keeps the focus (`aria-activedescendant`), and Enter clicks the item with the highlight. During an IME composition, the arrow keys and Enter go to the IME, not to the items. The highlight on another item (with the pointer or the arrow keys) closes an open submenu, as the focus does in a menu with no filter. The input gets `data-highlighted` when no item has the highlight. With the `auto-highlight` value `input`, the first match gets the highlight while the query is not empty, and with `always` also when it is empty. Tab closes the menu, and Shift+Tab gives the focus to the trigger. A submenu filters its items only with its own `input` part.
+With `data-phem-menu-filter-value="false"`, the controller hides nothing, and the server renders the matching items instead, for example from an `onInput` handler on the input.
 
-The keys of a submenu work in the input, as in Base UI:
+## Build a Menu Bar
 
-| Key | Where | Result |
-| --- | --- | --- |
-| ArrowRight, Enter | The input, with the highlight on the trigger of a submenu | Opens the submenu. The input of the submenu gets the focus and its first item the highlight, or else its first item gets the focus. ArrowRight opens it only when the caret is at the end of the text: else it moves the caret |
-| ArrowLeft | The input of a submenu | Closes the submenu, when the caret is at the start of the text: else it moves the caret |
-| ArrowLeft, Escape | The submenu | Closes the submenu. The input of the menu gets the focus back, and the trigger keeps the highlight |
-
-In a right-to-left page, ArrowLeft opens the submenu and ArrowRight closes it.
-
-With `data-phem-menu-filter-value="false"`, the controller hides no item: the server renders the items of the query, for example with an `onInput` handler on the input. The `empty` part and the highlight still follow the items.
-
-## Build a menu bar
-
-`phem-menubar` is a bar of menus, as the menu bar of an application. Each menu of the bar is a `phem-menu` in the menubar element:
+`phem-menubar` is a bar of menus, like an application's menu bar. Each menu is a `phem-menu` inside it:
 
 ```html
 <div data-controller="phem-menubar">
@@ -762,61 +601,26 @@ With `data-phem-menu-filter-value="false"`, the controller hides no item: the se
 </div>
 ```
 
-Each menu keeps its own open state (its `open` value), also after the morph of an event. Only one menu of the bar is open at a time: when a menu opens, the other menus close. The items, the submenus and the keys in a menu are the ones of [`phem-menu`](#build-a-menu-of-actions).
+Only one menu is open at a time. While one is open, hovering another trigger switches to its menu at once, and both popups get `data-instant="group"`. The items, submenus and keys inside a menu are those of [`phem-menu`](#build-a-menu-of-actions).
 
 | Value | Default | Description |
 |---|---|---|
-| `orientation` | `horizontal` | `horizontal` or `vertical`: the arrow keys between the triggers |
-| `loopFocus` | `true` | From the last trigger, the arrow key goes to the first trigger |
-| `modal` | `true` | While a menu is open, the page does not scroll, and the elements out of the menubar get no pointer events |
-| `disabled` | `false` | No menu of the bar opens |
+| `orientation` | `horizontal` | `horizontal` or `vertical`: which arrow keys move between triggers |
+| `loop-focus` | `true` | The arrow keys wrap from the last trigger to the first |
+| `modal` | `true` | While a menu is open, the page doesn't scroll and only the menubar reacts to the pointer |
+| `disabled` | `false` | No menu opens |
 
-Set a value with `data-phem-menubar-<name>-value`, for example `data-phem-menubar-orientation-value="vertical"`.
+Set a value with `data-phem-menubar-<name>-value`, for example `data-phem-menubar-orientation-value="vertical"`. In a vertical menubar, the popups open on the `inline-end` side.
 
-| Key | On | Action |
-|---|---|---|
-| ArrowRight, ArrowLeft | A trigger | Moves the focus to the next or to the previous trigger (ArrowDown and ArrowUp in a vertical menubar) |
-| Home, End | A trigger | Moves the focus to the first or to the last trigger |
-| ArrowDown, Enter, Space | A trigger | Opens the menu on its first item (ArrowRight in a vertical menubar) |
-| ArrowRight, ArrowLeft | An open menu | Closes the menu, and opens the next or the previous menu. Its popup gets the focus, and no item is highlighted |
-| Shift+Tab | An open menu | Gives the focus to its trigger. The menu stays open |
-| ArrowRight | The trigger of a submenu | Opens the submenu |
-| ArrowLeft | A submenu | Closes the submenu |
-| ArrowLeft | An open menu of a vertical menubar | Closes the menu, and gives the focus back to its trigger |
-| Escape | An open menu | Closes the menu, and gives the focus back to its trigger |
+### Menu Bar Keyboard
 
-The triggers have one tab stop: the trigger of the last menu that had the focus. The arrow keys skip a disabled trigger. In a right-to-left page, ArrowLeft and ArrowRight go the other way.
+The triggers share one tab stop. ArrowRight and ArrowLeft move between them (ArrowDown and ArrowUp when vertical), Home and End jump to the ends, and ArrowDown, Enter or Space opens a menu. Inside an open menu, ArrowRight and ArrowLeft switch to the next or previous menu, Escape closes it, and Shift+Tab focuses its trigger while it stays open.
 
-While a menu is open, the pointer on another trigger opens its menu at once, and closes the first menu. The two popups get `data-instant="group"` for this change, so a `[data-instant]` rule can stop their animation. With no such rule, the change animates. A menu of the bar also gets `data-instant="group"` when an arrow key on its trigger opens it, when the focus out of it closes it, and when another menu of the bar opens. As a menu with no menubar, it gets `data-instant="click"` for Enter and Space, and `data-instant="dismiss"` for Escape. The first click on that trigger keeps its menu open. A modal menubar locks the page as a [modal menu](#lock-the-page-while-the-menu-is-open) does, but the menubar and its popups keep the pointer events (`pointer-events: auto` on the menubar), so the pointer can go to the other triggers. A press outside closes the menu. A menu of the bar opens at the click on its trigger, not at the press.
+The root gets `role="menubar"`, `aria-orientation`, `data-orientation`, `data-modal`, `data-disabled`, and `data-has-submenu-open` while a menu is open. The triggers get `role="menuitem"`.
 
-The menubar element gets `role="menubar"`, `aria-orientation`, `data-orientation`, `data-modal` (with the `modal` value), `data-disabled` and `aria-disabled="true"` (with the `disabled` value), and `data-has-submenu-open` while a menu is open. The triggers get `role="menuitem"`, `tabindex` and `data-disabled`. In a vertical menubar, the popup of a menu goes on the `inline-end` side of its trigger. After a click on **Edit**, a click on **Undo** (an item with `data-phem-menu-close-on-click="false"`) and ArrowRight, the browser shows:
+## Build a Navigation Menu
 
-```html
-<div data-controller="phem-menubar" style="pointer-events: auto;" role="menubar" aria-orientation="horizontal"
-     data-orientation="horizontal" data-modal="" data-has-submenu-open="">
-    <div data-controller="phem-menu">
-        <button data-phem-menu-target="trigger" aria-expanded="false" tabindex="-1" aria-haspopup="menu"
-                role="menuitem">File</button>
-        <div id="file-popup" data-phem-menu-target="popup" hidden="" data-closed="" role="menu" tabindex="-1">...</div>
-    </div>
-    <div data-controller="phem-menu" data-phem-menu-open-value="false">
-        <button data-phem-menu-target="trigger" aria-expanded="false" tabindex="-1" role="menuitem" ...>Edit</button>
-        <div id="edit-popup" data-phem-menu-target="popup" role="menu" tabindex="-1" data-closed="" hidden="">...</div>
-    </div>
-    <div data-controller="phem-menu" data-phem-menu-open-value="true">
-        <button data-phem-menu-target="trigger" aria-expanded="true" tabindex="0" role="menuitem" aria-haspopup="menu"
-                aria-controls="help-popup" data-pressed="" data-popup-open="">Help</button>
-        <div id="help-popup" data-phem-menu-target="popup" role="menu" tabindex="-1" data-open=""
-             data-side="bottom" data-align="start" style="position: fixed; inset: 29px auto auto 92px; ...">
-            <button data-phem-menu-target="item" role="menuitem" tabindex="-1">About</button>
-        </div>
-    </div>
-</div>
-```
-
-## Build a navigation menu
-
-`phem-navigation-menu` shows the links of a site, with a panel of links (a content) under some items. The content of the open item shows in one shared popup:
+`phem-navigation-menu` shows a site's main links, with a panel of links (a content) under some items. The open item's content shows in one shared popup:
 
 ```html
 <nav data-controller="phem-navigation-menu" data-phem-navigation-menu-side-offset-value="8">
@@ -850,35 +654,35 @@ The menubar element gets `role="menubar"`, `aria-orientation`, `data-orientation
 </nav>
 ```
 
-Each item has a trigger and a content, or a link. The value of an item is its `data-value` attribute, its key (`key={{ ... }}`), or its position. The `value` value is the state: the value of the open item, or empty when the menu is closed. Set it to open an item on load, and a handler can set it in a new render.
+Each item has either a trigger and a content, or a link. Hovering a trigger opens its content after the `delay` value, and the menu closes once the pointer has left it for the `close-delay` value. Clicking a trigger toggles its content, and a menu opened by a click or a key stays open when the pointer leaves. A click outside, Escape or moving focus away closes it. A link with `data-phem-navigation-menu-close-on-click="true"` closes the menu too.
 
-The contents stay in their items in the server render. With a `viewport` part, the content of the open item moves into the viewport while it is open, as in Base UI, and goes back to its item when it closes. Before a morph, the open content also goes back to its item, so the morph sees the markup of the server render, and after the morph it goes into the viewport again. The browser keeps the focus in the content when it can move an element with its state (`moveBefore()`); else the controller gives the focus back. With no viewport, the content shows in its item, and the CSS of the app places it.
+The contents stay in their items in the server render. While an item is open, its content moves into the `viewport` part. Without a viewport, the content shows in its item and your CSS places it.
+
+The `value` value holds the open item's value: its `data-value`, its `key` or its position, or empty when closed. Set it to open an item on load, or from a handler. The controller dispatches `phem-navigation-menu:change` with `{ value }` when the user opens, switches or closes an item.
 
 | Value | Default | Description |
 |---|---|---|
-| `value` | empty | The value of the open item |
-| `delay` | `50` | The time (ms) of the pointer on a trigger before its content opens |
-| `closeDelay` | `50` | The time (ms) of the pointer out of the menu before it closes |
-| `orientation` | `horizontal` | `horizontal` or `vertical`: the arrow keys of the list |
-| `loopFocus` | `true` | From the last trigger or link, the arrow key goes to the first one |
-| `side`, `align`, `sideOffset`, `alignOffset`, `collisionPadding`, `arrowPadding` | `bottom`, `center`, `0`, `0`, `5`, `5` | The position of the popup next to the trigger of the open item, as in [Position](#position) |
+| `value` | empty | The open item's value |
+| `delay` | `50` | Time (ms) the pointer rests on a trigger before its content opens |
+| `close-delay` | `50` | Time (ms) the pointer is outside the menu before it closes |
+| `orientation` | `horizontal` | `horizontal` or `vertical`: which arrow keys move through the list |
+| `loop-focus` | `true` | The arrow keys wrap from the last trigger or link to the first |
+| `side`, `align`, `side-offset`, `align-offset`, `collision-padding`, `arrow-padding` | `bottom`, `center`, `0`, `0`, `5`, `5` | The popup's position next to the open trigger, as in [Position](#position) |
 
-The pointer on a trigger opens its content after the `delay` value, also when another item is open. The pointer out of the triggers and of the popup closes the menu after the `closeDelay` value. A click on a trigger opens and closes its content. A click less than 500 ms after the pointer opened the content keeps it open, and a later click closes it, as in Base UI. A menu that a click or a key opened does not close when the pointer goes out. A click outside, Escape and the focus out of the menu close it. A link with `data-phem-navigation-menu-close-on-click="true"` closes the menu. Escape, this link and the `close` action give the focus back to the trigger as Escape does in the table below. The pointer out, a click outside and the focus out do not move the focus.
+### Navigation Menu Keyboard and Focus
 
 | Key | On | Action |
 |---|---|---|
-| ArrowRight, ArrowLeft | A trigger or a link of the list | Moves the focus to the next or to the previous one (ArrowDown and ArrowUp in a vertical menu) |
-| ArrowDown, Enter, Space | A trigger | Opens the content. The focus stays on the trigger (ArrowRight in a vertical menu) |
-| Tab | The trigger of the open item | Moves the focus into the content in the viewport |
-| Shift+Tab | The first element of the content | Moves the focus back to the trigger |
-| Tab | The last element of the content | Moves the focus to the next trigger. The menu stays open until the focus goes out of it |
-| Tab | The last trigger or link of the list | Moves the focus to the next element of the page, not into the content. The menu closes |
-| ArrowDown, ArrowUp, ArrowRight, ArrowLeft | A link of a content, or a trigger of a nested menu in it | Moves the focus to the next or to the previous link or trigger of the content, and from the last one to the first one. A field in the content keeps its arrow keys |
-| Escape | The menu | Closes the menu. The focus goes back to the trigger when it is in the content, in the popup, on the trigger or on the page body, as in Base UI. The focus on another trigger stays |
+| ArrowRight, ArrowLeft | A trigger or link of the list | Moves to the next or previous one (ArrowDown and ArrowUp when vertical) |
+| ArrowDown, Enter, Space | A trigger | Opens its content, keeping the focus on the trigger (ArrowRight when vertical) |
+| Tab | The open item's trigger | Moves into the content |
+| Tab | The last element of the content | Moves to the next trigger |
+| Arrow keys | A link in a content | Moves between the content's links. A field keeps its arrow keys |
+| Escape | The menu | Closes the menu and returns focus to the trigger |
 
-The arrow keys of the list skip a disabled trigger, and do not go to the links in a content. They stop at the first and at the last one, as in Base UI: set `data-phem-navigation-menu-loop-focus-value="true"` to go from the last one to the first one. Home and End do not move the focus. In a right-to-left page, ArrowLeft and ArrowRight go the other way.
+### Animate the Popup
 
-The `positioner` part (or the `popup` part, with no positioner) goes next to the trigger of the open item, with the attributes and the variables of [Position](#position). The `popup` part gets the size of the open content in `--popup-width` and `--popup-height`, and the positioner in `--positioner-width` and `--positioner-height`. At rest, they are `auto`: the popup has the size of its content. When the open item changes, the popup goes from the old size in px to the new size in px, so a CSS transition of its `width` and `height` animates the size. The positioner gets the new size at once, so its place does not change during the transition. When the `width` or `height` transition of the popup ends, the variables go back to `auto`: content that changes its size in the open popup changes the size of the popup. Other animations of the popup do not delay this. Do not use the variables as a length in `calc()`. On the first open, the positioner (or the popup, with no positioner) gets `data-instant`: it goes to its place at once, and only the move from one trigger to another animates, also the first move. Turn off the transition of the position with `[data-instant] { transition: none }`, or the Tailwind variant `data-instant:transition-none`:
+The `positioner` part (or the `popup` part, without a positioner) is placed next to the open trigger, with the attributes and variables of [Position](#position). The popup gets the open content's size in `--popup-width` and `--popup-height` (the positioner in `--positioner-width` and `--positioner-height`). They're `auto` at rest and px values while the open item changes, so a transition can animate the size. On the first open, the positioner gets `data-instant`, so only moves between triggers animate:
 
 ```css
 [data-phem-navigation-menu-target="popup"] {
@@ -895,45 +699,13 @@ The `positioner` part (or the `popup` part, with no positioner) goes next to the
 [data-phem-navigation-menu-target="content"][data-ending-style][data-activation-direction="right"] { translate: -50% 0; opacity: 0; }
 ```
 
-When the open item changes, the old and the new contents get `data-activation-direction`: `right` or `left` (`down` or `up` in a vertical menu), the direction of the new item from the old one. A content that leaves the viewport gets `position: absolute` at the start of the viewport until its animation ends, so it takes no space. The contents, the positioner, the popup and the backdrop get `data-open`, `data-closed` and the animations of the [conventions](#animations).
+When the open item changes, the old and new contents get `data-activation-direction` (`right` or `left`, `down` or `up` when vertical). The contents, positioner, popup and backdrop get `data-open`, `data-closed` and the usual [animation](#animations) attributes. The `nav`, the lists and the arrow get `data-open` while an item is open.
 
-The `nav`, the lists and the arrow get `data-open` while an item is open. The popup in a positioner gets the `data-side` and `data-align` of the positioner, also after a flip. The popup gets `tabindex="-1"`, also with no positioner: a click on its space gives it the focus, and Tab does not stop on it. These attributes stay after the morph of an event.
+A trigger gets `aria-expanded`, `data-popup-open` and `data-pressed` while its item is open, and `data-disabled`. Its icon gets `data-popup-open`. A link with `aria-current="page"` or `data-active` from the server gets both.
 
-A trigger gets `aria-expanded`, `aria-controls`, `data-popup-open` and `data-pressed` when its item is open, and `data-disabled`. A content needs no `id`: with no id, the controller links the trigger to it with an element reference (`ariaControlsElements`). An icon gets `data-popup-open`. A link with `aria-current="page"` or `data-active` from the server gets both. The controller sends `phem-navigation-menu:change` with `{ value }` when the user opens, changes or closes an item. After the pointer on **Overview** and then on **Guides** (the contents of this page have an `id`), the browser shows:
+### Nest a Navigation Menu
 
-```html
-<nav data-controller="phem-navigation-menu" data-phem-navigation-menu-side-offset-value="8" data-phem-navigation-menu-value-value="guides" data-open="">
-    <ul data-phem-navigation-menu-target="list" data-open="">
-        <li data-phem-navigation-menu-target="item" data-value="overview">
-            <button data-phem-navigation-menu-target="trigger" aria-expanded="false" aria-controls="overview-content">Overview ...</button>
-            <div id="overview-content" data-phem-navigation-menu-target="content" data-activation-direction="right" data-closed="" hidden="">...</div>
-        </li>
-        <li data-phem-navigation-menu-target="item" data-value="guides">
-            <button data-phem-navigation-menu-target="trigger" aria-expanded="true" aria-controls="guides-content"
-                    data-popup-open="" data-pressed="">Guides</button>
-        </li>
-        <li data-phem-navigation-menu-target="item">
-            <a data-phem-navigation-menu-target="link" href="/blog" aria-current="page" data-active="">Blog</a>
-        </li>
-    </ul>
-    <div data-phem-navigation-menu-target="positioner" data-open="" data-side="bottom" data-align="center"
-         style="--positioner-width: auto; --positioner-height: auto; position: fixed; inset: 37px auto auto 26px; --anchor-width: 58.234375px; ...">
-        <div data-phem-navigation-menu-target="popup" tabindex="-1" data-open="" data-side="bottom" data-align="center"
-             style="--popup-width: auto; --popup-height: auto;">
-            <div data-phem-navigation-menu-target="arrow" data-open="" data-side="bottom" data-align="center" style="left: 96px;"></div>
-            <div data-phem-navigation-menu-target="viewport">
-                <div id="guides-content" data-phem-navigation-menu-target="content" data-activation-direction="right" data-open="">
-                    <a data-phem-navigation-menu-target="link" href="/styling">Styling</a>
-                </div>
-            </div>
-        </div>
-    </div>
-</nav>
-```
-
-During the size transition (the first 200 ms of the move to **Guides**), the variables have px values: the popup goes from `--popup-width: 302px; --popup-height: 122px;` to `202px` and `82px`, and the positioner has `--positioner-width: 202px; --positioner-height: 82px;` at once. When the menu is closed, the `nav`, the list and the arrow have no `data-open`, the popup has no `data-side` and `data-align`, and `tabindex="-1"` stays.
-
-A navigation menu in a content is a nested menu, as in Base UI. Give it its own positioner, popup and viewport: its content shows next to its trigger, and the outer menu stays open while the pointer or the focus is in the nested menu. With only a viewport in the content (no positioner and no popup), its content shows in the content of the outer menu. Escape closes the nested menu first, then the outer menu:
+A navigation menu inside a content is a nested menu. Give it its own positioner, popup and viewport, and its content shows next to its trigger while the outer menu stays open. With only a viewport, its content shows inside the outer content. Escape closes the nested menu first:
 
 ```html
 <div data-phem-navigation-menu-target="content" hidden>
@@ -957,11 +729,11 @@ A navigation menu in a content is a nested menu, as in Base UI. Give it its own 
 </div>
 ```
 
-A nested menu gives its arrow keys to the content of the outer menu, as in Base UI. In the example, ArrowDown on **Quick start** moves the focus to **Handbook**, and ArrowRight on **Handbook** moves it back to **Quick start**. The arrow keys do not open the nested menu: open it with Enter, Space, a click or the pointer. In the content of the nested menu, the arrow keys move the focus between its own links.
+The arrow keys of the outer content reach the nested triggers, but don't open them: use Enter, Space, a click or the pointer.
 
-## Open a menu on a right click
+## Open a Menu on a Right Click
 
-`phem-context-menu` is a `phem-menu` that opens at the point of the pointer, in place of the menu of the browser. Its trigger is an area of the page:
+`phem-context-menu` is a `phem-menu` that opens at the pointer, in place of the browser's menu. Its trigger is an area of the page:
 
 ```html
 <div data-controller="phem-context-menu">
@@ -975,21 +747,13 @@ A nested menu gives its arrow keys to the content of the outer menu, as in Base 
 </div>
 ```
 
-A right click on the trigger opens the menu with its top left corner at the pointer. The Menu key and Shift+F10 open it below the element with the focus. On a touch screen, a long press of 500 ms opens it. A new right click on the trigger moves the open menu to the new point. Put the popup out of the trigger. After a right click, the browser shows:
+A right click on the trigger opens the menu with its top-left corner at the pointer, and another right click moves it. The Menu key and Shift+F10 open it below the focused element, and a 500 ms long press opens it on a touch screen. Put the popup outside the trigger.
 
-```html
-<div data-phem-context-menu-target="trigger" class="file" data-popup-open data-pressed>report.pdf</div>
-<div data-phem-context-menu-target="popup" role="menu" tabindex="-1" data-instant="click"
-     data-open data-side="bottom" data-align="start" style="position: fixed; top: 212px; left: 348px; ...">
-```
+The parts, keys, submenus and values are those of `phem-menu`, with `data-phem-context-menu-` in their names. The popup gets `data-instant="click"` when it opens. Escape returns focus to the element that had it before. A plain click doesn't open the menu, and the trigger gets `data-popup-open` and `data-pressed` but no ARIA, because it isn't a button. Opened with the `open` action or `data-phem-context-menu-open-value` from the server, the menu shows below the trigger.
 
-The popup gets `data-instant="click"` at the open, as in Base UI: a `[data-instant]` rule opens it with no animation. Near an edge of the viewport, the popup keeps its side, moves on the two axes to stay in the viewport, and flips its align. A submenu of the context menu goes next to its trigger, as in `phem-menu`.
+## Suggest Values While the User Types
 
-The focus goes to the popup, so ArrowDown goes to the first item. When the popup opens under the pointer, no item gets the focus until the pointer moves. The parts, the keys, the submenus and the values are the ones of `phem-menu`, with `data-phem-context-menu-` in their names. A click on the trigger does not open the menu, and the trigger gets no ARIA attributes, because it is not a button. Escape gives the focus back to the element that had it before the menu opened. Tab and Shift+Tab close the menu and its submenus. The focus goes back to the element that had it before the menu opened, and the Tab moves on from that element to the next (or the previous) element. When no element had the focus, the Tab moves on from the place of the popup. The menu does not trap the focus. On macOS, a press of the right button, a move to an item and a release of the button click the item, when the release is more than 1 px from the point of the open, as in Base UI. The other systems send `contextmenu` after the release, so the release does not click an item there. A menu that opens with no point, with the `open` action or with `data-phem-context-menu-open-value` from the server, goes below the trigger.
-
-## Suggest values while the user types
-
-`phem-combobox` adds a list of suggestions to a text field. The server gives the suggestions: the input sends its text, and the render of the server gives the items. The controller adds the roles and the keyboard.
+`phem-combobox` adds a list of suggestions to a text field. The input sends its text, the server renders the matching items, and the controller adds the roles and the keyboard:
 
 ```php
 #[Component]
@@ -1030,34 +794,37 @@ final class CityField
 }
 ```
 
-The popup opens when the user types, and on ArrowDown or ArrowUp. It shows when it has an item, an `empty` part or a `status` part that shows something: a part of its state, or a text that is not hidden. A `status` part with nothing to show does not open the popup, and the input keeps `aria-expanded="false"`. The `empty` part is a live region that stays in the page, as the Empty part of Base UI: it gets `role="status"`, `aria-live="polite"` and `aria-atomic="true"`, and it has its content only when the list has no item. So a screen reader reads "No city." when the list becomes empty, and `:empty` matches the part when the list has items (`.empty:empty { padding: 0; }`). Do not give it `hidden`. The focus stays in the input. An input that the user empties closes the popup, as in Base UI, and the next ArrowDown opens it again. With `data-phem-combobox-open-on-input-click-value="true"`, or with the input in the popup, the popup stays open. The input gets `autocomplete="off"`, `spellcheck="false"`, `autocorrect="off"` and `autocapitalize="none"`, unless the markup gives them. With no selection (an Autocomplete), the items get no `aria-selected`, as in Base UI: the highlight is `data-highlighted` and `aria-activedescendant`. When the user types "pa" and presses ArrowDown two times, the browser shows:
+The popup opens when the user types or presses ArrowDown or ArrowUp, and closes when the input is emptied. The focus stays in the input. Clicking an item runs its handler (here `choose`) or follows its link, writes the item's label (its `data-label`, or its text) into the input, and closes the popup. The input then sends the label as if the user had typed it, after the item's handler, so your handler doesn't need to write the text. The controller dispatches `phem-combobox:select` with the `item` in its detail.
 
-```html
-<input data-phem-combobox-target="input" role="combobox" aria-autocomplete="list" autocomplete="off"
-       spellcheck="false" autocorrect="off" autocapitalize="none"
-       aria-haspopup="listbox" aria-controls="" aria-expanded="true" aria-activedescendant="city-Parma" data-popup-open value="pa">
-<div data-phem-combobox-target="popup" data-open data-side="bottom" data-align="start" style="...">
-    <ul data-phem-combobox-target="list" role="listbox">
-        <li id="city-Paris" role="option">Paris</li>
-        <li id="city-Parma" role="option" data-highlighted>Parma</li>
-    </ul>
-    <p data-phem-combobox-target="empty" hidden>No city.</p>
-</div>
-```
+The `empty` part is a live region: keep it in the page without `hidden`. It has content only while the list is empty, so screen readers announce "No city." when that happens. A `status` part gets `role="status"`, for a text like "3 cities". The popup and the list get `data-empty` when no item is visible, and the input gets `data-list-empty`. Use `var(--anchor-width)` to make the popup as wide as the input.
+
+Other parts:
+
+- A `trigger` button opens and closes the popup.
+- A `clear` button empties the input. It shows only when there's something to clear.
+- An `inputGroup` part (the box around the input and its buttons) gets `role="group"` and `data-popup-open`, and the popup is positioned against it.
+
+With `data-phem-combobox-open-on-input-click-value="true"`, a click on the input opens the popup, and emptying the input keeps it open.
+
+### Keyboard and Highlight
 
 | Key | Action |
 |---|---|
-| ArrowDown, ArrowUp | Opens the popup. With no selection (an Autocomplete) and no `auto-highlight`, the key that opens the popup gives no highlight, and the next key goes to the first item (ArrowDown) or the last item (ArrowUp). Then it moves the highlight. After the last item, the highlight goes back to the input, and the next key goes to the first item (with `auto-highlight`, the key goes to the first item at once). With `data-phem-combobox-loop-focus-value="false"`, the highlight stays on the last item |
-| Enter | Chooses the highlighted item. With an open popup and no highlight, Enter closes the popup and keeps its default action (the submit of the form). With a closed popup, Enter has its default action. The keys of an IME composition (a Japanese or a Chinese word that the user confirms with Enter) go to the IME, also in Safari |
-| Escape | Closes the popup. A second Escape, on the closed popup, clears all that the `clear` part clears (the text, the selected item or the chips), as in Base UI, and the popup stays closed. A shown `clear` part gets the click, with its handler. With `multiple` and a list of the server, the `chipRemove` of each chip gets a click. After a text with nothing to show (no item, no `empty` part, and no `status` part that shows something), the popup does not show, but the first Escape is the same: the text stays, and the second Escape clears it |
+| ArrowDown, ArrowUp | Opens the popup, then moves the highlight. Past the last item, the highlight returns to the input, unless `data-phem-combobox-loop-focus-value="false"` |
+| Enter | Chooses the highlighted item. Without a highlight, it closes the popup and submits the form |
+| Escape | Closes the popup. A second Escape clears the input, like the `clear` part |
 
-To choose an item is a click on it: its handler runs (here `choose`), or its link opens. The input gets the label of the item at once (its `data-label`, or its text), and the popup closes. The `input` and `change` events of the input go in the next task, after the event of the click: the handler of the item runs first, and then the input sends the label, as when the user types it. Here the click sends `choose('Paris')`, and then `phem:bind` sends `query: "Paris"`, so the handler does not write the text of the input. Then the controller dispatches `phem-combobox:select` with the `item` in the detail. A click on a `clear` part clears the input and sends its `input` event, as when the user deletes the text. The popup stays closed when it was closed. A click on a `trigger` part opens or closes the popup. A click outside and the focus out of the combobox close the popup. A `trigger` part gets `aria-haspopup="listbox"`, `aria-expanded` and `data-popup-open`, and `aria-controls` only while the popup is open. The input also gets `aria-controls` only while the popup is open, as in Base UI. An inline list (no `popup` part) is always open, so its input always has it. An `inputGroup` part gets `role="group"` and `data-popup-open`. A press on an `inputGroup` out of the input, the chips and the buttons gives the focus to the input, as a press on the input. The input gets `aria-haspopup="listbox"`, and `data-list-empty` when the list has no visible item.
+The highlighted item gets `data-highlighted`, and the input points to it with `aria-activedescendant`. Give each item a stable `id` in a list that changes, so the highlight survives an update. Hovering an item highlights it, and typing removes the highlight.
 
-The input can be in the popup, as a search. A `trigger` button opens the popup, and a `value` part in it that is not an input shows the label of the selection, or its `placeholder` (with `data-placeholder`):
+### Search Inside the Popup
+
+The input can sit in the popup, as a search. A `trigger` button opens the popup, and a `value` part inside it shows the selected label, or its `placeholder`:
 
 ```html
 <div data-controller="phem-combobox" data-phem-combobox-filter-value="contains" data-phem-combobox-selection-mode-value="single">
-    <button type="button" data-phem-combobox-target="trigger"><span data-phem-combobox-target="value" placeholder="Select country"></span></button>
+    <button type="button" data-phem-combobox-target="trigger">
+        <span data-phem-combobox-target="value" placeholder="Select country"></span>
+    </button>
     <div data-phem-combobox-target="popup" hidden>
         <input data-phem-combobox-target="input" aria-label="Country" />
         <ul data-phem-combobox-target="list">...</ul>
@@ -1065,25 +832,11 @@ The input can be in the popup, as a search. A `trigger` button opens the popup, 
 </div>
 ```
 
-The popup goes against the trigger, and the input gets the focus at the open. A choice, Escape and a click outside give the focus back to the trigger, and the input has no text at the next open.
+The input gets the focus when the popup opens, and starts empty each time. A choice, Escape or a click outside returns focus to the trigger. The popup gets `role="dialog"`, so give it an `aria-label`. The trigger gets `data-placeholder` while nothing is selected.
 
-As in Base UI, the popup is a dialog that has the search and the list. The popup gets `role="dialog"`. The trigger gets `aria-haspopup="dialog"`, `aria-controls` to the popup while it is open, and `data-placeholder` while no item is selected. The input keeps `aria-haspopup="listbox"` and points to the list. Give the popup an `aria-label`. With no item selected, the browser shows:
+### Choose More Than One Value
 
-```html
-<button type="button" data-phem-combobox-target="trigger" aria-haspopup="dialog" aria-expanded="false" data-placeholder="">
-    <span data-phem-combobox-target="value" placeholder="Select country" data-placeholder="">Select country</span>
-</button>
-<div data-phem-combobox-target="popup" aria-label="Select country" role="dialog" hidden>
-    <input data-phem-combobox-target="input" aria-label="Country" role="combobox" aria-haspopup="listbox" ... />
-    <ul data-phem-combobox-target="list" role="listbox">...</ul>
-</div>
-```
-
-The list has no `id`, so the input points to it with an element reference (`ariaControlsElements`). An item with no `id` gets no id: the input points to the highlighted item with `ariaActiveDescendantElement`, and the browser shows `aria-activedescendant=""`. The highlight stays on the same item through the morph of another event. When the morph replaces the item, the highlight stays only on an item with the same `id`, so give each item a stable `id` in a list that changes. A move of the pointer on an item highlights it. An item that comes under a pointer that does not move, for example when the list changes, does not get the highlight. When the pointer goes out of the items, the highlight goes. A highlight of the keyboard stays, also on an item that the pointer highlighted before: for example, with `multiple` and `openOnInputClick`, an input that the user empties gives the highlight to the first chosen item, and it stays when the list changes under the pointer. With `both` and `inline`, the input gets the text of the user again. When the user types, the highlight goes. With `data-phem-combobox-auto-highlight-value="true"`, the first item gets the highlight when the user types a text (not an empty text) and when an arrow key opens the popup. When the pointer goes out of the items, this highlight goes too, as in Base UI: the first item does not get it again until the user types, and the next ArrowDown goes to the first item. A closed popup keeps the `data-highlighted` of its item until its close animation ends, and then the item loses it. The popup and the list get `data-empty` when there is no visible item, and the `empty` parts show only then. A `status` part gets `role="status"`, so a screen reader reads its text, for example "3 cities". Use `var(--anchor-width)` to give the popup the width of the input.
-
-### Choose more than one value
-
-Set `data-phem-combobox-multiple-value="true"` to choose more than one item, for a field of tags. Show the chosen values as `chip` parts, each with a `chipRemove` part:
+Set `data-phem-combobox-multiple-value="true"` to choose several items, for a tags field. Show the chosen values as `chip` parts, each with a `chipRemove` part:
 
 ```php
 #[Component]
@@ -1130,31 +883,22 @@ final class TagField
 }
 ```
 
-The server gives the chosen items `aria-selected="true"`, and the controller does not change it: the highlight is `data-highlighted` and `aria-activedescendant`. A choice keeps the popup open and the highlight, so the user can choose more items. A choice while the input has a text closes the popup, as in Base UI. Then the text goes, with its `input` event: the event of the click goes to the server first, so its item is still in the list. The input has no free text: when the popup closes, the text goes, with an `input` event, and the chips stay. Give each chip the `data-value` of its item, and the browser keeps the chosen items in the list: a server render that does not have a chosen item keeps it at the end of the list, until its chip goes. This also works when the morph of an answer changes only the chips, for example when the chips are in a component of their own and the list did not change. The [`status` parts](#select-one-item-of-a-list-of-the-server) also work here. A popup that opens before the user types has the highlight on the first chosen item. When the user deletes all the text, the popup closes, as in Base UI. With `data-phem-combobox-open-on-input-click-value="true"`, the popup stays open, and the first chosen item gets the highlight. Enter with no highlight closes the popup, and the form submits. When the user chose **bug** and highlights **docs**, the browser shows:
-
-```html
-<span data-phem-combobox-target="chip" tabindex="-1">bug <button data-phem-combobox-target="chipRemove" tabindex="-1" aria-label="Remove bug">×</button></span>
-<input data-phem-combobox-target="input" role="combobox" aria-activedescendant="tag-docs" aria-expanded="true" ...>
-<ul data-phem-combobox-target="list" role="listbox" aria-multiselectable="true">
-    <li id="tag-bug" role="option" aria-selected="true" data-selected>bug</li>
-    <li id="tag-docs" role="option" aria-selected="false" data-highlighted>docs</li>
-</ul>
-```
+The server marks the chosen items with `aria-selected="true"`, and they get `data-selected`. A choice keeps the popup open so the user can pick more, unless the input had text. The input holds no free text: closing the popup clears it. Give each chip the `data-value` of its item, and a chosen item stays at the end of the list even when the server's results no longer include it.
 
 | Key | On | Action |
 |---|---|---|
-| ArrowLeft | The start of the input | Moves the focus to the last chip |
-| Backspace | An empty input | Clicks the `chipRemove` of the last chip |
-| ArrowLeft, ArrowRight | A chip | Moves the focus to the chip before or after it, or back to the input |
-| Backspace, Delete | A chip | Clicks its `chipRemove`. The focus goes to the chip before it (Backspace) or after it (Delete), or to the input |
+| ArrowLeft | The start of the input | Focuses the last chip |
+| Backspace | An empty input | Removes the last chip |
+| ArrowLeft, ArrowRight | A chip | Moves between the chips and back to the input |
+| Backspace, Delete | A chip | Removes it |
 
-The chips and their `chipRemove` parts get `tabindex="-1"`, so Tab goes from the input out of the combobox. The focus on a chip closes the popup, as in Base UI. A `chips` part (the row of the chips and the input) gets `role="toolbar"` while a chip shows. A press on a `chipRemove` keeps the focus in the input. A press in the popup also keeps the focus in the input: on an item, on the space around the items, and on a list with `tabindex="-1"`. A field of your application in the popup (an input, a textarea, a select, editable content) gets the focus of its press.
+Tab skips the chips. A `chips` part (the row of chips and the input) gets `role="toolbar"` while a chip shows.
 
-### Select one item of a list of the browser
+### Select One Item of a List of the Browser
 
-With a list of the browser (see the next section) and `data-phem-combobox-selection-mode-value="single"`, the combobox has one selected item, as a select with a search:
+With a browser-filtered list (see [Filter a list in the browser](#filter-a-list-in-the-browser)) and `data-phem-combobox-selection-mode-value="single"`, the combobox keeps one selected item, like a select with a search:
 
-```phem
+```php
 <div data-controller="phem-combobox" data-phem-combobox-filter-value="contains"
      data-phem-combobox-selection-mode-value="single" data-phem-combobox-open-on-input-click-value="true">
     <div data-phem-combobox-target="inputGroup">
@@ -1172,23 +916,15 @@ With a list of the browser (see the next section) and `data-phem-combobox-select
 </div>
 ```
 
-A click on an item selects it. The item gets `data-selected` and `aria-selected="true"`, the input gets its label, the `value` part gets its `data-value`, and the combobox sends `phem-combobox:change` with the `item` and the `value` in the detail. After a click on **Cherry**, the browser shows:
+Clicking an item selects it: it gets `data-selected` and `aria-selected="true"`, the input shows its label, the hidden `value` part gets its `data-value`, and the combobox dispatches `phem-combobox:change` with the `item` and `value`. The `inputGroup` gets `data-placeholder` while nothing is selected.
 
-```html
-<input data-phem-combobox-target="input" role="combobox" aria-expanded="false" value="Cherry" />
-<input type="hidden" name="fruit" data-phem-combobox-target="value" value="cherry" />
-<li data-value="cherry" data-phem-combobox-target="item" role="option" aria-selected="true" data-selected>Cherry</li>
-```
+The item the server renders with `data-selected` is the initial selection, and a render that changes `data-selected` resets it. The input holds no free text: when the popup closes, it shows the selected label again. Clearing the text, or clicking `clear`, removes the selection.
 
-An `inputGroup` part gets `data-placeholder` while no item is selected. The first selection is the item that the server renders with `data-selected`: an input with no text gets its label, and a `value` part with no value gets its `data-value`, with no event. So `<li data-value="cherry" data-selected data-phem-combobox-target="item">Cherry</li>` gives `<input value="Cherry">` and `<input type="hidden" name="fruit" value="cherry">` in the browser. The selection of the browser stays after the morph of an event. A server render that changes the `data-selected` of an item sets the selection again, with the text of the input and the `value` part: use it to reset a form. The input has no free text: when the popup closes, the input gets the label of the selected item again, or no text. When the popup opens with the label of the selection in the input, the list shows all the items, until the user types, and the selected item has the highlight (`data-highlighted`) and is in view. Enter with no highlight closes the popup, and the input gets the label of the selected item again. A click on the `clear` part removes the text and the selection. When the user deletes all the text of the input, the selection goes too, as in Base UI: the input then stays empty when the popup closes. An input in the popup (a search) keeps the selection.
+### Select One Item of a List of the Server
 
-A `clear` part shows only when there is something to clear, and has `hidden` at other times: a selected item in this mode, a chip with `multiple` or the `multiple` selection mode, and else a text in the input. With `data-phem-combobox-open-on-input-click-value="true"`, a click on the input opens the popup. With an `inputGroup` part (the box around the input and its buttons), the popup is positioned against this box, so `var(--anchor-width)` is its width.
+The `single` mode also works when the server searches, like Base UI's async search. Search in the input's `onChange` handler, and bind the hidden `value` part to the selection:
 
-### Select one item of a list of the server
-
-The `single` selection mode also works with a list of the server, as the Async search of Base UI: the server searches, and the browser keeps the selection. Search in the `onChange` handler of the input, with a service, and keep the results in the state. Bind a hidden `value` part to the selected value:
-
-```phem
+```php
 #[Component]
 final class ReviewerField
 {
@@ -1233,53 +969,31 @@ final class ReviewerField
 }
 ```
 
-A click on an item selects it in the browser, as with a list of the browser: the item gets `data-selected` and `aria-selected="true"`, and the `value` part gets its `data-value`. The input gets the label of the item at once, and sends its `input` and `change` events in the next task, after the event of the click (when the item has an `onClick` handler): the server render of the search does not have to keep the item for its handler. The label of the selection is not a search, so the event gives no text: after a click on **Lindsay Walton**, the browser sends `search` with `$e->value` set to `""`, and `selected: "lindsay"`. A `phem:bind` input gets `""` too. The text that the user types goes as it is.
+Choosing an item selects it in the browser. The selected label isn't a search, so the input's event sends an empty text: after a click on **Lindsay Walton**, the server gets `search` with `$e->value` set to `""` and `selected: "lindsay"`. The browser keeps the selected item in the list even when the next results don't include it. The server can also mark it, for example with `data-selected={{ person.id == selected ? '' : null }}`. Give an item a `data-label` when its text holds more than its label, like a name and an email.
 
-The browser keeps the selected item in the list: a server render that does not have it (here `search('')` gives no people) keeps the item at the end of the list. The text of an input with no `phem:bind` belongs to the browser, so the morph keeps the label. The server can also mark the selected item, for example with `data-selected={{ person.id == selected ? '' : null }}` on the `li`. A server render that marks the item that the browser already selected does not change the input: the text that the user types stays. For example, after the user deletes the last letter of **Lindsay Walton**, the input keeps `Lindsay Walto` when the answer of the server marks Lindsay as selected. A server render that removes this item does not change the selection of the browser. So a choice with the keyboard keeps the new item while the list of the search still has the old selection: after the search "Li", ArrowDown to **Leslie Alexander** and Enter, the answer of the server has no people. The browser keeps Leslie, with its label and its value, and the item of Lindsay leaves the list. After the click on **Lindsay Walton**, the browser shows:
+The elements with `data-phem-combobox-status` inside the `status` part show the search state. Only the current one shows:
 
-```html
-<input data-phem-combobox-target="input" role="combobox" aria-expanded="false" value="Lindsay Walton" />
-<input type="hidden" data-phem-combobox-target="value" value="lindsay" />
-<ul data-phem-combobox-target="list" role="listbox">
-    <li id="person-lindsay" data-value="lindsay" data-label="Lindsay Walton" data-phem-combobox-target="item" role="option" aria-selected="true" data-selected>Lindsay Walton</li>
-</ul>
-```
-
-The parts of the `status` part (the elements with `data-phem-combobox-status`) show the state of the search. The part of the state shows, and the other parts get `hidden`:
-
-| Part | Shows |
+| Status | Shows |
 |---|---|
-| `pending` | While an event of the input runs, after the loading delay (see [Show a loading state](events.md#show-a-loading-state)) |
-| `error` | When the last event of the input failed, for example when the handler throws. The items get `hidden`, and phem shows no error message for the event (it cancels `phem:error`, see [An event fails and the page doesn’t change](failed-events.md#an-event-fails-and-the-page-doesnt-change)). The next event that the server takes hides it |
-| `idle` | When the list has no item and the input has no text to search |
-| `empty` | When no item matches the text. The items that the browser keeps (the selected item) do not count |
-| `results` | When items show, for example "3 results found". The server renders the text |
-| `more` | With `results`, when the `limit` value hides matches of the [filter of the browser](#filter-a-list-in-the-browser) |
+| `pending` | While the input's event runs, after the loading delay (see [Show a loading state](events.md#show-a-loading-state)) |
+| `error` | When the input's last event failed. Phem shows no error message for it (see [An event fails and the page doesn’t change](failed-events.md#an-event-fails-and-the-page-doesnt-change)) |
+| `idle` | When the list is empty and there's no text to search |
+| `empty` | When no item matches the text |
+| `results` | When items show, for a text like "3 results found" that the server renders |
+| `more` | With `results`, when the `limit` value hides matches of the [browser filter](#filter-a-list-in-the-browser) |
 
-From the input of the user until the event of the input runs, the parts keep the state of a text, so they do not show a result of the old text. With no text to search, or with the filter of the browser, the state does not wait for the server. While the `pending` part shows, the `results` and `more` parts are hidden. The content of the status with no `data-phem-combobox-status` always shows. While the `pending`, `error` or `idle` part shows, the `empty` parts have no content. With the text "zzz" and no selection, the browser shows:
+While the input's event runs, the input and the popup get `aria-busy="true"`.
 
-```html
-<div data-phem-combobox-target="status" role="status">
-    <span data-phem-combobox-status="pending" hidden>Searching…</span>
-    <span data-phem-combobox-status="error" hidden>Failed to fetch people.</span>
-    <span data-phem-combobox-status="idle" hidden>Start typing to search people…</span>
-    <span data-phem-combobox-status="empty">No matches for "zzz".</span>
-</div>
-<p data-phem-combobox-target="empty" role="status" aria-live="polite" aria-atomic="true">Try a different search term.</p>
-```
+### Show a Choice Before the Server Answers
 
-The rest is as with a list of the browser. The input has no free text: when the popup closes, the input gets the label of the selected item again (and sends its events), or no text. A popup that opens with the label of the selection in the input has the highlight on the selected item. The `clear` part shows only while an item is selected: a click on it removes the text and the selection, and the next event sends both. When the user deletes all the text, the selection goes too: the event sends `""` and `selected: ""`. When the selection goes, the item that the browser kept leaves the list at once, so the `idle` part shows with no wait. A clear on an open popup keeps the popup open, as in Base UI. Give an item a `data-label` when its text has more than its label (for example a name and an email).
+With a server list, an item's `onClick` handler can save the choice right away, for example by assigning a reviewer. The browser shows the choice before the handler answers:
 
-### Show a choice before the server answers
+- With `multiple`, a click adds a chip copied from the `chipTemplate` part, a `<template>` in the chips box. `{label}` in the template becomes the item's label.
+- With the `single` mode, the browser selects the item.
 
-With a list of the server, give an item an `onClick` handler that saves the choice, for example a service that assigns a reviewer. The browser shows the choice at once, before the handler answers, and shows the state of the handler:
+While the handler runs, the new chip (or the `clear` part in `single` mode) gets `data-pending`. The server's answer replaces the browser's chip with its own. If the handler fails, the chip gets `data-failed` instead, Phem shows no error message, and after one second the choice is undone.
 
-- With `data-phem-combobox-multiple-value="true"`, a click on an item that is not chosen adds a chip from the `chipTemplate` part, a `<template>` in the box of the chips. The chip goes before the template, with the `data-value` of the item and its own `id`. `{label}` in its text and in its attributes is the label of the item (its `data-label`, or its text). The item gets `aria-selected="true"`. An item that is chosen (a click removes it) gets no chip.
-- With the `single` selection mode, the browser selects the item, as with no handler.
-
-While the handler runs, the chip, or the `clear` parts of the `single` selection mode, get `data-pending`. The chip stays through the morph of another event, for example a search. The answer of the handler shows the server render: its morph removes the chip of the browser, and shows the chip of the server. When the handler fails (it throws, or the server does not answer), the chip or the `clear` part gets `data-failed` in place of `data-pending`, and phem shows no error message for the event. After one second, the choice goes: the chip leaves and the item is not chosen, or the selection and the text of the input are cleared.
-
-```phem
+```php
 #[Component]
 final class ReviewersField
 {
@@ -1316,7 +1030,10 @@ final class ReviewersField
                         </span>
                     {% endfor %}
                     <template data-phem-combobox-target="chipTemplate">
-                        <span data-phem-combobox-target="chip">{label} <button type="button" data-phem-combobox-target="chipRemove" aria-label="Remove {label}">…</button></span>
+                        <span data-phem-combobox-target="chip">
+                            {label}
+                            <button type="button" data-phem-combobox-target="chipRemove" aria-label="Remove {label}">…</button>
+                        </span>
                     </template>
                     <input data-phem-combobox-target="input" onChange={{ search }} aria-label="Reviewers" />
                 </div>
@@ -1335,23 +1052,13 @@ final class ReviewersField
 }
 ```
 
-Right after a click on **Tom Cook**, before the answer, the browser shows:
+Style `data-pending` with a spinner and `data-failed` with a warning icon. The `ComboboxChipTemplate`, `ComboboxChipRemove` and `ComboboxClear` [Base UI components](ui.md) do it for you.
 
-```html
-<div data-phem-combobox-target="chips" role="toolbar">
-    <span data-phem-combobox-target="chip" tabindex="-1" id="phem-combobox-choice-1" data-value="tom" data-pending="">Tom Cook <button type="button" data-phem-combobox-target="chipRemove" tabindex="-1" aria-label="Remove Tom Cook">…</button></span>
-    <template data-phem-combobox-target="chipTemplate">...</template>
-    <input data-phem-combobox-target="input" role="combobox" ... />
-</div>
-```
+### Choose More Than One Item of a List of the Browser
 
-The answer replaces the chip with the chip of the server. When `assign()` throws, the chip gets `data-failed`, and one second later it leaves, and the item gets `aria-selected="false"` again. phem shows no error message for the failed choice: its chip shows the failure. The failure of another event, also of the same handler, shows the message. The label of the item goes in the chip as it is, also with a `$` or a `{value}` in it. Style the parts with these attributes, for example a spinner in the remove button of a chip with `data-pending`, and a warning icon with `data-failed`. The `ComboboxChipTemplate`, `ComboboxChipRemove` and `ComboboxClear` [Base UI components](ui.md) do it.
+With a browser list and `data-phem-combobox-selection-mode-value="multiple"`, the browser keeps the chosen items and sends no event per choice. The server renders every chip once, each with its item's `data-value` and `hidden` while unchosen:
 
-### Choose more than one item of a list of the browser
-
-With a list of the browser and `data-phem-combobox-selection-mode-value="multiple"`, the browser keeps the chosen items, as the Combobox of Base UI with `multiple`. A choice sends no event to the server. The server renders the items and the chips one time: give each `chip` part the `data-value` of its item, and `hidden` when its item is not chosen. A `chips` part is the box of the chips and the input:
-
-```phem
+```php
 <div data-controller="phem-combobox" data-phem-combobox-filter-value="contains"
      data-phem-combobox-selection-mode-value="multiple" data-phem-combobox-multiple-value="true">
     <div data-phem-combobox-target="chips" aria-label="Selected languages">
@@ -1374,27 +1081,15 @@ With a list of the browser and `data-phem-combobox-selection-mode-value="multipl
 </div>
 ```
 
-A click on an item adds its `data-value` to the values, or removes it. The item gets `data-selected` and `aria-selected`, and the chip of the value shows. The chips show in the order of the choices. A click on a `chipRemove` part removes the value of its chip, and a click on the `clear` part removes all the values. The keys of the chips are the same as above. A choice clears the text of the input: when the input had a text, the popup closes, and else it stays open, as in Base UI. When the popup closes, the text goes too, and a popup that opens before the user types has the highlight on the first chosen item. Each change sends `phem-combobox:change` with the `item` (or `null`) and the `value` (the array of the values) in the detail. While a value is chosen, the input has no `placeholder`, it gets the `aria-description` of its `data-phem-combobox-description` attribute (`{count}` is the number of the values), and the `chips` part keeps its `aria-label`. With no value, they lose it, and an `inputGroup` part gets `data-placeholder`. After a click on **TypeScript** and on **Go**, the browser shows:
+Clicking an item toggles its value and shows or hides its chip, in the order of the choices. `chipRemove` removes one value, and `clear` removes them all. Each change dispatches `phem-combobox:change` with the `item` (or `null`) and the `value` (an array). While values are chosen, the input drops its `placeholder` and gets an `aria-description` from `data-phem-combobox-description` (`{count}` is the number of values).
 
-```html
-<div data-phem-combobox-target="chips" aria-label="Selected languages" role="toolbar">
-    <span data-value="js" hidden data-phem-combobox-target="chip" tabindex="-1">JavaScript …</span>
-    <span data-value="ts" data-phem-combobox-target="chip" tabindex="-1">TypeScript …</span>
-    <span data-value="go" data-phem-combobox-target="chip" tabindex="-1">Go …</span>
-    <input data-phem-combobox-target="input" role="combobox" aria-description="2 selected" ...>
-</div>
-<li data-value="ts" data-phem-combobox-target="item" role="option" aria-selected="true" data-selected>TypeScript</li>
-```
+Items rendered with `data-selected`, and chips rendered without `hidden`, are the initial values. To submit the values with a form, put a hidden input in each chip (`<input type="hidden" name="languages" value="js">`): the fields of a hidden chip are disabled.
 
-The first values are the items that the server renders with `data-selected`, and the chips with a `data-value` that it renders with no `hidden`. The values stay after the morph of an event, and a server render that changes the `data-selected` of an item adds or removes its value.
+### Choose More Than One Item of a List of the Server
 
-A form sends only the chosen values: put a hidden input with the value in each chip (`<input type="hidden" name="languages" value="js">`). The form fields of a hidden chip get `disabled`, and the fields of a chip that shows lose it.
+The `multiple` mode works with a server list too, for a form that sends the choices on submit. The items have no `onClick`, and a choice adds a chip from the `chipTemplate`. `{label}` becomes the item's label, and `{value}` (in attributes) its value:
 
-### Choose more than one item of a list of the server
-
-The `multiple` selection mode also works with a list of the server, for a form that sends the choices on submit: the server searches, and the browser keeps the chosen items. The items have no `onClick` handler, so a choice sends no event. A click on an item that is not chosen adds a chip from the `chipTemplate` part, before the template: `{label}` in its text and its attributes is the label of the item, and `{value}` in its attributes is the value of the item. A hidden input in the chip gives the value to the form:
-
-```phem
+```php
 <form onSubmit={{ save }}>
     <div data-controller="phem-combobox" data-phem-combobox-selection-mode-value="multiple" data-phem-combobox-multiple-value="true">
         <div data-phem-combobox-target="chips" aria-label="Selected reviewers">
@@ -1419,71 +1114,11 @@ The `multiple` selection mode also works with a list of the server, for a form t
 </form>
 ```
 
-After a click on **Tom Cook**, the browser shows the chip, and the item stays in the list while new results come in:
+The browser's chips stay through updates until the server renders a chip with the same `data-value`. The submit handler gets the values in `$e->form['reviewers']`: a string for one value, a list for several. For choices the server saves at once, use an `onClick` handler instead (see [Show a choice before the server answers](#show-a-choice-before-the-server-answers)).
 
-```html
-<span data-phem-combobox-target="chip" aria-label="Tom Cook" id="phem-combobox-choice-1" data-value="tom-cook" tabindex="-1">
-    Tom Cook
-    <input type="hidden" name="reviewers" value="tom-cook">
-    <button type="button" data-phem-combobox-target="chipRemove" aria-label="Remove Tom Cook" tabindex="-1">×</button>
-</span>
-```
+### Filter a List in the Browser
 
-The chips that the browser made stay through the morph of an event, until the server renders a chip with the same `data-value`: the chip of the server replaces the chip of the browser. A server render that removes a chip with a `data-value` removes its value. A click on the `chipRemove` part of a chip, a second click on its item or a click on the `clear` part removes the value: the chip leaves, and so does an item that the browser kept in the list. The handler of the submit gets the values in `$e->form['reviewers']`: a string for one value, and a list for more than one. For a choice that the server saves at once, give the items an `onClick` handler and no `multiple` selection mode (see "Show a choice before the server answers").
-
-The `trigger` and the `inputGroup` parts show the state of the popup. An Autocomplete (no selection) with a list of the browser, a trigger and an input group:
-
-```phem
-<div data-controller="phem-combobox" data-phem-combobox-filter-value="contains">
-    <div data-phem-combobox-target="inputGroup">
-        <input data-phem-combobox-target="input" aria-label="Color" />
-        <button type="button" data-phem-combobox-target="clear" aria-label="Clear">×</button>
-        <button type="button" data-phem-combobox-target="trigger" aria-label="Show the colors">▾</button>
-    </div>
-    <div data-phem-combobox-target="popup" hidden>
-        <ul id="colors" data-phem-combobox-target="list">
-            {% for name in colors %}
-                <li key={{ name }} id={{ 'color-' ~ name|lower }} data-phem-combobox-target="item">{{ name }}</li>
-            {% endfor %}
-        </ul>
-    </div>
-</div>
-```
-
-After the connect, with a closed popup, the browser shows:
-
-```html
-<div data-phem-combobox-target="inputGroup" role="group">
-    <input data-phem-combobox-target="input" aria-label="Color" role="combobox" aria-autocomplete="list"
-           autocomplete="off" spellcheck="false" autocorrect="off" autocapitalize="none" aria-haspopup="listbox" aria-expanded="false">
-    <button type="button" data-phem-combobox-target="clear" aria-label="Clear" hidden>×</button>
-    <button type="button" data-phem-combobox-target="trigger" aria-label="Show the colors"
-            aria-haspopup="listbox" aria-expanded="false">▾</button>
-</div>
-```
-
-After ArrowDown in the input, the popup opens, and no item has the highlight:
-
-```html
-<div data-phem-combobox-target="inputGroup" role="group" data-popup-open>
-    <input ... aria-haspopup="listbox" aria-controls="colors" aria-expanded="true" data-popup-open>
-    <button type="button" data-phem-combobox-target="trigger" aria-haspopup="listbox"
-            aria-expanded="true" aria-controls="colors" data-popup-open>▾</button>
-</div>
-<div data-phem-combobox-target="popup" data-open data-side="bottom" data-align="start" style="...">
-    <ul id="colors" data-phem-combobox-target="list" role="listbox">
-        <li id="color-blue" role="option">Blue</li>
-        <li id="color-green" role="option">Green</li>
-        <li id="color-red" role="option">Red</li>
-    </ul>
-</div>
-```
-
-A second ArrowDown gives the input `aria-activedescendant="color-blue"`, and Blue gets `data-highlighted`. Enter then chooses Blue. With no highlight (for example after the user types "re" and moves the pointer out of the items), Enter closes the popup: the input and the trigger get `aria-expanded="false"`, they lose `aria-controls` and `data-popup-open`, and the form submits. With the text "zz", the input gets `data-list-empty`.
-
-### Filter a list in the browser
-
-A short list that does not change, such as the fruits of a form, does not need a round trip for each letter. The server renders all the items one time, and the browser filters them. Set `data-phem-combobox-filter-value` to `contains`, `starts-with` or `fuzzy`:
+A short, fixed list doesn't need a round trip per letter. Render all the items once and set `data-phem-combobox-filter-value` to `contains`, `starts-with` or `fuzzy`:
 
 ```php
 #[Component]
@@ -1512,86 +1147,55 @@ final class FruitField
 }
 ```
 
-An item that does not match the text of the input gets `hidden`. The match ignores the case and the accents: "ecl" finds "Éclair". It uses `Intl.Collator` with the language of the page, or with `data-phem-combobox-locale-value`. The label of an item is its text, or its `data-label` attribute. Put the items in `group` parts, with a heading in a `groupLabel` part: the group gets `role="group"` and the name of its label, and a group with no visible item gets `hidden` too. The `groupLabel` part gets `aria-hidden="true"`, so a screen reader reads the name of the group one time. `data-phem-combobox-limit-value="10"` shows only the first 10 matches. When the user types "ecl", the browser shows:
+Items that don't match get `hidden`. Matching ignores case and accents, so "ecl" finds "Éclair", using the page's language or `data-phem-combobox-locale-value`. With `fuzzy`, the typed characters must appear in order, so "nwy" finds "New York". `data-phem-combobox-limit-value="10"` shows only the first 10 matches.
 
-```html
-<input data-phem-combobox-target="input" role="combobox" aria-autocomplete="list" aria-expanded="true" ... value="ecl">
-<ul data-phem-combobox-target="list" role="listbox">
-    <li id="fruit-1" role="option" hidden>Apple</li>
-    <li id="fruit-2" role="option" hidden>Banana</li>
-    <li id="fruit-3" role="option" hidden>Cherry</li>
-    <li id="fruit-4" role="option">Éclair</li>
-    <li id="fruit-5" role="option" hidden>Lemon</li>
-</ul>
-```
+Choosing an item writes its label into the input and fires its `input` and `change` events, so `phem:bind` or `onChange` gets the value. Items can still have an `onClick` handler.
 
-With `fuzzy`, the characters of the text must be in the label in the same order, with other characters between them, as the `MATCHES` rank of match-sorter. The space is a character too. "nwy" finds "New York", and "ywn" does not. The items keep their order.
-
-The `data-keywords` attribute of an item gives more keys to the filter, one on each line. Each key matches alone, in all the modes: the label and the keywords are not joined. A choice still writes the label in the input. A `highlight` target in an item shows the parts of its text that are the text of the user in `mark` elements, as the `highlightText` of the Base UI demos. Its `data-phem-combobox-mark-class` attribute gives the class of the `mark` elements. The match ignores the case and the accents, and uses the first 100 characters of the trimmed text. The `highlight` target also works with a list of the server, and the morph of an event keeps the marks:
+- **Groups:** put items in `group` parts with a `groupLabel` heading. A group without visible items hides.
+- **Keywords:** an item's `data-keywords` adds extra search terms, one per line.
+- **Highlighted matches:** a `highlight` part in an item wraps the matching text in `<mark>` elements, with the class from `data-phem-combobox-mark-class`. It works with server lists too.
 
 ```twig
 <li id="fruit-lemon" data-phem-combobox-target="item" data-keywords="citrus
 sour"><span data-phem-combobox-target="highlight" data-phem-combobox-mark-class="font-bold">Lemon</span></li>
 ```
 
-When the user types "sour", Lemon shows: the keyword matches. When the user types "em", the browser shows:
-
-```html
-<li id="fruit-lemon" data-phem-combobox-target="item" role="option" data-keywords="citrus
-sour"><span data-phem-combobox-target="highlight" data-phem-combobox-mark-class="font-bold">L<mark class="font-bold">em</mark>on</span></li>
-```
-
-An element with a `data-phem-combobox-text` attribute is a text template: the browser gives it the text of the template at each render. `{count}` is the number of matches that the `limit` value hides, and `{query}` is the text of the input. The morph of an event keeps the text of the browser. Put a template in the `more` part of a [`status` part](#select-one-item-of-a-list-of-the-server), and in an `empty` part:
+An element with `data-phem-combobox-text` is a text template the browser fills in: `{count}` is the number of matches the `limit` hides, and `{query}` is the input's text. Use it in the `more` status and in the `empty` part:
 
 ```twig
 <div data-phem-combobox-target="status">
-    <span data-phem-combobox-status="more" hidden><span data-phem-combobox-text="Hiding {count} results (type a more specific query to narrow results)"></span></span>
+    <span data-phem-combobox-status="more" hidden>
+        <span data-phem-combobox-text="Hiding {count} results (type a more specific query to narrow results)"></span>
+    </span>
 </div>
-<p data-phem-combobox-target="empty"><span data-phem-combobox-text='No results found for "{query}"'></span></p>
+<p data-phem-combobox-target="empty">
+    <span data-phem-combobox-text='No results found for "{query}"'></span>
+</p>
 ```
 
-With `data-phem-combobox-limit-value="10"`, 25 fruits and no text, ArrowDown opens the popup, and the browser shows:
+The `mode` value sets the input's `aria-autocomplete`:
 
-```html
-<div data-phem-combobox-target="status" role="status">
-    <span data-phem-combobox-status="more"><span data-phem-combobox-text="Hiding {count} results (type a more specific query to narrow results)">Hiding 15 results (type a more specific query to narrow results)</span></span>
-</div>
-<p data-phem-combobox-target="empty" role="status" aria-live="polite" aria-atomic="true"></p>
-```
-
-When the user types "zzz", the `more` part gets `hidden`, and the `empty` part shows `No results found for "zzz"`.
-
-The list belongs to the client. A choice writes the label of the item in the input, and sends its `input` and `change` events, so a `phem:bind` or an `onChange` handler gets the value. The text of an input with no `phem:bind` stays through the morph of another event. An item can still have an `onClick` handler.
-
-A popup that closes keeps its items and its highlight until its close animation ends, as in Base UI. For example, the user types "ap" and chooses Pineapple: the input shows "Pineapple", and the closing popup still shows the matches of "ap", with the highlight on Pineapple. The next open filters again: with the `single` selection mode, it shows all the items, with the highlight on Pineapple.
-
-The `mode` value is the `aria-autocomplete` attribute of the input, as in the Autocomplete of Base UI:
-
-| `mode` | The items | The input on ArrowDown and ArrowUp |
+| `mode` | Items | The input on ArrowDown and ArrowUp |
 |---|---|---|
-| `list` (default) | Filtered | Does not change |
-| `both` | Filtered | Shows the label of the highlighted item |
-| `inline` | Not filtered | Shows the label of the highlighted item |
-| `none` | Not filtered | Does not change |
+| `list` (default) | Filtered | Doesn't change |
+| `both` | Filtered | Shows the highlighted label |
+| `inline` | Not filtered | Shows the highlighted label |
+| `none` | Not filtered | Doesn't change |
 
-With `both` and `inline`, Escape closes the popup and gives back the text that the user typed. While the input shows the label of the highlighted item, an event sends the text that the user typed for a `phem:bind` input, not the label. With `inline` and `none`, the list is static: the `filter` value has no effect, and a choice still writes the label in the input.
+With `both` and `inline`, Escape restores what the user typed, and a bound input sends the typed text, not the label.
 
-While an event of the input runs (for example the search of the server), the input gets `aria-busy="true"` (see [Show a loading state](events.md#show-a-loading-state)). The popup gets it too, so a screen reader waits for the new results.
-
-### Highlight, inline lists and grids
-
-These values change the highlight, as the props of the Autocomplete of Base UI:
+### Highlight, Inline Lists and Grids
 
 | Value | Effect |
 |---|---|
-| `data-phem-combobox-auto-highlight-value="true"` | The first item gets the highlight when the user types a text, and when an arrow key opens the popup. The pointer that goes out of the items removes it |
-| `data-phem-combobox-auto-highlight-value="always"` | An open list always has a highlight: the first item at first |
-| `data-phem-combobox-keep-highlight-value="true"` | The highlight stays when the pointer goes out of the items |
-| `data-phem-combobox-highlight-item-on-hover-value="false"` | The pointer does not move the highlight |
+| `data-phem-combobox-auto-highlight-value="true"` | Highlights the first item when the user types, or when an arrow key opens the popup |
+| `data-phem-combobox-auto-highlight-value="always"` | An open list always has a highlight |
+| `data-phem-combobox-keep-highlight-value="true"` | The highlight stays when the pointer leaves the items |
+| `data-phem-combobox-highlight-item-on-hover-value="false"` | The pointer doesn't move the highlight |
 
-With no `popup` part, the list is inline: it is always open, and the input has `aria-expanded="true"`. When the focus leaves the input, the list keeps its text, its filter and its highlight, as in Base UI. Use it for a command palette in a dialog. Give an item `data-phem-dialog-target="close"`, and a choice (a click, or Enter) closes the dialog:
+Without a `popup` part, the list is inline and always open. Use it for a command palette in a dialog. Give an item `data-phem-dialog-target="close"` and choosing it closes the dialog:
 
-```phem
+```php
 <div data-controller="phem-combobox" data-phem-combobox-filter-value="contains" data-phem-combobox-auto-highlight-value="always" data-phem-combobox-keep-highlight-value="true">
     <input data-phem-combobox-target="input" aria-label="Search commands" />
     <div data-phem-combobox-target="list">
@@ -1601,35 +1205,15 @@ With no `popup` part, the list is inline: it is always open, and the input has `
 </div>
 ```
 
-After the connect, the first item has the highlight:
+An inline list in a `<dialog>` resets when the dialog closes: the input gets its default value back, the filter and highlight reset, and the list scrolls to the top. For a `phem:bind` input, reset the bound state on the server when the dialog closes.
 
-```html
-<input data-phem-combobox-target="input" role="combobox" aria-expanded="true" aria-activedescendant="..." ...>
-<div data-phem-combobox-target="list" role="listbox">
-    <div data-phem-combobox-target="item" role="option" data-highlighted>New Window</div>
-    <div data-phem-combobox-target="item" role="option">New Tab</div>
-</div>
-```
+With `data-phem-combobox-grid-value="true"`, the list is a grid, for an emoji picker. Put the items directly in `row` parts. The arrow keys move the highlight in two dimensions, and ArrowUp on the first row returns it to the input. With a browser filter, the visible items refill the rows after each filter, keeping the first row's size.
 
-An inline list in a `<dialog>` starts again when the dialog closes, as Base UI unmounts the popup. The controller waits for the `close` event of the `<dialog>`. The `phem-dialog` controller calls `close()` at the end of its close animation, so the text, the filter and the highlight do not change while the dialog fades out, also when a close button takes the focus. Then the input gets its default value (its `value` attribute, or the label of the selection with a `selectionMode`), and it sends its `input` and `change` events when its text changes. The filter shows the items of that text, the highlight goes, and the list scrolls to its top. With `autoHighlight="always"`, the first item gets the highlight again. A dialog that opens again before its `close` event keeps the state. For a `phem:bind` input, the server render gives the `value` attribute: reset the bound state in the server when the dialog closes. After the user types `tab`, Escape and a new open, the palette above shows:
+#### Insert a Choice Into a Text Field
 
-```html
-<input data-phem-combobox-target="input" role="combobox" aria-expanded="true" aria-activedescendant="..." ...>
-<div data-phem-combobox-target="list" role="listbox">
-    <div data-phem-combobox-target="item" role="option" data-highlighted>New Window</div>
-    <div data-phem-combobox-target="item" role="option">New Tab</div>
-</div>
-```
+With `data-phem-combobox-insert-into-value` set to the `id` of an `input` or `textarea`, a choice inserts the item's `data-value` at that field's caret and focuses it. The choice selects nothing, but `phem-combobox:select` still fires:
 
-With `data-phem-combobox-grid-value="true"`, the list is a grid, for example an emoji picker. Put the items in `row` parts. The list gets `role="grid"`, the input and the trigger `aria-haspopup="grid"`, the rows `role="row"` and their items `role="gridcell"`. With a highlight, ArrowLeft and ArrowRight move it to the item before or after it, and ArrowUp and ArrowDown to the item in the same column of the row above or below (the last item of a shorter row). ArrowUp on the first row gives the highlight back to the input. With no highlight, ArrowLeft and ArrowRight move the caret of the input.
-
-With a filter of the browser (`data-phem-combobox-filter-value`), the visible items fill the rows again after each filter, as in Base UI: the visible items of each `group` part (or of the list) go into its rows in their order. Each row gets as many items as the first row of its group has in the server render. A row with no visible item gets `hidden`, so the grid has no empty row. An empty text puts each item back in its first row, and so does a morph, before it compares the rows with the server render. Before Turbo caches the page (`turbo:before-cache`), the items also go back, so the page from the cache has the rows of the server render. Put the items directly in the `row` parts.
-
-#### Insert a choice into a text field
-
-With `data-phem-combobox-insert-into-value`, a choice (a click, or Enter) inserts the `data-value` of the item into the text field (an `input` or a `textarea`) with this id. The value goes in at the caret of the field, in place of the selected text. The field gets its `input` and `change` events, the popup closes, and the search input gets no text. The field gets the focus, with the caret after the inserted text. The choice selects no item, and the controller still dispatches `phem-combobox:select`. Use it for an emoji picker, as the grid demo of Base UI:
-
-```phem
+```php
 <input id="message" aria-label="Message" />
 <div data-controller="phem-combobox" data-phem-combobox-grid-value="true" data-phem-combobox-filter-value="contains" data-phem-combobox-insert-into-value="message">
     <button type="button" data-phem-combobox-target="trigger" aria-label="Choose emoji">😀</button>
@@ -1645,29 +1229,25 @@ With `data-phem-combobox-insert-into-value`, a choice (a click, or Enter) insert
 </div>
 ```
 
-The user puts the caret after `Hi ` in `Hi !`, searches `sun`, and presses ArrowDown and Enter. The message gets the emoji, and the caret is after it:
+With the caret after `Hi ` in `Hi !`, searching `sun` and pressing ArrowDown and Enter gives `Hi 😎!`. In the [Base UI components](ui.md), it's the `insertInto` prop of Combobox and Autocomplete:
 
-```html
-<input id="message" aria-label="Message" value="Hi 😎!">
-```
-
-In the [Base UI components](ui.md), the `insertInto` prop of Combobox and Autocomplete gives the value:
-
-```phem
+```php
 <Autocomplete id="emoji" grid filter="contains" insertInto="message">
     <ComboboxTrigger aria-label="Choose emoji">😀</ComboboxTrigger>
     <ComboboxPopup>
         <ComboboxInput aria-label="Search emojis" />
         <ComboboxList>
-            <ComboboxRow><ComboboxItem value="😀" label="grinning face">😀</ComboboxItem></ComboboxRow>
+            <ComboboxRow>
+                <ComboboxItem value="😀" label="grinning face">😀</ComboboxItem>
+            </ComboboxRow>
         </ComboboxList>
     </ComboboxPopup>
 </Autocomplete>
 ```
 
-## Sort a list with drag and drop
+## Sort a List With Drag and Drop
 
-`phem-sortable` moves the items of a list with the pointer (mouse, touch and pen) and with the keyboard. A drop calls the [`onCall` handler](events.md#call-a-handler-from-your-javascript) of the list. Lists with the same `group` value share their items, for a board:
+`phem-sortable` lets the user reorder a list with the pointer (mouse, touch, pen) or the keyboard. A drop calls the list's [`onCall` handler](events.md#call-a-handler-from-your-javascript). Lists with the same `group` value share their items, for a board:
 
 ```php
 #[Component]
@@ -1710,33 +1290,28 @@ final class Board
 }
 ```
 
-A press on an item and a move of 5 px start a drag. With `handle` parts in an item, only a press on a handle starts a drag. The item stays at its place while the pointer moves. A drop marker (a line) shows the drop place, in the list or in another list of the same group. On the release, the item moves one time to the drop place. When the user drops card `b` at the top of the `done` column, the browser dispatches a `phem:call` event on that list, and the handler gets this detail:
+Pressing an item and moving it 5 px starts a drag. A line marks where the item will land, in this list or another list of the group. On release, the item moves there, and the handler gets this detail when card `b` is dropped at the top of `done`:
 
 ```json
 {"id": "b", "index": 0, "list": "done"}
 ```
 
-`id` is the `data-phem-sortable-id` of the item, `index` is its new position in the list (from 0), and `list` is the `list` value of the list. There is no marker and no event when the drop place is the place of the item. The click after a drop does not run the handler of the item. Escape cancels the drag: the marker goes, and the item stays at its place. During a press, the browser starts no native drag of an image or of a text in the item.
+`id` is the item's `data-phem-sortable-id`, `index` is its new position (from 0), and `list` is the list's `list` value. Dropping an item where it was sends nothing, and Escape cancels the drag. After the update, the list shows the server's order, so an item your handler didn't move goes back.
 
-A touch on a handle starts a drag at once, and does not scroll the page. A touch on an item with no handle scrolls the page, as on a list with no drag. To drag that item, the user holds the touch for 250 ms, then moves it. Give a handle to the items when the user must scroll and drag a list often on a phone.
+> [!WARNING]
+> The browser builds the detail, so validate it in your handler, as the example does.
 
-With the keyboard, Space or Enter on an item (or on its handle) takes it. A handle gets `aria-pressed="true"` while the keyboard holds its item. The arrow keys of the `orientation` value (`vertical` by default) move it in its list, and the other arrow keys move it to the list before or after in the group. Space or Enter drops it, and Escape or the blur cancels it: the item goes back. The controller gives `tabindex="0"` to an item (or to its handle) that cannot get the focus. A `tabindex` of your markup stays, also after the morph: give `tabindex="-1"` to an item that the keyboard must skip.
+### Handles and Touch
 
-The moves use `moveBefore()` when the browser has it, so the item keeps its state (for example the focus and the values of its fields). The other browsers use `insertBefore()`, and the controller gives the focus back to the item. The new order shows at once. The morph after the event shows the order of the server render, so an item that the handler did not move goes back. A morph of a list during a drag cancels the drag.
+With `handle` parts in an item, only the handle starts a drag. On a touch screen, a handle drags at once, while an item without a handle needs a 250 ms hold so the page can still scroll. Add handles when users often scroll and drag on a phone.
 
-During a drag, the item gets `data-dragging`, and the lists of the group get `data-sorting`. The list of the drop place gets `data-drop`. When the user drags card `a` between cards `b` and `c`, the browser shows:
+### Sortable List Keyboard
 
-```html
-<html data-phem-sorting="" style="--sortable-drop-x: 60px; --sortable-drop-y: 80px; --sortable-drop-width: 120px; --sortable-drop-height: 0px;">
-    …
-    <ul data-controller="phem-sortable" data-sorting="" data-drop="">
-        <li data-phem-sortable-target="item" data-dragging="">a</li>
-        <li data-phem-sortable-target="item">b</li>
-        <li data-phem-sortable-target="item">c</li>
-    </ul>
-```
+Space or Enter on an item (or its handle) picks it up. The arrow keys of the `orientation` value (`vertical` by default) move it in its list, and the other arrows move it to the previous or next list of the group. Space or Enter drops it, and Escape cancels. Items that can't take focus get `tabindex="0"`; set `tabindex="-1"` on an item the keyboard should skip.
 
-`phem.css` draws the marker with the `::after` of the `data-drop` list: a line with `position: fixed`. The `--sortable-drop-*` properties on the root give the center of the line in the viewport, and its length across the list (the other size is `0px`). Change the color and the thickness of the line with custom properties, and style the dragged item and the lists:
+### Style the Drag
+
+During a drag, the item gets `data-dragging`, the group's lists get `data-sorting`, and the list under the drop point gets `data-drop`. `phem.css` draws the drop line with the `::after` of the `data-drop` list. Change it with custom properties, and style the rest with the attributes:
 
 ```css
 :root { --sortable-drop-color: #16a34a; --sortable-drop-thickness: 3px; }
@@ -1744,11 +1319,11 @@ During a drag, the item gets `data-dragging`, and the lists of the group get `da
 [data-sorting] { outline: 2px dashed #94a3b8; }
 ```
 
-The rule of `phem.css` is in `:where()`, so a rule of your CSS on `[data-drop]::after` replaces it. In the forced colors mode, the line has the `Highlight` color. A `position: fixed` element uses an ancestor with a `transform`, a `filter` or a `contain` as its box: do not put these properties on a list or on its ancestors, or draw your own marker.
+The line has `position: fixed`, so a `transform`, `filter` or `contain` on the list or its ancestors misplaces it. Avoid those, or draw your own marker on `[data-drop]::after`.
 
-`phem.css` stops the text selection during a drag, and sets `touch-action: none` on the handles, so a touch drag on a handle does not scroll the page.
+### Announcements
 
-During a drag with the keyboard, a screen reader reads each step in the live region of the page. When the user takes card `b`, moves it to the `done` list and drops it, it reads:
+During a keyboard drag, screen readers hear each step:
 
 ```text
 Picked up b. Position 2 of 3 in todo.
@@ -1756,16 +1331,14 @@ b: position 1 of 2 in done.
 Dropped b at position 1 of 2 in done.
 ```
 
-The text of a step goes to the live region 500 ms after the step, so the screen reader reads the focus of the moved item first. A new step in this time replaces the text. For a drag with the pointer, the screen reader reads the drop (only when the place changed) and the cancel.
-
-The name of the item is its `aria-label`, the `aria-label` of its handle, or its text. The name of the list is its `aria-label`, or its `list` value, so give a list a label that a user knows, such as `aria-label="To do"`. A list with no name has no ` in {list}` part in the texts: "Picked up b. Position 2 of 3." Change the texts with the values of the list where the drag starts: `picked-up-message`, `moved-message`, `dropped-message` and `cancelled-message`. In a text, `{item}`, `{position}`, `{count}` and `{list}` get their values:
+The item's name is its `aria-label`, its handle's `aria-label`, or its text. The list's name is its `aria-label` or its `list` value, so give lists a readable label such as `aria-label="To do"`. Translate the texts with the `picked-up-message`, `moved-message`, `dropped-message` and `cancelled-message` values, using `{item}`, `{position}`, `{count}` and `{list}`:
 
 ```html
 <ul data-controller="phem-sortable" aria-label="Tâches"
     data-phem-sortable-picked-up-message-value="{item} pris, position {position} sur {count}.">
 ```
 
-## Open a modal dialog
+## Open a Modal Dialog
 
 `phem-dialog` opens a native `<dialog>` as a modal:
 
@@ -1781,32 +1354,47 @@ The name of the item is its `aria-label`, the `aria-label` of its handle, or its
 </div>
 ```
 
-A click on a trigger opens the dialog, and a click on a `close` part closes it. The browser gives the focus to the first element of the dialog that can have it. After an open with a touch, the focus goes to the popup, which gets `tabindex="-1"`, so the keyboard of the device does not show for a first field. A drawer always gives the focus to its popup, as in Base UI, so no button of the drawer shows a focus ring. Put `autofocus` on an element of the drawer to give the focus to it. In a modal dialog (`modal` is `true` or `trap-focus`), Tab goes from the last element of the dialog to the first one, and Shift+Tab goes back: the focus does not go out of the dialog to the page or to the browser. This is also true from the checked radio of a last radio group, and from an element with `tabindex="-1"`, such as a menu item. In a dialog with no element for Tab, Tab does nothing. While a modal dialog is open, the page does not scroll: `phem.css` gives the dialog and its `::backdrop` `overscroll-behavior: contain`, so a scroll on them does not go to the page. The page keeps its scroll bar. Safari does not apply this rule to a dialog with no overflow, so in a browser with no `closedby` (Safari), the controller also sets `overflow: hidden` on `<html>`, with the width of the scroll bar as a padding, so the page does not move. Chrome 134 to 143 and Firefox 141 to 149 have `closedby` but do not apply the rule to a dialog with no overflow: in these old versions, the page can scroll under a modal dialog. Add `phem:shortcut="mod+k"` to a trigger to open the dialog with a key (see [Add keyboard shortcuts](events.md#add-keyboard-shortcuts)). The `open` and `close` actions do the same from another element. The dialog gets `aria-labelledby` (the `title` part) and `aria-describedby` (a `description` part), and `data-open` or `data-closed`. A close waits for the animations of `[data-ending-style]`, then calls `close()`. The trigger gets `aria-haspopup="dialog"`, `aria-expanded` and `data-popup-open`, and `aria-controls` while the dialog is open. An `aria-controls` of the server render stays.
+Clicking **Edit** opens the dialog, and clicking a `close` part closes it after its `[data-ending-style]` animations. Escape and a click on the backdrop close it too. While it's open, the rest of the page is inert and doesn't scroll. The `open` and `close` actions work from any other element, and `phem:shortcut="mod+k"` on a trigger opens it with a key (see [Add keyboard shortcuts](events.md#add-keyboard-shortcuts)).
 
-Escape and a tap on the backdrop close the dialog. Set `data-phem-dialog-dismiss-value="false"` to keep it open on Escape and on a tap on the backdrop. For an alert dialog, set `data-phem-dialog-disable-pointer-dismissal-value="true"`: only Escape and the `close` parts close it. A modal dialog gets the `closedby` attribute from the `dismiss` value: `closerequest`, or `none` with `dismiss` false. With `none`, the browser ignores Escape and the back gesture of Android. A dialog that is not a modal gets `none`. In a browser with no `closedby` (Safari), the controller cancels the `cancel` event of Escape. A browser does not let a page cancel a second Escape with no user action between them (a click or a key): the dialog closes at once, with no close animation, and the state is `false`. The server can open it with `data-phem-dialog-open-value={{ editing }}`. A dialog that closes in another way, such as a `<form method="dialog">`, also sets the state.
+The server can open it with `data-phem-dialog-open-value={{ editing }}`. A dialog closed some other way, like a `<form method="dialog">`, updates the state too.
 
-A tap on the backdrop is a press and a click on the dialog itself, at a point outside the box of the dialog. The press does not move the focus, so the trigger gets the focus back after the close, with its focus ring after an open with the keyboard. A click on the padding of the dialog is inside the box, so the dialog stays open. A text selection that starts in the dialog and ends on the backdrop also keeps the dialog open. The controller listens for the tap itself, in all the browsers: Safari does not support `closedby="any"`, and with `any` the browser and the controller would both close the dialog (a `confirmClose` dialog would open two times). So a modal never gets `closedby="any"`.
+To keep the dialog open on Escape and backdrop clicks, set `data-phem-dialog-dismiss-value="false"`. For an alert dialog, set `data-phem-dialog-disable-pointer-dismissal-value="true"`, so only Escape and the `close` parts close it.
 
-A dialog in an open dialog gets `data-nested`. Each dialog around it gets `data-nested-dialog-open` and the `--nested-dialogs` CSS variable (the number of open dialogs in it, at all levels), for a stack of dialogs. With three open dialogs, the first one gets `2` and the second one gets `1`. The count changes when the close of a dialog starts, so the dialogs behind change with its close animation. The dialog in it gets its own `--nested-dialogs` (`0` when no dialog is open in it), so it does not inherit the value of the dialog around it:
+### Dialog Keyboard and Focus
+
+Opening the dialog focuses its first focusable element. Tab and Shift+Tab cycle inside a modal dialog, and on close the focus returns to the element that had it before (see [Choose the focus](#choose-the-focus)).
+
+### Dialog Accessibility
+
+The dialog gets `aria-labelledby` from its `title` part and `aria-describedby` from a `description` part, with or without ids. The trigger gets `aria-haspopup="dialog"`, `aria-expanded` and `data-popup-open`. The dialog gets `data-open` or `data-closed`.
+
+### Values
+
+| Value | Default | Effect |
+|---|---|---|
+| `open` | `false` | The state: the dialog is open |
+| `dismiss` | `true` | Escape and a backdrop click close the dialog |
+| `disable-pointer-dismissal` | `false` | A backdrop click (or a press outside a non-modal dialog) doesn't close it |
+| `modal` | `true` | `true`: a modal, the page is inert. `false`: the page stays active, and Escape or a press outside closes it. `trap-focus`: like `false`, but Tab stays in the dialog |
+| `swipe-direction` | none | Makes it a drawer: `up`, `down`, `left` or `right` |
+| `snap-points` | none | The heights where a drawer stops (see [Stop a drawer at snap points](#stop-a-drawer-at-snap-points)) |
+| `snap-point` | the first one | The state: the drawer's current snap point |
+| `snap-to-sequential-points` | `false` | A fast swipe doesn't skip a snap point |
+| `confirm-close` | none | The `id` of a dialog that asks before closing (see [Ask before the close](#ask-before-the-close)) |
+| `final-focus` | none | A CSS selector to focus after the close |
+| `virtual-keyboard` | `false` | Tracks the phone keyboard (see [Lift the fields above the keyboard of a phone](#lift-the-fields-above-the-keyboard-of-a-phone)) |
+
+### Stack Dialogs
+
+A dialog opened inside an open dialog gets `data-nested`. Each dialog behind it gets `data-nested-dialog-open` and `--nested-dialogs`, the number of dialogs open inside it, so you can stack them:
 
 ```css
 dialog[data-nested-dialog-open] { scale: calc(1 - 0.05 * var(--nested-dialogs)); }
 ```
 
-| Value | Default | Effect |
-|---|---|---|
-| `open` | `false` | The state: the dialog is open |
-| `dismiss` | `true` | Escape and a tap on the backdrop close the dialog |
-| `disable-pointer-dismissal` | `false` | A tap on the backdrop, or a press outside a dialog that is not a modal, does not close the dialog |
-| `modal` | `true` | `true`: `showModal()`, the page is inert. `false`: `show()`, the page stays active, and Escape and a press outside close the dialog. `trap-focus`: as `false`, and Tab stays in the dialog |
-| `swipe-direction` | none | The dialog is a drawer: `up`, `down`, `left` or `right` |
-| `snap-points` | none | The heights where a drawer stops (see [Stop a drawer at snap points](#stop-a-drawer-at-snap-points)) |
-| `snap-point` | the first one | The state: the snap point of the drawer |
-| `snap-to-sequential-points` | `false` | A fast swipe does not skip a snap point |
+### Open a Dialog From Several Triggers
 
-### Open a dialog from several triggers
-
-A dialog can have several triggers, as a popover (see [Open one popover from several triggers](#open-one-popover-from-several-triggers)): the `trigger` parts, and the elements anywhere in the page with `data-phem-dialog-for` and the `id` of the controller element. An item of a menu can be a detached trigger: the click closes the menu and opens the dialog. The trigger that opened the dialog gets `aria-expanded="true"`, the others get `"false"`, and the `trigger-id` value gets its `id`. The `payload` part shows the `data-phem-dialog-payload` text of this trigger:
+Like a popover (see [Open one popover from several triggers](#open-one-popover-from-several-triggers)), a dialog can have several `trigger` parts, plus any element with `data-phem-dialog-for` set to the root's `id`. A menu item can be a detached trigger: the click closes the menu and opens the dialog. The `payload` part shows the trigger's `data-phem-dialog-payload` text:
 
 ```html
 <button data-phem-dialog-for="details" data-phem-dialog-payload="Dialog 1">Open 1</button>
@@ -1814,17 +1402,19 @@ A dialog can have several triggers, as a popover (see [Open one popover from sev
 
 <div id="details" data-controller="phem-dialog">
     <dialog data-phem-dialog-target="popup">
-        <h2 data-phem-dialog-target="title"><span data-phem-dialog-target="payload"></span></h2>
+        <h2 data-phem-dialog-target="title">
+            <span data-phem-dialog-target="payload"></span>
+        </h2>
         <button data-phem-dialog-target="close">Close</button>
     </dialog>
 </div>
 ```
 
-After a click on **Open 2**, the title is `Dialog 2`. The server opens the dialog for a trigger with `data-phem-dialog-open-value="true"` and `data-phem-dialog-trigger-id-value`, and the `open` action takes a `trigger-id` param.
+After a click on **Open 2**, the title reads `Dialog 2`. The `trigger-id` value holds the opening trigger's `id`: the server can set it with `data-phem-dialog-open-value="true"`, and the `open` action takes a `trigger-id` param.
 
-### Ask before the close
+### Ask Before the Close
 
-Set the `confirm-close` value to the `id` of another `phem-dialog` element in the popup, for example an alert dialog. When the user changed a field of the popup (its value is not its value of the server render), a request to close opens this dialog, and the first dialog stays open. A request to close is Escape, a tap on the backdrop, a `close` part, and the `close` action. A click on a `[data-phem-dialog-discard]` element of the second dialog closes the two dialogs, and the fields get the values of the server render again:
+Set the `confirm-close` value to the `id` of another `phem-dialog` inside the popup, such as an alert dialog. If the user changed a field, any request to close (Escape, a backdrop click, a `close` part, the `close` action) opens that dialog instead. A click on a `[data-phem-dialog-discard]` element closes both dialogs and resets the fields to the server's values:
 
 ```html
 <div data-controller="phem-dialog" data-phem-dialog-confirm-close-value="discard">
@@ -1845,17 +1435,17 @@ Set the `confirm-close` value to the `id` of another `phem-dialog` element in th
 </div>
 ```
 
-With no changed field, the dialog closes at once. A `<form method="dialog">` closes the dialog with no question.
+Without changes, the dialog closes at once. A `<form method="dialog">` submit closes it without asking.
 
-### Choose the focus
+### Choose the Focus
 
-The browser gives the first focus to the `[autofocus]` element of the dialog, or else to its first element that can have the focus. As in Base UI, this first focus does not scroll: the dialog and the content of the popup start at the top, also when the element is lower than the screen or when a start transition moves the popup out of the screen. After the close, the browser gives the focus back to the element that had it before the open. Set the `final-focus` value to a CSS selector to give it to another element: `data-phem-dialog-final-focus-value="#next-step"`.
+The dialog's `[autofocus]` element gets the first focus, without scrolling the dialog. After the close, the focus returns to the element that had it before the open. Set `final-focus` to a CSS selector to send it elsewhere: `data-phem-dialog-final-focus-value="#next-step"`.
 
-### Add a backdrop and a viewport
+### Add a Backdrop and a Viewport
 
-The `::backdrop` of a modal `<dialog>` covers the page. For a backdrop with its own animation, add a `backdrop` part: an element outside the dialog. It gets `hidden`, `data-open` or `data-closed`, and the animations of the [conventions](#animations), at the same time as the dialog.
+The native `::backdrop` covers the page. For a backdrop with its own animation, add a `backdrop` part outside the dialog. It opens and closes with the dialog, with the usual [animation](#animations) attributes.
 
-For a popup that a box places on the screen (Base UI `Dialog.Viewport`), make the `<dialog>` the `viewport` part, and put the `popup` part in it. The controller opens the viewport, and the viewport and the popup get the open state. A press on the viewport outside the popup is a tap on the backdrop. The close waits for the animations of the popup:
+To place the popup inside a positioning box (Base UI's `Dialog.Viewport`), make the `<dialog>` the `viewport` part and put the `popup` part inside it. A press on the viewport outside the popup counts as a backdrop click:
 
 ```html
 <div data-controller="phem-dialog">
@@ -1870,20 +1460,9 @@ For a popup that a box places on the screen (Base UI `Dialog.Viewport`), make th
 </div>
 ```
 
-After a click on **Edit**, the browser shows:
+### Close a Drawer With a Swipe
 
-```html
-<div class="backdrop" data-phem-dialog-target="backdrop" data-open></div>
-<dialog class="viewport" data-phem-dialog-target="viewport" open data-open>
-    <div class="popup" data-phem-dialog-target="popup" data-open>...</div>
-</dialog>
-```
-
-A title or a description with no `id` gets its link with the element references of ARIA (`ariaLabelledByElements` and `ariaDescribedByElements`), so a screen reader names the dialog.
-
-### Close a drawer with a swipe
-
-Set the `swipe-direction` value (`up`, `down`, `left` or `right`) to make the dialog a drawer that closes with a swipe in that direction:
+Set the `swipe-direction` value (`up`, `down`, `left` or `right`) to turn the dialog into a drawer that closes with a swipe in that direction:
 
 ```html
 <div data-controller="phem-dialog" data-phem-dialog-swipe-direction-value="down">
@@ -1892,7 +1471,7 @@ Set the `swipe-direction` value (`up`, `down`, `left` or `right`) to make the di
 </div>
 ```
 
-A press on the popup and a move of 5 px in the direction start a swipe. The popup gets `data-swipe-direction` (the direction of the value), `data-swiping` during the swipe, the distance in `--drawer-swipe-movement-x` or `--drawer-swipe-movement-y`, and the part of the way to the close in `--drawer-swipe-progress` (from 0 to 1). A move in the other direction has a resistance. A release after half the size of the popup, or after a fast swipe, closes it. A shorter swipe gives the popup its place again. After the release, `--drawer-swipe-strength` (from 0.1 to 1) is smaller for a faster swipe: multiply the duration of the transition with it. Use the variables in your CSS:
+While the user swipes, the popup gets `data-swiping`, the distance in `--drawer-swipe-movement-x` or `--drawer-swipe-movement-y`, and the progress toward closing in `--drawer-swipe-progress` (0 to 1). Releasing past half the popup's size, or after a fast swipe, closes it. After the release, `--drawer-swipe-strength` (0.1 to 1) is smaller for faster swipes, so you can scale the transition with it:
 
 ```css
 .sheet {
@@ -1906,13 +1485,20 @@ A press on the popup and a move of 5 px in the direction start a swipe. The popu
 .sheet::backdrop { opacity: calc(1 - var(--drawer-swipe-progress, 0)); }
 ```
 
-A mouse press in a `content` part (`data-phem-dialog-target="content"`, around the text of the drawer) selects its text and does not start a swipe. A press on an element with `data-phem-swipe-ignore` never starts a swipe, also in a toast. It also does not start the drag of a `phem-sortable` item.
+The popup also gets `data-swipe-direction`, and `data-swipe-dismiss` while a swipe close animates. Pressing a field, a button, a link or a label doesn't start a swipe, and neither does an element with `data-phem-swipe-ignore`. A mouse press in a `content` part selects text instead. Scrollable content scrolls first, and only swipes once it reaches its start.
 
-The popup that a swipe closed gets `data-swipe-dismiss` until the end of its `[data-ending-style]` transition, so the transition goes on from its place. A drawer in an open drawer makes the drawer around it get `data-nested-drawer-open` and `--nested-drawers`, as `data-nested-dialog-open` and `--nested-dialogs`. During the swipe of that drawer, the drawer around it also gets `data-nested-drawer-swiping`, and only the drawer in it follows the pointer. The popup of each drawer gets `--drawer-frontmost-height`: the height of the last open drawer in it, or else its own height. Use it to give the drawer behind the size of the drawer in front, as the nested drawers of Base UI: `.drawer[data-nested-drawer-open] { height: var(--drawer-frontmost-height); }`. While a drawer in it is open or closes, and while it closes, the popup of a drawer also gets `--drawer-height`: its own height in px. A transition of `height` cannot start or end at `auto`, so use `height: var(--drawer-height, auto)`: the drawer behind gets its own height back with an animation when the drawer in front closes. A drawer in a drawer gets `--drawer-height: initial` when it keeps no height, so it does not inherit the height of the drawer around it. Put each popup in a viewport (`viewport` target), so that `auto` is the height of its content. A press on a field, a button, a link or a label does not start a swipe. In content that scrolls (`overflow: auto` or `scroll`), the swipe starts only when the content is at its start: the list of a bottom sheet scrolls up first. A touch needs no `touch-action`: a touch that moves in the direction of the swipe swipes the dialog, and a touch that moves the other way scrolls the content of the dialog.
+Unlike a dialog, a drawer focuses its popup on open. Put `autofocus` on an element to focus that instead.
 
-### Stop a drawer at snap points
+A drawer opened inside a drawer gives the one behind it `data-nested-drawer-open`, `--nested-drawers`, and `data-nested-drawer-swiping` while the front one is swiped. Each popup gets `--drawer-frontmost-height` (the height of the front drawer) and, while it's resizing, `--drawer-height`, so the drawer behind can match the front one's size, with each popup in a `viewport` part:
 
-A bottom sheet can stop at more than one height. Set the `snap-points` value to a list of heights: a number from 0 to 1 is a part of the height of the viewport, a larger number is px, and a string can have `px` or `rem`. The drawer opens at the first snap point:
+```css
+.drawer[data-nested-drawer-open] { height: var(--drawer-frontmost-height); }
+.drawer { height: var(--drawer-height, auto); }
+```
+
+### Stop a Drawer at Snap Points
+
+A bottom sheet can stop at several heights. Set `snap-points` to a list of heights: a number from 0 to 1 is a fraction of the viewport, a larger number is px, and a string can use `px` or `rem`. The drawer opens at the first point:
 
 ```php
 <div data-controller="phem-dialog" data-phem-dialog-swipe-direction-value="down" data-phem-dialog-snap-points-value={{ ['148px', 1] }}>
@@ -1921,24 +1507,17 @@ A bottom sheet can stop at more than one height. Set the `snap-points` value to 
 </div>
 ```
 
-The popup gets `--drawer-snap-point-offset`: the distance from its full height to the snap point. It gets `--drawer-height` (its height), and `data-expanded` at its full height. Add the offset to the transform:
+The popup gets `--drawer-snap-point-offset` (the distance from full height to the snap point), `--drawer-height`, and `data-expanded` at full height. Add the offset to the transform:
 
 ```css
 .sheet { transform: translateY(calc(var(--drawer-snap-point-offset, 0px) + var(--drawer-swipe-movement-y, 0px))); }
 ```
 
-A swipe moves the drawer up and down from its snap point. The release stops it at the nearest snap point, or closes it when the close is nearer. A fast swipe goes to the next snap point in its direction, unless `data-phem-dialog-snap-to-sequential-points-value="true"`. The `snap-point` value is the state: it keeps the snap point through the morph, and a new snap point dispatches `phem-dialog:snap` with the `snapPoint` in the detail. Snap points apply to a drawer with the `up` or `down` direction. A resize of the viewport (a rotation, the keyboard of a phone) places the snap point again. Below its full height, a swipe in the other direction opens the drawer. At its full height, or on content that can scroll in that direction, a touch scrolls the content. After a swipe up to the full height of a sheet of 400 px, the browser shows:
+On release, the drawer stops at the nearest snap point, or closes if that's nearer. A fast swipe jumps to the next point unless `data-phem-dialog-snap-to-sequential-points-value="true"`. The `snap-point` value holds the current point, and a change dispatches `phem-dialog:snap` with `snapPoint` in its detail. Snap points apply to `up` and `down` drawers.
 
-```html
-<div data-controller="phem-dialog" data-phem-dialog-snap-point-value="1" ...>
-    <dialog class="sheet" data-phem-dialog-target="popup" open data-open data-swipe-direction="down" data-expanded
-            style="--drawer-height: 400px; --drawer-snap-point-offset: 0px;">...</dialog>
-</div>
-```
+### Open a Drawer With a Swipe From the Edge
 
-### Open a drawer with a swipe from the edge
-
-A `swipeArea` part is an area at the edge of the screen: a swipe away from the edge opens the drawer, and the popup follows the pointer.
+A `swipeArea` part is a strip at the screen's edge. Swiping away from the edge opens the drawer, which follows the pointer:
 
 ```html
 <div data-controller="phem-dialog" data-phem-dialog-swipe-direction-value="right" data-phem-dialog-modal-value="false">
@@ -1947,13 +1526,11 @@ A `swipeArea` part is an area at the edge of the screen: a swipe away from the e
 </div>
 ```
 
-A press on the area and a move of 5 px away from the edge (to the left for a drawer on the right) open the drawer. During the swipe, the popup gets `data-swiping`, the distance to its open place in `--drawer-swipe-movement-x` or `--drawer-swipe-movement-y`, and `--drawer-swipe-progress` (1 at the edge, 0 when it is open). A release after half the size of the popup, or after a fast swipe, leaves it open. A shorter swipe closes it again. The same CSS as for a swipe that closes the drawer animates it.
+The same CSS animates it: `--drawer-swipe-progress` goes from 1 at the edge to 0 when open. During a swipe, the controller dispatches `phem-dialog:swipe` with the `progress`, and the `viewport` and `backdrop` parts get `--drawer-swipe-progress` too. The dialog also dispatches `phem-dialog:open` and `phem-dialog:close`.
 
-During a swipe, the controller dispatches `phem-dialog:swipe` with the `progress` in the detail. The `viewport` and the `backdrop` parts also get `--drawer-swipe-progress`, so the `::backdrop` of a viewport can fade with the swipe. The controller dispatches `phem-dialog:open` when the dialog opens and `phem-dialog:close` when it closes.
+### Indent the Page Behind a Drawer
 
-### Indent the page behind a drawer
-
-`phem-drawer-provider` makes the page smaller while a drawer in it is open, as the Provider, the Indent and the IndentBackground of the Base UI drawer:
+`phem-drawer-provider` shrinks the page while a drawer inside it is open, like Base UI's drawer Provider, Indent and IndentBackground:
 
 ```html
 <div data-controller="phem-drawer-provider">
@@ -1964,30 +1541,22 @@ During a swipe, the controller dispatches `phem-dialog:swipe` with the `progress
 </div>
 ```
 
-While a drawer (a `phem-dialog` with a `swipe-direction` value) in the element is open, the `indent` and `background` parts get `data-active`, else `data-inactive`. They get `--drawer-swipe-progress`: 0, and during the swipe of a drawer the part of the way to its close (from 0 to 1). A dialog that is not a drawer does not change them. After a click on a trigger, the browser shows:
-
-```html
-<div class="indent" data-phem-drawer-provider-target="indent" data-active style="--drawer-swipe-progress: 0;">...</div>
-```
-
-Use them in the CSS:
+While a drawer is open, the `indent` and `background` parts get `data-active` (otherwise `data-inactive`) and `--drawer-swipe-progress`. Regular dialogs don't affect them:
 
 ```css
 .indent { transition: transform 0.4s; transform-origin: center top; }
 .indent[data-active] { transform: scale(calc(0.98 + 0.02 * var(--drawer-swipe-progress))) translateY(calc(0.5rem * (1 - var(--drawer-swipe-progress)))); }
 ```
 
-### Lift the fields above the keyboard of a phone
+### Lift the Fields Above the Keyboard of a Phone
 
-Set `data-phem-dialog-virtual-keyboard-value="true"` on a bottom sheet with fields, as the VirtualKeyboardProvider of the Base UI drawer. While the dialog is open and the keyboard of the device covers the bottom of the screen (`window.visualViewport`), its popup gets the height of the keyboard in `--drawer-keyboard-inset`, and the field with the focus scrolls into view. The variable goes when the keyboard closes, so always give it a fallback:
+Set `data-phem-dialog-virtual-keyboard-value="true"` on a bottom sheet with fields. While the on-screen keyboard covers the bottom of the screen, the popup gets its height in `--drawer-keyboard-inset`, and the focused field scrolls into view. The variable disappears when the keyboard closes, so always give it a fallback:
 
 ```css
 .footer:focus-within { padding-bottom: calc(1rem + var(--drawer-keyboard-inset, 0px)); }
 ```
 
-When a drawer opens, the browser gives the first focus to an element of the drawer, and scrolls the viewport and the content to it. A drawer then gives the focus to its popup, and scrolls them back to the top, so a long bottom sheet opens at its start.
-
-## Switch between tabs
+## Switch Between Tabs
 
 `phem-tabs` shows the panel of the selected tab:
 
@@ -2003,9 +1572,19 @@ When a drawer opens, the browser gives the first focus to an element of the draw
 </div>
 ```
 
-The value of a tab and of a panel is its `data-value` attribute, its key (`key={{ ... }}`), or its position. Each tab shows the panel with the same value. The `active` value is the state: the value of the selected tab. Set it to select a tab on load, and a handler can set it in a new render. With no `active` value, or a value that no tab has, the first tab that is not disabled is selected. A click selects a tab, and the `active` value gets its value. The arrow keys move the focus between the tabs, and Enter or Space selects the tab with the focus, also on a tab that is not a `<button>`. With `data-phem-tabs-activate-on-focus-value="true"`, the focus selects the tab at once. Home and End go to the first and to the last tab, and the arrow keys skip a disabled tab. From the last tab, the arrow key goes to the first tab, unless `data-phem-tabs-loop-focus-value="false"`. With `data-phem-tabs-orientation-value="vertical"`, the Up and Down keys move between the tabs in place of Left and Right. An arrow key with Shift does not move the focus. One tab is in the Tab order: the tab with the last focus, or the selected tab. It stays after the morph of an event.
+Each tab shows the panel with the same value: its `data-value`, its `key`, or its position. The `active` value holds the selected tab. Set it to pick a tab on load, or from a handler. Without one, the first enabled tab is selected. The selected tab gets `data-active`, and hidden panels get `data-hidden`. All the parts get `data-orientation` and `data-activation-direction` (`left`, `right`, `up`, `down` or `none`), and panels get `data-index` and the usual [animation](#animations) attributes.
 
-A tab is not a link. Tabs show panels on the same page. For a bar of links to other pages, do not use `phem-tabs` or the tab roles: use a `<nav>` with links, and give the link of the current page `aria-current="page"`. This needs no controller. For a bar of links with menus, use [`phem-navigation-menu`](#build-a-navigation-menu):
+### Tabs Keyboard and Focus
+
+The arrow keys move between the tabs, skipping disabled ones, and Enter or Space selects the focused tab. Home and End jump to the ends. With `data-phem-tabs-activate-on-focus-value="true"`, focusing a tab selects it. With `data-phem-tabs-orientation-value="vertical"`, Up and Down replace Left and Right. The focus wraps unless `data-phem-tabs-loop-focus-value="false"`. Only one tab is in the Tab order.
+
+A panel without focusable content gets `tabindex="0"`, so Tab reaches its text.
+
+### Tabs Accessibility
+
+The controller sets the tab roles and links each tab to its panel, with or without ids.
+
+A tab isn't a link. For a bar of links to other pages, don't use `phem-tabs`: use a `<nav>` and mark the current page with `aria-current="page"` (no controller needed). For links with menus, use [`phem-navigation-menu`](#build-a-navigation-menu):
 
 ```html
 <nav aria-label="Settings">
@@ -2014,33 +1593,9 @@ A tab is not a link. Tabs show panels on the same page. For a bar of links to ot
 </nav>
 ```
 
-Style the current link with `[aria-current="page"]`.
+### Move an Indicator
 
-The controller sets the ARIA roles and attributes. A tab and its panel need no `id`: the controller links them with the element references of ARIA (`ariaControlsElements` and `ariaLabelledByElements`), so a screen reader names the panel with its tab. It gives them no `id`, because the morph must match each element to the server render. When the tab and the panel have an `id`, they get `aria-controls` and `aria-labelledby`. After a click on **Security**, the browser shows:
-
-```html
-<div data-controller="phem-tabs" data-phem-tabs-active-value="security" data-orientation="horizontal" data-activation-direction="right">
-    <div data-phem-tabs-target="list" role="tablist" ...>
-        <button data-value="profile" role="tab" aria-selected="false" tabindex="-1" ...>Profile</button>
-        <button data-value="security" role="tab" aria-selected="true" tabindex="0" data-active ...>Security</button>
-        <span data-phem-tabs-target="indicator" style="--active-tab-left: ...; --active-tab-width: ...; ..."></span>
-    </div>
-    <div data-value="profile" role="tabpanel" data-index="0" data-hidden hidden tabindex="0" ...>...</div>
-    <div data-value="security" role="tabpanel" data-index="1" tabindex="0" ...>...</div>
-</div>
-```
-
-A panel with no element that gets the focus (a link, a button, a field) gets `tabindex="0"`, so Tab goes from the tab list to the text of the panel. A panel with such an element gets no `tabindex`: Tab goes to the first element in it. The controller checks the panels again after the morph of an event. A `tabindex` of the markup stays.
-
-With `data-phem-tabs-hidden-until-found-value="true"`, a hidden panel has `hidden="until-found"`: the search of the browser (Ctrl+F) finds its text and selects its tab (the `beforematch` event). The found panel shows with no animation and gets `data-instant`, because the browser scrolls to the text. To do this for one panel only, add `data-phem-tabs-hidden-until-found` to the panel. A browser with no support for `hidden="until-found"` hides the panel as `hidden` does, and the search does not find its text:
-
-```html
-<div data-value="security" role="tabpanel" data-index="1" data-hidden hidden="until-found" ...>...</div>
-```
-
-All the parts get `data-orientation` and `data-activation-direction` (the direction of the last change: `left`, `right`, `up`, `down` or `none`). The selected tab gets `data-active`, and a hidden panel gets `data-hidden`. A panel also gets `data-index`, and the animations of the [conventions](#animations).
-
-The `indicator` part gets the box of the selected tab in the list, for a line under the selected tab that moves:
+The `indicator` part gets the selected tab's box, for a line that slides under it:
 
 ```css
 [data-phem-tabs-target="indicator"] {
@@ -2053,23 +1608,13 @@ The `indicator` part gets the box of the selected tab in the list, for a line un
 }
 ```
 
-The variables are `--active-tab-left`, `--active-tab-top`, `--active-tab-right`, `--active-tab-bottom`, `--active-tab-width` and `--active-tab-height`. The values keep the fractions of a pixel. They start inside the border of the list, so a border on the list does not move the line. The controller reads the border width from `clientLeft` and `clientTop`, which are whole pixels. In a list with a border of 2px, a selected tab that starts 60.5px from the outer edge of the list and is 80.5px wide gives:
+The variables are `--active-tab-left`, `--active-tab-top`, `--active-tab-right`, `--active-tab-bottom`, `--active-tab-width` and `--active-tab-height`, measured from inside the list's border.
 
-```html
-<span data-phem-tabs-target="indicator" style="--active-tab-left: 58.5px; --active-tab-width: 80.5px; ..."></span>
-```
+### Let the Browser Search Find the Tabs Text
 
-After a click on **Profile** and ArrowRight, the focus is on **Security** and **Profile** stays selected. The tab stop is on **Security**, also after the morph of an event:
+With `data-phem-tabs-hidden-until-found-value="true"` (or `data-phem-tabs-hidden-until-found` on one panel), hidden panels get `hidden="until-found"`, and the browser's find selects the tab that holds the text.
 
-```html
-<div data-phem-tabs-target="list" role="tablist" ...>
-    <button data-value="profile" role="tab" aria-selected="true" tabindex="-1" data-active ...>Profile</button>
-    <button data-value="security" role="tab" aria-selected="false" tabindex="0" ...>Security</button>
-    ...
-</div>
-```
-
-## Toggle a button, a switch or a checkbox
+## Toggle a Button, a Switch or a Checkbox
 
 `phem-toggle` gives a pressed or checked state to a toggle button, a switch or a checkbox:
 
@@ -2093,61 +1638,42 @@ After a click on **Profile** and ArrowRight, the focus is on **Security** and **
 </label>
 ```
 
-The role of the element gives its kind. An element with `role="switch"` or `role="checkbox"` is a switch or a checkbox: it gets `aria-checked`, and `data-checked` or `data-unchecked`. Another element is a toggle button: it gets `aria-pressed`, and `data-pressed` when it is pressed. An element that is not a `<button>` gets `role="button"` when it has no role, and `tabindex="0"` when it has no `tabindex`. Space and Enter toggle a toggle button and a switch, as a button. Only Space toggles a checkbox.
+The role decides the kind. With `role="switch"` or `role="checkbox"`, the element gets `aria-checked` and `data-checked` or `data-unchecked`. Anything else is a toggle button with `aria-pressed` and `data-pressed`. A click, or a click on its `<label>`, toggles it. Space toggles all three, and Enter toggles a toggle button and a switch.
 
-The `checked` value is the state (a pressed toggle button is checked). The server render gives the first value, and a server render with a new value sets it. With no `checked` value, the first state comes from the `checked` attribute of the input, or from `aria-checked` or `aria-pressed`. The state belongs to the client, so it stays after the morph of an event.
+The `checked` value holds the state. Without it, the initial state comes from the input's `checked`, or from `aria-checked` or `aria-pressed`. Each change by the user dispatches `phem-toggle:change` with `{ checked, indeterminate, value }`.
 
 | Value | Default | Effect |
 |---|---|---|
-| `checked` | `false` | The state. Base UI `checked`/`defaultChecked`, `pressed`/`defaultPressed` |
-| `indeterminate` | `false` | A checkbox in a mixed state: `aria-checked="mixed"`, `data-indeterminate`. A click checks it |
-| `disabled` | `false` | Stops the changes by the user. Gives `data-disabled` and `aria-disabled="true"`. The `disabled` attribute of a `<button>` also gives `data-disabled` |
-| `read-only` | `false` | Stops the changes by the user. Gives `data-readonly` and `aria-readonly="true"` |
-| `required` | `false` | Gives `data-required`, `aria-required="true"`, and `required` on the input. A required checkbox input that is not checked stops the submit of its form |
-| `name`, `form` | | The `name` and the `form` of the input |
-| `value` | `on` | The value that the input sends when it is checked |
-| `unchecked-value` | | The value that an `<input type="hidden">` sends when it is not checked |
-| `keep-mounted` | `false` | The indicator of a checkbox does not get `hidden` when the checkbox is not checked |
+| `checked` | `false` | The state (pressed, for a toggle button) |
+| `indeterminate` | `false` | A mixed checkbox: `aria-checked="mixed"` and `data-indeterminate`. A click checks it |
+| `disabled` | `false` | Blocks user changes, and adds `data-disabled` and `aria-disabled="true"` |
+| `read-only` | `false` | Blocks user changes, and adds `data-readonly` and `aria-readonly="true"` |
+| `required` | `false` | Adds `data-required`, `aria-required="true"`, and `required` on the input |
+| `name`, `form` | | The input's `name` and `form` |
+| `value` | `on` | What the input sends when checked |
+| `unchecked-value` | | What an `<input type="hidden">` sends when unchecked |
+| `keep-mounted` | `false` | Keeps a checkbox's indicator visible when unchecked |
 
-| Key | Effect |
-|---|---|
-| Space | Toggles the state |
-| Enter | Toggles a toggle button (a `<button>` clicks on Enter). It does not toggle a switch or a checkbox |
+A non-`<button>` element gets `role="button"` and `tabindex="0"` if it lacks them. A switch or checkbox inside a `<label>` gets named by that label, and its `indicator` parts get `aria-hidden="true"`.
 
-A click toggles the state. A click on a `<label>` around the element, or on a `<label for>` the input, also toggles it, one time. The element gets the focus.
+### Toggle Form Field
 
-A `<label>` names only a native control, so a `<span role="checkbox">` in a label has no name of its own. The controller links the element to the `<label>` around it with `aria-labelledby`: with the id of the label, or with an element reference (`ariaLabelledByElements`) when the label has no id. Then a screen reader reads "I accept the terms, checkbox". An `aria-label` or an `aria-labelledby` of the markup stays. A `<button>` gets no link: a label names a button. The `indicator` parts of a switch and of a checkbox get `aria-hidden="true"` (when they have no `aria-hidden`), so the check mark is not in the name: `aria-checked` gives the state.
+The `input` target (or the first checkbox inside) is the form field:
 
-The `input` target (or the first checkbox in the element) is the field of a form:
+- A checkbox input mirrors the state in `checked`. Hide it with `hidden` or a visually hidden class.
+- An `<input type="hidden">` gets the `value` value when checked and `unchecked-value` when not. Without `unchecked-value`, it's disabled when unchecked, so the form doesn't send it.
+- Use a checkbox input for a required control: the browser doesn't validate hidden inputs.
+- User changes dispatch `input` and `change` on the input, so `phem:bind` and `phem:live` see them. With `phem:bind`, the input's value from the server sets the state after an update.
 
-- A checkbox input gets the state in `checked`. Hide it with `hidden` or a visually hidden class.
-- An `<input type="hidden">` gets the `value` value when it is checked, and the `unchecked-value` value when it is not checked. With no `unchecked-value`, it is disabled when it is not checked, so a form does not send it, as a native checkbox.
-- The input gets `tabindex="-1"` and `aria-hidden="true"` when it has none.
-- A checkbox input with `required` that is not checked is invalid, so it stops the submit of its form. The browser does not validate an `<input type="hidden">`: use a checkbox input for a required switch or checkbox.
-- `phem-form` and `phem-field` give the focus to the element, not to the hidden input. See [Validate a switch, a checkbox or a radio group](#validate-a-switch-a-checkbox-or-a-radio-group).
-- When the user changes the state, the input dispatches `input` and `change`, so `phem:bind`, `phem:live` and the other controllers see the change.
-- An input with `phem:bind` belongs to phem: after the morph of an event, its value (the `checked` of a checkbox, the `value` of a hidden input) gives the state.
+`phem-form` and `phem-field` focus the element, not the hidden input. See [Validate a switch, a checkbox or a radio group](#validate-a-switch-a-checkbox-or-a-radio-group).
 
-The `indicator` targets (the check mark of a checkbox, the thumb of a switch) get the same data attributes as the element. The indicator of a checkbox shows only when the checkbox is checked or indeterminate, with the animations of the [conventions](#animations) (`data-open`, `data-closed`, `data-starting-style`, `data-ending-style`). The indicator of a switch and of a toggle button always shows.
+The `indicator` targets (a check mark, a switch thumb) get the same data attributes as the element. A checkbox's indicator shows only while checked or indeterminate, with the open and close [animation](#animations) attributes.
 
-Each change by the user dispatches `phem-toggle:change` with `{ checked, indeterminate, value }`. After a click on the checkbox and on the toggle button, the browser shows:
+`phem-checkbox-group` and `phem-toggle-group` set the state of their `phem-toggle` items. See [Select all the rows](#select-all-the-rows) and [Press one button of a group](#press-one-button-of-a-group).
 
-```html
-<label>
-    <span role="checkbox" data-controller="phem-toggle" data-phem-toggle-name-value="terms" data-phem-toggle-checked-value="true" tabindex="0" aria-labelledby="" aria-checked="true" data-phem-toggle-indeterminate-value="false" data-checked="">
-        <span data-phem-toggle-target="indicator" data-checked="" aria-hidden="true" data-open="" data-starting-style="">✓</span>
-        <input type="checkbox" hidden="" data-phem-toggle-target="input" name="terms" tabindex="-1" aria-hidden="true">
-    </span>
-    I accept the terms
-</label>
-<button type="button" data-controller="phem-toggle" aria-label="Bold" data-phem-toggle-checked-value="true" aria-pressed="true" data-phem-toggle-indeterminate-value="false" data-pressed="">B</button>
-```
+## Press One Button of a Group
 
-A `phem-checkbox-group` and a `phem-toggle-group` set the state of their `phem-toggle` items. See [Select all the rows](#select-all-the-rows) and [Press one button of a group](#press-one-button-of-a-group).
-
-## Press one button of a group
-
-`phem-toggle-group` gives one state to a group of toggle buttons, for example the alignment buttons of a text editor:
+`phem-toggle-group` shares one state across a group of toggle buttons, like the alignment buttons of a text editor:
 
 ```html
 <div data-controller="phem-toggle-group" data-phem-toggle-group-value-value='["left"]' aria-label="Alignment">
@@ -2157,25 +1683,38 @@ A `phem-checkbox-group` and a `phem-toggle-group` set the state of their `phem-t
 </div>
 ```
 
-The value of an item is its `data-value` attribute, the `value` value of a `phem-toggle` item, its key (`key={{ ... }}`), or its position. The `value` value is the state: the values of the pressed items. The server render gives the first value, and a server render with a new value sets it. The state belongs to the client, so it stays after the morph of an event.
+Clicking an item presses it, and clicking a pressed item releases it. Without `multiple`, pressing one item releases the others. The `value` value holds the pressed items' values (each item's `data-value`, its `phem-toggle` `value`, its `key`, or its position). Each user change dispatches `phem-toggle-group:change` with `{ value }`.
 
 | Value | Default | Effect |
 |---|---|---|
-| `value` | `[]` | The values of the pressed items |
-| `multiple` | `false` | More than one item can be pressed. With no `multiple`, a pressed item releases the other items |
+| `value` | `[]` | The pressed items' values |
+| `multiple` | `false` | Several items can be pressed |
 | `orientation` | `horizontal` | `horizontal` (Left and Right move the focus) or `vertical` (Up and Down) |
-| `loop-focus` | `true` | The arrow key on the last item goes to the first item |
-| `disabled` | `false` | No item changes. Gives `data-disabled` and `aria-disabled="true"` |
+| `loop-focus` | `true` | The arrow keys wrap from the last item to the first |
+| `disabled` | `false` | No item changes. Adds `data-disabled` and `aria-disabled="true"` |
 
-| Key | Effect |
-|---|---|
-| ArrowLeft, ArrowRight (or ArrowUp, ArrowDown when vertical) | Moves the focus to the previous or the next item, and skips a disabled item |
-| Home, End | Moves the focus to the first or the last item |
-| Space, Enter | Presses or releases the item with the focus (a `<button>` clicks on them) |
+The group gets `role="group"`, `data-orientation` and `data-multiple`. The items get `aria-pressed`, `data-pressed`, `data-orientation`, and `data-disabled` when they or the group are disabled.
 
-A click on an item presses it, and a click on a pressed item releases it. The items have a roving focus: one item is in the tab order (the item with the last focus, the first pressed item, or the first item that is not disabled).
+### Toggle Group Keyboard
 
-In a [`phem-toolbar`](#group-controls-in-a-toolbar), make the group a `group` part of the toolbar, and its items also `item` parts of the toolbar. Then the toolbar moves the focus with the arrow keys, and gives the tab order and `data-orientation` (the `orientation` value of the toolbar, not of the group). The focus goes from the last item of the group to the next item of the toolbar. The group keeps the pressed state:
+The items share one tab stop. The arrow keys move between them and skip disabled ones, Home and End jump to the ends, and Space or Enter presses the focused item.
+
+### Use Toggle Items
+
+An item can be a [`phem-toggle`](#toggle-a-button-a-switch-or-a-checkbox) button:
+
+```html
+<div data-controller="phem-toggle-group" data-phem-toggle-group-multiple-value="true" aria-label="Style">
+    <button type="button" data-controller="phem-toggle" data-phem-toggle-group-target="item" data-value="bold">Bold</button>
+    <button type="button" data-controller="phem-toggle" data-phem-toggle-group-target="item" data-value="italic">Italic</button>
+</div>
+```
+
+The group owns their state, so don't give these items a `checked` value. A `phem-toggle` item with the `disabled` value is a disabled item. The group itself has no form field: use the `input` of a `phem-toggle` item, or `phem:bind` on a hidden input.
+
+### Put the Group in a Toolbar
+
+In a [`phem-toolbar`](#group-controls-in-a-toolbar), make the group a `group` part of the toolbar, and its items `item` parts of the toolbar too. The toolbar then handles the arrow keys, the tab stop and `data-orientation`, and the group keeps the pressed state:
 
 ```html
 <div data-controller="phem-toolbar" aria-label="Editor">
@@ -2187,32 +1726,11 @@ In a [`phem-toolbar`](#group-controls-in-a-toolbar), make the group a `group` pa
 </div>
 ```
 
-ArrowRight on **End** moves the focus to **Bold**, and ArrowRight on **Bold** goes back to **Start**. One item of the toolbar is in the tab order: the item with the last focus, or the first item. In a toolbar, Home and End do not move the focus.
+ArrowRight on **End** moves to **Bold**, and ArrowRight on **Bold** wraps back to **Start**.
 
-An item can be a [`phem-toggle`](#toggle-a-button-a-switch-or-a-checkbox) button, as a Base UI Toggle in a ToggleGroup:
+## Group Controls in a Toolbar
 
-```html
-<div data-controller="phem-toggle-group" data-phem-toggle-group-multiple-value="true" aria-label="Style">
-    <button type="button" data-controller="phem-toggle" data-phem-toggle-group-target="item" data-value="bold">Bold</button>
-    <button type="button" data-controller="phem-toggle" data-phem-toggle-group-target="item" data-value="italic">Italic</button>
-</div>
-```
-
-The group owns the state of a `phem-toggle` item: it sets the `checked` value of the toggle, and the toggle gives it `aria-pressed` and `data-pressed`. Do not give a `checked` value to an item. A click on the item changes its state and dispatches `phem-toggle:change`, then the group changes the state of the other items. A disabled group stops the click before the toggle gets it. A `phem-toggle` item with the `disabled` value is a disabled item. The group has no form field: use the `input` of a `phem-toggle` item, or `phem:bind` on a hidden input.
-
-The group gets `role="group"` when it has no role, `data-orientation` and `data-multiple`. The items get `aria-pressed`, `data-pressed`, `data-orientation`, `tabindex`, and `data-disabled` when the group or the item is disabled. Each change by the user dispatches `phem-toggle-group:change` with `{ value }`. After a click on **Center**, the browser shows:
-
-```html
-<div data-controller="phem-toggle-group" data-phem-toggle-group-value-value="[&quot;center&quot;]" aria-label="Alignment" role="group" data-orientation="horizontal">
-    <button type="button" data-phem-toggle-group-target="item" data-value="left" aria-pressed="false" data-orientation="horizontal" tabindex="-1">Left</button>
-    <button type="button" data-phem-toggle-group-target="item" data-value="center" aria-pressed="true" data-orientation="horizontal" tabindex="0" data-pressed="">Center</button>
-    <button type="button" data-phem-toggle-group-target="item" data-value="right" aria-pressed="false" data-orientation="horizontal" tabindex="-1">Right</button>
-</div>
-```
-
-## Group controls in a toolbar
-
-`phem-toolbar` gives a row of controls one tab stop. The arrow keys move the focus between the items:
+`phem-toolbar` gives a row of controls a single tab stop, and the arrow keys move between them:
 
 ```html
 <div data-controller="phem-toolbar" aria-label="Format">
@@ -2227,43 +1745,29 @@ The group gets `role="group"` when it has no role, `data-orientation` and `data-
 </div>
 ```
 
-An `item` is a button, a link, an input, or another element that can get the focus. A `group` part holds some of the items, and a `separator` part divides them. A group can be a `phem-toggle-group`: see [Press one button of a group](#press-one-button-of-a-group). Only one item is in the tab order: the item that had the focus last, else the first item. The tab stop stays after the morph of an event.
+An `item` is any focusable element: a button, a link, an input. A `group` part holds some items (it can be a [`phem-toggle-group`](#press-one-button-of-a-group)), and a `separator` divides them. The tab stop is the last focused item, or the first one.
 
 | Value | Default | Description |
 |---|---|---|
-| `orientation` | `horizontal` | `horizontal` or `vertical`: the arrow keys that move the focus. |
-| `loopFocus` | `true` | From the last item, the arrow key goes to the first item. |
-| `disabled` | `false` | Disables all the items. |
+| `orientation` | `horizontal` | `horizontal` or `vertical`: which arrow keys move the focus |
+| `loop-focus` | `true` | The arrow keys wrap from the last item to the first |
+| `disabled` | `false` | Disables all the items |
 
-| Key | Action |
-|---|---|
-| ArrowRight, ArrowLeft | Move the focus to the next or to the previous item (`horizontal`). In a right-to-left page, the keys change places. |
-| ArrowDown, ArrowUp | Move the focus to the next or to the previous item (`vertical`). |
+### Toolbar Keyboard
 
-Home and End do not move the focus, as in Base UI. In a text input, Home, End, ArrowLeft and ArrowRight move the caret. ArrowLeft and ArrowRight move the focus only when the caret is at the start or at the end of the text.
+ArrowRight and ArrowLeft move between items (ArrowDown and ArrowUp when vertical). Home and End don't move the focus. In a text input, ArrowLeft and ArrowRight move the caret, and only leave the input at the start or end of its text.
 
-A disabled item stays in the focus order, so a keyboard user can find it. A click on it does nothing, and an input takes no text. Give the item `aria-disabled="true"`, or give its group `aria-disabled="true"`, or set the `disabled` value. An item with the native `disabled` attribute does not get the focus.
+### Disabled Items
 
-The controller sets the ARIA roles. The toolbar gets `role="toolbar"` and `aria-orientation`, a group gets `role="group"`, and a separator gets `role="separator"` and the other orientation in `aria-orientation`. All the parts get `data-orientation` (a separator gets the other orientation). A disabled item gets `data-disabled`, and `data-focusable` when it stays in the focus order. The toolbar and a disabled group get `data-disabled`.
+An item with `aria-disabled="true"` (or in a group with `aria-disabled="true"`, or in a disabled toolbar) stays in the focus order so keyboard users can find it, but clicks do nothing and inputs take no text. It gets `data-disabled` and `data-focusable`. An item with the native `disabled` attribute is skipped.
 
-After the arrow keys move the focus to the input, the browser shows:
+### Toolbar Accessibility
 
-```html
-<div data-controller="phem-toolbar" aria-label="Format" role="toolbar" aria-orientation="horizontal" data-orientation="horizontal">
-    <div data-phem-toolbar-target="group" aria-label="Alignment" role="group" data-orientation="horizontal">
-        <button type="button" data-phem-toolbar-target="item" data-orientation="horizontal" tabindex="-1">Left</button>
-        <button type="button" data-phem-toolbar-target="item" data-orientation="horizontal" tabindex="-1">Center</button>
-    </div>
-    <div data-phem-toolbar-target="separator" role="separator" aria-orientation="vertical" data-orientation="vertical"></div>
-    <button type="button" data-phem-toolbar-target="item" aria-disabled="true" data-orientation="horizontal" data-disabled data-focusable tabindex="-1" ...>Bold</button>
-    <a href="/help" data-phem-toolbar-target="item" data-orientation="horizontal" tabindex="-1">Help</a>
-    <input data-phem-toolbar-target="item" aria-label="Zoom" value="100" data-orientation="horizontal" tabindex="0">
-</div>
-```
+The toolbar gets `role="toolbar"` and `aria-orientation`, a group gets `role="group"`, and a separator gets `role="separator"` with the opposite orientation. All the parts get `data-orientation`.
 
-## Choose one option in a radio group
+## Choose One Option in a Radio Group
 
-`phem-radio-group` makes a group of radio buttons from elements that are not native inputs, for a radio with its own style:
+`phem-radio-group` builds a radio group from custom elements, for radios with your own style:
 
 ```html
 <div data-controller="phem-radio-group" data-phem-radio-group-value-value={{ apple }} aria-label="Apple">
@@ -2283,26 +1787,30 @@ After the arrow keys move the focus to the input, the browser shows:
 </div>
 ```
 
-The value of a radio is its `data-value` attribute, its key (`key={{ ... }}`), or its position. The `value` value is the state: the value of the checked radio. With no `value` value, no radio is checked. The server render gives its first value, and a handler can set a new value in a new render. The checked radio stays after the morph of an event.
+Clicking a radio, or its `<label>`, checks it. The `value` value holds the checked radio's value (its `data-value`, its `key`, or its position). Without it, nothing is checked. A radio and its indicator get `data-checked` or `data-unchecked`, and the indicator shows only while checked, with the usual [animation](#animations) attributes.
 
 | Value | Default | Description |
 |---|---|---|
-| `value` | none | The value of the checked radio. |
-| `disabled` | `false` | Disables all the radios. |
-| `readOnly` | `false` | The arrow keys move the focus, but the user cannot check a radio. |
-| `required` | `false` | Gives the group `aria-required`, and `required` to the inputs. |
+| `value` | none | The checked radio's value |
+| `disabled` | `false` | Disables all the radios |
+| `read-only` | `false` | The arrow keys move the focus, but nothing gets checked |
+| `required` | `false` | Adds `aria-required` to the group and `required` to the inputs |
 
-| Key | Action |
-|---|---|
-| ArrowDown, ArrowRight | Move the focus to the next radio and check it. From the last radio, go to the first radio. |
-| ArrowUp, ArrowLeft | Move the focus to the previous radio and check it. |
-| Space | Check the radio with the focus. |
+The group, radios and indicators get `data-disabled`, `data-readonly` and `data-required` to match.
 
-A click on a radio, or on a `<label>` around it, checks it. The label also names the radio: the controller links them with `ariaLabelledByElements`, and gives them no `id`. The arrow keys skip a disabled radio: a radio with `disabled` or `aria-disabled="true"`. Only one radio is in the tab order: the checked radio, else the first radio that is not disabled.
+### Radio Group Keyboard
 
-The `input` part keeps the value for a form. A hidden input gets the value of the checked radio. A native radio input (`type="radio"`) is checked when its `value` is the value of the checked radio. When the user checks a radio, the input that changes sends `input` and `change`, so `phem:bind` and `phem:live` see the change. The controller also dispatches `phem-radio-group:change`, with the `value` in its detail.
+The radios share one tab stop: the checked radio, or the first enabled one. ArrowDown and ArrowRight check the next radio, and ArrowUp and ArrowLeft the previous one, wrapping around and skipping disabled radios (`disabled` or `aria-disabled="true"`). Space checks the focused radio.
 
-The browser does not validate an `<input type="hidden">`. For a required group, use an input that the browser validates and that the user does not see, such as `<input hidden>`. With no checked radio, its value is empty, so it stops the submit of its form. `phem-form` and `phem-field` give the focus to the radio of the tab stop, not to the input:
+### Radio Group Accessibility
+
+The group gets `role="radiogroup"`, and each radio gets `role="radio"` and `aria-checked`. The `<label>` around a radio names it.
+
+### Radio Group Form Field
+
+The `input` part holds the value for a form. A hidden input gets the checked value, and a native radio (`type="radio"`) is checked when its `value` matches. User changes dispatch `input` and `change` on it, so `phem:bind` and `phem:live` see them, and the controller dispatches `phem-radio-group:change` with the `value`.
+
+The browser doesn't validate an `<input type="hidden">`. For a required group, use an input the browser validates but the user doesn't see, like `<input hidden>`:
 
 ```html
 <div data-controller="phem-radio-group" data-phem-radio-group-required-value="true" aria-label="Apple">
@@ -2311,53 +1819,29 @@ The browser does not validate an `<input type="hidden">`. For a required group, 
 </div>
 ```
 
-The group gets `role="radiogroup"`, and `aria-disabled`, `aria-readonly` and `aria-required` for the values. A radio gets `role="radio"`, `aria-checked` and `tabindex`. The group, the radios and the indicators get `data-disabled`, `data-readonly` and `data-required`. A radio and its indicator get `data-checked` or `data-unchecked`. The indicator shows only when its radio is checked, with the animations of the [conventions](#animations).
+`phem-form` and `phem-field` then focus the radio of the tab stop when the group is invalid.
 
-After a click on **Gala**, the browser shows:
+## Give an Element the Keyboard of a Button
 
-```html
-<div data-controller="phem-radio-group" data-phem-radio-group-value-value="gala" aria-label="Apple" role="radiogroup">
-    <label>
-        <span data-phem-radio-group-target="radio" data-value="fuji" role="radio" aria-checked="false" tabindex="-1" data-unchecked aria-labelledby="">
-            <span data-phem-radio-group-target="indicator" data-unchecked data-closed hidden></span>
-        </span>
-        Fuji
-    </label>
-    <label>
-        <span data-phem-radio-group-target="radio" data-value="gala" role="radio" aria-checked="true" tabindex="0" data-checked aria-labelledby="">
-            <span data-phem-radio-group-target="indicator" data-checked data-open></span>
-        </span>
-        Gala
-    </label>
-    <input type="hidden" name="apple" data-phem-radio-group-target="input" value="gala" ...>
-</div>
-```
-
-## Give an element the keyboard of a button
-
-A `<button>` is the best element for a button. When a button must be another element (a `<div>` or a `<span>`, as a Base UI button with `nativeButton={false}`), `phem-button` gives it the keyboard of a button:
+Use a `<button>` when you can. When a button must be another element (a `<div>` or a `<span>`, like a Base UI button with `nativeButton={false}`), `phem-button` gives it a button's keyboard:
 
 ```html
 <div data-controller="phem-button" onClick={{ save }}>Save</div>
 ```
 
-Enter clicks the element when the key goes down, and Space clicks it when the key goes up. The click runs the handler of the element, as a click of the pointer. The element gets `role="button"` and `tabindex="0"`, unless your markup gives them. The browser shows:
+Enter clicks the element on key down, and Space on key up, so the handler runs as for a pointer click. The element gets `role="button"` and `tabindex="0"` unless you set them.
 
-```html
-<div data-controller="phem-button" data-phem-on-click="..." role="button" tabindex="0">Save</div>
-```
-
-A button with `aria-disabled="true"` keeps the focus, so a keyboard user can find it, but it does nothing: the keys do not click it, and a click of the pointer or of a script does not run its handler.
+A button with `aria-disabled="true"` stays focusable, so keyboard users can find it, but neither keys nor clicks run its handler:
 
 ```html
 <div data-controller="phem-button" aria-disabled={{ saving ? 'true' : null }} onClick={{ save }}>Save</div>
 ```
 
-The controller also works on a native `<button>` that must keep the focus while it is disabled (`aria-disabled="true"` in place of `disabled`): it stops the click and the keys. A native button gets no role and no `tabindex`.
+This also works on a native `<button>` that must stay focusable while disabled (`aria-disabled="true"` instead of `disabled`).
 
-## Show an avatar with a fallback
+## Show an Avatar With a Fallback
 
-`phem-avatar` shows the image of a user when it loads, else a fallback (for example the initials):
+`phem-avatar` shows a user's image once it loads, and a fallback like their initials until then:
 
 ```html
 <span data-controller="phem-avatar" data-phem-avatar-delay-value="600">
@@ -2366,13 +1850,9 @@ The controller also works on a native `<button>` that must keep the focus while 
 </span>
 ```
 
-The image is hidden until it loads. An image that the browser has already (in its cache) shows at once. The fallback shows while the image is not loaded, after the `delay` value: a fast image does not show the fallback for a short time. A new `src` or `srcset`, for example in the server render of an event, loads the image again.
+The image stays hidden until it loads, and a cached image shows at once. The fallback waits for the `delay` value (in ms, `0` by default), so a fast image doesn't flash it. A new `src` or `srcset` from the server loads the image again.
 
-| Value | Default | Description |
-|---|---|---|
-| `delay` | `0` | The time in milliseconds from the load of the page to the fallback. |
-
-A fallback can have its own delay: give it `data-phem-avatar-delay="600"`, and render it with `hidden`, so it does not show before the controller connects:
+A fallback can have its own delay with `data-phem-avatar-delay="600"`. Render it with `hidden` so it doesn't show before the controller connects:
 
 ```html
 <span data-controller="phem-avatar">
@@ -2381,28 +1861,18 @@ A fallback can have its own delay: give it `data-phem-avatar-delay="600"`, and r
 </span>
 ```
 
-The load status of the image is `idle` (no image part), `loading`, `loaded`, or `error` (an image that does not load, or an image with no `src`). Each change of the status dispatches `phem-avatar:status`, with the `status` in its detail:
+The image gets `data-loading` while it loads, `data-error` if it fails, and `data-open` (with the [animation](#animations) attributes) once loaded. Each status change (`idle`, `loading`, `loaded` or `error`) dispatches `phem-avatar:status` with the `status`:
 
 ```html
 <span data-controller="phem-avatar" data-action="phem-avatar:status->stats#avatar">...</span>
 ```
 
-The image gets `data-loading` while it loads, and `data-error` when it does not load. When it loads, it gets `data-open`, with the animations of the [conventions](#animations). A hidden image or fallback gets `hidden`. The status stays after the morph of an event.
+> [!WARNING]
+> Don't give the image `loading="lazy"`. It loads while hidden, and the browser never loads a lazy image it doesn't show.
 
-The image loads while it is hidden. Do not give it `loading="lazy"`: the browser does not load a lazy image that it does not show.
+## Validate a Field in the Browser
 
-After an event gives the image a `src` that does not load, the browser shows:
-
-```html
-<span data-controller="phem-avatar">
-    <img data-phem-avatar-target="image" src="..." alt="Ada Lovelace" data-error data-closed hidden>
-    <span data-phem-avatar-target="fallback" data-open>AL</span>
-</span>
-```
-
-## Validate a field in the browser
-
-`phem-field` gives a form control a label, a description and errors, with the constraint validation of the browser (`required`, `type="email"`, `pattern`, `minlength`…). `phem-form` validates all the fields of a form before its submit:
+`phem-field` gives a form control a label, a description and error messages, using the browser's own validation (`required`, `type="email"`, `pattern`, `minlength`…). `phem-form` validates all the fields before the form submits:
 
 ```html
 <form onSubmit={{ save }} data-controller="phem-form">
@@ -2416,36 +1886,33 @@ After an event gives the image a `src` that does not load, the browser shows:
 </form>
 ```
 
-The parts of a field are Stimulus targets:
+Submitting with an empty name shows **Enter your name.**, focuses the input, and stops the submit before the `onSubmit` handler runs. Once the user fixes the value, the error goes away.
+
+A field's parts are:
 
 | Part | Element |
 |---|---|
 | `label` | A `<label>`, or another element that names the control |
-| `control` | An `<input>`, a `<select>`, a `<textarea>` or a custom control. A field can have more than one control, for example the slots of a [one-time code](#enter-a-one-time-code) |
-| `description` | A text that describes the control. Zero or more |
+| `control` | An `<input>`, `<select>`, `<textarea>` or custom control. A field can have several, like the slots of a [one-time code](#enter-a-one-time-code) |
+| `description` | Text that describes the control. Zero or more |
 | `error` | An error message. Zero or more |
 
-The values of `phem-field`:
+The controller links the label and the descriptions and errors to the control, and sets `aria-invalid`. Don't set `aria-invalid` yourself.
+
+### Choose When to Validate
 
 | Value | Default | Description |
 |---|---|---|
-| `data-phem-field-validation-mode-value` | the mode of the form, else `onSubmit` | `onSubmit`: the field validates on the submit of the form, then on each change. `onBlur`: the field validates when the control loses the focus after a change by the user. `onChange`: the field validates on each change |
-| `data-phem-field-validation-debounce-time-value` | `0` | The time in milliseconds after the last change before the validation, in the `onChange` mode |
+| `data-phem-field-validation-mode-value` | the form's mode, else `onSubmit` | `onSubmit`: validate on submit, then on each change. `onBlur`: validate when the control loses focus after a change. `onChange`: validate on each change |
+| `data-phem-field-validation-debounce-time-value` | `0` | Wait (ms) after the last change before validating, in `onChange` mode |
 | `data-phem-field-disabled-value` | `false` | Disables the controls |
+| `data-phem-form-validation-mode-value` | `onSubmit` | On the form: the mode of the fields that don't set their own |
 
-In all the modes, an invalid field validates again on each change, so its error goes when the user corrects the value. Enter in an `<input>` control also validates the field in all the modes. In a `phem-form`, Enter submits the form, and the submit validates the field.
+In every mode, an invalid field revalidates on each change, and Enter in an input validates. In `onBlur` mode, tabbing through an empty field without changing it shows no error.
 
-In the `onBlur` mode, a blur with no change does not validate: the user can go through an empty required field with Tab, and no error shows. An invalid field, and a field after a submit of its form, also validate on a blur with no change.
+### Show the Errors
 
-The values of `phem-form`:
-
-| Value | Default | Description |
-|---|---|---|
-| `data-phem-form-validation-mode-value` | `onSubmit` | The validation mode of the fields that have no mode of their own |
-
-### Show the errors
-
-An `error` part with `data-match` shows for one key of the `ValidityState` of the control: `valueMissing`, `typeMismatch`, `patternMismatch`, `tooShort`, `tooLong`, `rangeUnderflow`, `rangeOverflow`, `stepMismatch`, `badInput` or `customError`. With `data-match="valid"`, it shows when the field is valid. With `data-match="true"`, it always shows. An `error` part with no `data-match` shows for all the errors. When it has no text in the markup, it gets the message of the browser (`validationMessage`):
+An `error` part with `data-match` shows for one `ValidityState` key: `valueMissing`, `typeMismatch`, `patternMismatch`, `tooShort`, `tooLong`, `rangeUnderflow`, `rangeOverflow`, `stepMismatch`, `badInput` or `customError`. `data-match="valid"` shows when the field is valid, and `data-match="true"` always shows. Without `data-match`, the part shows for any error, and an empty part gets the browser's message:
 
 ```html
 <div data-controller="phem-field" data-phem-field-validation-mode-value="onBlur">
@@ -2455,34 +1922,15 @@ An `error` part with `data-match` shows for one key of the `ValidityState` of th
 </div>
 ```
 
-Give the errors `hidden` in the markup, so they do not show before the controller starts. An error shows and hides with the animations of the [conventions](#animations) (`data-open`, `data-closed`, `data-starting-style`, `data-ending-style`).
+Render errors with `hidden` so they don't flash before the controller starts. They show and hide with the [animation](#animations) attributes. Screen readers announce an error that appears on blur, change or Enter. After a submit, they read it from the focused control instead.
 
-An error that shows on a blur, on a change or on Enter goes to the polite live region of the page (the region of [`$reply->announce()`](events.md#announce-a-change-to-screen-readers)), 500 milliseconds later. Thus a screen reader first reads the control that gets the focus, and then the error. An error that hides before this time is not announced, and an error that stays shown is not announced again. A submit announces nothing: it focuses the first invalid control, and the screen reader reads its error from `aria-describedby`.
+### Submit the Form
 
-### Submit the form
+The form gets `novalidate`, so the fields show their own errors instead of the browser's bubbles. On submit, each field validates. If any is invalid, `phem-form` stops the submit, focuses and selects the first invalid control, and dispatches `phem-form:invalid` with the invalid fields in `detail.fields`. A control outside any field shows the browser's message. A submit button with `formnovalidate` skips validation.
 
-The form gets `novalidate`: the fields show their errors in place of the messages of the browser. On a submit, each field validates. When a field is invalid, `phem-form` stops the submit before the `onSubmit` handler sends its event, and before the browser sends the form. It focuses the first invalid control, selects its text, and sends `phem-form:invalid`, with the invalid fields in `detail.fields`. A control of the form that is not in a field shows the message of the browser (`reportValidity()`). The hidden input of a switch, a checkbox or a radio group gives the focus to the element that the user sees (see [Validate a switch, a checkbox or a radio group](#validate-a-switch-a-checkbox-or-a-radio-group)). A submit button with `formnovalidate` submits with no validation.
+### Keep the Server Errors
 
-After a submit with an empty name, the browser shows:
-
-```html
-<div id="name-field" data-controller="phem-field" data-invalid="" data-focused="">
-    <label id="name-label" data-phem-field-target="label" for="name" data-invalid="" data-focused="">Name</label>
-    <input id="name" name="name" required="" value="" data-phem-field-target="control" aria-describedby="" data-invalid="" aria-invalid="true" data-focused="">
-    <p class="description" data-phem-field-target="description" data-invalid="" data-focused="">Visible on your profile</p>
-    <p id="name-missing" data-phem-field-target="error" data-match="valueMissing" data-invalid="" data-open="" data-focused="">Enter your name.</p>
-</div>
-```
-
-The `aria-describedby=""` is empty because the description has no id: the control gets the element references of ARIA (`ariaDescribedByElements`) for the description and the error. When all the parts have an id, the control gets the ids in `aria-describedby`.
-
-### Keep the server errors
-
-A server error is a control that the server renders with `aria-invalid="true"`: a field with `phem:bind` and an error (see [Show the error of a bound field](forms.md#show-the-error-of-a-bound-field)), or a Symfony form with `form_row()`. The field is invalid until the user changes the value of the control. While the error stays, the form does not submit the same value again, and the control gets the message of the server as its custom validity. After the submit event of the form (its `onSubmit` handler) ends with a new render, the first control with a server error gets the focus and its text is selected, as in Base UI. An error of the browser, a hidden or disabled control, another event of the form (an `onChange` of the form), and a submit that ends with a redirect do not move the focus. When the user moved the focus out of the form while the request ran, the focus stays there.
-
-An `error` part whose id is in the `aria-describedby` of the server render is the message of the server, for example the element of `phem:error`. It shows while the server error stays. After the user changes the value, it shows the errors of the browser instead, as the `Field.Error` of Base UI: for example the message of `valueMissing` when the user clears the control.
-
-The server sends the HTML of a component only when it changes. When the user submits the same value again, the answer has no new HTML for the field, so the field shows the server error of the last render again. This applies to each event that sends the control: the events of its form and of the control, and each event for a control with `phem:bind`. A change of the value while the request runs, a redirect, and an event that sends no request keep the field with no server error:
+A control the server renders with `aria-invalid="true"` has a server error: a `phem:bind` field with an error (see [Show the error of a bound field](forms.md#show-the-error-of-a-bound-field)), or a Symfony form with `form_row()`. The field stays invalid until the user changes the value, and the form won't resubmit the same value. After the `onSubmit` handler renders, the first control with a server error gets the focus:
 
 ```html
 <div data-controller="phem-field">
@@ -2492,44 +1940,27 @@ The server sends the HTML of a component only when it changes. When the user sub
 </div>
 ```
 
-After a submit of a name that the server refuses, `#name` has the focus and its text ("Shoes") is selected. The browser shows:
+The `error` part the server points to (through `aria-describedby`, like the `phem:error` element) shows the server's message while the error stands. Once the user edits the value, the browser's errors take over. In a field with a server error part, an `error` part without `data-match` stays hidden, so a message doesn't show twice.
 
-```html
-<div id="name-field" data-controller="phem-field" data-filled="" data-touched="" data-invalid="" data-focused="">
-    <label id="name-label" data-phem-field-target="label" data-filled="" data-touched="" data-invalid="" data-focused="" for="name">Name</label>
-    <input id="name" name="name" required="" value="Shoes" data-phem-field-target="control" aria-describedby="" data-filled="" data-touched="" aria-invalid="true" data-invalid="" data-focused="">
-    <p class="description" data-phem-field-target="description" data-filled="" data-touched="" data-invalid="" data-focused="">Visible on your profile</p>
-    <p id="name-missing" data-phem-field-target="error" data-match="valueMissing" hidden="" data-closed="" data-filled="" data-touched="" data-invalid="" data-focused="">Enter your name.</p>
-    <p id="name-error" data-phem-field-target="error" data-invalid="" data-touched="" data-filled="" data-open="" data-focused="">This name is taken.</p>
-</div>
-```
+### Data Attributes and ARIA
 
-In a field with a part of the server, an `error` part with no `data-match` does not show: the part of the server shows these errors, so a message does not show two times. An `error` part keeps the elements of its text, for example a link. Do not write `aria-invalid` on a control yourself: the controller sets it.
-
-### Data attributes and ARIA
-
-All the parts (the field, the labels, the controls, the descriptions and the errors) get these attributes:
+All the parts (the field, labels, controls, descriptions and errors) get these attributes:
 
 | Attribute | When |
 |---|---|
 | `data-valid` | The last validation found no error |
 | `data-invalid` | The last validation found an error, or the control has a server error |
-| `data-dirty` | The value is not the value of the server render |
-| `data-touched` | The control lost the focus one time |
+| `data-dirty` | The value differs from the server render |
+| `data-touched` | The control has lost the focus once |
 | `data-filled` | The control has a value |
 | `data-focused` | The control has the focus |
-| `data-disabled` | The field is disabled: the `disabled` value, or disabled controls (also in a disabled `<fieldset>`) |
+| `data-disabled` | The field is disabled (the `disabled` value, disabled controls, or a disabled `<fieldset>`) |
 
-Before the first validation, a field has no `data-valid` and no `data-invalid`. The label links to the control: a `<label>` gets `for` when the control has an `id`, else the control gets `aria-labelledby` (an element reference when the label has no id). A bound control with no `id` gets `aria-labelledby`, also after the morph of an event: the temporary id that the morph gives it is not an id to link to. A click on a label that is not a native label of the control focuses the control. The control gets `aria-invalid="true"` when the field is invalid, else `aria-invalid="false"`.
+Before the first validation, a field has neither `data-valid` nor `data-invalid`. The control gets `aria-invalid="true"` or `"false"`, and clicking any label focuses it.
 
-The state stays after the morph of an event: the visible errors, `aria-invalid`, `novalidate` and the data attributes.
+### Validate a Switch, a Checkbox or a Radio Group
 
-### Validate a switch, a checkbox or a radio group
-
-A [switch or a checkbox](#toggle-a-button-a-switch-or-a-checkbox) and a [radio group](#choose-one-option-in-a-radio-group) keep their value in an input that the user does not see. The browser validates this input, but it cannot focus a hidden input or show its message. The input is linked to the element that the user sees (the custom control):
-
-- When the input is the first invalid control of a submit, `phem-form` focuses the custom control: the switch, the checkbox, or the radio of the tab stop (the checked radio, else the first radio). The browser shows no message for a control that is not in a field.
-- Make the input the `control` part of a `phem-field` to show an error. The field reads the validity of the input. The custom control gets `aria-invalid` and `aria-describedby`, and its focus is the focus of the field.
+A [switch or checkbox](#toggle-a-button-a-switch-or-a-checkbox) and a [radio group](#choose-one-option-in-a-radio-group) keep their value in an input the user doesn't see. `phem-form` focuses the visible control when that input is invalid. To show an error, make the input the `control` part of a `phem-field`: the visible control gets `aria-invalid` and `aria-describedby`:
 
 ```html
 <form onSubmit={{ save }} data-controller="phem-form">
@@ -2546,17 +1977,10 @@ A [switch or a checkbox](#toggle-a-button-a-switch-or-a-checkbox) and a [radio g
 </form>
 ```
 
-After a submit with the switch off, the switch has the focus, and the browser shows:
+A switch on a native `<button>`, or one with an `unchecked-value`, keeps its value in an `<input type="hidden">`, which the browser doesn't validate. `phem-toggle` reports its validity to `phem-form` and `phem-field` instead, so a required unchecked switch still stops the submit.
 
-```html
-<span role="switch" data-controller="phem-toggle" data-phem-toggle-required-value="true" tabindex="0" aria-checked="false" aria-required="true" aria-invalid="true" aria-describedby="" ...>
-    <input type="checkbox" name="terms" hidden="" required="" tabindex="-1" aria-hidden="true" aria-invalid="true" aria-describedby="" data-invalid="" data-focused="" ...>
-</span>
-...
-<p data-phem-field-target="error" data-match="valueMissing" data-invalid="" data-open="" ...>Accept the terms.</p>
-```
-
-A switch that is a native `<button>` (a button cannot hold a checkbox), or a switch with an `unchecked-value`, keeps its value in an `<input type="hidden">`. The browser does not validate this input. So `phem-toggle` gives `phem-form` and `phem-field` the validity of the input: a required switch that is not checked has the `valueMissing` error, with the message of the browser for a required checkbox. A disabled switch is valid. `phem-form` and `phem-field` then stop the submit and show the error as for a checkbox input. A form with no `phem-form` sends the form, because the browser does not check the hidden input:
+> [!WARNING]
+> Without `phem-form`, the browser doesn't check that hidden input, and the form submits.
 
 ```html
 <form onSubmit={{ save }} data-controller="phem-form">
@@ -2568,9 +1992,9 @@ A switch that is a native `<button>` (a button cannot hold a checkbox), or a swi
 </form>
 ```
 
-### Group the fields
+### Group the Fields
 
-A Base UI Fieldset needs no controller. Use a `<fieldset>` with a `<legend>`. A `disabled` fieldset disables its controls, and the fields in it get `data-disabled`:
+A fieldset needs no controller. Use a `<fieldset>` with a `<legend>`. A `disabled` fieldset disables its controls, and the fields inside get `data-disabled`:
 
 ```html
 <fieldset disabled>
@@ -2581,9 +2005,9 @@ A Base UI Fieldset needs no controller. Use a `<fieldset>` with a `<legend>`. A 
 
 Style the legend of a disabled fieldset with `fieldset:disabled > legend`.
 
-## Edit a number with steps
+## Edit a Number With Steps
 
-`phem-number-field` is a text input for a number. It has increment and decrement buttons, keys, the mouse wheel, a scrub area and the number format of the locale:
+`phem-number-field` is a text input for a number, with increment and decrement buttons, arrow keys, an optional mouse wheel, a scrub area and the locale's number format:
 
 ```html
 <div data-controller="phem-number-field" data-phem-number-field-value-value="10"
@@ -2602,63 +2026,44 @@ Style the legend of a disabled fieldset with `fieldset:disabled > legend`.
 </div>
 ```
 
-The `value` value is the state: the raw number (for example `1234.5`), or an empty string for no value. Set it to give a value on load. A handler can set it in a new render. The value stays after the morph of an event. The `input` part shows the value in the format of the locale. The `hiddenInput` part gets the raw value for the form. With no `hiddenInput`, give the `name` to the `input`: the form then gets the formatted text.
+The `value` value holds the raw number (like `1234.5`), or an empty string for no value. The `input` part shows it in the locale's format, and the `hiddenInput` part holds the raw value for the form. Without a `hiddenInput`, put the `name` on the `input`, and the form gets the formatted text.
 
-The user types a number in the format of the locale. The controller reads the group and decimal separators of the locale, so `1.234,5` is `1234.5` in `de-DE`. The value changes while the user types. On blur, the input shows the formatted value, and a value out of the limits goes to the nearest limit. Enter does not format the text: it puts the value of the hidden input in the limits, so a form submit gets a valid value, and it ends the change (`phem-number-field:commit` with the reason `keyboard`). A text that is not a number gives the last value again.
+The user types in the locale's format, so `1.234,5` means `1234.5` in `de-DE`. The input rejects characters that can't be part of a number, and accepts a minus sign only when the value can be negative. Digits of other scripts, like `٤٢`, read as `42`. On blur, the input shows the formatted value, and a value outside the limits snaps to the nearest one. Enter commits the value without reformatting.
 
-A character that no number of the format has does not go in the input. A space goes in only when the format has one, for example the group separator of `fr-FR`: in `en-US`, "1 2" gives "12". The input takes one sign, one decimal separator, one currency sign and one percent (or permille) sign, unless the new character replaces the selected one. A minus sign goes in only when the value can be negative (no `min`, a negative `min`, or `allowOutOfRange`). The digits of other scripts (Arabic-Indic, Persian, fullwidth and Han) are the same as `0`-`9`: `٤٢` is `42`. The Arabic decimal separator (`٫`) is the decimal separator of the locale, and the Arabic group separator (`٬`) is its group separator. The fullwidth `．` and `，` are `.` and `,`: `1，5` is `1.5` in `de-DE`.
+Pressing and holding a button repeats the step. The buttons get `disabled` at their limit, and the focus stays in the input. Dragging in the `scrubArea` changes the value too, and the `scrubAreaCursor` part follows the pointer while it's locked. Clicking the label still focuses the input.
 
 | Value | Default | Description |
 | --- | --- | --- |
-| `value` | empty | The state: the raw number, or empty for no value. |
-| `min`, `max` | none | The limits. A step always stays in the limits. |
-| `step` | `1` | The step of the arrow keys, the buttons, the wheel and the scrub area. |
-| `smallStep` | `0.1` | The step with Alt. |
-| `largeStep` | `10` | The step with Shift. |
-| `allowOutOfRange` | `false` | A typed value out of the limits stays on blur. |
-| `snapOnStep` | `false` | A step goes to a multiple of the step, from `min` (or 0). |
-| `allowWheelScrub` | `false` | The mouse wheel changes the value while the input has the focus. |
-| `format` | none | The options of `Intl.NumberFormat`, as JSON: `{"style":"currency","currency":"EUR"}`. |
-| `locale` | the browser | The locale of the format and of the typed text. |
-| `disabled`, `readOnly`, `required` | `false` | The state of the inputs. |
-| `pixelSensitivity` | `2` | The pixels of a movement in the scrub area for one step. |
-| `direction` | `horizontal` | The movement of the scrub area: `horizontal` or `vertical`. |
+| `value` | empty | The raw number, or empty for no value |
+| `min`, `max` | none | The limits. Steps always stay inside them |
+| `step` | `1` | The step of the arrow keys, buttons, wheel and scrub area |
+| `small-step` | `0.1` | The step with Alt |
+| `large-step` | `10` | The step with Shift |
+| `allow-out-of-range` | `false` | A typed value outside the limits stays on blur |
+| `snap-on-step` | `false` | Steps snap to a multiple of the step, from `min` (or 0) |
+| `allow-wheel-scrub` | `false` | The mouse wheel changes the value while the input has focus |
+| `format` | none | `Intl.NumberFormat` options as JSON: `{"style":"currency","currency":"EUR"}` |
+| `locale` | the browser's | The locale of the format and the typed text |
+| `disabled`, `read-only`, `required` | `false` | The state of the inputs |
+| `pixel-sensitivity` | `2` | How many pixels the scrub area needs per step |
+| `direction` | `horizontal` | The scrub direction: `horizontal` or `vertical` |
+| `teleport-distance` | none | Keeps the scrub cursor near the scrub area: it wraps at the area's edges plus half this distance (px) on each side |
 
-| Key (on the input) | Action |
-| --- | --- |
-| ArrowUp, ArrowDown | Add or remove one step. With Alt, the small step. With Shift, the large step. |
-| Home, End | Go to `min` or to `max`. |
+### Number Field Keyboard
 
-The first step from no value goes to 0, in the limits (`min` when `min` is more than 0, `max` when `max` is less than 0). This is one step, also for a wheel step or a scrub of many steps. PageUp and PageDown are keys of the browser, as in Base UI: use Shift with an arrow key for the large step.
+ArrowUp and ArrowDown add or remove one step (the small step with Alt, the large one with Shift). Home and End jump to `min` and `max`. The first step from an empty value goes to 0, kept inside the limits.
 
-A press on a button changes the value one time. When the user holds the button, the value changes again after 400 ms, and then each 60 ms. The changes stop at the limit, and while the pointer is out of the button: they start again when the pointer comes back. The focus stays in the input. Alt and Shift give the small and the large steps. A touch or a pen press waits 50 ms. A movement (3 moves, or 8 px) before then is a scroll: the press does nothing, and the click does one step. A button gets `disabled` at its limit.
+### Number Field Accessibility
 
-A press in the `scrubArea` part locks the pointer on the body (the Pointer Lock API), except on WebKit (Safari), as in Base UI. The movement changes the value as in Base UI: after a movement of `pixelSensitivity` pixels (2 by default), the value changes by one step for each pixel of the last movement. While the pointer is locked, the `scrubAreaCursor` part shows with its center at the position of the pointer, as a virtual cursor, and goes to the opposite edge at an edge of the viewport. With `data-phem-number-field-teleport-distance-value="40"`, the edges are those of the scrub area plus 20 px on each side, so the cursor stays near the label. With no pointer lock, the native pointer stays. A press with no movement is a click: a click on the label focuses the input. While the pointer is locked, the browser sends this click to the body, so the controller sends it to the target. With no lock (a touch, WebKit), the browser sends it. The scrub area gets `role="presentation"`, and `phem.css` gives it `touch-action: none` and `user-select: none`: a touch scrubs and does not scroll the page.
+The `group` part gets `role="group"`. The input gets `inputmode`, `aria-roledescription="Number field"`, `autocomplete="off"` and `spellcheck="false"` unless you set them. The buttons get `type="button"`, `tabindex="-1"` and an `aria-label` ("Increase" or "Decrease"). All the parts get `data-disabled`, `data-readonly`, `data-required`, and `data-scrubbing` while the user scrubs.
 
-All the parts get `data-disabled`, `data-readonly`, `data-required`, and `data-scrubbing` while the user scrubs. The `group` part gets `role="group"`. The input gets `inputmode="numeric"` (on iOS `decimal` when `min` is 0 or more, else `text`: the numeric keyboard of iOS has no minus and no decimal key), `aria-roledescription="Number field"`, `autocomplete="off"` and `spellcheck="false"`, as Base UI does, unless the markup gives them. The buttons get `type="button"`, `tabindex="-1"`, `aria-label` ("Increase" or "Decrease") and `aria-controls`. The controller links a button to an input with no `id` with an element reference.
+### Number Field Events
 
-A change of the value dispatches `phem-number-field:change` (`detail`: `value`, `reason`) and sends `input` on the inputs. The end of a change (a blur, a key, the release of a button or of the scrub area, a wheel step) dispatches `phem-number-field:commit` and sends `change` on the inputs. The controller sets the value of the hidden input before it sends the events, so a bound hidden input sends its value. The `reason` is `input-change`, `input-clear`, `input-blur`, `keyboard`, `increment-press`, `decrement-press`, `wheel` or `scrub`.
+Each value change dispatches `phem-number-field:change` (with `value` and `reason`) and fires `input` on the inputs. The end of a change (a blur, a key, releasing a button or the scrub area, a wheel step) dispatches `phem-number-field:commit` and fires `change`. The `reason` is `input-change`, `input-clear`, `input-blur`, `keyboard`, `increment-press`, `decrement-press`, `wheel` or `scrub`.
 
-After Shift+ArrowUp and an event, the browser shows:
+## Enter a One-Time Code
 
-```html
-<div id="field" data-controller="phem-number-field" data-phem-number-field-value-value="20" data-phem-number-field-min-value="0" data-phem-number-field-max-value="5000" data-phem-number-field-locale-value="de-DE" data-phem-number-field-allow-wheel-scrub-value="">
-    <span id="area" data-phem-number-field-target="scrubArea" style="...">
-        <label for="amount">Amount</label>
-        <span id="cursor" data-phem-number-field-target="scrubAreaCursor" hidden="">↔</span>
-    </span>
-    <div id="group" data-phem-number-field-target="group" role="group">
-        <button id="dec" data-phem-number-field-target="decrement" type="button" tabindex="-1" aria-label="Decrease" aria-controls="amount">−</button>
-        <input id="amount" data-phem-number-field-target="input" aria-roledescription="Number field" autocomplete="off" autocorrect="off" spellcheck="false" inputmode="numeric" value="20">
-        <button id="inc" data-phem-number-field-target="increment" type="button" tabindex="-1" aria-label="Increase" aria-controls="amount">+</button>
-    </div>
-    <input id="raw" type="hidden" name="amount" data-phem-number-field-target="hiddenInput" value="20">
-</div>
-```
-
-## Enter a one-time code
-
-`phem-otp-field` shows a code with one input for each character (a slot), or [one input for the whole code](#one-input-for-the-whole-code):
+`phem-otp-field` shows a code with one input per character (a slot), or [one input for the whole code](#one-input-for-the-whole-code):
 
 ```html
 <label id="otp-label" for="otp-1">Verification code</label>
@@ -2674,66 +2079,53 @@ After Shift+ArrowUp and an event, the browser shows:
 </div>
 ```
 
-The `input` parts are the slots. The `hiddenInput` part gets the full value, so a form submit and a phem event send it with its `name`. When the user changes the value, the hidden input gets an `input` and a `change` event. The `separator` part gets `role="separator"` and `data-orientation="horizontal"`.
+Typing a character fills the slot and moves to the next one. A paste, or the browser's autofill from a text message, fills the slots from the focused one. Characters the validation type refuses don't go in, and clicking past the first empty slot focuses that empty slot. The `hiddenInput` part holds the full value for forms and Phem events, and fires `input` and `change` when it changes.
 
 | Value | Default | Description |
 |---|---|---|
-| `data-phem-otp-field-value-value` | `""` | The state: the characters of the slots. A server render with a new value sets it |
+| `data-phem-otp-field-value-value` | `""` | The state: the slots' characters |
 | `data-phem-otp-field-length-value` | the number of `input` parts | The number of slots |
-| `data-phem-otp-field-validation-type-value` | `numeric` | The characters: `numeric` (digits), `alpha` (the letters A to Z), `alphanumeric`, or `none` (all the characters except spaces) |
-| `data-phem-otp-field-normalize-value` | | `uppercase` or `lowercase`: changes the accepted characters, for example a recovery code in capital letters. The validation type filters the result again |
-| `data-phem-otp-field-input-mode-value` | `numeric` for `numeric`, else `text` | The `inputmode` of the slots: the keyboard of a phone |
-| `data-phem-otp-field-mask-value` | `false` | The slots are `type="password"`. Else they are `type="text"`: the controller replaces a `type` of the markup. A change of the value changes the type |
-| `data-phem-otp-field-auto-submit-value` | `false` | Submits the form (`requestSubmit()`) when all the slots have a value |
-| `data-phem-otp-field-autocomplete-value` | `one-time-code` | The `autocomplete` of the first slot. The others get `off` |
+| `data-phem-otp-field-validation-type-value` | `numeric` | `numeric` (digits), `alpha` (A to Z), `alphanumeric`, or `none` (anything but spaces) |
+| `data-phem-otp-field-normalize-value` | | `uppercase` or `lowercase`, for a recovery code in capitals, for example |
+| `data-phem-otp-field-input-mode-value` | `numeric` for `numeric`, else `text` | The slots' `inputmode` (the phone keyboard) |
+| `data-phem-otp-field-mask-value` | `false` | Makes the slots `type="password"` |
+| `data-phem-otp-field-auto-submit-value` | `false` | Submits the form when every slot is filled |
+| `data-phem-otp-field-autocomplete-value` | `one-time-code` | The first slot's `autocomplete` |
 | `data-phem-otp-field-disabled-value` | `false` | Disables the slots and the hidden input |
-| `data-phem-otp-field-read-only-value` | `false` | The user cannot change the value |
-| `data-phem-otp-field-required-value` | `false` | The slots are `required` |
+| `data-phem-otp-field-read-only-value` | `false` | The user can't change the value |
+| `data-phem-otp-field-required-value` | `false` | Makes the slots `required` |
 
-A character that the user types goes in its slot, and the focus goes to the next slot. When a slot has two characters (its character and a new one), the two characters go in the slots from it on, in the order of the text of the slot, as in Base UI: with the caret before the `3` of `123456`, a `9` gives `129356`. During an IME composition, the slot keeps the text of the IME, and the keys are for the IME. The end of the composition puts the text in the slots one time. A paste fills the slots from the slot with the focus, without the spaces. The browser can fill the code from a message (`autocomplete="one-time-code"`): all the characters go in the slots. A character that the validation type refuses does not go in the slot. The value has no gaps: a click on a slot after the first empty slot focuses the first empty slot.
+The root and the slots get `data-disabled`, `data-readonly`, `data-required`, `data-complete` (every slot is filled), `data-focused`, and `data-filled` (the root when it has a value, a slot when it holds a character).
+
+### One-Time Code Keyboard
 
 | Key | Action |
 |---|---|
-| Backspace | Removes the character of the slot, and focuses the slot before. On an empty slot, removes the character of the slot before |
-| Ctrl+Backspace (Command on a Mac) | Removes all the characters, and focuses the first slot |
-| Delete | Removes the character of the slot |
-| ArrowLeft / ArrowRight | Focuses the slot before / after (up to the first empty slot). With Ctrl or Command: the first slot / the first empty slot |
-| Home, ArrowUp / End, ArrowDown | Focuses the first slot / the first empty slot (or the last slot) |
+| Backspace | Removes the character and focuses the previous slot |
+| Ctrl+Backspace (Command on a Mac) | Removes everything and focuses the first slot |
+| Delete | Removes the slot's character |
+| ArrowLeft, ArrowRight | Moves to the previous or next slot |
+| Home, ArrowUp / End, ArrowDown | Moves to the first slot / the first empty slot |
 
-A press of the mouse on a slot selects its character, so the next character replaces it.
+The slots share one tab stop, so Tab leaves the field from any slot.
 
-The slots have one tab stop: the slot with the focus, or else the first empty slot (the last slot when the code is complete). So Tab and Shift+Tab go out of the field from each slot. Each slot gets `inputmode`, a `pattern` of one character (`[0-9]` for `numeric`), `spellcheck="false"`, `autocorrect="off"` and `enterkeyhint` (`done` on the last slot, else `next`). The first slot gets `maxlength` (the number of slots), so the browser can fill all the code. The root gets `role="group"` and `aria-labelledby` to the label of the first slot, unless it has an `aria-label`. The first slot uses the label of the field. A slot after the first one with no `aria-label` gets `aria-label="Character 2 of 6"`. An attribute that the markup gives stays.
+### One-Time Code Accessibility
 
-The events:
+The root gets `role="group"`, labelled by the first slot's label unless it has an `aria-label`. The other slots get labels like `aria-label="Character 2 of 6"`, and the separator gets `role="separator"`.
+
+### One-Time Code Events
 
 | Event | Detail |
 |---|---|
 | `phem-otp-field:change` | `value`, and `reason`: `input-change`, `input-clear`, `input-paste` or `keyboard` |
-| `phem-otp-field:complete` | `value`, when a typed character fills the last empty slot, or at each paste after which all the slots have a value (also the same code again, or one character in a complete code), as in Base UI. A typed character in a complete code does not send it |
-| `phem-otp-field:invalid` | `value`: the text with a character that the validation type refuses |
+| `phem-otp-field:complete` | `value`, when typing or a paste fills every slot |
+| `phem-otp-field:invalid` | `value`: text with a character the validation type refuses |
 
-After the user types `123`, the browser shows:
+To validate the code and show errors, make the slots the `control` target of a surrounding [`phem-field`](#validate-a-field-in-the-browser), and set `data-phem-otp-field-required-value="true"`.
 
-```html
-<div id="otp" data-controller="phem-otp-field" data-phem-otp-field-auto-submit-value="true" role="group" aria-labelledby="otp-label" data-focused="" data-phem-otp-field-value-value="123" data-filled="">
-    <input data-phem-key="1" id="otp-1" data-phem-otp-field-target="input" tabindex="-1" inputmode="numeric" autocomplete="one-time-code" spellcheck="false" type="text" autocorrect="off" enterkeyhint="next" maxlength="6" pattern="[0-9]" data-focused="" data-filled="">
-    <input data-phem-key="2" id="otp-2" data-phem-otp-field-target="input" tabindex="-1" inputmode="numeric" autocomplete="off" spellcheck="false" type="text" autocorrect="off" enterkeyhint="next" pattern="[0-9]" aria-label="Character 2 of 6" data-focused="" data-filled="">
-    <input data-phem-key="3" id="otp-3" data-phem-otp-field-target="input" tabindex="-1" inputmode="numeric" autocomplete="off" spellcheck="false" type="text" autocorrect="off" enterkeyhint="next" pattern="[0-9]" aria-label="Character 3 of 6" data-focused="" data-filled="">
-    <span id="dash" data-phem-otp-field-target="separator" role="separator" data-orientation="horizontal">-</span>
-    <input data-phem-key="4" id="otp-4" data-phem-otp-field-target="input" tabindex="0" inputmode="numeric" autocomplete="off" spellcheck="false" type="text" autocorrect="off" enterkeyhint="next" pattern="[0-9]" aria-label="Character 4 of 6" data-focused="">
-    <input data-phem-key="5" id="otp-5" data-phem-otp-field-target="input" tabindex="-1" inputmode="numeric" autocomplete="off" spellcheck="false" type="text" autocorrect="off" enterkeyhint="next" pattern="[0-9]" aria-label="Character 5 of 6" data-focused="">
-    <input data-phem-key="6" id="otp-6" data-phem-otp-field-target="input" tabindex="-1" inputmode="numeric" autocomplete="off" spellcheck="false" type="text" autocorrect="off" enterkeyhint="done" pattern="[0-9]" aria-label="Character 6 of 6" data-focused="">
-    <input id="code" type="hidden" name="code" data-phem-otp-field-target="hiddenInput" value="123" data-phem-touched="">
-</div>
-```
+### One Input for the Whole Code
 
-The controller element and the slots get `data-disabled`, `data-readonly`, `data-required`, `data-complete` (all the slots have a value) and `data-focused` (a slot has the focus). The controller element gets `data-filled` when the value is not empty, and a slot gets it when it has a character. The value stays after the morph of an event.
-
-To validate the code and show its errors, give the slots the `control` target of a [`phem-field`](#validate-a-field-in-the-browser) around it, with `data-phem-otp-field-required-value="true"`.
-
-### One input for the whole code
-
-Some browsers do not fill a code from a message into a set of inputs, and a screen reader reads each slot as a different field. For the best autofill and accessibility, use one input for the whole code: a `codeInput` part in place of the `input` parts. The `slot` parts are optional. They only show the characters, so a design with boxes keeps working:
+Some browsers don't autofill a code into separate inputs, and screen readers read each slot as its own field. For the best autofill and accessibility, use a single `codeInput` part instead. The `slot` parts are optional and only display the characters, so a boxed design keeps working:
 
 ```html
 <label for="otp">Verification code</label>
@@ -2749,39 +2141,19 @@ Some browsers do not fill a code from a message into a set of inputs, and a scre
 </div>
 ```
 
-The browser edits the text of the input. The controller keeps the characters that the validation type accepts, and the caret stays after the same characters. The values, the events, the auto submit and the `hiddenInput` part are the same as with the slots. The input can have the `name` itself, because its text is the value. Some differences:
+The values, events and auto submit work the same. The input can carry the `name` itself. The differences:
 
-- The `length` value is by default the number of `slot` parts, or 6 when there is no `slot` part.
-- The input gets `autocomplete="one-time-code"` (the `autocomplete` value), `inputmode`, `maxlength` (the length), a `pattern` of the full code (`[0-9]{6}` for `numeric`), `spellcheck="false"`, `autocorrect="off"` and `enterkeyhint="done"`. It is `type="text"`, or `type="password"` with `mask`.
-- A paste removes the spaces, and the dashes when the validation type refuses them: `123-456` gives `123456` and does not send `phem-otp-field:invalid`. A pasted full code replaces the value. A shorter text goes in the place of the selection.
-- The keys of a text input stay: the controller does not change Backspace, Delete and the arrows.
-- During an IME composition, the input keeps the text of the IME. The end of the composition puts the text in the value one time.
-- The controller element does not get `role="group"`: the input uses the label of the field.
-- Each `slot` part gets `aria-hidden="true"` and shows one character (`•` with `mask`). It gets `data-filled` when it has a character, and `data-active` when the input has the focus and the caret or the selection is on it (the caret after the last character is on the last slot). A press of the mouse on a slot puts the caret before its character, and selects it. A `separator` part gets `aria-hidden="true"`.
-- The input and the slots get `data-disabled`, `data-readonly`, `data-required`, `data-complete` and `data-focused`.
+- `length` defaults to the number of `slot` parts, or 6 without any.
+- The input keeps its normal text editing keys, and gets a `pattern` for the full code (`[0-9]{6}` for `numeric`).
+- A paste drops spaces, and dashes when the validation type refuses them, so `123-456` gives `123456`.
+- The root gets no `role="group"`: the input uses the field's label.
+- Each `slot` shows one character (`•` with `mask`), gets `aria-hidden="true"` and `data-filled`, and gets `data-active` where the caret is.
 
-Put the input over the slots with CSS (for example `position: absolute`, a transparent text color and `caret-color: transparent`), so a press goes to the input and the slots show the characters. Or show only the input, with a monospace font and `letter-spacing`.
+Put the input over the slots with CSS (`position: absolute`, a transparent text color and `caret-color: transparent`), so presses reach the input while the slots show the characters. Or show only the input, with a monospace font and `letter-spacing`. To validate with a [`phem-field`](#validate-a-field-in-the-browser), give the `control` target to the input.
 
-After the user types `123`, the browser shows:
+## Select a Value on a Slider
 
-```html
-<div data-controller="phem-otp-field" data-phem-otp-field-auto-submit-value="true" data-focused="" data-phem-otp-field-value-value="123" data-filled="">
-    <input id="otp" name="code" data-phem-otp-field-target="codeInput" inputmode="numeric" autocomplete="one-time-code" spellcheck="false" type="text" autocorrect="off" enterkeyhint="done" maxlength="6" pattern="[0-9]{6}" data-focused="" data-filled="">
-    <span data-phem-otp-field-target="slot" aria-hidden="true" data-focused="" data-filled="">1</span>
-    <span data-phem-otp-field-target="slot" aria-hidden="true" data-focused="" data-filled="">2</span>
-    <span data-phem-otp-field-target="slot" aria-hidden="true" data-focused="" data-filled="">3</span>
-    <span data-phem-otp-field-target="separator" aria-hidden="true">-</span>
-    <span data-phem-otp-field-target="slot" aria-hidden="true" data-focused="" data-active=""></span>
-    <span data-phem-otp-field-target="slot" aria-hidden="true" data-focused=""></span>
-    <span data-phem-otp-field-target="slot" aria-hidden="true" data-focused=""></span>
-</div>
-```
-
-To validate the code with a [`phem-field`](#validate-a-field-in-the-browser), give the `control` target to the input.
-
-## Select a value on a slider
-
-`phem-slider` moves one thumb, or more thumbs for a range, on a track, with the pointer and the keys. Each thumb has a native `<input type="range">`. It gives the ARIA and the value of the form:
+`phem-slider` moves one thumb, or several for a range, along a track, with the pointer and the keys. Each thumb holds a native `<input type="range">`, which provides the ARIA and the form value:
 
 ```html
 <div data-controller="phem-slider" data-phem-slider-value-value="[20, 60]"
@@ -2802,62 +2174,37 @@ To validate the code with a [`phem-field`](#validate-a-field-in-the-browser), gi
 </div>
 ```
 
-The `value` value is the state: one number (`25`) for one thumb, or a JSON list with one number for each thumb (`[20, 60]`). Set it to give the values on load. A handler can set it in a new render. The values stay after the morph of an event. Hide the range inputs visually (for example with `sr-only`): the controller moves the thumbs.
+The `value` value holds one number (`25`) for one thumb, or a JSON list (`[20, 60]`) for several. Hide the range inputs visually (with `sr-only`, for example): the controller moves the thumbs.
 
-A press on the `control` part moves the nearest thumb to the point and starts a drag. The pointer capture keeps the drag when the pointer goes out of the control. A press on a thumb does not move it: the drag moves it from there. Two thumbs stay at least `minStepsBetweenValues` steps apart, and they do not cross.
-
-The press gives the focus to the thumb input with no focus ring (`focusVisible: false`), as in Base UI. A focus with the keyboard (Tab) shows the ring.
+Pressing the `control` moves the nearest thumb there and starts a drag. Thumbs stay at least `min-steps-between-values` steps apart and don't cross. The controller positions the thumbs and the `indicator` with inline styles, and the `value` part shows the formatted values separated by " – ".
 
 | Value | Default | Description |
 | --- | --- | --- |
-| `value` | `min` | The state: a number, or a JSON list of numbers. |
-| `min`, `max` | `0`, `100` | The limits. |
-| `step` | `1` | The step of the values, from `min`. |
-| `largeStep` | `10` | The step with Shift, and of PageUp and PageDown. |
-| `minStepsBetweenValues` | `0` | The minimum steps between two thumbs of a range. |
-| `thumbCollisionBehavior` | `push` | In a drag, a thumb that meets another thumb: `push` pushes it, `swap` changes places with it, `none` stops. |
-| `orientation` | `horizontal` | `horizontal` or `vertical`. |
-| `thumbAlignment` | `center` | `center`: the center of the thumb is at the edge of the control at `min` and `max`. `edge`: the thumb stays in the control. |
-| `disabled` | `false` | The slider ignores the user. |
-| `format` | none | The options of `Intl.NumberFormat`, as JSON, for the `value` part and `aria-valuetext`. |
-| `locale` | the browser | The locale of the format. |
+| `value` | `min` | A number, or a JSON list of numbers |
+| `min`, `max` | `0`, `100` | The limits |
+| `step` | `1` | The step between values, from `min` |
+| `large-step` | `10` | The step with Shift, PageUp and PageDown |
+| `min-steps-between-values` | `0` | The minimum steps between two thumbs |
+| `thumb-collision-behavior` | `push` | When a dragged thumb meets another: `push` it, `swap` places, or stop (`none`) |
+| `orientation` | `horizontal` | `horizontal` or `vertical` |
+| `thumb-alignment` | `center` | `center`: the thumb's center reaches the control's edge. `edge`: the thumb stays inside |
+| `disabled` | `false` | Ignores the user |
+| `format` | none | `Intl.NumberFormat` options as JSON, for the `value` part and `aria-valuetext` |
+| `locale` | the browser's | The locale of the format |
 
-| Key (on a thumb input) | Action |
-| --- | --- |
-| ArrowRight, ArrowUp | Add one step. With Shift, the large step. |
-| ArrowLeft, ArrowDown | Remove one step. With Shift, the large step. |
-| PageUp, PageDown | Add or remove the large step. |
-| Home, End | Go to the lowest or to the highest value that the thumb can have. |
+### Slider Keyboard
 
-In a right-to-left page, ArrowLeft adds and ArrowRight removes. The keys stop a thumb at the other thumb.
+On a thumb, ArrowRight and ArrowUp add a step, ArrowLeft and ArrowDown remove one (Shift for the large step), PageUp and PageDown use the large step, and Home and End go to the thumb's lowest and highest values. The arrows swap in a right-to-left page.
 
-The controller gives the positions as inline styles, as Base UI does. The `track` gets `position: relative`, and the `control` gets `touch-action: none`. In the horizontal orientation, a thumb gets `position: absolute`, `inset-inline-start` (the percent of its value), `top: 50%` and `translate: -50% -50%`. The `indicator` gets `inset-inline-start` and `width`, from the first to the last value (from the start to the value with one thumb). In the vertical orientation, they get `bottom` and `height`. While the user presses a thumb, it gets `z-index: 1`. In a range, the thumb of the press gets `z-index: 2`, and the thumb of the last change gets `z-index: 1`.
+### Slider Accessibility
 
-The thumb inputs get `min`, `max`, `step`, `value`, `aria-valuenow`, `aria-orientation` and `disabled`. With two thumbs, they get `aria-valuetext` ("20 start range" and "60 end range"). With one thumb and a `format`, they get the formatted value. An `aria-valuetext` that the markup gives stays. The root gets `role="group"`. The root and the inputs with no `aria-label` get a link to the `label` part (`aria-labelledby`). The `value` part shows the formatted values, separated by " – ", and gets `aria-live="off"`. All the parts get `data-orientation`, `data-disabled`, and `data-dragging` while the user drags. The thumbs get `data-index`.
+The root gets `role="group"`, and the root and unlabelled inputs are labelled by the `label` part. With two thumbs, the inputs get `aria-valuetext` like "20 start range" and "60 end range". All the parts get `data-orientation`, `data-disabled`, and `data-dragging` during a drag, and the thumbs get `data-index`.
 
-A change of a value dispatches `phem-slider:change` (`detail`: `value`, `values`, `index`, `reason`) and sends `input` on the inputs that change. The end of a change (the release of the pointer, a key) dispatches `phem-slider:commit` (Base UI `onValueCommitted`) and sends `change`. The `value` of the detail is a number for one thumb, or the list. The `reason` is `track-press`, `drag`, `keyboard` or `input-change`.
+### Slider Events
 
-After ArrowRight on the second thumb and an event, the browser shows:
+Each change dispatches `phem-slider:change` (with `value`, `values`, `index` and `reason`) and fires `input`. The end of a change (a pointer release or a key) dispatches `phem-slider:commit` and fires `change`. The `value` is a number for one thumb, or the list. The `reason` is `track-press`, `drag`, `keyboard` or `input-change`.
 
-```html
-<div id="price" data-controller="phem-slider" data-phem-slider-value-value="[20,61]" data-phem-slider-min-steps-between-values-value="10" data-orientation="horizontal" role="group" aria-labelledby="price-label">
-    <div id="price-label" data-phem-slider-target="label">Price</div>
-    <output id="price-value" data-phem-slider-target="value" data-orientation="horizontal" aria-live="off">20 – 61</output>
-    <div id="price-control" class="control" data-phem-slider-target="control" data-orientation="horizontal" style="touch-action: none;">
-        <div class="track" data-phem-slider-target="track" data-orientation="horizontal" style="position: relative;">
-            <div id="price-indicator" class="indicator" data-phem-slider-target="indicator" data-orientation="horizontal" style="position: relative; width: 41%; inset-inline-start: 20%; height: inherit;"></div>
-            <div id="price-min" class="thumb" data-phem-slider-target="thumb" data-orientation="horizontal" data-index="0" style="position: absolute; inset-inline-start: 20%; top: 50%; translate: -50% -50%;">
-                <input id="price-min-input" type="range" name="min" aria-label="Minimum price" class="sr-only" value="20" aria-valuenow="20" aria-valuetext="20 start range" min="0" max="100" step="1" aria-orientation="horizontal">
-            </div>
-            <div id="price-max" class="thumb" data-phem-slider-target="thumb" data-orientation="horizontal" data-index="1" style="position: absolute; z-index: 1; inset-inline-start: 61%; top: 50%; translate: -50% -50%;">
-                <input id="price-max-input" type="range" name="max" aria-label="Maximum price" class="sr-only" value="61" aria-valuenow="61" aria-valuetext="61 end range" min="0" max="100" step="1" aria-orientation="horizontal">
-            </div>
-        </div>
-    </div>
-</div>
-```
-
-## Show custom scrollbars
+## Show Custom Scrollbars
 
 `phem-scroll-area` puts custom scrollbars over a native scroll container:
 
@@ -2876,39 +2223,29 @@ After ArrowRight on the second thumb and an event, the browser shows:
 </div>
 ```
 
-The `viewport` part is the element that scrolls. The controller gives it `overflow: scroll` and removes its native scrollbar (`scrollbar-width: none`), so the wheel, a touch and the keyboard scroll it as usual. The `content` part gets `min-width: fit-content`, so a wide content overflows on the horizontal axis. A `scrollbar` part has the `data-orientation` of the markup: `vertical` (the default) or `horizontal`. Its `thumb` part shows the visible part of the content, with a minimum size of 16px.
+The `viewport` scrolls natively, so the wheel, touch and keyboard work as usual, but its native scrollbar is hidden. Each `scrollbar` has a `data-orientation` (`vertical` by default) and a `thumb` that the user can drag; clicking the track jumps there. A scrollbar hides when its axis doesn't overflow, unless it has `data-keep-mounted`. The `corner` fills the square between the two scrollbars. The controller sets the layout styles of the parts.
 
-A drag of a thumb scrolls the viewport. The pointer capture keeps the drag when the pointer goes out of the scroll area. A press on a scrollbar out of its thumb scrolls the viewport, so that the center of the thumb goes to the pointer, and the drag continues from there. A scrollbar gets `hidden` when its axis has no overflow, unless it has the `data-keep-mounted` attribute. The `corner` part is the square between the two scrollbars. It gets `hidden` when one axis has no overflow.
+The viewport gets `tabindex="0"` when it overflows, so keyboard users can reach it.
 
-| Value | Default | Description |
-| :-- | :-- | :-- |
-| `overflowEdgeThreshold` | `0` | The distance (px) from an edge before its `data-overflow-*` attribute shows. A number for all the edges, or a JSON object with `xStart`, `xEnd`, `yStart` and `yEnd`, for example `data-phem-scroll-area-overflow-edge-threshold-value='{"yEnd": 20}'`. |
-
-The scroll area has no keys of its own: the viewport is a native scroll container, and the browser scrolls it with the arrow keys, Page Up, Page Down, Home and End. The viewport gets `tabindex="0"` when its content is wider or taller than it, so Tab goes to it. A viewport with no overflow gets `tabindex="-1"`, as in Base UI: Tab does not stop on an area that does not scroll.
-
-The root, the viewport, the content and the scrollbars get these attributes:
+The root, viewport, content and scrollbars get these attributes:
 
 | Attribute | Description |
 | :-- | :-- |
-| `data-has-overflow-x`, `data-has-overflow-y` | The content is wider or taller than the viewport. |
-| `data-overflow-x-start`, `data-overflow-x-end` | The content continues past the start or the end edge on the horizontal axis. |
-| `data-overflow-y-start`, `data-overflow-y-end` | The content continues past the top or the bottom edge. |
-| `data-scrolling` | The user scrolls. It goes at the `scrollend` event of the viewport. A browser with no `scrollend` event removes it 500 ms after the last scroll. A scrollbar and its thumb get it only for a scroll on their axis. The end of a drag of a thumb removes it at once. |
-| `data-hovering` | On the scrollbars only: the pointer is over the scroll area. |
+| `data-has-overflow-x`, `data-has-overflow-y` | The content is wider or taller than the viewport |
+| `data-overflow-x-start`, `data-overflow-x-end` | The content continues past the start or end edge |
+| `data-overflow-y-start`, `data-overflow-y-end` | The content continues past the top or bottom edge |
+| `data-scrolling` | The user is scrolling (on a scrollbar and its thumb, only on their axis) |
+| `data-hovering` | On the scrollbars only: the pointer is over the scroll area |
 
-The thumbs get `data-orientation` and `data-scrolling`. A scroll changes the attributes and the CSS variables once per frame, in the next animation frame, for all the scroll events of that frame. The controller reads all the sizes before it writes, so a scroll does not force a layout between two writes. The CSS variables are:
+The `overflow-edge-threshold` value sets how far (px) from an edge its `data-overflow-*` attribute appears: a number, or a JSON object with `xStart`, `xEnd`, `yStart` and `yEnd`, like `data-phem-scroll-area-overflow-edge-threshold-value='{"yEnd": 20}'`.
 
 | Variable | Part | Description |
 | :-- | :-- | :-- |
-| `--scroll-area-corner-width`, `--scroll-area-corner-height` | root | The size of the corner: the width of the vertical scrollbar and the height of the horizontal scrollbar, or `0px` when one axis has no overflow. |
-| `--scroll-area-overflow-x-start`, `--scroll-area-overflow-x-end`, `--scroll-area-overflow-y-start`, `--scroll-area-overflow-y-end` | viewport | The distance to each edge, in px. Use it for a fade at the edges. |
-| `--scroll-area-thumb-height`, `--scroll-area-thumb-width` | scrollbar | The size of the thumb of a vertical or a horizontal scrollbar. |
+| `--scroll-area-corner-width`, `--scroll-area-corner-height` | root | The corner's size, or `0px` when one axis doesn't overflow |
+| `--scroll-area-overflow-x-start`, `--scroll-area-overflow-x-end`, `--scroll-area-overflow-y-start`, `--scroll-area-overflow-y-end` | viewport | The distance to each edge, in px, for a fade at the edges |
+| `--scroll-area-thumb-height`, `--scroll-area-thumb-width` | scrollbar | The size of the thumb |
 
-The size and the offset of a thumb keep the fractions of a pixel. In a viewport of 100px with a content of 300px, scrolled to 100px, the thumb gets `--scroll-area-thumb-height: 33.333333333333336px` and `transform: translate3d(0px, 33.333333333333336px, 0px)`.
-
-As in Base UI, the controller gives the parts their layout styles: the root gets `position: relative`, a scrollbar `position: absolute` on its edge (it stops at the corner), a thumb its size and a `transform` to its place, and the corner its size. The `style` attribute of the parts belongs to the client, so the morph does not change it. The scroll position, the attributes and the styles stay after the morph of an event. The controller renders them again after a scroll, a resize of the viewport, of the content or of a scrollbar, and the morph.
-
-To show the scrollbars only while the pointer is over the area or while the user scrolls:
+To show the scrollbars only while hovering or scrolling:
 
 ```css
 [data-phem-scroll-area-target="scrollbar"] {
@@ -2921,26 +2258,9 @@ To show the scrollbars only while the pointer is over the area or while the user
 }
 ```
 
-After a scroll of 200px in a viewport of 100px with a content of 500px, the browser shows:
+## Select a Value From a List
 
-```html
-<div data-controller="phem-scroll-area" style="...; position: relative; --scroll-area-corner-width: 0px; --scroll-area-corner-height: 0px;" data-has-overflow-y="" data-overflow-y-end="" data-overflow-y-start="" data-scrolling="">
-    <div data-phem-scroll-area-target="viewport" style="...; overflow: scroll; scrollbar-width: none; --scroll-area-overflow-x-start: 0px; --scroll-area-overflow-x-end: 0px; --scroll-area-overflow-y-start: 200px; --scroll-area-overflow-y-end: 200px;" data-has-overflow-y="" data-overflow-y-end="" data-overflow-y-start="" data-scrolling="">
-        <div data-phem-scroll-area-target="content" style="...; min-width: fit-content;" data-has-overflow-y="" data-overflow-y-end="" data-overflow-y-start="" data-scrolling="">...</div>
-    </div>
-    <div data-phem-scroll-area-target="scrollbar" data-orientation="vertical" style="...; position: absolute; touch-action: none; user-select: none; top: 0px; bottom: var(--scroll-area-corner-height); inset-inline-end: 0px; --scroll-area-thumb-height: 20px;" data-has-overflow-y="" data-overflow-y-end="" data-overflow-y-start="" data-scrolling="">
-        <div data-phem-scroll-area-target="thumb" style="...; height: var(--scroll-area-thumb-height); transform: translate3d(0px, 40px, 0px);" data-orientation="vertical" data-scrolling=""></div>
-    </div>
-    <div data-phem-scroll-area-target="scrollbar" data-orientation="horizontal" style="..." hidden="" ...>
-        <div data-phem-scroll-area-target="thumb" data-orientation="horizontal" style="width: var(--scroll-area-thumb-width); transform: translate3d(0px, 0px, 0px);"></div>
-    </div>
-    <div data-phem-scroll-area-target="corner" hidden="" style="position: absolute; bottom: 0px; inset-inline-end: 0px; width: var(--scroll-area-corner-width); height: var(--scroll-area-corner-height);"></div>
-</div>
-```
-
-## Select a value from a list
-
-`phem-select` is a button that opens a list of options, as a native `<select>` that you can style:
+`phem-select` is a button that opens a list of options, like a native `<select>` you can style:
 
 ```html
 <div data-controller="phem-select" data-phem-select-value-value="fuji">
@@ -2968,52 +2288,57 @@ After a scroll of 200px in a viewport of 100px with a content of 500px, the brow
 </div>
 ```
 
-The value of an item is its `data-value` attribute, its key (`key={{ ... }}`), or its position. The `value` value is the state: the value of the selected item. With the `multiple` value, it is a JSON array of the selected values, for example `data-phem-select-value-value='["gala","fuji"]'`. Set it to select an item on load, and a handler can set it in a new render. The value and the open popup belong to the client, so they stay after the morph of an event.
+Pressing the trigger opens the popup over it, with the selected item's text right on top of the trigger's text. Clicking an item selects it, closes the popup and returns focus to the trigger. The user can also press the trigger, drag to an item and release. A press outside or moving focus away closes the popup.
 
-A `label` part (`data-phem-select-target="label"`) names the trigger, with `aria-labelledby` or with an element reference when the label has no id. A click on it gives the focus to the trigger, and does not open the popup.
+The `value` value holds the selected item's value (its `data-value`, its `key`, or its position). With `multiple`, it's a JSON array like `data-phem-select-value-value='["gala","fuji"]'`, and clicking an item toggles it while the popup stays open.
 
-The `value` part shows the label of the selected item: its `data-label` attribute, the text of its `itemText` part, or its text. With `multiple`, it shows the labels separated by a comma (`Gala, Fuji`). With no value, it shows its `placeholder` attribute, and it gets `data-placeholder`. The controller writes the text of the `value` part: put no other content in it.
+The `value` part shows the selected label: the item's `data-label`, its `itemText`, or its text. With `multiple`, it lists the labels separated by commas. Without a value, it shows its `placeholder` and gets `data-placeholder`. Leave the part empty: the controller writes its text. Two attributes change what it shows:
 
-Two attributes of the `value` part change what it shows:
+- `data-phem-select-template`: the text for two values or more. `{first}` is the first label, `{others}` the number of other values, `{count}` the number of values and `{labels}` all the labels. `{first} (+{others} more)` shows `Gala (+2 more)`.
+- `data-phem-select-markup`: shows a copy of the selected item's `itemText` markup, for items with more than text, like a name and a price.
 
-- `data-phem-select-template`: the text for two values or more. `{first}` is the first label, `{others}` the number of the other values, `{count}` the number of values and `{labels}` the labels. With `data-phem-select-template="{first} (+{others} more)"`, the part shows `Gala (+2 more)`.
-- `data-phem-select-markup`: the part shows a copy of the markup of the `itemText` part of the selected item, with no ids, for an item with more than a text (a name and a price, for example).
+A `label` part names the trigger, and clicking it focuses the trigger without opening the popup.
 
 | Value | Default | Description |
 | :-- | :-- | :-- |
-| `value` | | The selected value, or a JSON array with `multiple`. |
-| `multiple` | `false` | The user selects more than one item. A click on an item adds or removes its value, and the popup stays open. |
-| `alignItemWithTrigger` | `true` | The popup goes over the trigger: the text of the selected item (or of the first item) is on the text of the `value` part, and the popup gets `data-side="none"`. When the popup is too tall for the viewport, it gets smaller (10 px from the top and the bottom of the viewport) and its list scrolls. The popup goes next to the trigger when the trigger is less than 20 px from the top or less than 40 px from the bottom of the viewport, when the popup would be less than 100 px high (or less than the full height of a list that is shorter than 100 px), when its list does not scroll, or after a touch. The popup over the trigger stays 5 px from the left and the right of the viewport: the `collisionPadding` value applies only to a popup next to the trigger. |
-| `modal` | `true` | While the popup is open, the page does not scroll and the elements out of the popup get no pointer events. |
-| `disabled` | `false` | The select does not open. The trigger gets `disabled` (or `aria-disabled` when it is not a button), and the input gets `disabled`. |
-| `readOnly` | `false` | The select does not open and the value does not change. |
-| `required` | `false` | The input gets `required`. |
-| `loopFocus` | `true` | The arrow keys go from the last item to the first item. |
-| `highlightItemOnHover` | `true` | A move of the pointer on an item gives it the focus. An item that comes under a pointer that does not move (the popup opens over the trigger) does not get it. A press of the mouse on the trigger of a select with no value gives the focus to the first item. When the pointer leaves the items, the highlight goes away and the popup gets the focus. |
-| `open` | `false` | The popup is open on load. A script can change it. |
-| `side`, `align`, `sideOffset`, `alignOffset`, `collisionPadding`, `arrowPadding` | `bottom`, `center`, `0`, `0`, `5`, `5` | The place of the popup next to the trigger, as a [popover](#show-a-popover). |
+| `value` | | The selected value, or a JSON array with `multiple` |
+| `multiple` | `false` | The user can select several items |
+| `align-item-with-trigger` | `true` | The popup opens over the trigger and gets `data-side="none"`. It falls back to opening next to the trigger when there isn't room, or after a touch |
+| `modal` | `true` | While open, the page doesn't scroll and only the popup reacts to the pointer |
+| `disabled` | `false` | The select doesn't open, and the trigger and input are disabled |
+| `read-only` | `false` | The select doesn't open and the value doesn't change |
+| `required` | `false` | The input gets `required` |
+| `loop-focus` | `true` | The arrow keys wrap from the last item to the first |
+| `highlight-item-on-hover` | `true` | Hovering an item focuses it |
+| `open` | `false` | The popup is open on load |
+| `side`, `align`, `side-offset`, `align-offset`, `collision-padding`, `arrow-padding` | `bottom`, `center`, `0`, `0`, `5`, `5` | The popup's position when it opens next to the trigger, as for a [popover](#show-a-popover) |
 
-A press on the trigger opens the popup. The press does not select text, and it gives the trigger a focus of the mouse, with no focus ring, as in Base UI. When the user drags the pointer from the trigger and releases it on an item, the item is selected. A click on an item selects it and closes the popup, and the focus goes back to the trigger with no focus ring. A press of the mouse outside closes the popup at the press, and the focus goes back to the trigger, unless the press gives the focus to another element, for example a text field. A touch outside closes the popup at the end of the touch, or when the touch moves (a scroll). The focus out of the select closes the popup.
+### Select Keyboard and Focus
 
 | Key | Where | Action |
 | :-- | :-- | :-- |
-| ArrowDown, Enter, Space | trigger | Opens the popup. The focus goes to the selected item, or to the first item. |
-| ArrowUp | trigger | Opens the popup. The focus goes to the selected item, or to the last item. |
-| A letter | trigger | Selects the next item that starts with it, with no popup (not with `multiple`). |
-| ArrowDown, ArrowUp | popup | Moves the focus to the next or the previous item. |
-| Home, End | popup | Moves the focus to the first or the last item. |
-| A letter | popup | Moves the focus to the next item that starts with the letters. The typed text stays for 750 ms. A new text starts after the selected item. A letter that matches no item starts a new text. |
-| Enter, Space | popup | Selects the item with the focus. |
-| Escape | popup | Closes the popup. The focus goes back to the trigger. |
-| Tab | popup | Closes the popup. The focus goes to the trigger, and then to the next element. |
+| ArrowDown, Enter, Space | trigger | Opens the popup on the selected item, or the first |
+| ArrowUp | trigger | Opens the popup on the selected item, or the last |
+| A letter | trigger | Selects the next matching item without opening (not with `multiple`) |
+| ArrowDown, ArrowUp | popup | Moves to the next or previous item |
+| Home, End | popup | Moves to the first or last item |
+| Letters | popup | Moves to the next item that starts with them |
+| Enter, Space | popup | Selects the focused item |
+| Escape | popup | Closes the popup and returns focus to the trigger |
+| Tab | popup | Closes the popup and moves on from the trigger |
 
-The keys skip a disabled item (`disabled` or `aria-disabled="true"`). The focus goes to the items: the controller does not use `aria-activedescendant`.
+The keys skip disabled items (`disabled` or `aria-disabled="true"`).
 
-The `input` part is the field of the form. An `<input>` gets the value, or the values separated by a comma with `multiple`. A `<select>` (for example `<select multiple name="apples[]" hidden>` with an `<option>` for each item) gets its options selected. When the user changes the value, the input sends its `input` and `change` events, and the controller dispatches `phem-select:change` with the `value` in its `detail` (an array with `multiple`). A focus on the input goes to the trigger. For `required`, use an input that is visually hidden (`class="sr-only"`), not `hidden`: the browser does not validate a field that it does not show.
+### Select Form Field
 
-The scroll arrows scroll the list one item each 40 ms while the pointer is on them. Each one shows only when the list can scroll in its direction, unless it has `data-keep-mounted`. The item with the focus does not go under a visible arrow: the list keeps the larger of its `scroll-padding-top` (or `scroll-padding-bottom`) and the height of the arrow free. The `list` part, or the popup with no list, is the element that scrolls: give it a `max-height`, for example `max-height: var(--available-height)`.
+The `input` part is the form field. An `<input>` gets the value (comma-separated with `multiple`). A `<select>`, such as `<select multiple name="apples[]" hidden>` with an `<option>` per item, gets its options selected. User changes fire `input` and `change` on it, and the controller dispatches `phem-select:change` with the `value` (an array with `multiple`).
 
-A popup over the trigger gets smaller in a short viewport, and its list must then scroll. The controller sets `--available-height` of the popup to the height of its content box (in its border and its padding), so a list with `max-height: var(--available-height)` and `overflow-y: auto` fits. You can also make the open popup a flex column, and let the list scroll. Do not put `display` in the `style` attribute of the popup: it shows the popup when it has `hidden`.
+> [!WARNING]
+> For `required`, hide the input visually (`class="sr-only"`), not with `hidden`: the browser doesn't validate a field it doesn't show.
+
+### Scroll a Long List
+
+The scroll arrows scroll the list while the pointer rests on them, and show only when the list can scroll that way (or always, with `data-keep-mounted`). The `list` part (or the popup, without a list) is what scrolls, so give it a `max-height`, like `var(--available-height)`. Or make the open popup a flex column and let the list scroll:
 
 ```css
 [data-phem-select-target="popup"]:not([hidden]) {
@@ -3027,26 +2352,26 @@ A popup over the trigger gets smaller in a short viewport, and its list must the
 }
 ```
 
-A margin or a transform of the popup (for example `translate: 0 1px` over the trigger) does not move the text of the selected item from the text of the value: the controller measures the popup with them.
+Don't set `display` in the popup's `style` attribute: it would show the popup while it has `hidden`.
 
-The parts get these attributes:
+### Style the Parts
 
 | Part | Attributes |
 | :-- | :-- |
-| trigger | `role="combobox"`, `aria-haspopup="listbox"`, `aria-expanded`, `aria-controls`, `data-popup-open` and `data-pressed` while the popup is open, `data-popup-side` (`bottom` when the popup is over the trigger), `data-placeholder`, `data-disabled`, `data-readonly`, `data-required` |
+| trigger | `role="combobox"`, `aria-haspopup="listbox"`, `aria-expanded`, `data-popup-open` and `data-pressed` while open, `data-popup-side`, `data-placeholder`, `data-disabled`, `data-readonly`, `data-required` |
 | value | `data-placeholder` |
 | icon | `data-popup-open` |
-| popup | `data-open`, `data-closed`, `data-starting-style`, `data-ending-style`, `data-side` (`none` over the trigger), `data-align`, and the CSS variables of a popover (`--anchor-width`, `--available-height`, `--transform-origin`...) |
-| list (or popup) | `role="listbox"`, `aria-multiselectable` with `multiple` |
-| item | `role="option"`, `aria-selected`, `data-selected`, `data-highlighted`, `data-disabled`, `tabindex="0"` on the highlighted item and `tabindex="-1"` on the others |
-| itemIndicator | `hidden` when its item is not selected (unless `data-keep-mounted`), and the animation attributes |
-| group, groupLabel | `role="group"` with the name of its label |
+| popup | `data-open`, `data-closed`, the [animation](#animations) attributes, `data-side` (`none` over the trigger), `data-align`, and the [position](#position) variables |
+| list (or popup) | `role="listbox"`, and `aria-multiselectable` with `multiple` |
+| item | `role="option"`, `aria-selected`, `data-selected`, `data-highlighted`, `data-disabled` |
+| itemIndicator | `hidden` while its item isn't selected (unless `data-keep-mounted`), and the animation attributes |
+| group, groupLabel | `role="group"`, named by its label |
 | separator | `role="separator"`, `data-orientation` |
-| scrollUpArrow, scrollDownArrow | `data-direction` (`up` or `down`), `data-side`, `data-visible`, `position: absolute` |
+| scrollUpArrow, scrollDownArrow | `data-direction` (`up` or `down`), `data-side`, `data-visible` |
 | arrow | `data-side`, `data-align`, `data-uncentered` |
 | backdrop | `data-open`, `data-closed`, and the animation attributes |
 
-A popup over the trigger does not animate from the trigger in Base UI. Use `[data-side="none"]` to remove the scale animation there:
+A popup over the trigger doesn't grow from it in Base UI. Skip the scale animation there with `[data-side="none"]`:
 
 ```css
 [data-phem-select-target="popup"][data-starting-style]:not([data-side="none"]) {
@@ -3055,47 +2380,7 @@ A popup over the trigger does not animate from the trigger in Base UI. Use `[dat
 }
 ```
 
-After a click on the trigger of a select with the value `honeycrisp`, the browser shows:
-
-```html
-<div data-controller="phem-select" data-phem-select-value-value="honeycrisp" data-phem-select-open-value="true">
-    <button data-phem-select-target="trigger" aria-label="Apple" role="combobox" aria-haspopup="listbox" aria-expanded="true" aria-controls="list" data-popup-open="" data-pressed="" data-popup-side="bottom">
-        <span data-phem-select-target="value" placeholder="Select apple">Honeycrisp</span>
-        <span data-phem-select-target="icon" data-popup-open="">▾</span>
-    </button>
-    <input data-phem-select-target="input" name="apple" hidden="" tabindex="-1" aria-hidden="true">
-    <div data-phem-select-target="popup" popover="manual" style="pointer-events: auto; position: fixed; inset: 142px auto auto 27px; --anchor-width: 160px; --anchor-height: 22px; --available-width: 1270px; --available-height: 710px; --transform-origin: 62px 70px;" tabindex="-1" data-open="" data-side="none" data-align="center">
-        <div id="list" data-phem-select-target="list" role="listbox">
-            <div data-phem-select-target="item" data-value="gala" role="option" tabindex="-1" aria-selected="false">
-                <span data-phem-select-target="itemIndicator" data-closed="" hidden="">✓</span>
-                <span data-phem-select-target="itemText">Gala</span>
-            </div>
-            <div data-phem-select-target="item" data-value="honeycrisp" role="option" tabindex="0" aria-selected="true" data-selected="" data-highlighted="">
-                <span data-phem-select-target="itemIndicator" data-open="">✓</span>
-                <span data-phem-select-target="itemText">Honeycrisp</span>
-            </div>
-            ...
-        </div>
-    </div>
-</div>
-```
-
-After ArrowDown and Enter, the value is `granny`, the popup is closed, and the input has the new value:
-
-```html
-<div data-controller="phem-select" data-phem-select-value-value="granny" data-phem-select-open-value="false">
-    <button data-phem-select-target="trigger" ... aria-expanded="false" aria-controls="list">
-        <span data-phem-select-target="value" placeholder="Select apple">Granny Smith</span>
-        ...
-    </button>
-    <input data-phem-select-target="input" name="apple" hidden="" tabindex="-1" aria-hidden="true">
-    <div data-phem-select-target="popup" popover="manual" tabindex="-1" data-closed="" hidden="">...</div>
-</div>
-```
-
-The `value` property of the input is `granny`.
-
-## Mark the section in view
+## Mark the Section in View
 
 `phem-scrollspy` marks the link of the section in view, for a table of contents:
 
@@ -3111,7 +2396,9 @@ The `value` property of the input is `granny`.
 ...
 ```
 
-The section of a link is the element of the page with the id of its hash. A section is current when its top is at its `scroll-margin-top` or above it, and the current link is the link of the last current section. A click on a link scrolls its section to this place, so a click always marks the clicked link. When the page has a sticky header, give the sections a `scroll-margin-top` (the header can then cover no heading after a click):
+Each link points to the section with its hash's `id`. The current link is the one whose section's top last scrolled past its `scroll-margin-top`. It gets `data-active` during the scroll and `aria-current="true"` when the scroll stops, so screen readers don't announce every section the scroll passes. At the bottom of the page, the last section is current even if it's short, and a clicked link stays current until the user scrolls.
+
+With a sticky header, give the sections a `scroll-margin-top`, so a click doesn't hide the heading under the header:
 
 ```css
 h2, h3 {
@@ -3119,47 +2406,39 @@ h2, h3 {
 }
 ```
 
-The controller uses an `IntersectionObserver` to see when the top of a section goes past the line, so a scroll reads no layout. During a scroll, the current link gets `data-active` at once. It gets `aria-current="true"` when the scroll stops (the `scrollend` event, or 100 ms after the last scroll in a browser with no `scrollend` event), so a screen reader does not read each section that the scroll passes. The CSS `scroll-target-group` property does not replace the controller: it gives no `aria-current`, no event and no rule for the end of the scroll, and only Chromium has it.
-
-When the scroll stops on "Configure", the browser shows:
-
-```html
-<a href="#configure" data-phem-scrollspy-target="link" aria-current="true" data-active>Configure</a>
-```
-
-Above the first section, no link is current. At the end of the scroll, the last section is current, also when it is too short to get to the line. A section whose link the user clicked stays current at the end of the scroll while it is in view, until the user scrolls. When two links point to the same section, both get the marks. A change of the height of the content (an image that loads, a section that opens) marks the link again with no scroll. When the sections are in an element that scrolls (`overflow: auto` or `scroll`), the line starts at the top of this element. A link to another page, or to an id that the page does not have, gets no mark.
-
-When the current section changes, the controller dispatches `phem-scrollspy:change`. Its `detail` has the `link` and the `section`, or `null` for the two above the first section. Use it, for example, to keep the current link in view in a long table of contents:
+When the current section changes, the controller dispatches `phem-scrollspy:change` with the `link` and the `section` (both `null` above the first section). Use it, for example, to keep the current link in view in a long table of contents:
 
 ```html
 <nav data-controller="phem-scrollspy" data-action="phem-scrollspy:change->toc#follow">...</nav>
 ```
 
-The marks belong to the client, so they stay after the morph of an event.
+## Switch Between a Light and a Dark Theme
 
-## Switch between a light and a dark theme
-
-`phem-theme` keeps the choice of the user between a light and a dark theme. The choice goes in `localStorage`, and `<html>` gets the theme. Put `theme_script()` in the `<head>` of the document. This inline script sets the theme before the first paint, so a dark page does not flash white on load:
+`phem-theme` remembers whether the user prefers a light or a dark theme. The choice goes in `localStorage`, and `<html>` gets the theme. First put `theme_script()` in the document's `<head>`. This inline script sets the theme before the first paint, so a dark page doesn't flash white:
 
 ```php
 #[Component]
-function Document(Html $children): Node
+function Document(Html $children, string $title = 'My app'): Node
 {
     return (
         <html lang="en">
             <head>
-                <Head><title>My app</title></Head>
+                <Head>
+                    <title>{{ title }}</title>
+                </Head>
                 {{ head() }}
                 {{ theme_script() }}
                 {{ importmap('app') }}
             </head>
-            <body><Root>{{ children }}</Root></body>
+            <body>
+                <Root>{{ children }}</Root>
+            </body>
         </html>
     );
 }
 ```
 
-Then put the switch in the page. The `choose` action stores the `theme` param of the button: `light`, `dark` or `system`:
+Then add the switch. The `choose` action stores the button's `theme` param: `light`, `dark` or `system`:
 
 ```html
 <div data-controller="phem-theme" role="group" aria-label="Theme">
@@ -3169,37 +2448,25 @@ Then put the switch in the page. The `choose` action stores the `theme` param of
 </div>
 ```
 
-After a click on "Dark", the browser shows:
-
-```html
-<html lang="en" data-theme="dark" style="color-scheme: dark;">
-...
-<div data-controller="phem-theme" role="group" aria-label="Theme" data-theme="dark" data-preference="dark">
-    <button ... data-phem-theme-theme-param="light" aria-pressed="false">Light</button>
-    <button ... data-phem-theme-theme-param="dark" aria-pressed="true">Dark</button>
-    <button ... data-phem-theme-theme-param="system" aria-pressed="false">System</button>
-</div>
-```
-
-`data-theme` on `<html>` is always `light` or `dark`, so your CSS needs one rule for each theme:
+After a click on **Dark**, `<html>` gets `data-theme="dark"` and `color-scheme: dark`, and the **Dark** button gets `aria-pressed="true"`. `data-theme` is always `light` or `dark`, so your CSS needs one rule per theme:
 
 ```css
 :root { --bg: white; --text: #111; }
 :root[data-theme="dark"] { --bg: #111; --text: #eee; }
 ```
 
-With Tailwind, make the `dark:` variant use the attribute:
+With Tailwind, point the `dark:` variant at the attribute:
 
 ```css
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 ```
 
-With `system`, or with no choice, the theme follows the `prefers-color-scheme` of the system, also when the system changes it. `color-scheme` gives the native controls and the scroll bars the same theme.
+With `system`, or no choice, the theme follows the system's `prefers-color-scheme`, even when it changes.
 
-Other markup for the switch:
+### Other Switches
 
-- **One button**: the `toggle` action stores the opposite of the current theme: `<button data-controller="phem-theme" data-action="phem-theme#toggle">Theme</button>`.
-- **A `<select>` or radio buttons**: with no `theme` param, `choose` stores the value of the element. Make each `<option>` or radio button an `option` target, and the controller selects or checks the option of the choice:
+- **One button:** the `toggle` action stores the opposite of the current theme: `<button data-controller="phem-theme" data-action="phem-theme#toggle">Theme</button>`.
+- **A `<select>` or radio buttons:** without a `theme` param, `choose` stores the element's value. Make each `<option>` or radio an `option` target, and the controller selects the current one:
 
 ```html
 <select data-controller="phem-theme" data-action="phem-theme#choose" aria-label="Theme">
@@ -3209,27 +2476,27 @@ Other markup for the switch:
 </select>
 ```
 
-The controller element gets `data-theme` (the current theme) and `data-preference` (the choice), for example to show a sun or a moon icon. An `option` target of the choice gets `aria-pressed="true"` (a button), `checked` (a radio button) or `selected` (an `<option>`), and the other options lose it.
+The root gets `data-theme` (the current theme) and `data-preference` (the choice), to show a sun or a moon icon, for example. The chosen `option` gets `aria-pressed="true"` (a button), `checked` (a radio) or `selected` (an `<option>`).
 
-The theme with no choice is `system`. To use another default, give it to the script. The script gives it to `<html>` (`data-theme-default`), and the switches take it from there:
+### Change the Default and Listen for Changes
+
+Without a choice, the theme is `system`. Pass another default to the script:
 
 ```twig
 {{ theme_script(default: 'light') }}
 ```
 
-When your Content Security Policy blocks inline scripts, give the nonce of the response: `{{ theme_script(nonce: csp_nonce('script')) }}` (NelmioSecurityBundle).
+If your Content Security Policy blocks inline scripts, pass the response's nonce: `{{ theme_script(nonce: csp_nonce('script')) }}` (NelmioSecurityBundle).
 
-A choice changes the theme in the other tabs of the site, and in the other switches of the page. A choice that another tab removes (also with `localStorage.clear()`) gives the default theme again. When the theme or the choice changes, `<html>` dispatches one `phem-theme:change` event, also when the page has more than one switch. Its `detail` has the `theme` and the `preference`. Listen to it on the document:
+A choice updates the other switches on the page and the other tabs. Each change dispatches one `phem-theme:change` on `<html>`, with the `theme` and `preference` in its detail. Listen on the document:
 
 ```html
 <div data-controller="chart" data-action="phem-theme:change@document->chart#redraw">...</div>
 ```
 
-The marks belong to the client, so they stay after the morph of an event.
+## Let the User Pick a Palette
 
-## Let the user pick a palette
-
-`phem-palette` keeps the choice of the user between named palettes: sets of colors, next to the light and the dark theme of `phem-theme`. The choice goes in `localStorage`, and `<html>` gets `data-palette`. Put `palette_script()` in the `<head>` of the document, with the names of your palettes. This inline script sets the palette before the first paint. The first name is the default:
+`phem-palette` remembers the user's choice among named palettes, sets of colors that combine with the light and dark themes. The choice goes in `localStorage`, and `<html>` gets `data-palette`. Put `palette_script()` in the `<head>` with your palette names. The first name is the default:
 
 ```twig
 <head>
@@ -3238,7 +2505,7 @@ The marks belong to the client, so they stay after the morph of an event.
 </head>
 ```
 
-Then put a picker in the page. The `choose` action stores the `palette` param of a button, or the value of a `<select>` or a radio button:
+Then add a picker. The `choose` action stores a button's `palette` param, or the value of a `<select>` or radio:
 
 ```html
 <select data-controller="phem-palette" data-action="phem-palette#choose" aria-label="Palette">
@@ -3247,32 +2514,26 @@ Then put a picker in the page. The `choose` action stores the `palette` param of
 </select>
 ```
 
-The rendered `<html>` after a choice:
-
-```html
-<html lang="en" data-theme="light" data-palettes="base contrast" data-palette-default="base" data-palette="contrast">
-```
-
-Give each palette its CSS variables. A palette rule needs a higher specificity than the rules of the light and the dark theme, so the two settings combine:
+Give each palette its CSS variables. A palette rule needs a higher specificity than the theme rules, so the two settings combine:
 
 ```css
 :root[data-palette="contrast"] { --text: #000; --link: #00e; }
 :root[data-palette="contrast"][data-theme="dark"] { --text: #fff; --link: #9cf; }
 ```
 
-Only a name of `palette_script()` is a palette: a choice of another name does nothing. A name has only lowercase letters, digits and dashes. To use another default, give it as the second argument: `{{ palette_script(['base', 'contrast'], 'contrast') }}`. The `nonce` argument works as in `theme_script()`.
+Only names passed to `palette_script()` count, and they may contain only lowercase letters, digits and dashes. Pass another default as the second argument: `{{ palette_script(['base', 'contrast'], 'contrast') }}`. The `nonce` argument works as in `theme_script()`.
 
-The controller element gets `data-palette` (the current palette). An `option` target of the choice gets `aria-pressed="true"` (a button), `checked` (a radio button) or `selected` (an `<option>`). A choice changes the palette in the other tabs and in the other pickers of the page. `<html>` dispatches `phem-palette:change` with the `palette` after each change. The marks belong to the client, so they stay after the morph of an event.
+The root gets `data-palette`, and the chosen `option` is marked like a theme option. A choice updates the other pickers and tabs, and `<html>` dispatches `phem-palette:change` with the `palette`.
 
-## Show toast messages
+## Show Toast Messages
 
-`phem-toast` shows short messages that disappear after a few seconds. Put one element in the layout:
+`phem-toast` shows short messages that disappear after a few seconds. Put one element in your layout:
 
 ```html
 <div data-controller="phem-toast"></div>
 ```
 
-It shows the toasts from handlers, failed events (`phem:error`) and rate limits (`phem:rate-limited`). A handler shows a toast with `$reply->toast()`:
+It shows the toasts from your handlers, failed events (`phem:error`) and rate limits (`phem:rate-limited`). A handler shows one with `$reply->toast()`:
 
 ```php
 use Phem\Reply;
@@ -3285,13 +2546,13 @@ public function save(Reply $reply): void
 }
 ```
 
-The types are `ToastType::Info`, `Success`, `Warning` and `Error`. The browser also knows the `loading` type (see [Update a toast with its id](#update-a-toast-with-its-id)). With no type (the default), the toast gets no `data-type`, as in Base UI. A third argument sets the duration of this toast in milliseconds. `0` keeps the toast until the user closes it:
+The types are `ToastType::Info`, `Success`, `Warning` and `Error`. Without a type, the toast gets no `data-type`. The third argument sets the duration in milliseconds, and `0` keeps the toast until the user closes it:
 
 ```php
 $reply->toast('The order has no stock.', ToastType::Error, 0);
 ```
 
-A component or a service that the handler calls injects `Phem\Toasts`. It has a method for each type:
+A component or service the handler calls can inject `Phem\Toasts`, which has a method per type:
 
 ```php
 use Phem\Toasts;
@@ -3305,54 +2566,40 @@ $this->toasts->error('The schedule starts before it ends.');
 $this->toasts->success('Saved', 8000);
 ```
 
-An empty message throws an `InvalidArgumentException`. So does a duration below 0 or above `Toasts::MAX_DURATION` (2147483647 ms, the longest timer of a browser).
+An empty message, or a duration below 0 or above `Toasts::MAX_DURATION` (2147483647 ms), throws an `InvalidArgumentException`.
 
-A toast shows only with the response of an event. A handler that fails or redirects shows no toast. A toast of a page load doesn't show.
+Toasts arrive only with an event's response: a handler that fails or redirects shows none, and neither does a page load. A toast is a `phem:toast` [browser event](events.md#send-events-to-your-javascript) with a detail like `{"message": "Saved", "type": "success"}`, and the `show` action turns any other browser event's detail into a toast: `data-action="phem:saved@window->phem-toast#show"`.
 
-While a modal `<dialog>` is open, the page under it is inert: the user cannot get to the toasts. A new toast still shows at once, so the user sees the result of an action in the dialog, for example the error of its form. The time of the toasts stops while the modal dialog is open, in a browser that sends the `toggle` event of a `<dialog>`: after the close, each toast stays for the rest of its time, and the user can get to it. A `phem-toast` element in the modal dialog is not inert, and its time runs.
+The same type, title and message as a toast already on screen doesn't stack a second one: it restarts the existing toast's timer. So two quick `$reply->toast('Saved')` calls show one toast.
 
-A toast is a `phem:toast` [browser event](events.md#send-events-to-your-javascript) with the detail `{"message": "Saved", "type": "success"}`.
+While a modal `<dialog>` is open, new toasts still show, and their timers pause until it closes.
 
-Change the default duration and the texts with the controller values: `data-phem-toast-duration-value={{ 8000 }}`, `data-phem-toast-error-message-value`, `data-phem-toast-rate-limited-message-value` and `data-phem-toast-close-label-value` (the label of the close button, "Close" by default).
+| Value | Default | Description |
+|---|---|---|
+| `duration` | `5000` | The default duration (ms) |
+| `limit` | `3` | How many toasts show at once. Older ones get `data-limited` and `inert` |
+| `label` | `Notifications` | The region's `aria-label` |
+| `close-label` | `Close` | The close button's label |
+| `error-message`, `rate-limited-message` | | The texts for failed and rate-limited events |
+| `swipe-direction` | `down right` | See [Close a toast with a swipe](#close-a-toast-with-a-swipe) |
+| `name` | | See [Show the toasts in more than one place](#show-the-toasts-in-more-than-one-place) |
+| `side`, `side-offset` | `top`, `0` | The position of anchored toasts |
 
-The `show` action shows the detail of another browser event as a toast. A [browser event](events.md#send-events-to-your-javascript) bubbles up to `window`, so listen there: `data-action="phem:saved@window->phem-toast#show"`.
+For example, `data-phem-toast-duration-value={{ 8000 }}`.
 
-Each toast has these parts: the root (`data-phem-toast`), the content (`[data-phem-toast-content]`), the title (`[data-phem-toast-title]`), the description (`[data-phem-toast-description]`, the message) and the close button (`[data-phem-toast-close]`). A toast with no title has no title part. The newest toast is first in the DOM, as in Base UI, so Tab goes to the newest toast first. `phem.css` shows the newest toast at the bottom (`flex-direction: column-reverse`). The root gets `data-type` (the type of the toast) and `--toast-index` (0 for the newest toast). A toast of a `phem:toast` event with no type, or with a type that is not `info`, `success`, `warning` or `error`, has no `data-type`. A toast gets `data-limited` and `inert` when more than the `limit` value (3) of newer toasts are on the screen: `phem.css` hides it (a toast with no `class`). The title, the description and the close button also get `data-type`. The close button gets `aria-hidden="true"` while the stack is not expanded and the button has no focus, as in Base UI. A new toast has the animations of the [conventions](#animations), and a toast that goes stays until the end of its `[data-ending-style]` transition. 
+### Keyboard and Accessibility
 
-A toast with the same type, title and message as a toast on the screen does not show again: the toast on the screen starts its full time again. A toast with no type and a toast with the `info` type are not the same. This is different from Base UI, which shows a new toast for each `add` call unless the `id` is the same. So two `$reply->toast('Saved')` in a short time show one "Saved" toast, not two. A toast with the same message as a toast that goes shows as a new toast.
-
-The element is a landmark and a live region, as the viewport of Base UI: it gets `role="region"`, `aria-label` ("Notifications", or `data-phem-toast-label-value`), `tabindex="-1"`, `aria-live="polite"`, `aria-atomic="false"` and `aria-relevant="additions text"`. An attribute that your markup gives stays. Each toast is a dialog that can have the focus: it gets `role="dialog"`, `tabindex="0"`, `aria-modal="false"`, and `aria-labelledby` and `aria-describedby` for its title and its description:
-
-```html
-<div data-controller="phem-toast" role="region" aria-label="Notifications" tabindex="-1" aria-live="polite" aria-atomic="false" aria-relevant="additions text"
-     style="--toast-frontmost-height: 42px;">
-    <div id="phem-toast-2" data-phem-toast role="dialog" tabindex="0" aria-modal="false" aria-describedby="phem-toast-2-description"
-         style="--toast-swipe-movement-x: 0px; --toast-swipe-movement-y: 0px; --toast-index: 0; --toast-height: 42px; --toast-offset-y: 0px;">
-        <div data-phem-toast-content>
-            <span data-phem-toast-description id="phem-toast-2-description">Copied</span>
-        </div>
-        <button type="button" data-phem-toast-close aria-label="Close" aria-hidden="true">×</button>
-    </div>
-    <div id="phem-toast-1" data-phem-toast data-type="success" role="dialog" tabindex="0" aria-modal="false" aria-describedby="phem-toast-1-description"
-         style="--toast-swipe-movement-x: 0px; --toast-swipe-movement-y: 0px; --toast-index: 1; --toast-height: 62px; --toast-offset-y: 42px;">
-        <div data-phem-toast-content data-behind>
-            <span data-phem-toast-description data-type="success" id="phem-toast-1-description">Saved</span>
-        </div>
-        <button type="button" data-phem-toast-close aria-label="Close" data-type="success" aria-hidden="true">×</button>
-    </div>
-</div>
-```
-
-The first toast above is the newest: a `phem:toast` event of your JavaScript with no type, `window.dispatchEvent(new CustomEvent("phem:toast", { detail: "Copied" }))`.
+The element is a landmark and a polite live region, so screen readers announce new toasts. Each toast is a focusable `role="dialog"` named by its title and described by its message. The newest toast comes first in the DOM, so Tab reaches it first, and `phem.css` shows it at the bottom.
 
 | Key | Action |
 |---|---|
-| F6 | While there is a toast, moves the focus to the `phem-toast` element, and expands the stack |
-| Tab | Moves the focus to the toasts, from the newest to the oldest, and to their buttons. After the last one, gives the focus back to the element that had it before F6 |
-| Shift+Tab | On the `phem-toast` element, gives the focus back to the element that had it before F6 |
-| Escape | Closes the toast with the focus. The focus goes to the next (older) toast, or else to the newer toast, or else back to the element that had it before F6. This is also true after a mouse click on the toast. After a mouse click on the close button, the focus does not move |
+| F6 | Moves the focus to the toasts and expands the stack |
+| Tab | Moves through the toasts, newest first, and their buttons. After the last one, returns focus to where it was before F6 |
+| Escape | Closes the focused toast |
 
-To use your own markup, put a `<template>` part in the element, with the same parts:
+### Use Your Own Markup
+
+Put a `<template>` part in the element with the toast's parts:
 
 ```html
 <div data-controller="phem-toast">
@@ -3368,33 +2615,26 @@ To use your own markup, put a `<template>` part in the element, with the same pa
 </div>
 ```
 
-The content and the title are optional parts of a template. The controller removes the title part from a toast with no title. A template with no title part does not show the title. The content part gets `data-behind` when a newer toast is in front of its toast, and `data-expanded` with the stack. Use them to hide the text of the toasts behind the last one in a stack: `.toast-content[data-behind]:not([data-expanded]) { opacity: 0; }`.
+The parts are the root, the content (`[data-phem-toast-content]`), the title (`[data-phem-toast-title]`), the message (`[data-phem-toast-description]`) and the close button (`[data-phem-toast-close]`). The content and title are optional, and a toast without a title drops its title part.
 
-The default styles in `phem.css` use `:where()`, so a rule of your app replaces them. A part with a `class` attribute gets no default style: its classes give all the look. So Tailwind utilities work on the parts of a template, also in their cascade layer. Then hide the toasts with `data-limited` yourself, for example with `data-limited:hidden`, and move a toast with the swipe variables (see [Close a toast with a swipe](#close-a-toast-with-a-swipe)).
+The root, title, message and close button get `data-type`. The root gets `--toast-index` (0 for the newest). The content gets `data-behind` when a newer toast is in front of it, and `data-expanded` with the stack, so you can hide the text of the toasts behind: `.toast-content[data-behind]:not([data-expanded]) { opacity: 0; }`. Toasts open and close with the [animation](#animations) attributes.
 
-### Add a title to a toast
+The default styles in `phem.css` use `:where()`, so your rules win. A part with a `class` attribute gets no default style at all, so Tailwind utilities work on template parts. In that case, hide `data-limited` toasts yourself (`data-limited:hidden`) and move toasts with the [swipe variables](#close-a-toast-with-a-swipe).
 
-Give the `title` argument for a short title above the message:
+### Add a Title to a Toast
+
+Pass a `title` for a short heading above the message:
 
 ```php
 $reply->toast('The file is in your downloads.', ToastType::Success, title: 'Export complete');
 $this->toasts->error('The card was declined.', title: 'Payment failed');
 ```
 
-The browser shows the title in the title part of the toast:
+The event detail includes it: `{"message": "The file is in your downloads.", "type": "success", "title": "Export complete"}`. An empty title throws an `InvalidArgumentException`.
 
-```html
-<div data-phem-toast-content>
-    <strong data-phem-toast-title>Export complete</strong>
-    <span data-phem-toast-description>The file is in your downloads.</span>
-</div>
-```
+### Show the Stack on Hover
 
-The detail of the browser event has the title: `{"message": "The file is in your downloads.", "type": "success", "title": "Export complete"}`. An empty title throws an `InvalidArgumentException`. In the detail of an event of your own, a title that is empty or not a text is no title. A toast with the same type, title and message as a toast on the screen does not show again.
-
-### Show the stack on hover
-
-The pointer or the focus of the keyboard on the `phem-toast` element expands the stack (the focus of a click on a toast does not): the element and each toast get `data-expanded`, and the time of all the toasts stops. The time that remains goes on when the stack closes: the time does not start again. The time also stops while the browser window does not have the focus. The stack closes when the pointer and the focus go, and when its last toast goes. The state stays after the morph of an event. Each toast gets `--toast-height` (its height) and `--toast-offset-y` (the heights of the newer toasts), and the element gets `--toast-frontmost-height` (the height of the newest toast). The height of a toast is the height of its content (its height with `height: auto`), so the CSS can give each toast the height of the newest toast: `height: var(--toast-frontmost-height, var(--toast-height))`. With no toast, the element has no `--toast-frontmost-height`. Use them for a stack that shows only the newest toast until the pointer comes:
+Hovering or keyboard-focusing the element expands the stack: the element and each toast get `data-expanded`, and the timers pause until it collapses. Each toast gets `--toast-height` and `--toast-offset-y` (the heights of the newer toasts), and the element gets `--toast-frontmost-height` (the newest toast's height). Use them for a stack that shows only the newest toast until the pointer arrives:
 
 ```css
 [data-controller~="phem-toast"] { display: block; height: var(--toast-frontmost-height); }
@@ -3409,9 +2649,9 @@ The pointer or the focus of the keyboard on the `phem-toast` element expands the
 }
 ```
 
-### Close a toast with a swipe
+### Close a Toast With a Swipe
 
-A swipe of a toast to the right or down closes it. Set `data-phem-toast-swipe-direction-value` to other directions (`up`, `down`, `left` and `right`, with a space between them), or to an empty text to turn off the swipe. During the swipe, the toast gets `data-swiping`, `transition: none` in its `style` (so it follows the pointer with no delay), and the distance in `--toast-swipe-movement-x` and `--toast-swipe-movement-y`. A toast with no swipe has `0px` in the two variables, so a style can use them with no fallback, as the classes of Base UI do. A move in another direction has a resistance. When the value has a horizontal and a vertical direction, the swipe keeps the axis of its first move: a diagonal swipe moves on one axis only. The toast gets `data-swipe-direction` at its first move in a direction of the value. A swipe of 40 px closes the toast, and its `[data-ending-style]` transition can go on in that direction:
+Swiping a toast right or down closes it. Set `data-phem-toast-swipe-direction-value` to other directions (`up`, `down`, `left`, `right`, space-separated), or to an empty string to turn swiping off. During a swipe, the toast gets `data-swiping`, `data-swipe-direction`, and the distance in `--toast-swipe-movement-x` and `--toast-swipe-movement-y` (both `0px` at rest). A 40 px swipe closes it, and its `[data-ending-style]` transition can continue in that direction:
 
 ```css
 [data-phem-toast][data-ending-style][data-swipe-direction="right"] {
@@ -3420,31 +2660,24 @@ A swipe of a toast to the right or down closes it. Set `data-phem-toast-swipe-di
 }
 ```
 
-During a swipe to the right (a diagonal move of `+60, +50`):
+A shorter swipe snaps the toast back. Pressing its close button, a link or a field doesn't start a swipe.
 
-```html
-<div id="phem-toast-2" data-phem-toast data-swiping data-swipe-direction="right" …
-     style="--toast-swipe-movement-x: 60px; --toast-swipe-movement-y: 0px; …; transition: none;">
-```
+### Update a Toast With Its Id
 
-A shorter swipe removes `data-swipe-direction`, gives the toast its place again, and the time that remained goes on. A press on the close button, a link or a field of the toast does not start a swipe. `phem.css` moves a toast with the swipe variables. A touch that moves in a direction of the swipe does not scroll the page, and a touch that moves in another direction scrolls it.
-
-### Update a toast with its id
-
-Give a toast an `id`. A toast with the id of a toast on the screen updates it: its message, its title, its type, its action and its data change, and its full time starts again. The controller makes the parts again from the template, so an update can add a title or an action that the first toast did not have, and an update with no title removes the title. This is the `id` of `toastManager.add()` of Base UI:
+Give a toast an `id`, and a later toast with the same id replaces its message, title, type, action and data, and restarts its timer:
 
 ```php
 $reply->toast('Click again while it is visible to replay the pulse.', title: 'Draft saved', id: 'save-status');
 ```
 
-A toast with an id is not the same as a toast with the same text and no id. The root gets `data-update-key` (`1` after the first update, then `2`, …) and `data-updated`. The controller removes `data-updated` and adds it again for each update, so a CSS animation on it plays again:
+The root gets `data-update-key` (`1`, `2`, … per update) and `data-updated`, which is re-added on each update so a CSS animation replays:
 
 ```css
 @keyframes pulse { 50% { scale: 1.04; } }
 [data-phem-toast][data-updated] { animation: pulse 0.28s ease; }
 ```
 
-The `loading` type is the type of a toast that waits for the answer of the server, as the `promise()` of Base UI. Show it at the click (see [Show a toast at the click](#show-a-toast-at-the-click)), and give the toast of the handler the same `id`:
+The browser-only `loading` type is for a toast that waits for the server. Show it at the click (see [Show a toast at the click](#show-a-toast-at-the-click)), and give the handler's toast the same `id`:
 
 ```php
 <button onClick={{ run }} data-phem-toast-show={{ {message: 'Loading data…', type: 'loading', id: 'job', duration: 0}|json_encode }}>Run</button>
@@ -3458,19 +2691,15 @@ public function run(Reply $reply): void
 }
 ```
 
-The browser shows the loading toast at the click, and the toast of the answer replaces its text and its type:
+The loading toast shows at the click, and the response turns it into the success toast.
 
-```html
-<div id="phem-toast-3" data-phem-toast data-phem-toast-id="job" data-type="success" data-update-key="1" data-updated ...>
-```
+### Show a Toast at the Click
 
-### Show a toast at the click
+Clicking an element with `data-phem-toast-show` shows its toast at once, before the server answers the same click. The value is a `phem:toast` detail in JSON: a message, or an object with the toast's options.
 
-A click on an element with `data-phem-toast-show` shows its toast at once, before the server answers the event of the same click. The value is the detail of a `phem:toast` event, in JSON: a message, or an object with the options of a toast.
+### Add an Action to a Toast
 
-### Add an action to a toast
-
-The `action` option gives the label of an action button, as the `actionProps` of Base UI. Put a `[data-phem-toast-action]` part in the template: the controller removes it from a toast with no action. A click on the button closes the toast, and dispatches a `phem:call` event on it, so the [`onCall` handler](events.md#call-a-handler-from-your-javascript) around the `phem-toast` element runs. `$e->detail` has the `action`, the `id` and the `data` of the toast:
+The `action` option sets the label of an action button. Put a `[data-phem-toast-action]` part in the template. Clicking it closes the toast and dispatches `phem:call`, so the [`onCall` handler](events.md#call-a-handler-from-your-javascript) around the `phem-toast` element runs with the `action`, the `id` and the `data` in `$e->detail`:
 
 ```php
 public function delete(Reply $reply): void
@@ -3497,23 +2726,27 @@ public function undo(Event $e, Reply $reply): void
 </div>
 ```
 
-The browser dispatches `phem:call` with this detail: `{"action": "Undo", "id": "delete-7", "data": {"item": 7}}`. Check it in the handler, as you check `$e->value`.
+> [!WARNING]
+> The browser builds the detail (`{"action": "Undo", "id": "delete-7", "data": {"item": 7}}`), so validate it in your handler as you would `$e->value`.
 
-### Show data in a toast
+### Show Data in a Toast
 
-The `data` option is an array of names and values, as the `data` of Base UI. A value is a text, a number, a boolean or `null`: `Toasts::show()` and `$reply->toast()` throw an `InvalidArgumentException` for a list or for a value that is an array or an object. Each `[data-phem-toast-data="name"]` part of the template shows the value of its `name`. The controller removes a part with no value:
+The `data` option is an array of names and scalar values (text, number, boolean or `null`); nested arrays and objects throw an `InvalidArgumentException`. Each `[data-phem-toast-data="name"]` part of the template shows its value, and a part without a value is removed:
 
 ```php
 $reply->toast('Toast with custom data', data: ['userId' => '123']);
 ```
 
 ```html
-<p>data.userId is <span data-phem-toast-data="userId"></span></p>
+<p>
+    data.userId is
+    <span data-phem-toast-data="userId"></span>
+</p>
 ```
 
-### Anchor a toast to an element
+### Anchor a Toast to an Element
 
-The `anchor` option is the `id` of an element: the toast shows next to it, as the `positionerProps` of Base UI, for feedback such as "Copied" next to a copy button. The toast gets `data-anchored`, and the position of a popover (see [Position](#position)): `position: fixed`, `data-side` and the CSS variables. The `side` value of the element (`top` by default) and its `side-offset` value place it. An `[data-phem-toast-arrow]` part of the template points to the anchor:
+The `anchor` option takes an element's `id` and shows the toast next to it, for feedback like "Copied" by a copy button. The toast gets `data-anchored` and is positioned like a popover (see [Position](#position)), using the element's `side` (`top` by default) and `side-offset` values. A `[data-phem-toast-arrow]` part points to the anchor:
 
 ```php
 $reply->toast('Copied', duration: 1500, anchor: 'copy-button', viewport: 'anchored');
@@ -3522,16 +2755,19 @@ $reply->toast('Copied', duration: 1500, anchor: 'copy-button', viewport: 'anchor
 ```html
 <div data-controller="phem-toast" data-phem-toast-name-value="anchored" data-phem-toast-side-offset-value="10">
     <template data-phem-toast-target="template">
-        <div class="tip"><span data-phem-toast-arrow></span><span data-phem-toast-description></span></div>
+        <div class="tip">
+            <span data-phem-toast-arrow></span>
+            <span data-phem-toast-description></span>
+        </div>
     </template>
 </div>
 ```
 
-### Show the toasts in more than one place
+### Show the Toasts in More Than One Place
 
-A page can have more than one `phem-toast` element: for example a stack at the bottom, and the anchored toasts. Give an element a `data-phem-toast-name-value`, and give a toast the `viewport` option with this name. An element with a name shows only the toasts with its name. The element with no name shows the toasts with no `viewport`, and the toasts of `phem:error` and `phem:rate-limited`.
+A page can have several `phem-toast` elements, like a stack at the bottom and one for anchored toasts. Give an element a `data-phem-toast-name-value`, and pass that name as a toast's `viewport` option. A named element shows only its toasts. The unnamed one shows the toasts without a `viewport`, plus those from `phem:error` and `phem:rate-limited`.
 
-## Copy text to the clipboard
+## Copy Text to the Clipboard
 
 `phem-clipboard` copies text to the clipboard and shows brief feedback:
 
@@ -3543,11 +2779,11 @@ A page can have more than one `phem-toast` element: for example a stack at the b
 </div>
 ```
 
-It copies the `text` value, or the text of the `source` target when there’s no value. The `feedback` targets show the `label` value (“Copied” by default) for the `duration` value (2000 ms by default), and the controller element gets `data-copied` for the same time. The controller dispatches `phem-clipboard:copied` (detail `text`), or `phem-clipboard:error` (detail `error`) when the browser does not copy. Browsers allow a page to copy only on HTTPS or `localhost`.
+It copies the `text` value, or the `source` target's text when there's no value. The `feedback` targets show the `label` value ("Copied" by default) for the `duration` value (2000 ms), and the root gets `data-copied` for the same time. The controller dispatches `phem-clipboard:copied` (with `text`), or `phem-clipboard:error` (with `error`) when the copy fails. Browsers only allow copying on HTTPS or `localhost`.
 
-## Count the characters of a field
+## Count the Characters of a Field
 
-`phem-count` shows the number of characters of a text field while the user types:
+`phem-count` shows how many characters a text field holds while the user types:
 
 ```html
 <div data-controller="phem-count">
@@ -3556,23 +2792,19 @@ It copies the `text` value, or the text of the `source` target when there’s no
 </div>
 ```
 
-After the user types "Hello", the browser shows:
+After the user types "Hello", the output reads `5/160` and gets `data-count="5"` and `data-max="160"`. Render the count on the server too, for the moment before the controller connects.
 
-```html
-<span data-phem-count-target="output" data-count="5" data-max="160">5/160</span>
-```
-
-The maximum is the `maxlength` of the field, or the `max` value (`data-phem-count-max-value={{ 140 }}`). The `max` value is a soft limit: the user can type more, and the controller element and the outputs get `data-over`. Each output shows the `data-phem-count-template` attribute, where `{count}`, `{max}` and `{remaining}` get their numbers. The default is `{count}/{max}`, or `{count}` with no maximum:
+The maximum is the field's `maxlength`, or the `max` value (`data-phem-count-max-value={{ 140 }}`). The `max` value is a soft limit: the user can type more, and the root and the outputs get `data-over`. Change the text with `data-phem-count-template`, using `{count}`, `{max}` and `{remaining}`. The default is `{count}/{max}`, or `{count}` without a maximum:
 
 ```html
 <span data-phem-count-target="output" data-phem-count-template="{remaining} characters left"></span>
 ```
 
-When the `field` targets are checkboxes, the count is the number of checked boxes, for a "3 selected" text. Give the output a server render of the count, for the time before the controller connects. The count belongs to the client, so it stays right after the morph of an event. The output has no `aria-live`: a screen reader that reads each key is noisy. Add `aria-live="polite"` to the output when your users need it.
+When the `field` targets are checkboxes, the count is the number checked, for a "3 selected" text. The output has no `aria-live`, since announcing every key is noisy; add `aria-live="polite"` if your users need it.
 
-## Select images with a preview
+## Select Images With a Preview
 
-`phem-image-input` shows the images of a file input before the upload, and makes the large images smaller in the browser:
+`phem-image-input` previews the images of a file input before the upload, and shrinks large images in the browser:
 
 ```html
 <div data-controller="phem-image-input"
@@ -3583,26 +2815,20 @@ When the `field` targets are checkboxes, the count is the number of checked boxe
 </div>
 ```
 
-After the user selects `beach.jpg`, the preview has:
-
-```html
-<div data-phem-image-input-target="preview">
-    <img src="blob:https://app.example/3f6c…" alt="beach.jpg" class="h-20 w-20 object-cover">
-</div>
-```
+When the user selects `beach.jpg`, the preview gets an `<img alt="beach.jpg">` with the `preview-class` classes.
 
 | Part | Attribute | Effect |
 |---|---|---|
 | Input | `data-phem-image-input-target="input"` | The file input |
-| Preview | `data-phem-image-input-target="preview"` | Gets an `<img>` for each image. An `<img>` target shows the first image, and its own `src` with no file |
-| Controller | `data-phem-image-input-preview-class` | The classes of each `<img>` of a preview |
-| Controller | `data-phem-image-input-max-width-value`, `-max-height-value` | The maximum size in pixels of an image (`0`, the default, is no limit) |
-| Controller | `data-phem-image-input-type-value` | The media type of the new images, such as `image/webp` |
-| Controller | `data-phem-image-input-quality-value` | The quality of a JPEG or a WebP, from `0` to `1` (`0.85`) |
+| Preview | `data-phem-image-input-target="preview"` | Gets an `<img>` per image. An `<img>` target shows the first image, or its own `src` without a file |
+| Root | `data-phem-image-input-preview-class` | The classes of each preview `<img>` |
+| Root | `data-phem-image-input-max-width-value`, `-max-height-value` | The maximum size in pixels (`0`, the default, means no limit) |
+| Root | `data-phem-image-input-type-value` | The media type of the resized images, such as `image/webp` |
+| Root | `data-phem-image-input-quality-value` | The JPEG or WebP quality, from `0` to `1` (`0.85`) |
 
-The controller element has `data-resizing` while the browser resizes, and a submit waits for the end. The previews belong to the client: the morph of an event keeps them, and they go when the handler calls `$reply->clearFiles()`. The controller dispatches `phem-image-input:resized` with the new `files`. For the rules of the resize, see [Make the images smaller before the upload](forms.md#make-the-images-smaller-before-the-upload).
+The root has `data-resizing` while the browser resizes, and a submit waits until it's done. The previews survive updates until the handler calls `$reply->clearFiles()`. The controller dispatches `phem-image-input:resized` with the new `files`. For the resize rules, see [Make the images smaller before the upload](forms.md#make-the-images-smaller-before-the-upload).
 
-## Show the text of a password
+## Show the Text of a Password
 
 `phem-reveal` shows and hides the text of a password field:
 
@@ -3613,26 +2839,21 @@ The controller element has `data-resizing` while the browser resizes, and a subm
 </div>
 ```
 
-A click on a trigger shows the text (`type="text"`), and a second click hides it again. The `toggle`, `show` and `hide` actions do the same from another element. The field keeps its value. A click on the trigger gives the focus to the trigger. When the field has the focus (for example, a keyboard shortcut calls `toggle`), it keeps the focus and its selection. After a click, the browser shows:
+Clicking the trigger switches the field to `type="text"`, and clicking again hides it. The `toggle`, `show` and `hide` actions do the same from another element, and keep the field's focus and selection. The root, field and trigger get `data-revealed`, so you can swap the label or icon in CSS, and the trigger gets `aria-pressed` (and `aria-controls` when the field has an `id`). The server can hide the text again with `data-phem-reveal-revealed-value={{ false }}`.
 
-```html
-<div data-controller="phem-reveal" data-phem-reveal-revealed-value="true" data-revealed>
-    <input type="text" name="password" ... data-revealed />
-    <button type="button" data-phem-reveal-target="trigger" aria-pressed="true" data-revealed>Show</button>
-</div>
-```
+## Select All the Rows
 
-A trigger gets `aria-controls` when the field has an `id`. Use `data-revealed` to change the label or the icon in CSS. The server can hide the text again with `data-phem-reveal-revealed-value={{ false }}`. A shown password stays a shown password after the morph of an event. In a Symfony form with live validation, the morph also keeps the value of a shown password, as it keeps the value of a hidden one.
-
-## Select all the rows
-
-`phem-checkbox-group` gives one state to a group of checkboxes, and adds a parent checkbox that checks and unchecks the items, for a "select all" box of a list or of a table:
+`phem-checkbox-group` adds a parent checkbox that checks and unchecks a group of checkboxes, for a "select all" box in a list or a table:
 
 ```html
 <table data-controller="phem-checkbox-group phem-count">
     <tr>
-        <th><input type="checkbox" aria-label="All" data-phem-checkbox-group-target="parent" /></th>
-        <th><span data-phem-count-target="output" data-phem-count-template="{count} selected"></span></th>
+        <th>
+            <input type="checkbox" aria-label="All" data-phem-checkbox-group-target="parent" />
+        </th>
+        <th>
+            <span data-phem-count-target="output" data-phem-count-template="{count} selected"></span>
+        </th>
     </tr>
     {% for row in rows %}
         <tr key={{ row.id }}>
@@ -3644,7 +2865,11 @@ A trigger gets `aria-controls` when the field has an `id`. Use `data-revealed` t
 </table>
 ```
 
-An item and the parent are native checkboxes, or [`phem-toggle`](#toggle-a-button-a-switch-or-a-checkbox) checkboxes:
+Clicking the parent checks every item, or unchecks them all when they're all checked. When only some are checked, the parent remembers them: the next clicks cycle through all, none, and the original selection. Disabled and read-only items keep their state. Each item that changes fires `input` and `change`, so `phem:bind`, `phem:live` and `phem-count` see it.
+
+The parent reflects its items: checked when all are, and indeterminate when some are. It gets `data-checked`, `data-unchecked` or `data-indeterminate`, and `aria-controls` for items with an `id`. Each user change dispatches `phem-checkbox-group:change` with `{ value }`.
+
+Items and the parent can also be [`phem-toggle`](#toggle-a-button-a-switch-or-a-checkbox) checkboxes:
 
 ```html
 <div data-controller="phem-checkbox-group" data-phem-checkbox-group-value-value='["pear"]'>
@@ -3662,74 +2887,55 @@ An item and the parent are native checkboxes, or [`phem-toggle`](#toggle-a-butto
 </div>
 ```
 
-The value of an item is its `data-value` attribute, its `value` (the `value` attribute of a native checkbox, the `value` value of a `phem-toggle` element), its key (`key={{ ... }}`), or its position.
+An item's value is its `data-value`, its `value` (a native checkbox's attribute, or a `phem-toggle`'s value), its `key`, or its position.
 
 | Value | Default | Effect |
 |---|---|---|
-| `value` | | The values of the checked items. The controller writes it after each change. When the server render gives it, the group owns the state of the items: the value sets them on load and after the morph of an event, and a server render with a new value sets it |
-| `all-values` | all the items | The values of the items that the parent checks and unchecks |
+| `value` | | The checked items' values. When the server renders it, the group owns the items' state, and a new value from the server resets them. Without it, the items' own state (for example `phem:bind`) wins |
+| `all-values` | all the items | The values the parent checks and unchecks |
 
-With no `value` in the server render, the state of the items belongs to the server render and to the user, for example with `phem:bind`.
+### Nest Groups
 
-A click on the parent checks all its items, or unchecks all of them when all are checked. When some items are checked, the parent remembers them: the next clicks go to all the items, to no item, and back to the items that were checked. A change of an item by the user is the new mixed state. A disabled item, and a read-only `phem-toggle` item, keeps its state. Each item that changes dispatches `input` and `change` (on a `phem-toggle` item, on its input), so `phem:bind`, `phem:live` and `phem-count` see the change. With `phem:live`, the changes of the fields of one `phem:bind` property go in one event.
-
-The parent shows the state of its items: it is checked when all the items are checked, and indeterminate when some of them are checked. It gets `data-checked`, `data-unchecked` or `data-indeterminate`, and `aria-controls` with the items that have an `id`. A `phem-toggle` parent also gets `aria-checked="mixed"`. The parent shows the state again after the morph of an event.
-
-A group can be an item of the group around it, for a tree of permissions. Give the element of the inner group a `data-value`:
+A group can be an item of an outer group, for a tree of permissions. Give the inner group's element a `data-value`:
 
 ```html
 <div data-controller="phem-checkbox-group">
-    <label><input type="checkbox" data-phem-checkbox-group-target="parent"> User permissions</label>
-    <label><input type="checkbox" value="view-dashboard" data-phem-checkbox-group-target="item"> View dashboard</label>
+    <label>
+        <input type="checkbox" data-phem-checkbox-group-target="parent">
+        User permissions
+    </label>
+    <label>
+        <input type="checkbox" value="view-dashboard" data-phem-checkbox-group-target="item">
+        View dashboard
+    </label>
     <div data-controller="phem-checkbox-group" data-value="manage-users">
-        <label><input type="checkbox" data-phem-checkbox-group-target="parent"> Manage users</label>
-        <label><input type="checkbox" value="create-user" data-phem-checkbox-group-target="item"> Create user</label>
-        <label><input type="checkbox" value="edit-user" data-phem-checkbox-group-target="item"> Edit user</label>
+        <label>
+            <input type="checkbox" data-phem-checkbox-group-target="parent">
+            Manage users
+        </label>
+        <label>
+            <input type="checkbox" value="create-user" data-phem-checkbox-group-target="item">
+            Create user
+        </label>
+        <label>
+            <input type="checkbox" value="edit-user" data-phem-checkbox-group-target="item">
+            Edit user
+        </label>
     </div>
 </div>
 ```
 
-The inner group is checked when all its items are checked: its `data-value` is then in the `value` of the outer group. When some of its items are checked, the outer parent is indeterminate. The outer parent checks and unchecks all the items of the inner group.
+The inner group counts as checked when all its items are, and makes the outer parent indeterminate when only some are. The outer parent checks and unchecks every item of the inner group.
 
-Each change by the user dispatches `phem-checkbox-group:change` with `{ value }`. After a click on the native row 1 of three, the parent is:
+## Show a Time in the Time Zone of the User
 
-```html
-<input type="checkbox" aria-label="All" data-phem-checkbox-group-target="parent" data-indeterminate />
-```
-
-After a click on **Apple** in the group of `phem-toggle` checkboxes, the browser shows:
-
-```html
-<div data-controller="phem-checkbox-group" data-phem-checkbox-group-value-value="[&quot;apple&quot;,&quot;pear&quot;]">
-    <label>
-        <span role="checkbox" data-controller="phem-toggle" data-phem-checkbox-group-target="parent" data-phem-toggle-checked-value="false" data-phem-toggle-indeterminate-value="true" tabindex="0" aria-checked="mixed" data-indeterminate=""></span>
-        All
-    </label>
-    <label>
-        <span role="checkbox" data-controller="phem-toggle" data-value="apple" data-phem-checkbox-group-target="item" data-phem-toggle-checked-value="true" tabindex="0" aria-checked="true" data-phem-toggle-indeterminate-value="false" data-checked="">
-            <input type="checkbox" name="fruits[]" value="apple" hidden="" data-phem-toggle-target="input" tabindex="-1" aria-hidden="true">
-        </span>
-        Apple
-    </label>
-    ...
-    <label>
-        <span role="checkbox" data-controller="phem-toggle" data-value="plum" data-phem-checkbox-group-target="item" data-phem-toggle-checked-value="false" tabindex="0" aria-checked="false" data-unchecked="">
-            <input type="checkbox" name="fruits[]" value="plum" hidden="" data-phem-toggle-target="input" tabindex="-1" aria-hidden="true">
-        </span>
-        Plum
-    </label>
-</div>
-```
-
-## Show a time in the time zone of the user
-
-The server has no session, so it does not know the time zone of the user. `phem-time` shows the `datetime` of a `<time>` element in the time zone and the language of the browser:
+The server has no session, so it doesn't know the user's time zone. `phem-time` shows a `<time>` element's `datetime` in the browser's time zone and language:
 
 ```html
 <time datetime={{ comment.createdAt|date('c') }} data-controller="phem-time">{{ comment.createdAt|date('Y-m-d H:i') }} UTC</time>
 ```
 
-The browser shows a relative time, and the full date in the `title`:
+The browser shows a relative time, with the full date in the `title`:
 
 ```html
 <time datetime="2026-11-11T13:57:00+00:00" data-controller="phem-time" data-past title="November 11, 2026 at 2:57 PM">3 minutes ago</time>
@@ -3740,11 +2946,16 @@ The browser shows a relative time, and the full date in the `title`:
 | `format` | `relative` | `relative` ("3 minutes ago", "in 30 seconds"), `date`, `time` or `datetime` |
 | `date-style`, `time-style` | | The style of `date`, `time` and `datetime`: `short`, `medium`, `long` or `full` |
 
-The language is the `lang` attribute of the element or of the page. A Symfony locale such as `fr_FR` works as the tag `fr-FR`, and a language that the browser does not know gives the language of the browser. A relative time updates while the page shows. The element gets `data-past` or `data-future`, and a `title` when the server render gives none. When a future time comes, the element gets `data-past` and dispatches `phem-time:reached`, which bubbles to the controllers around it. Use `data-future` for a countdown:
+The language comes from the element's or the page's `lang` (a Symfony locale like `fr_FR` works). A relative time keeps updating. Render text that's correct in every time zone, like the UTC time, for the moment before the controller connects.
+
+The element gets `data-past` or `data-future`. When a future time arrives, it switches to `data-past` and dispatches `phem-time:reached`, which bubbles. Use `data-future` for a countdown:
 
 ```html
 <p class="resend">
-    <span>You can ask for a new code <time datetime={{ resendAt|date('c') }} data-controller="phem-time">soon</time>.</span>
+    <span>
+        You can ask for a new code
+        <time datetime={{ resendAt|date('c') }} data-controller="phem-time">soon</time>.
+    </span>
     <button onClick={{ resend }}>Send a new code</button>
 </p>
 ```
@@ -3754,11 +2965,9 @@ The language is the `lang` attribute of the element or of the page. A Symfony lo
 .resend:not(:has(time[data-future])) span { display: none; }
 ```
 
-The text before the controller connects is the server render, so give it a text that is correct in all time zones, such as the UTC time. The text belongs to the client: after the morph of an event, the controller shows it again, also for a new `datetime`.
+## Focus a Field After an Event
 
-## Focus a field after an event
-
-`phem-autofocus` focuses its element when the element connects. The native `autofocus` attribute works only on page load, but this controller also works when an event adds the element:
+`phem-autofocus` focuses its element when it connects. The native `autofocus` attribute only works on page load, but this controller also works when an event adds the element:
 
 ```twig
 {% if editing %}
@@ -3768,13 +2977,11 @@ The text before the controller connects is the server render, so give it a text 
 
 To focus a child, put the controller on a parent and add `data-phem-autofocus-target="focus"` to the child.
 
-The element gets the focus on page load and in the morph of an event that the user started. A push or a refresh of the server doesn’t move the focus. It doesn’t steal the focus from a field the user is editing.
+The focus moves on page load and after an event the user started. A server push or refresh doesn't move it, and it never steals the focus from a field the user is editing. To scroll to a new element without focusing it, see [Scroll to a new item after an event](events.md#scroll-to-a-new-item-after-an-event).
 
-To scroll to a new element with no focus, see [Scroll to a new item after an event](events.md#scroll-to-a-new-item-after-an-event).
+### Open the iOS Keyboard After a Round Trip
 
-### Open the iOS keyboard after a round trip
-
-iOS opens the keyboard only for a focus inside a tap. After a server round trip, such as a Turbo visit or the morph of an event, the field gets the focus but no keyboard opens. Add `data-phem-autofocus-keyboard` to the link or to the event element that shows the field:
+iOS only opens the keyboard for a focus during a tap. After a round trip, like a Turbo visit or an event, the field gets the focus but no keyboard. Add `data-phem-autofocus-keyboard` to the link or the event element that shows the field:
 
 ```html
 <a href="/search" data-phem-autofocus-keyboard>Search</a>
@@ -3782,15 +2989,9 @@ iOS opens the keyboard only for a focus inside a tap. After a server round trip,
 <button onClick={{ edit }} data-phem-autofocus-keyboard>Edit</button>
 ```
 
-During the tap, a hidden field takes the focus and the keyboard opens. The hidden field has the name of the link or the button (its `aria-label`, its `aria-labelledby` or its text) and `aria-busy="true"`, so a screen reader reads a field that loads, for example "Search, busy". The keyboard stays open when the `phem-autofocus` field takes the focus, also inside an open `<dialog>`. These edge cases apply:
+During the tap, a hidden field takes the focus so the keyboard opens, and the keyboard stays open when the `phem-autofocus` field takes over. If no field takes the focus, or the visit fails or is cancelled, the keyboard closes. The link must start a Turbo Drive visit: a link loaded in a `<turbo-frame>` doesn't open the keyboard.
 
-- **No field takes the focus**: the keyboard closes, and the element that had the focus before the tap gets it back
-- **The visit is cancelled or fails**: when a listener cancels the visit or its fetch fails, the keyboard closes right away; a visit that takes more than 30s closes it too
-- **Slow network**: the keyboard opens before the new page shows
-- **The user is editing a field**: the attribute does nothing
-- **Turbo Frames**: the link must start a Turbo Drive visit; a link that a `<turbo-frame>` loads doesn’t open the keyboard
-
-## Ask for confirmation before an event
+## Ask for Confirmation Before an Event
 
 `phem-confirm` asks the user to confirm before an event goes to the server:
 
@@ -3799,11 +3000,11 @@ During the tap, a hidden field takes the focus and the keyboard opens. The hidde
         data-phem-confirm-message-value="Delete this item?">Delete</button>
 ```
 
-With no `message` value, the question is “Are you sure?”. When the user cancels, the browser sends no event.
+Without a `message` value, the question is "Are you sure?". If the user cancels, no event is sent.
 
-### Ask in a dialog of the page
+### Ask in a Dialog of the Page
 
-By default, `window.confirm()` asks the question. To ask it in a `<dialog>` of your page, give the selector of the dialog in the `dialog` value:
+By default, `window.confirm()` asks. To ask in a `<dialog>` of your page instead, pass its selector in the `dialog` value:
 
 ```html
 <button onClick={{ clear }} data-controller="phem-confirm"
@@ -3820,23 +3021,56 @@ By default, `window.confirm()` asks the question. To ask it in a `<dialog>` of y
 </dialog>
 ```
 
-When the user clicks **Empty bag**, the controller does these steps:
+When the user clicks **Empty bag**, the controller holds the event, puts the `message` value in the dialog's `[data-phem-confirm-message]` elements and the `accept` value in its `[data-phem-confirm-accept]` elements, and opens the dialog. If the dialog closes with the return value `confirm`, the held event goes. Any other close (**Back**, Escape, a backdrop click) sends nothing.
 
-1. It holds the event: no event goes to the server yet.
-2. It puts the `message` value in the `[data-phem-confirm-message]` elements of the dialog, and the `accept` value in its `[data-phem-confirm-accept]` elements. With no `accept` value, the accept button keeps the label of the page.
-3. It opens the dialog with `showModal()`.
-4. When the dialog closes with the return value `confirm`, the held event goes, with the values of the click. Any other close, such as **Back**, Escape or a tap on the backdrop, sends no event.
+Afterwards, the dialog gets its original texts back, so one dialog in your layout can serve every `phem-confirm` on the page, and the `data-phem-guard` elements too (see [Unsaved changes](forms.md#warn-about-unsaved-changes)). Give the dialog an accessible description, such as `aria-describedby` on the message, so screen readers read the question.
 
-A tap on the backdrop has the same rule as in [`phem-dialog`](#open-a-modal-dialog).
+If an update replaces or removes the element of the event while the dialog is open, the event is dropped and the dialog closes, so the user has to click again. If the selector doesn't find a usable `<dialog>`, the browser logs an error and falls back to `window.confirm()`.
 
-When the question ends, the dialog gets the texts of the page again. So one dialog can serve all the `phem-confirm` elements of the page, and the `data-phem-guard` elements too (see [Unsaved changes](forms.md#warn-about-unsaved-changes)): put it once in the layout. Give the dialog an accessible description, such as `aria-describedby` on the message, so a screen reader reads the question.
+## Controller Reference
 
-These edge cases apply:
+Each controller has its own key in `assets/controllers.json`, under `@phem/phem`. Enable it with `{ "enabled": true, "fetch": "lazy" }`.
 
-- **A morph while the dialog asks**: the morph does not change the dialog, its texts or its `open` attribute
-- **A morph or a removal of the element of the event**: the event drops and the dialog closes. After the morph, the handler can belong to another component, so the event could run on the wrong item. The user clicks again
-- **A new question while the dialog asks**: the new question replaces the open question
-- **A Turbo visit while the dialog asks**: the event drops when Turbo caches the page (`turbo:before-cache`). The dialog closes and gets the texts of the page again, so a visit back shows no old question
-- **The dialog cannot ask**: when the selector is not valid, finds no `<dialog>`, or finds a dialog that is open with no question, the browser logs an error and `window.confirm()` asks
-
-A field with a `phem-confirm` gets the value of the server render while the dialog is open. When the user confirms, the event sends the value that the user chose, and the server render shows it.
+| Key | Controller | Section |
+|---|---|---|
+| `accordion` | `phem-accordion` | [Accordion](#open-one-item-of-an-accordion-at-a-time) |
+| `autofocus` | `phem-autofocus` | [Focus after an event](#focus-a-field-after-an-event) |
+| `avatar` | `phem-avatar` | [Avatar](#show-an-avatar-with-a-fallback) |
+| `button` | `phem-button` | [Button keyboard](#give-an-element-the-keyboard-of-a-button) |
+| `checkbox-group` | `phem-checkbox-group` | [Select all](#select-all-the-rows) |
+| `clipboard` | `phem-clipboard` | [Clipboard](#copy-text-to-the-clipboard) |
+| `collapsible` | `phem-collapsible` | [Show and hide](#show-and-hide-a-section) |
+| `combobox` | `phem-combobox` | [Combobox](#suggest-values-while-the-user-types) |
+| `confirm` | `phem-confirm` | [Confirmation](#ask-for-confirmation-before-an-event) |
+| `context-menu` | `phem-context-menu` | [Context menu](#open-a-menu-on-a-right-click) |
+| `count` | `phem-count` | [Character count](#count-the-characters-of-a-field) |
+| `depends` | `phem-depends` | [Dependent section](#show-a-section-from-the-value-of-a-field) |
+| `dialog` | `phem-dialog` | [Dialog and drawer](#open-a-modal-dialog) |
+| `drawer-provider` | `phem-drawer-provider` | [Indent the page](#indent-the-page-behind-a-drawer) |
+| `field` | `phem-field` | [Field validation](#validate-a-field-in-the-browser) |
+| `form` | `phem-form` | [Field validation](#submit-the-form) |
+| `image-input` | `phem-image-input` | [Image preview](#select-images-with-a-preview) |
+| `install` | `phem-install` | [Add an install button](pwa.md#add-an-install-button) |
+| `menu` | `phem-menu` | [Menu](#build-a-menu-of-actions) |
+| `menubar` | `phem-menubar` | [Menu bar](#build-a-menu-bar) |
+| `navigation-menu` | `phem-navigation-menu` | [Navigation menu](#build-a-navigation-menu) |
+| `number-field` | `phem-number-field` | [Number field](#edit-a-number-with-steps) |
+| `optimistic` | `phem-optimistic` | [Update the page before the server answers](client-side.md#update-the-page-before-the-server-answers) |
+| `otp-field` | `phem-otp-field` | [One-time code](#enter-a-one-time-code) |
+| `palette` | `phem-palette` | [Palette](#let-the-user-pick-a-palette) |
+| `popover` | `phem-popover` | [Popover](#show-a-popover) |
+| `radio-group` | `phem-radio-group` | [Radio group](#choose-one-option-in-a-radio-group) |
+| `reveal` | `phem-reveal` | [Password](#show-the-text-of-a-password) |
+| `scroll-area` | `phem-scroll-area` | [Scrollbars](#show-custom-scrollbars) |
+| `scrollspy` | `phem-scrollspy` | [Section in view](#mark-the-section-in-view) |
+| `select` | `phem-select` | [Select](#select-a-value-from-a-list) |
+| `slider` | `phem-slider` | [Slider](#select-a-value-on-a-slider) |
+| `sortable` | `phem-sortable` | [Drag and drop](#sort-a-list-with-drag-and-drop) |
+| `tabs` | `phem-tabs` | [Tabs](#switch-between-tabs) |
+| `theme` | `phem-theme` | [Theme](#switch-between-a-light-and-a-dark-theme) |
+| `time` | `phem-time` | [Local time](#show-a-time-in-the-time-zone-of-the-user) |
+| `toast` | `phem-toast` | [Toasts](#show-toast-messages) |
+| `toggle` | `phem-toggle` | [Toggle, switch, checkbox](#toggle-a-button-a-switch-or-a-checkbox) |
+| `toggle-group` | `phem-toggle-group` | [Toggle group](#press-one-button-of-a-group) |
+| `toolbar` | `phem-toolbar` | [Toolbar](#group-controls-in-a-toolbar) |
+| `tooltip` | `phem-tooltip` | [Tooltip](#show-a-tooltip) |

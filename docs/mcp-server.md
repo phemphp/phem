@@ -1,12 +1,12 @@
-# Connect a coding agent to the MCP server
+# Connect a Coding Agent to the MCP Server
 
-`phemc mcp` is the Model Context Protocol (MCP) server of Phem. A coding agent (Claude Code, Cursor, VS Code, Codex or any MCP client) calls its tools to read the docs of the installed version of Phem, to find the components and the examples of the installed packages, and to check its `.phem` code with the compiler. This page shows you how to add the server to a project.
+`phemc mcp` is Phem's Model Context Protocol (MCP) server. A coding agent like Claude Code, Cursor, VS Code or Codex calls its tools to read the docs of your installed Phem version, find the components and examples of your installed packages, and check its `.phem` code with the compiler.
 
-The server is a command of the `phemc` binary, so each app that installs `phem/phem` has it as `vendor/bin/phemc mcp`. It runs on the computer of the developer, on stdin and stdout, and it needs no network and no API key. For the workflow that the agent follows, see [Use Phem with coding agents](ai-agents.md).
+Every app that installs `phem/phem` already has it as `vendor/bin/phemc mcp`. It runs locally on stdin and stdout and needs no network or API key. For the workflow the agent follows, see [Use Phem with coding agents](ai-agents.md).
 
-## Know the tools
+## Know the Tools
 
-The server gives six tools. Each tool gives the same text as a `phemc` command:
+The server has six tools. Each returns the same text as a `phemc` command:
 
 | Tool | What the agent gets | Same as |
 |---|---|---|
@@ -17,35 +17,32 @@ The server gives six tools. Each tool gives the same text as a `phemc` command:
 | `phem_examples` | The examples of the packages, as complete files | `phemc examples <name>` |
 | `phem_check` | The errors and the warnings of a file or of a draft | `phemc check <file>` |
 
-When the agent connects, the server gives it the workflow in its `instructions`: search, read the best keys, start from an example, then check each file. The tools read the project again for each call, and they write nothing. For the arguments of each tool, see [Tool reference](#tool-reference).
+When the agent connects, the server sends it the workflow in its `instructions`: search, read the best keys, start from an example, then check each file. The tools read the project fresh on every call and never write anything. The arguments are in the [Tool Reference](#tool-reference).
 
-## Prepare the project
+## Prepare the Project
 
-The server needs these items:
+The server needs `phem/phem` installed (`composer require phem/phem` gives you `vendor/bin/phemc`) and PHP on the agent's machine, because `vendor/bin/phemc` is a PHP script that starts the binary for your platform.
 
-- **`phem/phem` in the project**: `composer require phem/phem` installs `vendor/bin/phemc`
-- **PHP on the computer of the agent**: `vendor/bin/phemc` is a PHP script that starts the binary of your platform
-- **The project root**: the server reads `composer.json`, `vendor/` and the source directory from its working directory. When the agent starts the server in another directory, give the project root with `--project <dir>`
-- **The source directory**: give `--src <dir>` when the `.phem` files of the app aren't in `src/`. The path is relative to the project root
+It reads `composer.json`, `vendor/` and the source directory from its working directory. If the agent starts it somewhere else, pass the project root with `--project`. If your `.phem` files aren't in `src/`, pass `--src` (relative to the project root):
 
 ```sh
 vendor/bin/phemc mcp                                  # in the project root
 vendor/bin/phemc mcp --project /path/to/app --src app # from another directory
 ```
 
-Commit the config file of the agent, so all the developers of the project get the server.
+Commit the agent's config file, so everyone on the project gets the server.
 
-## Add the server to the agent
+## Add the Server to the Agent
 
 ### Claude Code
 
-Run this command from the project root:
+Run this from the project root:
 
 ```sh
 claude mcp add --scope project phem -- vendor/bin/phemc mcp
 ```
 
-The command writes `.mcp.json`:
+It writes `.mcp.json`:
 
 ```json
 {
@@ -58,9 +55,9 @@ The command writes `.mcp.json`:
 }
 ```
 
-Claude Code starts the server in the directory where you start `claude`, so start it in the project root. Run `/mcp` to see the server and its tools. Claude Code asks you to approve a server of `.mcp.json` the first time.
+Claude Code starts the server in the directory where you run `claude`, so start it in the project root. It asks you to approve the server the first time. Run `/mcp` to see the server and its tools.
 
-The [Phem plugin](ai-agents.md#use-claude-code) starts the same server in the project root, so you don't need `.mcp.json` with the plugin. The plugin also adds the skills, the check hook and the language server.
+With the [Phem plugin](ai-agents.md#use-claude-code) you don't need `.mcp.json`: the plugin starts the same server, along with the skills, the check hook and the language server.
 
 ### Cursor
 
@@ -95,7 +92,7 @@ Add the server to `.vscode/mcp.json` in the project root. VS Code uses the `serv
 }
 ```
 
-Run **MCP: List Servers** from the Command Palette to start the server and to see its tools in the agent mode of the chat.
+Run **MCP: List Servers** from the Command Palette to start the server and see its tools in the chat's agent mode.
 
 ### Codex
 
@@ -107,18 +104,18 @@ command = "vendor/bin/phemc"
 args = ["mcp"]
 ```
 
-Codex reads the config file of a project only when you trust the project. Start `codex` in the project root.
+Codex reads a project's config file only when you trust the project. Start `codex` in the project root.
 
-### Another agent
+### Another Agent
 
-An agent that supports MCP servers on stdio takes a command and its arguments. Give absolute paths when you don't know the working directory of the server:
+Any agent that supports stdio MCP servers takes a command and its arguments. Use absolute paths when you don't know the server's working directory:
 
 - **Command**: `/path/to/app/vendor/bin/phemc`
 - **Arguments**: `mcp`, `--project`, `/path/to/app`, and `--src <dir>` when the source directory isn't `src`
 
-### PHP in a container
+### PHP in a Container
 
-When PHP runs only in a container, start the server in the container. Use `-T`, so Docker gives the messages on stdin and stdout with no terminal:
+If PHP only runs in a container, start the server there. Pass `-T` so Docker connects stdin and stdout without a terminal:
 
 ```json
 {
@@ -131,11 +128,11 @@ When PHP runs only in a container, start the server in the container. Use `-T`, 
 }
 ```
 
-Replace `php` with the name of the service of your app. The paths that `phem_check` gives are relative to the project root, so they are the same in the container and on the computer.
+Replace `php` with your app's service name. `phem_check` reports paths relative to the project root, so they match inside and outside the container.
 
-## Check the server
+## Check the Server
 
-Send an `initialize` message and a tool call to the server, from the project root:
+From the project root, send an `initialize` message and a tool call:
 
 ```sh
 printf '%s\n' \
@@ -144,16 +141,24 @@ printf '%s\n' \
   | vendor/bin/phemc mcp
 ```
 
-The server gives one response on each line. The first result of the search is an example of the [Base UI components](ui.md):
+The server answers one response per line. Here the first search result is an example from the [Base UI components](ui.md):
 
 ```text
 {"id":1,"jsonrpc":"2.0","result":{"capabilities":{"tools":{"listChanged":false}},"instructions":"Phem: `.phem` files are PHP with markup literals, …","protocolVersion":"2025-06-18","serverInfo":{"name":"phem","title":"Phem","version":"0.6.0"}}}
 {"id":2,"jsonrpc":"2.0","result":{"content":[{"text":"# Search: confirmation dialog\n\n…1. `Phem\\Ui\\Examples\\DialogCloseConfirmationDemo` (example) …","type":"text"}],"isError":false}}
 ```
 
-## Tool reference
+## Troubleshoot
 
-The arguments of each tool, and the command that gives the same text:
+- **A tool returns `source directory `src` does not exist`**: the server isn't running in the project root. Pass `--project <dir>`, or `--src <dir>` if your source directory has another name.
+- **The agent shows no tools**: the agent can't start the command. Run the configured command in a terminal from the same directory. Check that `vendor/bin/phemc` exists (`composer install`) and that `php` is on the agent's `PATH`.
+- **A package's components are missing**: the server reads what Composer installed. Run `composer install` and call the tool again; no restart needed.
+- **The docs are for an old version**: the docs are built into the binary. Run `composer update phem/phem`, then restart the server.
+
+> [!WARNING]
+> The server runs the project's `vendor/bin/phemc`. Only add it to projects you trust.
+
+## Tool Reference
 
 | Tool | Arguments | Same as |
 |---|---|---|
@@ -164,19 +169,9 @@ The arguments of each tool, and the command that gives the same text:
 | `phem_examples` | optional `name` and `package` | `phemc examples [<name>]` |
 | `phem_check` | `path`, `code`, or both | `phemc check <file>`, or `phemc check - --stdin-path <path>` with the code |
 
-The server has these properties:
+`phem_check` compiles the project in memory, with `code` in place of the file at `path`, and returns the diagnostics of that file only, one per line (`- 6:35 error E011: ...`, lines and columns from 1). `path` must be relative to the project, with no `..`.
 
-- **Transport**: one JSON-RPC 2.0 message on each line. The logs go to stderr. It knows the protocol versions `2025-06-18`, `2025-03-26` and `2024-11-05`, and it gives the agent a short workflow in its `instructions`
-- **Fresh data**: it reads the project again for each call, so a tool gives the components and the code of the moment
-- **Read only**: the tools write nothing. `phem_check` compiles the project in memory, with the `code` in place of the file of `path`, and gives the diagnostics of this file only, one line each (`- 6:35 error E011: ...`, with lines and columns from 1). `path` must be a relative path in the project, with no `..`
-- **Robust**: a line that isn't JSON or UTF-8 gets a parse error, and a failure of one call is a tool error: the server goes on. With protocol version `2025-03-26`, a batch (a JSON array of messages) gets one array of responses
-- **Errors**: a missing key (with the closest keys), a wrong argument, or a project that `phemc` can't read is a tool error (`isError`), so the agent reads it and tries again. An unknown tool or method is a protocol error
+Protocol details:
 
-## Troubleshoot
-
-- **A tool gives `source directory `src` does not exist`**: the server doesn't run in the project root. Give `--project <dir>`, or give `--src <dir>` when the source directory has another name
-- **The agent shows no tools**: the agent can't start the command. Run the command of the config in a terminal, from the same directory. Check that `vendor/bin/phemc` exists (`composer install`) and that `php` is on the `PATH` of the agent
-- **The components of a package are missing**: the server reads the packages that Composer installed. Run `composer install`, then call the tool again. The server needs no restart
-- **The docs are of an old version**: the docs are in the binary. Run `composer update phem/phem`, then restart the server
-
-The server runs the `vendor/bin/phemc` of the project. Add it only to projects that you trust.
+- **Transport**: one JSON-RPC 2.0 message per line; logs go to stderr. Supported protocol versions are `2025-06-18`, `2025-03-26` and `2024-11-05`. With `2025-03-26`, a batch (a JSON array of messages) gets an array of responses.
+- **Errors**: a missing key (with the closest keys), a wrong argument, or a project `phemc` can't read is a tool error (`isError`), so the agent can read it and retry. An unknown tool or method is a protocol error. A line that isn't valid JSON or UTF-8 gets a parse error, and the server keeps running after any failed call.

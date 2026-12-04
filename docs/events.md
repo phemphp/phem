@@ -1,34 +1,53 @@
-# Handle events
+# Handle Events
 
-This guide shows you how to respond when the user clicks, types or changes a field. It covers drops and pastes, loads on view and polls, handler arguments, services in handlers, loading states, key filters and event modifiers, the wait before an event, redirects, browser events for your JavaScript, and code that runs around every handler. For forms, see [Handle forms](forms.md). For the syntax of the `on*` attributes and the `phem:*` directives, see [The `.phem` syntax](syntax.md).
+When someone clicks a button or types in a field, Phem runs a PHP method on the server and updates the page with the result. Forms have [their own guide](forms.md), and the syntax of the `on*` attributes and `phem:*` directives is in [The `.phem` syntax](syntax.md).
 
-## Respond to a click, a key or a change
+## Respond to a Click, a Key or a Change
 
-Give a handler to an `on*` attribute, and the browser sends an event to the server when the user acts. With `onClick={{ save }}`, the server runs the `save` handler, renders the components that can change and returns only the HTML that changed. The browser then morphs that HTML into the page.
+Pass a method to an `on*` attribute:
 
-A handler can take a `Phem\Event` argument with these properties:
+```php title="src/Ui/LikeButton.phem"
+#[Component]
+final class LikeButton
+{
+    #[State] public int $likes = 0;
 
-| Property | Value |
-|---|---|
-| `$e->type` | The type of the DOM event, such as `click`, `change` or `submit`, or `visible`, `poll` or `call` for the events that the browser makes itself |
-| `$e->value` | The value of the element. A controller can show another text in a field: the input of `phem-combobox` gives the text of the user, and no text for the label of the selection (see [Select one item of a list of the server](controllers.md#select-one-item-of-a-list-of-the-server)) |
-| `$e->checked` | Whether a checkbox is checked |
-| `$e->key` | The key of a key event |
-| `$e->form` | The form fields, by name; a submit, a change or a click sends them (see [Map a form to an object](forms.md#map-a-form-to-an-object)) |
-| `$e->files` | The files of the form, or the list of the files of a drop or a paste (see [Accept file uploads](forms.md#accept-file-uploads)) |
-| `$e->text` | The text of a drop or a paste, or `null` for other events |
+    public function like(): void
+    {
+        ++$this->likes;
+    }
 
-To reply, a handler takes a `Phem\Reply` argument. Each call of a handler gets its own reply, with these methods:
+    public function render(): Node
+    {
+        return <button onClick={{ like }}>♥ {{ likes }}</button>;
+    }
+}
+```
 
-| Method | Effect |
-|---|---|
-| `$reply->toast('Saved')` | Shows a toast message after the morph (see [Show toast messages](controllers.md#show-toast-messages)) |
-| `$reply->announce('3 results')` | Tells a screen reader, with no toast on the screen (see [Announce a change to screen readers](#announce-a-change-to-screen-readers)) |
-| `$reply->dispatch('saved', ['id' => 1])` | Sends a browser event to your JavaScript (see [Send events to your JavaScript](#send-events-to-your-javascript)) |
-| `$reply->refresh()` | Renders the full page after the handler |
-| `$reply->clearFiles()` | Empties the file inputs of the submit in the browser (see [Accept file uploads](forms.md#accept-file-uploads)) |
+Each click sends a request. Phem runs `like()`, renders the component again, and morphs the new HTML into the page, so focus and scroll position don't move.
 
-A handler declares the `Event`, the `Reply`, both or none, at any position:
+Only the components that can change render again: the handler's component, the components whose state changed, and children that get new props. If a handler changes something that another component shows, such as a form that adds a row to a list elsewhere, call `$reply->refresh()` to render the whole page.
+
+A disabled control has no handler. With `<button onClick={{ publish }} disabled={{ not ready }}>`, the server doesn't register `publish` while `ready` is false, so a forged click or a click that waited in the queue can't run it (see [A disabled element has no handler](security.md#a-disabled-element-has-no-handler)).
+
+## Read the Event
+
+Add a `Phem\Event` parameter when the handler needs to know what happened:
+
+```php
+public function search(Event $e): void
+{
+    $this->query = $e->value;
+}
+```
+
+`$e->value` is the element's value, `$e->checked` tells whether a checkbox is checked, and `$e->key` is the pressed key. The [reference](#event-and-reply-reference) lists them all.
+
+On a text field, `onChange` waits until the user stops typing for 150 ms, so you don't get one request per key. [Change the wait](#control-when-typing-sends-an-event) if you need to.
+
+## Reply to the Browser
+
+Add a `Phem\Reply` parameter to show a toast, tell a screen reader, send a browser event, or render the whole page:
 
 ```php
 use Phem\{Event, Node, Reply};
@@ -45,8 +64,7 @@ final class PhotoForm
         $this->photos->store($e->files['photo']);
 
         $reply->clearFiles();
-        $reply->refresh();
-        $reply->dispatch('saved', ['id' => 1]);
+        $reply->toast('Saved');
     }
 
     public function render(): Node
@@ -61,17 +79,13 @@ final class PhotoForm
 }
 ```
 
-By default, only the component of the handler, the components whose state changed and their children with new props render again. Call `$reply->refresh()` in a handler to render the full page after it, for example when a form adds a row to a list in another component.
+A handler can declare the `Event`, the `Reply`, both or neither, in any position. Each handler call gets its own reply. See the [reference](#event-and-reply-reference) for every method.
 
-`onChange` on a text field fires as the user types. The browser waits until the user stops typing for 150 ms before it sends the event (see [Control when typing sends an event](#control-when-typing-sends-an-event)).
+## Respond to a Drop, a Paste or a Right-Click
 
-A disabled control has no handler for the events that the browser doesn’t send to it. With `<button onClick={{ publish }} disabled={{ not ready }}>`, the server doesn’t register `publish` while `ready` is false, so a click that a user sends by hand, or a second click that waited in the queue, doesn’t run it (see [A disabled element has no handler](security.md#a-disabled-element-has-no-handler)).
+These events go to the server too: `onDragStart`, `onDragOver`, `onDrop`, `onPaste`, `onContextMenu`, `onPointerDown`, `onPointerUp` and `onScroll` (see [the full list](syntax.md#event-handlers)).
 
-## Respond to a drop, a paste or a right-click
-
-These events also go to the server: `onDragStart`, `onDragOver`, `onDrop`, `onPaste`, `onContextMenu`, `onPointerDown`, `onPointerUp` and `onScroll`. For the data of a JavaScript library, see [Call a handler from your JavaScript](#call-a-handler-from-your-javascript). For the full list, see [The `.phem` syntax](syntax.md#event-handlers).
-
-A drop and a paste send their files. The handler gets them in `$e->files`, as a list of Symfony `UploadedFile` objects:
+A drop or a paste sends its files. The handler gets them in `$e->files` as a list of Symfony `UploadedFile` objects:
 
 ```php
 #[Component]
@@ -105,25 +119,19 @@ final class PhotoDrop
 }
 ```
 
-The browser sends the drop as `multipart/form-data`, as a submit with files. The same limits apply (see [Limit the upload size](forms.md#limit-the-upload-size)). A drop or a paste with no files, such as a paste of text, sends an event with an empty `$e->files`. The handler gets the text in `$e->text`. A paste fires before the browser puts the text in the field, so `$e->value` is the old value of the field.
+The same [upload size limits](forms.md#limit-the-upload-size) as a form apply. A drop or paste of plain text sends an empty `$e->files`, and the text is in `$e->text`. A paste fires before the text lands in the field, so `$e->value` still holds the old value.
 
-The browser cancels the default action of some events for you:
+`onDrop` cancels the browser's default (opening the file), except for a text drop into a text field. `onContextMenu` cancels the browser's menu, so you can render your own. `onPaste` keeps the default, so the text still goes in the field.
 
-| Event | Default action |
-|---|---|
-| `onDrop` | Cancelled: the browser does not open the dropped file. The user can drop in the element and in its children. A drop of text with no files in a text field or an editable element keeps its default action: the text goes in the field. |
-| `onContextMenu` | Cancelled: the browser does not show its own menu, so the server can render a menu. |
-| `onPaste` | Kept: the pasted text goes in the field. |
-
-`onDragOver` and `onScroll` fire many times each second. Only the element that scrolls gets its `onScroll`: a scroll does not bubble. While an event of the same handler waits in the queue, a new event takes its place, so the server gets the last event only. Add `phem:throttle` to send at most one event in a period (see [Control when typing sends an event](#control-when-typing-sends-an-event)):
+`onDragOver` and `onScroll` fire many times a second. While one event waits in the queue, a newer event of the same handler replaces it, so the server only gets the latest. Add `phem:throttle` to send at most one per period:
 
 ```html
 <div onScroll={{ track }} phem:throttle={{ 200 }}>…</div>
 ```
 
-## Pass arguments to a handler
+## Pass Arguments to a Handler
 
-Call the handler in the `on*` attribute to give it values of the render. The call doesn’t run during the render: Phem keeps the handler and its arguments, and runs them when the user clicks:
+Call the handler in the `on*` attribute to pass it values from the render. The call doesn't run during the render: Phem keeps the handler and its arguments, and runs them on click.
 
 ```php
 enum CancelReason: string
@@ -168,13 +176,11 @@ final class CancelOrder
 }
 ```
 
-A click on “Out of stock” runs `pickReason(CancelReason::OutOfStock)`, and a click on “Clear” runs `pickReason(null)`. The handler gets the enum case, not the string `'out_of_stock'`.
+Clicking "Out of stock" runs `pickReason(CancelReason::OutOfStock)`, and clicking "Clear" runs `pickReason(null)`. Arguments keep their PHP value: the handler gets the enum case, not the string `'out_of_stock'`, and an entity stays an entity.
 
-The arguments go to the first parameters of the handler, in order. The other parameters get the event, the reply, the services and the user, as before: `pickReason(?CancelReason $reason, Event $e)` also gets the event. An argument keeps its PHP value: an enum case stays an enum case, and an entity stays an entity.
+The browser can't change the arguments. It only sends the handler's id, which includes a fingerprint of the arguments, so you don't need to re-check them the way you would a `value` attribute read from `$e->value`.
 
-The browser can’t change an argument. The browser sends only the handler id, and the id contains a fingerprint of the arguments. The server renders the component again and finds the handler with the same id. A handler that read `$e->value` from a `value` attribute had to check the value again. A handler with arguments doesn’t.
-
-Phem gives the `Event` and the `Reply` after the arguments of the call:
+The arguments fill the first parameters in order. Put the `Event`, the `Reply` and any services after them:
 
 ```php
 public function remove(int $index, Reply $reply): void
@@ -186,7 +192,7 @@ public function remove(int $index, Reply $reply): void
 // <button onClick={{ remove(loop.index0) }}>Remove</button>
 ```
 
-A call also works for a closure prop. The child adds its arguments after the arguments of the parent. Here, a shirt has a print on the front and on the back, and each print gets its own size picker:
+A call works for a closure prop too. The child's arguments come after the parent's. Here, each print of a shirt gets its own size picker:
 
 ```php
 enum Size: string
@@ -200,7 +206,13 @@ function SizePicker(Closure $onPick): Node
 {
     $sizes = Size::cases();
 
-    return <div>{% for size in sizes %}<button key={{ size.value }} onClick={{ onPick(size) }}>{{ size.name }}</button>{% endfor %}</div>;
+    return (
+        <div>
+            {% for size in sizes %}
+                <button key={{ size.value }} onClick={{ onPick(size) }}>{{ size.name }}</button>
+            {% endfor %}
+        </div>
+    );
 }
 
 #[Component]
@@ -226,9 +238,9 @@ final class ShirtOrder
 }
 ```
 
-A click on “Large” in the second picker runs `pickSize('back', Size::Large)`. The state keeps the value of the case (`'l'`): a property typed as one enum gets its case back after an event, but the items of an array stay strings.
+Clicking "Large" in the second picker runs `pickSize('back', Size::Large)`. The state stores the case's value (`'l'`): a property typed as an enum gets its case back after an event, but array items stay strings.
 
-`phemc` checks a call of a method of the class component (error E047): the number of arguments, an argument for an `Event` or a `Reply` parameter, a named argument, and a literal of another type (`pickReason('out_of_stock')` gives a string to a `?CancelReason` parameter):
+`phemc` checks calls to the class's methods (E047): the number of arguments, named arguments, a literal of the wrong type, and an argument that lands on an `Event` or `Reply` parameter:
 
 ```php
 public function remove(Reply $reply, int $index): void {}
@@ -240,9 +252,9 @@ E047 `onClick` gives the argument `1` to the `Reply` parameter `$reply` of `remo
 help: put the parameters of the arguments first: `remove(…, Reply $reply)`
 ```
 
-## Get services and the user in a handler
+## Get Services and the User in a Handler
 
-A handler receives its arguments the way a Symfony controller action does. The event and the reply are two of them, at any position, and you can leave them out. A class method can also take the `Request`, services, `#[CurrentUser]` and any other value resolver:
+A handler resolves its parameters the way a Symfony controller action does. Besides the event and the reply, a class method can take the `Request`, services, `#[CurrentUser]` and any other value resolver:
 
 ```php
 public function save(Event $e, Reply $reply, NoteRepository $notes, #[CurrentUser] User $user): void
@@ -252,11 +264,11 @@ public function save(Event $e, Reply $reply, NoteRepository $notes, #[CurrentUse
 }
 ```
 
-A closure in `render()` receives the same arguments, except the services: the event, the reply, the `Request`, `#[CurrentUser]`, `#[MapForm]` and the other value resolvers. Type its parameter, as in `fn (Event $e) => ...` or `fn (Reply $reply) => $reply->toast('Copied')`, and inject services through the constructor.
+A closure in `render()` gets the same parameters except services: type them, as in `fn (Reply $reply) => $reply->toast('Copied')`, and inject services through the constructor.
 
-## Show a loading state
+## Show a Loading State
 
-While an event runs, the element that sent it and its component get `aria-busy="true"` and the `phem-loading` class after a 200 ms delay. Style them with CSS.
+While an event runs, the element that sent it and its component get `aria-busy="true"` and the `phem-loading` class after 200 ms. Style them with CSS.
 
 To show an element only while a handler runs, pass the handler to `phem:loading`:
 
@@ -265,13 +277,13 @@ To show an element only while a handler runs, pass the handler to `phem:loading`
 <span phem:loading={{ save }} className="spinner">Saving…</span>
 ```
 
-The server renders the element with `hidden`, and the browser shows it while a `save` event of this component runs. With a call, the element shows only for the handler with these arguments: `<span phem:loading={{ remove(row.id) }}>` shows in the row that the user clicked. To show a component, wrap it in an element: `<span phem:loading={{ save }}><Spinner /></span>`.
+The span renders `hidden` and shows while a `save` event of this component runs. With a call, it shows only for those arguments: `<span phem:loading={{ remove(row.id) }}>` shows in the row the user clicked. To show a component, wrap it: `<span phem:loading={{ save }}><Spinner /></span>`.
 
-Set the `data-phem-loading-delay-value` attribute on the `<Root>` element to change the delay.
+Set `data-phem-loading-delay-value` on the `<Root>` element to change the delay.
 
-### Disable the element while its event runs
+### Disable the Element While Its Event Runs
 
-Add `phem:lock` to the element with the handler. At the event, the browser gives the element `aria-disabled="true"` at once, with no delay and before the request goes. The attribute goes away before the morph of the answer. The server keeps no state, and the server render has no lock:
+Add `phem:lock` to the element with the handler. On the event, it gets `aria-disabled="true"` right away, before the request goes out, and loses it when the answer arrives:
 
 ```php
 #[Component]
@@ -296,19 +308,13 @@ final class Checkout
 }
 ```
 
-The server renders the attribute:
+While locked, the element sends no other event, so a double click sends one event. It keeps focus because it isn't `disabled`. Style it with `[aria-disabled="true"]`, or the `aria-disabled:` and `in-aria-disabled:` Tailwind variants as above.
 
-```html
-<button data-phem-on-click="…" data-phem-lock aria-labelledby="submit-label">…</button>
-```
+`phem:lock={{ expr }}` locks only when the value is `true`. A `<form>` already locks itself on submit, so it doesn't need `phem:lock`. `phemc` warns about `phem:lock` on an element without a handler (W006).
 
-While the event runs, the element sends no other event, and a click on it or on its content does nothing. A double click sends one event. The element keeps the focus: it is not `disabled`, as the buttons of a form while it submits (see the [form lock](architecture.md)). Style the lock with `[aria-disabled="true"]`. In Tailwind CSS, the `aria-disabled:` variant styles the element, and the `in-aria-disabled:` variant styles its content. The example shows one of two labels, so the text changes with no request.
+## Filter Keys and Stop Events
 
-The morph of another event or of a push keeps the lock. An element that the server renders with `aria-disabled="true"` gets no lock, and it keeps its attribute. `phem:lock={{ expr }}` turns it on only when the value is `true`. On a `<form>`, the submit already locks the form: `phem:lock` adds nothing. `phemc` warns about `phem:lock` on an element with no handler (W006).
-
-## Filter keys and stop events
-
-`onKeyDown` and `onKeyUp` send each key to the server. Add `phem:key` to send only some keys. The other keys send no event, and they keep their default action, so the user can still type in the field:
+`onKeyDown` and `onKeyUp` send every key. Add `phem:key` to send only some. Other keys send nothing and keep working, so the user can still type:
 
 ```php
 #[Component]
@@ -333,38 +339,35 @@ final class Composer
 }
 ```
 
-The server renders the keys in a data attribute:
+Separate keys with spaces. A key is the browser event's `key`: a character like `s` or `?`, or a name like `Enter`, `Escape`, `Tab`, `ArrowUp` or `Space` (case doesn't matter). Prefix modifiers with `ctrl+`, `shift+`, `alt+`, `meta+` (Command on a Mac) or `mod+` (Command on Apple devices, Ctrl elsewhere). Modifiers must match exactly, so `Enter` doesn't fire on Shift+Enter and the user can still add a new line. Shift doesn't count for a character that isn't a letter, such as `?`, because some keyboards need Shift to type it: write `phem:key="?"`, not `shift+?`. A value from an expression works too: `phem:key={{ shortcut }}`.
 
-```html
-<textarea name="body" data-phem-on-keydown="…" data-phem-key-filter="ctrl+Enter meta+Enter"></textarea>
-<input data-phem-on-keydown="…" data-phem-key-filter="Escape">
-```
-
-Separate the keys with spaces. A key is the `key` of the browser event: one character such as `s` or `?`, or a name such as `Enter`, `Escape`, `Tab`, `ArrowUp` or `Space`. Put the modifiers before it: `ctrl+`, `shift+`, `alt+`, `meta+` (the Command key on a Mac) and `mod+` (the Command key on a Mac, an iPhone and an iPad, and Ctrl on other systems). `mod+` doesn’t go with `ctrl+` or `meta+` in one key. The names have no case. The modifiers must match: `Enter` doesn’t match Shift+Enter, so a user can still add a new line in the textarea. Shift is free for a character that isn’t a letter, such as `?`, which needs Shift on some keyboards. A value from an expression works too: `phem:key={{ shortcut }}`.
-
-A click goes to the closest element with an `onClick`, and to no other one. A click on an element with no handler inside a row with `onClick` runs the handler of the row. Add `phem:stop` to an element to keep its events, and the events of its content, from the handlers around it:
+A click goes to the closest element with an `onClick`, so clicking anywhere in a row with `onClick` runs the row's handler. Add `phem:stop` to keep an element's events, and those of its content, from the handlers around it:
 
 ```html
 <tr onClick={{ open(order) }}>
     <td>{{ order.number }}</td>
-    <td><button onClick={{ star(order) }} phem:stop>★</button></td>
-    <td phem:stop><a href="{{ order.invoiceUrl }}">Invoice</a></td>
+    <td>
+        <button onClick={{ star(order) }} phem:stop>★</button>
+    </td>
+    <td phem:stop>
+        <a href="{{ order.invoiceUrl }}">Invoice</a>
+    </td>
 </tr>
 ```
 
-A click on the star runs `star`, and a click on the invoice link opens the link: neither runs `open`. A click on the number runs `open`.
+Clicking the star runs `star`, and clicking the invoice link opens it. Neither runs `open`.
 
-Add `phem:prevent` to cancel the default action of the event of a handler. The link runs `add` and doesn’t open its page, but it still works with no JavaScript:
+Add `phem:prevent` to cancel the event's default action. This link runs `add` instead of opening its page, but still works without JavaScript:
 
 ```html
 <a href="/cart/add/{{ product.id }}" onClick={{ add(product) }} phem:prevent>Add to cart</a>
 ```
 
-A submit and a drop always cancel their default action. `phem:stop` and `phem:prevent` take a bool too: `phem:stop={{ inRow }}`. `phemc` checks the keys of `phem:key` (E032), and warns about `phem:key` with no `onKeyDown` or `onKeyUp`, and `phem:prevent` with no handler (W006).
+`phem:stop` and `phem:prevent` also take a bool: `phem:stop={{ inRow }}`. `phemc` checks the keys of `phem:key` (E032), and warns about `phem:key` without `onKeyDown` or `onKeyUp`, and `phem:prevent` without a handler (W006).
 
-## Add keyboard shortcuts
+## Add Keyboard Shortcuts
 
-A command palette opens with `Cmd+K`, and `j` and `k` move in a list, where the focus is. Add `phem:shortcut` with the keys to the element that runs the action. A shortcut on the page clicks the element, as a user does: the click runs its `onClick` handler, opens its link, or opens the popup of a trigger. A field gets the focus:
+Add `phem:shortcut` to the element that runs an action, and the key works wherever the focus is on the page. The shortcut clicks the element the way a user would: it runs its `onClick`, follows its link, or opens its popup. On a field, it moves focus there.
 
 ```php
 #[Component]
@@ -399,34 +402,21 @@ final class Board
 }
 ```
 
-The server renders the keys in a data attribute:
+`/` focuses the search field, `j` sends the `next` event, and `Cmd+K` (`Ctrl+K` on Windows and Linux) opens the dialog with no round trip. Keys use the [`phem:key` syntax](#filter-keys-and-stop-events), and the shortcut cancels the key's default action, so `/` doesn't end up in the field.
 
-```html
-<input type="search" name="q" placeholder="Search (/)" data-phem-shortcut="/">
-<button data-phem-on-click="…" data-phem-shortcut="k ArrowUp">Previous</button>
-<button data-phem-on-click="…" data-phem-shortcut="j ArrowDown">Next</button>
-<div data-controller="phem-dialog">
-    <button data-phem-dialog-target="trigger" data-phem-shortcut="mod+k" aria-keyshortcuts="Meta+K Control+K">Commands</button>
-    <dialog data-phem-dialog-target="popup">…</dialog>
-</div>
-```
+A shortcut doesn't run when it would get in the user's way:
 
-`/` focuses the search field, `j` sends the `next` event, and `Cmd+K` (`Ctrl+K` on Windows and Linux) opens the dialog in the browser, with no round trip. The keys have the syntax of [`phem:key`](#filter-keys-and-stop-events). The key of a shortcut doesn’t do its default action: `Ctrl+K` doesn’t go to the search bar of the browser, and `/` doesn’t go in the field.
+- A key without `ctrl+`, `alt+`, `meta+` or `mod+` doesn't run while the focus is on a control that uses it, such as `j` in a text field or `ArrowDown` in a `<select>`. `Escape` runs even in a control.
+- A key that something else on the page handles first, like `Escape` closing an open popover, doesn't run the shortcut.
+- A disabled, hidden or inert element doesn't run. While a modal dialog is open, only its shortcuts run.
 
-These rules keep a shortcut from running:
+When two elements share a shortcut, the first one that can run gets it. `phemc` checks the keys (E032).
 
-- A key with no `ctrl+`, `alt+`, `meta+` or `mod+` doesn’t run while the focus is on a control that uses the key: `j` is text in a field, `ArrowDown` changes a `<select>`, a radio button or a range, and `Enter` and `Space` activate a focused button or link. `Escape` runs.
-- An element or a listener of the page that gets the key first, and cancels it, keeps it: an open menu or popover closes with `Escape`, and a shortcut on `Escape` doesn’t run.
-- A held key runs the shortcut once, not again for each repeat.
-- A disabled, hidden or inert element doesn’t run. While a modal dialog is open, only the shortcuts in the dialog that opened last run.
+Phem doesn't display the shortcut. Add a `<kbd>` to the label, and `aria-keyshortcuts` for screen readers (`Meta+K Control+K` for `mod+k`).
 
-When two elements have the same shortcut, the first one that can run gets the key. Each element of a list can have the same shortcut: only the one that shows runs. A value from an expression works too: `phem:shortcut={{ keys }}`. `phemc` checks the keys (E032).
+## Control When Typing Sends an Event
 
-Phem doesn’t show the shortcut to the user. Add a `<kbd>` to the label, and `aria-keyshortcuts` for screen readers: `Meta+K` and `Control+K` for `mod+k`.
-
-## Control when typing sends an event
-
-The browser waits until the user stops typing for 150 ms before it sends the `onChange` and `onInput` events of a text field. Other events don’t wait. Change the wait for one element with `phem:debounce` or `phem:throttle`:
+A text field's `onChange` and `onInput` wait until the user stops typing for 150 ms. Other events don't wait. Change this per element:
 
 ```html
 <input onChange={{ search }} phem:debounce={{ 300 }} />
@@ -434,19 +424,17 @@ The browser waits until the user stops typing for 150 ms before it sends the `on
 <input type="range" onInput={{ preview }} phem:throttle={{ 500 }} />
 ```
 
-Each directive sends the event at a different moment:
-
-| Attribute | The browser sends the event |
+| Attribute | The event goes |
 |---|---|
 | `phem:debounce={{ 300 }}` | When no new event comes for 300 ms; `0` turns the wait off |
 | `phem:debounce={{ 'blur' }}` | When the field loses focus |
 | `phem:throttle={{ 500 }}` | Right away, then at most once every 500 ms; the last event always goes |
 
-`onSubmit` and `onBlur` never wait. Any other event, such as a click or a submit, first sends every event that’s waiting, so the server always gets the input before the click. Set the `data-phem-debounce-value` attribute on the `<Root>` element to change the default wait.
+`onSubmit` and `onBlur` never wait. Any other event, like a click, first flushes the waiting events, so the server always gets the input before the click. Set `data-phem-debounce-value` on the `<Root>` element to change the default wait.
 
-## Redirect after a handler
+## Redirect After a Handler
 
-Return a `Phem\RedirectTo` from a handler to send the browser to another page. The current page doesn’t render again, and the browser visits the new page with Turbo:
+Return a `Phem\RedirectTo` to send the browser to another page. The current page doesn't render again, and Turbo visits the new one:
 
 ```php
 use Phem\RedirectTo;
@@ -459,13 +447,11 @@ public function delete(): RedirectTo
 }
 ```
 
-Name a class page by its class, and a function page by its callable, such as `ScientistPage(...)` with `use function`. The second argument holds the route values, and any other value goes into the query string. The `headers` argument adds headers to the response. For a URL that isn’t a page, return a Symfony `RedirectResponse`.
+Name a class page by its class, or a function page by its callable (`ScientistPage(...)` with `use function`). The second argument holds route values, and any extra values go in the query string. The `headers` argument adds response headers, and the redirect's headers and cookies go with the event's answer. For a URL that isn't a page, return a Symfony `RedirectResponse`.
 
-In an event, the headers and the cookies of the redirect go with the answer of the event. The browser then visits the new page with a new request.
+## Send Events to Your JavaScript
 
-## Send events to your JavaScript
-
-A handler can dispatch events to the JavaScript on the page with its reply:
+Call `$reply->dispatch()` to send an event to the JavaScript on the page:
 
 ```php
 public function save(Reply $reply): void
@@ -475,21 +461,19 @@ public function save(Reply $reply): void
 }
 ```
 
-After the morph, the browser dispatches a `phem:saved` event. A Stimulus controller can listen for it:
+After the morph, the browser dispatches `phem:saved` on the component's element, and it bubbles up to `window`. A Stimulus controller can listen for it:
 
 ```html
 <div data-controller="chart" data-action="phem:saved@window->chart#reload"></div>
 ```
 
-The event starts on the component’s element and bubbles up to `window`. A service can dispatch events too: inject `Phem\BrowserEventDispatcher`. The replies of the handlers and the services send to the same dispatcher, so the events keep their order. A handler that fails or redirects dispatches no events.
+A service can dispatch events too by injecting `Phem\BrowserEventDispatcher`, and its events keep their order with the handler's. A handler that fails or redirects dispatches nothing.
 
-The name has only letters, digits and `_ - . :`. The browser uses these names itself, so you can’t use them: `call`, `before-queue`, `queue`, `send`, `receive`, `done`, `error`, `rate-limited`, `upload-progress` and `clear-files`. The detail must be a value that JSON can encode. `dispatch()` throws an `InvalidArgumentException` for a name or a detail that breaks these rules.
+Names can contain letters, digits and `_ - . :`, and the detail must be JSON-encodable. Phem reserves `call`, `before-queue`, `queue`, `send`, `receive`, `done`, `error`, `rate-limited`, `upload-progress` and `clear-files`. Anything else throws an `InvalidArgumentException`.
 
-To show a message to the user, call `$reply->toast('Saved')`. See [Show toast messages](controllers.md#show-toast-messages). To tell only a screen reader, call `$reply->announce()`. See [Announce a change to screen readers](#announce-a-change-to-screen-readers).
+## Scroll to a New Item After an Event
 
-## Scroll to a new item after an event
-
-Add `phem:scroll-into-view` to an element that an event adds, such as a new comment. After the morph of the event, the browser scrolls to the element:
+Add `phem:scroll-into-view` to an element that an event adds, like a new comment, and the browser scrolls to it after the morph:
 
 ```php
 #[State] public ?int $added = null;
@@ -508,21 +492,13 @@ public function add(): void
 </ul>
 ```
 
-After `add`, the new item has the attribute:
+The browser scrolls to the first element that just got the attribute, only as far as needed. An element that keeps it on later events doesn't scroll again. Give list items a `key`, or the morph may reuse one item's element for another and scroll again.
 
-```html
-<li data-phem-key="7" data-phem-scroll-into-view>Hello</li>
-```
+Only the user's own events scroll: page loads, `onPoll`, `onVisible`, `<Suspense>` boundaries and pushes don't move the view. Focus doesn't move either (see [Focus a field after an event](controllers.md#focus-a-field-after-an-event)). Without a value, the attribute is always on; with `{{ expr }}`, only when the value is `true`.
 
-The browser scrolls to the first element in the page that has the attribute now and did not have it before the morph. An element that keeps the attribute in the next events does not scroll again. Give a `key` to the items of a list: with no key, the morph can give the element of one item to another item, and the browser can scroll to an item again. The browser scrolls only as much as necessary (`block: "nearest"`), and the CSS `scroll-behavior` of the page sets the animation.
+## Announce a Change to Screen Readers
 
-Only an event of the user scrolls. The browser does not scroll on page load, for a `<Suspense>` boundary that loads, for `onPoll` and `onVisible`, in a push, or in the refresh after a push: a change that the user did not start does not move the view. The focus does not move. To move the focus, see [Focus a field after an event](controllers.md#focus-a-field-after-an-event).
-
-`phem:scroll-into-view` with no value always adds the attribute. `phem:scroll-into-view={{ expr }}` adds it only when the value is `true`.
-
-## Announce a change to screen readers
-
-A screen reader does not see all the changes of a morph, for example the new number of results of a search. Call `$reply->announce()` to tell the user with no toast on the screen:
+A screen reader doesn't notice every change a morph makes, like a new result count. Call `$reply->announce()` to tell the user without showing a toast:
 
 ```php
 public function search(Reply $reply): void
@@ -532,29 +508,13 @@ public function search(Reply $reply): void
 }
 ```
 
-After the morph, the browser puts the message in a hidden live region. The region is in the `<body>` from the page load, out of the morph, because many screen readers do not read a live region that a page just added:
+After the morph, the browser puts the message in a hidden, polite live region that's in the page from the start. Repeating the same message reads it again. An empty message throws an `InvalidArgumentException`, and a handler that fails or redirects announces nothing.
 
-```html
-<div data-phem-announcer role="status" aria-live="polite" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); …">
-    <p>3 results</p>
-</div>
-```
+A component or service that the handler calls can inject `Phem\Announcements` and call `$this->announcements->announce('3 results')`. In a test, check the message with `assertAnnounced('3 results')`.
 
-The browser removes the old text first, so a screen reader also reads the same message again. The messages of one event show together. The region is polite: the screen reader waits until the user stops.
+### Announce the New Text of an Element
 
-A component or a service that the handler calls injects `Phem\Announcements`:
-
-```php
-public function __construct(private readonly Announcements $announcements) {}
-
-$this->announcements->announce('3 results');
-```
-
-`announce()` sends the `announce` browser event with `{"message": "3 results"}`. An empty message throws an `InvalidArgumentException`. A handler that fails or redirects announces nothing. In a test, check the message with `assertAnnounced('3 results')`.
-
-### Announce the new text of an element
-
-A component with no handler cannot call `$reply->announce()`. For example, a grid with no `#[State]` loads its products in `mount()`, and its parent has the handler. Do not announce in `mount()`: it also runs on the page load and in a refresh. Add `phem:announce` to the element with the text instead:
+A component without a handler can't call `$reply->announce()`. For example, a grid loads its products in `mount()` while its parent has the handler. Don't announce in `mount()`, since it also runs on page load. Add `phem:announce` to the element with the text instead:
 
 ```php
 #[Component]
@@ -588,43 +548,18 @@ final class ProductGrid
 }
 ```
 
-The parent gives the query, and its handler does not run the search again:
-
 ```php
 <input type="search" phem:bind={{ query }} phem:live />
 <ProductGrid query={{ query }} />
 ```
 
-The element gets the attribute:
+After the user's event, the browser announces the element's text if it changed: `3 results` → `12 results` announces `12 results`, and a new `Saved` element announces `Saved`. The same text, or an empty one, announces nothing. To repeat the same text, call `$reply->announce()`.
 
-```html
-<p data-phem-announce>3 results</p>
-```
+The text is what a screen reader would read, so hidden content doesn't count. A `phem:announce` inside another one is part of the outer text. As with scrolling, page loads, polls, `onVisible` and pushes don't announce. `phem:announce={{ expr }}` adds the attribute only when the value is `true`.
 
-After the morph of an event of the user, the browser compares the texts of the `phem:announce` elements in the components that the answer renders with their texts before the morph. It announces each text that is new, in the same live region as `$reply->announce()`:
+## Call a Handler From Your JavaScript
 
-| Change | Announces |
-|---|---|
-| `3 results` → `12 results` | `12 results` |
-| A new element `Saved` | `Saved` |
-| `3 results` → `3 results`, for example after an event of another button | Nothing |
-| An empty text | Nothing |
-
-The browser compares the texts, not the elements: a morph that replaces the element with the same text announces nothing. To announce the same text again, call `$reply->announce()` in the handler.
-
-The text is the text that a screen reader reads:
-
-- The spaces of the markup count as one space.
-- The content with `hidden` or `aria-hidden="true"`, and the `<template>`, `<script>` and `<style>` elements, are not in the text. An element in such content announces nothing.
-- A `phem:announce` element in another one is part of the text of the outer element. Only the outer element announces: `<p phem:announce>Cart: <span phem:announce>4 items</span></p>` announces `Cart: 4 items` one time.
-
-A push that renders another component at the same time announces nothing: only the components of the answer count.
-
-Only an event of the user announces. The page load, a `<Suspense>` boundary that loads, `onPoll`, `onVisible`, a push and the refresh after a push do not announce. A handler that fails or redirects announces nothing. `phem:announce={{ expr }}` adds the attribute only when the value is `true`. In a test, check the text with `assertAnnounced('12 results')`.
-
-## Call a handler from your JavaScript
-
-A JavaScript library can call a handler with its own data, for example a sortable list ("card 12 moved to column 3 at position 0"), a rich text editor or a map. Put an `onCall` handler on an element, and dispatch a `phem:call` event on the element or on an element in it. The handler gets the detail of the event in `$e->detail`:
+A JavaScript library, like a sortable list, a rich text editor or a map, can call a handler with its own data. Put an `onCall` handler on an element, and dispatch a `phem:call` event on it or inside it. The handler gets the event's detail in `$e->detail`:
 
 ```php
 #[Component]
@@ -659,33 +594,22 @@ final class Board
 }
 ```
 
-The Stimulus controller of the library dispatches the event when the user drops a card:
+The library's Stimulus controller dispatches the event when the user drops a card:
 
 ```js
 this.element.dispatchEvent(new CustomEvent("phem:call", { detail: { card: "c", index: 0 } }))
 ```
 
-The list renders with a `data-phem-on-call` attribute. The request of the event has the detail as JSON:
+> [!WARNING]
+> The browser builds the detail, so a user can change it. Validate it in the handler, as you would `$e->value`.
 
-```html
-<ul data-controller="sortable" data-phem-on-call="…">…</ul>
-```
+The event doesn't need `bubbles: true`, and the closest `onCall` handler gets it. The detail must be JSON-encodable, or no event is sent and the console shows an error. Without a detail, `$e->detail` is `null`. A `phem:call` with no `onCall` handler around it logs a warning. The event's type is `call`, and it goes through the same queue as other events, so `phem:debounce`, `phem:throttle` and `phem:loading` work. In a test, send it with `call()`.
 
-```json
-{"type": "call", "value": null, "checked": null, "key": null, "form": null, "detail": {"card": "c", "index": 0}}
-```
+For sortable lists, the built-in `phem-sortable` controller dispatches this event for you (see [Sort a list with drag and drop](controllers.md#sort-a-list-with-drag-and-drop)).
 
-The event needs no `bubbles: true`: the page root listens to `phem:call` in the capture phase. The closest element with an `onCall` handler gets it, as for the other events, and `phem:stop` keeps it from the handlers around an element. The detail must be a value that JSON can encode. The browser takes a copy of it at the time of the call, so a later change of the object does not change the event. A detail that JSON can’t encode, such as an object with a cycle, sends no event, and the browser shows an error in the console. With no detail, `$e->detail` is `null`. A `phem:call` with no `onCall` handler on the element or around it sends no event, and the browser shows a warning in the console. The warning also tells when a `phem:stop` element keeps the event from the handler, or when the page has no state yet.
+## Load More When an Element Comes Into View
 
-For a sortable list, the built-in `phem-sortable` controller dispatches this event on a drop (see [Sort a list with drag and drop](controllers.md#sort-a-list-with-drag-and-drop)).
-
-The browser makes the detail, so a user can change it. Check it in the handler, as you check `$e->value`. The event goes in the queue as the other events: `phem:debounce`, `phem:throttle`, `phem:loading` and `phem:before-queue` work the same. Its type is `call`.
-
-A handler can’t dispatch a `phem:call` browser event: `$reply->dispatch('call')` throws an `InvalidArgumentException`. In a test, `call()` sends the event also to a disabled element, as the browser does.
-
-## Load more when an element comes into view
-
-Put an `onVisible` handler on an element, and the browser sends the event when the element comes into view. Use it as the trigger of an infinite scroll: put the element after the last item, and remove it when the server has no more items.
+Put an `onVisible` handler on an element, and the browser sends the event when the element scrolls into view. Place it after the last item for an infinite scroll, and remove it when there's nothing left:
 
 ```php
 #[Component]
@@ -713,30 +637,22 @@ final class Timeline
                 {% for id, title in posts %}
                     <li key={{ id }}>{{ title }}</li>
                 {% endfor %}
-                {% if hasMore %}<li onVisible={{ more }}>Loading…</li>{% endif %}
+                {% if hasMore %}
+                    <li onVisible={{ more }}>Loading…</li>
+                {% endif %}
             </ul>
         );
     }
 }
 ```
 
-The trigger renders with a `data-phem-on-visible` attribute, and the event has the type `visible`:
+The event fires once each time the element enters the view. If the update pushes the element down but it's still visible, it fires again, so the list keeps loading until it fills the screen. An update that adds nothing, or a failed event, stops the loading. The event's type is `visible`, and only the element itself sends it (`phem:stop` doesn't apply).
 
-```html
-<li data-phem-on-visible="…">Loading…</li>
-```
+For a long list whose items stay in the browser, use a feed (see [Load older items](feeds.md#load-older-items)).
 
-```json
-{"type": "visible", "value": null, "checked": null, "key": null, "form": null}
-```
+## Poll the Server
 
-The browser sends the event each time the element comes into view, and one time only while it stays in view. After the update of the event, an element that is still in view sends the event again, but only when the update moved it, for example with new items before it. So the list loads until the items fill the view, and an update with no new items stops the loads. A failed event does not load again. An update that adds items after the element, such as older messages below a trigger at the top of a chat, does not move it: the element sends the event again only when it leaves the view and comes back. For a long list whose items stay in the browser, use a feed: see [Load older items](feeds.md#load-older-items).
-
-The browser sends the event of the element itself: an element in it does not send it, and `phem:stop` does not change it. A morph or a push can show a new `onVisible` element, and the browser watches it too.
-
-## Poll the server
-
-Put an `onPoll` handler and a `phem:poll` interval in milliseconds on an element, and the browser sends the event at this interval (`2000` sends it every 2 seconds). Use it for a status or a "last seen" value when the application has no Mercure hub (see [Real-time updates](real-time.md)):
+Put an `onPoll` handler and a `phem:poll` interval in milliseconds on an element, and the browser sends the event at that interval. Use it for a status or a "last seen" value when the app has no Mercure hub (see [Real-time updates](real-time.md)):
 
 ```php
 #[Component]
@@ -765,19 +681,15 @@ final class ExportStatus
 }
 ```
 
-```html
-<p data-phem-on-poll="…" data-phem-poll="2000">Export: running</p>
-```
+The paragraph polls every 2 seconds and stops once the export is done, because a `null` or `false` interval turns polling off. A new poll never starts while the last one runs. Polling pauses while the tab is hidden or the browser is offline, and catches up when the tab comes back.
 
-The interval is the period from the start of one poll to the start of the next one. A poll never starts while the last poll runs: when a poll takes longer than the interval, the next poll goes at its end. The polls stop while the tab is hidden (`visibilitychange`) and while the browser is offline. When the tab is visible again, a poll whose interval passed goes at once. With `null` or `false`, the element renders no interval and does not poll: above, the polls stop when the export is done. A morph that changes the interval starts the poll again with the new interval.
+The interval is a whole number of milliseconds, 1 or more. `phemc` checks a literal value (E032), and the runtime throws an `InvalidArgumentException` for anything else. `phemc` also warns about `phem:poll` without `onPoll` and the reverse (W006).
 
-The interval is a whole number of milliseconds, 1 or more. `phemc` checks a literal value (E032), and the runtime throws an `InvalidArgumentException` for another value. `phemc` warns about `phem:poll` with no `onPoll`, and `onPoll` with no `phem:poll` (W006).
+`onVisible` and `onPoll` events go through the usual queue, so `phem:throttle`, `phem:loading` and `phem:before-queue` work as usual. In a test, send them with `visible()` and `poll()` (see [Simulate user actions](testing.md#simulate-user-actions)).
 
-`onVisible` and `onPoll` events go in the queue as the other events: `phem:debounce`, `phem:throttle`, `phem:loading` and `phem:before-queue` work the same. `phem:debounce={{ 'blur' }}` does not apply: the event goes at once. An event of the same element that waits in the queue does not go two times. A listener of `phem:before-queue` that cancels one of these events drops it: `detail.resume()` does not send it, and the next view or the next poll sends a new event. In a test, `visible()` and `poll()` send the events (see [Simulate user actions](testing.md#simulate-user-actions)).
+## Run Code Around Every Handler
 
-## Run code around every handler
-
-A handler middleware runs code around each handler, such as a security check, a log entry or a metric. Create a service that implements `Phem\Handler\HandlerMiddleware`:
+A handler middleware runs code around each handler, like a security check, a log entry or a metric. Create a service that implements `Phem\Handler\HandlerMiddleware`:
 
 ```php
 final class LoginRequired implements HandlerMiddleware
@@ -798,9 +710,7 @@ final class LoginRequired implements HandlerMiddleware
 }
 ```
 
-`$next()` runs the next middleware and then the handler. Return without calling `$next()` to stop the event. The middleware runs for every handler, so check `$handler` or `$event` to apply it to some handlers only.
-
-A middleware gets the `Reply` of the handler call, as the handler does. It can show a toast, send a browser event, or call `$reply->refresh()`, before or after `$next()`:
+`$next()` runs the next middleware and then the handler. Return without calling it to stop the event. The middleware runs for every handler, so check `$handler` or `$event` to limit it. It gets the handler call's `Reply`, so it can show a toast or dispatch an event:
 
 ```php
 final class ReadOnlyMode implements HandlerMiddleware
@@ -823,13 +733,11 @@ final class ReadOnlyMode implements HandlerMiddleware
 }
 ```
 
-To read the arguments of the call in the markup (`onClick={{ delete(todo) }}`), implement `Phem\Handler\HandlerCallMiddleware` instead. Phem calls its `handleCall()` with the arguments by parameter name, `['todo' => $todo]`, then the event and the reply. The other arguments, such as the services, come after the middleware. `#[IsGranted]` and `#[RateLimit]` use it.
+To read the arguments of a markup call (`onClick={{ delete(todo) }}`), implement `Phem\Handler\HandlerCallMiddleware` instead. Its `handleCall()` gets the arguments by parameter name, `['todo' => $todo]`, followed by the event and the reply. `#[IsGranted]` and `#[RateLimit]` work this way.
 
-The `RedirectTo` middleware (priority 10) changes a returned `RedirectTo` into the redirect response. A middleware with a priority above 10 runs outside it, so its `RedirectTo` does nothing. In such a middleware, return a Symfony `RedirectResponse`.
+### Order Your Middleware With Priorities
 
-### Order your middleware with priorities
-
-The tag priority sets the order, and a higher priority runs first, around the others. The built-in middleware uses these priorities:
+The tag priority sets the order: a higher priority runs first, around the others.
 
 | Priority | Built-in middleware |
 |---|---|
@@ -843,4 +751,29 @@ The tag priority sets the order, and a higher priority runs first, around the ot
 | -100 | `#[Transactional]` |
 | -1000 | `#[Broadcast]` |
 
-The default priority is 0, outside the transaction. To run inside the transaction, set a priority between -100 and -1000 with `#[AsTaggedItem(priority: -150)]`.
+The default is 0, outside the transaction. To run inside it, set a priority between -100 and -1000 with `#[AsTaggedItem(priority: -150)]`. A middleware above 10 runs outside the `RedirectTo` middleware, so it must return a Symfony `RedirectResponse` instead of a `RedirectTo`.
+
+## Event and Reply Reference
+
+### `Phem\Event`
+
+| Property | Value |
+|---|---|
+| `$e->type` | The DOM event type, such as `click`, `change` or `submit`, or `visible`, `poll` or `call` for events the browser makes itself |
+| `$e->value` | The element's value. A controller can show different text in a field: the `phem-combobox` input gives the user's text, not the selected label (see [Select one item of a list of the server](controllers.md#select-one-item-of-a-list-of-the-server)) |
+| `$e->checked` | Whether a checkbox is checked |
+| `$e->key` | The key of a key event |
+| `$e->form` | The form's fields by name, sent by a submit, a change or a click (see [Map a form to an object](forms.md#map-a-form-to-an-object)) |
+| `$e->files` | The form's files, or the list of dropped or pasted files (see [Accept file uploads](forms.md#accept-file-uploads)) |
+| `$e->text` | The text of a drop or a paste, or `null` for other events |
+| `$e->detail` | The detail of a `phem:call` event (`onCall`), or `null`. The browser builds it, so validate it |
+
+### `Phem\Reply`
+
+| Method | Effect |
+|---|---|
+| `$reply->toast('Saved')` | Shows a toast after the morph. It also takes a `ToastType`, a duration, a title and more (see [Show toast messages](controllers.md#show-toast-messages)) |
+| `$reply->announce('3 results')` | Tells a screen reader, with no toast (see [Announce a change to screen readers](#announce-a-change-to-screen-readers)) |
+| `$reply->dispatch('saved', ['id' => 1])` | Sends a browser event to your JavaScript (see [Send events to your JavaScript](#send-events-to-your-javascript)) |
+| `$reply->refresh()` | Renders the whole page after the handler |
+| `$reply->clearFiles()` | Empties the submitted file inputs in the browser (see [Accept file uploads](forms.md#accept-file-uploads)) |

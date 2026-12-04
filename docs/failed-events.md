@@ -1,24 +1,26 @@
-# Troubleshoot failed events and limits
+# Troubleshoot Failed Events and Limits
 
-This page helps you fix an event that fails, reloads the page, or runs slowly. Each section starts with the symptom you see, explains the cause, and shows the fix. The last section lists the default limits and the options that change them. For the page the browser shows when a request fails with a 404 or a 500, see [Error pages](error-pages.md).
+Find the symptom you see below: each section explains the likely cause and how to fix it. For the page the browser shows when a whole request fails with a 404 or a 500, see [Error pages](error-pages.md).
 
-## An event fails and the page doesn’t change
+## An Event Fails and the Page Doesn't Change
 
-When the server answers an event with an error status, such as a `500` or a `403`, the browser keeps the page as it was. It dispatches a `phem:error` event on the component of the handler, with `handler`, `status` and `ids` (the ids of the DOM events of the request, see [Track an event from JavaScript](client-side.md#track-an-event-from-javascript)) in its detail. After a network error, `status` is `null`. If no listener cancels the event, the browser shows a default message at the bottom of the page: “Something went wrong. Please try again.”
+When the server answers an event with an error status, like a `500` or a `403`, the browser keeps the page as it was and shows a message at the bottom: "Something went wrong. Please try again." Clicking the message closes it.
 
-The server log and the browser console show why the handler failed. The console logs each failure as `[phem] event failed`, with the status and the response body.
+To find out why the handler failed, check the server log. The browser console also logs each failure as `[phem] event failed`, with the status and the response body.
 
-### Change the default error message
+### Change the Default Error Message
 
-The default message is a `div` with the `phem-error` class and `role="alert"`. A click on it closes it. To change its text, set `data-phem-error-message-value` on the `<Root>` element of your document:
+Set `data-phem-error-message-value` on the `<Root>` element of your document:
 
 ```html
 <Root data-phem-error-message-value={{ 'The change was not saved.' }}>
 ```
 
-### Show your own error message
+The message is a `div` with the `phem-error` class and `role="alert"`, so you can style it.
 
-To replace the default message, listen to `phem:error` and call `event.preventDefault()`. The event bubbles, so one listener on the document handles the errors of all components:
+### Show Your Own Error Message
+
+Before it shows the message, the browser dispatches a `phem:error` event on the handler's component. Call `event.preventDefault()` to replace the default message with your own. The event bubbles, so one listener on the document handles every component:
 
 ```js
 document.addEventListener('phem:error', (event) => {
@@ -29,39 +31,43 @@ document.addEventListener('phem:error', (event) => {
 })
 ```
 
-The built-in [toasts](controllers.md#show-toast-messages) also listen to `phem:error`, and show the error as a toast in place of the default message.
+The detail has the `handler`, the `status` (`null` after a network error), and the `ids` of the request's DOM events (see [Track an event from JavaScript](client-side.md#track-an-event-from-javascript)).
 
-## An event fails on an unstable network
+The built-in [toasts](controllers.md#show-toast-messages) listen to `phem:error` too, and show the error as a toast instead of the default message.
 
-A network error, a `502` or a `503` can be temporary, so the browser sends the event again before it reports a failure. It tries up to 3 more times and doubles the wait each time: 500 ms, 1s, then 2s. When the response has a `Retry-After` header, the browser waits at least that long. While the browser is offline, it waits until the connection comes back: the wait doesn’t count as a try, because the request can’t leave. Each event that waits keeps the values of the bound fields from the time the browser went offline: the values that the user types later go with the later events. When the last try fails, the browser dispatches `phem:error`.
+## An Event Fails on an Unstable Network
 
-To change the number of tries or the first wait, set these values on the `<Root>` element:
+A network error, a `502` or a `503` can be temporary, so the browser retries the event before it reports a failure. It tries up to 3 more times, waiting 500 ms, 1 s, then 2 s, or longer if the response has a `Retry-After` header. While the browser is offline, it waits for the connection to come back, and that wait doesn't count as a try. When the last try fails, you get `phem:error`.
+
+To change the number of retries or the first wait, set these values on `<Root>`:
 
 ```html
 <Root data-phem-retries-value={{ 5 }} data-phem-retry-delay-value={{ 1000 }}>
 ```
 
-With these values, the browser tries 5 more times and waits 1s, 2s, 4s, 8s, then 16s.
+With these values, the browser tries 5 more times and waits 1 s, 2 s, 4 s, 8 s, then 16 s.
 
-### A handler runs two times
+### A Handler Runs Two Times
 
-A network error can come after the handler committed its changes, for example when the connection drops during the response. The browser can’t tell this apart from a request that never arrived, so it sends the event again and the handler runs a second time. Make the handler safe to run again: check whether the change is already done before you make it. If you can’t, turn off the retries for the page:
+If the connection drops while the response is on its way back, the handler has already run, but the browser can't tell that apart from a request that never arrived. It retries, and the handler runs a second time.
+
+Make handlers safe to run again: check whether the change is already done before you make it. If you can't, turn the retries off for the page:
 
 ```html
 <Root data-phem-retries-value={{ 0 }}>
 ```
 
-### Keep the events of an offline page after a reload
+### Keep the Events of an Offline Page After a Reload
 
-By default, the events that wait for the connection live in the page. When the user reloads the page or closes the tab before the connection comes back, the events are lost. To keep them, set `data-phem-offline-queue-value` on the `<Root>` element:
+Events that wait for the connection live in the page, so a reload or a closed tab loses them. To keep them, turn on the offline queue:
 
 ```html
 <Root data-phem-offline-queue-value="true">{{ children }}</Root>
 ```
 
-While an event waits for the connection, the browser keeps it in IndexedDB: the signed state before the first event that waits, and each event with its bound values and its files. The record leaves IndexedDB when the server gets the events. The next load of the same URL sends the events of the record before its own events, with the signed state of the record, and renders the full page from the answer. An open tab of the same URL keeps its own events: it sends them when the connection comes back.
+The browser now stores the waiting events, with their bound values and files, in IndexedDB. The next time the user opens the same URL, the browser sends the stored events before anything else and renders the page from the answer.
 
-For example, the user adds two notes on a train with no connection, and closes the tab. The next day, they open the page again:
+For example, a user adds two notes on a train with no connection, then closes the tab:
 
 ```php
 #[Page('/notes')]
@@ -79,29 +85,28 @@ final class NotesPage
     public function render(): Node
     {
         return (
-            <Document>
-                <Head><title>Notes</title></Head>
+            <Document title="Notes">
                 <input aria-label="Note" phem:bind={{ draft }} />
                 <button type="button" onClick={{ add }}>Add</button>
-                <ul>{% for note in notes %}<li>{{ note }}</li>{% endfor %}</ul>
+                <ul>
+                    {% for note in notes %}
+                        <li>{{ note }}</li>
+                    {% endfor %}
+                </ul>
             </Document>
         );
     }
 }
 ```
 
-The page loads with no notes, then the browser sends the two `add` events, each with its own `draft`, and the page shows the two notes:
+The next day they open `/notes` again. The page loads with no notes, the browser sends the two `add` events, each with its own `draft`, and both notes appear.
 
-```html
-<ul><li>Buy milk</li><li>Call Ana</li></ul>
-```
-
-The browser dispatches these events on the `<Root>` element:
+The browser dispatches two events on `<Root>` while it replays:
 
 | Event | When | `detail` |
 | --- | --- | --- |
-| `phem:replay` | Before the first event of a record | `events`: the number of events |
-| `phem:replay-failed` | The server didn’t take an event of the record. The page doesn’t reload, and the events after it don’t go | `events`: the number of events that didn’t go; `status`: `409` |
+| `phem:replay` | Before it sends the stored events | `events`: how many |
+| `phem:replay-failed` | The server refused one of them. The ones after it aren't sent, and the page doesn't reload | `events`: how many weren't saved; `status`: `409` |
 
 ```js
 document.addEventListener('phem:replay-failed', (event) => {
@@ -111,28 +116,26 @@ document.addEventListener('phem:replay-failed', (event) => {
 
 Keep these limits in mind:
 
-- **Age of the record**: a record that no page takes leaves IndexedDB after one hour, with its events. Set `data-phem-offline-queue-max-age-value` on the `<Root>` element to change the seconds (`0` for no limit). Keep it the same as `phem.state_max_age`: the server doesn’t take an older state.
-- **State age**: the signature of the state gets old after `phem.state_max_age` (one hour by default). The server answers `409` to an older state (see [The page reloads after an event](#the-page-reloads-after-an-event)), and the browser dispatches `phem:replay-failed`. Raise `phem.state_max_age` if users come back later than that.
-- **A page that changed**: a deploy that changes the component tree of the page gives a `409` too.
-- **The events of the user only**: the browser doesn’t keep the loads of `<Suspense>`, the polls, the `onVisible` events and the refreshes, because the next load sends them again.
-- **No offline page by default**: with no service worker, a reload with no connection shows the error page of the browser. The events go when the page loads again with a connection. Turn on `phem.pwa` to show an offline page or the last copy of the page (see [Make your app a Progressive Web App](pwa.md#show-a-page-when-the-network-fails)). The service worker sends the events to the network with no change, so the queue works the same.
-- **Passwords**: while an event that waits sends the value of a password input (`<input type="password">`), the browser keeps no event of the page in IndexedDB. The events wait in the page only, and a reload loses them.
-- **Private data**: the values of the bound fields and the files of the events stay in the browser until the server gets them, or until the record is too old. Don’t turn the queue on for a page whose fields the browser must not keep, for example on a shared computer.
-- **Handlers that run again**: as with a retry, a handler can run two times when the connection drops after the server got the event (see [A handler runs two times](#a-handler-runs-two-times)).
+- **Stored events expire.** They're dropped after one hour. Change it with `data-phem-offline-queue-max-age-value` (in seconds, `0` for no limit), and keep it in line with `phem.state_max_age`, because the server refuses an older state with a `409` anyway. A deploy that changes the page's component tree also gives a `409`.
+- **Only user events are stored.** Suspense loads, polls, `onVisible` events and refreshes aren't, because the next load runs them again.
+- **There's no offline page by default.** Reloading with no connection shows the browser's own error page. Turn on [`phem.pwa`](pwa.md#show-a-page-when-the-network-fails) to show an offline page instead.
+- **Passwords are never stored.** While a waiting event carries a password field's value, the page's events stay in memory only.
+- **The data stays on the device.** Bound values and files sit in the browser until the server gets them. Don't turn the queue on for pages with data a shared computer shouldn't keep.
+- **Handlers can run twice,** as with a [retry](#a-handler-runs-two-times).
 
-## The page reloads after an event
+## The Page Reloads After an Event
 
-When the server can’t use the state that the browser sent, it answers `409` and the browser loads the page again. The browser doesn’t dispatch `phem:error` for a `409`, because the reload is the fix. The server answers `409` in these cases:
+When the server can't use the state the browser sent, it answers `409` and the browser reloads the page. That reload is the fix, so there's no `phem:error`. The usual causes:
 
-- **New build or new secret**: you deployed a new build, or changed `phem.secret`, so the signature of the state isn’t valid any more
-- **State too old**: the state is older than `phem.state_max_age` (`3600` seconds, one hour, by default)
-- **Other session**: the session changed since the page loaded, for example after a login or a logout (`phem.state_bind_session`, on by default)
-- **Other URL**: the state belongs to another URL of the same page, such as `/items/3` and not `/items/4`
-- **Missing entity**: an entity of the page’s route was deleted, so the reload shows the 404 page
-- **Changed page**: the page’s component tree changed since the browser rendered it, for example after a deploy
-- **Missing handler**: the handler isn’t in the page any more, for example a row that another user removed, or a feed item that is gone or has a signature that isn’t valid.
+- **You deployed or changed `phem.secret`**, so the state's signature isn't valid any more.
+- **The state is too old.** It's older than `phem.state_max_age` (one hour by default).
+- **The session changed** since the page loaded, for example after a login or logout (`phem.state_bind_session`, on by default).
+- **The state belongs to another URL** of the same page, like `/items/3` instead of `/items/4`.
+- **An entity of the route was deleted**, so the reload shows the 404 page.
+- **The page's component tree changed**, for example after a deploy.
+- **The handler isn't on the page any more**, for example a row that another user removed, or a feed item that's gone.
 
-A reload drops the values that the user typed and didn’t save. If users leave pages open for longer than an hour, raise `phem.state_max_age`, or set it to `0` for no limit:
+A reload loses anything the user typed and didn't save. If users leave pages open for a long time, raise `phem.state_max_age`, or set it to `0` for no limit:
 
 ```yaml
 # config/packages/phem.yaml
@@ -140,19 +143,19 @@ phem:
     state_max_age: 604800
 ```
 
-### A real-time refresh shows an error, not a reload
+### A Real-Time Refresh Shows an Error, Not a Reload
 
-A refresh comes from a push, not from a click, so the browser protects the user’s unsaved work. When the render of a refresh finds a page that this user can’t see now (a `401`, `403`, `404` or `410`), the server answers `409`. If a `data-phem-guard` form has changes that the user didn’t save, the browser dispatches `phem:error` with the status `409` and doesn’t reload. The user can copy the changes before they reload. See [Real-time updates](real-time.md).
+A refresh comes from a push, not from the user, so Phem protects unsaved work. If the refresh finds that the user can't see the page any more (a `401`, `403`, `404` or `410`) and a `data-phem-guard` form has unsaved changes, the browser dispatches `phem:error` with status `409` instead of reloading. The user can copy their changes first. See [Real-time updates](real-time.md).
 
-## An event fails with a 413
+## An Event Fails With a 413
 
-The server answers `413 Payload Too Large` when the event body is larger than `phem.max_event_size`. The default is 1 MB (`1048576` bytes), and `0` turns the limit off. The body is JSON that includes the state of the page, so a large state is the usual cause. The browser compresses a body of 1 KB or more with gzip, but the server checks the size after it decompresses the body.
+The event body is larger than `phem.max_event_size` (1 MB by default, `0` for no limit). The body includes the page's state, so a large state is the usual cause. The browser gzips bodies, but the server checks the size after decompressing.
 
-### The state of the page is too large
+### The State of the Page Is Too Large
 
-Every event must be able to send the full state of the page, because the [state cache](#an-event-makes-two-requests) can lose it. When the state can’t fit in an event body, the page throws a `LogicException` in debug mode, and logs an error in production. The message names the page, the size of the state, and its largest entry.
+Every event must be able to carry the full state, in case the [state cache](#an-event-makes-two-requests) has lost it. When the state can't fit, Phem throws a `LogicException` in debug mode and logs an error in production. The message names the page, the state's size, and its largest entry.
 
-To fix it, keep less in `#[State]`: store an id, and load the rows in `render()`. If the state must stay large, raise the limit:
+Keep less in `#[State]`: store an id and load the rows in `render()`. If the state really must be large, raise the limit:
 
 ```yaml
 # config/packages/phem.yaml
@@ -160,15 +163,17 @@ phem:
     max_event_size: 2097152 # 2 MB
 ```
 
-### The files of an event are too large
+### The Files of an Event Are Too Large
 
-The files of one event have their own limit: `phem.max_upload_size`, 8 MB (`8388608` bytes) by default. The `post_max_size` and `upload_max_filesize` options of PHP also apply. See [Limit the upload size](forms.md#limit-the-upload-size).
+Uploaded files have their own limit, `phem.max_upload_size` (8 MB by default), and PHP's `post_max_size` and `upload_max_filesize` apply too. See [Limit the upload size](forms.md#limit-the-upload-size).
 
-## An event makes two requests
+## An Event Makes Two Requests
 
-You see a `409` response and then the same event again in the network tab. This is a miss of the state cache, and it’s expected. For a state of `phem.state_cache_min_size` bytes or more (`4096`, 4 KB, by default), the server keeps the state in the `cache.phem.state` pool, and an event sends only the signature. When the pool doesn’t have the state any more, the server answers `409` with `{"state": "required"}` before the handler runs, and the browser sends the event again with the full state. A miss costs one more request, and the handler runs one time.
+You see a `409` in the network tab, then the same event again. That's a state cache miss, and it's expected.
 
-The pool loses a state when it removes old entries, when the server restarts, or when the event reaches another server. To get more hits, use a pool that removes old entries, such as Redis or APCu. With more than one server, use a pool that all servers share:
+For a state of 4 KB or more (`phem.state_cache_min_size`), the server keeps the state in the `cache.phem.state` pool, and events send only its signature. If the pool has dropped the state, the server answers `409` before the handler runs, and the browser resends the event with the full state. The handler still runs once.
+
+The pool loses states when it evicts entries, when the server restarts, or when the event reaches another server. Use a pool like Redis or APCu, and with more than one server, one that they all share:
 
 ```yaml
 # config/packages/cache.yaml
@@ -180,38 +185,38 @@ framework:
                 default_lifetime: 1800
 ```
 
-To turn the cache off and send the full state with each event, set `phem.state_cache: false`. An event with files always sends the full state.
+To send the full state with every event instead, set `phem.state_cache: false`. Events with files always send the full state.
 
-## An event is dropped with a 429
+## An Event Is Dropped With a 429
 
-A `#[RateLimit]` on the page or on the handler method dropped the event: the handler didn’t run and the page doesn’t change. The response has a `Retry-After` header. The browser doesn’t retry, and dispatches `phem:rate-limited` with `retryAfter` (in seconds) in its detail, not `phem:error`. See [Rate limits](security.md#rate-limit-events) to change the limit.
+A `#[RateLimit]` on the page or the handler dropped the event: the handler didn't run. The browser doesn't retry. It dispatches `phem:rate-limited` with `retryAfter` (in seconds) in the detail, instead of `phem:error`. See [Rate limits](security.md#rate-limit-events).
 
-## An event fails with a 400, 403, 405 or 415
+## An Event Fails With a 400, 403, 405 or 415
 
-The browser client of Phem doesn’t send these requests. Look for a proxy, a script or a test that sends the event with another body or other headers:
+Phem's browser client doesn't send these. Look for a proxy, a script or a test that sends events with a different body or headers:
 
 | Status | Cause |
 | --- | --- |
-| `400` | The body isn’t valid: it isn’t JSON, is deeper than 8 levels, has no handler, is a gzip body that isn’t valid, or is an event with files and no state. It also has more than 100 stale components, 100 boundaries in one load or 100 feed items, or a feed item longer than 1024 bytes |
+| `400` | The body isn't valid: not JSON, nested deeper than 8 levels, no handler, broken gzip, or files with no state. Also more than 100 stale components, 100 boundaries in one load or 100 feed items, or a feed item longer than 1024 bytes |
 | `403` | The event comes from another origin |
-| `405` | A `POST` request of the page has no `X-Phem-Event` header, and the route of the page doesn’t accept `POST` |
-| `415` | The `Content-Type` isn’t JSON or `multipart/form-data`, or the body has a `Content-Encoding` other than `gzip`. A body with files can’t use `gzip` |
+| `405` | A `POST` to the page has no `X-Phem-Event` header, and the page's route doesn't accept `POST` |
+| `415` | The `Content-Type` isn't JSON or `multipart/form-data`, or the `Content-Encoding` isn't `gzip`. A body with files can't use `gzip` |
 
-## Events feel slow
+## Events Feel Slow
 
-Each event is a round trip to the server: about 1 ms of server time, plus the network time. When an interaction must respond with no wait, such as a menu that opens or a counter in a text field, put the logic in a Stimulus controller (see [Client-side behavior](client-side.md)). Phem has no `useEffect`, because the server keeps no session between events.
+Each event is a round trip: about 1 ms on the server, plus the network. For interactions that must respond instantly, like a menu that opens or a character counter, use a Stimulus controller (see [Client-side behavior](client-side.md)).
 
-### A click in a long list is slow
+### A Click in a Long List Is Slow
 
-An event runs `render()` again for each component on the path to its handler, because these components create the handler and its props. A click on one row of a list runs the `render()` of the list, and Twig goes through all its rows. The browser keeps the HTML of the rows that didn’t change. On a list of 5000 rows, a click on one row takes about 46 ms on the server, and a load of the full page about 130 ms. Show a long list in pages.
+An event renders every component on the path to its handler again, so a click on one row renders the whole list. The browser keeps the rows that didn't change, but the server still goes through all of them: on 5000 rows, a click takes about 46 ms. Paginate long lists.
 
-### A deep component tree is slow
+### A Deep Component Tree Is Slow
 
-The HTML of a component includes the HTML of all the components under it, and each level reads that HTML again. So the render time grows faster than the depth of the tree: 200 nested components take about 5 ms, but 800 take about 45 ms. A real page has fewer than 50 levels, where the cost is less than 1 ms.
+Render time grows faster than the depth of the tree: 200 nested components take about 5 ms, 800 take about 45 ms. Real pages rarely go past 50 levels, where the cost is under 1 ms.
 
-## Default limits and where to change them
+## Limits Reference
 
-These are the defaults for events and state. Set the `phem.*` options in `config/packages/phem.yaml`, and the `data-phem-*` values on the `<Root>` element:
+Set the `phem.*` options in `config/packages/phem.yaml`, and the `data-phem-*` values on the `<Root>` element:
 
 | Limit | Default | Change it with |
 | --- | --- | --- |
@@ -223,6 +228,6 @@ These are the defaults for events and state. Set the `phem.*` options in `config
 | Smallest event body that the browser compresses | 1 KB | Not configurable |
 | Retries after a network error, `502` or `503` | 3 | `data-phem-retries-value` |
 | First wait before a retry, doubled each time | 500 ms | `data-phem-retry-delay-value` |
-| Keep the events that wait for the connection after a reload | Off | `data-phem-offline-queue-value` |
-| Age of a record of the offline queue | `3600` seconds (one hour) | `data-phem-offline-queue-max-age-value` (`0` for no limit) |
-| Default error message | “Something went wrong. Please try again.” | `data-phem-error-message-value` |
+| Keep waiting events after a reload | Off | `data-phem-offline-queue-value` |
+| Age of a stored offline event | `3600` seconds (one hour) | `data-phem-offline-queue-max-age-value` (`0` for no limit) |
+| Default error message | "Something went wrong. Please try again." | `data-phem-error-message-value` |

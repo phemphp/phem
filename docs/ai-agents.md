@@ -1,10 +1,10 @@
-# Use Phem with coding agents
+# Use Phem with Coding Agents
 
-This page shows you how to give a coding agent (Claude Code, Codex, Cursor or any agent that can run a shell command) the correct data to write `.phem` code. The agent reads the docs of the installed version of Phem and the components of the installed packages, and it checks its code with the compiler.
+A coding agent (Claude Code, Codex, Cursor, or any agent that can run a shell command) writes better `.phem` code when it reads the docs of your installed Phem version and the components of your installed packages, then checks its work with the compiler. The `phemc` commands give it all three, with no network or API key.
 
-## Know what the agent gets
+## Know What the Agent Gets
 
-The `phemc` commands give the agent four kinds of text. Each text has a stable key, so the agent can read it again later:
+`phemc` gives the agent four kinds of text, each with a stable key it can read again later:
 
 | Command | Text | Key |
 |---|---|---|
@@ -13,20 +13,20 @@ The `phemc` commands give the agent four kinds of text. Each text has a stable k
 | `phemc examples` | The examples that the packages ship | `Acme\Ui\Examples\DialogFormDemo` |
 | `phemc docs <package>` | The guide that a package ships for agents | `acme/ui`, `acme/ui#naming` |
 
-`phemc search` searches all of them. The same query always gives the same result, and the commands need no network and no API key.
+`phemc search` searches all of them, and the same query always returns the same result.
 
-The texts are small. The docs of Phem are about 170,000 tokens, and the agent needs its context for your code. The section map of the docs (`phemc docs --toc`) is about 7,600 tokens, the map of the [Base UI components](ui.md) (`phemc components`) is about 1,800 tokens, and one component or one doc section is about 500 tokens.
+The texts are small on purpose, so the agent keeps its context for your code. All of Phem's docs are about 170,000 tokens, but the section map (`phemc docs --toc`) is about 7,600, the map of the [Base UI components](ui.md) (`phemc components`) about 1,800, and one component or doc section about 500.
 
-## Follow the workflow
+## Follow the Workflow
 
-Tell the agent to use this workflow for each task that writes `.phem` code:
+Tell the agent to follow these steps for every task that writes `.phem` code:
 
-1. **Load the maps once.** Run `phemc docs --toc` and `phemc components`. The agent then knows the keys of the docs and the component families.
-2. **Look up before you write.** Run `phemc search "<the task in a few words>"`, then read the 1 to 3 best keys: `phemc docs <key>`, `phemc components <name>`, or `phemc examples <key>`.
-3. **Compose from an example.** Start from the closest example of the package, and use the props and the parts that `phemc components` shows. A part goes inside the component that the anatomy shows.
-4. **Check after you write.** Run `phemc check <file>` for each changed `.phem` file. The command exits with code 1 when the file has an error. Correct the errors and check again.
+1. **Load the maps once.** Run `phemc docs --toc` and `phemc components`, so the agent knows the doc keys and the component families.
+2. **Look up before writing.** Run `phemc search "<the task in a few words>"`, then read the 1 to 3 best keys with `phemc docs <key>`, `phemc components <name>` or `phemc examples <key>`.
+3. **Start from an example.** Copy the closest example from the package, and use only the props and parts that `phemc components` shows. A part goes inside the component the anatomy shows.
+4. **Check after writing.** Run `phemc check <file>` on each changed `.phem` file. It exits with code 1 when the file has an error. Fix the errors and check again.
 
-For example, for "a settings dialog with a form":
+For "a settings dialog with a form", that looks like:
 
 ```sh
 vendor/bin/phemc search "dialog with a form"
@@ -35,25 +35,25 @@ vendor/bin/phemc components Dialog
 vendor/bin/phemc check src/Ui/SettingsDialog.phem
 ```
 
-`phemc check -` checks a text on stdin before the agent saves it. Give `--stdin-path` with the path of the file, so the imports and the other components resolve:
+To check a draft before saving it, pipe it to `phemc check -`. Pass the file's future path with `--stdin-path`, so imports and other components resolve:
 
 ```sh
 cat draft.phem | vendor/bin/phemc check - --stdin-path src/Ui/SettingsDialog.phem --format json
 ```
 
-## Connect the agent to the MCP server
+## Connect the Agent to the MCP Server
 
-`phemc mcp` gives the same texts as tools of the Model Context Protocol (MCP), so the agent can call them without a shell: `phem_search`, `phem_doc`, `phem_components`, `phem_component`, `phem_examples` and `phem_check`. The server also gives the agent the workflow above when it starts. For Claude Code, run this command from the project root:
+`phemc mcp` exposes the same texts as Model Context Protocol (MCP) tools, so the agent can call them without a shell: `phem_search`, `phem_doc`, `phem_components`, `phem_component`, `phem_examples` and `phem_check`. The server also hands the agent the workflow above when it connects. For Claude Code, run this from the project root:
 
 ```sh
 claude mcp add --scope project phem -- vendor/bin/phemc mcp
 ```
 
-To add the server to Cursor, VS Code, Codex or another agent, and to check it, see [Connect a coding agent to the MCP server](mcp-server.md).
+For Cursor, VS Code, Codex and other agents, see [Connect a coding agent to the MCP server](mcp-server.md).
 
-## Add the workflow to the instructions of the agent
+## Add the Workflow to the Agent's Instructions
 
-Most agents read a file of instructions in the project, for example `AGENTS.md` or `CLAUDE.md`. Copy this text into it:
+Most agents read an instructions file in the project, like `AGENTS.md` or `CLAUDE.md`. Copy this into it:
 
 ```markdown
 ## Phem
@@ -71,36 +71,39 @@ The commands print Markdown. Add `--format json` when a tool reads the output.
 
 ## Use Claude Code
 
-The Phem plugin for [Claude Code](https://claude.com/claude-code) does all of this for you. It gives Claude Code these parts of the application:
-
-- **Language server** (`vendor/bin/phemc lsp`): after each edit of a `.phem` file, Claude Code gets the `phemc` errors, warnings and hints. Its `LSP` tool also gets go to definition, find references, hover and the outline
-- **MCP server** (`vendor/bin/phemc mcp`): the tools of [`phemc mcp`](mcp-server.md#know-the-tools), so you don’t need `claude mcp add`
-- **Skills**: `phem` loads the [cheatsheet](cheatsheet.md), the list of the docs (`phemc docs`) and the workflow (look up, write, check). `phem-ui` loads the components of the installed packages (`phemc components`) and the workflow to start from an example
-- **Check hook**: after each write or edit of a `.phem` file, the hook runs `phemc check <file>`. An error stops Claude (exit code 2) with the diagnostics, so it corrects the file. A warning goes to Claude as context. Another file, a project with no `phemc`, or a project that `phemc` can't read doesn't stop Claude
-
-Install the plugin:
+The Phem plugin for [Claude Code](https://claude.com/claude-code) sets all of this up for you:
 
 ```sh
 claude plugin marketplace add phemphp/phem
 claude plugin install phem@phem
 ```
 
-In a running session, run `/reload-plugins` after the install. The plugin runs the `vendor/bin/phemc` of each project that has one, so use it only in projects that you trust.
+In a running session, run `/reload-plugins` after installing. The plugin adds:
 
-The server starts the first time Claude Code edits a `.phem` file. After each edit, the conversation shows a summary such as `Found 1 new diagnostic issues in 1 files`, and **Ctrl+O** shows the diagnostics. If the server doesn’t start, open `/plugin` and read the **Errors** tab. For more, see `editors/claude-code/README.md`.
+- **Language server** (`vendor/bin/phemc lsp`): after each edit of a `.phem` file, Claude Code gets the `phemc` errors, warnings and hints. Its `LSP` tool also gets go to definition, find references, hover and the outline.
+- **MCP server** (`vendor/bin/phemc mcp`): the [`phemc mcp` tools](mcp-server.md#know-the-tools), without `claude mcp add`.
+- **Skills**: `phem` loads the [cheatsheet](cheatsheet.md), the list of docs (`phemc docs`) and the look-up, write, check workflow. `phem-ui` loads the installed packages' components (`phemc components`) and the workflow for starting from an example.
+- **Check hook**: after each write or edit of a `.phem` file, it runs `phemc check <file>`. An error stops Claude (exit code 2) with the diagnostics, so it fixes the file; a warning goes to Claude as context. Other files, and projects without a working `phemc`, don't stop Claude.
 
-You don’t need the text of [Add the workflow to the instructions of the agent](#add-the-workflow-to-the-instructions-of-the-agent) with the plugin: the skills give it.
+With the plugin, you don't need the [instructions snippet](#add-the-workflow-to-the-agents-instructions): the skills provide it.
 
-## Give the docs to another LLM
+The language server starts the first time Claude Code edits a `.phem` file. After each edit, the conversation shows a summary like `Found 1 new diagnostic issues in 1 files`, and **Ctrl+O** shows the diagnostics. If the server doesn't start, open `/plugin` and read the **Errors** tab. For more, see `editors/claude-code/README.md`.
 
-The website has the docs for the LLMs, as [llms.txt](https://llmstxt.org) proposes:
+> [!WARNING]
+> The plugin runs the `vendor/bin/phemc` of each project that has one. Only use it in projects you trust.
 
-- **`/llms.txt`**: one line for each doc, with a link to its raw Markdown (`/events.md`)
-- **`/llms-full.txt`**: all the docs in one file, in the order of the navigation, without the changelog. It is about 175,000 tokens: give it to a chat that has no shell, and prefer the `phemc` commands in an app, because they give the docs of the installed version and the components of the app
+## Give the Docs to Another LLM
 
-## Check what the agent finds
+The website publishes the docs for LLMs, following [llms.txt](https://llmstxt.org):
 
-The search finds a text by its words, the words of its headings, and the `@aliases` of a component. When the agent doesn't find a text that it needs, add a query to a retrieval eval, and run it in CI. The file is a YAML list of queries, each with the keys that must be in its top 20 (or `--limit`):
+- **`/llms.txt`**: one line per doc, linking to its raw Markdown (`/events.md`).
+- **`/llms-full.txt`**: all the docs in one file, in navigation order, without the changelog (about 175,000 tokens).
+
+Use `/llms-full.txt` for a chat that has no shell. In an app, prefer the `phemc` commands: they match your installed version and know your app's components.
+
+## Check What the Agent Finds
+
+The search matches a text's words, its headings, and a component's `@aliases`. When the agent misses something it needs, add the query to a retrieval eval and run it in CI. The eval is a YAML list of queries, each with the keys that must appear in its top 20 (or `--limit`):
 
 ```yaml
 # tests/retrieval.yaml
@@ -115,7 +118,7 @@ The search finds a text by its words, the words of its headings, and the `@alias
 vendor/bin/phemc search --eval tests/retrieval.yaml
 ```
 
-The command prints the recall and the keys that it doesn’t find, and exits with code 1 when a key isn’t in the top 20:
+It prints the recall and any missing keys, and exits with code 1 when a key isn't in the top 20:
 
 ```text
 phemc: retrieval eval: 2 quer(ies), 3/3 key(s) in the top 20 (recall@20 100.0 %)
@@ -123,15 +126,15 @@ phemc: retrieval eval: 2 quer(ies), 3/3 key(s) in the top 20 (recall@20 100.0 %)
 
 To make a package easy to find, see [Help coding agents use the components](package-authoring.md#help-coding-agents-use-the-components).
 
-## Command reference
+## Command Reference
 
-`phemc docs`, `phemc components`, `phemc examples` and `phemc search` run from the project root. Any agent that can run a shell command can use them. The texts match the installed versions:
+Run `phemc docs`, `phemc components`, `phemc examples` and `phemc search` from the project root. Their output always matches what's installed:
 
-- **Docs**: the docs of Phem are in the `phemc` binary, so they match the installed `phem/phem`
-- **Components**: the catalog comes from the `.phem` files of the application and of the installed packages (`vendor/`). The docblocks, the props, the default values, the cases of an enum prop, and the `#[Context]` and `#[Provide]` attributes give its content
-- **Examples and guides**: a package can give its examples and a guide for agents (see [Help coding agents use the components](package-authoring.md#help-coding-agents-use-the-components))
+- **Docs** are built into the `phemc` binary, so they match the installed `phem/phem`.
+- **Components** come from the `.phem` files of the app and the installed packages (`vendor/`): their docblocks, props, defaults, enum cases, and `#[Context]` and `#[Provide]` attributes.
+- **Examples and guides** come from the packages that ship them (see [Help coding agents use the components](package-authoring.md#help-coding-agents-use-the-components)).
 
-Each text has a stable key. A doc is its file name (`events`), and a section adds the anchor of its heading on the website (`events#poll-the-server`). A component or an example is its FQCN (`Acme\Ui\Dialog`). The guide of a package is the package name (`acme/ui`), and a section of it is `acme/ui#naming`.
+A doc's key is its file name (`events`); a section adds its heading's website anchor (`events#poll-the-server`). A component or example's key is its FQCN (`Acme\Ui\Dialog`). A package guide's key is the package name (`acme/ui`), and a section is `acme/ui#naming`.
 
 | Command | Output |
 |---|---|
@@ -144,17 +147,17 @@ Each text has a stable key. A doc is its file name (`events`), and a section add
 | `phemc examples <name>` | The examples of a component, or the code of one example |
 | `phemc search <query>` | The 20 best keys for the query, with their context |
 
-The commands take these options:
-
 | Option | Default | Effect |
 |---|---|---|
 | `--format <format>` | `md` | `md` prints Markdown for the agents; `json` prints JSON for the tools |
 | `--src <dir>` | `src` | The source root of the application |
 | `--package <name>` | none | `phemc components` and `phemc examples` show only this package (`app` for the application) |
 | `--limit <n>` | `20` | `phemc search` gives `n` results |
-| `--eval <file>` | none | `phemc search` runs a retrieval eval (see [Check what the agent finds](#check-what-the-agent-finds)) |
+| `--eval <file>` | none | `phemc search` runs a retrieval eval (see [Check What the Agent Finds](#check-what-the-agent-finds)) |
 
-A family is the components of one file. Its root has the name of the file. A part goes inside the components of its `#[Context]` types, so the anatomy of a root comes from the sources:
+### Component Output
+
+A family is the components of one file, and its root has the file's name. A part goes inside the components of its `#[Context]` types, so the anatomy comes straight from the sources:
 
 ```text
 $ phemc components Dialog
@@ -188,7 +191,9 @@ Other parts: DialogTrigger, DialogTitle
 - `Acme\Ui\Examples\DialogFormDemo` Dialog with a form.
 ```
 
-`phemc search` is a lexical search (BM25). It reads each text with a context: the title and the headings of a doc section, or the family of a component. It splits `DialogPopup` into `dialog` and `popup`, it keeps a code such as `E042` whole, and it finds a component by the words of its `@aliases` tag. The same query always gives the same result:
+### Search Output
+
+`phemc search` is a lexical (BM25) search. It reads each text with its context: a doc section's title and headings, or a component's family. It splits `DialogPopup` into `dialog` and `popup`, keeps codes like `E042` whole, and matches a component's `@aliases`:
 
 ```text
 $ phemc search "dialog with a form"
@@ -198,4 +203,4 @@ $ phemc search "dialog with a form"
    A bound field that the user changed, and that the server hasn’t received yet, gets the `phem-dirty` class.
 ```
 
-A wrong key is an error with the closest keys: ``phemc: no component `Dialogg`. Did you mean `Acme\Ui\Dialog`, …?``.
+A wrong key is an error that lists the closest keys: ``phemc: no component `Dialogg`. Did you mean `Acme\Ui\Dialog`, …?``.

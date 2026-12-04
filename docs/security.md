@@ -1,10 +1,10 @@
-# Secure events and state
+# Secure Events and State
 
-An event is a request to your app, and the state of a page comes back from the browser. This guide shows you how to protect events with your access rules, protect one handler, what Phem does with the handler of a disabled element, keep security decisions out of the state, limit how a state can be reused, and rate limit events.
+An event is just an HTTP request to your app, and a page's state comes back from the browser. So treat both the way you'd treat any request: check access on the server, and don't trust what the browser sends.
 
-## Protect events with your access rules
+## Protect Events With Your Access Rules
 
-An event is a `POST` request to the URL of its page, so the page’s access rules apply to its events too: the firewall, `access_control` and `#[IsGranted]`. An event also has the route name of the page (`_route`), so a rule on a route name covers it:
+An event is a `POST` request to its page's URL, so the page's access rules cover its events too: the firewall, `access_control` and `#[IsGranted]`. Each event also carries the page's route name (`_route`), so a rule on a route name works as well:
 
 ```yaml
 # config/packages/security.yaml
@@ -13,13 +13,13 @@ security:
         - { route: '^admin_', roles: ROLE_ADMIN } # admin pages and their events
 ```
 
-This is also true for the pages of an import with a prefix, a host or a name prefix, localized or not, and for the pages in your route files (see [Route a page from a route file](pages.md#route-a-page-from-a-route-file)). Phem adds the event routes after all the imports, with the final route names.
+This holds for pages imported with a prefix, a host or a name prefix, localized or not, and for pages in your route files (see [Route a page from a route file](pages.md#route-a-page-from-a-route-file)). Phem adds the event routes after all imports, with their final names.
 
-Phem accepts events only from the same origin, so another site can’t send one.
+Phem only accepts events from the same origin, so another site can't send one.
 
-## Protect one handler with `#[IsGranted]`
+## Protect One Handler With `#[IsGranted]`
 
-The `#[IsGranted]` of a page protects the page and all its events. To protect only one handler, put the Symfony `#[IsGranted]` attribute on the handler method, as on a controller method:
+A page's `#[IsGranted]` protects the page and all its events. To protect a single handler, put Symfony's `#[IsGranted]` on the method, as you would on a controller action:
 
 ```php
 use Symfony\Component\Security\Http\Attribute\IsGranted;
@@ -37,26 +37,29 @@ final class PostPage
     #[IsGranted('ROLE_EDITOR')]
     public function delete(): RedirectTo
     {
-        // Only the editors.
+        // Only editors.
     }
 
     #[IsGranted('POST_EDIT', subject: 'post')]
     public function rename(string $title): void
     {
-        // Only the users that the voter of POST_EDIT accepts for $this->post.
+        // Only users the POST_EDIT voter accepts for $this->post.
     }
 }
 ```
 
-When the access is denied, the handler doesn’t run, and Phem throws an `AccessDeniedException`. The firewall then sends a 403 response, or sends the user to the login. With `statusCode: 404`, the event gets a 404 response, with the `message` of the attribute.
+When access is denied, the handler doesn't run and Phem throws an `AccessDeniedException`. The firewall then answers with a 403 or sends the user to the login page. With `statusCode: 404`, the event gets a 404 with the attribute's `message`.
 
-The attribute works on these handlers:
+The check needs `symfony/security-bundle`. It runs before `#[RateLimit]`, so a denied event doesn't use up a rate limit.
 
-- **A handler method** of a page or of a component.
+### Where the Attribute Goes
+
+- **A handler method** of a page or a component.
 - **A closure** in `render()`: `#[IsGranted('ROLE_ADMIN')] fn () => ...`.
-- **The class of a component**: all the handlers of the component need the role, also a static closure and a handler method of a parent class. As for a controller, Phem reads the attribute of the class of the component, not of its parent classes. On the class of a page, the attribute is a rule of the page: it protects the page and its events, as above. A component with a route that you render as a tag in another page still checks its class attribute for its handlers.
+- **A component class**: every handler of the component needs the role, including static closures and methods inherited from a parent class. As with controllers, Phem reads the attribute of the component's own class, not of its parents.
+- **A page class**: it's a page rule, so it protects the page and its events. If you also render that page component as a tag inside another page, its handlers still check the class attribute.
 
-The attribute on the class and the attribute on the method both apply, as on a controller. The user needs both:
+When the class and the method both have the attribute, the user needs both:
 
 ```php
 #[IsGranted('ROLE_USER')]
@@ -66,17 +69,17 @@ final class PostPage
     #[IsGranted('ROLE_EDITOR')]
     public function delete(): RedirectTo
     {
-        // Only the users with ROLE_USER and ROLE_EDITOR.
+        // Only users with ROLE_USER and ROLE_EDITOR.
     }
 }
 ```
 
-On a page, Symfony checks the class attribute before Phem reads the event, so a user without `ROLE_USER` gets no handler. Phem then checks the method attribute before `delete()` runs. On a component that isn't a page, Phem checks the class attribute first, then the method attribute.
-
 > [!WARNING]
-> On a component that isn't a page, `#[IsGranted]` on the class protects only the events of its handlers, not its HTML. A user without the role still sees the component, and gets a 403 response when they use it. To hide the component, check the role where you render it, `{% if is_granted('ROLE_ADMIN') %}`, or put the attribute on the page.
+> On a component that isn't a page, `#[IsGranted]` on the class protects its handlers, not its HTML. A user without the role still sees the component, and gets a 403 when they use it. To hide it, check the role where you render it (`{% if is_granted('ROLE_ADMIN') %}`), or put the attribute on the page.
 
-The subject comes from the arguments of the call in the markup, as it comes from the arguments of a controller. The other arguments, such as the services or a `#[MapForm]` object, come after the access check. So a subject that names another parameter of the handler is an error, and a subject that names no parameter is the property of the component with this name:
+### Pass a Subject to the Voter
+
+The subject comes from the arguments of the call in the markup, the same way a controller's subject comes from its arguments:
 
 ```php
 #[Component]
@@ -88,54 +91,43 @@ final class TodoList
     #[IsGranted('TODO_DELETE', subject: 'todo')]
     public function delete(Todo $todo): void
     {
-        // onClick={{ delete(todo) }}: the voter gets the todo of the button.
+        // onClick={{ delete(todo) }}: the voter gets the button's todo.
     }
 }
 ```
 
-| `subject` | The subject that the voter gets |
+When the handler has no parameter with that name, the subject is the component property with that name (private ones too). Services and `#[MapForm]` objects are resolved after the access check, so a subject can't name one of them; that's an error.
+
+| `subject` | What the voter gets |
 |---|---|
-| `'todo'` | The argument `$todo` of the call. When the handler has no `$todo` parameter, the `todo` property of the component (also a private one) |
-| `['todo', 'list' => 'owner']` | A list: `todo` and `list` (the `owner` argument or property) |
-| `new Expression('args["todo"].list')` | The value of the expression. It has `args` (the arguments of the call), `request` and `this` (the component) |
-| A closure | The value of `fn (array $args, Request $request, object $component)` |
+| `'todo'` | The call's `$todo` argument, or else the component's `todo` property |
+| `['todo', 'list' => 'owner']` | An array: `todo`, and `list` from the `owner` argument or property |
+| `new Expression('args["todo"].list')` | The expression's value. It has `args` (the call's arguments), `request` and `this` (the component) |
+| A closure | The return value of `fn (array $args, Request $request, object $component)` |
 
-The check needs `symfony/security-bundle`. `#[IsGranted]` runs first, before `#[RateLimit]`, so a denied event uses no rate limit.
+## A Disabled Element Has No Handler
 
-## A disabled element has no handler
-
-The browser sends no click to a disabled button, so a click on it can come only from a request that a user writes by hand. Phem does not register the handler of a disabled form control or of an inert element. The element keeps its handler id, but an event with this id runs no handler, and the page stays as it is:
+Browsers don't send clicks to a disabled button, so a click on one can only come from a hand-crafted request. Phem doesn't register handlers on disabled form controls or inert elements, so such a request does nothing and the page stays as it is:
 
 ```php
 <button onClick={{ publish }} disabled={{ not post.ready }}>Publish</button>
 ```
 
-phemc evaluates `disabled` once, and gives its value to the handler:
+While `post.ready` is false, an event for this button doesn't run `publish`. Once it's true, the next render registers the handler again. This also stops double clicks: if the first click disables the button (`disabled={{ sent }}`), the second click arrives after the update and runs nothing.
 
-```twig
-{% set _phem_off_0 = (not post.ready) %}<button {{ phem_on('click', publish, _phem_off_0) }} {{ phem_attr('disabled', _phem_off_0) }}>Publish</button>
-```
+The rule covers `disabled` on `<button>`, `<input>`, `<select>` and `<textarea>`, and `inert` on any element, including when they come from a spread (`{{ ...attrs }}`). It only blocks the events the browser never sends to those elements: `onClick`, `onKeyDown`, `onKeyUp`, `onFocus` and `onPaste`. Other handlers, such as `onPointerDown`, `onBlur`, `onVisible`, `onPoll` or an `onChange` that a controller triggers, keep working.
 
-While `post.ready` is false, the server render is `<button data-phem-on-click="phem1a2b.c3d4" disabled>`, and an event for `phem1a2b.c3d4` doesn’t run `publish`. When `post.ready` is true, the next render registers the handler with the same id.
+The server can't see everything that disables an element in the browser, so these aren't covered:
 
-The same rule protects a double click. When the first click disables the button (`disabled={{ sent }}`), the second click waits in the queue of the browser, and it goes after the morph: it runs no handler, and the page doesn’t load again.
+- elements hidden with CSS, or inside a closed dialog
+- controls inside a `<fieldset disabled>` or an `inert` parent
+- `aria-disabled="true"` (the browser still sends the click)
+- `disabled` on a `<Dynamic>` element, since phemc doesn't know its tag (`inert` still works)
 
-The rule applies to:
+> [!WARNING]
+> A control that the server renders disabled and a script enables later does nothing when clicked, because the server never registered its handler. Render it enabled, or enable it from an event so the server renders it again.
 
-- **`disabled`** on a `<button>`, an `<input>`, a `<select>` or a `<textarea>`, also from a spread (`{{ ...attrs }}`)
-- **`inert`** on any element, also from a spread
-- the events that the browser never sends to these elements: `onClick`, `onKeyDown`, `onKeyUp`, `onFocus` and `onPaste`
-
-The other handlers stay. A disabled control still gets the pointer events (`onPointerDown`), an `onBlur` when it becomes disabled, `onVisible`, `onPoll`, the `onCall` of a script, and the `onInput` and `onChange` that a controller sends to a field when it sets its value. The rule does not cover these cases, because the server can't know them:
-
-- an element that is hidden with CSS (`hidden`, `display: none`), or that is in a closed dialog
-- a control in a `<fieldset disabled>`, or in an element with `inert`
-- `aria-disabled="true"`: the browser still sends the click
-- `disabled` on the element of a `<Dynamic>`: phemc doesn't know its tag, so only `inert` applies
-
-A control that the server renders disabled and that a script enables later (for example a script that enables the button when the user fills a field) does nothing on a click. Render it enabled, or enable it with an event, so that the server renders it again.
-
-This rule doesn’t replace a check in the handler. A user can still send an older state in which the button was enabled (see [Keep security decisions out of the state](#keep-security-decisions-out-of-the-state)). Check the condition again when the handler runs, with data from the database:
+This rule doesn't replace a check in the handler. A user can resend an older state in which the button was enabled (see [Keep Security Decisions Out of the State](#keep-security-decisions-out-of-the-state)), so check the condition again with data from the database:
 
 ```php
 #[IsGranted('ROLE_EDITOR')]
@@ -150,29 +142,29 @@ public function publish(): void
 }
 ```
 
-## Keep security decisions out of the state
+## Keep Security Decisions Out of the State
 
-State is UI state, not trusted data: the browser can send back any older state that the server signed. Keep limits and security decisions, such as tries, votes and roles, in the database or the session. Two options limit how a state can be reused:
+> [!WARNING]
+> State is UI state, not trusted data. Phem signs it, so the browser can't forge a new one, but it can send back any older state the server signed. Keep limits and security decisions, such as attempt counts, votes and roles, in the database or the session.
 
-- **`state_max_age`**: the number of seconds a state stays valid; the default is `3600` (one hour), and `0` turns the limit off
-- **`state_bind_session`**: binds each state to the user’s session; the default is `true`
+Two options limit how long and where a state can be reused:
 
 ```yaml
 # config/packages/phem.yaml
 phem:
-    state_max_age: 3600
-    state_bind_session: true
+    state_max_age: 3600       # seconds a state stays valid; 0 turns the limit off
+    state_bind_session: true  # a state only works in its user's session
 ```
 
-With these defaults, a state that leaks, for example in a log or in a HAR file that a user shares, is valid only for one hour, and only in the session of its user. They don’t stop users from sending one of their own older states again: only a check in the handler stops that.
+These are the defaults. With them, a state that leaks, say in a log or a shared HAR file, works for an hour at most and only in its user's session. They don't stop users from replaying their own older states; only a check in the handler does that.
 
-`state_bind_session` doesn’t start a session. A visitor with no session gets states that aren’t bound, so the option protects only the users with a session. A new session id, for example after a login or a logout, makes the older states of the user invalid: the open pages load again on their next event. Set it to `false` when the states must stay valid in all sessions. The state of a page with `#[Cache]` is never bound to the session: a shared cache gives the same state to all the visitors (see [Cache pages in an HTTP cache](caching.md#know-the-limits)).
+`state_bind_session` doesn't start a session, so visitors without one get unbound states. When the session id changes, for example at login or logout, the user's older states stop working and open pages reload on their next event. Set it to `false` if states must work across sessions. Pages with `#[Cache]` never bind their state, because a shared cache gives the same state to every visitor (see [Know the Limits](caching.md#know-the-limits)).
 
-A page that stays open for longer than `state_max_age` loads again on its next event. A page that gets real-time updates loads again when its hub token expires, also with no event (see [Set up the Mercure hub in FrankenPHP](real-time.md#set-up-the-mercure-hub-in-frankenphp)). Raise `state_max_age` for pages that users leave open.
+A page left open longer than `state_max_age` reloads on its next event. A page with real-time updates also reloads when its hub token expires, even with no event (see [Set Up the Mercure Hub in FrankenPHP](real-time.md#set-up-the-mercure-hub-in-frankenphp)). Raise `state_max_age` for pages users keep open.
 
-## Rate limit events
+## Rate Limit Events
 
-Use the Symfony `#[RateLimit]` attribute to limit the events of a page. The attribute needs Symfony 8.1 or later: on an older version, it does nothing. Install `symfony/rate-limiter` and configure the limiters, one for the page and one for its search handler:
+Use Symfony's `#[RateLimit]` attribute to limit a page's events. It needs Symfony 8.1 or later; on older versions it does nothing. Install `symfony/rate-limiter` and configure your limiters:
 
 ```yaml
 # config/packages/rate_limiter.yaml
@@ -188,7 +180,7 @@ framework:
             interval: '10 seconds'
 ```
 
-Then add the attribute to the page or to one handler:
+Then put the attribute on the page, on a handler, or both:
 
 ```php
 use Symfony\Component\HttpKernel\Attribute\RateLimit;
@@ -205,4 +197,6 @@ final class SearchPage
 }
 ```
 
-An event is a `POST` request, so `methods: 'POST'` counts the events and not the page views. On a method, the limit applies to that handler only. A closure in `render()` has no limit of its own: only the limit of the page applies to it. Over the limit, the server returns `429` and the browser dispatches `phem:rate-limited` with `retryAfter` in its detail.
+Events are `POST` requests, so `methods: 'POST'` counts events and not page views. On a method, the limit applies to that handler only. A closure in `render()` can't have its own limit; only the page's limit applies to it.
+
+Over the limit, the server returns a `429`, and the browser dispatches `phem:rate-limited` with `retryAfter` in its detail.

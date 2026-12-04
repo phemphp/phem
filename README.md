@@ -21,8 +21,7 @@ use Phem\{Head, Html, Node, Root};
 function HomePage(): Node
 {
     return (
-        <Document>
-            <Head><title>Phem</title></Head>
+        <Document title="Phem">
             <h2>Hello, Phem!</h2>
             <p>UI server components for Symfony web apps, made of old friends.</p>
         </Document>
@@ -30,12 +29,14 @@ function HomePage(): Node
 }
 
 #[Component]
-function Document(Html $children): Node
+function Document(Html $children, string $title = 'My app'): Node
 {
     return (
         <html>
             <head>
-                <Head><title>My app</title></Head>
+                <Head>
+                    <title>{{ title }}</title>
+                </Head>
                 {{ head() }}
                 {{ importmap('app') }}
             </head>

@@ -1,8 +1,8 @@
 # Contribute to Phem
 
-This guide is for work on Phem itself: the runtime, the Base UI components, the compiler, and the editor support. It shows how to run the tests and the benchmark, build the editor plugins, and find your way around the repository. To publish a version, see [Release a version](releasing.md). To use Phem in an app, start with the [README](../README.md).
+This guide is for working on Phem itself: the runtime, the Base UI components, the compiler and the editor support. To publish a version, see [Release a version](releasing.md). To use Phem in an app, start with the [README](../README.md).
 
-## Run the tests
+## Run the Tests
 
 You only need Docker. Run these commands from the root of the repository:
 
@@ -18,24 +18,36 @@ make vscode    # the VS Code extension for .phem files (editors/vscode/phem-<ver
 make phpstorm  # the PhpStorm plugin for .phem files (needs Java 21 and Gradle)
 ```
 
-The dev image lives in `docker/` and contains FrankenPHP (PHP 8.5), Composer, and the Rust toolchain. Its entrypoint builds `phemc` from the mounted `compiler/` before each command. For a faster PHPUnit run while you work, use `docker compose -f docker/compose.yaml run --rm dev vendor/bin/phpunit`.
+The dev image lives in `docker/` and has FrankenPHP (PHP 8.5), Composer and the Rust toolchain. Its entrypoint builds `phemc` from the mounted `compiler/` before each command. For a faster PHPUnit run while you work:
 
-The `Tests` workflow of GitHub Actions (`.github/workflows/tests.yaml`) runs PHPUnit on PHP 8.5 one time with Twig 3 and one time with Twig 4, and one time on PHP 8.6 with Symfony 8.2. PHPUnit shows the deprecations of Symfony too (`ignoreSuppressionOfDeprecations` in `phpunit.xml.dist`), and the Symfony 8.2 run fails on a deprecation (`--fail-on-deprecation`). To run PHPUnit with Twig 4 on your machine, install it in the dev image first: `composer require --no-update "twig/twig:^4.0@beta" && composer update twig/twig -W`. Do not commit this change to `composer.json`.
+```sh
+docker compose -f docker/compose.yaml run --rm dev vendor/bin/phpunit
+```
 
-## Test in a real browser
+### What CI Runs
 
-The e2e tests check the client and the server together in Chromium: the events, the morph, and the pushes of the Mercure hub. They use [Playwright PHP for Symfony](https://github.com/playwright-php/playwright-symfony), so the specs are PHPUnit tests. Playwright sends the requests of the browser to the kernel of the e2e app, in the process of PHPUnit, so the app needs no web server. Only the Mercure hub runs as a server, because an `EventSource` needs a long response. `PwaTest` also uses a real server: the e2e app on port 8001 (`e2e/public/index.php` in `e2e/Caddyfile`), because the browser fetches the script of a service worker with no route of Playwright.
+The `Tests` workflow (`.github/workflows/tests.yaml`) runs PHPUnit three times: on PHP 8.5 with Twig 3, on PHP 8.5 with Twig 4, and on PHP 8.6 with Symfony 8.2. PHPUnit shows Symfony's deprecations too (`ignoreSuppressionOfDeprecations` in `phpunit.xml.dist`), and the Symfony 8.2 run fails on any deprecation (`--fail-on-deprecation`).
 
-Run them with Docker, from the root of the repository:
+To run PHPUnit with Twig 4 locally, install it in the dev image first:
+
+```sh
+composer require --no-update "twig/twig:^4.0@beta" && composer update twig/twig -W
+```
+
+Don't commit that change to `composer.json`.
+
+## Test in a Real Browser
+
+The e2e tests check the client and the server together in Chromium: events, the morph and Mercure pushes. They use [Playwright PHP for Symfony](https://github.com/playwright-php/playwright-symfony), so the specs are PHPUnit tests. Playwright routes the browser's requests to the e2e app's kernel inside the PHPUnit process, so there's no web server. Only the Mercure hub runs as a server, because an `EventSource` needs a long response. `PwaTest` is the exception: it uses the e2e app on port 8001 (see `e2e/Caddyfile`), because the browser fetches a service worker script outside Playwright's routing.
 
 ```sh
 make test-e2e
 make test-e2e ARGS="--filter Smoke"
 ```
 
-The `e2e` service of `docker/compose.yaml` builds `e2e/Dockerfile`: the dev image with Node.js and the Chromium of Playwright. `e2e/bin/test` installs the Composer packages of `e2e/` and the importmap, writes the pages of the Base UI examples, builds their Tailwind CSS, removes the data and the failures of the last run, starts the hub of `e2e/Caddyfile` on `localhost:3000`, and runs PHPUnit. The app compiles its `.phem` sources with the `phemc` of `compiler/` (`PHEMC_BIN` of the image).
+`make test-e2e` runs in the `e2e` service of `docker/compose.yaml` (the dev image plus Node.js and Playwright's Chromium). `e2e/bin/test` installs the e2e app's packages, writes the Base UI example pages, builds their Tailwind CSS, clears the last run's data and failures, starts the hub on `localhost:3000`, and runs PHPUnit. The app compiles its `.phem` files with the `phemc` built from `compiler/` (`PHEMC_BIN` in the image).
 
-The e2e app is a Symfony project in `e2e/`, with its own `composer.json`. It requires this checkout of `phem/phem` with a Composer path repository:
+The e2e app is a Symfony project in `e2e/` with its own `composer.json`. It requires this checkout of `phem/phem` through a Composer path repository:
 
 ```text
 e2e/src/Kernel.php       the kernel: a Phem\Test\TestKernel, with the services of the pages
@@ -48,7 +60,9 @@ e2e/tests/BaseUi/        the specs of the Base UI examples, and BaseUiTestCase.p
 e2e/var/                 the phemc output, the SQLite file of the pages, the hub log, the failures of the last run
 ```
 
-A spec extends `E2eTestCase`. `visit()` opens a page in the first browser, and `visitInNewBrowser()` opens a page as another user, with its own cookies. `waitForStream()` waits until an `EventSource` of the page is open, so the page gets the pushes of the hub:
+### Write a Spec
+
+A spec extends `E2eTestCase`. `visit()` opens a page in the first browser, `visitInNewBrowser()` opens one as another user with its own cookies, and `waitForStream()` waits until the page's `EventSource` is open, so it receives the hub's pushes:
 
 ```php
 namespace App\Tests;
@@ -71,42 +85,52 @@ final class GuestbookTest extends E2eTestCase
 }
 ```
 
-To add a page, add a `.phem` file in `e2e/src/Ui/`, and register its services in `Kernel::configureContainer()`. Keep the data of a page in the SQLite file of `App\Database`, as `App\Guestbook` does, and give each test its own room or key: the tests of a run share the file. When a test fails, `e2e/var/failures/` gets a screenshot and the HTML of each page.
+To add a page, add a `.phem` file in `e2e/src/Ui/` and register its services in `Kernel::configureContainer()`. Keep a page's data in the SQLite file of `App\Database`, like `App\Guestbook` does, and give each test its own room or key: all tests in a run share that file.
 
-Run the suite in the `e2e` service only. It has the Mercure hub, its keys, `PHEMC_BIN` and the Chromium of Playwright, and the e2e app needs all of them. For a shell with these tools, for example to run `bin/console debug:router` in `e2e/`, use the `e2e` service and not `make shell`:
+When a test fails, `e2e/var/failures/` gets a screenshot and the HTML of each page.
+
+Run the suite only in the `e2e` service: it has the Mercure hub, its keys, `PHEMC_BIN` and Chromium. For a shell with these tools (to run `bin/console debug:router` in `e2e/`, for example), use the `e2e` service, not `make shell`:
 
 ```sh
 docker compose -f docker/compose.yaml run --rm e2e sh
 ```
 
-## Work on the Base UI components
+## Work on the Base UI Components
 
-The [Base UI components](ui.md) are in `src/Ui/` (namespace `Phem\Ui`), their theme is `assets/ui/theme.css`, and their examples are in `examples/ui/` (namespace `Phem\Ui\Examples`). The `extra.phem` key of `composer.json` gives the three paths and the guide (`docs/ui.md`) to phemc.
+The [Base UI components](ui.md) live in `src/Ui/` (namespace `Phem\Ui`), their theme in `assets/ui/theme.css`, and their examples in `examples/ui/` (namespace `Phem\Ui\Examples`). The `extra.phem` key of `composer.json` points phemc at these three paths and at the guide (`docs/ui.md`).
 
-The components use only the public API of phem: the components, the controllers and their documented attributes. The core (`src/` except `src/Ui/`, `config/`, `templates/`, `assets/dist/`, `compiler/`) never uses a class, a file or a selector of `src/Ui/`. A missing behavior goes into the core (a controller, a component), not into a component of `src/Ui/`.
+> [!NOTE]
+> The components use only Phem's public API: the components, the controllers and their documented attributes. The core (`src/` except `src/Ui/`, `config/`, `templates/`, `assets/dist/`, `compiler/`) never uses a class, file or selector of `src/Ui/`. If a component needs a missing behavior, add it to the core (a controller or a component), not to `src/Ui/`.
 
-- **Render tests**: `tests/Ui/` (PHPUnit). Their kernel (`tests/Ui/Kernel.php`) compiles `src/Ui/` as the components of the root package, and `tests/Ui/app/src/` as the app.
-- **Examples**: each example is one use case of base-ui.com. Give it a docblock: its title, then the text of its section on base-ui.com. The text of the title before the first colon is the name of the example (`Close confirmation: a close with a text asks first.`). The docblock of the hero example (`DialogHeroDemo`) starts with the description of the component on base-ui.com. `make test-ui` checks the examples and runs the retrieval eval of the search (`tests/Ui/retrieval.yaml`).
-- **Browser tests**: `e2e/tests/BaseUi/` tests the examples with their Tailwind CSS and their controllers, in Chromium: `make test-e2e ARGS="tests/BaseUi"`. The page of a family (`/base-ui/dialog`) has a region for each example of `examples/ui/Dialog.phem`. The hero example (`DialogHeroDemo`) is the region "Demo", and another example has its name: `$page->getByRole('region', ['name' => 'Close confirmation'])`. `e2e/bin/base-ui-pages` writes these pages from the examples of `phemc examples`.
-- **Components pages**: the website has a page for each family of examples, `/ui/dialog/` for `examples/ui/Dialog.phem`. `make sandbox` writes their data with phemc to `website/public/sandbox/build/ui.json`: the parts and their props (`phemc components`), and the docblock and the source of each example (`phemc examples`). The description of a family is the first paragraph of the docblock of its hero example (`DialogHeroDemo`). The build also renders each example to a static page (`ui/<example>.html`, with the layout `website/sandbox/ui/Preview.phem`) with the Tailwind CSS of `website/sandbox/app/assets/styles/ui.css` and all the controllers of phem. The page shows it in an iframe, so the example works with no PHP. While a dialog or a popup of an example is open, the iframe covers the window and keeps the example at its place (`website/sandbox/app/assets/ui.js`), so the backdrop covers the page and a menu goes past the box. The page does not scroll while a dialog is open, or a popup that a press or a key opened, so the popup stays next to its anchor. A popup that the pointer opened (a tooltip) does not lock the page: it moves with its trigger. A context menu opens at the point of the right click: the iframe covers the window before the controller reads the point. A toast shows in the corner of the window too, under the header: a clip path keeps only the box and the toasts, so the rest of the page stays usable. A link of an example does nothing. An example that sends events (a handler, a bound field or a poll in its HTML) needs PHP: its static preview stays inert until the reader clicks **Run the example**. The sandbox then runs the same page with php-wasm, with the phemc output of all the previews (`examples/ui.json`, the sandbox example `ui`). `make docs-test` checks a static preview and an example with events (`website/tests/ui.spec.ts`).
+- **Render tests** are in `tests/Ui/` (PHPUnit). Their kernel (`tests/Ui/Kernel.php`) compiles `src/Ui/` as the root package's components and `tests/Ui/app/src/` as the app.
+- **Examples** each cover one use case from base-ui.com. Give each one a docblock: its title, then the text of its section on base-ui.com. The title's text before the first colon is the example's name (`Close confirmation: a close with a text asks first.`). The hero example's docblock (`DialogHeroDemo`) starts with the component's description from base-ui.com. `make test-ui` checks the examples and runs the search's retrieval eval (`tests/Ui/retrieval.yaml`).
+- **Browser tests** in `e2e/tests/BaseUi/` test the examples with their Tailwind CSS and controllers: `make test-e2e ARGS="tests/BaseUi"`. A family's page (`/base-ui/dialog`) has a region per example of `examples/ui/Dialog.phem`. The hero example is the region "Demo"; the others use their name: `$page->getByRole('region', ['name' => 'Close confirmation'])`. `e2e/bin/base-ui-pages` writes these pages from `phemc examples`.
 
-To see the components in a browser while you work on them, run `make docs`. It builds the sandbox and serves the website on http://localhost:4321, with the Components pages at `/ui/`. After a change of a component, an example, the theme or a controller, run `make sandbox` again and reload the page: the previews are static files of the build.
+### The Components Pages
 
-## Measure a change to the client/server flow
+The website has a page for each family of examples: `/ui/dialog/` for `examples/ui/Dialog.phem`. The family's description is the first paragraph of its hero example's docblock.
+
+`make sandbox` writes their data to `website/public/sandbox/build/ui.json`: the parts and their props (`phemc components`), and each example's docblock and source (`phemc examples`). It also renders each example to a static page (`ui/<example>.html`, with the layout `website/sandbox/ui/Preview.phem`), with the Tailwind CSS of `website/sandbox/app/assets/styles/ui.css` and all of Phem's controllers. The website shows that page in an iframe, so the example works without PHP. `website/sandbox/app/assets/ui.js` lets dialogs, popups and toasts in the iframe extend over the whole window.
+
+An example that sends events (a handler, a bound field or a poll) needs PHP. Its static preview stays inert until the reader clicks **Run the example**; then the sandbox runs the same page with php-wasm, using the phemc output of all previews (`examples/ui.json`, the sandbox example `ui`). `make docs-test` checks a static preview and an example with events (`website/tests/ui.spec.ts`).
+
+To see the components in a browser while you work, run `make docs`. It builds the sandbox and serves the website on http://localhost:4321, with the Components pages at `/ui/`. The previews are static build files, so after you change a component, an example, the theme or a controller, run `make sandbox` again and reload.
+
+## Measure a Change to the Client/Server Flow
 
 `make bench` runs the pages of `tests/Fixtures/app` (and its bench pages in `src/Ui/Bench/`) the way a browser sends their events. It prints the median server time, the bytes of each request and response, the requests per step, and the writes to the state cache.
 
 The time includes no network, so one extra request means one extra round trip in a real browser. Run the benchmark before and after a change to the client/server flow, and put both tables in the pull request.
 
-## Try a change in a browser
+## Try a Change in a Browser
 
 Create an app as in [Getting started](quickstart.md), then require your checkout of this repository with a Composer path repository.
 
-## Add a live example to the docs
+## Add a Live Example to the Docs
 
-The docs website runs an example in the browser of the reader, with no server. The reader sees the `.phem` files of the example in tabs and clicks **Run the example**. The site then starts PHP 8.5 in the browser with [php-wasm](https://github.com/WordPress/wordpress-playground/tree/trunk/packages/php-wasm), and shows the app of the example in an iframe. The events work as in a real app: a service worker sends the requests of the iframe to PHP. The reader cannot edit the files.
+The docs website can run an example in the reader's browser, with no server. The reader sees the example's `.phem` files in tabs and clicks **Run the example**. The site then starts PHP 8.5 in the browser with [php-wasm](https://github.com/WordPress/wordpress-playground/tree/trunk/packages/php-wasm) and shows the app in an iframe. Events work as in a real app: a service worker sends the iframe's requests to PHP. The reader can't edit the files.
 
-An example is the code blocks of one doc with the same `sandbox` name. Each block is a complete `.phem` file, and its `title` is the path of the file in `src/`:
+An example is every code block in one doc with the same `sandbox` name. Each block is a complete `.phem` file, and its `title` is the file's path in `src/`:
 
 ````md
 ```php title="src/Ui/Counter.phem" sandbox="counter"
@@ -115,21 +139,25 @@ An example is the code blocks of one doc with the same `sandbox` name. Each bloc
 ```
 ````
 
-GitHub ignores the `sandbox` name. On the website, the sandbox comes after the last block of the example. The files of `website/sandbox/app/src/` complete each example: `Ui/Layout/Document.phem` (the document of the pages) and `Ui/HomePage.phem` (the page at `/`). A block with the same path replaces the file, and a later block of the example replaces an earlier one. The sandbox opens `/`, so the example needs a page at `/`, or it uses the default home page. A block can be in a list item, but not in a blockquote.
+GitHub ignores the `sandbox` name. On the website, the sandbox appears after the example's last block.
 
-`make sandbox` builds the sandbox into `website/public/sandbox/build/`, and `make docs`, `make docs-build` and `make docs-test` run it first. It installs the Composer packages of the sandbox app (`website/sandbox/app/`, a single-file Symfony app that uses your checkout of `phem/phem`), compiles its assets, compiles each example with phemc, and renders the page `/` of each example. An example that doesn't compile or render stops the build. The website checks each example against the output of `make sandbox`: a missing or old example stops `make docs-build`, and `make docs` shows a warning.
+The files in `website/sandbox/app/src/` complete each example: `Ui/Layout/Document.phem` (the pages' document) and `Ui/HomePage.phem` (the page at `/`). A block with the same path replaces the file, and a later block replaces an earlier one. The sandbox opens `/`, so give the example a page at `/` or it shows the default home page. A block can sit in a list item, but not in a blockquote.
 
-`make docs-test` runs the browser tests of the website (`website/tests/`, Playwright) on a build of the site: they run the example of the quickstart and click its counter. Run it after a change in the sandbox. The browser code is in `website/src/sandbox/`, and the service worker is `website/public/sandbox/sw.js`.
+### Build and Test the Sandbox
 
-## Build and install the editor support
+`make sandbox` builds the sandbox into `website/public/sandbox/build/`; `make docs`, `make docs-build` and `make docs-test` run it first. It installs the packages of the sandbox app (`website/sandbox/app/`, a single-file Symfony app that uses your checkout of `phem/phem`), compiles its assets, compiles each example with phemc, and renders each example's `/` page. An example that doesn't compile or render stops the build. The website checks each example against the output of `make sandbox`: a missing or outdated example stops `make docs-build`, and `make docs` shows a warning.
 
-`make vscode` and `make phpstorm` build the editor plugins. `cargo test` checks the language server, so you don’t have to install a build to check a change. To try a local build in your own editors, run `make vscode-install` or `make phpstorm-install`, then reload the VS Code window and restart PhpStorm. The users get a change in the editors only with a new release on the marketplaces, after the phem release (see [Release a version](releasing.md)).
+`make docs-test` runs the website's browser tests (`website/tests/`, Playwright) on a build of the site. They run the quickstart example and click its counter. Run it after a change in the sandbox. The browser code is in `website/src/sandbox/`, and the service worker is `website/public/sandbox/sw.js`.
 
-The language server knows the PHP built-in functions and classes from the stub files in `compiler/crates/phemc-lsp/stubs/`. `make lsp-stubs` generates them again from the `STUBS_REF` tag of JetBrains/phpstorm-stubs. To add a PHP extension, add it to `EXTENSIONS` in `stubs/generate.php` and to `STUBS` in `src/stubs.rs`, then run `make lsp-stubs`. Do not edit the stub files by hand.
+## Build and Install the Editor Support
+
+`make vscode` and `make phpstorm` build the editor plugins. `cargo test` checks the language server, so you don't need to install a build to check a change. To try a local build in your own editors, run `make vscode-install` or `make phpstorm-install`, then reload the VS Code window and restart PhpStorm. Users get editor changes only with a new Marketplace release, after the phem release (see [Release a version](releasing.md)).
+
+The language server knows PHP's built-in functions and classes from the stub files in `compiler/crates/phemc-lsp/stubs/`. `make lsp-stubs` regenerates them from the `STUBS_REF` tag of JetBrains/phpstorm-stubs. To add a PHP extension, add it to `EXTENSIONS` in `stubs/generate.php` and to `STUBS` in `src/stubs.rs`, then run `make lsp-stubs`. Don't edit the stub files by hand.
 
 To give Claude Code the compiler diagnostics after each edit, run `make lsp` and start `claude --plugin-dir editors/claude-code`. In an app, the Claude Code plugin runs `vendor/bin/phemc lsp` instead.
 
-The editors use the Phem language server (`phemc lsp`). For what each editor supports, and for the features of the server, see [Use Phem in your editor](editors.md). To build and change a plugin, see these READMEs:
+For what each editor supports and what the server does, see [Use Phem in your editor](editors.md). To build or change a plugin, see its README:
 
 - [editors/vscode/README.md](../editors/vscode/README.md), and [editors/vscode/DEVELOPMENT.md](../editors/vscode/DEVELOPMENT.md) to build it
 - [editors/phpstorm/README.md](../editors/phpstorm/README.md)
@@ -137,7 +165,7 @@ The editors use the Phem language server (`phemc lsp`). For what each editor sup
 - [editors/tree-sitter-phem/README.md](../editors/tree-sitter-phem/README.md), the Tree-sitter grammar
 - [editors/claude-code/README.md](../editors/claude-code/README.md)
 
-## Find your way around the repository
+## Find Your Way Around the Repository
 
 The repository root is the `phem/phem` Composer package. The compiler, editor support, docs and docs website live in the same repository, and `.gitattributes` keeps them out of the Composer dist:
 
@@ -150,7 +178,7 @@ bin/phemc            the phemc launcher: downloads the binary of the release on 
 tests/               PHPUnit tests of the package (assets/tests/: the Vitest tests of the controller)
 e2e/                 the e2e tests in Chromium (Playwright PHP) and their Symfony app: `make test-e2e`
 bench/               the benchmark of the client/server flow: `make bench`
-compiler/            Rust workspace: phemc-syntax, phemc-twig-scan, phemc-analyze, phemc-codegen, phemc-fmt, phemc-lsp, phemc-cli
+compiler/            Rust workspace: phemc-syntax, phemc-twig-scan, phemc-analyze, phemc-codegen, phemc-fmt, phemc-sources, phemc-knowledge, phemc-lsp, phemc-cli
 docker/              the dev image (Dockerfile, compose.yaml, entrypoint.sh): `make test`, `make shell`
 editors/server/      the Node launcher of the language server (phem-lsp.wasm: `make lsp`)
 editors/vscode/      VS Code extension: .phem syntax highlighting (TextMate grammar) and the language server

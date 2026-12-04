@@ -1,12 +1,12 @@
-# `.phem` syntax reference
+# `.phem` Syntax Reference
 
-A `.phem` file is a PHP file with markup literals in it. The `phemc` compiler turns each markup literal into a Twig template and keeps the PHP code as it is, so all parsing happens at build time. This page lists each syntax element: the file, components, markup, props, pages and routes, events and directives, built-in components, markup values and the PHP attributes.
+A `.phem` file is PHP with markup literals in it. The `phemc` compiler turns each markup literal into a Twig template and leaves the PHP as it is, so all the parsing happens at build time.
 
-For what the features do at runtime, read the topic pages: [Components and state](components.md), [Pages and routes](pages.md), [Events](events.md), [Forms](forms.md), [Client-side behavior](client-side.md), [Styling](styling.md), [Server features](resilience.md) and [Errors and limits](failed-events.md).
+This page covers the syntax. For what each feature does at runtime, see the guides: [Components and state](components.md), [Pages and routes](pages.md), [Events](events.md), [Forms](forms.md), [Client-side behavior](client-side.md), [Styling](styling.md), [Server features](resilience.md) and [Errors and limits](failed-events.md).
 
-## File structure and open tag
+## File Structure and Open Tag
 
-A `.phem` file opens with `<?phem`, and the rest is normal PHP: a namespace, `use` imports, functions and classes. Any other open tag (`<?php`, the old `<?phpm`) is an error (E006):
+A `.phem` file opens with `<?phem`. The rest is ordinary PHP: a namespace, `use` imports, functions and classes.
 
 ```php
 <?phem
@@ -22,11 +22,13 @@ function MyButton(): Node
 }
 ```
 
-Phem needs PHP 8.4 or later. PHP 8.5 syntax, for example the `|>` operator, works only when the application runs on PHP 8.5.
+Any other open tag (`<?php`, or the old `<?phpm`) is an error (E006).
 
-## Component declarations
+Phem needs PHP 8.4 or later. PHP 8.5 syntax, like the `|>` operator, works only when your app runs on PHP 8.5.
 
-A component is a function or a class with the `#[Component]` attribute. A function component returns markup with the return type `Phem\Node`, and a class component returns its markup from a `render()` method:
+## Component Declarations
+
+A component is a function or a class with `#[Component]`. A function component returns `Phem\Node`, and a class component returns its markup from `render()`:
 
 ```php
 #[Component]
@@ -47,32 +49,42 @@ final class Counter
 }
 ```
 
-A tag renders a component: `<MyButton />` or `<Counter label="Clicks" />`. The compiler resolves the tag name with the PHP rules, in this order: a `use function` import, a `use` import, then the current namespace. A qualified name is a component too: `<Common\Card />` resolves its first segment with a `use` import or the current namespace, and `<\App\Ui\Card />` is fully qualified.
+Render a component with a tag: `<MyButton />` or `<Counter label="Clicks" />`. The compiler resolves the tag name the way PHP does: a `use function` import first, then a `use` import, then the current namespace. Qualified names work too. `<Common\Card />` resolves its first segment through a `use` import or the current namespace, and `<\App\Ui\Card />` is fully qualified.
 
-A function without `#[Component]` is a plain PHP function. PHP code can call it, but a tag can’t use it (E010).
+A function without `#[Component]` is a plain PHP function. PHP code can call it, but a tag can't (E010).
 
-In the markup of a class, a name resolves to a local variable, then a property, then a method. Properties and methods of a parent class and of its traits resolve too. A call of a name calls the method of the class: `aria-valuetext={{ text(value) }}` calls `$this->text($value)` during the render, and so does `{% if canEdit() %}`. The method must be public (E067). A method hides a Twig function with the same name, but `render()` stays the function of Symfony. In a handler, a call is the handler with its arguments: `onClick={{ remove(item) }}` calls `remove()` on the click, not during the render. For when to use a class, see [Components and state](components.md).
+Inside a class's markup, a name resolves to a local variable, then a property, then a method, including those inherited from a parent class or a trait. Calling a name calls the class's method during the render: `aria-valuetext={{ text(value) }}` calls `$this->text($value)`, and so does `{% if canEdit() %}`. The method must be public (E067). A method hides a Twig function of the same name, except `render()`, which stays Symfony's function.
 
-## Markup literals
+In an event attribute, a call means something different: `onClick={{ remove(item) }}` calls `remove()` when the user clicks, not during the render. For when to pick a class, see [Components and state](components.md).
 
-Markup literals follow the rules below, and their text and attribute values are Twig expressions.
+## Markup Literals
 
-### Markup rules
+Markup looks like HTML, and its text and attribute values are Twig expressions.
 
-Markup follows these rules:
+### Markup Rules
 
-- **Closed tags**: close every tag, including void elements (`<br />`, `<img ... />`)
-- **One root**: return one root. To return several elements, wrap them in a fragment: `<>...</>`
-- **Tag case**: a lowercase tag is an HTML element, and a capitalized or qualified tag (`<Common\Card />`) is a component
-- **Attribute names**: you can write `className` for `class` and `htmlFor` for `for`
-- **Start position**: a markup literal starts where a PHP expression starts: after `return`, `yield`, `echo`, `print`, `=`, `??=`, `(`, `,`, `=>`, `?`, `:`, `??`, `[`, `.`, `!`, `&&`, `||`, `and`, `or` or `xor`
-- **Multi-line markup**: put parentheses around markup that spans more than one line
+```php
+return (
+    <>
+        <label htmlFor="email">Email</label>
+        <input id="email" className="field" />
+        <br />
+    </>
+);
+```
 
-Phem marks the root element of each component with the component ID (`data-phem-c`). When the root isn’t one element (a fragment, a text or another component), Phem wraps it in a `<phem-c>` element. A `<phem-c>` isn’t valid inside a `<table>`, a `<tr>` or a `<select>`, so a row or an option component must return one element.
+- **Closed tags**: close every tag, void elements included (`<br />`, `<img ... />`).
+- **One root**: return one root. Wrap several elements in a fragment: `<>...</>`.
+- **Tag case**: a lowercase tag is an HTML element. A capitalized or qualified tag (`<Common\Card />`) is a component.
+- **Attribute names**: you can write `className` for `class` and `htmlFor` for `for`.
+- **Start position**: a markup literal can start wherever a PHP expression starts: after `return`, `yield`, `echo`, `print`, `=`, `??=`, `(`, `,`, `=>`, `?`, `:`, `??`, `[`, `.`, `!`, `&&`, `||`, `and`, `or` or `xor`.
+- **Multi-line markup**: wrap markup that spans several lines in parentheses.
 
-### Expressions and attribute values
+Phem marks each component's root element with the component ID (`data-phem-c`). When the root isn't a single element (a fragment, text, or another component), Phem wraps it in a `<phem-c>` element. That element isn't valid inside `<table>`, `<tr>` or `<select>`, so a row or option component must return exactly one element.
 
-In markup, text and attribute values are Twig. The Twig variables are the PHP variables of the scope (`$user` is `user`), and the Symfony `app` global is available too (`{{ app.user.userIdentifier }}`):
+### Expressions and Attribute Values
+
+Text and attribute values are Twig. Your PHP variables are the Twig variables (`$user` becomes `user`), and Symfony's `app` global is available too (`{{ app.user.userIdentifier }}`):
 
 ```php
 #[Component]
@@ -94,32 +106,30 @@ function Profile(): Node
 }
 ```
 
-Each form of value renders this way:
-
 | You write | You get |
 |---|---|
 | `{{ expr }}` in text | The value, escaped. Markup prints as HTML |
 | `attr="text {{ expr }}"` | A string with the value in it |
 | `attr={{ expr }}` | The value. `null` and `false` remove the attribute, and `true` renders a boolean attribute |
-| `style={{ {...} }}` | A style from a hash. camelCase keys become kebab-case. Numbers get `px`, except for unitless properties (`opacity`, `zIndex`, …) |
-| `{{ ...attrs }}` in a tag | All the attributes of a hash. A later attribute replaces an earlier one |
+| `style={{ {...} }}` | A style built from a hash. camelCase keys become kebab-case. Numbers get `px`, except for unitless properties (`opacity`, `zIndex`, …) |
+| `{{ ...attrs }}` in a tag | Every attribute in the hash. A later attribute replaces an earlier one |
 
-`data-*`, `aria-*`, `value`, `contenteditable`, `draggable`, `spellcheck`, `focusable`, `autoreverse`, `externalResourcesRequired` and `preserveAlpha` print a boolean as text: `data-open={{ false }}` renders `data-open="false"`. Use `null` to remove them.
+A few attributes print booleans as text instead: `data-*`, `aria-*`, `value`, `contenteditable`, `draggable`, `spellcheck`, `focusable`, `autoreverse`, `externalResourcesRequired` and `preserveAlpha`. So `data-open={{ false }}` renders `data-open="false"`. Use `null` to remove them.
 
-All Twig filters, tests and tags work. Don’t write PHP in markup: compute values in PHP before the `return`.
+Every Twig filter, test and tag works. Don't write PHP in markup: compute values in PHP before the `return`.
 
-Phem doesn’t render a `javascript:` URL that comes from an expression in a URL attribute (`href`, `src`, `action`). A spread never renders an inline script, such as `onclick` with a string.
+Phem won't render a `javascript:` URL that comes from an expression in a URL attribute (`href`, `src`, `action`), and a spread never renders an inline script such as an `onclick` string.
 
-### Classes in markup
+### Classes in Markup
 
-Markup can read the cases and the constants of a class, and link to a page, with the class name. Import the class with `use`, as in PHP:
+Markup can read an enum's cases, a class's constants, and link to a page by its class name. Import the class with `use`, as in PHP:
 
 ```php
 use App\Entity\Order;
 use App\Entity\OrderStatus;
 use App\Ui\Shop\ProductPage;
 use Phem\Attribute\{Page, Path};
-use Phem\{Head, Node};
+use Phem\Node;
 
 use function App\Ui\Layout\Document;
 
@@ -131,11 +141,14 @@ final class StaffOrderPage
     public function render(): Node
     {
         return (
-            <Document>
-                <Head><title>Order {{ order.id }}</title></Head>
-                {% if order.status == OrderStatus.Cancelled %}<p>Cancelled</p>{% endif %}
+            <Document title="Order {{ order.id }}">
+                {% if order.status == OrderStatus.Cancelled %}
+                    <p>Cancelled</p>
+                {% endif %}
                 <select name="status">
-                    {% for s in OrderStatus.cases() %}<option key={{ s.value }} value={{ s.value }}>{{ s.name }}</option>{% endfor %}
+                    {% for s in OrderStatus.cases() %}
+                        <option key={{ s.value }} value={{ s.value }}>{{ s.name }}</option>
+                    {% endfor %}
                 </select>
                 <a href={{ path(StaffOrdersPage) }}>Back to the orders</a>
                 <a href={{ path(ProductPage, {product: order.product}) }}>View in the shop</a>
@@ -145,29 +158,29 @@ final class StaffOrderPage
 }
 ```
 
-`StaffOrdersPage` is a page in the same namespace, so it needs no import. The links render with the URLs of the routes:
+`StaffOrdersPage` lives in the same namespace, so it needs no import. The links render the routes' URLs:
 
 ```html
 <a href="/staff/orders">Back to the orders</a>
 <a href="/products/42">View in the shop</a>
 ```
 
-A name that starts with an uppercase letter is a class when the file imports it with `use` (or `use function` for a function page), or when a component or an enum of the `.phem` files has this name in the namespace of the file. It isn’t a template variable. Each form compiles this way:
+A capitalized name is a class, not a template variable, when the file imports it (`use`, or `use function` for a function page), or when a component or enum in the `.phem` files has that name in the file's namespace.
 
 | You write | You get |
 |---|---|
-| `OrderStatus.Cancelled` | The case or the constant (`OrderStatus::Cancelled`) |
-| `OrderStatus.cases()` | The list of the cases of the enum |
-| `path(ProductPage)`, `path(ProductPage, {...})` | The path of the page (`/products/42`) |
-| `url(ProductPage, {...})` | The absolute URL of the page (`https://example.com/products/42`) |
+| `OrderStatus.Cancelled` | The case or constant (`OrderStatus::Cancelled`) |
+| `OrderStatus.cases()` | The enum's list of cases |
+| `path(ProductPage)`, `path(ProductPage, {...})` | The page's path (`/products/42`) |
+| `url(ProductPage, {...})` | The page's absolute URL (`https://example.com/products/42`) |
 
-The values of `path()` and `url()` are by prop or by route value. For the route `/products/{id:product}`, `{product: product}` gives the route value `id` from the identifier of the entity, and `{id: 42}` works too. A backed enum gives its value, and the other values go to the query string. A page needs a `name:` in `#[Page]` only when you link to it with a string: `path('home')`.
+`path()` and `url()` take values by prop name or by route parameter. For the route `/products/{id:product}`, `{product: product}` fills `id` from the entity's identifier, and `{id: 42}` works too. A backed enum gives its value, and any extra values go to the query string. A page needs a `name:` in `#[Page]` only when you link to it by string: `path('home')`.
 
-`phemc` checks the names (E062, E063, E064). It knows the enums of the `.phem` files only. For a class in a `.php` file, Twig checks the case or the constant when it compiles the template: `phemc build` compiles the templates (`phem:warmup`), so it reports the error too. A static method call (`OrderStatus.from('paid')`) isn’t allowed: call it in PHP before the `return`.
+`phemc` checks these names (E062, E063, E064), but it only knows the enums declared in `.phem` files. For a class in a `.php` file, Twig checks the case or constant when it compiles the template, and since `phemc build` runs that step (`phem:warmup`), the build still reports the error. Static method calls like `OrderStatus.from('paid')` aren't allowed: call them in PHP before the `return`.
 
-### Conditional markup
+### Conditional Markup
 
-A markup literal is a value, so a PHP `if` can choose it:
+A markup literal is a value, so a PHP `if` can pick one:
 
 ```php
 if ($isLoggedIn) {
@@ -179,17 +192,27 @@ if ($isLoggedIn) {
 return <div>{{ content }}</div>;
 ```
 
-You can also write the condition in Twig. The `and` form renders the markup only when the condition is true:
+Or write the condition in Twig. The `and` form renders the markup only when the condition is true:
 
 ```twig
-<div>{{ isLoggedIn ? <AdminPanel /> : <LoginForm /> }}</div>
-<div>{{ isLoggedIn and <AdminPanel /> }}</div>
-<div>{% if isLoggedIn %}<AdminPanel />{% else %}<LoginForm />{% endif %}</div>
+<div>
+    {{ isLoggedIn ? <AdminPanel /> : <LoginForm /> }}
+</div>
+<div>
+    {{ isLoggedIn and <AdminPanel /> }}
+</div>
+<div>
+    {% if isLoggedIn %}
+        <AdminPanel />
+    {% else %}
+        <LoginForm />
+    {% endif %}
+</div>
 ```
 
-### Lists and keys
+### Lists and Keys
 
-A Twig loop renders a list. Give each item a `key`:
+Render a list with a Twig loop, and give each item a `key`:
 
 ```php
 #[Component]
@@ -205,7 +228,7 @@ function ShoppingList(array $products): Node
 }
 ```
 
-An array of markup also prints as a list:
+An array of markup prints as a list too:
 
 ```php
 $items = array_map(fn ($product) => <li key={{ product.id }}>{{ product.title }}</li>, $products);
@@ -213,15 +236,15 @@ $items = array_map(fn ($product) => <li key={{ product.id }}>{{ product.title }}
 return <ul>{{ items }}</ul>;
 ```
 
-After an event, the browser matches the items by their key. An item keeps its element, with its focus and client changes, when an item before it goes away.
+After an event, the browser matches items by key. When an earlier item goes away, each remaining item keeps its element, along with its focus and any client-side changes.
 
-## Component props
+## Component Props
 
-Props are the inputs of a component: the parameters of a function component, or the `#[Prop]` properties of a class component.
+Props are a component's inputs: a function component's parameters, or a class component's `#[Prop]` properties.
 
-### Props, children and slots
+### Props, Children and Slots
 
-The props of a function component are its parameters:
+A function component's props are its parameters:
 
 ```php
 use Phem\{Html, Node};
@@ -239,7 +262,7 @@ function Card(string $title, ?Html $children = null, ?Html $footer = null): Node
 }
 ```
 
-The caller passes `title` as an attribute, the tag content as `children`, and the `footer` slot with a `<Card.footer>` tag:
+The caller passes `title` as an attribute, the tag's content as `children`, and the `footer` slot with a `<Card.footer>` tag:
 
 ```php
 <Card title="Hello">
@@ -248,7 +271,7 @@ The caller passes `title` as an attribute, the tag content as `children`, and th
 </Card>
 ```
 
-A slot can also be a prop with markup. These two tags give the same result:
+A slot can also be passed as a prop holding markup. These two tags render the same thing:
 
 ```php
 <Card title="Hello" footer={{ <em>Updated today</em> }}>
@@ -257,47 +280,57 @@ A slot can also be a prop with markup. These two tags give the same result:
 
 <Card title="Hello">
     <p>The content of the card.</p>
-    <Card.footer><em>Updated today</em></Card.footer>
+    <Card.footer>
+        <em>Updated today</em>
+    </Card.footer>
 </Card>
 ```
 
-The HTML:
-
 ```html
-<section class="card"><h2>Hello</h2><p>The content of the card.</p><footer><em>Updated today</em></footer></section>
+<section class="card">
+    <h2>Hello</h2>
+    <p>The content of the card.</p>
+    <footer>
+        <em>Updated today</em>
+    </footer>
+</section>
 ```
 
-The value of a slot prop follows the rules of markup in `{{ }}`: one markup literal, a branch of `?:`, or markup after `and`. For example, `footer={{ saved ? <em>Saved</em> : <em>Draft</em> }}`. The `children` slot can be a prop too: `children={{ <p>Body</p> }}`. The compiler checks a slot prop as a slot tag, with the same rules for variables, feeds and `phem:error`. A `{% set %}` in a slot prop doesn’t define the variable after the tag.
+A slot prop's value follows the rules for markup in `{{ }}`: one markup literal, a branch of `?:`, or markup after `and`, as in `footer={{ saved ? <em>Saved</em> : <em>Draft</em> }}`. `children` can be a prop too: `children={{ <p>Body</p> }}`. The compiler checks a slot prop like a slot tag (variables, feeds, `phem:error`). A `{% set %}` inside a slot prop doesn't define the variable after the tag.
 
-Give each slot one time: with a prop, with a tag, or with the content for `children`. The compiler reports E013 for a slot that the tag gives two times, and for a slot tag outside the tag of its component. Markup in a prop that is not an `Html` slot is E031. This includes each prop of a class with a parent class or a trait outside the sources, because the compiler doesn’t know its slots: use a slot tag for it.
+Pass each slot once: as a prop, as a tag, or (for `children`) as content. Passing a slot twice, or putting a slot tag outside its component's tag, is E013. Markup in a prop that isn't an `Html` slot is E031. That includes every prop of a class whose parent class or trait is outside your sources, because the compiler can't see its slots; use a slot tag there instead.
 
-A function component doesn’t get services. Each parameter is a prop, even one with a service type, so the caller must pass it. Fetch the data in a function page or in the `mount()` of a class component, and pass it as a prop. A class component gets its services in the constructor (see [Services and `mount()`](components.md#use-services-in-a-component)).
+A function component doesn't get services. Every parameter is a prop, even one with a service type, so the caller must pass it. Load the data in a function page or in a class component's `mount()`, and pass it down as a prop. Class components get services through the constructor (see [Services and `mount()`](components.md#use-services-in-a-component)).
 
-The props of a class component are its public properties with `#[Prop]`. A prop with no default value is required, except a nullable prop: it gets `null`.
+A class component's props are its public `#[Prop]` properties. A prop without a default is required, unless it's nullable, in which case it gets `null`.
 
 Props take values in these forms:
 
 - **String**: `prop="text"`
 - **Any value**: `prop={{ expr }}`
 - **`true`**: a bare `prop`
-- **Children**: the tag content goes to the `$children` prop
-- **Named slot**: `<Card.footer>` or `footer={{ <em>...</em> }}` goes to the prop with that name. A slot of type `Html` with no `?` and no default is required, and the compiler reports E011 when the caller leaves it out. The old form `<Card:footer>` is E013
+- **Children**: the tag's content goes to the `$children` prop
+- **Named slot**: `<Card.footer>` or `footer={{ <em>...</em> }}` goes to the prop of that name. An `Html` slot with no `?` and no default is required, and leaving it out is E011. The old `<Card:footer>` form is E013
 
 An unknown prop is an error, unless the component has rest props.
 
-A slot that the caller leaves out is `null`. A slot that the caller passes is a `Phem\Html` object, and an object is always true in a Twig condition, also when its markup is empty. To show a wrapper only when the slot has markup, use the `empty` test:
+A slot the caller leaves out is `null`. A slot the caller passes is a `Phem\Html` object, and objects are always truthy in Twig, even when the markup is empty. To render a wrapper only when the slot has content, use the `empty` test:
 
 ```php
-{% if footer is not empty %}<footer>{{ footer }}</footer>{% endif %}
+{% if footer is not empty %}
+    <footer>{{ footer }}</footer>
+{% endif %}
 ```
 
-`<Card title="Hello" />` and `<Card title="Hello"><Card.footer></Card.footer></Card>` render no `<footer>`. Twig prints a `Phem\Html` value without escaping. A filter that returns a string, such as `|trim`, gives text, and Twig escapes it. The `in` operator does not read the markup of a slot: `'x' in footer` is always false. Use `'x' in (footer ~ '')` to search the markup.
+Both `<Card title="Hello" />` and `<Card title="Hello"><Card.footer></Card.footer></Card>` then render no `<footer>`.
 
-A regular Twig template of the application can also render a component, with no state: `{% component 'App\\Ui\\Common\\Profile' with {person: person} %}`.
+Twig prints a `Phem\Html` value without escaping it. A filter that returns a string, like `|trim`, gives text, and Twig escapes that. The `in` operator doesn't read a slot's markup, so `'x' in footer` is always false; search `(footer ~ '')` instead.
 
-### Rest props
+A regular Twig template in your app can render a component too, without state: `{% component 'App\\Ui\\Common\\Profile' with {person: person} %}`.
 
-A variadic parameter receives, as a hash, the props that no other parameter takes. Spread it on an element to forward the attributes and handlers:
+### Rest Props
+
+A variadic parameter collects, as a hash, every prop that no other parameter takes. Spread it on an element to forward attributes and handlers:
 
 ```php
 #[Component]
@@ -309,7 +342,7 @@ function CountButton(int $count, mixed ...$rest): Node
 <CountButton count={{ count }} onClick={{ handleClick }} className="primary" aria-label="Count" />
 ```
 
-Order matters. The caller can replace `type` because it comes before the spread, and an attribute after the spread is fixed. Use `mixed`, because the values can be strings, booleans or handlers.
+Order matters: the caller can override `type` because it comes before the spread, while an attribute after the spread is fixed. Type the parameter `mixed`, since the values can be strings, booleans or handlers.
 
 In a class, the rest prop is an `array` property with `#[Prop(rest: true)]`:
 
@@ -317,9 +350,9 @@ In a class, the rest prop is an `array` property with `#[Prop(rest: true)]`:
 #[Prop(rest: true)] public array $attrs = [];
 ```
 
-### Enum props
+### Enum Props
 
-A prop with a backed enum type takes the value of a case. The caller writes the value, and Phem converts it with `::from()`:
+A prop typed with a backed enum takes a case's value. The caller writes the value, and Phem converts it with `::from()`:
 
 ```php
 enum Variant: string
@@ -337,31 +370,39 @@ function Button(Variant $variant = Variant::Primary, ?Html $children = null): No
 <Button variant="outline">Save</Button>   // $variant is Variant::Outline
 ```
 
-A value that isn’t a case is an error that lists the valid values. `phemc` checks a literal value at build time (E018). The editors complete the values of the cases in `variant="..."`. For classes per case, see [Variants of a component](package-authoring.md#add-variants-to-a-component).
+A value that isn't a case throws an error listing the valid values, and `phemc` catches literal values at build time (E018). Editors complete the case values in `variant="..."`. For classes per case, see [Variants of a component](package-authoring.md#add-variants-to-a-component).
 
-### Merge of classes
+### Merge of Classes
 
-`classes()` marks the default classes of a component, so a caller’s `className` merges into them and doesn’t replace them. It takes the same inputs as clsx: strings, lists and condition maps. See [Merge the classes of the caller](styling.md#merge-the-classes-of-the-caller).
+```php
+<button className={{ classes('px-4 py-2', {'opacity-50': disabled}) }} {{ ...rest }}>
+```
+
+`classes()` marks a component's default classes, so a caller's `className` merges into them instead of replacing them. It takes the same inputs as clsx: strings, lists and condition maps. See [Merge the classes of the caller](styling.md#merge-the-classes-of-the-caller).
 
 ## Pages
 
-Add `#[Page]` to a class or a function to give it a URL. A page needs no `#[Component]`:
+Add `#[Page]` to a function or a class to give it a URL. A page doesn't need `#[Component]`:
 
 ```php
 #[Page('/about')]
 function AboutPage(): Node
 {
-    return <Document><Head><title>About us</title></Head><h1>About us</h1></Document>;
+    return (
+        <Document title="About us">
+            <h1>About us</h1>
+        </Document>
+    );
 }
 ```
 
-`#[Page]` extends the Symfony `#[Route]` attribute and takes the same options. A class page receives a route value in a `#[Path]` property, and a function page in the parameter with that name. Markup links to a page with its name: `<a href={{ path(AboutPage) }}>About</a>` (see [Classes in markup](#classes-in-markup)). For the document, the `<Root>` element, the routes and the route values, see [Build pages and routes](pages.md).
+`#[Page]` extends Symfony's `#[Route]` and takes the same options. A class page receives route parameters in `#[Path]` properties, and a function page in parameters of the same name. Link to a page by name: `<a href={{ path(AboutPage) }}>About</a>` (see [Classes in markup](#classes-in-markup)). For the document, `<Root>`, routes and route values, see [Build pages and routes](pages.md).
 
-## Events and directives
+## Events and Directives
 
-Event attributes (`on*`), directives (`phem:*`) and `data-phem-*` attributes connect elements to server handlers and to client behavior.
+Event attributes (`on*`), directives (`phem:*`) and `data-phem-*` attributes connect elements to server handlers and to client-side behavior.
 
-### Event handlers
+### Event Handlers
 
 Pass a handler to an `on*` attribute:
 
@@ -375,19 +416,21 @@ function MyButton(): Node
 }
 ```
 
-A handler can take these forms:
+A handler can be:
 
-- **Closure variable**: `onClick={{ handleClick }}`, as above
-- **Method name** in a class: `onClick={{ increment }}`
-- **Member path**: `onClick={{ tabs.select }}` runs `$tabs->select()`
-- **Prop of type `Closure`**
-- **Call with arguments**: `onClick={{ remove(item) }}` runs `remove($item)` when the user clicks, not during the render. See [Pass arguments to a handler](events.md#pass-arguments-to-a-handler)
+- **A closure variable**: `onClick={{ handleClick }}`, as above
+- **A method name** in a class: `onClick={{ increment }}`
+- **A member path**: `onClick={{ tabs.select }}` runs `$tabs->select()`
+- **A prop of type `Closure`**
+- **A call with arguments**: `onClick={{ remove(item) }}` runs `remove($item)` on the click, not during the render. See [Pass arguments to a handler](events.md#pass-arguments-to-a-handler)
 
-The supported events are `onClick`, `onDoubleClick`, `onChange`, `onInput`, `onSubmit`, `onKeyDown`, `onKeyUp`, `onFocus`, `onBlur`, `onFocusIn`, `onFocusOut`, `onDragStart`, `onDragOver`, `onDrop`, `onPaste`, `onContextMenu`, `onPointerDown`, `onPointerUp`, `onScroll`, `onCall`, `onVisible` and `onPoll`. `phemc` warns about other events (W003). `onCall` runs when JavaScript code dispatches a `phem:call` event (see [Call a handler from your JavaScript](events.md#call-a-handler-from-your-javascript)). The browser sends `onVisible` when the element comes into view (see [Load more when an element comes into view](events.md#load-more-when-an-element-comes-into-view)), and `onPoll` at the interval of `phem:poll` (see [Poll the server](events.md#poll-the-server)). For what a handler receives and returns, see [Handle events](events.md).
+The supported events are `onClick`, `onDoubleClick`, `onChange`, `onInput`, `onSubmit`, `onKeyDown`, `onKeyUp`, `onFocus`, `onBlur`, `onFocusIn`, `onFocusOut`, `onDragStart`, `onDragOver`, `onDrop`, `onPaste`, `onContextMenu`, `onPointerDown`, `onPointerUp`, `onScroll`, `onCall`, `onVisible` and `onPoll`. `phemc` warns about any other event (W003).
+
+Three of them aren't plain DOM events. `onCall` runs when your JavaScript dispatches a `phem:call` event (see [Call a handler from your JavaScript](events.md#call-a-handler-from-your-javascript)). `onVisible` fires when the element scrolls into view (see [Load more when an element comes into view](events.md#load-more-when-an-element-comes-into-view)). `onPoll` fires at the `phem:poll` interval (see [Poll the server](events.md#poll-the-server)). For what a handler receives and returns, see [Handle events](events.md).
 
 ### Directives (`phem:*`)
 
-A `phem:*` attribute adds a Phem behavior to an element:
+A `phem:*` attribute adds Phem behavior to an element:
 
 ```php
 <input phem:bind={{ query }} phem:live phem:debounce={{ 300 }} />
@@ -396,52 +439,56 @@ A `phem:*` attribute adds a Phem behavior to an element:
 
 | Directive | Effect |
 |---|---|
-| `phem:bind={{ prop }}` | Links a form field to a `#[State]` property or to a `Bound` prop. On a component tag, it gives the property to the `Bound` prop of the child. See [Bound fields](forms.md#bind-a-field-to-state-without-a-handler) and [Bind a parent property from a child component](forms.md#bind-a-parent-property-from-a-child-component) |
+| `phem:bind={{ prop }}` | Binds a form field to a `#[State]` property or a `Bound` prop. On a component tag, it passes the property to the child's `Bound` prop. See [Bound fields](forms.md#bind-a-field-to-state-without-a-handler) and [Bind a parent property from a child component](forms.md#bind-a-parent-property-from-a-child-component) |
 | `phem:live` | Sends each change of a bound field right away. `phem:live={{ expr }}` turns it on only when the value is `true` |
-| `phem:error={{ prop }}` | Renders the element only when the bound property has a validation error, with the id of the error and the message. See [Show the error of a bound field](forms.md#show-the-error-of-a-bound-field). It is not the `phem:error` event of the browser |
+| `phem:error={{ prop }}` | Renders the element only when the bound property has a validation error, and fills in the error's id and message. See [Show the error of a bound field](forms.md#show-the-error-of-a-bound-field). Not to be confused with the browser's `phem:error` event |
 | `phem:loading={{ handler }}` | Shows the element only while the handler runs. See [Loading states](events.md#show-a-loading-state) |
 | `phem:debounce={{ ms }}` | Waits until the user pauses for `ms` milliseconds. `'blur'` waits until the field loses focus. See [Debounce and throttle](events.md#control-when-typing-sends-an-event) |
 | `phem:throttle={{ ms }}` | Sends at most one event every `ms` milliseconds |
-| `phem:key="keys"` | Sends the `onKeyDown` or `onKeyUp` event only for these keys, such as `"Enter"` or `"ctrl+s Escape"`. See [Filter keys and stop events](events.md#filter-keys-and-stop-events) |
-| `phem:shortcut="keys"` | Clicks the element, or focuses a field, when the user presses these keys on the page, such as `"mod+k"` or `"j ArrowDown"`. See [Add keyboard shortcuts](events.md#add-keyboard-shortcuts) |
-| `phem:stop` | Keeps the events of the element and its content from the handlers around it |
-| `phem:prevent` | Cancels the default action of the event of a handler of the element, such as the visit of a link |
-| `phem:lock` | Gives the element `aria-disabled="true"` while its event runs, at once and with no request. The element sends no other event until the answer. See [Disable the element while its event runs](events.md#disable-the-element-while-its-event-runs) |
-| `phem:poll={{ ms }}` | Sends the `onPoll` event of the element every `ms` milliseconds while the tab is visible. `null` stops the poll. See [Poll the server](events.md#poll-the-server) |
-| `phem:scroll-into-view` | After the morph of an event of the user, the browser scrolls to the element when the element is new. `phem:scroll-into-view={{ expr }}` turns it on only when the value is `true`. See [Scroll to a new item](events.md#scroll-to-a-new-item-after-an-event) |
-| `phem:announce` | After the morph of an event of the user, the browser announces the text of the element to screen readers when the text is new. Hidden content is not in the text, and an element in another `phem:announce` element does not announce again. `phem:announce={{ expr }}` turns it on only when the value is `true`. See [Announce a new text](events.md#announce-the-new-text-of-an-element) |
-| `phem:modal` | On a link: a click opens the page of the link in a modal over the page, and the URL becomes the URL of the link. Back closes the modal, and a reload shows the full page. `phem:modal={{ expr }}` turns it on only when the value is `true`. See [Open a page in a modal](pages.md#open-a-page-in-a-modal) |
-| `phem:keep-scroll` | On an element that scrolls: the element in view stays at its place in each render. `phem:keep-scroll="end"` also keeps the element at its end when it is at its end (a chat). See [Keep the scroll position](feeds.md#keep-the-scroll-position-of-a-list) |
-| `phem:progress={{ handler }}` | Shows the progress of a file upload. See [File uploads](forms.md#accept-file-uploads) |
-| `phem:feed={{ prop }}` | Shows a `Feed` property: the element holds one `{% for %}` loop on the feed, with one element for each item. The browser keeps the items. See [Feeds](feeds.md) |
+| `phem:key="keys"` | Sends `onKeyDown` or `onKeyUp` only for these keys, like `"Enter"` or `"ctrl+s Escape"`. See [Filter keys and stop events](events.md#filter-keys-and-stop-events) |
+| `phem:shortcut="keys"` | Clicks the element, or focuses a field, when the user presses these keys anywhere on the page, like `"mod+k"` or `"j ArrowDown"`. See [Add keyboard shortcuts](events.md#add-keyboard-shortcuts) |
+| `phem:stop` | Stops the element's events (and its content's) from reaching handlers around it |
+| `phem:prevent` | Cancels the default action of the event, such as following a link |
+| `phem:lock` | Sets `aria-disabled="true"` on the element as soon as its event starts, without waiting for the server, and blocks further events until the response arrives. See [Disable the element while its event runs](events.md#disable-the-element-while-its-event-runs) |
+| `phem:poll={{ ms }}` | Sends the element's `onPoll` event every `ms` milliseconds while the tab is visible. `null` stops polling. See [Poll the server](events.md#poll-the-server) |
+| `phem:scroll-into-view` | After a user event, scrolls to the element if it's new. `phem:scroll-into-view={{ expr }}` turns it on only when the value is `true`. See [Scroll to a new item](events.md#scroll-to-a-new-item-after-an-event) |
+| `phem:announce` | After a user event, announces the element's text to screen readers if it changed. Hidden content isn't announced, and a nested `phem:announce` element doesn't announce twice. `phem:announce={{ expr }}` turns it on only when the value is `true`. See [Announce a new text](events.md#announce-the-new-text-of-an-element) |
+| `phem:modal` | On a link: opens the linked page in a modal over the current page and updates the URL. Back closes the modal, and a reload shows the full page. `phem:modal={{ expr }}` turns it on only when the value is `true`. See [Open a page in a modal](pages.md#open-a-page-in-a-modal) |
+| `phem:keep-scroll` | On a scrolling element: keeps the visible content in place across renders. `phem:keep-scroll="end"` also sticks to the end when the user is at the end (a chat). See [Keep the scroll position](feeds.md#keep-the-scroll-position-of-a-list) |
+| `phem:progress={{ handler }}` | Shows a file upload's progress. See [File uploads](forms.md#accept-file-uploads) |
+| `phem:feed={{ prop }}` | Renders a `Feed` property: the element holds one `{% for %}` loop over the feed, with one element per item, and the browser keeps the items. See [Feeds](feeds.md) |
 
-The value of `phem:bind` and `phem:error` is a property name, or a path in an array property or in a draft object: `phem:bind={{ filters.status }}`, `phem:bind={{ rows[i].name }}`, `phem:bind={{ draft.address.city }}`. Write it with no spaces and no filter. `phemc` checks directive values (E032, E033, E061, E065, E066).
+The value of `phem:bind` and `phem:error` is a property name, or a path into an array property or a draft object: `phem:bind={{ filters.status }}`, `phem:bind={{ rows[i].name }}`, `phem:bind={{ draft.address.city }}`. Write it without spaces or filters. `phemc` checks directive values (E032, E033, E061, E065, E066).
 
-### Data attributes (`data-phem-*`)
+### Data Attributes (`data-phem-*`)
 
-These `data-phem-*` attributes change how the browser treats an element:
+```php
+<form onSubmit={{ save }} data-phem-guard>
+```
+
+These attributes change how the browser treats an element:
 
 | Attribute | Effect |
 |---|---|
-| `data-phem-client="hidden"` | The morph leaves the listed attributes unchanged. See [Client code with Stimulus](client-side.md#keep-stimulus-changes-through-the-morph) |
-| `data-phem-ignore` | The morph leaves the element and its content unchanged |
-| `data-phem-guard` | Asks the user to confirm before they leave the page with unsaved changes. See [Unsaved changes](forms.md#warn-about-unsaved-changes) |
-| `data-phem-guard-dialog` | The selector of a `<dialog>` that asks the question of `data-phem-guard` in place of `window.confirm()`. See [Unsaved changes](forms.md#warn-about-unsaved-changes) |
-| `data-phem-guard-accept` | The label of the accept button of the `data-phem-guard-dialog` dialog |
-| `data-phem-guard-message-value` | On the `<Root>` element: the question of a `data-phem-guard` with no value. The default is "You have unsaved changes. Leave the page?" |
-| `data-phem-disable={{ false }}` | On a form: does not lock the controls of the form (`aria-disabled` on the buttons, `readonly`, `disabled`) while its submit event runs. See [The browser shows feedback while an event runs](architecture.md#the-browser-shows-feedback-while-an-event-runs) |
-| `data-phem-autofocus-keyboard` | On a link or an event element: opens the iOS keyboard for the `phem-autofocus` field that shows after the round trip. See [Open the iOS keyboard](controllers.md#open-the-ios-keyboard-after-a-round-trip) |
-| `data-phem-transition` | Animates the changes with the View Transitions API. See [Transitions](client-side.md#animate-changes-with-view-transitions) |
-| `data-phem-upload="chunked"` | On a file input, or on the element of an `onDrop` or an `onPaste`: the browser sends the files to the server in chunks before the event. See [Upload a large file in chunks](forms.md#upload-a-large-file-in-chunks) |
-| `data-phem-upload="direct"` | The browser sends the files to a storage, such as S3, before the event. See [Upload a file to a storage](forms.md#upload-a-file-to-a-storage-such-as-s3) |
+| `data-phem-client="hidden"` | The morph leaves the listed attributes alone. See [Client code with Stimulus](client-side.md#keep-stimulus-changes-through-the-morph) |
+| `data-phem-ignore` | The morph leaves the element and its content alone |
+| `data-phem-guard` | Asks the user to confirm before leaving the page with unsaved changes. See [Unsaved changes](forms.md#warn-about-unsaved-changes) |
+| `data-phem-guard-dialog` | A selector for a `<dialog>` that asks the `data-phem-guard` question instead of `window.confirm()`. See [Unsaved changes](forms.md#warn-about-unsaved-changes) |
+| `data-phem-guard-accept` | The label of the accept button in the `data-phem-guard-dialog` dialog |
+| `data-phem-guard-message-value` | On the `<Root>` element: the question for a `data-phem-guard` without a value. Defaults to "You have unsaved changes. Leave the page?" |
+| `data-phem-disable={{ false }}` | On a form: don't lock the form's controls (`aria-disabled` on buttons, `readonly`, `disabled`) while its submit event runs. See [The browser shows feedback while an event runs](architecture.md#the-browser-shows-feedback-while-an-event-runs) |
+| `data-phem-autofocus-keyboard` | On a link or an event element: opens the iOS keyboard for the `phem-autofocus` field that appears after the round trip. See [Open the iOS keyboard](controllers.md#open-the-ios-keyboard-after-a-round-trip) |
+| `data-phem-transition` | Animates changes with the View Transitions API. See [Transitions](client-side.md#animate-changes-with-view-transitions) |
+| `data-phem-upload="chunked"` | On a file input, or on an `onDrop` or `onPaste` element: uploads the files to the server in chunks before the event. See [Upload a large file in chunks](forms.md#upload-a-large-file-in-chunks) |
+| `data-phem-upload="direct"` | Uploads the files straight to storage, like S3, before the event. See [Upload a file to a storage](forms.md#upload-a-file-to-a-storage-such-as-s3) |
 
-## Built-in components
+## Built-in Components
 
 Phem ships five built-in components in the `Phem` namespace: `<Dynamic>`, `<Root>`, `<Head>`, `<Suspense>` and `<ErrorBoundary>`.
 
-### Dynamic element
+### Dynamic Element
 
-A tag name is static. To choose the tag at runtime, use the built-in `<Dynamic>` (`use Phem\Dynamic;`):
+Tag names are static. To pick the tag at runtime, use `<Dynamic>` (`use Phem\Dynamic;`):
 
 ```php
 #[Component]
@@ -458,46 +505,64 @@ function Button(string $tag = 'button', ?Html $children = null, mixed ...$rest):
 <Button tag="a" href="/docs">Docs</Button>   // <a class="px-4 py-2" href="/docs">Docs</a>
 ```
 
-The other props become the attributes and handlers of the element. `<Dynamic>` renders an HTML element, not a component. Because the tag can come from data, the runtime rejects elements that can run a script or load a resource (`script`, `style`, `iframe`, `object`, `base`, …). Write those as static markup.
+The other props become the element's attributes and handlers. `<Dynamic>` renders an HTML element, not a component. Since the tag can come from data, the runtime rejects elements that can run a script or load a resource (`script`, `style`, `iframe`, `object`, `base`, …). Write those as static markup.
 
-### Other built-in components
+### Other Built-in Components
 
-The other four built-in components handle the page root, the tags of the page, deferred content and errors:
+```php
+<Head>
+    <title>Home</title>
+</Head>
+<Suspense>
+    <Suspense.fallback>
+        <p>Loading…</p>
+    </Suspense.fallback>
+    <SlowReport />
+</Suspense>
+```
 
 | Component | Use |
 |---|---|
-| `<Root>` (`Phem\Root`) | The root element of a page, in the document of the application. See [The `<Root>` element](pages.md#render-the-root-element) |
-| `<Head>` (`Phem\Head`) | The `<title>`, `<meta>` and `<link>` tags of a page. It renders an inert `<template data-phem-head>` where it stands, and the document prints the winning tags with `{{ head() }}`. See [Set the title and the meta tags](pages.md#set-the-title-and-the-meta-tags) |
+| `<Root>` (`Phem\Root`) | A page's root element, inside your app's document. See [The `<Root>` element](pages.md#render-the-root-element) |
+| `<Head>` (`Phem\Head`) | A page's `<title>`, `<meta>` and `<link>` tags. It renders an inert `<template data-phem-head>` where it stands, and the document prints the winning tags with `{{ head() }}`. See [Set the title and the meta tags](pages.md#set-the-title-and-the-meta-tags) |
 | `<Suspense>` (`Phem\Suspense`) | Loads its content after the page. Slots: `fallback`, `error`. See [Content that loads after the page](resilience.md#load-slow-content-after-the-page) |
 | `<ErrorBoundary>` (`Phem\ErrorBoundary`) | Shows its `fallback` slot when its content throws. See [Errors in a part of the page](resilience.md#show-a-fallback-when-part-of-the-page-fails) |
 
-## Markup as a PHP value
+## Markup as a PHP Value
 
-A markup literal is a value. `phemc` compiles `<p>{{ x }}</p>` to a `Phem\Element` object, and Phem renders it when markup prints it. Markup that doesn’t print, such as the other branch of a condition, renders no component. Don’t cast markup to a string in PHP.
+```php
+$badge = $isNew ? <span>New</span> : null;
+```
 
-`Phem\Node` is the type of markup. A markup literal is a `Phem\Element`, and a prop with markup (`$children`) is a `Phem\Html`; both are a `Node`. Use `?Node` for a component that can render nothing, and `Node|string` for a component that can return text.
+A markup literal is a value. `phemc` compiles `<p>{{ x }}</p>` to a `Phem\Element` object, and Phem renders it only when markup prints it. Markup that never prints, like the other branch of a condition, renders no component. Don't cast markup to a string in PHP.
 
-The type of a prop decides what an array of markup becomes. A prop of type `array` gets a PHP array, so you can read or reorder the items. A prop of any other type gets a `Phem\HtmlList`, which prints as one block.
+`Phem\Node` is the type of markup. A literal is a `Phem\Element`, and markup passed as a prop (`$children`) is a `Phem\Html`; both are `Node`s. Use `?Node` for a component that can render nothing, and `Node|string` for one that can return text.
 
-## Template components
+A prop's type decides what an array of markup becomes. An `array` prop gets a PHP array, so you can read or reorder the items. Any other type gets a `Phem\HtmlList`, which prints as one block.
 
-A component whose body is only `return <markup>;` compiles to a plain Twig template. It renders with a Twig `include` or `embed` and no PHP call, so it’s faster. You write it like any other component.
+## Template Components
 
-## PHP attributes
+A component whose body is just `return <markup>;` compiles to a plain Twig template. It renders through a Twig `include` or `embed` with no PHP call, so it's faster. You write it like any other component.
 
-The Phem PHP attributes live in the `Phem\Attribute` namespace:
+## PHP Attributes
+
+```php
+use Phem\Attribute\{Component, Prop, State};
+```
+
+Phem's PHP attributes live in the `Phem\Attribute` namespace:
 
 | Attribute | On | Effect |
 |---|---|---|
-| `#[Component]` | a function or a class | Makes a component. `replaces:` replaces a component of a package (see [Replace a component of a package](packages.md#replace-a-component-of-a-package)) |
+| `#[Component]` | a function or a class | Makes a component. `replaces:` replaces a package's component (see [Replace a component of a package](packages.md#replace-a-component-of-a-package)) |
 | `#[Page]` | a function or a class | Gives a component a URL |
-| `#[ErrorPage]` | a function | Renders the page of an HTTP error. See [Error pages](error-pages.md) |
-| `#[Prop]` | a property | Makes a prop. `rest: true` makes the rest prop |
+| `#[ErrorPage]` | a function | Renders an HTTP error page. See [Error pages](error-pages.md) |
+| `#[Prop]` | a property | Makes a prop. `rest: true` makes it the rest prop |
 | `#[State]` | a property | Makes state. See [State](components.md#keep-state-between-events) |
-| `#[Path]` | a property | Receives a route value |
+| `#[Path]` | a property | Receives a route parameter |
 | `#[Url]` | a `#[State]` property | Keeps the value in the query string. See [State in the URL](components.md#keep-state-in-the-url) |
-| `#[Provide]`, `#[Context]` | a class, a property or a parameter | Passes a value to the components below. See [Context](components.md#pass-a-value-down-the-tree-with-context) |
+| `#[Provide]`, `#[Context]` | a class, a property or a parameter | Passes a value down to nested components. See [Context](components.md#pass-a-value-down-the-tree-with-context) |
 | `#[Validated]` | a handler | Validates the state before the handler runs. See [Live validation](forms.md#validate-a-form-while-the-user-types) |
 | `#[MapForm]` | a handler parameter | Gives the handler the submitted form as an object. See [Map a form to an object](forms.md#map-a-form-to-an-object) |
 | `#[Transactional]` | a class or a handler | Runs the handler in a transaction. See [Transactions](resilience.md#save-handler-changes-in-a-transaction) |
-| `#[Broadcast]`, `#[BroadcastKey]` | a page, a component, a handler, a prop or a property | Sends real-time updates. `on:` refreshes after a change of an entity. See [Real-time updates](real-time.md) |
+| `#[Broadcast]`, `#[BroadcastKey]` | a page, a component, a handler, a prop or a property | Sends real-time updates. `on:` refreshes after an entity changes. See [Real-time updates](real-time.md) |

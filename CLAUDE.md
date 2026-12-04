@@ -52,6 +52,9 @@ website build fails. Run `make docs-build` after a change in `docs/` or `website
 `make docs-test` after a change in the sandbox of the docs (`website/sandbox/`,
 `website/src/sandbox/`, `website/public/sandbox/`).
 
+Write and review the docs with the `write-docs` skill (`.claude/skills/write-docs/SKILL.md`). The
+prose of `docs/` is exempt from the ASD-STE100 rule: write natural, conversational English there.
+
 ## Changelog
 
 Always add an entry to `CHANGELOG.md` in the same change, for the same changes as in "Docs". Put

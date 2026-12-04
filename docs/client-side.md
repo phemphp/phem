@@ -1,48 +1,60 @@
-# Add client-side behavior
+# Add Client-Side Behavior
 
-This guide shows you how to handle changes that don’t need the server, such as opening a menu, toggling a class or moving the focus. It covers Stimulus controllers that keep their changes through the morph, HTML and CSS that need no controller, the event lifecycle in the browser, optimistic updates and view transitions. For the built-in controllers, see [Build UI with the built-in controllers](controllers.md).
+Some changes don't need the server: opening a menu, toggling a class, moving focus. Write them as Stimulus controllers or plain HTML and CSS, and tell Phem which parts of the page the browser owns. For the controllers Phem ships, see [Build UI with the built-in controllers](controllers.md).
 
-## Keep Stimulus changes through the morph
+## Keep Stimulus Changes Through the Morph
 
-Write browser-only behavior as [Stimulus](https://stimulus.hotwired.dev/) controllers, with `data-controller` and `data-action`. The morph after an event resets each attribute to the value of the server render, so mark the attributes that your controller owns.
+Write browser-only behavior as [Stimulus](https://stimulus.hotwired.dev/) controllers, with `data-controller` and `data-action`. After an event, the morph resets every attribute to what the server rendered, so a controller that sets `aria-expanded` would see it reset.
 
-Add `data-phem-client` with a list of attributes that belong to the client. The morph leaves them unchanged:
+List the attributes your controller owns in `data-phem-client`, and the morph leaves them alone:
 
 ```html
 <button data-action="dropdown#toggle" data-phem-client="aria-expanded" aria-expanded="false">⋯</button>
 ```
 
-The morph keeps the focus. When the focus goes to another element while the answer renders (for example, a second arrow key in a radio group with `phem:live`), that element keeps it. When the morph removes the element with the focus, the new element with the same `id` gets it.
-
-Add `data-phem-ignore` to keep the whole element, with its attributes and its content. Use it for the element of a JavaScript library, such as a chart, a map or an editor:
+To keep a whole element, with its attributes and content, add `data-phem-ignore`. Use it for elements a JavaScript library manages, like a chart, a map or an editor:
 
 ```html
 <div data-controller="chart" data-phem-ignore></div>
 ```
 
-## Track an event from JavaScript
+The morph keeps focus where the user left it, even if they moved it while the response was on its way. If the morph removes the focused element, focus goes to the new element with the same `id`.
 
-The element that sent an event receives these browser events, with the `handler` ID in their detail:
+## Use HTML and CSS Before a Controller
+
+CSS reads browser state (text, focus, checked boxes) that the morph doesn't touch, so many behaviors need no JavaScript at all:
+
+| Need | Use |
+|---|---|
+| A textarea that grows with its text | `textarea { field-sizing: content; }` (not in Firefox yet) |
+| An error style once the user leaves a field | `input:user-invalid { border-color: red; }`, with `required`, `pattern`, `min` or `maxlength` on the field |
+| A dimmed submit button while a field is invalid | `form:has(:invalid) button[type=submit] { opacity: .5; }`. The server must still validate |
+| A section that opens, with no server state | `<details data-phem-client="open">` and `<summary>`. Without `data-phem-client`, the morph closes it. Use `phem-collapsible` to animate its height |
+| A style that depends on a checked box | `.row:has(input:checked) { background: #eef; }` |
+
+## Track an Event From JavaScript
+
+The element that sent an event receives these browser events. Each one has the `handler` ID in its `detail`:
 
 | Event | When |
 |---|---|
-| `phem:before-queue` | Before the event joins the queue; call `preventDefault()` to cancel it, and `detail.resume()` to send the cancelled event later (see [Hold an event](#hold-an-event-and-send-it-later)) |
-| `phem:queue` | When the event joins the queue; `detail.id` is the id of the DOM event |
-| `phem:send` | When the request starts |
-| `phem:receive` | When the server accepted the event, before the morph |
-| `phem:done` | When the event ends; `detail.ok` is `false` if it failed, and for a redirect, `detail.redirect` is the URL and the event comes before the visit |
+| `phem:before-queue` | Before the event joins the queue. Call `preventDefault()` to cancel it (see [Hold an event](#hold-an-event-and-send-it-later)) |
+| `phem:queue` | The event joins the queue. `detail.id` is the DOM event's id |
+| `phem:send` | The request starts |
+| `phem:receive` | The server accepted the event, before the morph |
+| `phem:done` | The event ended. `detail.ok` is `false` if it failed. For a redirect, `detail.redirect` is the URL, and this event fires before the visit |
 
-One request can carry more than one DOM event (an `input` event takes the place of the one that waits): `phem:send`, `phem:receive`, `phem:done` and `phem:error` give the ids of their DOM events in `detail.ids`.
+Every `phem:send` gets exactly one `phem:done`, even when the event fails, redirects or reloads the page, so you can use the pair to track a request.
 
-Each `phem:send` gets exactly one `phem:done`, even when the event fails, redirects or reloads the page. Use the pair to know when an event runs. The loading state shows only after the loading delay, so a fast event never shows it.
+One request can carry several DOM events, for example when a new `input` event replaces one that was waiting. `phem:send`, `phem:receive`, `phem:done` and `phem:error` list their DOM event ids in `detail.ids`.
 
-After the morph, a bound field that still has a value that the server did not take gets the server value again. Each such field dispatches `phem:reset`, which bubbles. A controller that shows the value of a field (a count, a panel) listens to it and renders again; `ClientState` does it for the built-in controllers.
+After the morph, a bound field whose value the server didn't accept gets the server's value back and dispatches a bubbling `phem:reset`. Listen to it if your controller displays a field's value, like a character count.
 
-A push (see [Push updates to other browsers](real-time.md)) has no sending element, so it dispatches none of these events. Instead, the root element has the `data-phem-push-pending` attribute until the page finishes its pushes. A browser test waits for it (see [Test with a real browser](testing.md#test-with-a-real-browser)).
+Pushes (see [Push updates to other browsers](real-time.md)) have no sending element, so they fire none of these events. Instead, the root element has a `data-phem-push-pending` attribute until the page has applied its pushes. Browser tests wait on it (see [Test with a real browser](testing.md#test-with-a-real-browser)).
 
-## Update the page before the server answers
+## Update the Page Before the Server Answers
 
-The `phem-optimistic` controller changes the page right away, before the server answers. When the answer arrives, the page shows the server render: the morph confirms the change, and a failed event reverts it.
+The `phem-optimistic` controller changes the page right away, so the user doesn't wait for the round trip:
 
 ```html
 <li key={{ id }} data-controller="phem-optimistic">
@@ -51,19 +63,9 @@ The `phem-optimistic` controller changes the page right away, before the server 
 </li>
 ```
 
-Put the action on the element that has the event handler. The controller has these actions:
+Clicking **Delete** hides the item at once. When the server answers, the morph shows the real render: it confirms the change, or reverts it if the event failed. Put the action on the same element as the event handler.
 
-| Action | Change | Params |
-|---|---|---|
-| `hide`, `show` | The `hidden` attribute | |
-| `addClass`, `removeClass`, `toggleClass` | A class | `class`, or the `class` value of the controller (`data-phem-optimistic-class-value`) |
-| `setAttribute` | An attribute | `attribute`, `value` |
-| `removeAttribute`, `toggleAttribute` | An attribute | `attribute` |
-| `setText` | The text | `text` |
-| `increment`, `decrement` | The first integer in the text | `by` |
-| `insert` | A clone of a `<template>` | `target` (required) |
-
-A param is an attribute on the element of the action, such as `data-phem-optimistic-class-param="liked"`. With a `target` param, the action changes the targets with that name instead of the controller element:
+Actions take params as `data-phem-optimistic-*-param` attributes. A `target` param applies the action to the named targets instead of the controller element:
 
 ```html
 <button onClick={{ like }} data-controller="phem-optimistic"
@@ -73,27 +75,17 @@ A param is an attribute on the element of the action, such as `data-phem-optimis
 </button>
 ```
 
-`insert` adds a copy of a `<template>` target, directly before the template. It needs a `target` param that names the template. In the copy, an element with `data-phem-optimistic-field="body"` shows the value of the form’s `body` field, or its values joined with ", ".
+To add an item to a list, use `insert` with a `target` param that names a `<template>` target. It inserts a copy just before the template. Inside the copy, an element with `data-phem-optimistic-field="body"` shows the value of the form's `body` field (several values are joined with ", ").
 
-## Use the built-in controllers
+See the [Optimistic Actions Reference](#optimistic-actions-reference) for all actions.
 
-Phem ships Stimulus controllers for common UI patterns: a section that opens, an accordion, a section that shows from the value of a field, a popover, a tooltip, a menu, a combobox, a sortable list, a modal dialog, tabs, toasts, a copy button, a count of characters, a password that shows, a "select all" box, a local time, the focus after an event and a confirmation. Their state survives the morph after an event. See [Build UI with the built-in controllers](controllers.md). For an install button and an offline page, see [Make your app a Progressive Web App](pwa.md).
+## Use the Built-in Controllers
 
-## Use HTML and CSS before a controller
+Phem ships Stimulus controllers for common UI patterns: collapsibles, accordions, popovers, tooltips, menus, comboboxes, sortable lists, dialogs, tabs, toasts, copy buttons, character counts and more. Their state survives the morph. See [Build UI with the built-in controllers](controllers.md). For an install button and an offline page, see [Make your app a Progressive Web App](pwa.md).
 
-Some changes need no JavaScript. CSS reads the state of the browser (the text, the focus, the checked boxes), so the morph does not change it:
+## Hold an Event and Send It Later
 
-| Need | Use |
-|---|---|
-| A textarea that grows with its text | `textarea { field-sizing: content; }`. Firefox does not support it yet: the textarea keeps its size there |
-| The style of a field with an error, after the user leaves it | `input:user-invalid { border-color: red; }`, with `required`, `pattern`, `min` or `maxlength` on the field |
-| A disabled look on the submit button of a form with an invalid field | `form:has(:invalid) button[type=submit] { opacity: .5; }`. The server must still validate the form |
-| A section that opens, with no state on the server | `<details data-phem-client="open">` and `<summary>`: with no `data-phem-client`, the morph closes it. Use `phem-collapsible` for an animation of its height |
-| A style that depends on a checked box | `.row:has(input:checked) { background: #eef; }` |
-
-## Hold an event and send it later
-
-To build your own confirmation, listen to `phem:before-queue`, call `preventDefault()`, and call `event.detail.resume()` after the user agrees:
+To build your own confirmation, cancel the event in `phem:before-queue`, and call `event.detail.resume()` once the user agrees:
 
 ```js
 element.addEventListener("phem:before-queue", (event) => {
@@ -103,15 +95,15 @@ element.addEventListener("phem:before-queue", (event) => {
 })
 ```
 
-`resume()` sends the held event one time, with the values of the DOM event and with no new `phem:before-queue`. Phem reads the values after all the listeners of `phem:before-queue`, so a listener can change a field before the event goes.
+`resume()` sends the held event once, with the original DOM event's values. Phem reads those values after all `phem:before-queue` listeners run, so a listener can still change a field.
 
-A morph or a removal of the element drops the held event, and `event.detail.signal` aborts. A Turbo visit drops all the held events when Turbo caches the page (`turbo:before-cache`), before Turbo copies the page. Close your question on `abort`, so the cached page does not show it. Then `resume()` does nothing. It also does nothing when the event was not cancelled or when the page has no events. A call of `resume()` in the listener itself undoes the cancel: the event goes at once, as if no listener cancelled it.
+A morph or removal of the element drops the held event and aborts `event.detail.signal`, and so does a Turbo visit, before Turbo caches the page. Close your question on `abort` so the cached page doesn't show it. After that, `resume()` does nothing.
 
-## Animate changes with view transitions
+## Animate Changes With View Transitions
 
-Add `data-phem-transition` to an element to animate the changes of its components with the [View Transitions API](https://developer.mozilla.org/docs/Web/API/View_Transition_API). On the `<Root>` element, every event on the page gets a transition. The default is a cross-fade.
+Add `data-phem-transition` to an element to animate its components' changes with the [View Transitions API](https://developer.mozilla.org/docs/Web/API/View_Transition_API). On `<Root>`, every event on the page gets a transition. The default is a cross-fade.
 
-The attribute value is the transition type, which you target in CSS:
+The attribute's value is a transition type you can target in CSS:
 
 ```html
 <ul data-phem-transition={{ 'slide' }}>
@@ -122,4 +114,18 @@ html:active-view-transition-type(slide)::view-transition-old(root) { animation: 
 html:active-view-transition-type(slide)::view-transition-new(root) { animation: slide-in .2s ease-out; }
 ```
 
-A browser without support, or with `prefers-reduced-motion: reduce`, shows no transition.
+Browsers without support, and users with `prefers-reduced-motion: reduce`, get no transition.
+
+## Optimistic Actions Reference
+
+| Action | Changes | Params |
+|---|---|---|
+| `hide`, `show` | The `hidden` attribute | |
+| `addClass`, `removeClass`, `toggleClass` | A class | `class`, or the controller's `class` value (`data-phem-optimistic-class-value`) |
+| `setAttribute` | An attribute | `attribute`, `value` |
+| `removeAttribute`, `toggleAttribute` | An attribute | `attribute` |
+| `setText` | The text | `text` |
+| `increment`, `decrement` | The first integer in the text | `by` |
+| `insert` | Adds a copy of a `<template>` | `target` (required) |
+
+Every action also accepts a `target` param.

@@ -1,12 +1,12 @@
-# Base UI components
+# Base UI Components
 
-Phem has the components of [Base UI](https://base-ui.com/react/components) (dialogs, menus, selects, comboboxes, tabs, toasts, fields and more), styled with Tailwind CSS v4. They are in the `Phem\Ui` namespace of `phem/phem`: you install nothing more. The `.phem` files hold the markup and the Tailwind classes. The headless Stimulus controllers of phem (`phem-dialog`, `phem-menu`, `phem-combobox`…) give the behavior in the browser.
+Phem includes the components of [Base UI](https://base-ui.com/react/components) (dialogs, menus, selects, comboboxes, tabs, toasts, fields and more), styled with Tailwind CSS v4. They live in the `Phem\Ui` namespace of `phem/phem`, so there's nothing extra to install. Each component's markup and classes are in a `.phem` file, and Phem's headless Stimulus controllers (`phem-dialog`, `phem-menu`, `phem-combobox`…) handle the browser behavior.
 
-See each component with its examples, their code and its API reference on the [Components pages](https://phem.dev/ui/dialog/) of the website. This guide shows how to set them up and customize them.
+Browse every component with live examples, code and API reference on the [Components pages](https://phem.dev/ui/dialog/). This guide covers setup and customization.
 
-## Set up the components
+## Set Up the Components
 
-1. Import the theme in your input CSS. The theme sets the colors, the radius and the shadows, and adds the sources of the components to the build, so you need no `@source` for them:
+1. Import the theme in your input CSS. It sets the colors, radius and shadows, and registers the components as Tailwind sources, so you don't need an `@source` for them:
 
    ```css
    /* assets/styles/app.css */
@@ -14,9 +14,9 @@ See each component with its examples, their code and its API reference on the [C
    @import "../../vendor/phem/phem/assets/ui/theme.css";
    ```
 
-   AssetMapper also has the theme as `@phem/ui/theme.css`, for a Tailwind build with AssetMapper. The theme is a Tailwind source (`@theme`, `@variant`), not CSS for the browser: import it in your input CSS, and do not link it in a page.
+   With AssetMapper, the theme is also available as `@phem/ui/theme.css`. It's a Tailwind source (`@theme`, `@variant`), not browser CSS, so import it in your input CSS rather than linking it in a page.
 
-2. Enable the controllers of phem that the components use, in `assets/controllers.json` (see [Enable the controllers](controllers.md#enable-the-controllers)). Enable only the controllers of the components that you use, or all of them:
+2. Enable the controllers the components use in `assets/controllers.json` (see [Enable the controllers](controllers.md#enable-the-controllers)). Enable just the ones you need, or all of them:
 
    ```json
    "@phem/phem": {
@@ -50,7 +50,7 @@ See each component with its examples, their code and its API reference on the [C
    }
    ```
 
-3. Use the components. Each Base UI part is a tag: the `X.Root` of Base UI is `X`, and each other part is `X<Part>`:
+3. Use the components. Base UI's `X.Root` is the `X` tag, and every other part is `X<Part>`:
 
    ```php
    use Phem\Ui\{Accordion, AccordionItem};
@@ -59,27 +59,30 @@ See each component with its examples, their code and its API reference on the [C
    #[Page('/faq')]
    function FaqPage(): Node
    {
-       return <Document>
-           <Head><title>FAQ</title></Head>
-           <Accordion>
-               <AccordionItem value="what">
-                   <AccordionHeader><AccordionTrigger>What is Phem?</AccordionTrigger></AccordionHeader>
-                   <AccordionPanel>A library of UI server components for Symfony web apps.</AccordionPanel>
-               </AccordionItem>
-           </Accordion>
-       </Document>;
+       return (
+           <Document title="FAQ">
+               <Accordion>
+                   <AccordionItem value="what">
+                       <AccordionHeader>
+                           <AccordionTrigger>What is Phem?</AccordionTrigger>
+                       </AccordionHeader>
+                       <AccordionPanel>A library of UI server components for Symfony web apps.</AccordionPanel>
+                   </AccordionItem>
+               </Accordion>
+           </Document>
+       );
    }
    ```
 
-`vendor/bin/phemc components` lists the components. `vendor/bin/phemc components Dialog` shows the imports, the props and the parts of one component, and `vendor/bin/phemc examples Dialog` shows its examples.
+`vendor/bin/phemc components` lists the components. `vendor/bin/phemc components Dialog` shows one component's imports, props and parts, and `vendor/bin/phemc examples Dialog` shows its examples.
 
-The `format` and `locale` props of `Meter` and `Progress` need the `intl` extension of PHP.
+The `format` and `locale` props of `Meter` and `Progress` need PHP's `intl` extension.
 
 ## Customize
 
-The components take their colors, radius and popup shadow from CSS variables, with the names of [shadcn/ui](https://ui.shadcn.com/docs/theming): `bg-background`, `text-foreground`, `border-input`, `bg-primary`… The default values give the look of the Tailwind demos of Base UI. The components have no `dark:` classes: the theme sets the dark values.
+The components take their colors, radius and popup shadow from CSS variables named like [shadcn/ui](https://ui.shadcn.com/docs/theming)'s: `bg-background`, `text-foreground`, `border-input`, `bg-primary`… The defaults match the look of Base UI's Tailwind demos. There are no `dark:` classes in the components; the theme sets the dark values.
 
-### Change the theme
+### Change the Theme
 
 Set the variables in a rule after the import:
 
@@ -96,41 +99,11 @@ Set the variables in a rule after the import:
 }
 ```
 
-Each `<Checkbox>`, `<Switch>`, `<RadioGroup>` and pressed `<Toggle>` is now blue, and each control and popup is round.
+Every `<Checkbox>`, `<Switch>`, `<RadioGroup>` and pressed `<Toggle>` turns blue, and controls and popups get rounder. See the [Theme Variables Reference](#theme-variables-reference) for every variable.
 
-| Variable | Used for |
-|---|---|
-| `--background`, `--foreground` | the box and the text of a control |
-| `--popover`, `--popover-foreground` | the box and the text of a popup: popover, menu, select, dialog, drawer, toast |
-| `--primary`, `--primary-foreground` | a checked, pressed or filled part: checkbox, switch, radio, toggle, slider, progress, meter |
-| `--accent`, `--accent-foreground` | the hover and the open state |
-| `--muted`, `--muted-foreground` | a track (avatar, meter, progress, scroll area); a description, a placeholder, a disabled text |
-| `--border` | the border of a popup and of a frame (accordion, fieldset), and the separator in a popup |
-| `--input` | the border of a control: button, input, select, checkbox, switch |
-| `--ring` | the focus outline |
-| `--destructive` | the error of a field |
-| `--radius` | the radius: `rounded-popup` is `--radius`, `rounded-control` is `--radius * 0.8`. The joined parts of a `NumberField` and a row of `bordered` `TooltipTrigger`s are round on their outer corners only |
+### Use a Shadcn Theme
 
-The theme adds these variables. In the Base UI look, one shadcn color has two roles here:
-
-| Variable | Default | Used for |
-|---|---|---|
-| `--highlight`, `--highlight-foreground` | `--primary`, `--primary-foreground` | the highlighted item of a menu, a select or a combobox |
-| `--separator` | `neutral-300` | the `<Separator>` component |
-| `--accent-active` | `--accent` with 10% of `--foreground` | a control while the pointer presses it (`active:`) |
-| `--overlay` | `black / 20%` | the backdrop of a dialog |
-| `--drawer-overlay` | `--overlay`, `black / 70%` in dark mode | the backdrop of a drawer |
-| `--link` | `blue-700`, `blue-500` in dark mode | the hover color of a link in a toolbar |
-| `--match` | `blue-800`, `blue-500` in dark mode | the matched text in an item (`ComboboxHighlight`) |
-| `--popup-shadow` | an offset shadow, none in dark mode | the shadow of a popup (`shadow-popup`) |
-| `--disabled-foreground` | `--muted-foreground` | the text of a disabled control or item |
-| `--disabled-border` | `--muted-foreground` | the border of a disabled control |
-| `--disabled-opacity` | none (full opacity) | the opacity of a disabled control or item |
-| `--control-height` | `2rem` (`h-8`) | the height of a control: button, input, select, toggle, tab, the trigger of a menu (`h-control`, `size-control`). An input of an `OTPField` is `0.5rem` larger |
-
-### Use a shadcn theme
-
-Paste a theme of shadcn (or of a theme generator for shadcn) after the import. It sets the shadcn variables. Add these lines for the shadcn look of the highlight, the separator, the popups, the disabled controls, the height of the controls, the drawer and the links:
+Paste a shadcn theme (or one from a shadcn theme generator) after the import. It sets the shadcn variables. A few of the theme's extra variables default to the Base UI look, so add these lines to get the shadcn look everywhere:
 
 ```css
 :root {
@@ -148,11 +121,9 @@ Paste a theme of shadcn (or of a theme generator for shadcn) after the import. I
 }
 ```
 
-The border of a popup needs no line: shadcn and the theme both use `--border` for it.
+### Dark Mode
 
-### Dark mode
-
-The theme sets the dark values with `@variant dark`, so it follows the dark variant of your build. Declare a custom variant before the import. The variant must match the `<html>` element itself, because the theme sets the variables on `:root`:
+The theme sets its dark values with `@variant dark`, so it follows your build's dark variant. Tailwind's default (the `prefers-color-scheme` media query) works as is. For a class-based toggle, declare a custom variant before the import:
 
 ```css
 @import "tailwindcss";
@@ -160,25 +131,26 @@ The theme sets the dark values with `@variant dark`, so it follows the dark vari
 @import "../../vendor/phem/phem/assets/ui/theme.css";
 ```
 
-The default variant of Tailwind (the `prefers-color-scheme` media query) also works. The variant of shadcn, `&:is(.dark *)`, does not match `<html>`: a shadcn theme sets its own dark values in `.dark { … }`, but the dark values of the variables of the theme do not apply.
+> [!WARNING]
+> The variant must match the `<html>` element itself, because the theme sets its variables on `:root`. shadcn's variant, `&:is(.dark *)`, doesn't match `<html>`, so the theme's own dark values (like `--popup-shadow` or `--link`) won't apply.
 
-### Add classes
+### Add Classes
 
-Each part merges the `className` of the caller into its classes. The Tailwind class merger of phem is on by default, so a class of the caller replaces a class of the same group (see [Merge Tailwind classes](styling.md#merge-tailwind-classes)):
+Every part merges the caller's `className` into its own classes. Phem's Tailwind class merger is on by default, so your class replaces one from the same group (see [Merge Tailwind classes](styling.md#merge-tailwind-classes)):
 
 ```php
 <Button className="h-9 rounded-md">Save</Button>
 // class="… h-9 rounded-md …": h-control and rounded-control are removed
 ```
 
-A class replaces only a class with the same variants. The joined parts of a `NumberField` have `first:rounded-s-control last:rounded-e-control`, so pass the same variants to change them:
+A class only replaces one with the same variants. The joined parts of a `NumberField` use `first:rounded-s-control last:rounded-e-control`, so pass the same variants to change them:
 
 ```php
 <NumberFieldDecrement className="first:rounded-s-none" />
 // class="… first:rounded-s-none …": first:rounded-s-control is removed
 ```
 
-By default, the merger reads the theme of the components, so it knows `rounded-control`, `rounded-popup` and `shadow-popup`. When your entry CSS has its own `@theme` names, set the `css` option to your entry. It imports the theme, so the merger reads the names of the two files:
+The merger reads the components' theme by default, so it knows `rounded-control`, `rounded-popup` and `shadow-popup`. If your input CSS defines its own `@theme` names, point the `css` option to it. Since it imports the components' theme, the merger reads both:
 
 ```yaml
 # config/packages/phem.yaml
@@ -190,7 +162,7 @@ phem:
 
 ### Replace the Button
 
-The parts that are a button render the `Button` component: `DialogTrigger`, `DialogClose`, `AlertDialogTrigger`, `AlertDialogClose`, `DrawerTrigger`, `DrawerClose`, `PopoverTrigger`, `PopoverClose`, `MenuTrigger`, `SelectTrigger`, `CollapsibleTrigger`, `ToastAction` and `ToastClose`. So one replacement of `Button` changes all of them:
+The parts that are buttons render the `Button` component: `DialogTrigger`, `DialogClose`, `AlertDialogTrigger`, `AlertDialogClose`, `DrawerTrigger`, `DrawerClose`, `PopoverTrigger`, `PopoverClose`, `MenuTrigger`, `SelectTrigger`, `CollapsibleTrigger`, `ToastAction` and `ToastClose`. One replacement of `Button` changes all of them:
 
 ```php
 use Phem\Ui\Button;
@@ -203,11 +175,13 @@ function AppButton(?Html $children = null, mixed ...$rest): Node
 // <DialogTrigger>, <MenuTrigger> and <SelectTrigger> now have h-9 and px-4 too.
 ```
 
-Each part merges its own classes over the classes of `Button` (`MenuTrigger` adds its caret padding). A trigger in a `Toolbar` or a `Menubar` is an item of the bar: it keeps the look of the bar and does not render `Button`.
+Each part still merges its own classes on top (`MenuTrigger` adds padding for its caret). Triggers inside a `Toolbar` or `Menubar` are bar items: they keep the bar's look and don't render `Button`.
 
-### Style a part with its slot
+### Style a Part With Its Slot
 
-Each part has a `data-slot`: the kebab case of its name, with no final `Root`. `DialogPopup` is `data-slot="dialog-popup"`, `OTPFieldInput` is `data-slot="otp-field-input"`, and `SwitchRoot` is `data-slot="switch"`, as in shadcn. A part that renders another part keeps its own name: `AlertDialogPopup` is `alert-dialog-popup`, not `dialog-popup`. App CSS and a parent can then style a part without a `className`:
+Every part has a `data-slot` attribute: its name in kebab case, without a trailing `Root`. `DialogPopup` is `dialog-popup`, `OTPFieldInput` is `otp-field-input`, and `SwitchRoot` is `switch`, as in shadcn. A part that renders another part keeps its own name: `AlertDialogPopup` is `alert-dialog-popup`.
+
+Use slots to style a part from your CSS or from a parent, without a `className`:
 
 ```css
 /* assets/styles/app.css */
@@ -223,21 +197,25 @@ Each part has a `data-slot`: the kebab case of its name, with no final `Root`. `
 </DialogPopup>
 ```
 
-A `data-slot` of the caller replaces the name: `<Button data-slot="save">`. The icons have no slot. `MenuPayload`, `PopoverPayload`, `PreviewCardPayload` and `ComboboxChipTemplate` render a `<template>`, which does not show, so they have no slot either, and they take no `className`. The other payloads render an element and have a slot: `DialogPayload` is `dialog-payload`. The `data-phem-*-target` attributes are the API of the controllers: do not style them.
+Pass your own `data-slot` to rename a part: `<Button data-slot="save">`. Icons have no slot, and neither do `MenuPayload`, `PopoverPayload`, `PreviewCardPayload` and `ComboboxChipTemplate`, which render an invisible `<template>` and take no `className`. Other payloads render an element and have a slot (`DialogPayload` is `dialog-payload`).
+
+> [!NOTE]
+> Don't style the `data-phem-*-target` attributes. They're the controllers' API, not a styling hook.
 
 ## Names
 
-The Base UI `X.Root` is the `X` tag, and each other part is `X<Part>`: `Dialog`, `DialogTrigger`, `DialogPopup`, `DialogTitle`… A root that shares its props with its parts is a class with `#[Provide]` (import it with `use`). The parts are function components (import them with `use function`). A part that shares its props with the parts in it is also a class: `AccordionItem` and `MenuRadioGroup`.
+The components follow Base UI's anatomy. `X.Root` is the `X` tag and each part is `X<Part>`: `Dialog`, `DialogTrigger`, `DialogPopup`, `DialogTitle`… A root that shares its props with its parts is a class with `#[Provide]`, so import it with `use`. Parts are function components, imported with `use function`. A part that shares props with its own children is also a class, like `AccordionItem` and `MenuRadioGroup`.
 
-- **Portal and Positioner**: they have no tag. A popup goes in the top layer (`popover="manual"`, or a native `<dialog>`), and the Positioner props (`side`, `align`, `sideOffset`…) are props of the root.
-- **Backdrop**: the `::backdrop` of the native `<dialog>`, styled by the popup classes.
-- **Ids**: parts take their ids from a `value` (or the `id` of the root), because the morph needs ids from the server render.
+All 37 Base UI components are included, with a few differences:
 
-All 37 Base UI components are here. The parts follow the Base UI anatomy, with one exception: the root of **Switch** is `SwitchRoot`, because `switch` is a reserved word in PHP.
+- **Portal and Positioner** have no tag. Popups render in the top layer (`popover="manual"` or a native `<dialog>`), and Positioner props (`side`, `align`, `sideOffset`…) go on the root.
+- **Backdrop** is the native `<dialog>`'s `::backdrop`, styled through the popup's classes.
+- **Ids** come from a `value` (or the root's `id`), because the morph needs ids that come from the server render.
+- **Switch**'s root is `SwitchRoot`, because `switch` is a reserved word in PHP.
 
-## Use them with a coding agent
+## Use Them With a Coding Agent
 
-phem ships the examples of the components (`examples/ui/`, the `extra.phem.examples` key of its `composer.json`) and this guide (`extra.phem.guide`) for the coding agents. In an app, `phemc` gives them to the agent (see [AI agents](ai-agents.md)):
+phem ships the components' examples (`examples/ui/`, via the `extra.phem.examples` key of its `composer.json`) and this guide (`extra.phem.guide`) for coding agents. In an app, `phemc` serves them to the agent (see [AI agents](ai-agents.md)):
 
 ```sh
 vendor/bin/phemc components                  # the families, one line each
@@ -248,7 +226,41 @@ vendor/bin/phemc search "dialog with a form" # the best components and examples 
 
 Follow these rules when you write code with the components:
 
-- **Families**: a family is one file of `src/Ui/` (`Dialog.phem`): its root and its parts. Import the root and the class parts with `use`, and the function parts with `use function`, as `phemc components <name>` shows.
-- **Anatomy**: a part goes inside the component of its context, as the anatomy of the root shows. A popup part goes inside its root, and the root has the Positioner props.
-- **Start from an example**: each example is one use case of base-ui.com, with the text of its page. Copy the closest one, and keep its classes, its `handle` and its data attributes.
+- **Families**: a family is one file of `src/Ui/` (`Dialog.phem`) with a root and its parts. Import the root and class parts with `use`, and function parts with `use function`, as `phemc components <name>` shows.
+- **Anatomy**: put each part inside the component whose context it needs, as the root's anatomy shows. A popup part goes inside its root, and the root takes the Positioner props.
+- **Start from an example**: each example is one use case from base-ui.com, with the text of its page. Copy the closest one, and keep its classes, its `handle` and its data attributes.
 - **Check**: run `vendor/bin/phemc check <file>` after each change.
+
+## Theme Variables Reference
+
+The shadcn variables:
+
+| Variable | Used for |
+|---|---|
+| `--background`, `--foreground` | a control's box and text |
+| `--popover`, `--popover-foreground` | a popup's box and text: popover, menu, select, dialog, drawer, toast |
+| `--primary`, `--primary-foreground` | a checked, pressed or filled part: checkbox, switch, radio, toggle, slider, progress, meter |
+| `--accent`, `--accent-foreground` | hover and open states |
+| `--muted`, `--muted-foreground` | a track (avatar, meter, progress, scroll area); descriptions, placeholders, disabled text |
+| `--border` | borders of popups and frames (accordion, fieldset), and separators in popups |
+| `--input` | a control's border: button, input, select, checkbox, switch |
+| `--ring` | the focus outline |
+| `--destructive` | a field's error |
+| `--radius` | `rounded-popup` is `--radius`, `rounded-control` is `--radius * 0.8`. The joined parts of a `NumberField` and a row of `bordered` `TooltipTrigger`s are only rounded on their outer corners |
+
+The theme adds these, where one shadcn color has two roles in the Base UI look:
+
+| Variable | Default | Used for |
+|---|---|---|
+| `--highlight`, `--highlight-foreground` | `--primary`, `--primary-foreground` | the highlighted item of a menu, select or combobox |
+| `--separator` | `neutral-300` | the `<Separator>` component |
+| `--accent-active` | `--accent` with 10% of `--foreground` | a control while it's pressed (`active:`) |
+| `--overlay` | `black / 20%` | a dialog's backdrop |
+| `--drawer-overlay` | `--overlay`, `black / 70%` in dark mode | a drawer's backdrop |
+| `--link` | `blue-700`, `blue-500` in dark mode | the hover color of a link in a toolbar |
+| `--match` | `blue-800`, `blue-500` in dark mode | the matched text in an item (`ComboboxHighlight`) |
+| `--popup-shadow` | an offset shadow, none in dark mode | a popup's shadow (`shadow-popup`) |
+| `--disabled-foreground` | `--muted-foreground` | the text of a disabled control or item |
+| `--disabled-border` | `--muted-foreground` | the border of a disabled control |
+| `--disabled-opacity` | none (full opacity) | the opacity of a disabled control or item |
+| `--control-height` | `2rem` (`h-8`) | a control's height: button, input, select, toggle, tab, menu trigger (`h-control`, `size-control`). An `OTPField` input is `0.5rem` larger |

@@ -8,11 +8,11 @@ Read a result with `phemc docs <key>`, `phemc components <key>` or `phemc exampl
 
 1. `Acme\Ui\Examples\DialogFormDemo` (example) DialogFormDemo — example of Dialog (acme/ui), uses Dialog, DialogTrigger, DialogPopup, DialogTitle, Button
    Dialog with a form.
-2. `forms#warn-about-unsaved-changes` (doc) Handle forms › Warn about unsaved changes — This guide shows you how to get the data of a form in a handler.
-   A bound field that the user changed, and that the server hasn’t received yet, gets the `phem-dirty` class.
-3. `ai-agents#command-reference` (doc) Use Phem with coding agents › Command reference — This page shows you how to give a coding agent (Claude Code, Codex, Cursor or any agent that can run a shell command)…
-   `phemc docs`, `phemc components`, `phemc examples` and `phemc search` run from the project root.
-4. `controllers#ask-before-the-close` (doc) Build UI with the built-in controllers › Open a modal dialog › Ask before the close — This guide shows you how to use the Stimulus controllers that Phem ships for common UI patterns: a section that opens…
-   Set the `confirm-close` value to the `id` of another `phem-dialog` element in the popup, for example an alert dialog.
-5. `controllers#ask-in-a-dialog-of-the-page` (doc) Build UI with the built-in controllers › Ask for confirmation before an event › Ask in a dialog of the page — This guide shows you how to use the Stimulus controllers that Phem ships for common UI patterns: a section that opens…
-   By default, `window.confirm()` asks the question.
+2. `forms#warn-about-unsaved-changes` (doc) Handle Forms › Warn About Unsaved Changes — A form in Phem submits to a handler, like any other event.
+   A bound field the user changed, whose value the server hasn't received yet, gets the `phem-dirty` class, and so do its component, its form and the root element:
+3. `ai-agents#search-output` (doc) Use Phem with Coding Agents › Command Reference › Search Output — A coding agent (Claude Code, Codex, Cursor, or any agent that can run a shell command) writes better `.phem` code when…
+   `phemc search` is a lexical (BM25) search.
+4. `controllers#submit-the-form` (doc) Build UI With the Built-in Controllers › Validate a Field in the Browser › Submit the Form — Phem ships Stimulus controllers for the common UI patterns: popovers, menus, dialogs, tabs, comboboxes, toasts and more.
+   The form gets `novalidate`, so the fields show their own errors instead of the browser's bubbles.
+5. `acme/ui#naming` (guide) Acme UI › Naming — The components of Acme, for the forms and the popups of an app.
+   Give each part the name of its family first: `DialogPopup`, not `PopupDialog`.
