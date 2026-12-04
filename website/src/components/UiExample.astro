@@ -1,6 +1,8 @@
 ---
 // One Base UI example in two tabs (the Tabs of the design system, bundle.js): "Preview", its
-// static page in an iframe (src/scripts/ui-previews.ts sizes it), and "Code", its source.
+// static page in an iframe (src/scripts/ui-previews.ts sizes it), and "Code", its source. The
+// static page of an example that sends events has no PHP to answer: it is inert until the reader
+// clicks "Run the example", which runs it with php-wasm.
 import { highlight } from '../shiki/highlight';
 import { type Example, preview } from '../ui';
 
@@ -18,7 +20,14 @@ const id = `example-${example.slug}`;
         <button class="ph-tabs__tab" type="button" role="tab" id={`${id}-code-tab`} aria-controls={`${id}-code`} aria-selected="false" tabindex="-1">Code</button>
     </div>
     <div class="ui-demo__preview" role="tabpanel" id={`${id}-preview`} aria-labelledby={`${id}-preview-tab`}>
-        <iframe class="ui-demo__frame" src={preview(example)} title={`${title}: preview`} loading="lazy" data-ui-preview></iframe>
+        {example.events && (
+            <div class="ui-demo__run">
+                <span class="ui-demo__note">This example sends events to the server: PHP runs in your browser.</span>
+                <button class="ph-btn ph-btn--primary ui-demo__button" type="button" data-ui-run={example.slug}>Run the example</button>
+                <p class="ui-demo__status" role="status"></p>
+            </div>
+        )}
+        <iframe class="ui-demo__frame" src={preview(example)} title={`${title}: preview`} loading="lazy" inert={example.events} data-ui-preview></iframe>
     </div>
     <div class="ui-demo__code" role="tabpanel" id={`${id}-code`} aria-labelledby={`${id}-code-tab`} hidden>
         <Fragment set:html={await highlight(example.code)} />

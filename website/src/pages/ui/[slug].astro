@@ -4,6 +4,7 @@
 // its parts. The previews are static pages in an iframe: the phem controllers make them work with
 // no PHP.
 import Icon from '../../components/Icon.astro';
+import PrevNext from '../../components/PrevNext.astro';
 import SidebarNav from '../../components/SidebarNav.astro';
 import TableOfContents from '../../components/TableOfContents.astro';
 import UiExample from '../../components/UiExample.astro';
@@ -79,6 +80,7 @@ const nav = navigation();
                     ))}
                     <p class="ui-source">The source of the examples: <a href={`${repository}/blob/main/${file}`}><code>{file}</code></a>.</p>
                 </article>
+                <PrevNext slug={current} items={nav.flatMap((group) => group.pages)} />
             </div>
         </main>
         <aside class="ph-docs__aside">

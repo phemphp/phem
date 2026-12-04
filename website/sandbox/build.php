@@ -21,6 +21,8 @@ declare(strict_types=1);
  *   The website checks the sources against the code blocks (src/markdown/sandbox.ts).
  * - ui.json and ui/<example>.html: the Base UI components and their examples, for the Components
  *   pages of the website (src/pages/ui/[slug].astro). See uiFamilies() and uiPreviews().
+ * - examples/ui.json: the phemc output of the previews. php-wasm runs the examples that send
+ *   events with it, at /ui/<example>.
  *
  * An example is the code blocks of one doc with the same `sandbox` name:
  * ```php title="src/Ui/Counter.phem" sandbox="counter". The files of app/src/ complete each
@@ -85,8 +87,7 @@ foreach ($examples as $id => $files) {
 }
 
 // The Base UI components and a static preview of each example (the Components pages).
-$families = uiFamilies($app, $phemc);
-uiPreviews($families, $app, $phemc, $out);
+$families = uiPreviews(uiFamilies($app, $phemc), $app, $phemc, $out);
 file_put_contents($out.'/ui.json', json_encode(['families' => $families], \JSON_UNESCAPED_SLASHES | \JSON_UNESCAPED_UNICODE | \JSON_THROW_ON_ERROR));
 
 remove($app.'/var/phem');
@@ -109,7 +110,9 @@ $vendor = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($app.'/ve
 foreach ($vendor as $file) {
     $path = substr($file->getPathname(), strlen($app) + 1);
 
-    if (1 === preg_match('~/(tests?|Tests?|docs?|\.github)/|\.md$~', $path)) {
+    // The tests and the docs at the root of a package only: a class can be in a Test/ directory
+    // (Twig\Node\Expression\Test\TrueTest).
+    if (1 === preg_match('~^vendor/[^/]+/[^/]+/(tests?|Tests?|docs?|\.github)/|\.md$~', $path)) {
         continue;
     }
 
@@ -245,10 +248,11 @@ function uiFamilies(string $app, string $phemc): array
         $examples[$example['family']][] = $example;
     }
 
-    // The examples of a family in the order of their file.
+    // The examples of a family in the order of their file: a function or a class.
     foreach ($examples as &$list) {
         $code = (string) file_get_contents($app.'/'.$list[0]['path']);
-        usort($list, static fn (array $a, array $b): int => strpos($code, 'function '.$a['name'].'(') <=> strpos($code, 'function '.$b['name'].'('));
+        $at = static fn (array $example): int => 1 === preg_match('/^(?:final )?(?:function|class) '.$example['name'].'\b/m', $code, $match, \PREG_OFFSET_CAPTURE) ? $match[0][1] : \PHP_INT_MAX;
+        usort($list, static fn (array $a, array $b): int => $at($a) <=> $at($b));
     }
 
     unset($list);
@@ -260,7 +264,11 @@ function uiFamilies(string $app, string $phemc): array
         $hero = array_values(array_filter($list, static fn (array $example): bool => str_ends_with($example['name'], 'HeroDemo')))[0] ?? fail(sprintf('The examples of %s have no hero example (%sHeroDemo).', $family, $family));
         // The root component: the first component of the hero example with the name of the
         // family (SwitchRoot for Switch).
-        $uses = array_map(static fn (string $fqcn): string => substr((string) strrchr('\\'.$fqcn, '\\'), 1), $hero['uses']);
+        $uses = array_map(static fn (string $fqcn): string => substr((string) strrchr('\\'.$fqcn, '\\'), 1), $hero['uses'] ?? []);
+        if ([] === $uses) {
+            fail(sprintf('The hero example %s uses no component: the build finds the root component of the family in it.', $hero['name']));
+        }
+
         $root = phemc($phemc, ['components', array_values(array_filter($uses, static fn (string $name): bool => str_starts_with($name, $family)))[0] ?? $uses[0]], $app);
         $names = [...treeNames($root['anatomy']['tree'] ?? ['name' => $root['name']]), ...$root['anatomy']['others'] ?? []];
 
@@ -295,11 +303,17 @@ function uiFamilies(string $app, string $phemc): array
  * Renders a static page of each example of the families into ui/<example>.html. phemc compiles a
  * preview page for each example (the Preview layout of website/sandbox/ui/) with the examples of
  * phem/phem, and the app renders it, as in production. The URLs of the assets become the URLs of
- * the website (/sandbox/build/assets/), and the page takes the theme of the page that shows it.
+ * the website (/sandbox/build/assets/): an attribute, a url() and each URL of a srcset.
+ *
+ * An example with a handler (`data-phem-on-…`), a bound field (`data-phem-bind`) or a poll sends
+ * events: its `events` key is true, and php-wasm runs it with the phemc output of
+ * examples/ui.json.
  *
  * @param list<array<string, mixed>> $families
+ *
+ * @return list<array<string, mixed>> the families, with the `events` key of each example
  */
-function uiPreviews(array $families, string $app, string $phemc, string $out): void
+function uiPreviews(array $families, string $app, string $phemc, string $out): array
 {
     $src = $app.'/var/ui/src';
     remove($app.'/var/ui');
@@ -338,19 +352,23 @@ function uiPreviews(array $families, string $app, string $phemc, string $out): v
     remove($app.'/var/cache');
     copyDir($app.'/var/ui/phem', $app.'/var/phem');
 
-    // Before the module scripts: the theme of the website page, and its changes.
-    $theme = '<script>(() => { try { const page = parent.document.documentElement; const sync = () => document.documentElement.dataset.theme = page.dataset.theme ?? "light"; sync(); new MutationObserver(sync).observe(page, { attributes: true, attributeFilter: ["data-theme"] }) } catch {} })()</script>';
-
-    foreach ($families as $family) {
-        foreach ($family['examples'] as $example) {
+    foreach ($families as &$family) {
+        foreach ($family['examples'] as &$example) {
             $file = $out.'/ui/'.$example['slug'].'.html';
             write($file, '');
             run(sprintf('php index.php phem:render %s > %s', escapeshellarg('/ui/'.$example['slug']), escapeshellarg($file)), $app, ['APP_ENV' => 'prod']);
 
-            $html = str_replace(['"/assets/', '<head>'], ['"/sandbox/build/assets/', '<head>'.$theme], (string) file_get_contents($file));
-            file_put_contents($file, $html);
+            $html = (string) file_get_contents($file);
+            file_put_contents($file, preg_replace('~(?<=["\'(]|, )/assets/~', '/sandbox/build/assets/', $html));
+            $example['events'] = 1 === preg_match('/\sdata-phem-(on-[a-z-]+|bind|poll)[\s=>]/', $html);
         }
     }
+
+    unset($family, $example);
+
+    file_put_contents($out.'/examples/ui.json', json_encode(['files' => textFiles($app.'/var/ui/phem')], \JSON_UNESCAPED_SLASHES | \JSON_THROW_ON_ERROR));
+
+    return $families;
 }
 
 /**

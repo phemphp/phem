@@ -28,6 +28,8 @@ export interface Example {
     title: string;
     doc: string[];
     code: string;
+    // The example sends events: php-wasm runs it (the sandbox example `ui`).
+    events: boolean;
 }
 
 export interface Family {
@@ -76,16 +78,23 @@ export function anchor(text: string): string {
         .replace(/^-|-$/g, '');
 }
 
-// The headings of a page, for "On this page".
+// The headings of a page, for "On this page". Two headings with the same id stop the build: a link
+// of "On this page" would go to the first one.
 export function headings(family: Family): MarkdownHeading[] {
     const examples = family.examples.filter((example) => !example.hero);
-
-    return [
+    const list = [
         ...(examples.length ? [{ depth: 2, slug: 'examples', text: 'Examples' }] : []),
         ...examples.map((example) => ({ depth: 3, slug: anchor(example.title), text: example.title })),
         { depth: 2, slug: 'api-reference', text: 'API reference' },
         ...family.parts.map((part) => ({ depth: 3, slug: anchor(part.name), text: part.name })),
     ];
+    const duplicates = list.filter((heading, index) => list.findIndex((other) => other.slug === heading.slug) !== index);
+
+    if (duplicates.length) {
+        throw new Error(`The page of ${family.name} has two headings with the id "${duplicates[0].slug}": give the example another title.`);
+    }
+
+    return list;
 }
 
 // A paragraph of a docblock as HTML: the text is escaped, and `code` becomes <code>.

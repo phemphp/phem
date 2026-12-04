@@ -48,3 +48,50 @@ test('lists the families in the Components navigation', async ({ page }) => {
     await expect(page).toHaveURL('/ui/otp-field/');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('OTP Field');
 });
+
+test('runs an example that sends events with PHP in the browser', async ({ page }) => {
+    test.setTimeout(120_000);
+    await page.goto('/ui/autocomplete/');
+    const example = page.locator('.ui-example', { has: page.getByRole('heading', { name: 'Async search', exact: true }) });
+    const frame = example.locator('iframe');
+
+    // The static page has no PHP to answer its events: it is inert until the run.
+    await expect(frame).toHaveAttribute('inert', '');
+    await example.getByRole('button', { name: 'Run the example' }).click();
+    await expect(frame).not.toHaveAttribute('inert');
+    await expect(frame).toHaveAttribute('src', /\/sandbox\/run\/[^/]+\/ui\/ui\/autocomplete-async$/);
+
+    // The handler of the input searches the movies in PHP.
+    const app = example.frameLocator('iframe');
+    await app.getByRole('combobox', { name: 'Search movies by name or year' }).fill('Pulp', { timeout: 60_000 });
+    await expect(app.getByRole('option', { name: /Pulp Fiction/ })).toBeVisible({ timeout: 30_000 });
+    await expect(example.getByRole('button', { name: 'Reset' })).toBeVisible();
+});
+
+test('shows the static preview of the examples with no events', async ({ page }) => {
+    await page.goto('/ui/autocomplete/');
+    const hero = page.locator('.ui-demo').first();
+
+    await expect(hero.getByRole('button', { name: 'Run the example' })).toHaveCount(0);
+    await expect(hero.locator('iframe')).not.toHaveAttribute('inert');
+});
+
+test('keeps the examples in the order of their file', async ({ page }) => {
+    // ButtonLoadingDemo is a class: it comes after the function ButtonAnotherTagDemo.
+    await page.goto('/ui/button/');
+    await expect(page.locator('.ui-example h3')).toHaveText(['Rendering as another tag', 'Loading states']);
+});
+
+test('opens a preview on its own', async ({ page }) => {
+    // With no parent page, the preview keeps its theme: the theme script does not loop.
+    await page.goto('/sandbox/build/ui/dialog-state.html');
+    await expect(page.getByRole('button', { name: 'Open' })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.dataset.theme)).toBeUndefined();
+});
+
+test('finds the Components pages in the search', async ({ request }) => {
+    const { pages, sections } = await (await request.get('/search.json')).json();
+
+    expect(pages).toContainEqual({ title: 'Combobox', path: 'Components › Combobox', href: '/ui/combobox/' });
+    expect(sections).toContainEqual({ title: 'Async search', path: 'Autocomplete › Async search', href: '/ui/autocomplete/#async-search' });
+});
