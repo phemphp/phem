@@ -383,14 +383,6 @@ final class Renderer implements ResetInterface
     }
 
     /**
-     * Records that the children of a `<Suspense>` boundary threw (see Tree::failSuspense()).
-     */
-    public function failSuspense(): void
-    {
-        $this->tree?->failSuspense();
-    }
-
-    /**
      * Puts a `<Suspense>` boundary in the queue of the stream of the page (see Tree::defer()).
      */
     public function defer(Fiber $fiber): void

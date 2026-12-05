@@ -1,0 +1,63 @@
+<?phem
+
+namespace App\Ui\Cache;
+
+use Phem\Attribute\{Cache, Component, Page};
+use Phem\{Node, RedirectTo, Suspense};
+use Symfony\Component\HttpFoundation\{Request, RequestStack};
+
+use function App\Ui\Layout\Document;
+
+// A cached page with the data of each user in a <Suspense> (CacheTest): the shared cache keeps
+// the shell of the page, and each browser loads the cart with its own event.
+
+#[Page('/cache/login')]
+final class CacheLoginPage
+{
+    public function logIn(Request $request): RedirectTo
+    {
+        $request->getSession()->set('name', 'Ada');
+
+        return new RedirectTo(CacheShopPage::class);
+    }
+
+    public function render(): Node
+    {
+        return (
+            <Document>
+                <h1>Log in</h1>
+                <button id="log-in" onClick={{ logIn }}>Log in</button>
+            </Document>
+        );
+    }
+}
+
+// The data of the user: it reads the session, so only its load event renders it.
+#[Component]
+final class CacheCart
+{
+    public function __construct(private readonly RequestStack $requests)
+    {
+    }
+
+    public function render(): Node
+    {
+        $name = $this->requests->getSession()->get('name', 'guest');
+
+        return <p id="cart">Cart of {{ name }}</p>;
+    }
+}
+
+#[Page('/cache/shop'), Cache(maxAge: 60)]
+function CacheShopPage(): Node
+{
+    return (
+        <Document>
+            <h1 id="shop">Shop</h1>
+            <Suspense>
+                <Suspense.fallback><p id="cart-fallback">Loading the cart…</p></Suspense.fallback>
+                <CacheCart />
+            </Suspense>
+        </Document>
+    );
+}

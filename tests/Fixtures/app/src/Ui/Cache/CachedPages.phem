@@ -6,7 +6,7 @@ use Phem\Attribute\{Broadcast, Cache, Component, Page, State};
 use Phem\{Node, RedirectTo, Suspense};
 use Phem\Tests\Fixtures\Scientist;
 use Phem\Tests\Fixtures\Shop\ShopOrder;
-use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\{Request, RequestStack};
 
 use function App\Ui\About\AboutPage;
 use function App\Ui\Layout\Document;
@@ -29,7 +29,7 @@ function CacheNotes(): Node
     return <p class="cache-notes">Notes</p>;
 }
 
-// A class page with a handler, a <Suspense> that renders in the page, and a lazy <Suspense>.
+// A class page with a handler, a <Suspense> that loads after the page, and a lazy <Suspense>.
 #[Page('/cache/report'), Cache(maxAge: 60)]
 final class CachedReportPage
 {
@@ -142,7 +142,7 @@ function CacheBrokenNotes(): Node
     throw new \RuntimeException('The notes are down.');
 }
 
-// A <Suspense> whose children throw: the page shows the fallback, and the cache must not keep it.
+// A <Suspense> whose children throw: the cache keeps the fallback, and the load event fails.
 #[Page('/cache/broken'), Cache(maxAge: 60)]
 function CachedBrokenPage(): Node
 {
@@ -151,6 +151,37 @@ function CachedBrokenPage(): Node
             <Suspense>
                 <Suspense.fallback><p id="broken-fallback">Loading the notes…</p></Suspense.fallback>
                 <CacheBrokenNotes />
+            </Suspense>
+        </Document>
+    );
+}
+
+// A component that reads the session: on a cached page, only its load event renders it.
+#[Component]
+final class CacheCart
+{
+    public function __construct(private readonly RequestStack $requests)
+    {
+    }
+
+    public function render(): Node
+    {
+        $name = $this->requests->getSession()->get('name', 'guest');
+
+        return <p id="cart">Cart of {{ name }}</p>;
+    }
+}
+
+// A page with the data of each user in a <Suspense>: the cache keeps its shell.
+#[Page('/cache/cart'), Cache(maxAge: 60)]
+function CachedCartPage(): Node
+{
+    return (
+        <Document>
+            <h1>Shop</h1>
+            <Suspense>
+                <Suspense.fallback><p id="cart-fallback">Loading the cart…</p></Suspense.fallback>
+                <CacheCart />
             </Suspense>
         </Document>
     );

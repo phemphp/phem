@@ -9,16 +9,7 @@ Features of React 19 and Next.js that Phem does not have yet, from the compariso
 2026-12-02. They fit the Phem approach. The items are in the order of their value. The syntax is
 a proposal, not an existing API.
 
-### 1. Partial prerendering of cached pages (Next.js PPR)
-
-- `#[Cache]` and the purge exist (see docs/caching.md).
-- **Gap:** a cached page renders its `<Suspense>` boundaries in the page, so the cache miss
-  waits for all of them, and the page cannot show data for each user outside a `lazy` boundary.
-- **To analyze:** partial prerendering: the cache keeps the shell of the page, and each
-  `<Suspense>` in it loads as `lazy`. The page loads at the speed of a static page and still
-  shows data for each user, for example the cart.
-
-### 2. Preload the resources of a page (React 19 `preload()`, `preconnect()`)
+### 1. Preload the resources of a page (React 19 `preload()`, `preconnect()`)
 
 - **Gap:** a component cannot declare its fonts, images and origins, so the browser finds them
   late.
@@ -38,7 +29,7 @@ a proposal, not an existing API.
 - **To analyze:** preload only what the components of the rendered page declare, as React 19
   does.
 
-### 3. Stable ids (React `useId`)
+### 2. Stable ids (React `useId`)
 
 - **Gap:** E020 rejects `useId` with all the other hooks, but the need is real. A `<Field>`
   component must connect `<label htmlFor>` to its input and to `aria-describedby`, and two

@@ -72,8 +72,6 @@ final class SuspenseRenderer implements ComponentRenderer
                 return new Html($html);
             }
 
-            $renderer->failSuspense();
-
             if (null !== $suspense->error) {
                 $this->logger?->error('[phem] The children of a <Suspense> threw: the error slot shows. '.$html->getMessage(), ['exception' => $html, 'fiber' => $fiber->id]);
                 $suspense->status = SuspenseStatus::Failed;

@@ -8,6 +8,14 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- **Breaking**: a page with `#[Cache]` now caches only its shell. Its `<Suspense>` boundaries
+  keep their fallbacks in the cached page. The browser loads them with one event after the
+  page. A cache miss no longer waits for the boundaries. A boundary can show the data of each
+  user, such as a cart, without `lazy`. Its load event can read the session. The response of
+  this event is never cached. The content of a boundary is no longer in the cached HTML, so put
+  the content that search engines must see outside the boundaries. A PWA copy of the page
+  holds the fallbacks.
+
 - The Back button no longer shows a private page after a logout. A logout of a Symfony firewall
   (`LogoutEvent`), `$reply->clearHistory()` in a handler, or `Phem\BrowserHistory::clear()`
   sets the short-lived `phem_clear_history` cookie, and the client clears the Turbo cache in

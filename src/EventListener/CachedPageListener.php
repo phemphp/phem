@@ -67,7 +67,7 @@ final class CachedPageListener
         $page = (string) $request->attributes->get('_phem_page');
 
         if (SessionUse::used($request)) {
-            $this->refuse(\sprintf('The page "%s" has #[Cache], but it read the session, so Symfony made its response private. Remove the session read: show the data of the user in a <Suspense lazy>.', $page));
+            $this->refuse(\sprintf('The page "%s" has #[Cache], but it read the session, so Symfony made its response private. Remove the session read: show the data of the user in a <Suspense>.', $page));
 
             return;
         }

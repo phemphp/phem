@@ -69,7 +69,6 @@ final class Tree
      * @var array<string, true> the ids of all the boundaries that defer() got
      */
     private array $deferredIds = [];
-    private bool $suspenseFailed = false;
 
     /**
      * @param string                              $page      the page component, or '' for a tree without a page
@@ -142,23 +141,6 @@ final class Tree
     public function hasDeferred(): bool
     {
         return [] !== $this->deferred;
-    }
-
-    /**
-     * Records that the children of a boundary threw: the page shows the fallback or the error
-     * slot in their place.
-     */
-    public function failSuspense(): void
-    {
-        $this->suspenseFailed = true;
-    }
-
-    /**
-     * Whether the children of a boundary threw in this render.
-     */
-    public function hasFailedSuspense(): bool
-    {
-        return $this->suspenseFailed;
     }
 
     /**

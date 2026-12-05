@@ -22,6 +22,7 @@ use PHPUnit\Framework\TestCase;
 use Symfony\Component\Config\Definition\Exception\InvalidConfigurationException;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
@@ -54,38 +55,63 @@ final class CachedPageTest extends TestCase
         self::assertSame('public, s-maxage=60', $response->headers->get('Cache-Control'));
     }
 
-    public function testASuspenseOfACachedPageRendersInThePage(): void
+    public function testTheCacheKeepsTheFallbackOfASuspense(): void
     {
         $response = $this->request('GET', '/cache/report');
         self::assertNotInstanceOf(StreamedResponse::class, $response);
 
         $html = (string) $response->getContent();
-        self::assertMatchesRegularExpression('#<section id="notes">\s*<p class="cache-notes" data-phem-c="phem\w+">Notes</p>#', $html);
-        self::assertStringNotContainsString('notes-fallback', $html);
+        // The browser loads the boundary with an event at once, not when it comes into view.
+        self::assertMatchesRegularExpression('#<section id="notes">\s*<phem-suspense data-phem-load="[^"]+" data-phem-c="phem\w+"><p id="notes-fallback">#', $html);
+        self::assertStringNotContainsString('cache-notes', $html);
         self::assertStringNotContainsString('data-phem-streaming', $html);
         self::assertStringNotContainsString('<template data-phem-for', $html);
-        self::assertStringNotContainsString('no-store', (string) $response->headers->get('Cache-Control'));
-        // A lazy boundary loads with an event, for each visitor.
+        self::assertSame('public, s-maxage=60', $response->headers->get('Cache-Control'));
+        // A lazy boundary waits until it comes into view.
         self::assertStringContainsString('later-fallback', $html);
         self::assertMatchesRegularExpression('/<phem-suspense data-phem-load="[^"]+" data-phem-lazy[ >]/', $html);
     }
 
-    public function testATurboVisitOfACachedPageRendersTheSuspenseInThePage(): void
+    public function testATurboVisitOfACachedPageKeepsTheFallbackOfASuspense(): void
     {
         $html = (string) $this->request('GET', '/cache/report', server: ['HTTP_X_TURBO_REQUEST_ID' => 'abc'])->getContent();
 
-        self::assertMatchesRegularExpression('#<section id="notes">\s*<p class="cache-notes" data-phem-c="phem\w+">Notes</p>#', $html);
-        self::assertStringNotContainsString('notes-fallback', $html);
+        self::assertStringContainsString('notes-fallback', $html);
+        self::assertStringNotContainsString('cache-notes', $html);
     }
 
-    public function testASuspenseWhoseChildrenThrowKeepsTheCachedPageOutOfTheCache(): void
+    public function testTheLoadEventOfACachedPageRendersTheDataOfTheUser(): void
     {
-        $response = $this->request('GET', '/cache/broken');
+        $this->kernel = new TestKernel('cache', true);
+        $this->kernel->boot();
 
-        self::assertSame(200, $response->getStatusCode());
-        self::assertStringContainsString('broken-fallback', (string) $response->getContent());
+        $page = $this->request('GET', '/cache/cart');
+        self::assertSame(200, $page->getStatusCode(), 'no exception in debug: the page did not read the session');
+        self::assertSame('public, s-maxage=60', $page->headers->get('Cache-Control'));
+        self::assertStringContainsString('cart-fallback', (string) $page->getContent());
+        self::assertStringNotContainsString('Cart of', (string) $page->getContent());
+
+        $response = $this->loadEvent('/cache/cart', (string) $page->getContent());
+
+        self::assertSame(200, $response->getStatusCode(), (string) $response->getContent());
+        self::assertStringContainsString('Cart of guest', (string) $response->getContent());
         self::assertFalse($response->headers->has('Surrogate-Key'));
         self::assertStringNotContainsString('public', (string) $response->headers->get('Cache-Control'));
+    }
+
+    public function testASuspenseWhoseChildrenThrowFailsItsLoadEvent(): void
+    {
+        $page = $this->request('GET', '/cache/broken');
+
+        // The page does not render the children: the cache keeps the fallback.
+        self::assertSame(200, $page->getStatusCode());
+        self::assertStringContainsString('broken-fallback', (string) $page->getContent());
+        self::assertSame('public, s-maxage=60', $page->headers->get('Cache-Control'));
+
+        $response = $this->loadEvent('/cache/broken', (string) $page->getContent());
+
+        self::assertSame(500, $response->getStatusCode());
+        self::assertFalse($response->headers->has('Surrogate-Key'));
     }
 
     public function testAPageWithNoCacheHasNoCacheHeaders(): void
@@ -191,7 +217,7 @@ final class CachedPageTest extends TestCase
         self::assertSame(200, $response->getStatusCode());
         self::assertStringContainsString('private', (string) $response->headers->get('Cache-Control'));
         self::assertFalse($response->headers->has('Cache-Tag'));
-        self::assertContains('error: The page "App\Ui\Cache\CachedSessionPage" has #[Cache], but it read the session, so Symfony made its response private. Remove the session read: show the data of the user in a <Suspense lazy>.', $logger->logs);
+        self::assertContains('error: The page "App\Ui\Cache\CachedSessionPage" has #[Cache], but it read the session, so Symfony made its response private. Remove the session read: show the data of the user in a <Suspense>.', $logger->logs);
     }
 
     public function testACachedPageWithPrivateUpdatesThrowsInDebug(): void
@@ -264,6 +290,24 @@ final class CachedPageTest extends TestCase
         self::assertSame(1, preg_match('/data-phem-on-click="([^"]+)"/', $html, $h), $html);
 
         return [html_entity_decode($m[1]), $m[2], $h[1]];
+    }
+
+    /**
+     * Sends the load event of the boundaries of a page that are not lazy, as the browser does after
+     * the page.
+     */
+    private function loadEvent(string $uri, string $html): Response
+    {
+        self::assertSame(1, preg_match('/data-phem-state-value="([^"]*)" data-phem-signature-value="([^"]*)"/', $html, $m), $html);
+        self::assertGreaterThan(0, preg_match_all('/data-phem-load="([^"]+)"(?! data-phem-lazy)/', $html, $loads), $html);
+
+        return $this->event($uri, [
+            'state' => html_entity_decode($m[1], \ENT_QUOTES | \ENT_HTML5),
+            'signature' => html_entity_decode($m[2], \ENT_QUOTES | \ENT_HTML5),
+            'handler' => $loads[1],
+            'event' => ['type' => 'load', 'value' => null, 'checked' => null, 'key' => null, 'form' => null],
+            'bound' => new \stdClass(),
+        ]);
     }
 
     /**

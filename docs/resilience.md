@@ -81,7 +81,7 @@ If the content throws, the `error` slot shows. Without an `error` slot, the fall
 
 - Turbo visits can't read a stream, so they load the boundaries with an event, like `lazy`.
 - A streamed page has no HTTP cache and no web debug toolbar, and a [PWA](pwa.md#keep-a-copy-of-each-page) keeps no copy of it.
-- A page with `#[Cache]` doesn't stream; it renders its boundaries inline (see [Use `<Suspense>` on a Cached Page](caching.md#use-suspense-on-a-cached-page)).
+- A page with `#[Cache]` doesn't stream; the browser loads its boundaries with an event, so the cache keeps only the page's shell (see [Use `<Suspense>` on a Cached Page](caching.md#use-suspense-on-a-cached-page)).
 - Turn off any buffering between PHP and the browser, such as compression in a proxy, or the chunks arrive all at once.
 
 To load every boundary with an event instead of streaming, turn off `suspense_stream`:

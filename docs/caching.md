@@ -177,17 +177,52 @@ Set `purger: null` to turn off purging. Pages still get their `Cache-Control` an
 
 ## Use `<Suspense>` on a Cached Page
 
-The cache stores the full page, so on a page with `#[Cache]`, `<Suspense>` renders its children inline. The response doesn't stream and has no fallback (see [Load Slow Content After the Page](resilience.md#load-slow-content-after-the-page)). A slow child makes cache misses slow, but hits stay fast.
+On a page with `#[Cache]`, the cache keeps the page's shell: everything outside its `<Suspense>` boundaries, plus their fallbacks. After the page loads, the browser loads the boundaries with one event, and that event's response never goes into the cache. So a cache hit is as fast as a static file, and the page can still show each visitor their own data:
 
-If the children throw, the page shows the error slot, or a fallback that the browser loads with an event. That response gets no cache headers, so the cache doesn't keep the error.
+```php
+use Phem\Attribute\{Cache, Page};
+use Phem\{Node, Suspense};
 
-`<Suspense lazy>` keeps its fallback in the cached page, and each browser loads the content with its own event. Use it for per-user data such as a cart.
+use function App\Ui\Layout\Document;
+
+#[Page('/shop'), Cache(maxAge: 600)]
+function ShopPage(): Node
+{
+    return (
+        <Document>
+            <ProductList />
+            <Suspense>
+                <Suspense.fallback>
+                    <p>Loading your cart…</p>
+                </Suspense.fallback>
+                <Cart />
+            </Suspense>
+        </Document>
+    );
+}
+```
+
+The cached response holds the product list and the cart's fallback:
+
+```html
+<ul class="products">…</ul>
+<phem-suspense data-phem-load="…"><p>Loading your cart…</p></phem-suspense>
+```
+
+`Cart` can read the session, because only its load event renders it. Every visitor gets the same cached page, then their own cart.
+
+The page never renders the boundaries' children, so a slow child doesn't slow down a cache miss, and the response doesn't stream (see [Load Slow Content After the Page](resilience.md#load-slow-content-after-the-page)). `<Suspense lazy>` works the same way, except the browser waits until the fallback scrolls into view.
+
+If the children throw, the load event shows the error slot, or keeps the fallback when there's no error slot. The cached page doesn't change.
+
+> [!NOTE]
+> Content inside a `<Suspense>` isn't in the cached HTML, so search engines and browsers without JavaScript don't see it. Keep content that must be in the page, like the article of a blog post, outside the boundaries.
 
 ## Know the Limits
 
 A cached page is shared by every visitor, so it can't contain anything specific to one of them. Phem catches the common mistakes: in debug mode the page throws a `LogicException`, and in production Phem logs an error and sends the response without cache headers.
 
-- **No session.** Reading the session (the user, a flash message, a CSRF token) makes Symfony send `Cache-Control: private`. Load user data in a `<Suspense lazy>` instead. A [`mount()` redirect](pages.md#show-a-toast-on-the-target-page) to a cached page drops its toasts, since the page never reads the session, but the toasts of a handler that redirects to it still show, since the browser carries them.
+- **No session.** Reading the session (the user, a flash message, a CSRF token) makes Symfony send `Cache-Control: private`. Load user data in a [`<Suspense>`](#use-suspense-on-a-cached-page) instead. A [`mount()` redirect](pages.md#show-a-toast-on-the-target-page) to a cached page drops its toasts, since the page never reads the session, but the toasts of a handler that redirects to it still show, since the browser carries them.
 - **No stateless firewall.** A stateless firewall (an API token, say) can show one user's data without a session, and Symfony doesn't mark it private. Keep cached pages out of stateless firewalls. An `Authorization` header alone, such as a proxy's basic auth on a staging server, is fine.
 - **No private updates.** A cached page with `#[Broadcast]` (on the page or a component) needs public updates, with no `phem.mercure.subscriber_key`, because private updates set a hub cookie for one visitor.
 - **No cookies.** A response that sets a cookie, such as a remember-me or locale cookie, can't be cached.

@@ -40,13 +40,12 @@ final class PageCacheTags
 
     /**
      * Puts the #[Cache] attribute of the page of the tree and its tags in the request, when the
-     * page has #[Cache]. A render where the children of a `<Suspense>` threw gets no tags: the
-     * shared cache must not keep its fallback or its error slot.
+     * page has #[Cache].
      */
     public function tag(Tree $tree, Request $request): void
     {
         $cache = $this->metadata->cache($tree->page);
-        if (null === $cache || $tree->hasFailedSuspense()) {
+        if (null === $cache) {
             return;
         }
 

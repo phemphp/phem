@@ -148,9 +148,10 @@ final class PageRenderer
 
     private function suspenseLoad(string $page, Request $request): SuspenseLoad
     {
-        // A shared cache keeps the full page: no stream, and no fallback of a boundary.
+        // A shared cache keeps the shell of the page with the fallbacks, and each browser loads the
+        // boundaries with its own event: the data of each user stays out of the cache.
         if (null !== $this->metadata->cache($page)) {
-            return SuspenseLoad::Inline;
+            return SuspenseLoad::Event;
         }
 
         if (null === $this->stream) {
