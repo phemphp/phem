@@ -154,7 +154,7 @@ Keep the value in the state only when the server decides it, for example when a 
 
 ### Don’t Use Hook Functions
 
-Phem has no hooks. Calling `Phem\useState`, `useReducer`, `useRef`, `useMemo`, `useCallback` or `useId` is error E020. Use `#[State]` properties instead, and [context](#pass-a-value-down-the-tree-with-context) in place of `useContext`.
+Phem has no hooks. Calling `Phem\useState`, `useReducer`, `useRef`, `useMemo`, `useCallback` or `useId` is error E020. Use `#[State]` properties instead, [context](#pass-a-value-down-the-tree-with-context) in place of `useContext`, and [`#[Id]`](#link-elements-with-stable-ids) in place of `useId`.
 
 ## Use Services in a Component
 
@@ -401,6 +401,63 @@ The value is live: when `Tabs` changes, each `Tab` renders again. A class compon
 
 The type is the key. Phem takes the nearest component above that provides a value of that type, so the type must be a class, an interface or an enum (a scalar or an array is error E044). A context with no default that isn't nullable is required: the render fails when nothing above provides it (E015 when the compiler can tell).
 
+## Link Elements With Stable Ids
+
+A label points to its input with `for`, and an input points to its hint with `aria-describedby`. Both need an id that's unique on the page, so a component that renders twice can't hard-code one. Add `#[Id]` to a string property, and Phem gives each instance its own id:
+
+```php
+use Phem\Attribute\{Component, Id, Prop};
+use Phem\Node;
+
+#[Component]
+final class EmailField
+{
+    #[Prop] public string $label;
+    #[Id] public string $id;
+
+    public function render(): Node
+    {
+        return (
+            <>
+                <label htmlFor={{ id }}>{{ label }}</label>
+                <input type="email" id={{ id }} aria-describedby="{{ id }}-hint" />
+                <p id="{{ id }}-hint">We never share your email.</p>
+            </>
+        );
+    }
+}
+```
+
+Two `<EmailField>`s on one page get two different ids:
+
+```html
+<label for="phem-3f2a91c04b7e">Email</label>
+<input type="email" id="phem-3f2a91c04b7e" aria-describedby="phem-3f2a91c04b7e-hint">
+<p id="phem-3f2a91c04b7e-hint">We never share your email.</p>
+```
+
+The id comes from the component's position in the tree, so it's the same on every request and after every event, and the browser's links never break. Like [state](#keep-state-between-events), it follows the position: give the components of a list a `key` to keep their ids when items are added or removed. Phem sets the id before `mount()`, and it isn't part of the state.
+
+A function component takes the id as a parameter. It isn't a prop, so the parent doesn't pass it (with rest props, an `id` that the parent passes wins):
+
+```php
+#[Component]
+function Hint(string $text, #[Id] string $id): Node
+{
+    return <span id={{ id }} role="tooltip">{{ text }}</span>;
+}
+```
+
+To let the parent choose the id, add `#[Id]` to a nullable prop. The parent's value wins, and the instance gets its own id when the parent gives none:
+
+```php
+#[Prop, Id] public ?string $id = null;
+```
+
+The property must be a `string` (a `?string` for a prop), and it can't be readonly, static or a `#[State]`. A page renders once in its document, so it writes its ids itself: a function page can't take an `#[Id]` parameter.
+
+Components in a Twig template and in a [push](real-time.md) get ids too. They get no events, so Phem makes them unique in the document instead of the same on every request. A push that replaces or updates its target gets the same ids each time, so the morph keeps the focus and what the user typed.
+
 ## Keep State in the URL
 
 Add `#[Url]` to a state property to keep it in the query string. Filters, search terms and page numbers then survive a reload, a shared link and the back button:
@@ -482,7 +539,7 @@ Write the parts of a class component in this order. Only `render()` is required.
 
 | Part | What it is |
 |---|---|
-| Inputs | `#[Prop]` properties that the parent sets, and `#[Context]` properties that a component above provides |
+| Inputs | `#[Prop]` properties that the parent sets, `#[Context]` properties that a component above provides, and the `#[Id]` property |
 | State | `#[State]` properties that the browser keeps between events |
 | Services | Constructor arguments that the container autowires. They're never props |
 | `mount()` | Optional. Loads the data when there's no state yet, or before each render when the component has no `#[State]` |

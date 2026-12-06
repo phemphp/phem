@@ -14,6 +14,7 @@ declare(strict_types=1);
 namespace Phem\Rendering;
 
 use Phem\Attribute\Context;
+use Phem\Attribute\Id;
 use Phem\Attribute\Path;
 use Phem\Attribute\Prop;
 use Phem\Attribute\State;
@@ -84,7 +85,7 @@ final class SkippedRenderCheck
                 continue;
             }
 
-            if (!$p->isStatic() && !$p->isReadOnly() && [] === $p->getAttributes(Prop::class) && [] === $p->getAttributes(Path::class) && [] === $p->getAttributes(State::class) && [] === $p->getAttributes(Context::class)) {
+            if (!$p->isStatic() && !$p->isReadOnly() && [] === $p->getAttributes(Prop::class) && [] === $p->getAttributes(Path::class) && [] === $p->getAttributes(State::class) && [] === $p->getAttributes(Context::class) && [] === $p->getAttributes(Id::class)) {
                 return false;
             }
         }

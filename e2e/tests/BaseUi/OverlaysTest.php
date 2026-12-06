@@ -649,6 +649,12 @@ final class OverlaysTest extends BaseUiTestCase
         $region('Custom focus management')->getByRole('button', ['name' => 'Open feedback'])->click();
         $feedback = $page->getByRole('dialog', ['name' => 'Feedback form', 'exact' => true]);
         expect($feedback->getByPlaceholder('Enter your feedback'))->toBeFocused();
+
+        // A Field with no id links its label with its stable id.
+        $name = $feedback->getByRole('textbox', ['name' => 'Full name']);
+        expect($feedback->getByText('Full name'))->toHaveAttribute('for', (string) $name->getAttribute('id'));
+        $feedback->getByText('Full name')->click();
+        expect($name)->toBeFocused();
         $feedback->getByRole('button', ['name' => 'Close'])->click();
         expect($page->getByRole('button', ['name' => 'Final focus']))->toBeFocused();
 

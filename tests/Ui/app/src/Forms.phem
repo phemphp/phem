@@ -37,6 +37,18 @@ function FieldWithNoIdDemo(): Node
 }
 
 #[Component]
+function FieldControlWithIdDemo(): Node
+{
+    return (
+        <Field>
+            <FieldLabel>Email</FieldLabel>
+            <FieldControl id="email" />
+            <FieldDescription>We never share it</FieldDescription>
+        </Field>
+    );
+}
+
+#[Component]
 final class BoundInputDemo
 {
     #[State] public string $name = 'Grace';

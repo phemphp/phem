@@ -24,7 +24,8 @@ use Phem\State\UrlQuery;
 
 /**
  * Renders a class component. The first time a fiber renders in a request, the factory makes its
- * instance. Each render writes the props and the contexts again and calls `render()`.
+ * instance. Each render writes the props, the contexts and the stable ids again and calls
+ * `render()`.
  */
 final class ClassComponentRenderer implements ComponentRenderer
 {
@@ -36,6 +37,7 @@ final class ClassComponentRenderer implements ComponentRenderer
         private readonly ComponentMetadata $metadata = new ComponentMetadata(),
         private readonly ContextResolver $contexts = new ContextResolver(),
         private readonly FeedBinder $feeds = new FeedBinder(),
+        private readonly StableIds $ids = new StableIds(),
     ) {
     }
 
@@ -51,6 +53,7 @@ final class ClassComponentRenderer implements ComponentRenderer
             $component = $fiber->instance = $this->factory->create($fiber->fqcn);
             $this->props->assign($component, $fiber->props, $slots);
             $this->contexts->assign($component, $fiber);
+            $this->ids->assign($component, $fiber);
             $this->feeds->bind($component);
             $this->state->initialize($component);
 
@@ -69,6 +72,7 @@ final class ClassComponentRenderer implements ComponentRenderer
             $component = $fiber->instance = $this->factory->create($fiber->fqcn);
             $this->props->assign($component, $fiber->props, $slots);
             $this->contexts->assign($component, $fiber);
+            $this->ids->assign($component, $fiber);
             $this->feeds->bind($component);
             $this->state->initialize($component);
 
@@ -81,6 +85,7 @@ final class ClassComponentRenderer implements ComponentRenderer
         } else {
             $this->props->assign($component, $fiber->props, $slots);
             $this->contexts->assign($component, $fiber);
+            $this->ids->assign($component, $fiber);
 
             if ($this->metadata->mountsEachRender($fiber->fqcn)) {
                 // No state in the browser: mount() reads its data again in each render.

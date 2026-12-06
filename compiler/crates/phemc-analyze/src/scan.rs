@@ -2,7 +2,7 @@
 //! function that contains each markup literal. It is not a PHP parser; it reads only the
 //! declarations that the compiler needs.
 
-use crate::{Kind, ATTR_BROADCAST, ATTR_BROADCAST_KEY, ATTR_COMPONENT, ATTR_CONTEXT, ATTR_ERROR_PAGE, ATTR_PAGE, ATTR_PATH, ATTR_PROP, ATTR_PROVIDE, ATTR_ROUTE, ATTR_STATE, ATTR_VALIDATED};
+use crate::{Kind, ATTR_BROADCAST, ATTR_BROADCAST_KEY, ATTR_COMPONENT, ATTR_CONTEXT, ATTR_ERROR_PAGE, ATTR_ID, ATTR_PAGE, ATTR_PATH, ATTR_PROP, ATTR_PROVIDE, ATTR_ROUTE, ATTR_STATE, ATTR_VALIDATED};
 use phemc_syntax::php::{Lexed, TokKind, Token};
 use phemc_syntax::Span;
 use std::collections::HashMap;
@@ -212,6 +212,8 @@ pub struct Param {
     pub attrs: Vec<(String, Span)>,
     /// `#[Context]` on a parameter of a function component: a context, not a prop.
     pub is_context: bool,
+    /// `#[Id]` on a parameter of a function component: the stable id of the instance, not a prop.
+    pub is_id: bool,
     /// The class of the type, resolved in the file of the declaration (see
     /// `FileInfo::class_type()`). Only for the parameters of a function.
     pub class_ty: Option<String>,
@@ -434,6 +436,7 @@ pub fn scan(rel: &str, src: &str, lexed: &Lexed) -> FileInfo {
                         for p in &mut f.params {
                             check_attrs(&mut info, &p.attrs);
                             p.is_context = p.attrs.iter().any(|(a, _)| info.resolve_class(a) == ATTR_CONTEXT);
+                            p.is_id = p.attrs.iter().any(|(a, _)| info.resolve_class(a) == ATTR_ID);
                         }
 
                         // Only a function with `#[Component]` (or `#[Page]`, `#[ErrorPage]`) is a
@@ -594,9 +597,9 @@ pub fn scan(rel: &str, src: &str, lexed: &Lexed) -> FileInfo {
     }
 
     // A component function whose body is only `return <markup>;` is a template component. A
-    // function with a `#[Context]` parameter needs a fiber for the lookup: it is not one.
+    // function with a `#[Context]` or an `#[Id]` parameter needs a fiber: it is not one.
     for f in &mut info.functions {
-        if f.component_kind == Some(Kind::Function) && !f.params.iter().any(|p| p.is_context) {
+        if f.component_kind == Some(Kind::Function) && !f.params.iter().any(|p| p.is_context || p.is_id) {
             f.template_markup = template_body(&toks, f.body);
             if f.template_markup.is_some() {
                 f.component_kind = Some(Kind::Template);
@@ -1099,6 +1102,7 @@ fn parse_params(toks: &Toks, from: usize, to: usize) -> Vec<Param> {
             promoted_private: false,
             attrs: vec![],
             is_context: false,
+            is_id: false,
             class_ty: None,
             span: Span::default(),
         };
@@ -1521,6 +1525,21 @@ function Other() { return <p />; }
         let kinds: Vec<_> = f.functions.iter().map(|x| x.component_kind).collect();
         assert_eq!(kinds, [None, Some(Kind::Template), None], "a plain PHP function can return markup");
         assert_eq!(f.foreign_attrs.len(), 1, "`#[\\App\\Component]` is not the Phem attribute");
+    }
+
+    #[test]
+    fn an_id_parameter_is_not_a_prop() {
+        let f = scan_src("<?phem\nnamespace App;\nuse Phem\\Attribute\\{Component, Id};\n#[Component]\nfunction Hint(string $text, #[Id] string $id) { return <span id={{ id }}>{{ text }}</span>; }\n");
+        assert_eq!(f.functions[0].component_kind, Some(Kind::Function), "the stable id needs a fiber: not a template component");
+        assert_eq!(f.functions[0].params.iter().map(|p| p.is_id).collect::<Vec<_>>(), [false, true]);
+        assert_eq!(crate::components(&f)[0].props, ["text"], "the instance gives the id, not the parent");
+    }
+
+    #[test]
+    fn another_id_attribute_is_not_foreign() {
+        // `Id` is a common short name: Doctrine marks the primary key of an entity with it.
+        let f = scan_src("<?phem\nnamespace App;\nuse Doctrine\\ORM\\Mapping as ORM;\nuse Doctrine\\ORM\\Mapping\\Id;\nclass Product { #[ORM\\Id] public int $id; #[Id] public int $code; }\n");
+        assert!(f.foreign_attrs.is_empty());
     }
 
     #[test]

@@ -80,6 +80,7 @@ final class Tree
      * @param bool                                $detached  a tree outside a page, for the markup of a push (see Renderer::detached())
      * @param SuspenseLoad                        $suspense  how the `<Suspense>` boundaries that show their fallback load
      * @param list<FeedItem>                      $feedItems the items of the feeds that the browser sent (see FeedBinder)
+     * @param string                              $idScope   what makes the stable ids of a tree outside a page unique in the document (see StableIds)
      */
     public function __construct(
         public readonly string $page = '',
@@ -91,6 +92,7 @@ final class Tree
         public readonly bool $detached = false,
         public readonly SuspenseLoad $suspense = SuspenseLoad::Event,
         private readonly array $feedItems = [],
+        public readonly string $idScope = '',
     ) {
         $this->head = new HeadTags();
     }

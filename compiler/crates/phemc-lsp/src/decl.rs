@@ -1243,8 +1243,9 @@ fn components(parsed: &Parsed) -> Vec<Component> {
 
         // A function page has no props: its parameters are the arguments of a controller.
         for p in f.params.iter().filter(|_| !page) {
-            // A `#[Context]` parameter is not a prop: a component above gives it.
-            if has_attr(&p.attrs, "Context") {
+            // A `#[Context]` or an `#[Id]` parameter is not a prop: a component above or the
+            // instance gives it.
+            if has_attr(&p.attrs, "Context") || has_attr(&p.attrs, "Id") {
                 continue;
             }
 

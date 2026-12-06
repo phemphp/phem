@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.19.0
+
+- An `#[Id]` parameter of a function component is not a prop: the completion of the props does
+  not show it, and the compiler does not ask for it.
+
 ## 0.18.0
 
 - `phem:modal` is in the completion of the attributes, with its doc: a click on the link opens

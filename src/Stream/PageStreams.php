@@ -145,7 +145,11 @@ final class PageStreams
 
     private function add(string $action, string $target, Node $markup, bool $morph = false): self
     {
-        $this->streams->add($this->topic, new TurboStream($action, $target, $this->streams->render($markup), $morph));
+        // A push that changes its target in place gets the same stable ids each time, so a morph
+        // matches the elements of the push before. A push that adds markup gets new ones.
+        $scope = \in_array($action, ['replace', 'update'], true) ? 'push:'.$target : null;
+
+        $this->streams->add($this->topic, new TurboStream($action, $target, $this->streams->render($markup, $scope), $morph));
 
         return $this;
     }

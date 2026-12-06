@@ -14,9 +14,11 @@ declare(strict_types=1);
 namespace Phem\Metadata;
 
 use Phem\Attribute\Context;
+use Phem\Attribute\Id;
 
 /**
- * A parameter of a function component: a prop, or a context (see Phem\Attribute\Context).
+ * A parameter of a function component: a prop, a context (see Phem\Attribute\Context), or the
+ * stable id of the instance (see Phem\Attribute\Id).
  */
 final class Parameter
 {
@@ -35,6 +37,10 @@ final class Parameter
          * The declared type: a PropConverter converts a prop value to it.
          */
         public readonly ?\ReflectionType $type = null,
+        /**
+         * An #[Id] parameter: the stable id gives it, not the props (see IdMetadata).
+         */
+        public readonly bool $stableId = false,
     ) {
     }
 
@@ -51,6 +57,7 @@ final class Parameter
             $p->isVariadic(),
             [] !== $p->getAttributes(Context::class),
             $p->getType(),
+            [] !== $p->getAttributes(Id::class),
         );
     }
 }

@@ -2,7 +2,7 @@
 
 namespace Phem\Ui;
 
-use Phem\Attribute\{Component, Context, Prop, Provide};
+use Phem\Attribute\{Component, Context, Id, Prop, Provide};
 use Phem\{Bound, Html, Node};
 
 /**
@@ -10,12 +10,13 @@ use Phem\{Bound, Html, Node};
  * controller. The browser validates the control (`required`, `type="email"`, `pattern`…) in the
  * `validationMode` (`onSubmit`, `onBlur`, `onChange`). An Input in a Field is its control.
  *
- * Give an `id` to link the parts with ids, as in Base UI: the control gets `<id>-control` (in
- * place of an `id` of the control), the label gets `for`, and the description and the errors get
- * `<id>-description` and `<id>-error` (`<id>-error-<match>` for an error with `match`). A field has
- * one control. Give two errors with the same `match` their own `id`. With no `id`, the controller
- * links the parts with element references, and the `for`, `aria-labelledby` and
- * `aria-describedby` attributes stay empty.
+ * The parts link with ids, as in Base UI: the control gets `<id>-control` (in place of an `id` of
+ * the control), the label gets `for`, and the description and the errors get `<id>-description`
+ * and `<id>-error` (`<id>-error-<match>` for an error with `match`). With no `id`, the parts get
+ * the stable id of the field (see Phem\Attribute\Id), a control keeps its own `id`, and the
+ * controller gives the label its `for` only when the field has a control: a label can wrap a
+ * Checkbox or a Switch. A field has one control. Give two errors with the same `match` their own
+ * `id`.
  *
  * @aliases form field, label, validation, error message
  */
@@ -26,12 +27,13 @@ class Field
     #[Prop] public int $validationDebounceTime = 0;
     #[Prop] public bool $disabled = false;
     #[Prop] public ?string $id = null;
+    #[Id] public string $stableId;
     #[Prop] public ?Html $children = null;
     #[Prop(rest: true)] public array $attrs = [];
 
-    public function partId(string $part): ?string
+    public function partId(string $part): string
     {
-        return null === $this->id ? null : $this->id.'-'.$part;
+        return ($this->id ?? $this->stableId).'-'.$part;
     }
 
     public function render(): Node
@@ -58,7 +60,8 @@ class Field
 #[Component]
 function FieldLabel(#[Context] ?Field $field = null, ?Html $children = null, mixed ...$rest): Node
 {
-    $for = $field?->partId('control');
+    // With the stable id, the controller gives the `for` when the field has a control.
+    $for = null !== $field?->id ? $field->partId('control') : null;
 
     return <label data-slot="field-label" htmlFor={{ for }} data-phem-field-target="label" className={{ classes('text-sm font-bold text-foreground data-disabled:text-disabled-foreground data-disabled:opacity-(--disabled-opacity)') }} {{ ...rest }}>{{ children }}</label>;
 }

@@ -148,10 +148,16 @@ final class Renderer implements ResetInterface
      * Renders markup outside the page, for a push (see Phem\Stream\Streams): a component in it
      * renders with no fiber id. An event handler, a `phem:bind`, a `phem:loading` and a
      * `<Suspense>` throw: they need a fiber of the page.
+     *
+     * @param string|null $idScope the scope of the stable ids of a push that changes its target in
+     *                             place, so that the next push of the target gets the same ids (see
+     *                             StableIds), or null for a random scope
      */
-    public function detached(Node $markup): string
+    public function detached(Node $markup, ?string $idScope = null): string
     {
-        $tree = new Tree(detached: true);
+        // A push goes into a page that other pushes changed: a random scope keeps its stable ids
+        // apart. The markup of a push gets no events, so its ids do not need to stay the same.
+        $tree = new Tree(detached: true, idScope: $idScope ?? bin2hex(random_bytes(6)));
         $tree->begin();
 
         // Its own pass, inside the pass of the page (a push in mount()): the slots of the page
@@ -200,8 +206,10 @@ final class Renderer implements ResetInterface
     public function component(string $fqcn, array $props, mixed $key, ?Template $slots, array $caller): string
     {
         if (null === $this->tree) {
-            // A component in a Twig template outside a page: a static render in its own tree.
-            $tree = new Tree();
+            // A component in a Twig template outside a page: a static render in its own tree. It
+            // gets no events, so a random scope keeps its stable ids apart from the ones of the
+            // other trees of the document, also of a fragment that renders in another request.
+            $tree = new Tree(idScope: bin2hex(random_bytes(6)));
             $tree->begin();
 
             return $this->within($tree, fn (): string => $this->renderComponent($tree, $fqcn, $props, $key, $slots, $caller));
@@ -520,7 +528,7 @@ final class Renderer implements ResetInterface
         $index = null !== $key ? '@'.$key : '#'.(null !== $parent ? $parent->nextIndex($fqcn) : $tree->nextRootIndex());
         $path = ($parent->path ?? '').'/'.$fqcn.$index;
         $id = Fiber::idOf($path);
-        $fiber = $tree->fiber($id, static fn (?array $restored): Fiber => new Fiber($id, $path, $fqcn, $restored, $tree->query));
+        $fiber = $tree->fiber($id, static fn (?array $restored): Fiber => new Fiber($id, $path, $fqcn, $restored, $tree->query, $tree->idScope));
 
         // What the parent gave the fiber in the pass before, if the fiber got to that pass.
         $previous = $fiber->pass > 0 && $fiber->pass === $tree->pass - 1 ? $fiber->inputs() : null;

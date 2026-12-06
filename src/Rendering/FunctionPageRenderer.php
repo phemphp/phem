@@ -17,6 +17,7 @@ use Phem\Argument\CallableArguments;
 use Phem\Manifest\ComponentDefinition;
 use Phem\Manifest\ComponentKind;
 use Phem\Manifest\Manifest;
+use Phem\Metadata\IdMetadata;
 use Phem\RedirectTo;
 use Symfony\Component\HttpFoundation\RequestStack;
 
@@ -35,6 +36,7 @@ final class FunctionPageRenderer implements ComponentRenderer
         private readonly Manifest $manifest,
         private readonly CallableArguments $arguments = new CallableArguments(),
         private readonly ?RequestStack $requests = null,
+        private readonly IdMetadata $ids = new IdMetadata(),
     ) {
     }
 
@@ -51,6 +53,11 @@ final class FunctionPageRenderer implements ComponentRenderer
         $function = $fiber->fqcn;
         if (!\is_callable($function)) {
             throw new \LogicException(\sprintf('The function page "%s" is not loaded. Run `phemc build` again.', $function));
+        }
+
+        // A page renders once in its document: it can write its ids.
+        if ([] !== $this->ids->parameters($function)) {
+            throw new \LogicException(\sprintf('The function page "%s" has an #[Id] parameter, but a page gets no stable id: write the ids in its markup, or move the markup to a component.', $function));
         }
 
         $result = $function(...$this->arguments->of($function, $this->requests?->getCurrentRequest(), path: $fiber->props));

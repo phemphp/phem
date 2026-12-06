@@ -33,13 +33,22 @@ final class FormsTest extends UiTestCase
             ->assertSelectorNotExists('#other');
     }
 
-    public function testAFieldWithNoIdGivesNoIdToItsParts(): void
+    public function testAFieldWithNoIdLinksItsPartsWithAStableId(): void
     {
-        $this->mount(self::APP.'FieldWithNoIdDemo')
-            ->assertSelectorExists('label[data-phem-field-target="label"]:not([id]):not([for])')
-            ->assertSelectorExists('input[data-phem-field-target="control"]:not([id])')
-            ->assertSelectorExists('div[data-phem-field-target="error"]:not([id])')
-            ->assertSelectorExists('p[data-phem-field-target="description"]:not([id])');
+        $document = $this->mount(self::APP.'FieldWithNoIdDemo')->document();
+        $id = substr((string) $document->querySelector('input[data-phem-field-target="control"]')?->getAttribute('id'), 0, -8);
+
+        self::assertMatchesRegularExpression('/^phem-[0-9a-f]{12}$/', $id);
+        self::assertNotNull($document->querySelector('[data-controller="phem-field"]:not([id]) label:not([for])'), 'the controller gives the for: a label can wrap another control');
+        self::assertNotNull($document->querySelector(\sprintf('div#%s-error[data-phem-field-target="error"]', $id)));
+        self::assertNotNull($document->querySelector(\sprintf('p#%s-description[data-phem-field-target="description"]', $id)));
+    }
+
+    public function testTheControlOfAFieldWithNoIdKeepsItsOwnId(): void
+    {
+        $this->mount(self::APP.'FieldControlWithIdDemo')
+            ->assertSelectorExists('input#email[data-phem-field-target="control"]')
+            ->assertSelectorExists('p[id$="-description"][data-phem-field-target="description"]');
     }
 
     public function testAnInputOutOfAFieldIsNotAControl(): void

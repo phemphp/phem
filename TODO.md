@@ -3,45 +3,6 @@
 Work that we plan to do later. Analyze one item at a time: confirm the gap, write a plan, then
 implement it with its tests, docs and changelog.
 
-## Features from React and Next.js
-
-Features of React 19 and Next.js that Phem does not have yet, from the comparison of
-2026-12-02. They fit the Phem approach. The items are in the order of their value. The syntax is
-a proposal, not an existing API.
-
-### 1. Stable ids (React `useId`)
-
-- **Gap:** E020 rejects `useId` with all the other hooks, but the need is real. A `<Field>`
-  component must connect `<label htmlFor>` to its input and to `aria-describedby`, and two
-  instances on one page must not use the same id.
-- **Example:** an attribute, not a hook:
-
-  ```php
-  #[Component]
-  final class Field
-  {
-      #[Prop] public string $label;
-      #[Id] public string $id;   // stable for each instance, from its position or key
-
-      public function render(): Node
-      {
-          return (
-              <>
-                  <label htmlFor={{ id }}>{{ label }}</label>
-                  <input id={{ id }} aria-describedby="{{ id }}-hint" />
-              </>
-          );
-      }
-  }
-  ```
-
-  ```html
-  <label for="phem-3f2a">Email</label>
-  <input id="phem-3f2a" aria-describedby="phem-3f2a-hint">
-  ```
-
-- **To analyze:** the id must stay the same between the first render and each event.
-
 ## Features from Inertia
 
 Features of Inertia v3 (core v3.11, inertia-laravel v3.8) that Phem does not have yet, from the

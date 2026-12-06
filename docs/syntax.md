@@ -562,6 +562,7 @@ Phem's PHP attributes live in the `Phem\Attribute` namespace:
 | `#[Path]` | a property | Receives a route parameter |
 | `#[Url]` | a `#[State]` property | Keeps the value in the query string. See [State in the URL](components.md#keep-state-in-the-url) |
 | `#[Provide]`, `#[Context]` | a class, a property or a parameter | Passes a value down to nested components. See [Context](components.md#pass-a-value-down-the-tree-with-context) |
+| `#[Id]` | a property or a parameter | Gives the instance a stable id for `for` and `aria-*` links. See [Stable ids](components.md#link-elements-with-stable-ids) |
 | `#[Validated]` | a handler | Validates the state before the handler runs. See [Live validation](forms.md#validate-a-form-while-the-user-types) |
 | `#[MapForm]` | a handler parameter | Gives the handler the submitted form as an object. See [Map a form to an object](forms.md#map-a-form-to-an-object) |
 | `#[Transactional]` | a class or a handler | Runs the handler in a transaction. See [Transactions](resilience.md#save-handler-changes-in-a-transaction) |

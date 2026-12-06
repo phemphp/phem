@@ -41,6 +41,8 @@ pub const ATTR_STATE: &str = "Phem\\Attribute\\State";
 pub const ATTR_PROP: &str = "Phem\\Attribute\\Prop";
 /// A property or a parameter that gets the context of its type from a component above.
 pub const ATTR_CONTEXT: &str = "Phem\\Attribute\\Context";
+/// A property or a parameter that gets the stable id of the component instance.
+pub const ATTR_ID: &str = "Phem\\Attribute\\Id";
 /// A property (or a class) that provides a context to the components below.
 pub const ATTR_PROVIDE: &str = "Phem\\Attribute\\Provide";
 /// The route value attribute of a page property: the property is a prop, with no `#[Prop]`.
@@ -255,10 +257,10 @@ pub fn components(file: &FileInfo) -> Vec<ComponentDef> {
     for f in &file.functions {
         let Some(kind) = f.component_kind else { continue };
 
-        // A `#[Context]` parameter is not a prop. A function page has no props: its parameters
-        // get the route values, the request and the services.
+        // A `#[Context]` or an `#[Id]` parameter is not a prop. A function page has no props: its
+        // parameters get the route values, the request and the services.
         let page = is_page(&f.fqn);
-        let params: Vec<&Param> = f.params.iter().filter(|p| !p.is_context && !page).collect();
+        let params: Vec<&Param> = f.params.iter().filter(|p| !p.is_context && !p.is_id && !page).collect();
         out.push(ComponentDef {
             fqcn: f.fqn.clone(),
             kind,

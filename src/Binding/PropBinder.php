@@ -43,8 +43,8 @@ final class PropBinder
      */
     public function arguments(string $fqcn, array $props, array $slots = []): array
     {
-        // A #[Context] parameter is not a prop: the context gives it (see ContextResolver).
-        $params = array_filter($this->metadata->parameters($fqcn), static fn (Parameter $p): bool => !$p->context);
+        // A #[Context] or an #[Id] parameter is not a prop (see ContextResolver and StableIds).
+        $params = array_filter($this->metadata->parameters($fqcn), static fn (Parameter $p): bool => !$p->context && !$p->stableId);
         $variadic = array_any($params, static fn (Parameter $p): bool => $p->variadic);
         $args = [];
 

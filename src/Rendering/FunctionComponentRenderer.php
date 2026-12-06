@@ -18,14 +18,15 @@ use Phem\Manifest\ComponentDefinition;
 use Phem\Manifest\ComponentKind;
 
 /**
- * Renders a function component: a call with the props (and slots) and the contexts (see
- * ContextResolver) as named arguments.
+ * Renders a function component: a call with the props (and slots), the contexts (see
+ * ContextResolver) and the stable ids (see StableIds) as named arguments.
  */
 final class FunctionComponentRenderer implements ComponentRenderer
 {
     public function __construct(
         private readonly PropBinder $props = new PropBinder(),
         private readonly ContextResolver $contexts = new ContextResolver(),
+        private readonly StableIds $ids = new StableIds(),
     ) {
     }
 
@@ -41,6 +42,12 @@ final class FunctionComponentRenderer implements ComponentRenderer
             throw new \LogicException(\sprintf('The function component "%s" is not loaded. Run `phemc build` again.', $function));
         }
 
-        return $function(...$this->props->arguments($function, $fiber->props, $slots), ...$this->contexts->arguments($function, $fiber));
+        // An `id` that the parent gives to the rest props wins over the stable id. A rest prop with
+        // the name of a context gives way to the context: a named argument can come only once.
+        $props = $this->props->arguments($function, $fiber->props, $slots);
+        $ids = $this->ids->arguments($function, $fiber, $props);
+        $contexts = $this->contexts->arguments($function, $fiber);
+
+        return $function(...array_diff_key($props, $ids, $contexts), ...$contexts, ...$ids);
     }
 }

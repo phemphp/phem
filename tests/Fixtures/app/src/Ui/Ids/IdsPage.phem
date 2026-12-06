@@ -1,0 +1,119 @@
+<?phem
+
+namespace App\Ui\Ids;
+
+use Phem\Attribute\{Component, Context, Id, Page, Prop, State};
+use Phem\Node;
+use Phem\Tests\Fixtures\Theme;
+
+use function App\Ui\Layout\Document;
+
+// The tests of the stable ids (see Phem\Rendering\StableIds).
+
+// A class component: mount() reads the id, and a click renders it again.
+#[Component]
+final class EmailField
+{
+    #[Prop] public string $label;
+    #[Id] public string $id;
+    #[State] public string $mounted = '';
+    #[State] public int $clicks = 0;
+
+    public function mount(): void
+    {
+        $this->mounted = $this->id;
+    }
+
+    public function click(): void
+    {
+        ++$this->clicks;
+    }
+
+    public function render(): Node
+    {
+        return (
+            <div className="field" data-label={{ label }} data-mounted={{ mounted }}>
+                <label htmlFor={{ id }}>{{ label }}</label>
+                <input id={{ id }} aria-describedby="{{ id }}-hint" />
+                <button type="button" onClick={{ click }}>{{ clicks }}</button>
+            </div>
+        );
+    }
+}
+
+// A function component: the id is not a prop.
+#[Component]
+function Hint(string $text, #[Id] string $id): Node
+{
+    return <span className="hint" id={{ id }}>{{ text }}</span>;
+}
+
+// With rest props, an `id` of the parent wins.
+#[Component]
+function Tip(string $text, #[Id] string $id, mixed ...$rest): Node
+{
+    return <span className="tip" id={{ id }} {{ ...rest }}>{{ text }}</span>;
+}
+
+// A rest prop with the name of a context (from a spread) gives way to the context.
+#[Component]
+function Themed(string $text, #[Context] ?Theme $theme = null, mixed ...$rest): Node
+{
+    $name = null === $theme ? 'none' : 'some';
+
+    return <span className="themed" data-theme={{ name }}>{{ text }}</span>;
+}
+
+// The markup of a push (see Renderer::detached()).
+function PushedHint(): Node
+{
+    return <Hint text="Pushed" />;
+}
+
+// A prop with #[Id]: the id of the parent wins.
+#[Component]
+final class Named
+{
+    #[Prop, Id] public ?string $id = null;
+
+    public function render(): Node
+    {
+        return <p className="named" id={{ id }}>Named</p>;
+    }
+}
+
+#[Page('/ids')]
+final class IdsPage
+{
+    /** @var list<string> */
+    #[State] public array $emails = ['work', 'home'];
+
+    public function prepend(): void
+    {
+        array_unshift($this->emails, 'school');
+    }
+
+    public function render(): Node
+    {
+        // A spread: the compiler does not see its names (E011 for a written context name).
+        $extra = ['theme' => 'dark'];
+
+        return (
+            <Document>
+                <main>
+                    <EmailField label="Email" />
+                    <EmailField label="Backup email" />
+                    {% for email in emails %}<EmailField key={{ email }} label={{ email }} />{% endfor %}
+                    <Hint text="Hint" />
+                    <Tip text="Own" />
+                    <Tip text="Given" id="given-tip" />
+                    <Tip text="Number" id={{ 7 }} />
+                    <Themed text="Themed" {{ ...extra }} />
+                    <Named id="named" />
+                    <Named />
+                    <button id="prepend" type="button" onClick={{ prepend }}>Prepend</button>
+                </main>
+            </Document>
+        );
+    }
+}

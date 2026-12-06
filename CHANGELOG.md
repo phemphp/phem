@@ -8,6 +8,16 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- A component gets a stable id with `#[Id]`, on a string property or on a parameter of a function
+  component (`#[Id] public string $id;`). The id comes from the position of the instance in the
+  tree (or its `key`), so it is the same in each request and after each event, and two instances
+  get different ids: use it for `for` and `aria-*` links. An `#[Id]` parameter is not a prop. With
+  `#[Prop, Id] public ?string $id = null;`, or with an `id` in the rest props of a function
+  component, the value of the parent wins. A component in a Twig template or in a push gets an id
+  that is unique in the document, and a push that replaces or updates its target gets the same
+  ids each time. A function page cannot have an `#[Id]` parameter. The Base UI
+  `Field` links its parts with its stable id when it has no `id`, and its control keeps its own
+  `id`.
 - A page sends the hints of its resources in HTTP. The `<link rel="preload">`,
   `<link rel="modulepreload">` and `<link rel="preconnect">` tags of the `<Head>` tags of a
   page go in a `Link` header of its response. Phem keeps the hints of each page route in the new

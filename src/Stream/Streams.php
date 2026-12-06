@@ -148,11 +148,13 @@ final class Streams implements ResetInterface
     }
 
     /**
+     * @param string|null $idScope the scope of the stable ids, or null for a random one (see Renderer::detached())
+     *
      * @internal see PageStreams
      */
-    public function render(Node $markup): string
+    public function render(Node $markup, ?string $idScope = null): string
     {
-        return $this->renderer->detached($markup);
+        return $this->renderer->detached($markup, $idScope);
     }
 
     /**

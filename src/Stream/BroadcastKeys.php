@@ -211,7 +211,7 @@ final class BroadcastKeys
             return $this->props[$component] = $keys;
         }
 
-        $props = array_filter($this->metadata->parameters($component), static fn (Parameter $p): bool => !$p->context);
+        $props = array_filter($this->metadata->parameters($component), static fn (Parameter $p): bool => !$p->context && !$p->stableId);
         if ([] !== $other = array_diff($keys, array_keys($props))) {
             throw new \LogicException(\sprintf('The parameter "%s" of the component "%s" has #[%s], but it is not a prop: a function component gets its key from the props of its parent.', reset($other), $component, BroadcastKey::class));
         }
