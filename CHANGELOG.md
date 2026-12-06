@@ -8,6 +8,12 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- A `phem-toggle` switch (a `Phem\Ui\SwitchRoot`) can be the `switch` target of `phem-theme`:
+  `<label data-controller="phem-theme"><SwitchRoot data-phem-theme-target="switch"><SwitchThumb /></SwitchRoot> Dark mode</label>`.
+  It is on when the current theme is dark (also with `system`), after a change in another switch
+  or tab and after a morph. Turning it on stores `dark`, and turning it off stores `light`. The
+  Switch examples of `Phem\Ui` have a dark mode switch.
+
 - A `<title>` written directly in the `<head>` of a document is its default title, as in a
   `<Head>`: `phemc` no longer reports W005 for it, and the `<Head>` of a page replaces it. When
   that `<head>` does not print `{{ head() }}`, `phemc` adds it at the end of the `<head>`, so the

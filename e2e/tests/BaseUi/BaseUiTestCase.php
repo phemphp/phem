@@ -52,10 +52,13 @@ abstract class BaseUiTestCase extends E2eTestCase
         return $slugs;
     }
 
-    /** Opens the page of a family, for example `visitComponent('alert-dialog')`. */
-    protected function visitComponent(string $slug): PageInterface
+    /**
+     * Opens the page of a family, for example `visitComponent('alert-dialog')`. With
+     * `$newBrowser`, the page has its own browser: its storage and its media stay in the test.
+     */
+    protected function visitComponent(string $slug, bool $newBrowser = false): PageInterface
     {
-        $page = $this->visit('/base-ui/'.$slug);
+        $page = $newBrowser ? $this->visitInNewBrowser('/base-ui/'.$slug) : $this->visit('/base-ui/'.$slug);
         self::assertResponseIsSuccessful();
 
         // The controllers are lazy: wait until each controller of the page is connected. A

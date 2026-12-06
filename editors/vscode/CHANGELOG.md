@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.21.0
+
+- The completion of the targets of `phem-theme` shows `switch`: a `phem-toggle` switch for the
+  dark theme.
+
 ## 0.20.0
 
 - W005 accepts a `<title>` written directly in the `<head>` of a document: it is the default

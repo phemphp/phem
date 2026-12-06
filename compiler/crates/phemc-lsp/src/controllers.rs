@@ -395,7 +395,7 @@ pub const BUILT_IN: &[BuiltIn] = &[
         name: "phem-theme",
         summary: "keeps the choice of the user between a light and a dark theme",
         doc: "controllers#switch-between-a-light-and-a-dark-theme",
-        targets: &["option"],
+        targets: &["option", "switch"],
         values: &[],
     },
     BuiltIn {

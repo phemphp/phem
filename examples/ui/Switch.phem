@@ -83,3 +83,23 @@ function SwitchFormDemo(): Node
         </Form>
     );
 }
+
+/**
+ * Switching the theme.
+ *
+ * Make the switch a `switch` target of the `phem-theme` controller to turn the dark theme on and
+ * off. It is on when the page is dark, also when the theme follows the system, and it stays in
+ * sync with the other theme switches of the page and of the other tabs.
+ */
+#[Component]
+function SwitchThemeDemo(): Node
+{
+    return (
+        <label data-controller="phem-theme" className="flex items-center gap-2 text-sm font-normal text-neutral-950 dark:text-white">
+            <SwitchRoot data-phem-theme-target="switch">
+                <SwitchThumb />
+            </SwitchRoot>
+            Dark mode
+        </label>
+    );
+}

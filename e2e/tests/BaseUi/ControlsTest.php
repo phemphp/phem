@@ -69,6 +69,51 @@ final class ControlsTest extends BaseUiTestCase
         expect($page->locator('input[name="notifications"]'))->toBeChecked();
     }
 
+    /**
+     * A switch of `phem-theme` is on when the page is dark, also with the theme of the system. A
+     * click stores the dark or the light theme, and the other tabs get it.
+     */
+    public function testThemeSwitch(): void
+    {
+        $page = $this->visitComponent('switch', newBrowser: true);
+        $page->emulateMedia(['colorScheme' => 'dark']);
+
+        $region = $page->getByRole('region', ['name' => 'Switching the theme']);
+        $switch = $region->getByRole('switch', ['name' => 'Dark mode']);
+        $html = $page->locator('html');
+        expect($html)->toHaveAttribute('data-theme', 'dark');
+        expect($switch)->toHaveAttribute('aria-checked', 'true');
+
+        // The system changes, and no choice is stored.
+        $page->emulateMedia(['colorScheme' => 'light']);
+        expect($switch)->toHaveAttribute('aria-checked', 'false');
+        self::assertNull($page->evaluate("localStorage.getItem('phem-theme')"));
+
+        // A click on the text of the label stores the dark theme.
+        $region->getByText('Dark mode')->click();
+        expect($switch)->toHaveAttribute('aria-checked', 'true');
+        expect($switch)->toHaveAttribute('data-checked', '');
+        expect($html)->toHaveAttribute('data-theme', 'dark');
+        self::assertSame('dark', $page->evaluate("localStorage.getItem('phem-theme')"));
+
+        // Another browsing context of the page (as another tab) gets the choice, and its change.
+        $page->evaluate('() => document.body.append(Object.assign(document.createElement("iframe"), { id: "other", src: location.href }))');
+        $other = $page->frameLocator('#other');
+        $otherSwitch = $other->getByRole('region', ['name' => 'Switching the theme'])->getByRole('switch', ['name' => 'Dark mode']);
+        expect($otherSwitch)->toHaveAttribute('aria-checked', 'true');
+
+        $switch->focus();
+        $page->keyboard()->press('Space');
+        expect($switch)->toHaveAttribute('aria-checked', 'false');
+        expect($html)->toHaveAttribute('data-theme', 'light');
+        expect($otherSwitch)->toHaveAttribute('aria-checked', 'false');
+        expect($other->locator('html'))->toHaveAttribute('data-theme', 'light');
+
+        // A reload keeps the choice.
+        $page->reload();
+        expect($page->getByRole('region', ['name' => 'Switching the theme'])->getByRole('switch', ['name' => 'Dark mode']))->toHaveAttribute('aria-checked', 'false');
+    }
+
     public function testCheckbox(): void
     {
         $page = $this->visitComponent('checkbox');

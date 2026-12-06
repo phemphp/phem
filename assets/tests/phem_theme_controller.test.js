@@ -2,6 +2,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import { Application } from "@hotwired/stimulus"
 import PhemController from "../dist/phem_controller.js"
 import PhemThemeController from "../dist/phem_theme_controller.js"
+import PhemToggleController from "../dist/phem_toggle_controller.js"
 import { click, mount, nextDone, respond } from "./support.js"
 
 let application
@@ -10,6 +11,7 @@ beforeAll(() => {
   application = Application.start()
   application.register("phem", PhemController)
   application.register("phem-theme", PhemThemeController)
+  application.register("phem-toggle", PhemToggleController)
 })
 
 // jsdom has no `matchMedia`: the system theme is `dark` or `light`, and `system()` changes it.
@@ -52,6 +54,25 @@ function buttons(attributes = "") {
 
 function pressed() {
   return [...document.querySelectorAll('[aria-pressed="true"]')].map((el) => el.id)
+}
+
+// A SwitchRoot in a `<label>`, as Phem\Ui renders it.
+function darkSwitch(id = "dark-switch") {
+  return `<label data-controller="phem-theme">
+      <span id="${id}" role="switch" tabindex="0" data-controller="phem-toggle" data-phem-theme-target="switch">
+        <span data-phem-toggle-target="indicator"></span>
+        <input type="checkbox" hidden data-phem-toggle-target="input">
+      </span>
+      Dark
+    </label>`
+}
+
+// The state of a switch. Stimulus reports the change of the `checked` value of `phem-toggle` in a
+// microtask (a MutationObserver).
+async function checked(id = "dark-switch") {
+  await Promise.resolve()
+
+  return document.getElementById(id).getAttribute("aria-checked")
 }
 
 const html = document.documentElement
@@ -228,6 +249,74 @@ describe("phem-theme", () => {
 
     expect(pressed()).toEqual(["dark"])
     expect(document.getElementById("switch").dataset.preference).toBe("dark")
+    expect(html.dataset.theme).toBe("dark")
+  })
+
+  it("checks a switch when the theme is dark, also with the system", async () => {
+    dark = true
+    await mount(darkSwitch())
+
+    expect(await checked()).toBe("true")
+    expect(document.getElementById("dark-switch").hasAttribute("data-checked")).toBe(true)
+
+    system("light")
+    expect(await checked()).toBe("false")
+    expect(localStorage.getItem("phem-theme")).toBeNull()
+  })
+
+  it("stores dark or light with a click on a switch", async () => {
+    dark = true
+    await mount(`${darkSwitch()}${buttons()}`)
+    const changes = []
+    document.addEventListener("phem-theme:change", (event) => changes.push(event.detail))
+
+    // The system theme is dark: off stores the light theme.
+    click("#dark-switch")
+    expect(localStorage.getItem("phem-theme")).toBe("light")
+    expect(html.dataset.theme).toBe("light")
+    expect(await checked()).toBe("false")
+    expect(pressed()).toEqual(["light"])
+
+    // A click on the label turns it on.
+    click("label")
+    expect(localStorage.getItem("phem-theme")).toBe("dark")
+    expect(html.dataset.theme).toBe("dark")
+    expect(await checked()).toBe("true")
+    expect(changes).toEqual([{ theme: "light", preference: "light" }, { theme: "dark", preference: "dark" }])
+
+    // Another switch of the page.
+    click("#system")
+    expect(await checked()).toBe("true")
+    system("light")
+    expect(await checked()).toBe("false")
+  })
+
+  it("gets the choice of another switch and of another tab on a switch", async () => {
+    await mount(`${darkSwitch("one")}${darkSwitch("two")}`)
+
+    click("#one")
+    expect(await checked("two")).toBe("true")
+
+    localStorage.setItem("phem-theme", "light")
+    window.dispatchEvent(new StorageEvent("storage", { key: "phem-theme", newValue: "light" }))
+    expect(await checked("one")).toBe("false")
+    expect(await checked("two")).toBe("false")
+  })
+
+  it("keeps the state of a switch after the morph of an event", async () => {
+    const page = `${darkSwitch()}<button id="save" data-phem-on-click="c1.save">Save</button>`
+    await mount(page)
+    click("#dark-switch")
+    expect(await checked()).toBe("true")
+
+    respond(page)
+    const done = nextDone()
+    click("#save")
+    await done
+    await new Promise((resolve) => setTimeout(resolve, 0))
+
+    expect(await checked()).toBe("true")
+    expect(document.querySelector("#dark-switch input").checked).toBe(true)
     expect(html.dataset.theme).toBe("dark")
   })
 })

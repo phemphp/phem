@@ -2476,7 +2476,20 @@ With `system`, or no choice, the theme follows the system's `prefers-color-schem
 </select>
 ```
 
-The root gets `data-theme` (the current theme) and `data-preference` (the choice), to show a sun or a moon icon, for example. The chosen `option` gets `aria-pressed="true"` (a button), `checked` (a radio) or `selected` (an `<option>`).
+- **A dark mode switch:** make a [`phem-toggle`](#toggle-a-button-a-switch-or-a-checkbox) switch, such as a `SwitchRoot` from [Phem\Ui](ui.md), a `switch` target. Put `phem-theme` on an element around it, like its `<label>`:
+
+```phem
+<label data-controller="phem-theme">
+    <SwitchRoot data-phem-theme-target="switch">
+        <SwitchThumb />
+    </SwitchRoot>
+    Dark mode
+</label>
+```
+
+The switch is on whenever the page is dark, and that includes a dark system theme when the user hasn't chosen one. Turning it on stores `dark`, and turning it off stores `light`, so a click always leaves an explicit choice. It follows the other switches and tabs like any other switch, and it keeps its state when an event re-renders it.
+
+The root gets `data-theme` (the current theme) and `data-preference` (the choice), to show a sun or a moon icon, for example. The chosen `option` gets `aria-pressed="true"` (a button), `checked` (a radio) or `selected` (an `<option>`). A `switch` target gets the `checked` value of `phem-toggle`.
 
 ### Change the Default and Listen for Changes
 
