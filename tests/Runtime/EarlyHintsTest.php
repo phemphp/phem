@@ -18,6 +18,8 @@ use Phem\Http\EarlyHints;
 use Phem\Http\PreloadLinks;
 use Phem\Http\StatelessAuthentication;
 use Phem\PhemBundle;
+use PHPUnit\Framework\Attributes\After;
+use PHPUnit\Framework\Attributes\Before;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
@@ -51,6 +53,21 @@ use Symfony\Component\Security\Http\EventListener\IsGrantedAttributeListener;
 final class EarlyHintsTest extends TestCase
 {
     use FixtureApp;
+
+    /**
+     * A render changes the hints only with trusted hosts (`framework.trusted_hosts`).
+     */
+    #[Before]
+    public function trustTheHost(): void
+    {
+        Request::setTrustedHosts(['^localhost$']);
+    }
+
+    #[After]
+    public function forgetTheTrustedHosts(): void
+    {
+        Request::setTrustedHosts([]);
+    }
 
     private const FONT = '</fonts/inter.woff2>; rel="preload"; as="font"; type="font/woff2"; crossorigin';
 
@@ -278,6 +295,20 @@ final class EarlyHintsTest extends TestCase
         self::render($listener, $request, [self::FONT]);
 
         self::assertNull($hints->find('app_home'));
+    }
+
+    public function testARenderWithNoTrustedHostsDoesNotChangeTheHints(): void
+    {
+        Request::setTrustedHosts([]);
+        $hints = self::homeHints();
+        [$listener] = self::listener($hints);
+
+        $request = self::pageRequest();
+        $request->headers->set('Host', 'evil.example');
+        $response = self::render($listener, $request, ['<https://evil.example/fonts/inter.woff2>; rel="preload"; as="font"']);
+
+        self::assertSame('<https://evil.example/fonts/inter.woff2>; rel="preload"; as="font"', $response->headers->get('Link'), 'the response has the hints of its own render');
+        self::assertSame(self::HEADER, $hints->find('app_home'), 'any Host header: the other visitors do not get them');
     }
 
     public function testARenderWithAQueryStringDoesNotChangeTheHints(): void

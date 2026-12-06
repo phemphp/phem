@@ -1,4 +1,6 @@
 framework:
+    # The early hints of the pages (HeadTest): a render changes them only with trusted hosts.
+    trusted_hosts: ['^localhost$']
     # importmap('app') of Document.phem: assets/app.js, Stimulus, Turbo and the phem controller.
     asset_mapper:
         paths: ['assets/']

@@ -99,7 +99,7 @@ phem:
 | `upload_dir_max_files` | `1000` | The maximum number of chunked uploads in `upload_dir`. `0` means no limit. A new upload over the limit gets a `507`. An upload that receives no chunk is removed after 15 minutes |
 | `suspense_stream` | `true` | Streams non-lazy `<Suspense>` boundaries in the page response. With `false`, the browser loads them with an event after the page. See [Load slow content after the page](resilience.md#load-slow-content-after-the-page) |
 | `private_pages_no_store` | `true` | Adds `no-store` to the `Cache-Control` of a page that used the session, so the Back button doesn't show the browser's copy after a logout. See [Clear the History at Logout](security.md#clear-the-history-at-logout) |
-| `early_hints` | `true` | Sends the `preload`, `modulepreload` and `preconnect` links of a page's `<Head>` tags in a `Link` header, and in a `103 Early Hints` before the next renders of its route (FrankenPHP, over HTTP/2 and HTTP/3). See [Preload resources](pages.md#preload-resources) |
+| `early_hints` | `true` | Sends the `preload`, `modulepreload` and `preconnect` links of a page's `<Head>` tags in a `Link` header, and in a `103 Early Hints` before the next renders of its route (FrankenPHP, over HTTP/2 and HTTP/3, with `framework.trusted_hosts`). See [Preload resources](pages.md#preload-resources) |
 | `show_exceptions` | `null` | Shows Symfony's exception page for HTTP errors instead of your app's `#[ErrorPage]`. `null` follows the kernel's debug mode. See [Preview an error page in debug mode](error-pages.md#preview-an-error-page-in-debug-mode) |
 
 ## Class Merger

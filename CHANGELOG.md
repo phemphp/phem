@@ -17,7 +17,8 @@ that break the code of an application start with **Breaking**.
   that it has too. Only FrankenPHP sends the 103, only over HTTP/2 and HTTP/3, and after the
   controller attributes of the page, such as `#[IsGranted]`. A render that read the session,
   that a stateless firewall authenticated, or that has a query string keeps its `Link` header
-  but does not change the hints. The new option `phem.early_hints` (default `true`) turns off
+  but does not change the hints. A render changes them only when `framework.trusted_hosts` is
+  set, so a visitor cannot put another host in them with the `Host` header. The new option `phem.early_hints` (default `true`) turns off
   the header and the 103.
 
 - **Breaking**: a page with `#[Cache]` now caches only its shell. Its `<Suspense>` boundaries

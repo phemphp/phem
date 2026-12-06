@@ -33,7 +33,9 @@ use Symfony\Component\HttpKernel\Event\ResponseEvent;
  *
  * The 103 goes to all the visitors of the route, so the renders for one visitor do not change
  * the hints: a render that read the session, that a stateless firewall authenticated, or that
- * has a query string (a visitor can put any value in it).
+ * has a query string (a visitor can put any value in it). With no trusted hosts
+ * (`framework.trusted_hosts`), no render changes them: a visitor can send any `Host` header, and
+ * an absolute URL of the page, such as `absolute_url()`, would send the next visitors to it.
  */
 final class EarlyHintsListener
 {
@@ -89,7 +91,7 @@ final class EarlyHintsListener
         }
 
         // The hints of a render for one visitor stay out of the 103 of the other visitors.
-        if ('' !== (string) $request->getQueryString() || SessionUse::used($request) || $this->stateless->authenticated($request)) {
+        if ([] === Request::getTrustedHosts() || '' !== (string) $request->getQueryString() || SessionUse::used($request) || $this->stateless->authenticated($request)) {
             return;
         }
 

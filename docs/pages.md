@@ -194,6 +194,14 @@ What to expect:
 
 - **A route with route values gets only the hints that its URLs share.** The `103` goes to every URL of the route, so a link built from one URL's values, like a product's image, must not reach the others. Phem waits for two different URLs, keeps the links they both have, and each later render drops the links it doesn't have. So `/products/1` and `/products/2` share the font of the layout, but not their images. A route without route values gets the links of its last render.
 - **New links show up within a day.** Phem keeps the hints in the `cache.phem.early_hints` pool on `cache.app`, one item per route, for a day after their last change. A render never adds a link to the hints of a route with route values, so a link you add shows in the `103` when the item expires or after a cache clear. The first requests after a deploy or a cache clear send no `103`.
+- **Set `framework.trusted_hosts`, or Phem learns no hints.** A visitor can send any `Host` header, and a link built from it, like `absolute_url(asset(...))`, would send every later visitor to that host. With trusted hosts, Symfony rejects another host before the page renders. Without them, the page still gets its `Link` header, but no `103`:
+
+  ```yaml
+  # config/packages/framework.yaml
+  framework:
+      trusted_hosts: ['^example\.com$']
+  ```
+
 - **A render for one visitor doesn't change the hints.** The `103` goes to everyone who opens the route, so Phem doesn't keep the hints of a render that read the session (a logged-in user), that a stateless firewall authenticated, or that has a query string, since a visitor can put anything in it. That response still gets its own `Link` header. A page that only logged-in users see never gets a `103`.
 - **Only FrankenPHP sends the `103`, and only over HTTP/2 and HTTP/3.** Browsers ignore a `103` over HTTP/1.1, and some HTTP/1.1 clients would take it for the final response. FrankenPHP serves HTTP/2 and HTTP/3 over HTTPS. The `103` goes after the page's controller attributes such as `#[IsGranted]`, so a denied request gets no hints. PHP-FPM doesn't send it, and the `Link` header still lets a CDN such as Cloudflare send its own Early Hints.
 - **Only the links of a `<Head>` count.** A `<link>` written directly in the document's `<head>` isn't a hint.

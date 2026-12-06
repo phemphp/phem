@@ -92,7 +92,7 @@ return static function (DefinitionConfigurator $definition): void {
                 ->defaultTrue()
             ->end()
             ->booleanNode('early_hints')
-                ->info('Send the <link rel="preload">, <link rel="modulepreload"> and <link rel="preconnect"> tags of the <Head> tags of a page in a Link header, and in a 103 Early Hints before the next renders of its route (FrankenPHP, over HTTP/2 and HTTP/3). A route with route values gets only the hints that its URLs share.')
+                ->info('Send the <link rel="preload">, <link rel="modulepreload"> and <link rel="preconnect"> tags of the <Head> tags of a page in a Link header, and in a 103 Early Hints before the next renders of its route (FrankenPHP, over HTTP/2 and HTTP/3). A route with route values gets only the hints that its URLs share. The hints need framework.trusted_hosts.')
                 ->defaultTrue()
             ->end()
             ->booleanNode('show_exceptions')
