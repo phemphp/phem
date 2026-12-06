@@ -16,6 +16,7 @@ namespace Phem\Tests\Runtime;
 use Phem\Attribute\Cache;
 use Phem\Cache\PageCacheTags;
 use Phem\EventListener\CachedPageListener;
+use Phem\Http\StatelessAuthentication;
 use Phem\Tests\Fixtures\RecordingLogger;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpFoundation\Cookie;
@@ -122,7 +123,7 @@ final class CachedPageListenerTest extends TestCase
         $this->expectException(\LogicException::class);
         $this->expectExceptionMessage('The page "App\Ui\PostPage" has #[Cache], but a stateless firewall authenticated the request');
 
-        new CachedPageListener(debug: true, tokens: $tokens)->onKernelResponse($event);
+        new CachedPageListener(debug: true, stateless: new StatelessAuthentication($tokens))->onKernelResponse($event);
     }
 
     public function testARequestOfAStatelessFirewallStaysOutOfTheCacheInProduction(): void
@@ -133,7 +134,7 @@ final class CachedPageListenerTest extends TestCase
         $tokens->setToken(new UsernamePasswordToken(new InMemoryUser('ada', null), 'api'));
         $logger = new RecordingLogger();
 
-        new CachedPageListener(logger: $logger, tokens: $tokens)->onKernelResponse($event);
+        new CachedPageListener(logger: $logger, stateless: new StatelessAuthentication($tokens))->onKernelResponse($event);
 
         self::assertFalse($event->getResponse()->headers->has('Surrogate-Key'));
         self::assertStringContainsString('a stateless firewall authenticated the request', $logger->logs[0] ?? '');
@@ -146,7 +147,7 @@ final class CachedPageListenerTest extends TestCase
         // A lazy firewall: getToken() would log the user in (for example with a remember-me cookie).
         $tokens->setInitializer(static fn () => throw new \LogicException('The lazy firewall must not authenticate.'));
 
-        new CachedPageListener(debug: true, tokens: $tokens)->onKernelResponse($event);
+        new CachedPageListener(debug: true, stateless: new StatelessAuthentication($tokens))->onKernelResponse($event);
 
         self::assertSame('public, s-maxage=60', $event->getResponse()->headers->get('Cache-Control'));
     }
@@ -157,7 +158,7 @@ final class CachedPageListenerTest extends TestCase
         // For example the basic auth of a proxy in front of a staging server.
         $event->getRequest()->headers->set('Authorization', 'Basic c3RhZ2luZzpzZWNyZXQ=');
 
-        new CachedPageListener(debug: true, tokens: new TokenStorage())->onKernelResponse($event);
+        new CachedPageListener(debug: true, stateless: new StatelessAuthentication(new TokenStorage()))->onKernelResponse($event);
 
         self::assertSame('public, s-maxage=60', $event->getResponse()->headers->get('Cache-Control'));
     }
@@ -166,7 +167,7 @@ final class CachedPageListenerTest extends TestCase
     {
         $event = self::event();
 
-        new CachedPageListener(debug: true, tokens: new TokenStorage())->onKernelResponse($event);
+        new CachedPageListener(debug: true, stateless: new StatelessAuthentication(new TokenStorage()))->onKernelResponse($event);
 
         self::assertSame('public, s-maxage=60', $event->getResponse()->headers->get('Cache-Control'));
     }

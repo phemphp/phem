@@ -15,12 +15,12 @@ namespace Phem\EventListener;
 
 use Phem\Cache\PageCacheTags;
 use Phem\Http\SessionUse;
+use Phem\Http\StatelessAuthentication;
 use Phem\Stream\Subscription;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\HttpFoundation\Cookie;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpKernel\Event\ResponseEvent;
-use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInterface;
 
 /**
  * The response of a page with #[Cache] (see Phem\Attribute\Cache), after the session listener
@@ -31,10 +31,9 @@ use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInt
 final class CachedPageListener
 {
     /**
-     * @param string                     $header      the header of the cache tags (`phem.cache.tags_header`)
-     * @param string                     $separator   the separator of the cache tags in the header (`phem.cache.tags_separator`)
-     * @param int                        $stateMaxAge the `phem.state_max_age` option
-     * @param TokenStorageInterface|null $tokens      the token storage of Symfony that does not track the session use
+     * @param string $header      the header of the cache tags (`phem.cache.tags_header`)
+     * @param string $separator   the separator of the cache tags in the header (`phem.cache.tags_separator`)
+     * @param int    $stateMaxAge the `phem.state_max_age` option
      */
     public function __construct(
         private readonly ?Subscription $subscription = null,
@@ -43,7 +42,7 @@ final class CachedPageListener
         private readonly int $stateMaxAge = 3600,
         private readonly bool $debug = false,
         private readonly ?LoggerInterface $logger = null,
-        private readonly ?TokenStorageInterface $tokens = null,
+        private readonly StatelessAuthentication $stateless = new StatelessAuthentication(),
     ) {
     }
 
@@ -72,7 +71,7 @@ final class CachedPageListener
             return;
         }
 
-        if ($this->authenticated($request)) {
+        if ($this->stateless->authenticated($request)) {
             $this->refuse(\sprintf('The page "%s" has #[Cache], but a stateless firewall authenticated the request: the response can show the data of one user, and a shared cache must not keep it. Remove #[Cache], or keep the page out of the stateless firewalls.', $page));
 
             return;
@@ -100,26 +99,6 @@ final class CachedPageListener
 
         $response->headers->set('Cache-Control', 'public, s-maxage='.$cache->maxAge);
         $response->headers->set($this->header, implode($this->separator, $tags));
-    }
-
-    /**
-     * Whether a stateless firewall authenticated the request (the `_stateless` attribute that
-     * Symfony sets): the response can show the data of one user, and Symfony does not make it
-     * private. The token of a stateful firewall is not read: a lazy firewall would log the user in
-     * now, after the session listener. SessionUse covers the page that reads it.
-     */
-    private function authenticated(Request $request): bool
-    {
-        if (null === $this->tokens || !$request->attributes->getBoolean('_stateless')) {
-            return false;
-        }
-
-        // A lazy stateless firewall authenticates now: a failure counts as an authenticated request.
-        try {
-            return null !== $this->tokens->getToken()?->getUser();
-        } catch (\Throwable) {
-            return true;
-        }
     }
 
     /**

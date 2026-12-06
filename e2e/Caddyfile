@@ -2,11 +2,15 @@
 # to the kernel in the PHPUnit process (see config/playwright.yaml). An EventSource needs a long
 # response, so the hub is a real server, on another port of the same host.
 #
-# Port 8001 serves the app for PwaTest only: the browser fetches the script of a service worker
-# with no route of Playwright, so the worker needs a real server.
+# Port 8001 serves the app for PwaTest: the browser fetches the script of a service worker with
+# no route of Playwright, so the worker needs a real server. HistoryTest and HeadTest use it too.
 {
 	auto_https off
 	admin off
+	# HTTP/2 with no TLS (h2c) for the 103 Early Hints of HeadTest: they go only over HTTP/2.
+	servers {
+		protocols h1 h2c
+	}
 }
 
 http://localhost:3000 {

@@ -95,3 +95,19 @@ function LazyHeadPage(): Node
         </Document>
     );
 }
+
+// The hints of the resources of a page (HeadTest): the response has them in a Link header, and
+// the next request to the route gets them first in a 103 Early Hints.
+#[Page('/head/preload')]
+function PreloadHeadPage(): Node
+{
+    return (
+        <Document>
+            <Head>
+                <title>Preload</title>
+                <link rel="preconnect" href="https://cdn.example.com" />
+            </Head>
+            <h1>Preload</h1>
+        </Document>
+    );
+}

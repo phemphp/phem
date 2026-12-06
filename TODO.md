@@ -9,27 +9,7 @@ Features of React 19 and Next.js that Phem does not have yet, from the compariso
 2026-12-02. They fit the Phem approach. The items are in the order of their value. The syntax is
 a proposal, not an existing API.
 
-### 1. Preload the resources of a page (React 19 `preload()`, `preconnect()`)
-
-- **Gap:** a component cannot declare its fonts, images and origins, so the browser finds them
-  late.
-- **Example:** Phem sends them as `103 Early Hints` (FrankenPHP supports them) and as
-  `<link rel="preload">`:
-
-  ```php
-  #[Component, Preload('/fonts/inter.woff2', as: 'font'), Preconnect('https://cdn.example.com')]
-  function Hero(): Node { /* … */ }
-  ```
-
-  ```http
-  HTTP/1.1 103 Early Hints
-  Link: </fonts/inter.woff2>; rel=preload; as=font; crossorigin
-  ```
-
-- **To analyze:** preload only what the components of the rendered page declare, as React 19
-  does.
-
-### 2. Stable ids (React `useId`)
+### 1. Stable ids (React `useId`)
 
 - **Gap:** E020 rejects `useId` with all the other hooks, but the need is real. A `<Field>`
   component must connect `<label htmlFor>` to its input and to `aria-describedby`, and two

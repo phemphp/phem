@@ -35,6 +35,7 @@ use Phem\Dom\UniqueClassMerger;
 use Phem\Event;
 use Phem\EventListener\CachedPageListener;
 use Phem\EventListener\ClearHistoryListener;
+use Phem\EventListener\EarlyHintsListener;
 use Phem\EventListener\PageAttributesListener;
 use Phem\EventListener\PageStreamListener;
 use Phem\EventListener\PrivatePageCacheListener;
@@ -49,6 +50,7 @@ use Phem\Handler\RedirectMiddleware;
 use Phem\Handler\StreamsMiddleware;
 use Phem\Handler\TransactionalMiddleware;
 use Phem\Handler\ValidationMiddleware;
+use Phem\Http\EarlyHints;
 use Phem\Http\ErrorPageRenderer;
 use Phem\Http\ErrorPages;
 use Phem\Http\ErrorPagesWarmer;
@@ -57,6 +59,7 @@ use Phem\Http\FeedStreams;
 use Phem\Http\FlashedEvents;
 use Phem\Http\PageRenderer;
 use Phem\Http\PageStream;
+use Phem\Http\StatelessAuthentication;
 use Phem\Http\StatelessPageRenderer;
 use Phem\Http\TurboStreams;
 use Phem\Manifest\Manifest;
@@ -325,6 +328,19 @@ return static function (ContainerConfigurator $container): void {
     // phem.private_pages_no_store). Before the stream of the page (-1001).
     $services->set('phem.listener.private_page_cache', PrivatePageCacheListener::class)
         ->tag('kernel.event_listener', ['event' => 'kernel.response', 'method' => 'onKernelResponse', 'priority' => -999]);
+
+    $services->set('phem.stateless_authentication', StatelessAuthentication::class)
+        ->args([service('security.untracked_token_storage')->nullOnInvalid()]);
+
+    // The 103 Early Hints of a page: after the controller attributes, such as #[IsGranted]
+    // (priority 20 in Symfony 7.4 and 8.0, -10000 with the ControllerAttributesListener of 8.1).
+    $services->set('phem.early_hints', EarlyHints::class)
+        ->args([service(EarlyHints::POOL)]);
+
+    $services->set('phem.listener.early_hints', EarlyHintsListener::class)
+        ->args([service('phem.early_hints'), service('phem.stateless_authentication')])
+        ->tag('kernel.event_listener', ['event' => 'kernel.controller_arguments', 'method' => 'onKernelControllerArguments', 'priority' => -10100])
+        ->tag('kernel.event_listener', ['event' => 'kernel.response', 'method' => 'onKernelResponse']);
 
     $services->set('phem.toasts', Toasts::class)
         ->args([service('phem.browser_event_dispatcher')]);
@@ -623,7 +639,7 @@ return static function (ContainerConfigurator $container): void {
             abstract_arg('the state_max_age option, set by PhemBundle'),
             param('kernel.debug'),
             service('logger')->nullOnInvalid(),
-            service('security.untracked_token_storage')->nullOnInvalid(),
+            service('phem.stateless_authentication'),
         ])
         // After the session listener of Symfony (-1000) and the cookie of the hub (-50).
         ->tag('kernel.event_listener', ['event' => 'kernel.response', 'method' => 'onKernelResponse', 'priority' => -1001]);

@@ -8,6 +8,18 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- A page sends the hints of its resources in HTTP. The `<link rel="preload">`,
+  `<link rel="modulepreload">` and `<link rel="preconnect">` tags of the `<Head>` tags of a
+  page go in a `Link` header of its response. Phem keeps the hints of each page route in the new
+  `cache.phem.early_hints` pool, and the next requests to the route get them in a
+  `103 Early Hints` before the page renders. A route with route values gets only the hints that
+  its URLs share: Phem waits for two different URLs, and each later render keeps only the hints
+  that it has too. Only FrankenPHP sends the 103, only over HTTP/2 and HTTP/3, and after the
+  controller attributes of the page, such as `#[IsGranted]`. A render that read the session,
+  that a stateless firewall authenticated, or that has a query string keeps its `Link` header
+  but does not change the hints. The new option `phem.early_hints` (default `true`) turns off
+  the header and the 103.
+
 - **Breaking**: a page with `#[Cache]` now caches only its shell. Its `<Suspense>` boundaries
   keep their fallbacks in the cached page. The browser loads them with one event after the
   page. A cache miss no longer waits for the boundaries. A boundary can show the data of each

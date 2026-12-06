@@ -61,7 +61,8 @@ final class PageRenderer
 
     /**
      * The response of the page: its HTML with the `<!DOCTYPE html>`, streamed when it has
-     * `<Suspense>` boundaries to load (see PageStream). A page with #[Cache] renders its
+     * `<Suspense>` boundaries to load (see PageStream). The request gets the hints of the `<link>`
+     * tags of its `<Head>` tags (see PreloadLinks). A page with #[Cache] renders its
      * boundaries in the page, and the request gets its cache tags (see PageCacheTags). A 302 when
      * the `mount()` of the page, or the function page, returns a Phem\RedirectTo: its browser
      * events go to the next page in the session (see FlashedEvents), unless the next page has
@@ -99,6 +100,7 @@ final class PageRenderer
         }
 
         $this->cacheTags?->tag($tree, $request);
+        PreloadLinks::keep($request, $tree->head->links());
 
         $flash = RootElement::flash($this->flashedEvents($page, $request));
 

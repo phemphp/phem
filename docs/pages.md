@@ -154,6 +154,52 @@ A few rules to keep in mind:
 > [!NOTE]
 > The template is an element. A component that renders a `<Head>` next to its root element gets a `<phem-c>` wrapper (see [Markup rules](syntax.md#markup-rules)), which isn't valid inside a `<table>`, `<tr>` or `<select>`. Put the `<Head>` inside the root element instead: `<article><Head>…</Head>…</article>`.
 
+### Preload Resources
+
+A font, a hero image or a CDN that a component needs is found late: the browser sees it only when it reads the CSS or reaches the tag. Put a `<link rel="preload">` or `<link rel="preconnect">` in the component's `<Head>`, and the browser starts loading it from the page's `<head>`:
+
+```php
+use Phem\Attribute\Component;
+use Phem\{Head, Node};
+
+#[Component]
+function Hero(): Node
+{
+    return (
+        <section class="hero">
+            <Head>
+                <link rel="preload" href={{ asset('fonts/inter.woff2') }} as="font" type="font/woff2" crossorigin />
+                <link rel="preconnect" href="https://cdn.example.com" />
+            </Head>
+            <h1>Welcome</h1>
+        </section>
+    );
+}
+```
+
+Only the components that render on the page add their links, so a page without `Hero` doesn't preload its font. A page that renders `Hero` twice gets each link once.
+
+Phem also sends these hints in HTTP. The response of the page gets a `Link` header with the page's `preload`, `modulepreload` and `preconnect` links, and Phem remembers them for the page's route. The next request to that route gets them in a `103 Early Hints` response before the page renders, so the browser fetches the font and opens the connection while PHP loads the page's data:
+
+```http
+HTTP/2 103
+link: </assets/fonts/inter-3f2a1b.woff2>; rel="preload"; as="font"; type="font/woff2"; crossorigin, <https://cdn.example.com>; rel="preconnect"
+
+HTTP/2 200
+link: </assets/fonts/inter-3f2a1b.woff2>; rel="preload"; as="font"; type="font/woff2"; crossorigin, <https://cdn.example.com>; rel="preconnect"
+content-type: text/html; charset=UTF-8
+```
+
+What to expect:
+
+- **A route with route values gets only the hints that its URLs share.** The `103` goes to every URL of the route, so a link built from one URL's values, like a product's image, must not reach the others. Phem waits for two different URLs, keeps the links they both have, and each later render drops the links it doesn't have. So `/products/1` and `/products/2` share the font of the layout, but not their images. A route without route values gets the links of its last render.
+- **New links show up within a day.** Phem keeps the hints in the `cache.phem.early_hints` pool on `cache.app`, one item per route, for a day after their last change. A render never adds a link to the hints of a route with route values, so a link you add shows in the `103` when the item expires or after a cache clear. The first requests after a deploy or a cache clear send no `103`.
+- **A render for one visitor doesn't change the hints.** The `103` goes to everyone who opens the route, so Phem doesn't keep the hints of a render that read the session (a logged-in user), that a stateless firewall authenticated, or that has a query string, since a visitor can put anything in it. That response still gets its own `Link` header. A page that only logged-in users see never gets a `103`.
+- **Only FrankenPHP sends the `103`, and only over HTTP/2 and HTTP/3.** Browsers ignore a `103` over HTTP/1.1, and some HTTP/1.1 clients would take it for the final response. FrankenPHP serves HTTP/2 and HTTP/3 over HTTPS. The `103` goes after the page's controller attributes such as `#[IsGranted]`, so a denied request gets no hints. PHP-FPM doesn't send it, and the `Link` header still lets a CDN such as Cloudflare send its own Early Hints.
+- **Only the links of a `<Head>` count.** A `<link>` written directly in the document's `<head>` isn't a hint.
+
+Set `early_hints: false` in `config/packages/phem.yaml` to turn off the `Link` header and the `103` (see [Configuration](configuration.md)).
+
 ## Render the Root Element
 
 `<Root>` (`Phem\Root`) renders the root element of a page. It carries the attributes of the `phem` Stimulus controller, which runs the page's events:

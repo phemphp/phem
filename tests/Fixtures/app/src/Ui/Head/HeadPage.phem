@@ -198,3 +198,32 @@ function PushedTitle(): Node
 {
     return <p><Head><title>Pushed</title></Head>New message</p>;
 }
+
+// A component with the hints of its resources: the response of the page has them in a Link
+// header, and the next request to the route sends them in a 103 Early Hints.
+#[Component]
+function Hero(): Node
+{
+    return (
+        <section class="hero">
+            <Head>
+                <link rel="preload" href="/fonts/inter.woff2" as="font" type="font/woff2" crossorigin />
+                <link rel="preconnect" href="https://cdn.example.com" />
+                <link rel="canonical" href="/head/preload" />
+            </Head>
+            <h1>Hero</h1>
+        </section>
+    );
+}
+
+// Two heroes: the hints are the same, so the header has them once.
+#[Page('/head/preload')]
+function PreloadHeadPage(): Node
+{
+    return (
+        <Document>
+            <Hero />
+            <Hero />
+        </Document>
+    );
+}

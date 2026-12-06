@@ -12,6 +12,8 @@ frankenphp run --config Caddyfile
 
 FrankenPHP runs `public/index.php` in worker mode: Symfony Runtime boots the kernel once and passes it many requests, resetting services (`kernel.reset`) between them. Caddy serves the files of `public/` at `/`. With PHP-FPM, use `public/index.php` as the front controller, as in any Symfony app.
 
+FrankenPHP also sends the `103 Early Hints` of the pages that [preload resources](pages.md#preload-resources), over HTTP/2 and HTTP/3. PHP-FPM doesn't send them, but the pages still have their `Link` header.
+
 `FRANKENPHP_WORKER_CONFIG` adds options to the worker. For example, `watch ./src/**/*.php` restarts the workers when a PHP class changes. For a loop that also rebuilds the `.phem` files, see [`phemc watch`](compiler.md#phemc-watch).
 
 Create the database before the first run, for example with `bin/console doctrine:schema:create` and `bin/console doctrine:fixtures:load`. In Docker, do it in the entrypoint, and only when the database doesn't exist yet.

@@ -144,7 +144,7 @@ final class StateCacheTest extends TestCase
         $extension->prepend($builder);
 
         $pools = array_merge(...array_map(static fn (array $c): array => $c['cache']['pools'] ?? [], $builder->getExtensionConfig('framework')));
-        self::assertSame([StateCache::POOL => ['adapter' => 'cache.app', 'default_lifetime' => 3600]], $pools);
+        self::assertSame(['adapter' => 'cache.app', 'default_lifetime' => 3600], $pools[StateCache::POOL] ?? null);
     }
 
     public function testAppHasThePool(): void

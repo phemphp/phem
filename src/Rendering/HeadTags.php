@@ -44,6 +44,13 @@ final class HeadTags
     private ?string $token = null;
 
     /**
+     * The attributes of the `<link>` tags of the last fill().
+     *
+     * @var list<array<string, string>>
+     */
+    private array $links = [];
+
+    /**
      * The placeholder of `{{ head() }}`: fill() replaces it with the tags.
      */
     public function token(): string
@@ -76,6 +83,8 @@ final class HeadTags
      */
     public function fill(string $html, ?string $page = null): string
     {
+        $this->links = [];
+
         if (null === $this->token || !str_contains($html, $this->token)) {
             if (null !== $page && str_contains($html, '<template data-phem-head="')) {
                 throw new \LogicException(\sprintf('The page "%s" has <Head> tags, but its document does not print them: add `{{ head() }}` in the <head> of the document.', $page));
@@ -99,6 +108,10 @@ final class HeadTags
 
                 if (null === $key) {
                     // Two `<link>` tags are duplicates only when they are the same.
+                    if (!isset($others[$tag]) && 'link' === $element->localName) {
+                        $this->links[] = self::attributes($element);
+                    }
+
                     $others[$tag] = true;
 
                     continue;
@@ -113,6 +126,17 @@ final class HeadTags
         }
 
         return str_replace($this->token, implode('', [...array_values($keyed), ...array_keys($others)]), $html);
+    }
+
+    /**
+     * The attributes of the `<link>` tags that the last fill() put in the page, in their order.
+     * The early hints of the page come from them (see Phem\Http\PreloadLinks).
+     *
+     * @return list<array<string, string>>
+     */
+    public function links(): array
+    {
+        return $this->links;
     }
 
     /**
@@ -164,6 +188,21 @@ final class HeadTags
         }
 
         return '<title'.$attributes.'>'.htmlspecialchars((string) $element->textContent, \ENT_NOQUOTES | \ENT_HTML5).'</title>';
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private static function attributes(Element $element): array
+    {
+        $attributes = [];
+        foreach ($element->attributes as $attribute) {
+            $attributes[$attribute->name] = $attribute->value;
+        }
+
+        unset($attributes['data-phem-head']);
+
+        return $attributes;
     }
 
     /**
