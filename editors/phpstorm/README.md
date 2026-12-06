@@ -232,14 +232,15 @@ When you change a path, the source directory or the build directory, the plugin 
 
 ## Debugging
 
-You can set a breakpoint in the PHP code of a `.phem` file, for example in the handler of an
-event. Xdebug runs the compiled PHP in `var/phem/php/`, and `phemc build` writes the map of these
-files to their `.phem` files in `.xdebug/phem.map`. The plugin reads this map: it sets the
-breakpoint in the compiled PHP, and the debugger shows the `.phem` file.
+You can set a breakpoint in the PHP code of a `.phem` file, for example in the handler of an event.
+Xdebug runs the compiled PHP in `var/phem/php/`, and `phemc build` writes the map of these files to
+their `.phem` files in `.xdebug/phem.map` when the `PHEM_XDEBUG` environment variable is on. Set
+`PHEM_XDEBUG=1` where you run `phemc build`: without it, the build writes no map. The plugin reads
+this map: it sets the breakpoint in the compiled PHP, and the debugger shows the `.phem` file.
 
 Use the usual Xdebug setup of PhpStorm (**Settings > PHP > Debug** and **Settings > PHP >
-Servers**). The plugin needs no settings. A breakpoint in the markup or in the Twig code does not
-stop. Only the PHP code runs.
+Servers**). The plugin needs no settings of its own, but the build needs `PHEM_XDEBUG=1`. A
+breakpoint in the markup or in the Twig code does not stop. Only the PHP code runs.
 
 ## Language server
 

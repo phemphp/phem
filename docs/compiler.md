@@ -51,6 +51,7 @@ phem: dumped the router cache in 12 ms
 | `--out <dir>` | `var/phem` | The output directory. Set `phem.build_dir` to the same path |
 | `--php <bin>` | `php` | The PHP binary that runs the Twig warmup |
 | `--no-warmup` | off | Skips `bin/console phem:warmup` after the build |
+| `--no-xdebug` | off | Leaves `.xdebug/phem.map` as it is, whatever `PHEM_XDEBUG` says. Use it for a second build, like a test build, so it doesn't touch your app's map (see [Set breakpoints with Xdebug](debugging.md#set-breakpoints-with-xdebug)) |
 | `--examples-of <package>` | none | Also compiles a package's examples (see [Help coding agents use the components](package-authoring.md#help-coding-agents-use-the-components)). Repeat it for more packages |
 
 What to expect from a build:
@@ -76,14 +77,14 @@ var/phem/
 └── autoload.php                   requires all the compiled PHP files
 var/cache/<env>/twig/              the Twig cache, filled by the warmup
 var/cache/<env>/url_generating_routes.php   the router cache, written by the warmup
-.xdebug/phem.map                   the .phem file of each compiled PHP file, for Xdebug
+.xdebug/phem.map                   the .phem file of each compiled PHP file, for Xdebug (with PHEM_XDEBUG=1)
 ```
 
 Each markup literal becomes `new \Phem\Element('Ui/HomePage.0.twig', [...])` in the PHP code, and its template's Twig name is `@phemc/Ui/HomePage.0.twig`. The manifest lists every component (kind, source, props, slots and `replaces` target), every page, and the `.phem` file and line of each template.
 
 `var/phem/` isn't a cache. It holds your app's compiled code, it's the same in every environment, and only `phemc build` writes it. `cache:clear` and `rm -rf var/cache` leave it alone. Don't commit it.
 
-Errors point back to your source. The compiled PHP keeps the `.phem` file's line numbers, and its first line names the source (`<?php /* compiled by phemc from src/Ui/Report/Tally.phem; do not edit */`). The manifest maps templates back to `.phem` lines, so the Symfony error page and the console show `src/<file>.phem` (or `vendor/<package>/…`) for an error in markup. `.xdebug/phem.map` lets a breakpoint in a `.phem` file stop in its compiled PHP (see [Set breakpoints with Xdebug](debugging.md#set-breakpoints-with-xdebug)).
+Errors point back to your source. The compiled PHP keeps the `.phem` file's line numbers, and its first line names the source (`<?php /* compiled by phemc from src/Ui/Report/Tally.phem; do not edit */`). The manifest maps templates back to `.phem` lines, so the Symfony error page and the console show `src/<file>.phem` (or `vendor/<package>/…`) for an error in markup. With `PHEM_XDEBUG=1`, the build also writes `.xdebug/phem.map`, which lets a breakpoint in a `.phem` file stop in its compiled PHP (see [Set breakpoints with Xdebug](debugging.md#set-breakpoints-with-xdebug)).
 
 #### Build the Composer Packages
 
@@ -105,7 +106,7 @@ Rebuild every time a `.phem` file changes. With `--exec`, it also starts your se
 phemc watch src --exec "frankenphp run --config Caddyfile"
 ```
 
-It takes the `phemc build` options (`--out`, `--php`, `--no-warmup`, `--examples-of`) plus one more:
+It takes the `phemc build` options (`--out`, `--php`, `--no-warmup`, `--no-xdebug`, `--examples-of`) plus one more:
 
 | Option | Default | Effect |
 |---|---|---|

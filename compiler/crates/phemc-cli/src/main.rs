@@ -172,6 +172,9 @@ struct BuildArgs {
     /// Do not run `bin/console phem:warmup` after the build.
     #[arg(long)]
     no_warmup: bool,
+    /// Do not write or remove the Xdebug map (`.xdebug/phem.map`), whatever `PHEM_XDEBUG` is.
+    #[arg(long)]
+    no_xdebug: bool,
     /// Compile the examples of a package too (the demo of a package).
     #[arg(long = "examples-of", value_name = "PACKAGE")]
     examples_of: Vec<String>,
@@ -467,8 +470,11 @@ fn build(args: &BuildArgs) -> Result<bool> {
 
     let mut written = write_output(args, &project)?;
 
-    // A breakpoint in a `.phem` file stops in its compiled PHP.
-    written += xdebug::write_map(Path::new("."), &args.out, &project.files)?;
+    // A breakpoint in a `.phem` file stops in its compiled PHP (with PHEM_XDEBUG=1).
+    if !args.no_xdebug {
+        let enabled = xdebug::enabled(std::env::var(xdebug::ENV).ok().as_deref());
+        written += xdebug::update(Path::new("."), &args.out, &project.files, enabled)?;
+    }
 
     eprintln!(
         "phemc: compiled {files}, {} template(s), {} page(s); {written} file(s) changed, {warnings} warning(s) in {} ms",
@@ -835,7 +841,7 @@ mod tests {
     fn the_build_removes_the_output_of_a_removed_package() {
         let out = std::env::temp_dir().join(format!("phemc-cli-out-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&out);
-        let args = BuildArgs { src: "src".into(), out: out.clone(), php: "php".into(), no_warmup: true, examples_of: vec![] };
+        let args = BuildArgs { src: "src".into(), out: out.clone(), php: "php".into(), no_warmup: true, no_xdebug: true, examples_of: vec![] };
         let home = SourceInput::app("Home.phem", "<?phem\nnamespace App;\nfunction Home() { return <p />; }\n");
         let badge = SourceInput { rel: "vendor/acme/ui/Badge.phem".into(), path: "vendor/acme/ui/components/Badge.phem".into(), package: Some("acme/ui".into()), text: "<?phem\nnamespace Acme\\Ui;\nuse Phem\\Attribute\\Component;\n#[Component]\nfunction Badge() { return <b />; }\n".into() };
 

@@ -158,10 +158,11 @@ shows suggestions in the PHP code: `label` suggests `<label></label>`, and `foo.
 
 ## Debugging
 
-You can set a breakpoint in the PHP code of a `.phem` file, for example in the handler of an
-event. Xdebug runs the compiled PHP in `var/phem/php/`, and `phemc build` writes the map of these
-files to their `.phem` files in `.xdebug/phem.map`. Xdebug 3.5 or later reads this map, so the
-debugger stops in the `.phem` file.
+You can set a breakpoint in the PHP code of a `.phem` file, for example in the handler of an event.
+Xdebug runs the compiled PHP in `var/phem/php/`, and `phemc build` writes the map of these files to
+their `.phem` files in `.xdebug/phem.map` when the `PHEM_XDEBUG` environment variable is on. Set
+`PHEM_XDEBUG=1` where you run `phemc build`: without it, the build writes no map. Xdebug 3.5 or
+later reads this map, so the debugger stops in the `.phem` file.
 
 1. Install the [PHP Debug](https://marketplace.visualstudio.com/items?itemName=xdebug.php-debug)
    extension.

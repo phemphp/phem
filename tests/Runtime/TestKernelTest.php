@@ -52,7 +52,7 @@ final class TestKernelTest extends TestCase
     {
         $this->script('vendor/bin/phemc', 'vendor phemc');
 
-        self::assertSame("phemc build failed:\nvendor phemc build src --out var/phem --no-warmup", $this->bootFailure());
+        self::assertSame("phemc build failed:\nvendor phemc build src --out var/phem --no-warmup --no-xdebug", $this->bootFailure());
     }
 
     public function testPhemcBinComesFirst(): void
@@ -60,21 +60,21 @@ final class TestKernelTest extends TestCase
         $this->script('vendor/bin/phemc', 'vendor phemc');
         putenv('PHEMC_BIN='.$this->script('bin/phemc', 'env phemc'));
 
-        self::assertSame("phemc build failed:\nenv phemc build src --out var/phem --no-warmup", $this->bootFailure());
+        self::assertSame("phemc build failed:\nenv phemc build src --out var/phem --no-warmup --no-xdebug", $this->bootFailure());
     }
 
     public function testTheBuildGoesToTheBuildDirOfTheKernel(): void
     {
         $this->script('vendor/bin/phemc', 'vendor phemc');
 
-        self::assertSame("phemc build failed:\nvendor phemc build src --out build/phem --no-warmup", $this->bootFailure('build/phem'));
+        self::assertSame("phemc build failed:\nvendor phemc build src --out build/phem --no-warmup --no-xdebug", $this->bootFailure('build/phem'));
     }
 
     public function testTheBuildCompilesTheExamplesOfThePackages(): void
     {
         $this->script('vendor/bin/phemc', 'vendor phemc');
 
-        self::assertSame("phemc build failed:\nvendor phemc build src --out var/phem --no-warmup --examples-of acme/ui --examples-of acme/icons", $this->bootFailure(examples: ['acme/ui', 'acme/icons']));
+        self::assertSame("phemc build failed:\nvendor phemc build src --out var/phem --no-warmup --no-xdebug --examples-of acme/ui --examples-of acme/icons", $this->bootFailure(examples: ['acme/ui', 'acme/icons']));
     }
 
     public function testAKernelWithOtherExamplesBuildsAgain(): void
@@ -93,7 +93,7 @@ final class TestKernelTest extends TestCase
             }
         }
 
-        self::assertSame("build src --out var/phem --no-warmup\nbuild src --out var/phem --no-warmup --examples-of acme/ui\n", file_get_contents($log));
+        self::assertSame("build src --out var/phem --no-warmup --no-xdebug\nbuild src --out var/phem --no-warmup --no-xdebug --examples-of acme/ui\n", file_get_contents($log));
     }
 
     public function testNoPhemcSkipsTheTest(): void

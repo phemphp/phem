@@ -33,7 +33,15 @@ xdebug.mode=debug
 xdebug.path_mapping=1
 ```
 
-Then set a breakpoint in a `.phem` file:
+Set `PHEM_XDEBUG=1` wherever you run `phemc build`, like your shell profile or the `environment` of your dev container. It tells the build to write the Xdebug map:
+
+```bash
+export PHEM_XDEBUG=1
+```
+
+The map is off by default, so a project that doesn't use Xdebug gets no `.xdebug/` directory. When the variable is missing or set to `0`, `false`, `off` or `no`, the build removes the map that an earlier build wrote and leaves any other file in `.xdebug/` alone.
+
+Now set a breakpoint in a `.phem` file:
 
 ```php
 #[Component]
@@ -48,7 +56,7 @@ final class Counter
 }
 ```
 
-Xdebug runs the compiled PHP in `var/phem/php/`, which keeps the `.phem` file's line numbers, and your editor shows `src/Ui/Counter.phem` at the same line. It works because `phemc build` writes a map from each compiled file to its `.phem` file in `.xdebug/phem.map`, in the project root, along with a `.gitignore` so Git ignores it.
+Xdebug runs the compiled PHP in `var/phem/php/`, which keeps the `.phem` file's line numbers, and your editor shows `src/Ui/Counter.phem` at the same line. It works because, with `PHEM_XDEBUG=1`, `phemc build` writes a map from each compiled file to its `.phem` file in `.xdebug/phem.map`, in the project root, along with a `.gitignore` so Git ignores it.
 
 Set up your editor:
 

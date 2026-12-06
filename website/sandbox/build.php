@@ -71,7 +71,7 @@ foreach ($examples as $id => $files) {
         write($dir.'/src/'.$path, $code);
     }
 
-    run(sprintf('%s build %s --out %s --no-warmup', escapeshellarg($phemc), escapeshellarg('var/examples/'.$id.'/src'), escapeshellarg('var/examples/'.$id.'/phem')), $app);
+    run(sprintf('%s build %s --out %s --no-warmup --no-xdebug', escapeshellarg($phemc), escapeshellarg('var/examples/'.$id.'/src'), escapeshellarg('var/examples/'.$id.'/phem')), $app);
 
     // The page of the example renders with this output, as in the browser.
     remove($app.'/var/phem');
@@ -347,7 +347,7 @@ function uiPreviews(array $families, string $app, string $phemc, string $out): a
         }
     }
 
-    run(sprintf('%s build var/ui/src --out var/ui/phem --no-warmup --examples-of phem/phem', escapeshellarg($phemc)), $app);
+    run(sprintf('%s build var/ui/src --out var/ui/phem --no-warmup --no-xdebug --examples-of phem/phem', escapeshellarg($phemc)), $app);
     remove($app.'/var/phem');
     remove($app.'/var/cache');
     copyDir($app.'/var/ui/phem', $app.'/var/phem');

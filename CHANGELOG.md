@@ -8,6 +8,13 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- `phemc build` writes the Xdebug map (`.xdebug/phem.map`) only when the `PHEM_XDEBUG`
+  environment variable is on. A project that does not use Xdebug gets no `.xdebug/` directory.
+  To keep the breakpoints in `.phem` files, set `PHEM_XDEBUG=1` where you run `phemc build`.
+  When the variable is missing or is `0`, `false`, `off` or `no`, the build removes the map of
+  an earlier build (and the `.xdebug/` directory when it is then empty). The new `--no-xdebug`
+  option of `phemc build` leaves the map as it is. The test kernel (`Phem\Test\TestKernel`)
+  uses it, so a test build does not replace the map of the app.
 - A push can show a toast in the other browsers: `$streams->toPage(BoardPage::class,
   ['project' => $project])->toast('Ana moved PHEM-12 to Review', title: 'Board')`. It takes the
   arguments of `Reply::toast()` and shows in the `phem-toast` element of each page, with no

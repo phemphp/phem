@@ -117,7 +117,8 @@ abstract class TestKernel extends Kernel
 
         $examples = implode('', array_map(static fn (string $package): string => ' --examples-of '.escapeshellarg($package), $this->examplesOf()));
 
-        exec(\sprintf('cd %s && %s build %s --out %s --no-warmup%s 2>&1', escapeshellarg($projectDir), escapeshellarg($phemc), escapeshellarg($this->sourceDir()), escapeshellarg($this->buildDir()), $examples), $out, $code);
+        // --no-xdebug: the build of the tests leaves the Xdebug map of the app as it is.
+        exec(\sprintf('cd %s && %s build %s --out %s --no-warmup --no-xdebug%s 2>&1', escapeshellarg($projectDir), escapeshellarg($phemc), escapeshellarg($this->sourceDir()), escapeshellarg($this->buildDir()), $examples), $out, $code);
         if (0 !== $code) {
             TestCase::fail("phemc build failed:\n".implode("\n", $out));
         }

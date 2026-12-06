@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.22.0
+
+- The Debugging section of the README tells you to set `PHEM_XDEBUG=1`: `phemc build` writes
+  `.xdebug/phem.map` only with this environment variable.
+
 ## 0.21.0
 
 - The completion of the targets of `phem-theme` shows `switch`: a `phem-toggle` switch for the
