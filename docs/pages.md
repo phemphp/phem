@@ -148,8 +148,9 @@ A few rules to keep in mind:
 
 - A `<Head>` can hold only `<title>`, `<meta>` and `<link>`. Anything else throws a `\LogicException` when the page renders. A component tag inside it is E069, and `<Head>` takes no props (E011).
 - Print `{{ head() }}` in the document's `<head>`: a page with `<Head>` tags whose document doesn't print it throws a `\LogicException`.
-- Put the document's default tags in a `<Head>` too. A `<title>` written directly in `<head>` has no `data-phem-head`, so it would stay next to the page's title.
-- A `<title>` outside a `<Head>` (or an `<svg>`) isn't the page title, and `phemc` reports W005.
+- A `<title>` written directly in the document's `<head>` is its default title too, as if it were in a `<Head>`. If that `<head>` doesn't print `{{ head() }}`, `phemc` adds it at the end, so a document with just `<title>{{ title }}</title>` works and a page's `<Head>` still replaces the title.
+- Put the document's other default tags (`<meta>`, `<link>`) in a `<Head>` if a page should replace them. Written directly in `<head>`, they have no `data-phem-head`, so they stay next to the page's tags.
+- Any other `<title>` outside a `<Head>` (or an `<svg>`) isn't the page title, and `phemc` reports W005.
 
 > [!NOTE]
 > The template is an element. A component that renders a `<Head>` next to its root element gets a `<phem-c>` wrapper (see [Markup rules](syntax.md#markup-rules)), which isn't valid inside a `<table>`, `<tr>` or `<select>`. Put the `<Head>` inside the root element instead: `<article><Head>…</Head>…</article>`.

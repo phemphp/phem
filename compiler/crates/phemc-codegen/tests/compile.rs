@@ -673,7 +673,9 @@ fn a_title_outside_head_svg_and_head_component_is_a_warning() {
     let w005 = |markup: &str| codes(&format!("<?phem\nfunction App() {{ $on = true; return {markup}; }}\n")).iter().filter(|c| **c == "W005").count();
 
     assert_eq!(w005("<main><title>Home</title></main>"), 1);
-    assert_eq!(w005("<html><head><title>Home</title></head><body /></html>"), 1, "in the <head> of a document: the <Head> tags replace it");
+    assert_eq!(w005("<html><head><title>Home</title></head><body /></html>"), 0, "the default title of a document");
+    assert_eq!(w005("<html><head>{% if on %}<title>Home</title>{% endif %}</head><body /></html>"), 0, "in a block of the <head>");
+    assert_eq!(w005("<html><head><noscript><title>Home</title></noscript></head><body /></html>"), 1, "in an element of the <head>");
     assert_eq!(w005("<main><svg><title>Icon</title></svg></main>"), 0, "the name of an image");
     assert_eq!(w005("<main><svg><svg><title>a</title></svg><title>b</title></svg></main>"), 0, "nested <svg> elements");
     assert_eq!(w005("<main><svg><title>Icon</title></svg><title>Home</title></main>"), 1, "after the </svg>");
@@ -690,6 +692,38 @@ fn a_title_outside_head_svg_and_head_component_is_a_warning() {
     let after = with_head("<main><Head><title>Home</title></Head><title>Home</title></main>");
     assert_eq!(after.len(), 1, "after the </Head>");
     assert!(after[0].help.as_deref().is_some_and(|h| h.contains("<Head>")), "the help shows <Head>: {:?}", after[0].help);
+}
+
+#[test]
+fn the_title_of_a_head_is_the_default_title_of_the_document() {
+    let twig = |markup: &str| -> String {
+        let src = format!("<?phem\nnamespace App;\nuse Phem\\Head;\n#[\\Phem\\Attribute\\Component]\nfunction Document(string $title) {{ return {markup}; }}\n");
+        let (out, diags) = compile(vec![SourceInput::app("Document.phem", src)]);
+        let msgs: Vec<String> = diags.iter().flat_map(|f| f.diags.iter().map(|d| format!("{} {}", d.code, d.message))).collect();
+        assert!(msgs.is_empty(), "{msgs:?}");
+        out.expect("output").files[0].templates[0].content.clone()
+    };
+
+    // A tag of an implicit <Head>, and the tags of the page at the end of the <head>.
+    assert_eq!(
+        twig("<html><head><meta charset=\"utf-8\" /><title>{{ title }}</title><link rel=\"icon\" href=\"/a.ico\" /></head><body /></html>"),
+        "<html><head><meta charset=\"utf-8\">{% apply phem_head %}<title>{{ title }}</title>{% endapply %}<link rel=\"icon\" href=\"/a.ico\">{{ head() }}</head><body></body></html>"
+    );
+
+    // A document that prints the tags of the page prints them once.
+    let printed = twig("<html><head><title>{{ title }}</title>{{ head() }}</head><body /></html>");
+    assert_eq!(printed.matches("head()").count(), 1, "{printed}");
+    let nested = twig("<html><head>{% if title %}{{ head() }}{% endif %}<title>{{ title }}</title></head><body /></html>");
+    assert_eq!(nested.matches("head()").count(), 1, "{nested}");
+
+    // A <head> with no title, or with its title in a <Head>, is as written.
+    assert_eq!(twig("<html><head><meta charset=\"utf-8\" /></head><body /></html>"), "<html><head><meta charset=\"utf-8\"></head><body></body></html>");
+    let explicit = twig("<html><head><Head><title>{{ title }}</title></Head>{{ head() }}</head><body /></html>");
+    assert_eq!(explicit.matches("phem_head").count(), 1, "{explicit}");
+    assert_eq!(explicit.matches("head()").count(), 1, "{explicit}");
+
+    // A <title> in an <svg> of the <head> is the name of an image.
+    assert!(!twig("<html><head><title>{{ title }}</title></head><body><svg><title>Logo</title></svg></body></html>").contains("{% apply phem_head %}<title>Logo"));
 }
 
 #[test]

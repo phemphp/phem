@@ -109,6 +109,26 @@ final class HeadTest extends TestCase
         self::assertSame(1, preg_match('#<template data-phem-for="phem\w+"><p id="report" data-phem-c="phem\w+">\s*<template data-phem-head="\d+"><title>Report ready</title></template>#', $html), 'the template is in the chunk of the boundary');
     }
 
+    public function testTheTitleOfTheDocumentIsTheDefaultTitle(): void
+    {
+        $html = (string) $this->request('GET', '/head/default')->getContent();
+
+        self::assertSame(1, preg_match('#<head>(.*?)</head>#s', $html, $head));
+        self::assertStringContainsString('<template data-phem-head="4"><title>Default</title></template>', $head[1], 'an implicit <Head>');
+        self::assertStringContainsString('<title data-phem-head="">Default</title>', $head[1]);
+        self::assertSame(1, substr_count($html, '<title data-phem-head'), 'the title of the page, once');
+    }
+
+    public function testTheHeadOfThePageReplacesTheTitleOfTheDocument(): void
+    {
+        $html = (string) $this->request('GET', '/head/default/replaced')->getContent();
+
+        self::assertSame(1, preg_match('#<head>(.*?)</head>#s', $html, $head));
+        self::assertStringContainsString('<title data-phem-head="">Replaced</title>', $head[1]);
+        self::assertStringNotContainsString('<title data-phem-head="">Default</title>', $head[1]);
+        self::assertStringContainsString('<title>Default</title></template>', $head[1], 'the default stays in its template, for the client');
+    }
+
     public function testThePageNeedsTheHeadFunctionInItsDocument(): void
     {
         $pages = $this->service('phem.page_renderer', PageRenderer::class);

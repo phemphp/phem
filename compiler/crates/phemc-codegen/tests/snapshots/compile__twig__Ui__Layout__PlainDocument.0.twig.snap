@@ -1,0 +1,13 @@
+---
+source: crates/phemc-codegen/tests/compile.rs
+expression: t.content
+---
+<html lang="en">
+            <head>
+                <meta charset="utf-8">
+                <meta name="viewport" content="width=device-width, initial-scale=1">
+                {% apply phem_head %}<title>{{ title }}</title>{% endapply %}
+                {{ importmap('app') }}
+            {{ head() }}</head>
+            <body>{% component embed 'Phem\\Root' only %}{% block children %}{% with _phem_caller only %}{{ children }}{% endwith %}{% endblock %}{% endcomponent %}</body>
+        </html>

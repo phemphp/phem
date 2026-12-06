@@ -335,7 +335,7 @@ Codes starting with `E` are errors and stop the build. `W` codes are warnings an
 | E069 | A component tag inside `<Head>`, which accepts only `<title>`, `<meta>` and `<link>`. Put the tags in the `<Head>`, or the `<Head>` in the component |
 | W002–W003 | A list item without a `key`, or an event the browser doesn't send (`onMouseEnter`) |
 | W004 | `#[Page]`, `#[ErrorPage]`, `#[Route]`, `#[Component]`, `#[State]`, `#[Prop]`, `#[Path]`, `#[Context]`, `#[Provide]`, `#[Broadcast]`, `#[BroadcastKey]` or `#[Validated]` without its `use` import (`Phem\Attribute\...`, `Symfony\Component\Routing\Attribute\Route`). Quick fix in editors |
-| W005 | A `<title>` outside `<Head>` and `<svg>`, including in a document's `<head>`. Put both page titles and the document's default title in a `<Head>`: `<Head><title>Home</title></Head>` |
+| W005 | A `<title>` outside `<Head>`, `<svg>` and a document's `<head>`. Put a page title in a `<Head>`: `<Head><title>Home</title></Head>`. A `<title>` directly in `<head>` is the document's default title |
 | W006 | `phem:debounce`, `phem:throttle`, `phem:prevent` or `phem:lock` on an element with no handler; `phem:key` without `onKeyDown` or `onKeyUp`; `phem:poll` without `onPoll`, or `onPoll` without `phem:poll`; or `phem:modal` on anything but a link with an `href` |
 | W007 | `phem:live` on an element without `phem:bind` |
 | W008 | A `render()` or function component that isn't pure: it reads a constructor service, a static property, a superglobal, the clock or a random value (see [Keep `render()` pure](components.md#keep-render-pure)) |

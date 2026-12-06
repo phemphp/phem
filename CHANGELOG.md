@@ -8,6 +8,11 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- A `<title>` written directly in the `<head>` of a document is its default title, as in a
+  `<Head>`: `phemc` no longer reports W005 for it, and the `<Head>` of a page replaces it. When
+  that `<head>` does not print `{{ head() }}`, `phemc` adds it at the end of the `<head>`, so the
+  document of the Flex recipe (`<head><meta charset="utf-8" /><title>{{ title }}</title></head>`)
+  works as it is. A `<title>` in an element of the `<head>` (such as `<noscript>`) is still W005.
 - With `state_bind_session`, the state of a page that reads the session in its render but leaves
   it empty (a visitor with no session cookie, or a session that expired on the server) is valid
   with no session and in that session. Symfony sends no cookie for a new empty session and clears

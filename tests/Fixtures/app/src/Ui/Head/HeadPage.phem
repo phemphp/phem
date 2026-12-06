@@ -227,3 +227,36 @@ function PreloadHeadPage(): Node
         </Document>
     );
 }
+
+// A document with its title alone in its `<head>`, as the Flex recipe writes it: the title is
+// the default title, and phemc prints the tags of the page at the end of the `<head>`.
+#[Component]
+function TitleDocument(string $title, Html $children): Node
+{
+    return (
+        <html lang="en">
+            <head>
+                <meta charset="utf-8" />
+                <title>{{ title }}</title>
+            </head>
+            <body><Root>{{ children }}</Root></body>
+        </html>
+    );
+}
+
+#[Page('/head/default')]
+function DefaultTitlePage(): Node
+{
+    return <TitleDocument title="Default"><p>Default</p></TitleDocument>;
+}
+
+#[Page('/head/default/replaced')]
+function ReplacedTitlePage(): Node
+{
+    return (
+        <TitleDocument title="Default">
+            <Head><title>Replaced</title></Head>
+            <p>Replaced</p>
+        </TitleDocument>
+    );
+}

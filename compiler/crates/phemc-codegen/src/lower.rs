@@ -26,9 +26,12 @@ pub struct Lowerer<'a> {
     /// When lowering the template of a template component: its slot names.
     pub slots: Vec<String>,
     slots_defined: HashSet<String>,
-    /// The number of open `<head>` and `<svg>` elements: a `<title>` in one is the title of the
-    /// document, or the name of an image.
+    /// The number of open `<Head>` and `<svg>` elements: a `<title>` in one is a tag of the page,
+    /// or the name of an image.
     title_scopes: usize,
+    /// The children of a `<head>` element (not of an element in it): a `<title>` there is the
+    /// default title of the document.
+    in_head: bool,
     /// The number of open component tags: their children are blocks of an embed, so a slot of
     /// the template in them prints its prop, not a block.
     components: usize,
@@ -76,7 +79,7 @@ pub struct Lowerer<'a> {
 
 impl<'a> Lowerer<'a> {
     pub fn new(info: &'a FileInfo, reg: &'a Registry, enums: &'a Enums, replacements: &'a Replacements) -> Self {
-        Self { info, reg, enums, replacements, classes: ClassNames::new(info, reg, enums), owner: None, diags: vec![], slots: vec![], slots_defined: HashSet::new(), title_scopes: 0, components: 0, class: None, scope_text: "", params: &[], bound_select: None, dynamics: 0, errors: 0, skip_described_by: false, skip_owned: None, twig_bound: vec![], loops: 0, in_feed_item: false, feeds: HashSet::new(), calls_methods: false, in_handler: false, handler_off: String::new(), off_vars: HashMap::new(), offs: 0, control_attrs: false }
+        Self { info, reg, enums, replacements, classes: ClassNames::new(info, reg, enums), owner: None, diags: vec![], slots: vec![], slots_defined: HashSet::new(), title_scopes: 0, in_head: false, components: 0, class: None, scope_text: "", params: &[], bound_select: None, dynamics: 0, errors: 0, skip_described_by: false, skip_owned: None, twig_bound: vec![], loops: 0, in_feed_item: false, feeds: HashSet::new(), calls_methods: false, in_handler: false, handler_off: String::new(), off_vars: HashMap::new(), offs: 0, control_attrs: false }
     }
 
     pub fn lower_root(&mut self, node: &Node, slots: Vec<String>) -> String {
@@ -238,7 +241,12 @@ impl<'a> Lowerer<'a> {
                 let raw = self.twig(&o.raw, o.span.start, &[]);
                 out.push_str(&raw);
             }
-            Node::Element(e) if e.is_component() => self.component(e, out),
+            Node::Element(e) if e.is_component() => {
+                // The children of a component are not the children of the `<head>`.
+                let in_head = std::mem::replace(&mut self.in_head, false);
+                self.component(e, out);
+                self.in_head = in_head;
+            }
             Node::Element(e) => self.element(e, out),
         }
     }
@@ -312,6 +320,17 @@ impl<'a> Lowerer<'a> {
 
     fn element(&mut self, e: &Element, out: &mut String) {
         let name = e.name.to_ascii_lowercase();
+        if name == "title" && self.title_scopes == 0 && self.in_head {
+            // The default title of the document: a tag of an implicit `<Head>`, so the `<Head>`
+            // of a page replaces it.
+            out.push_str("{% apply phem_head %}");
+            self.title_scopes += 1;
+            self.element(e, out);
+            self.title_scopes -= 1;
+            out.push_str("{% endapply %}");
+            return;
+        }
+
         if name == "title" && self.title_scopes == 0 {
             self.diags.push(
                 Diagnostic::warning(codes::TITLE_IN_MARKUP, "a `<title>` outside `<Head>` is not the title of the page", e.name_span)
@@ -412,13 +431,21 @@ impl<'a> Lowerer<'a> {
 
         let scope = usize::from(name == "svg");
         self.title_scopes += scope;
+        let in_head = std::mem::replace(&mut self.in_head, name == "head");
         match (&error, &feed) {
             (Some(err), _) => out.push_str(&format!("{{{{ {}.message }}}}", err.var)),
             (None, Some(f)) => self.feed_items(f, out),
             (None, None) => self.children(e, out),
         }
 
+        self.in_head = in_head;
         self.title_scopes -= scope;
+
+        // A `<head>` with a default title prints the tags of the page: `{{ head() }}`.
+        if name == "head" && has_default_title(&e.children) && !prints_head_tags(&e.children) {
+            out.push_str("{{ head() }}");
+        }
+
         if bind.as_ref().is_some_and(|b| b.select.is_some()) {
             self.bound_select = outer_select;
         }
@@ -2605,6 +2632,28 @@ enum PathSegment {
 /// The property and the segments of a bound path: `query`, `filters.status`, `rows[key].name`.
 /// None for another expression.
 /// The attribute of an element with this name, and its value: `phem:feed={{ messages }}`.
+/// A `<title>` in the children of a `<head>`, or in a Twig block or a fragment in them: the
+/// default title of the document.
+fn has_default_title(nodes: &[Node]) -> bool {
+    nodes.iter().any(|n| match n {
+        Node::Element(e) => !e.is_component() && e.name.eq_ignore_ascii_case("title"),
+        Node::Block(b) => b.branches.iter().any(|br| has_default_title(&br.children)),
+        Node::Fragment(f) => has_default_title(&f.children),
+        _ => false,
+    })
+}
+
+/// `{{ head() }}` in the nodes, at any depth.
+fn prints_head_tags(nodes: &[Node]) -> bool {
+    nodes.iter().any(|n| match n {
+        Node::Output(o) => !o.expr.has_markup() && o.expr.code().trim() == "head()",
+        Node::Element(e) => prints_head_tags(&e.children),
+        Node::Block(b) => b.branches.iter().any(|br| prints_head_tags(&br.children)),
+        Node::Fragment(f) => prints_head_tags(&f.children),
+        _ => false,
+    })
+}
+
 fn plain_attr<'e>(e: &'e Element, name: &str) -> Option<(Span, &'e AttrValue)> {
     e.attrs.iter().find_map(|a| match &a.kind {
         AttrKind::Plain { name: n, name_span, value } if n == name => Some((*name_span, value)),

@@ -2,6 +2,8 @@
 
 ## 0.14.0
 
+- W005 accepts a `<title>` written directly in the `<head>` of a document: it is the default
+  title of the document.
 - The completion of the attributes of an HTML element shows `phem:prefetch`, and the compiler
   checks its value: `"mount"` loads the page of the link when the link shows, `{{ false }}` turns
   the prefetch off, and `"hover"` is the default. It warns when `phem:prefetch` is not on a link

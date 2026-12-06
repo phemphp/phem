@@ -1,0 +1,28 @@
+---
+source: crates/phemc-codegen/tests/compile.rs
+expression: f.php
+---
+<?php /* compiled by phemc from Ui/Layout/PlainDocument.phem; do not edit */
+
+namespace App\Ui\Layout;
+
+use Phem\Attribute\Component;
+use Phem\{Html, Node, Root};
+
+// A document with its title alone in its `<head>`, as the Flex recipe writes it: the title is
+// the default title, and the `<Head>` of a page replaces it.
+#[Component]
+function PlainDocument(string $title, Html $children): Node
+{
+    return (
+        new \Phem\Element('Ui/Layout/PlainDocument.0.twig', ['title' => $title, 'children' => $children])
+
+
+
+
+
+
+
+
+    );
+}
