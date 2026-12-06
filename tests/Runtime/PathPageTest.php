@@ -71,6 +71,14 @@ final class PathPageTest extends TestCase
         self::assertSame(409, $this->click('/items/4', $state, $signature, $handler)->getStatusCode(), 'the access rules of /items/4 do not cover /items/3');
     }
 
+    public function testStateOfAUrlWithAnEqualRouteValueIsRejected(): void
+    {
+        [$state, $signature, $handler] = $this->page('/scientists/1');
+
+        // `'01' == '1'` in PHP: an access rule that finds no entity for `01` must not let the state of `1` run.
+        self::assertSame(409, $this->click('/scientists/01', $state, $signature, $handler)->getStatusCode());
+    }
+
     public function testMappedRouteValueFindsTheEntity(): void
     {
         $html = (string) $this->request('GET', '/scientists/1')->getContent();

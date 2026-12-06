@@ -27,6 +27,7 @@ use Phem\Tests\Fixtures\GrantedHandlers\StateSubjectPage;
 use Phem\Tests\Fixtures\ScientistFinder;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Event\ControllerArgumentsEvent;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Symfony\Component\HttpKernel\HttpKernelInterface;
@@ -74,10 +75,14 @@ final class PageIsGrantedListenerTest extends TestCase
 
     public function testAnEventForAnEntityThatDoesNotExistIsLeftToTheEventController(): void
     {
-        // The event controller answers 409 before any handler: the browser loads the page again.
-        $this->check(ExpressionSubjectPage::class, '/expression/9', ['id' => 9], ['id' => 'scientist'], 'POST', false, ['HTTP_X_PHEM_EVENT' => '1']);
+        // No handler runs: the event answers 409, and the browser loads the page again.
+        $event = $this->check(ExpressionSubjectPage::class, '/expression/9', ['id' => 9], ['id' => 'scientist'], 'POST', false, ['HTTP_X_PHEM_EVENT' => '1']);
 
         self::assertSame([], $this->subjects, 'no check');
+        $response = ($event->getController())();
+        self::assertInstanceOf(Response::class, $response, 'the controller of the event is replaced');
+        self::assertSame(409, $response->getStatusCode());
+        self::assertSame('{"reload":true}', $response->getContent());
 
         // An upload runs before the checks of the state.
         $this->expectException(NotFoundHttpException::class);
@@ -113,7 +118,7 @@ final class PageIsGrantedListenerTest extends TestCase
      * @param array<string, string> $mapping the mapped route values (`{id:scientist}`)
      * @param array<string, string> $server  the headers
      */
-    private function check(string $page, string $uri, array $params = [], array $mapping = [], string $method = 'GET', bool $granted = true, array $server = []): void
+    private function check(string $page, string $uri, array $params = [], array $mapping = [], string $method = 'GET', bool $granted = true, array $server = []): ControllerArgumentsEvent
     {
         $authorization = $this->createStub(AuthorizationCheckerInterface::class);
         $authorization->method('isGranted')->willReturnCallback(function (mixed $attribute, mixed $subject) use ($granted): bool {
@@ -126,15 +131,18 @@ final class PageIsGrantedListenerTest extends TestCase
         $request->attributes->add(['_route_params' => $params, '_route_mapping' => $mapping] + $params);
         $paths = new PathResolver(new ComponentMetadata(), [new ScalarPathConverter(), new EntityPathConverter(new ScientistFinder())]);
 
-        $this->dispatch(new PageIsGrantedListener(new IsGrantedCheck($authorization), $paths), $page, $request);
+        return $this->dispatch(new PageIsGrantedListener(new IsGrantedCheck($authorization), $paths), $page, $request);
     }
 
-    private function dispatch(PageIsGrantedListener $listener, string $page, Request $request): void
+    private function dispatch(PageIsGrantedListener $listener, string $page, Request $request): ControllerArgumentsEvent
     {
         $request->attributes->set('_phem_page', $page);
 
         // As the page controller: `__invoke(Request $request)`.
         $controller = static fn (Request $request): null => null;
-        $listener->onKernelControllerArguments(new ControllerArgumentsEvent($this->createStub(HttpKernelInterface::class), $controller, [$request], $request, HttpKernelInterface::MAIN_REQUEST));
+        $event = new ControllerArgumentsEvent($this->createStub(HttpKernelInterface::class), $controller, [$request], $request, HttpKernelInterface::MAIN_REQUEST);
+        $listener->onKernelControllerArguments($event);
+
+        return $event;
     }
 }

@@ -71,6 +71,9 @@ final class PageIsGrantedListener
         if (array_any($attributes, static fn (IsGranted $a): bool => null !== $a->subject)) {
             $props = $this->props($page, $request);
             if (null === $props) {
+                // No check and no handler: the browser loads the page again, and gets the 404.
+                $event->setController(EventController::reload(...));
+
                 return;
             }
         }
@@ -85,8 +88,8 @@ final class PageIsGrantedListener
 
     /**
      * The #[Path] props of the page, as the page renderer resolves them. Null for an event when a
-     * prop gets no value (for example the entity was deleted): the event controller answers 409,
-     * before any handler, and the browser loads the page again to show its 404.
+     * prop gets no value (for example the entity was deleted): the event answers 409 in place of
+     * its controller, and the browser loads the page again to show its 404.
      *
      * @return array<string, mixed>|null
      *

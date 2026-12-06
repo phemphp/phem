@@ -154,8 +154,8 @@ final class EventController
 
         // The route values of the page are in the signed state. The entities come from them again.
         $state = PageState::fromArray($data);
-        if ($state->values != array_intersect_key(RouteValues::fromRequest($request), $this->metadata->pathProps($page))) {
-            // The state is for another URL of the page (`/items/3`, not `/items/4`).
+        if ($state->values !== array_intersect_key(RouteValues::fromRequest($request), $this->metadata->pathProps($page))) {
+            // The state is for another URL of the page (`/items/3`, not `/items/4`, nor `/items/03`).
             return self::reload();
         }
 
@@ -303,7 +303,10 @@ final class EventController
         return $url;
     }
 
-    private static function reload(): JsonResponse
+    /**
+     * The answer that loads the page again: the handlers do not run.
+     */
+    public static function reload(): JsonResponse
     {
         return self::json(['reload' => true], 409);
     }

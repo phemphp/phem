@@ -18,8 +18,11 @@ that break the code of an application start with **Breaking**.
   a parameter with a route value. A name that is not a `#[Path]` prop is an argument of the
   controller (`request`) or a request attribute, as before. An `Expression` or a closure gets the
   `#[Path]` values and the `request` argument as `args`. An event of a page whose entity was
-  deleted still loads the page again (409), before the check. A page with `#[IsGranted]` and no
+  deleted still loads the page again (409): no check and no handler run. A page with `#[IsGranted]` and no
   `symfony/security-bundle` is now an error, as a handler with it already was.
+- An event compares the route values of its URL with the values of its state strictly: the
+  state of `/items/1` no longer runs at `/items/01` (`'01' == '1'` in PHP), so an access rule
+  that sees another value in the URL cannot let an older state through. The page loads again (409).
 - With `statusCode`, a denied `#[IsGranted]` of an event handler throws the exception of the
   status, as Symfony does (`HttpException::fromStatusCode()`): a `NotFoundHttpException` for a
   404, not a plain `HttpException`.
