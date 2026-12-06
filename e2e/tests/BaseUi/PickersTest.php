@@ -184,6 +184,9 @@ final class PickersTest extends BaseUiTestCase
         // Each choice adds a chip at once, with no spinner.
         $reviewers->fill('lindsay');
         $form->getByRole('option', ['name' => 'Lindsay Walton'])->click();
+        // With a list of the server, the choice empties the input after the click (a timer): a
+        // text before that would be lost.
+        expect($reviewers)->toHaveValue('');
         $reviewers->fill('michael');
         $form->getByRole('option', ['name' => 'Michael Foster'])->click();
         expect($chips)->toHaveCount(2);

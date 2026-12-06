@@ -18,10 +18,9 @@ fi
 
 bin/console tailwind:build --quiet
 
-# Each run starts with no data and no failures: a changed schema applies, and var/failures/ has
-# the failures of this run only.
-mkdir -p var
-rm -rf var/e2e.sqlite var/failures var/sessions
+# Each run starts with no data (var/ is in the container, see docker/compose.yaml) and no
+# failures: var/failures/ (on the host) has the failures of the last run only.
+find var/failures -mindepth 1 -delete
 
 frankenphp run --config Caddyfile > var/hub.log 2>&1 &
 php -r '$end = time() + 10; while (false === @file_get_contents("http://localhost:3000/healthz")) { if (time() > $end) { fwrite(STDERR, file_get_contents("var/hub.log")); exit(1); } usleep(100000); }'

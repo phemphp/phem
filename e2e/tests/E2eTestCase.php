@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace App\Tests;
 
+use Playwright\Locator\LocatorInterface;
 use Playwright\Page\PageInterface;
 use Playwright\Symfony\Client\PlaywrightKernelClient;
 use Playwright\Symfony\Test\PlaywrightTestCase;
@@ -87,6 +88,29 @@ abstract class E2eTestCase extends PlaywrightTestCase
     protected function waitForStream(PageInterface $page): void
     {
         $page->waitForFunction('() => window.openStreams?.size > 0');
+    }
+
+    /**
+     * Waits until the element and its descendants run no animation and the box of the element
+     * stays the same for two frames: the end of an open, a close or a move. A fixed wait is too
+     * short on a busy machine. It ignores an animation with no end.
+     */
+    protected function waitForAnimations(LocatorInterface $locator): void
+    {
+        $locator->evaluate(<<<'JS'
+            async (el) => {
+                const frame = () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+                const box = () => JSON.stringify(el.getBoundingClientRect())
+                // An animation with no end (a spinner) never finishes.
+                const animations = () => el.getAnimations({ subtree: true }).filter((animation) => animation.effect?.getComputedTiming().endTime !== Infinity)
+                for (;;) {
+                    await Promise.allSettled(animations().map((animation) => animation.finished))
+                    const before = box()
+                    await frame()
+                    if (box() === before && animations().every((animation) => animation.playState !== 'running')) return
+                }
+            }
+            JS);
     }
 
     protected function tearDown(): void

@@ -458,7 +458,7 @@ final class OverlaysTest extends BaseUiTestCase
         $viewport = $popup->locator('[data-phem-tooltip-target="viewport"]');
         $animated->getByRole('button', ['name' => 'Listen to audio preview'])->hover();
         expect($popup)->toHaveText('Listen to audio preview');
-        usleep(400_000);
+        $this->waitForAnimations($popup);
         $from = $popup->boundingBox();
 
         $timer = $animated->getByRole('button', ['name' => 'Set a timer']);
@@ -470,7 +470,7 @@ final class OverlaysTest extends BaseUiTestCase
 
         // The old content leaves at the end of its animation, and the popup is at its new place.
         expect($viewport->locator('[data-previous]'))->toHaveCount(0);
-        usleep(400_000);
+        $this->waitForAnimations($popup);
         $to = $popup->boundingBox();
         $box = $timer->boundingBox();
         self::assertEqualsWithDelta($box['x'] + $box['width'] / 2, $to['x'] + $to['width'] / 2, 1.5);
@@ -523,7 +523,7 @@ final class OverlaysTest extends BaseUiTestCase
         $dialog = $page->locator('#animated-popover')->getByRole('dialog');
         $animated->getByRole('button', ['name' => 'Notifications'])->click();
         expect($page->locator('#animated-popover')->getByRole('dialog', ['name' => 'Notifications']))->toBeVisible();
-        usleep(400_000);
+        $this->waitForAnimations($dialog);
         $from = $dialog->boundingBox();
 
         $profile = $animated->getByRole('button', ['name' => 'Profile']);
@@ -533,7 +533,7 @@ final class OverlaysTest extends BaseUiTestCase
         expect($viewport->locator('[data-current]'))->toContainText('Jason Eventon');
         expect($viewport->locator('[data-previous]'))->toHaveCount(0);
         expect($page->locator('#animated-popover')->getByRole('dialog', ['name' => 'Jason Eventon']))->toBeVisible();
-        usleep(400_000);
+        $this->waitForAnimations($dialog);
         $to = $dialog->boundingBox();
         $box = $profile->boundingBox();
         self::assertEqualsWithDelta($box['x'] + $box['width'] / 2, $to['x'] + $to['width'] / 2, 1.5);
@@ -579,7 +579,7 @@ final class OverlaysTest extends BaseUiTestCase
         $viewport = $card->locator('[data-phem-popover-target="viewport"]');
         $animated->getByRole('link', ['name' => 'typography'])->hover();
         expect($card)->toContainText('is the art and science of arranging type');
-        usleep(400_000);
+        $this->waitForAnimations($card);
         $from = $card->boundingBox();
 
         $art = $animated->getByRole('link', ['name' => 'art']);
@@ -587,7 +587,7 @@ final class OverlaysTest extends BaseUiTestCase
         expect($viewport)->toHaveAttribute('data-activation-direction', 'right');
         expect($viewport->locator('[data-current]'))->toContainText('is a diverse range of cultural activity');
         expect($viewport->locator('[data-previous]'))->toHaveCount(0);
-        usleep(400_000);
+        $this->waitForAnimations($card);
         $to = $card->boundingBox();
         self::assertNotEqualsWithDelta($from['height'], $to['height'], 1);
         self::assertGreaterThan($from['x'], $to['x']);

@@ -102,7 +102,7 @@ final class DisclosureTest extends BaseUiTestCase
         // after the end of the close.
         $trigger->click();
         expect($panel)->toHaveAttribute('hidden', 'until-found');
-        $page->evaluate('() => new Promise((resolve) => setTimeout(resolve, 400))');
+        $this->waitForAnimations($panel);
         self::assertSame(0, $panel->evaluate('panel => Math.round(panel.getBoundingClientRect().height)'));
     }
 
@@ -163,7 +163,7 @@ final class DisclosureTest extends BaseUiTestCase
         // after the end of the close.
         $trigger->click();
         expect($panel)->toHaveAttribute('hidden', 'until-found');
-        $page->evaluate('() => new Promise((resolve) => setTimeout(resolve, 400))');
+        $this->waitForAnimations($panel);
         self::assertSame(0, $panel->evaluate('panel => Math.round(panel.getBoundingClientRect().height)'));
     }
 

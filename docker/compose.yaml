@@ -25,7 +25,19 @@ services:
     environment:
       MERCURE_SUBSCRIBER_JWT_KEY: e2e-subscriber-key-of-at-least-32-bytes
       MERCURE_PUBLISHER_JWT_KEY: e2e-publisher-key-of-at-least-32-bytes
-    volumes: *volumes
+    # Each run has its own e2e/var/ (the sessions, the database, the compiled sources and the
+    # cache): two runs at the same time do not remove the data of the other run. Each process
+    # compiles the sources and empties the cache (see TestKernel), so the cache is new at each
+    # run anyway. Only var/failures/ and the Tailwind CLI (var/tailwind/, which the runs download
+    # one time) are on the host.
+    volumes:
+      - ..:/app
+      - cargo-target:/cargo-target
+      - cargo-registry:/usr/local/cargo/registry
+      - type: tmpfs
+        target: /app/e2e/var
+      - ../e2e/var/failures:/app/e2e/var/failures
+      - ../e2e/var/tailwind:/app/e2e/var/tailwind
 
 volumes:
   cargo-target:

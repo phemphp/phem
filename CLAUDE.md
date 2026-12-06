@@ -150,6 +150,11 @@ before you report the work as done:
   test. The specs are in `e2e/tests/`, and their app is in `e2e/src/` (see `docs/contributing.md`).
 - Report the result. If a test fails, show the output. A failed e2e test saves a screenshot and the
   HTML of each page in `e2e/var/failures/`.
+- Do not write tests that depend on time. Wait for a state: `expect()`, `waitForFunction()`, or
+  `waitForAnimations()` before you measure an element. Use a fixed wait (`usleep()`, a
+  `setTimeout` promise) only to check that something does not happen, after a later event that
+  proves the browser got that far. A test that fails only sometimes has a race: find it and fix
+  it, do not run the test again until it passes.
 
 ## Editor plugins
 

@@ -133,13 +133,17 @@ final class PrefetchTest extends E2eTestCase
     public function testALinkPrefetchesOnHoverUnlessItTurnsThePrefetchOff(): void
     {
         $page = $this->visit('/prefetch');
+        // Turbo sends turbo:before-prefetch when the pointer enters a link that it prefetches.
+        $page->evaluate("() => { window.prefetched = []; document.addEventListener('turbo:before-prefetch', (e) => window.prefetched.push(new URL(e.target.href).pathname)) }");
 
+        // The events come in order: the one of the help link comes after the one of the logout
+        // link, if there is one.
+        $page->locator('#logout-link')->hover();
         $page->locator('#help-link')->hover();
+        $page->waitForFunction('() => window.prefetched.includes("/prefetch/help")');
         $page->waitForFunction('() => performance.getEntriesByType("resource").some((e) => new URL(e.name).pathname === "/prefetch/help")');
 
-        $page->locator('#logout-link')->hover();
-        $page->evaluate('(ms) => new Promise((resolve) => setTimeout(resolve, ms))', 400);
-
+        self::assertSame(['/prefetch/help'], $page->evaluate('() => window.prefetched'));
         self::assertSame(0, $this->requests($page, '/prefetch/logout'));
     }
 

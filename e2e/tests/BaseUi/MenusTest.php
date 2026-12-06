@@ -13,6 +13,8 @@ declare(strict_types=1);
 
 namespace App\Tests\BaseUi;
 
+use Playwright\Page\PageInterface;
+
 use function Playwright\Testing\expect;
 
 final class MenusTest extends BaseUiTestCase
@@ -59,6 +61,7 @@ final class MenusTest extends BaseUiTestCase
         // The keys go to the menu after it opens and takes the focus.
         $trigger->click();
         expect($page->getByRole('menu'))->toBeVisible();
+        $this->waitForMenuFocus($page);
         $page->keyboard()->press('End');
         $page->keyboard()->press('Home');
         expect($page->getByRole('menuitem', ['name' => 'Add to Library']))->toHaveAttribute('data-highlighted', '');
@@ -69,6 +72,7 @@ final class MenusTest extends BaseUiTestCase
         $page->getByRole('region', ['name' => 'Demo', 'exact' => true])->locator('[data-phem-menu-target="item"]')->filter(['hasText' => 'Add to Library'])->evaluate('el => el.disabled = true');
         $trigger->click();
         expect($page->getByRole('menu'))->toBeVisible();
+        $this->waitForMenuFocus($page);
         $page->keyboard()->press('ArrowDown');
         expect($page->getByRole('menuitem', ['name' => 'Add to Playlist']))->toHaveAttribute('data-highlighted', '');
     }
@@ -494,5 +498,11 @@ final class MenusTest extends BaseUiTestCase
         $example->getByRole('button', ['name' => 'Components'])->click();
         expect($example->getByRole('link', ['name' => 'Accordion']))->toBeVisible();
         expect($example->locator('[data-controller~="phem-scroll-area"]'))->toHaveAttribute('data-has-overflow-y', '');
+    }
+
+    // The menu takes the focus after it shows: a key before that goes to the trigger.
+    private function waitForMenuFocus(PageInterface $page): void
+    {
+        $page->waitForFunction('() => document.activeElement?.closest(\'[role="menu"]\') != null');
     }
 }
