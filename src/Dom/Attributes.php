@@ -170,6 +170,7 @@ final class Attributes
             'phem:announce' => self::flag('data-phem-announce'),
             'phem:modal' => self::flag('data-phem-modal'),
             'phem:keep-scroll' => self::keepScroll(...),
+            'phem:prefetch' => self::prefetch(...),
         ];
     }
 
@@ -195,6 +196,21 @@ final class Attributes
             true => new Markup('data-phem-keep-scroll', 'UTF-8'),
             'end' => new Markup('data-phem-keep-scroll="end"', 'UTF-8'),
             default => throw new \InvalidArgumentException(\sprintf('"phem:keep-scroll" takes true, \'end\', false or null, %s given.', \is_string($mode) ? '"'.$mode.'"' : '"'.get_debug_type($mode).'"')),
+        };
+    }
+
+    /**
+     * `phem:prefetch` on a link: `'mount'` → `data-phem-prefetch="mount"` (the client loads the
+     * page when the link is in the page), false → `data-turbo-prefetch="false"` (no prefetch).
+     * `'hover'` and null render nothing: Turbo prefetches a link on hover by default.
+     */
+    public static function prefetch(mixed $mode): Markup
+    {
+        return match ($mode) {
+            null, 'hover' => new Markup('', 'UTF-8'),
+            'mount' => new Markup('data-phem-prefetch="mount"', 'UTF-8'),
+            false => new Markup('data-turbo-prefetch="false"', 'UTF-8'),
+            default => throw new \InvalidArgumentException(\sprintf('"phem:prefetch" takes \'hover\', \'mount\', false or null, %s given.', \is_string($mode) ? '"'.$mode.'"' : '"'.get_debug_type($mode).'"')),
         };
     }
 

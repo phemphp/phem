@@ -83,9 +83,9 @@ final class HistoryAccountPage
                 <p id="secret">{{ user }}, your balance is 1,234 EUR.</p>
                 <button id="log-out" onClick={{ logOut }}>Log out</button>
                 <button id="log-out-handler-clear-site-data" onClick={{ logOutClearSiteData }}>Log out (event, Clear-Site-Data)</button>
-                <a id="log-out-link" href="/history/logout" data-turbo-prefetch="false">Log out (link)</a>
+                <a id="log-out-link" href="/history/logout" phem:prefetch={{ false }}>Log out (link)</a>
                 <a id="log-out-reload" href="/history/logout" data-turbo="false">Log out (full load)</a>
-                <a id="log-out-clear-site-data" href="/history/logout-clear-site-data" data-turbo-prefetch="false">Log out (Clear-Site-Data)</a>
+                <a id="log-out-clear-site-data" href="/history/logout-clear-site-data" phem:prefetch={{ false }}>Log out (Clear-Site-Data)</a>
                 <a id="other-link" href="/history/other">Other</a>
             </Document>
         );

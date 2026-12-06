@@ -1,0 +1,11 @@
+---
+source: crates/phemc-codegen/tests/compile.rs
+expression: t.content
+---
+<nav>
+                <a href="/checkout" data-phem-prefetch="mount">Checkout</a>
+                <a href="/docs">Docs</a>
+                <a href="/logout" data-turbo-prefetch="false">Log out</a>
+                <a href="/cart" {{ phem_prefetch(fast ? 'mount' : 'hover') }}>Cart</a>
+                <a {{ phem_attrs({'href': '/orders'}, rest) }}>Orders</a>
+            </nav>

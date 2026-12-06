@@ -158,7 +158,7 @@ phem:
 
 These are the defaults. With them, a state that leaks, say in a log or a shared HAR file, works for an hour at most and only in its user's session. They don't stop users from replaying their own older states; only a check in the handler does that.
 
-`state_bind_session` doesn't start a session, so visitors without one get unbound states. When the session id changes, for example at login or logout, the user's older states stop working and open pages reload on their next event. Set it to `false` if states must work across sessions. Pages with `#[Cache]` never bind their state, because a shared cache gives the same state to every visitor (see [Know the Limits](caching.md#know-the-limits)).
+`state_bind_session` doesn't start a session, so visitors without one get unbound states. A session that the page only reads, and that holds no data yet, doesn't count either: Symfony sends no cookie for it. When the session id changes, for example at login or logout, the user's older states stop working and open pages reload on their next event. Set it to `false` if states must work across sessions. Pages with `#[Cache]` never bind their state, because a shared cache gives the same state to every visitor (see [Know the Limits](caching.md#know-the-limits)).
 
 A page left open longer than `state_max_age` reloads on its next event. A page with real-time updates also reloads when its hub token expires, even with no event (see [Set Up the Mercure Hub in FrankenPHP](real-time.md#set-up-the-mercure-hub-in-frankenphp)). Raise `state_max_age` for pages users keep open.
 
@@ -199,7 +199,7 @@ The response sets a short-lived `phem_clear_history` cookie. It survives the log
 This also works with `clear_site_data` on the firewall's logout. When the logout response drops the cookies (`Clear-Site-Data: "cookies"` or `"*"`), Phem adds the token to the URL of a redirect to your own site, and the client removes it from the address bar right away. The answer of an event also carries the token in an `X-Phem-Clear-History` header.
 
 > [!TIP]
-> Turbo prefetches a link when the pointer rests on it, so a plain `GET` logout link can log the user out on hover. Add `data-turbo-prefetch="false"` to the link, or log out with a form.
+> Turbo prefetches a link when the pointer rests on it, so a plain `GET` logout link can log the user out on hover. Add `phem:prefetch={{ false }}` to the link (see [Prefetch the linked page](pages.md#prefetch-the-linked-page)), or log out with a form.
 
 A page with `#[Page(offline: true)]` doesn't get `no-store`, because the service worker must keep its copy. Neither does a response with Symfony's `Symfony-Session-NoAutoCacheControl` header: it keeps its own `Cache-Control`. Turn `no-store` off everywhere with `private_pages_no_store: false`. It has a cost: Chromium doesn't keep a `no-store` page in its back/forward cache, so a full page load back to it asks the server again. Turbo visits don't use that cache. A form with a CSRF token uses the session too, so a page with such a form gets `no-store` even for an anonymous visitor.
 

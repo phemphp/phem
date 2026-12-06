@@ -320,7 +320,8 @@ impl<'a> Lowerer<'a> {
         }
 
         self.check_modifiers(e);
-        self.check_modal(e, &name);
+        self.check_link_directive(e, &name, MODAL, "<a href={{ path(PhotoPage, {id: 42}) }} phem:modal>");
+        self.check_link_directive(e, &name, PREFETCH, "<a href={{ path(CheckoutPage) }} phem:prefetch=\"mount\">");
         let error = self.error_of(e, &name);
         let bind = self.bind(e);
         let feed = self.feed(e);
@@ -1023,6 +1024,17 @@ impl<'a> Lowerer<'a> {
                         continue;
                     }
 
+                    if name == PREFETCH {
+                        match self.prefetch_value(*name_span, value) {
+                            Some(Prefetch::Hover) => hash.push(format!("{}: 'hover'", php_str(name))),
+                            Some(Prefetch::Mount) => hash.push(format!("{}: 'mount'", php_str(name))),
+                            Some(Prefetch::Expr(c)) => hash.push(format!("{}: ({c})", php_str(name))),
+                            None => {}
+                        }
+
+                        continue;
+                    }
+
                     if name == KEEP_SCROLL {
                         match self.keep_scroll_value(*name_span, value) {
                             Some(KeepScroll::On) => hash.push(format!("{}: true", php_str(name))),
@@ -1278,28 +1290,29 @@ impl<'a> Lowerer<'a> {
         }
     }
 
-    /// W006: `phem:modal` works only on a link with an `href` (or a spread, which can give one).
-    fn check_modal(&mut self, e: &Element, name: &str) {
-        let mut modal = None;
+    /// W006: `phem:modal` and `phem:prefetch` work only on a link with an `href` (or a spread,
+    /// which can give one). `example`: a link with the directive, for the help.
+    fn check_link_directive(&mut self, e: &Element, name: &str, directive: &str, example: &str) {
+        let mut found = None;
         let mut has_href = false;
         for a in &e.attrs {
             match &a.kind {
                 AttrKind::Spread(_) => return,
-                AttrKind::Plain { name, name_span, .. } if name == MODAL => modal = Some(*name_span),
+                AttrKind::Plain { name, name_span, .. } if name == directive => found = Some(*name_span),
                 AttrKind::Plain { name, .. } if name == "href" => has_href = true,
                 _ => {}
             }
         }
 
-        let Some(span) = modal else { return };
+        let Some(span) = found else { return };
         if name == "a" && has_href {
             return;
         }
 
         let what = if name == "a" { "the link has no `href`".to_string() } else { format!("`<{name}>` is not a link") };
         self.diags.push(
-            Diagnostic::warning(codes::MODIFIER_WITHOUT_HANDLER, format!("`phem:modal` does nothing: {what}"), span)
-                .with_help("put it on a link to a page, for example `<a href={{ path(PhotoPage, {id: 42}) }} phem:modal>`"),
+            Diagnostic::warning(codes::MODIFIER_WITHOUT_HANDLER, format!("`{directive}` does nothing: {what}"), span)
+                .with_help(format!("put it on a link to a page, for example `{example}`")),
         );
     }
 
@@ -1327,6 +1340,21 @@ impl<'a> Lowerer<'a> {
             AttrValue::Quoted { .. } => {
                 self.error(codes::BAD_ATTRIBUTE, format!("`{KEEP_SCROLL}` takes no text, or the text \"end\""), name_span).help =
                     Some(format!("write `{KEEP_SCROLL}`, or `{KEEP_SCROLL}=\"end\"` to stay at the end"));
+                None
+            }
+        }
+    }
+
+    /// The value of `phem:prefetch`: the text `"hover"` or `"mount"`, or an expression (`'hover'`,
+    /// `'mount'`, false for no prefetch, or null, checked by the runtime).
+    fn prefetch_value(&mut self, name_span: Span, value: &AttrValue) -> Option<Prefetch> {
+        match value {
+            AttrValue::Expr(x) => Some(Prefetch::Expr(self.expr_code(x))),
+            AttrValue::Quoted { parts, .. } if matches!(parts.as_slice(), [StrPart::Lit(s)] if s == "hover") => Some(Prefetch::Hover),
+            AttrValue::Quoted { parts, .. } if matches!(parts.as_slice(), [StrPart::Lit(s)] if s == "mount") => Some(Prefetch::Mount),
+            AttrValue::None | AttrValue::Quoted { .. } => {
+                self.error(codes::BAD_ATTRIBUTE, format!("`{PREFETCH}` takes the text \"hover\" or \"mount\", or `{{{{ false }}}}`"), name_span).help =
+                    Some(format!("write `{PREFETCH}=\"mount\"` to load the page when the link shows, or `{PREFETCH}={{{{ false }}}}` to turn the prefetch off"));
                 None
             }
         }
@@ -1753,6 +1781,18 @@ impl<'a> Lowerer<'a> {
                             out.push_str(&format!("{ws}{{{{ phem_poll({c}) }}}}"));
                         }
                         _ => self.timing_not_expr(name, *name_span),
+                    }
+
+                    return;
+                }
+
+                if name == PREFETCH {
+                    match self.prefetch_value(*name_span, value) {
+                        // Turbo prefetches a link on hover by default.
+                        Some(Prefetch::Hover) | None => {}
+                        Some(Prefetch::Mount) => out.push_str(&format!("{ws}data-phem-prefetch=\"mount\"")),
+                        Some(Prefetch::Expr(c)) if c == "false" => out.push_str(&format!("{ws}data-turbo-prefetch=\"false\"")),
+                        Some(Prefetch::Expr(c)) => out.push_str(&format!("{ws}{{{{ phem_prefetch({c}) }}}}")),
                     }
 
                     return;
@@ -2692,6 +2732,17 @@ const MODAL: &str = "phem:modal";
 /// `phem:keep-scroll`: the item in view of the scroll element stays at its place in each render.
 /// `phem:keep-scroll="end"`: the element also stays at its end when it is at its end.
 const KEEP_SCROLL: &str = "phem:keep-scroll";
+
+/// `phem:prefetch`: on a link, when the browser loads the page before the click: `"hover"` (the
+/// Turbo default), `"mount"` (when the link is in the page), or `{{ false }}` (never).
+const PREFETCH: &str = "phem:prefetch";
+
+/// The value of `phem:prefetch`.
+enum Prefetch {
+    Hover,
+    Mount,
+    Expr(String),
+}
 
 /// The value of `phem:keep-scroll`.
 enum KeepScroll {

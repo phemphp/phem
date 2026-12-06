@@ -1,0 +1,112 @@
+<?php
+
+/*
+ * This file is part of the Phem package.
+ *
+ * (c) Yonel Ceruto <open@yceruto.dev>
+ *
+ * For the full copyright and license information, please view the LICENSE
+ * file that was distributed with this source code.
+ */
+
+declare(strict_types=1);
+
+namespace App\Tests;
+
+use Playwright\Page\PageInterface;
+
+use function Playwright\Testing\expect;
+
+/**
+ * The prefetch of the links (see PrefetchPages.phem): `phem:prefetch="mount"` loads the page when
+ * the link shows, `phem:prefetch={{ false }}` turns the hover prefetch off, and an event that
+ * changes data drops the prefetched pages.
+ */
+final class PrefetchTest extends E2eTestCase
+{
+    public function testAMountLinkLoadsItsPageWhenItShows(): void
+    {
+        $page = $this->visit('/prefetch');
+        self::assertResponseIsSuccessful();
+
+        $page->waitForFunction('() => '.self::hasSnapshot('/prefetch/cart'));
+        self::assertSame(1, $this->requests($page, '/prefetch/cart'));
+
+        $page->locator('#cart-link')->click();
+
+        expect($page->locator('h1'))->toHaveExactText('Cart');
+        expect($page->locator('#items'))->toContainText('items');
+    }
+
+    public function testAnEventDropsThePrefetchedPagesAndTheLinksLoadThemAgain(): void
+    {
+        $page = $this->visit('/prefetch');
+        $page->waitForFunction('() => '.self::hasSnapshot('/prefetch/cart'));
+        $items = (int) $page->locator('#count')->textContent();
+
+        $page->evaluate("() => { window.done = 0; document.addEventListener('phem:done', () => window.done++) }");
+        $page->locator('#add')->click();
+        $page->waitForFunction('() => window.done === 1');
+
+        self::assertFalse($page->evaluate('() => '.self::hasSnapshot('/prefetch/cart')), 'the snapshot with the old data is dropped');
+
+        // After the events stop, the link loads its page again.
+        $page->waitForFunction('() => '.self::hasSnapshot('/prefetch/cart'));
+        self::assertSame(2, $this->requests($page, '/prefetch/cart'));
+
+        $page->locator('#cart-link')->click();
+
+        expect($page->locator('#items'))->toHaveExactText(($items + 1).' items');
+    }
+
+    public function testAMountLinkThatAMorphAddsLoadsItsPage(): void
+    {
+        $page = $this->visit('/prefetch');
+        // The client runs.
+        $page->waitForFunction('() => '.self::hasSnapshot('/prefetch/cart'));
+
+        $page->locator('#more')->click();
+
+        expect($page->locator('#orders-link'))->toBeVisible();
+        $page->waitForFunction('() => '.self::hasSnapshot('/prefetch/orders'));
+        self::assertSame(1, $this->requests($page, '/prefetch/orders'));
+    }
+
+    public function testAPreloadSetsNoCookieSoTheEventsOfThePageWork(): void
+    {
+        $page = $this->visitInNewBrowser('/prefetch');
+        $page->waitForFunction('() => '.self::hasSnapshot('/prefetch/login'));
+        self::assertSame(1, $this->requests($page, '/prefetch/login'));
+
+        $page->locator('#more')->click();
+
+        // With the session cookie of the preload, the state of the page would not be valid: the
+        // event would load the page again.
+        expect($page->locator('#orders-link'))->toBeVisible();
+    }
+
+    public function testALinkPrefetchesOnHoverUnlessItTurnsThePrefetchOff(): void
+    {
+        $page = $this->visit('/prefetch');
+
+        $page->locator('#help-link')->hover();
+        $page->waitForFunction('() => performance.getEntriesByType("resource").some((e) => new URL(e.name).pathname === "/prefetch/help")');
+
+        $page->locator('#logout-link')->hover();
+        $page->evaluate('(ms) => new Promise((resolve) => setTimeout(resolve, ms))', 400);
+
+        self::assertSame(0, $this->requests($page, '/prefetch/logout'));
+    }
+
+    // A JS expression: Turbo has a snapshot of the page of the path.
+    private static function hasSnapshot(string $path): string
+    {
+        return \sprintf('window.Turbo.session.view.snapshotCache.has(new URL(%s, location.href))', json_encode($path));
+    }
+
+    // The requests of the browser to the path.
+    private function requests(PageInterface $page, string $path): int
+    {
+        return $page->evaluate(\sprintf('() => performance.getEntriesByType("resource").filter((e) => new URL(e.name).pathname === %s).length', json_encode($path)));
+    }
+}

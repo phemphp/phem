@@ -1,0 +1,111 @@
+<?phem
+
+namespace App\Ui\Prefetch;
+
+use Phem\Attribute\{Page, State};
+use Phem\{Head, Node};
+use Symfony\Component\HttpFoundation\{Request, RequestStack};
+
+use function App\Ui\Layout\Document;
+
+// The prefetch of the links (see PrefetchTest): a `mount` link loads its page when it shows, and
+// an event that changes data drops the prefetched pages. The shop page reads the session in its
+// render with no session cookie: its state must not be bound to that empty session.
+
+#[Page('/prefetch')]
+final class PrefetchShopPage
+{
+    #[State] public bool $more = false;
+
+    public function __construct(private readonly RequestStack $requests)
+    {
+    }
+
+    public function add(Request $request): void
+    {
+        $session = $request->getSession();
+        $session->set('items', $session->get('items', 0) + 1);
+    }
+
+    public function showMore(): void
+    {
+        $this->more = true;
+    }
+
+    public function render(): Node
+    {
+        $items = $this->requests->getSession()->get('items', 0);
+
+        return (
+            <Document>
+                <Head><title>Shop</title></Head>
+                <h1>Shop</h1>
+                <p id="count">{{ items }}</p>
+                <a id="cart-link" href="/prefetch/cart" phem:prefetch="mount">Cart</a>
+                <a id="login-link" href="/prefetch/login" phem:prefetch="mount">Log in</a>
+                <a id="help-link" href="/prefetch/help">Help</a>
+                <a id="logout-link" href="/prefetch/logout" phem:prefetch={{ false }}>Log out</a>
+                <button id="add" onClick={{ add }}>Add</button>
+                <button id="more" onClick={{ showMore }}>More</button>
+                {% if more %}
+                    <a id="orders-link" href="/prefetch/orders" phem:prefetch="mount">Orders</a>
+                {% endif %}
+            </Document>
+        );
+    }
+}
+
+#[Page('/prefetch/cart')]
+final class PrefetchCartPage
+{
+    public function __construct(private readonly RequestStack $requests)
+    {
+    }
+
+    public function render(): Node
+    {
+        $items = $this->requests->getSession()->get('items', 0);
+
+        return (
+            <Document>
+                <Head><title>Cart</title></Head>
+                <h1>Cart</h1>
+                <p id="items">{{ items }} items</p>
+            </Document>
+        );
+    }
+}
+
+// A page that starts a session, as a form with a CSRF token: its preload must not set the cookie.
+#[Page('/prefetch/login')]
+final class PrefetchLoginPage
+{
+    public function __construct(private readonly RequestStack $requests)
+    {
+    }
+
+    public function render(): Node
+    {
+        $this->requests->getSession()->set('csrf', 'token');
+
+        return <Document><Head><title>Log in</title></Head><h1>Log in</h1></Document>;
+    }
+}
+
+#[Page('/prefetch/help')]
+function PrefetchHelpPage(): Node
+{
+    return <Document><Head><title>Help</title></Head><h1>Help</h1></Document>;
+}
+
+#[Page('/prefetch/logout')]
+function PrefetchLogoutPage(): Node
+{
+    return <Document><Head><title>Logged out</title></Head><h1>Logged out</h1></Document>;
+}
+
+#[Page('/prefetch/orders')]
+function PrefetchOrdersPage(): Node
+{
+    return <Document><Head><title>Orders</title></Head><h1>Orders</h1></Document>;
+}

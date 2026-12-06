@@ -9,28 +9,12 @@ Features of Inertia v3 (core v3.11, inertia-laravel v3.8) that Phem does not hav
 comparison of 2026-12-04. Phem already covers most Inertia data features in its own way:
 `<Suspense>` for deferred props, the changed-component render for partial reloads, `onVisible`
 and `Phem\Feed` for infinite scroll, `onPoll` for polling, `#[Broadcast]` for live props, the
-validation while the user types for Precognition, and `phem-optimistic` for optimistic forms.
+validation while the user types for Precognition, and `phem-optimistic` for optimistic forms, and `phem:prefetch` for the prefetch modes.
 Do not take the core of Inertia: client rendering, JSON props, `only` / `except` and a Node SSR
 server conflict with "the server owns the UI". The items are in the order of their value. The
 syntax is a proposal, not an existing API.
 
-### 1. Prefetch modes (Inertia `<Link prefetch>`)
-
-- **Gap:** Phem has no prefetch setting, so the Turbo 8 default applies (a prefetch on hover).
-  Inertia has the `hover`, `click` and `mount` modes, a `cacheFor` time, and cache tags that a
-  form submit invalidates.
-- **Example:**
-
-  ```php
-  <a href={{ path(CheckoutPage) }} phem:prefetch="mount">Checkout</a>
-  ```
-
-- **To analyze:** confirm the current Turbo behavior and document it. Add a `mount` mode for the
-  likely next page. Drop the prefetched pages after an event changes data.
-  A prefetch on hover of a `GET` logout link logs out the user (docs/security.md tells to add
-  `data-turbo-prefetch="false"`).
-
-### 2. Persistent layouts (Inertia persistent layouts)
+### 1. Persistent layouts (Inertia persistent layouts)
 
 - **Gap:** a Turbo visit renders the full document on the server and swaps the `<body>`. The
   layout renders again, and its client state (the scroll of a sidebar, an open menu, an audio

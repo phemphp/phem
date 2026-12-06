@@ -2612,7 +2612,7 @@ The event's response carries the toast next to the URL, the browser keeps it in 
 A page's `mount()` can show toasts too, when it [redirects before the page renders](pages.md#redirect-before-a-page-renders). That redirect is a plain `302` with no JavaScript in between, so the toasts wait in the session and need `framework.session` on. Without a session, they're dropped. They don't go in your `app.flashes`, and a short-lived `phem_flash` cookie tells Phem when to look, so your other pages never touch the session for this. A chain of redirects keeps the toasts of each one, and toasts that no page shows within 60 seconds are dropped. A page with `#[Cache]` never reads the session, so it stays public, and a redirect to it drops the toasts. So does a stateless route.
 
 > [!NOTE]
-> Turbo prefetches a link when the user hovers it. A prefetch of a page whose `mount()` redirects drops the toasts, and the click then shows the prefetched page without them. Add `data-turbo-prefetch="false"` to links to such a page.
+> Turbo prefetches a link when the user hovers it. A prefetch of a page whose `mount()` redirects drops the toasts, and the click then shows the prefetched page without them. Add `phem:prefetch={{ false }}` to links to such a page (see [Prefetch the linked page](pages.md#prefetch-the-linked-page)).
 
 A redirect to another site drops the toasts. So does a redirect that never renders a page (a download, a visit that a `turbo:before-visit` listener cancels): the next Turbo visit to another URL drops them, so they don't pop up later on an unrelated page.
 

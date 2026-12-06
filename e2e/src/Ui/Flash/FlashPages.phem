@@ -19,7 +19,7 @@ function FlashListPage(): Node
             <Head><title>Items</title></Head>
             <h1>Items</h1>
             <a id="item-link" href="/flash/item">Item</a>
-            <a id="guard-link" href="/flash/guard" data-turbo-prefetch="false">Checkout</a>
+            <a id="guard-link" href="/flash/guard" phem:prefetch={{ false }}>Checkout</a>
             <a id="other-link" href="/flash/other">Other</a>
             <div id="toasts" data-controller="phem-toast"></div>
         </Document>

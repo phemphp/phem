@@ -1031,6 +1031,7 @@ fn the_phem_attributes_of_an_html_element() {
     assert_eq!(snippet(r.get("phem:keep-scroll")), "phem:keep-scroll");
     assert_eq!(snippet(r.get("phem:announce")), "phem:announce");
     assert_eq!(snippet(r.get("phem:modal")), "phem:modal");
+    assert_eq!(snippet(r.get("phem:prefetch")), "phem:prefetch=\"${1:mount}\"");
     assert_eq!(snippet(r.get("onVisible")), "onVisible={{ ${1} }}");
     assert_eq!(snippet(r.get("onPoll")), "onPoll={{ ${1} }}");
     assert_eq!(r.slice(r.get("phem:debounce").range), "phem:");

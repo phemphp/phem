@@ -434,6 +434,36 @@ A link that only changes the hash, like `href="#"` or `href="#comments"`, doesn'
 
 Add `data-turbo-action="replace"` to replace the history entry instead of adding one.
 
+### Prefetch the Linked Page
+
+Turbo loads a page before the user clicks its link. When the pointer rests on a link for 100 ms, Turbo fetches the page, and a click within the next 10 seconds shows it without waiting for the server. You don't have to do anything for this. Moving the pointer away drops the prefetched page.
+
+Use `phem:prefetch` to change when a link loads its page:
+
+```php
+<nav>
+    <a href={{ path(CheckoutPage) }} phem:prefetch="mount">Checkout</a>
+    <a href={{ path(LogoutPage) }} phem:prefetch={{ false }}>Log out</a>
+</nav>
+```
+
+```html
+<nav>
+    <a href="/checkout" data-phem-prefetch="mount">Checkout</a>
+    <a href="/logout" data-turbo-prefetch="false">Log out</a>
+</nav>
+```
+
+- **`"hover"`** is Turbo's default, so it renders nothing.
+- **`"mount"`** loads the page as soon as the link is on the page: after a page load or a visit, in a page opened in a modal, and when an event or a push adds the link. Use it for the page the user most likely opens next. A click shows the loaded copy at once as a preview, then Turbo fetches the page again and shows the fresh one, so the user never ends up on old data. The preview is only something to look at: its buttons send no events, and its `<Suspense>` boundaries don't load until the fresh page arrives.
+- **`{{ false }}`** turns the prefetch off.
+
+An expression works too: `phem:prefetch={{ fast ? 'mount' : 'hover' }}`. `null` keeps the default. `phemc` reports any other text (E032), and a warning when the element isn't a link with an `href` (W006).
+
+Each `"mount"` link loads its page once. When an event of the user runs a handler, the handler may change the data that a prefetched page shows. So Phem drops the pages that the links prefetched, ignores a page that was still loading, and the `"mount"` links load their pages again after a second without events. Events that the browser sends on its own (a poll, `onVisible`, a loading boundary) and `phem:live` updates don't drop them, and neither does a push. A page that redirects, or that answers with an error, isn't kept.
+
+A prefetch is a normal `GET` request with an `X-Sec-Purpose: prefetch` header, so the page's `mount()` runs for each one. Turn the prefetch off for a link whose page has a side effect, such as a `GET` logout or a page that marks notifications as read. A `"mount"` load sends an `X-Phem-Preload` header, and Phem removes the cookies from its response: a login form that starts a session can't hand the browser a new session cookie in the background, which would make the current page's state invalid. Each `"mount"` link costs a request on every page view, so keep it for a few links.
+
 ## Open a Page in a Modal
 
 Add `phem:modal` to a link to open its page in a modal over the current one. The URL changes to the link's URL, so the user can share it, and the page underneath keeps its scroll position and state:

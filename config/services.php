@@ -38,6 +38,7 @@ use Phem\EventListener\ClearHistoryListener;
 use Phem\EventListener\EarlyHintsListener;
 use Phem\EventListener\PageAttributesListener;
 use Phem\EventListener\PageStreamListener;
+use Phem\EventListener\PreloadListener;
 use Phem\EventListener\PrivatePageCacheListener;
 use Phem\EventListener\SourceMapListener;
 use Phem\EventListener\StreamListener;
@@ -328,6 +329,11 @@ return static function (ContainerConfigurator $container): void {
     // phem.private_pages_no_store). Before the stream of the page (-1001).
     $services->set('phem.listener.private_page_cache', PrivatePageCacheListener::class)
         ->tag('kernel.event_listener', ['event' => 'kernel.response', 'method' => 'onKernelResponse', 'priority' => -999]);
+
+    // No cookie in the response of a preload of a `phem:prefetch="mount"` link: after the session
+    // listener (-1000).
+    $services->set('phem.listener.preload', PreloadListener::class)
+        ->tag('kernel.event_listener', ['event' => 'kernel.response', 'method' => 'onKernelResponse', 'priority' => -1100]);
 
     $services->set('phem.stateless_authentication', StatelessAuthentication::class)
         ->args([service('security.untracked_token_storage')->nullOnInvalid()]);

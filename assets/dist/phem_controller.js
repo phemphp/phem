@@ -13,6 +13,9 @@ import { receiveHistoryToken } from "./phem_history.js"
 // Keeps the scroll position of `phem:keep-scroll` in each render, and scrolls to a new
 // `phem:scroll-into-view` element after the morph of an event.
 import { scrollTargets, scrollToNew } from "./phem_scroll.js"
+// Preloads the `phem:prefetch="mount"` links of a root and of a morph, and drops the prefetched
+// pages after an event that changes data.
+import { dropPrefetched, preloadLinks } from "./phem_prefetch.js"
 // Announces the new text of a `phem:announce` element after the morph of an event.
 import { watchAnnounce } from "./phem_announce_changes.js"
 import { DialogQuestion } from "./phem_dialog_question.js"
@@ -560,6 +563,12 @@ const KEY_ID = TEMPORARY_ID
 // watchAnnounce()). The tester has the same list (BROWSER_EVENTS in Phem\Test\ComponentTester).
 const BROWSER_EVENTS = new Set(["load", "poll", "visible"])
 
+// An event of the user that ran a handler, which can change data: not a refresh (no handler), a
+// `phem:live` event (only the bound values), or an event of the browser (see BROWSER_EVENTS).
+function changesData(handler, event) {
+  return handler !== null && !event.live && !BROWSER_EVENTS.has(event.type)
+}
+
 // The attribute of the fiber id of a component: on its root element, or on its `<phem-c>` when
 // the component renders a text, more than one element or another component.
 const FIBER = "data-phem-c"
@@ -970,6 +979,11 @@ export default class PhemController extends Controller {
     // an application can start it before. The actions of the root element do nothing before the
     // state.
     this.inactive = true
+    // A preview of Turbo (a page that the browser cached or that a link prefetched) shows until
+    // the new page renders: it sends no event and loads no boundary. The root of the new page
+    // connects then.
+    if (document.documentElement.hasAttribute("data-turbo-preview")) return
+
     if (this.element.hasAttribute("data-phem-streaming")) {
       if (document.readyState === "loading") {
         this.waitStream = () => {
@@ -990,6 +1004,8 @@ export default class PhemController extends Controller {
 
     this.inactive = false
     this.showFlash()
+    // A root that Turbo did not render: a page in a modal, or the boundaries of a stream.
+    preloadLinks(this.element)
     this.queue = Promise.resolve()
     // The events of the user in the queue, in their order: they keep their bound values while one
     // of them waits for the connection, and the offline queue keeps them (see saveOfflineQueue()).
@@ -1575,8 +1591,12 @@ export default class PhemController extends Controller {
         this.pushing--
         this.markDirty()
         this.showPushPending()
-        // The push can show or remove an `onVisible` or an `onPoll` element.
-        if (!this.inactive && this.element.isConnected) this.watchTriggers()
+        // The push can show or remove an `onVisible` or an `onPoll` element, and add a
+        // `phem:prefetch="mount"` link.
+        if (!this.inactive && this.element.isConnected) {
+          this.watchTriggers()
+          preloadLinks(this.element)
+        }
       })
     }
 
@@ -2590,6 +2610,7 @@ export default class PhemController extends Controller {
       // The next page dispatches the browser events of the handler (see showFlash()). A page of
       // another site does not have a phem root: the events are dropped.
       if (url.origin === window.location.origin) keepFlash(data.events, url.href)
+      if (changesData(handler, event)) dropPrefetched()
       Turbo.visit(url.href)
       return
     }
@@ -2664,6 +2685,10 @@ export default class PhemController extends Controller {
       this.markDirty()
       if (scrolls) scrollToNew(this.element, scrolls)
       announces?.announce()
+      // The prefetched pages can show the old data. The morph can add a `phem:prefetch="mount"`
+      // link.
+      if (changesData(handler, event)) dropPrefetched()
+      else preloadLinks(this.element)
 
       // After the morph, so a listener sees the new page.
       const target = this.componentRoot(handler)
@@ -2683,7 +2708,7 @@ export default class PhemController extends Controller {
   // Not after an event that pushed a refresh to this page (`sender`) while its stream is open: the
   // hub refreshes the other tabs, and the channel would refresh them a second time.
   announceEvent(handler, event, data) {
-    if (!this.tabSync || handler === null || event.live || BROWSER_EVENTS.has(event.type)) return
+    if (!this.tabSync || !changesData(handler, event)) return
     if (data.sender && this.source && this.source.readyState === EventSource.OPEN) return
 
     this.tabSync.announce()

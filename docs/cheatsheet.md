@@ -70,6 +70,7 @@ function CounterPage(): Node
 | `phem:bind={{ query }}` | Binds a field to a `#[State]` property or a `Bound` prop |
 | `phem:loading={{ save }}`, `phem:debounce={{ 300 }}`, `phem:lock` | Client-side directives |
 | `<a href={{ path(PhotoPage, {id: 42}) }} phem:modal>` | Opens the linked page in a modal and updates the URL |
+| `<a href={{ path(CheckoutPage) }} phem:prefetch="mount">` | Loads the linked page when the link shows. `{{ false }}` turns the prefetch on hover off |
 | `{{ path(AboutPage) }}`, `{{ OrderStatus.Paid }}` | A class name in markup. Import it with `use` |
 | `<Head><title>Home</title></Head>`, `{{ head() }}` | A page's title and meta tags. The document prints them with `{{ head() }}` in `<head>`, and the deepest tag wins |
 

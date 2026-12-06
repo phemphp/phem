@@ -76,10 +76,37 @@ final class StateCodecTest extends TestCase
         // A page that starts the session: the next request has the cookie of the new session.
         $request = $this->request(null);
         $request->getSession()->setId('s3');
-        $request->getSession()->start();
+        $request->getSession()->set('cart', [7]);
         [$json, $signature] = $codec->encode([], 'App\\A', $request);
 
         self::assertSame([], $codec->decode($json, $signature, 'App\\A', $this->request('s3')));
+    }
+
+    /** Symfony sends no cookie for a new session with no data: the next request has no session. */
+    public function testAPageThatOnlyReadsANewSessionIsNotBoundToIt(): void
+    {
+        $codec = $this->codec(bindSession: true);
+        $request = $this->request(null);
+        $request->getSession()->setId('s3');
+        $request->getSession()->get('cart');
+        [$json, $signature] = $codec->encode([], 'App\\A', $request);
+
+        self::assertTrue($request->getSession()->isStarted());
+        self::assertSame([], $codec->decode($json, $signature, 'App\\A', $this->request(null)));
+        self::assertNull($codec->decode($json, $signature, 'App\\A', $this->request('s3')), 'a session that the browser does not have');
+    }
+
+    /** A session of the cookie stays bound when the request leaves it empty. */
+    public function testAnEmptySessionOfTheCookieIsBound(): void
+    {
+        $codec = $this->codec(bindSession: true);
+        $request = $this->request('s1');
+        $request->getSession()->setId('s1');
+        $request->getSession()->get('cart');
+        [$json, $signature] = $codec->encode([], 'App\\A', $request);
+
+        self::assertSame([], $codec->decode($json, $signature, 'App\\A', $this->request('s1')));
+        self::assertNull($codec->decode($json, $signature, 'App\\A', $this->request(null)), 'no session');
     }
 
     public function testStateCanBeValidInAllSessions(): void

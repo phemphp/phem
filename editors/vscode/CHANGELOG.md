@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.20.0
+
+- The completion of the attributes of an HTML element shows `phem:prefetch`, and the compiler
+  checks its value: `"mount"` loads the page of the link when the link shows, `{{ false }}` turns
+  the prefetch off, and `"hover"` is the default. It warns when `phem:prefetch` is not on a link
+  with an `href`.
+
 ## 0.19.0
 
 - An `#[Id]` parameter of a function component is not a prop: the completion of the props does

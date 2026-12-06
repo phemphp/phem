@@ -26,6 +26,30 @@ afterEach(() => {
   document.body.innerHTML = ""
 })
 
+describe("a preview of Turbo", () => {
+  it("sends no event: the root of the page that renders after it does", async () => {
+    document.documentElement.setAttribute("data-turbo-preview", "")
+    onTestFinished(() => document.documentElement.removeAttribute("data-turbo-preview"))
+    await mount(`<button data-phem-on-click="c1.save">Save</button>`)
+
+    click("button")
+    await new Promise((resolve) => setTimeout(resolve, 10))
+
+    expect(fetch).not.toHaveBeenCalled()
+  })
+})
+
+describe("phem:prefetch", () => {
+  it("loads the page of a mount link of a root that connects, as in a modal", async () => {
+    await mount(`<a href="/prefetch-connect" data-phem-prefetch="mount">Cart</a>`)
+
+    // After the wait of an event of an earlier test, if there is one.
+    await vi.waitFor(() => expect(fetch.mock.calls.some(([url]) => new URL(url).pathname === "/prefetch-connect")).toBe(true), { timeout: 2000 })
+    const [, options] = fetch.mock.calls.find(([url]) => new URL(url).pathname === "/prefetch-connect")
+    expect(options.headers["X-Phem-Preload"]).toBe("1")
+  })
+})
+
 describe("data-phem-client", () => {
   it("keeps the attributes in the list, and morphs the others", async () => {
     await mount(`<p id="menu" data-phem-client="hidden aria-expanded" hidden aria-expanded="false" title="old">Menu</p><button data-phem-on-click="c1.star">Star</button>`)

@@ -8,6 +8,22 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- With `state_bind_session`, a page that reads the session in its render but leaves it empty (a
+  visitor with no session cookie) no longer binds its state to that session. Symfony sends no
+  cookie for an empty session, so each event of the page loaded the page again (409).
+- A link sets when the browser loads its page with `phem:prefetch`: `phem:prefetch="mount"`
+  (`data-phem-prefetch="mount"`) loads the page when the link is in the page (after a page load or
+  a visit, in a modal, and when an event or a push adds the link), and puts it in the Turbo cache
+  as the preview of a click. `phem:prefetch={{ false }}` turns the prefetch on hover off, and
+  `"hover"` is the default of Turbo. After an event of the user runs a handler, the browser drops
+  the prefetched pages and the loads that did not end, and the `"mount"` links load their pages
+  again one second after the last event. A redirect or an error is not kept. The response of a
+  `"mount"` load (with the `X-Phem-Preload` header) sets no cookie, so a new session cookie
+  cannot make the state of the current page invalid. `phemc` reports a wrong value (E032), and a
+  `phem:prefetch` that is not on a link with an `href` (W006).
+- A Turbo preview (a page from the Turbo cache, shown until the new page renders) sends no event:
+  its phem root starts only on the rendered page. Before, a preview could load its `<Suspense>`
+  boundaries and send its `onVisible` and `onPoll` events, and the new page sent them again.
 - A component gets a stable id with `#[Id]`, on a string property or on a parameter of a function
   component (`#[Id] public string $id;`). The id comes from the position of the instance in the
   tree (or its `key`), so it is the same in each request and after each event, and two instances

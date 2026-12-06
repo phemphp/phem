@@ -15,6 +15,8 @@ namespace Phem\State;
 
 use Phem\Metadata\ComponentMetadata;
 use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\Session\Session;
+use Symfony\Component\HttpFoundation\Session\SessionInterface;
 
 /**
  * Signs the state that the browser keeps, so a client cannot forge it. A signature is valid
@@ -97,9 +99,12 @@ final class StateCodec
     }
 
     /**
-     * The session id with `bind_session`: the id of the session that the request started, or
-     * else the id in the session cookie. It does not start a session. A page with #[Cache] has
-     * no session id.
+     * The session id with `bind_session`: the id of the session that the request started and
+     * keeps, or else the id in the session cookie. It does not start a session. A page with
+     * #[Cache] has no session id.
+     *
+     * A session that the request started and left empty (a render that only reads it) is not
+     * kept: Symfony sends no cookie for it, so the next request of the browser has no session.
      */
     private function session(string $page, ?Request $request): string
     {
@@ -108,8 +113,23 @@ final class StateCodec
         }
 
         $session = $request->getSession();
+        $cookie = (string) $request->cookies->get($session->getName(), '');
 
-        return $session->isStarted() ? $session->getId() : (string) $request->cookies->get($session->getName(), '');
+        if (!$session->isStarted() || ('' === $cookie && self::isEmpty($session))) {
+            return $cookie;
+        }
+
+        return $session->getId();
+    }
+
+    /**
+     * As Symfony's session listener: it sends the cookie of a new session only when the session
+     * has data. The listener also checks `$_SESSION`, after the save that removes the empty bags:
+     * during the render, `$_SESSION` still has them.
+     */
+    private static function isEmpty(SessionInterface $session): bool
+    {
+        return $session instanceof Session ? $session->isEmpty() : [] === $session->all();
     }
 
     private function now(): int

@@ -258,6 +258,21 @@ final class TwigFunctionsTest extends TestCase
         Attributes::keepScroll('top');
     }
 
+    public function testPrefetchTakesHoverMountOrFalse(): void
+    {
+        self::assertSame('data-phem-prefetch="mount"', (string) Attributes::prefetch('mount'));
+        self::assertSame('data-turbo-prefetch="false"', (string) Attributes::prefetch(false));
+        self::assertSame('', (string) Attributes::prefetch('hover'));
+        self::assertSame('', (string) Attributes::prefetch(null));
+        self::assertSame('data-phem-prefetch="mount"', (string) $this->runtime()->attrs(['phem:prefetch' => 'mount']));
+        self::assertSame('data-turbo-prefetch="false"', (string) $this->runtime()->attrs(['phem:prefetch' => false]));
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('"phem:prefetch" takes \'hover\', \'mount\', false or null, "bool" given.');
+
+        Attributes::prefetch(true);
+    }
+
     public function testStringOutputOfAComponentIsText(): void
     {
         $markup = new MarkupResolver(new Environment(new ArrayLoader()));
