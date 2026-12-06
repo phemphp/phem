@@ -594,6 +594,19 @@ const STREAM_ATTEMPTS = 3
 // The number of the last events of a page whose refreshes it knows (see `sent`).
 const MAX_SENT = 20
 
+// The tokens of the last events of this document (`sender` in the answer), of all its roots and
+// also of an event that redirected: a pushed toast with one of them does not show (see
+// takeToast()). A root in a modal sends the event, and the root under it gets the push too.
+const senders = new Set()
+
+function rememberSender(token) {
+  if (!token) return
+
+  senders.delete(token)
+  senders.add(token)
+  if (senders.size > MAX_SENT) senders.delete(senders.values().next().value)
+}
+
 // The DOM event of a refresh: an event with no handler.
 const REFRESH_EVENT = { type: "refresh", value: null, checked: null, key: null, form: null, refresh: true }
 
@@ -1392,6 +1405,9 @@ export default class PhemController extends Controller {
     this.stale = new Set()
     // The items that pushes gave to the feeds of the page (see markFeed()): the next event sends them.
     this.feedItems = []
+    // The toasts of the pushes, `{ detail, targets, after }`: they show when the page is done with
+    // their pushes (see showToasts()).
+    this.toasts = []
     // The last events of this page with refreshes: the token (`sender` in the answer) => the ids of
     // the fibers that the event rendered (`rendered`). A refresh with the token of one of these
     // events does not render again what the event rendered (see markRefresh()).
@@ -1405,6 +1421,8 @@ export default class PhemController extends Controller {
     // The refresh that waits or runs: its number, or 0 (see scheduleRefresh()).
     this.refreshing = 0
     this.refreshes = 0
+    // The number of the last refresh that ended, or 0.
+    this.refreshed = 0
     this.streamTimer = null
     // The connections in a row that the hub refused before it opened one (see openStream()).
     this.streamFailures = 0
@@ -1570,21 +1588,22 @@ export default class PhemController extends Controller {
     const message = document.createElement("template")
     message.innerHTML = data
     let refresh = false
+    const toasts = []
+    // The actions of Phem: they change no HTML, and return whether a component is stale.
+    const own = {
+      "phem-refresh": (stream, target) => this.markRefresh(stream, target),
+      "phem-feed": (stream) => this.markFeed(stream),
+      "phem-toast": (stream) => this.takeToast(stream, toasts),
+    }
 
     for (const stream of message.content.querySelectorAll("turbo-stream")) {
       const action = stream.getAttribute("action")
       const target = elementById(this.element, stream.getAttribute("target"))
       const inRoot = target !== null
 
-      if (action === "phem-refresh") {
+      if (Object.hasOwn(own, action)) {
         stream.remove()
-        refresh = this.markRefresh(stream, inRoot ? target : null) || refresh
-        continue
-      }
-
-      if (action === "phem-feed") {
-        stream.remove()
-        refresh = this.markFeed(stream) || refresh
+        refresh = own[action](stream, target) || refresh
         continue
       }
 
@@ -1609,6 +1628,7 @@ export default class PhemController extends Controller {
         this.pushing--
         this.markDirty()
         this.showPushPending()
+        this.showToasts()
         // The push can show or remove an `onVisible` or an `onPoll` element, and add a
         // `phem:prefetch="mount"` link.
         if (!this.inactive && this.element.isConnected) {
@@ -1619,6 +1639,42 @@ export default class PhemController extends Controller {
     }
 
     if (refresh) this.scheduleRefresh()
+    // A toast waits for the refresh that waits or runs now: of this push, or of a push before it.
+    for (const toast of toasts) this.toasts.push({ ...toast, after: this.refreshing })
+    this.showToasts()
+  }
+
+  // Keeps the toast of a push (see Phem\Stream\PageStreams::toast()) in `toasts`, for
+  // showToasts(). Not a toast of an event of this document (`data-phem-sender`, see `senders`):
+  // the event showed its own toasts. Returns false: a toast makes no component stale.
+  takeToast(stream, toasts) {
+    if (senders.has(stream.getAttribute("data-phem-sender") ?? "")) return false
+
+    try {
+      toasts.push({ detail: JSON.parse(stream.getAttribute("data-phem-toast")), targets: stream.getAttribute("targets") })
+    } catch (e) {
+      console.error("[phem] A pushed toast has no valid detail.", e)
+    }
+
+    return false
+  }
+
+  // Dispatches the `phem:toast` events of the pushes on the root element, for the `phem-toast`
+  // controller, when Turbo rendered the pushes and the refresh that waited when each toast came
+  // ended: the toast shows the new page, and its `anchor` can be a new element. A later refresh
+  // does not hold it. A toast of the `targets` selector (the instances of a component with
+  // #[Broadcast]) shows only when the page has one of them then.
+  showToasts() {
+    if (!this.toasts.length || this.pushing > 0 || !this.element.isConnected) return
+
+    const ready = this.toasts.filter(({ after }) => after <= this.refreshed)
+    this.toasts = this.toasts.filter(({ after }) => after > this.refreshed)
+
+    for (const { detail, targets } of ready) {
+      if (targets !== null && !this.element.querySelector(targets)) continue
+
+      this.element.dispatchEvent(new CustomEvent("phem:toast", { detail, bubbles: true }))
+    }
   }
 
   // Marks the components of a refresh as stale: the component around the target, the components of
@@ -1718,9 +1774,13 @@ export default class PhemController extends Controller {
 
   // A refresh ended. A newer refresh started since then: the page waits for that one still.
   endRefresh(refresh) {
-    if (this.refreshing !== refresh) return
-    this.refreshing = 0
-    this.showPushPending()
+    this.refreshed = Math.max(this.refreshed, refresh)
+    if (this.refreshing === refresh) {
+      this.refreshing = 0
+      this.showPushPending()
+    }
+
+    this.showToasts()
   }
 
   // Loads each `<Suspense>` boundary that shows its fallback (`data-phem-load`, the id of its load
@@ -2623,6 +2683,8 @@ export default class PhemController extends Controller {
       // The server got the bound values with the event. `phem:done` comes before the visit, so
       // each `phem:send` gets its `phem:done`.
       this.leaving = true
+      // Before the pushes that wait for this event: the page that leaves does not show its toasts.
+      rememberSender(data.sender)
       this.announceEvent(handler, event, data)
       notify("done", { ok: true, status: response.status, redirect: url.href })
       // The next page dispatches the browser events of the handler (see showFlash()). A page of
@@ -2649,6 +2711,7 @@ export default class PhemController extends Controller {
     if (data.sender) {
       this.sent.set(data.sender, new Set(data.rendered ?? []))
       if (this.sent.size > MAX_SENT) this.sent.delete(this.sent.keys().next().value)
+      rememberSender(data.sender)
     }
     if (data.query) this.updateUrl(data.query, true)
     this.sentBound = Object.fromEntries(Object.entries(fields).map(([key, { value }]) => [key, value]))
@@ -2723,11 +2786,12 @@ export default class PhemController extends Controller {
   // The server ran the handler of an event: the other tabs of this page refresh (see TabSync). Not
   // after a refresh, a `phem:live` event or an event of the browser (a load, a poll, an element
   // that comes into view): they change nothing, and a poll would refresh the other tabs each time.
-  // Not after an event that pushed a refresh to this page (`sender`) while its stream is open: the
-  // hub refreshes the other tabs, and the channel would refresh them a second time.
+  // Not after an event that pushed a refresh (`rendered`, not only a toast with a `sender`) while
+  // the stream of this page is open: the hub refreshes the other tabs, and the channel would
+  // refresh them a second time.
   announceEvent(handler, event, data) {
     if (!this.tabSync || !changesData(handler, event)) return
-    if (data.sender && this.source && this.source.readyState === EventSource.OPEN) return
+    if (data.rendered && this.source && this.source.readyState === EventSource.OPEN) return
 
     this.tabSync.announce()
   }

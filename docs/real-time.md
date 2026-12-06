@@ -68,7 +68,7 @@ $this->streams->toPage(OrderPage::class, ['order' => $entityManager->getReferenc
 
 ### Change the Page With Stream Actions
 
-The actions are Turbo Stream's: `append`, `prepend`, `before`, `after`, `replace`, `update` and `remove`. Each takes the target element's `id`. `replace()` and `update()` morph the target by default, so focus and fields the user is editing survive. Pass `false` as the third argument to swap the target without morphing: `->replace('cart', <Cart />, false)`.
+The actions are Turbo Stream's: `append`, `prepend`, `before`, `after`, `replace`, `update` and `remove`. Each takes the target element's `id`. To tell other viewers what changed, push a toast instead (see [Show a Toast in Other Browsers](#show-a-toast-in-other-browsers)). `replace()` and `update()` morph the target by default, so focus and fields the user is editing survive. Pass `false` as the third argument to swap the target without morphing: `->replace('cart', <Cart />, false)`.
 
 > [!WARNING]
 > Pushed markup goes to every viewer as-is. Don't push data meant for one user. Use `refresh($target)` instead: each browser then re-renders the component around the target itself, with its own access rules.
@@ -172,6 +172,64 @@ final class OrderPage
 ```
 
 Other viewers re-render the page. The browser that clicked "Ship" skips the refresh, except for components its event didn't render, such as a count in the layout.
+
+## Show a Toast in Other Browsers
+
+A refresh shows other viewers the new data, but not who changed it. Push a toast with `toast()` to tell them. It takes the same arguments as [`$reply->toast()`](controllers.md#show-toast-messages):
+
+```php
+use Phem\Attribute\{Broadcast, Component, Page, Path, Prop, Transactional};
+use Phem\Reply;
+use Phem\Stream\Streams;
+use Phem\ToastType;
+use Symfony\Bundle\SecurityBundle\Security;
+
+#[Page('/projects/{key:project}/board'), Broadcast(on: [Task::class])]
+final class BoardPage
+{
+    #[Path] public Project $project;
+
+    // ... renders a <TaskCard> for each task
+}
+
+#[Component]
+final class TaskCard
+{
+    #[Prop] public Task $task;
+
+    public function __construct(
+        private readonly Security $security,
+        private readonly Streams $streams,
+    ) {
+    }
+
+    #[Transactional]
+    public function review(Reply $reply): void
+    {
+        $this->task->status = TaskStatus::Review;
+        $reply->toast($this->task->code.' moved to Review', ToastType::Success);
+
+        $this->streams->toPage(BoardPage::class, ['project' => $this->task->project])
+            ->toast($this->security->getUser()?->getUserIdentifier().' moved '.$this->task->code.' to Review', title: 'Board');
+    }
+}
+```
+
+When Ana moves `PHEM-12`, every other browser on the board refreshes it (the flush of `Task`, through `on:`) and then shows "Ana moved PHEM-12 to Review" in its `phem-toast` element. Ana's browser shows only her reply, "PHEM-12 moved to Review".
+
+The rules:
+
+- **The toast shows after the refresh.** Phem publishes a request's toasts after its other updates, on every topic, and the browser waits until the refreshes and stream actions it got before the toast are done. So the toast describes the page the user sees, and an `anchor` can point to an element the refresh added.
+- **The page that sent the event skips it.** Like a refresh, a toast pushed during an event request carries that event's token, and that page already has its own reply. This includes the page under a [modal](pages.md#open-a-page-in-a-modal), and a page the handler redirects away from. Pass `toSender: true` to show it there too. A toast pushed from a command or a Messenger handler has no sender, so every browser shows it.
+- **`toComponent()` shows it only where the component is.** `toComponent(TaskCard::class, ['task' => $task])->toast(...)` shows on the pages that render that task's card after the refresh, and `toComponent(TaskCard::class)` on the pages with any card.
+- **No `phem-toast` element, no toast.** The page needs the [toast element](controllers.md#show-toast-messages), and `action` buttons call the `onCall` handler around it, as for a reply's toast.
+
+An empty message or an invalid argument throws an `InvalidArgumentException` when you call `toast()`, not when the push goes out.
+
+> [!WARNING]
+> Every viewer of the page gets the same toast. Don't put data in it that only some users may see.
+
+In a test, `receive()` collects the pushed toasts, so `$other->receive()->assertToast('Ana moved PHEM-12 to Review', title: 'Board')` checks them (see [Test Real-Time Updates](testing.md#test-real-time-updates)).
 
 ## Handle a Refresh for a Page the User Can't See Anymore
 

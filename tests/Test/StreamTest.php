@@ -28,6 +28,7 @@ use Phem\Test\InteractsWithPhem;
 use Phem\Tests\Fixtures\Guestbook;
 use Phem\Tests\Fixtures\Replies;
 use Phem\Tests\Fixtures\TestKernel;
+use Phem\ToastType;
 use PHPUnit\Framework\AssertionFailedError;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Twig\Error\RuntimeError;
@@ -352,6 +353,129 @@ final class StreamTest extends KernelTestCase
         $guestbook->add('lobby', 'Like');
 
         $page->receive()->assertSee('1 likes in lobby');
+    }
+
+    public function testAPushedToastShowsInTheOtherBrowsersButNotInTheBrowserOfTheEvent(): void
+    {
+        $other = $this->visit('/guestbook/lobby');
+
+        // The browser of the event shows its reply, and not the toast of its push.
+        $this->visit('/guestbook/lobby')
+            ->click('#wave')
+            ->assertToast('You waved')
+            ->receive()
+            ->assertNotDispatched('toast');
+
+        $other->receive()
+            ->assertToast('Someone waved', ToastType::Info, 'Guestbook')
+            ->assertDispatched('toast', ['message' => 'Someone waved', 'type' => 'info', 'title' => 'Guestbook', 'anchor' => 'stats']);
+    }
+
+    public function testAPushedToastWithToSenderShowsInTheBrowserOfTheEventToo(): void
+    {
+        $other = $this->visit('/guestbook/lobby');
+
+        $this->visit('/guestbook/lobby')
+            ->click('#shout')
+            ->assertNotDispatched('toast')
+            ->receive()
+            ->assertToast('Listen, everyone');
+
+        $other->receive()->assertToast('Listen, everyone');
+    }
+
+    public function testAPushedToastGoesOnlyToTheUrlOfThePush(): void
+    {
+        $other = $this->visit('/guestbook/kitchen');
+        $this->visit('/guestbook/lobby')->click('#wave');
+
+        $other->receive()->assertNotDispatched('toast');
+    }
+
+    public function testAToastOfAnotherProcessHasNoSender(): void
+    {
+        $page = $this->visit('/guestbook/lobby');
+        $streams = static::getContainer()->get('phem.streams');
+        \assert($streams instanceof Streams);
+
+        $streams->toPage('App\Ui\Push\GuestbookPage')->toast('Back in 5 minutes', ToastType::Warning, 0, data: ['until' => '12:05']);
+        $streams->flush();
+
+        [$update] = $this->updates();
+        self::assertSame('<turbo-stream action="phem-toast" data-phem-toast="{&quot;message&quot;:&quot;Back in 5 minutes&quot;,&quot;type&quot;:&quot;warning&quot;,&quot;duration&quot;:0,&quot;data&quot;:{&quot;until&quot;:&quot;12:05&quot;}}"></turbo-stream>', $update['data']);
+
+        $page->receive()->assertDispatched('toast', ['message' => 'Back in 5 minutes', 'type' => 'warning', 'duration' => 0, 'data' => ['until' => '12:05']]);
+    }
+
+    public function testAToastOfAComponentShowsOnlyInThePagesWithAnInstanceOfItsKey(): void
+    {
+        $page = $this->visit('/likes');
+        $streams = static::getContainer()->get('phem.streams');
+        \assert($streams instanceof Streams);
+
+        $streams->toComponent('App\Ui\Push\GuestbookLikes', ['room' => 'attic'])->toast('A like in the attic');
+        $streams->flush();
+        $page->receive()->assertNotDispatched('toast');
+
+        $streams->toComponent('App\Ui\Push\GuestbookLikes', ['room' => 'hall'])->toast('A like in the hall');
+        $streams->toComponent('App\Ui\Push\GuestbookLikes')->toast('A like somewhere');
+        $streams->flush();
+        $page->receive()->assertToast('A like in the hall')->assertToast('A like somewhere');
+    }
+
+    public function testThePageThatAHandlerRedirectsFromDoesNotShowItsPushedToast(): void
+    {
+        $other = $this->visit('/guestbook/lobby');
+        $page = $this->visit('/guestbook/lobby')->click('#leave')->assertRedirect('/guestbook/kitchen');
+
+        [$update] = $this->updates();
+        self::assertMatchesRegularExpression('/data-phem-sender="[0-9a-f]{24}"/', $update['data']);
+
+        $page->receive()->assertNotDispatched('toast');
+        $other->receive()->assertToast('Someone left');
+    }
+
+    public function testTheToastsGoOutAfterTheOtherUpdatesOfTheRequest(): void
+    {
+        $streams = static::getContainer()->get('phem.streams');
+        \assert($streams instanceof Streams);
+        $topics = static::getContainer()->get('phem.topics');
+        \assert($topics instanceof Topics);
+
+        // The toast to all the URLs comes first, and the refresh of one URL (as an entity change
+        // at the commit) after it.
+        $streams->toPage('App\Ui\Push\GuestbookPage')->toast('Someone signed');
+        $streams->toPage('App\Ui\Push\GuestbookPage', ['room' => 'lobby'])->refresh('stats')->toast('In the lobby');
+        $streams->flush();
+
+        $updates = $this->updates();
+        self::assertSame([$topics->toPage('App\Ui\Push\GuestbookPage', ['room' => 'lobby'])], $updates[0]['topics']);
+        self::assertSame('<turbo-stream action="phem-refresh" target="stats"></turbo-stream>', $updates[0]['data']);
+        self::assertSame([$topics->toPage('App\Ui\Push\GuestbookPage')], $updates[1]['topics']);
+        self::assertStringContainsString('Someone signed', $updates[1]['data']);
+        self::assertSame([$topics->toPage('App\Ui\Push\GuestbookPage', ['room' => 'lobby'])], $updates[2]['topics']);
+        self::assertStringContainsString('In the lobby', $updates[2]['data']);
+        self::assertCount(3, $updates);
+    }
+
+    public function testAPushedToastThatJsonCannotEncodeIsAnInvalidArgument(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('The toast cannot be JSON: Inf and NaN cannot be JSON encoded.');
+
+        $streams = static::getContainer()->get('phem.streams');
+        \assert($streams instanceof Streams);
+        $streams->toPage('App\Ui\Push\GuestbookPage')->toast('Done', data: ['ratio' => \NAN]);
+    }
+
+    public function testAPushedToastHasAMessage(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('The message of a toast cannot be empty.');
+
+        $streams = static::getContainer()->get('phem.streams');
+        \assert($streams instanceof Streams);
+        $streams->toPage('App\Ui\Push\GuestbookPage')->toast(' ');
     }
 
     public function testAnotherActionKeepsAnEmptyTarget(): void

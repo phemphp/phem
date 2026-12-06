@@ -2579,9 +2579,9 @@ $this->toasts->error('The schedule starts before it ends.');
 $this->toasts->success('Saved', 8000);
 ```
 
-An empty message, or a duration below 0 or above `Toasts::MAX_DURATION` (2147483647 ms), throws an `InvalidArgumentException`.
+An empty message, or a duration below 0 or above `Toast::MAX_DURATION` (2147483647 ms), throws an `InvalidArgumentException`.
 
-Toasts arrive with an event's response, or on the next page after a redirect (see [Show a Toast After a Redirect](#show-a-toast-after-a-redirect)). A handler that fails shows none, and neither does a page load that renders. A toast is a `phem:toast` [browser event](events.md#send-events-to-your-javascript) with a detail like `{"message": "Saved", "type": "success"}`, and the `show` action turns any other browser event's detail into a toast: `data-action="phem:saved@window->phem-toast#show"`.
+Toasts arrive with an event's response, on the next page after a redirect (see [Show a Toast After a Redirect](#show-a-toast-after-a-redirect)), or in other browsers through a push: `$streams->toPage(BoardPage::class)->toast('Ana moved PHEM-12')` (see [Show a Toast in Other Browsers](real-time.md#show-a-toast-in-other-browsers)). A handler that fails shows none, and neither does a page load that renders. A toast is a `phem:toast` [browser event](events.md#send-events-to-your-javascript) with a detail like `{"message": "Saved", "type": "success"}`, and the `show` action turns any other browser event's detail into a toast: `data-action="phem:saved@window->phem-toast#show"`.
 
 The same type, title and message as a toast already on screen doesn't stack a second one: it restarts the existing toast's timer. So two quick `$reply->toast('Saved')` calls show one toast.
 

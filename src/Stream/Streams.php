@@ -18,12 +18,14 @@ use Phem\Rendering\FeedIdentity;
 use Phem\Rendering\FeedItemToken;
 use Phem\Rendering\Renderer;
 use Phem\Routing\PageName;
+use Phem\Toast;
 use Symfony\Contracts\Service\ResetInterface;
 
 /**
  * Pushes Turbo Streams to the open pages with #[Broadcast], or with a component with
  * #[Broadcast], through the Mercure hub:
- * `$streams->toPage(GuestbookPage::class)->prepend('entries', <li>{{ entry.message }}</li>)`.
+ * `$streams->toPage(GuestbookPage::class)->prepend('entries', <li>{{ entry.message }}</li>)`, or
+ * a toast: `$streams->toPage(BoardPage::class)->toast('Ana moved PHEM-12')`.
  *
  * The markup is plain markup: an event handler or a `phem:bind` in it throws, so use refresh()
  * for interactive content. The same markup goes to all the viewers of the page: do not push data
@@ -86,16 +88,24 @@ final class Streams implements ResetInterface
     }
 
     /**
-     * Publishes the streams that wait, one update for each topic, in their order. Phem calls it
-     * at the end of a request, of a command, and of a message of a Messenger worker: call it in
-     * another long process.
+     * Publishes the streams that wait, one update for each topic, in their order. The toasts go
+     * last, in their own updates: a browser gets the refreshes of all the topics before a toast,
+     * also the refreshes of an entity change after the handler, so the toast waits for them (see
+     * PageStreams::toast()). Phem calls it at the end of a request, of a command, and of a message
+     * of a Messenger worker: call it in another long process.
      */
     public function flush(): void
     {
         $updates = [];
+        $toasts = [];
         $refreshes = [];
         foreach ($this->queue as [$topic, $stream]) {
             $html = $stream->toHtml();
+
+            if (TurboStream::TOAST === $stream->action) {
+                $toasts[$topic] = ($toasts[$topic] ?? '').$html;
+                continue;
+            }
 
             // The same refresh of a handler and of an entity change goes out once.
             if (TurboStream::REFRESH === $stream->action) {
@@ -111,8 +121,10 @@ final class Streams implements ResetInterface
 
         $this->queue = [];
 
-        foreach ($updates as $topic => $data) {
-            $this->publisher->publish([$topic], $data, $this->private);
+        foreach ([$updates, $toasts] as $group) {
+            foreach ($group as $topic => $data) {
+                $this->publisher->publish([$topic], $data, $this->private);
+            }
         }
     }
 
@@ -129,6 +141,30 @@ final class Streams implements ResetInterface
         }
 
         $this->queue[] = [$topic, $stream];
+    }
+
+    /**
+     * A toast in the pages of the topic: in the pages with an element of `$targets` only, when it
+     * is not null. A toast of an event request, with no `$toSender`, gets the token of the event:
+     * the browser that sent the event does not show it (see SenderToken).
+     *
+     * @throws \InvalidArgumentException for a toast that JSON cannot encode (NAN, INF or text that
+     *                                   is not UTF-8)
+     *
+     * @internal see PageStreams
+     */
+    public function toast(string $topic, ?string $targets, Toast $toast, bool $toSender): void
+    {
+        try {
+            $detail = json_encode($toast->detail(), \JSON_THROW_ON_ERROR | \JSON_UNESCAPED_UNICODE | \JSON_UNESCAPED_SLASHES);
+        } catch (\JsonException $e) {
+            throw new \InvalidArgumentException(\sprintf('The toast cannot be JSON: %s.', $e->getMessage()), 0, $e);
+        }
+
+        $data = ['phem-toast' => $detail];
+        $sender = $toSender ? null : $this->sender->forToast();
+
+        $this->add($topic, new TurboStream(TurboStream::TOAST, $targets, many: null !== $targets, sender: $sender, data: $data));
     }
 
     /**

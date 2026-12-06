@@ -8,6 +8,18 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- A push can show a toast in the other browsers: `$streams->toPage(BoardPage::class,
+  ['project' => $project])->toast('Ana moved PHEM-12 to Review', title: 'Board')`. It takes the
+  arguments of `Reply::toast()` and shows in the `phem-toast` element of each page, with no
+  JavaScript. Phem publishes the toasts of a request after its other updates, so a toast shows
+  after the refreshes of the request on every topic (also those of `#[Broadcast(on: ...)]`). The
+  page that sent the event does not show it, as it has its own reply: also the page under a modal
+  and a page that the handler redirects from. Pass `toSender: true` to show it there too. With
+  `toComponent()`, only the pages with an instance of the component (of its key) after the
+  refresh show it. `ComponentTester::receive()` collects the pushed toasts for `assertToast()`.
+- **Breaking** `Toasts::MAX_DURATION` moved to `Toast::MAX_DURATION`, and the checks of a toast
+  to `Toast::create()`.
+
 - The subject of an `#[IsGranted]` on a page can name a `#[Path]` property:
   `#[IsGranted('PROJECT_VIEW', subject: 'project')]` on `#[Page('/p/{key:project}')]` with
   `#[Path] public Project $project` gives the voter the `Project` entity, for the render of the

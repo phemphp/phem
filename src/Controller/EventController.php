@@ -196,7 +196,7 @@ final class EventController
         if (null !== $outcome->redirect) {
             // The browser visits the URL: the page does not render, and the next page shows its
             // browser events.
-            return self::redirect($outcome->redirect, $this->dispatcher->dispatched());
+            return self::redirect($outcome->redirect, $this->dispatcher->dispatched(), $this->sender->issued());
         }
 
         // A new access token for the hub, before the old one expires (see Subscription).
@@ -216,10 +216,15 @@ final class EventController
         // The morphs go first: a feed stream can change an element of a morph (see FeedStreams).
         $data = ['streams' => $this->streams->updates($tree->changedFibers(), $tree->shape).$this->feeds->of($tree), 'changes' => $changes, 'signature' => $signature, 'query' => ['values' => (object) $query['values'], 'push' => $query['push']], 'events' => $this->dispatcher->dispatched()];
 
-        // The refreshes of this event skip the fibers that it rendered, in this browser.
+        // The refreshes of this event skip the fibers that it rendered, in this browser, and its
+        // toasts do not show (see Phem\Stream\PageStreams::toast()). With no refresh, there is no
+        // `rendered`: the browser syncs its other tabs itself (see TabSync).
         if (null !== $token = $this->sender->issued()) {
             $data['sender'] = $token;
-            $data['rendered'] = array_map(static fn (Fiber $f): string => $f->id, $tree->rendered());
+
+            if ($this->sender->refreshes()) {
+                $data['rendered'] = array_map(static fn (Fiber $f): string => $f->id, $tree->rendered());
+            }
         }
 
         if ($outcome->clearFiles) {
@@ -261,15 +266,20 @@ final class EventController
 
     /**
      * The answer of a redirect: its URL and the browser events for the next page, with the
-     * headers and the cookies of the redirect response.
+     * headers and the cookies of the redirect response. The token of the event (`sender`): the
+     * page that leaves does not show the toasts of the event (see Phem\Stream\PageStreams::toast()).
      *
      * @param list<array{name: string, detail: mixed}> $events
      */
-    private static function redirect(RedirectResponse $response, array $events): JsonResponse
+    private static function redirect(RedirectResponse $response, array $events, ?string $sender): JsonResponse
     {
         $data = ['redirect' => self::redirectUrl($response)];
         if ([] !== $events) {
             $data['events'] = $events;
+        }
+
+        if (null !== $sender) {
+            $data['sender'] = $sender;
         }
 
         $json = self::json($data);

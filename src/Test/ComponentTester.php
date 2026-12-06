@@ -108,6 +108,13 @@ final class ComponentTester
      */
     private array $sent = [];
     /**
+     * The toasts of the pushes of receive() (see Phem\Stream\PageStreams::toast()): they show
+     * after the refresh of the pushes.
+     *
+     * @var list<array{targets: string|null, detail: mixed}>
+     */
+    private array $pushedToasts = [];
+    /**
      * The number of the published updates that the page saw.
      */
     private int $seen;
@@ -454,6 +461,7 @@ final class ComponentTester
 
         $updates = ($this->updates)();
         $refresh = false;
+        $this->pushedToasts = [];
         foreach (\array_slice($updates, $this->seen) as $update) {
             if ([] !== array_intersect($update['topics'], $topics)) {
                 $refresh = $this->push($update['data']) || $refresh;
@@ -464,10 +472,28 @@ final class ComponentTester
         $this->dispatched = [];
         $this->announced = [];
 
-        if (!$refresh || [] === $this->stale) {
-            return $this;
+        if ($refresh && [] !== $this->stale) {
+            $this->refresh();
         }
 
+        // As the browser: the pushed toasts show after the refresh, in a page with an element of
+        // their `targets` then.
+        foreach ($this->pushedToasts as ['targets' => $targets, 'detail' => $detail]) {
+            if (null === $targets || null !== $this->document->querySelector($targets)) {
+                $this->dispatched[] = ['name' => 'toast', 'detail' => $detail];
+            }
+        }
+
+        $this->pushedToasts = [];
+
+        return $this;
+    }
+
+    /**
+     * Sends the refresh of the pushes of receive(), with the stale components.
+     */
+    private function refresh(): void
+    {
         $refreshEvent = [null, ['type' => 'refresh', 'value' => null, 'checked' => null, 'key' => null, 'form' => null, 'refresh' => true]];
         $this->send($refreshEvent);
 
@@ -479,8 +505,6 @@ final class ComponentTester
 
             $this->send($refreshEvent);
         }
-
-        return $this;
     }
 
     /**
@@ -836,8 +860,14 @@ final class ComponentTester
 
             if (null !== $result->redirect) {
                 // The browser leaves the page: the next events do not run, and the next page shows
-                // the browser events of the redirect. The page that leaves showed the others.
+                // the browser events of the redirect. The page that leaves showed the others, and
+                // does not show the toasts that the event pushed.
                 $this->dispatched = $result->dispatched;
+
+                if (null !== $result->sender) {
+                    $this->sent[$result->sender] = [];
+                }
+
                 break;
             }
 
@@ -899,15 +929,16 @@ final class ComponentTester
 
         $message = HTMLDocument::createFromString('<!DOCTYPE html><html><head></head><body>'.$data.'</body></html>', \LIBXML_NOERROR, 'UTF-8');
         $refresh = false;
+        // The actions of Phem: they change no HTML, and return whether a component is stale.
+        $own = [
+            TurboStream::REFRESH => $this->markRefresh(...),
+            TurboStream::FEED => $this->markFeed(...),
+            TurboStream::TOAST => $this->pushToast(...),
+        ];
         foreach ($message->querySelectorAll('turbo-stream') as $stream) {
             $action = (string) $stream->getAttribute('action');
-            if (TurboStream::REFRESH === $action) {
-                $refresh = $this->markRefresh($stream) || $refresh;
-                continue;
-            }
-
-            if (TurboStream::FEED === $action) {
-                $refresh = $this->markFeed($stream) || $refresh;
+            if (isset($own[$action])) {
+                $refresh = $own[$action]($stream) || $refresh;
                 continue;
             }
 
@@ -952,6 +983,23 @@ final class ComponentTester
         }
 
         return $refresh;
+    }
+
+    /**
+     * A toast of a push (see Phem\Stream\PageStreams::toast()): not the toast of an event of
+     * this page. receive() shows it after the refresh. Returns false: a toast makes no component
+     * stale.
+     */
+    private function pushToast(Element $stream): bool
+    {
+        $sender = $stream->getAttribute('data-phem-sender');
+        if (null !== $sender && isset($this->sent[$sender])) {
+            return false;
+        }
+
+        $this->pushedToasts[] = ['targets' => $stream->getAttribute('targets'), 'detail' => json_decode((string) $stream->getAttribute('data-phem-toast'), true)];
+
+        return false;
     }
 
     /**

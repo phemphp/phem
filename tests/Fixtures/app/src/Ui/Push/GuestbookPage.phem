@@ -4,9 +4,10 @@ namespace App\Ui\Push;
 
 use Phem\Attribute\{Component, Page, Path, Prop, State, Broadcast, BroadcastKey};
 use Phem\Event;
-use Phem\Node;
+use Phem\{Node, Reply, ToastType};
 use Phem\Stream\Streams;
 use Phem\Tests\Fixtures\Guestbook;
+use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
@@ -167,6 +168,30 @@ final class GuestbookForm
         $this->streams->toComponent(GuestbookInbox::class)->refresh('inbox');
     }
 
+    // A toast in the other browsers of the room, after the refresh of the stats: the browser of
+    // the event shows its own toast.
+    public function wave(Reply $reply): void
+    {
+        $reply->toast('You waved');
+        $this->streams->toPage(GuestbookPage::class, ['room' => $this->room])
+            ->refresh('stats')
+            ->toast('Someone waved', ToastType::Info, title: 'Guestbook', anchor: 'stats');
+    }
+
+    // A toast that the browser of the event shows too.
+    public function shout(): void
+    {
+        $this->streams->toPage(GuestbookPage::class, ['room' => $this->room])->toast('Listen, everyone', toSender: true);
+    }
+
+    // A toast of a handler that redirects: the page that leaves does not show it.
+    public function leave(): RedirectResponse
+    {
+        $this->streams->toPage(GuestbookPage::class, ['room' => $this->room])->toast('Someone left');
+
+        return new RedirectResponse('/guestbook/kitchen');
+    }
+
     // A page with no #[Broadcast] gets no streams.
     public function elsewhere(): void
     {
@@ -187,6 +212,9 @@ final class GuestbookForm
                 <button id="board" type="button" onClick={{ board }}>Board</button>
                 <button id="inbox" type="button" onClick={{ inbox }}>Inbox</button>
                 <button id="elsewhere" type="button" onClick={{ elsewhere }}>Elsewhere</button>
+                <button id="wave" type="button" onClick={{ wave }}>Wave</button>
+                <button id="shout" type="button" onClick={{ shout }}>Shout</button>
+                <button id="leave" type="button" onClick={{ leave }}>Leave</button>
             </form>
         );
     }

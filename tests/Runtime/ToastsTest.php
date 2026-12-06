@@ -134,14 +134,14 @@ final class ToastsTest extends TestCase
     public function testShowRejectsADurationThatTheBrowserCannotWait(): void
     {
         $dispatcher = new BrowserEventDispatcher();
-        new Toasts($dispatcher)->info('Kept', Toasts::MAX_DURATION);
+        new Toasts($dispatcher)->info('Kept', Toast::MAX_DURATION);
 
-        self::assertSame(Toasts::MAX_DURATION, $dispatcher->dispatched()[0]['detail']['duration']);
+        self::assertSame(Toast::MAX_DURATION, $dispatcher->dispatched()[0]['detail']['duration']);
 
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage('The duration of a toast is from 0 to 2147483647 ms, 2147483648 given. Give 0 to keep the toast until the user closes it.');
 
-        new Toasts($dispatcher)->info('Gone', Toasts::MAX_DURATION + 1);
+        new Toasts($dispatcher)->info('Gone', Toast::MAX_DURATION + 1);
     }
 
     public function testFromDetailReadsTheDetailAsTheController(): void

@@ -3096,6 +3096,151 @@ describe("pushes", () => {
     expect(document.getElementById("phem-root").hasAttribute("data-phem-push-pending")).toBe(false)
   })
 
+  describe("of a toast", () => {
+    const toast = (detail, attrs = "") => `<turbo-stream action="phem-toast" data-phem-toast="${JSON.stringify(detail).replaceAll('"', "&quot;")}"${attrs}></turbo-stream>`
+    let toasts
+
+    // The `phem:toast` events that reach the window, as the `phem-toast` controller gets them.
+    const listen = (event) => toasts.push({ detail: event.detail, page: document.getElementById("stats")?.textContent ?? null, target: event.target.id })
+
+    beforeEach(() => {
+      toasts = []
+      window.addEventListener("phem:toast", listen)
+    })
+
+    afterEach(() => window.removeEventListener("phem:toast", listen))
+
+    it("dispatches the toast on the root element", async () => {
+      const source = await subscribe('<p id="stats">1 entry</p>')
+
+      source.push(toast({ message: "Ana moved PHEM-12", type: "info", title: "Board" }))
+
+      await vi.waitFor(() => expect(toasts).toEqual([{ detail: { message: "Ana moved PHEM-12", type: "info", title: "Board" }, page: "1 entry", target: "phem-root" }]))
+      expect(fetch).not.toHaveBeenCalled()
+    })
+
+    it("shows the toast after the refresh of the same push", async () => {
+      const source = await subscribe('<p id="stats" data-phem-c="s1">1 entry</p>')
+      const root = document.getElementById("phem-root")
+      respond('<p id="stats" data-phem-c="s1">2 entries</p>')
+
+      source.push(`<turbo-stream action="phem-refresh" target="stats"></turbo-stream>${toast({ message: "Ana added an entry", anchor: "stats" })}`)
+      await vi.waitFor(() => expect(root.hasAttribute("data-phem-push-pending")).toBe(false))
+
+      // The toast shows the new page: its anchor can be a new element.
+      expect(fetch).toHaveBeenCalledTimes(1)
+      expect(toasts).toEqual([{ detail: { message: "Ana added an entry", anchor: "stats" }, page: "2 entries", target: "phem-root" }])
+    })
+
+    it("shows the toast after the streams of the same push render", async () => {
+      const source = await subscribe('<p id="stats">1 entry</p>')
+
+      source.push(stream("update", "stats", "2 entries") + toast({ message: "Ana added an entry" }))
+
+      await vi.waitFor(() => expect(toasts).toEqual([{ detail: { message: "Ana added an entry" }, page: "2 entries", target: "phem-root" }]))
+    })
+
+    it("does not show the toast of its own event", async () => {
+      const markup = '<button data-phem-on-click="c1.move">Move</button>'
+      const source = await subscribe(markup)
+      const root = document.getElementById("phem-root")
+      respond(markup, {}, { sender: "t1" })
+      const done = nextDone()
+      click("button")
+      await done
+
+      source.push(toast({ message: "Ana moved PHEM-12" }, ' data-phem-sender="t1"'))
+      // The token of an event of another page: the toast shows, after the toast of the event.
+      source.push(toast({ message: "Bob moved PHEM-13" }, ' data-phem-sender="t2"'))
+
+      await vi.waitFor(() => expect(toasts.map(({ detail }) => detail.message)).toEqual(["Bob moved PHEM-13"]))
+      expect(root.hasAttribute("data-phem-push-pending")).toBe(false)
+    })
+
+    it("does not show the toast of an event of another root of the document", async () => {
+      const markup = '<button data-phem-on-click="c1.move">Move</button>'
+      await subscribe(markup)
+      respond(markup, {}, { sender: "t3" })
+      const done = nextDone()
+      click("button")
+      await done
+
+      // Another root (as the page under a modal, or the next page) gets the push.
+      const source = await subscribe('<p id="stats">1 entry</p>')
+      source.push(toast({ message: "Ana moved PHEM-12" }, ' data-phem-sender="t3"'))
+      source.push(toast({ message: "Bob moved PHEM-13" }, ' data-phem-sender="t4"'))
+
+      await vi.waitFor(() => expect(toasts.map(({ detail }) => detail.message)).toEqual(["Bob moved PHEM-13"]))
+    })
+
+    it("does not show the toast of an event that redirected", async () => {
+      const source = await subscribe('<button data-phem-on-click="c1.archive">Archive</button>')
+      fetch.mockResolvedValueOnce(new Response(JSON.stringify({ redirect: "/board", sender: "t5" }), { status: 200, headers: { "Content-Type": "application/json" } }))
+      const done = nextDone()
+      click("button")
+      await done
+      expect(Turbo.visit).toHaveBeenCalled()
+
+      source.push(toast({ message: "Ana archived PHEM-12" }, ' data-phem-sender="t5"'))
+      source.push(toast({ message: "Bob archived PHEM-13" }))
+
+      await vi.waitFor(() => expect(toasts.map(({ detail }) => detail.message)).toEqual(["Bob archived PHEM-13"]))
+    })
+
+    it("shows the toast after the refresh of an earlier push", async () => {
+      const source = await subscribe('<p id="stats" data-phem-c="s1">1 entry</p>')
+      const root = document.getElementById("phem-root")
+      respond('<p id="stats" data-phem-c="s1">2 entries</p>')
+
+      // The refresh of an entity change on one topic, and the toast on another topic.
+      source.push('<turbo-stream action="phem-refresh" target="stats"></turbo-stream>')
+      source.push(toast({ message: "Ana added an entry" }))
+      await vi.waitFor(() => expect(root.hasAttribute("data-phem-push-pending")).toBe(false))
+
+      expect(toasts).toEqual([{ detail: { message: "Ana added an entry" }, page: "2 entries", target: "phem-root" }])
+    })
+
+    it("does not wait for a refresh that starts after the toast", async () => {
+      const source = await subscribe('<p id="stats" data-phem-c="s1">1 entry</p>')
+      const root = document.getElementById("phem-root")
+      let release
+      fetch.mockImplementationOnce(() => new Promise((resolve) => (release = resolve)))
+
+      source.push(`<turbo-stream action="phem-refresh" target="stats"></turbo-stream>${toast({ message: "Ana added an entry" })}`)
+      await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(1))
+
+      // Another push while the refresh of the toast runs: the toast does not wait for its refresh.
+      respond('<p id="stats" data-phem-c="s1">3 entries</p>')
+      source.push('<turbo-stream action="phem-refresh" target="stats"></turbo-stream>')
+      release(new Response(JSON.stringify(answer('<p id="stats" data-phem-c="s1">2 entries</p>')), { status: 200, headers: { "Content-Type": "application/json" } }))
+
+      await vi.waitFor(() => expect(toasts.map(({ page }) => page)).toEqual(["2 entries"]))
+      expect(root.hasAttribute("data-phem-push-pending")).toBe(true)
+      // The second refresh, before the next test.
+      await vi.waitFor(() => expect(root.hasAttribute("data-phem-push-pending")).toBe(false))
+    })
+
+    it("shows the toast of a component when the refresh adds an instance of its key", async () => {
+      const source = await subscribe('<ul id="cards" data-phem-c="l1"></ul>')
+      const root = document.getElementById("phem-root")
+      respond('<ul id="cards" data-phem-c="l1"><li data-phem-c="b1" data-phem-broadcast="all task13">PHEM-13</li></ul>')
+
+      source.push(`<turbo-stream action="phem-refresh" target="cards"></turbo-stream>${toast({ message: "Ana added PHEM-13" }, ' targets="[data-phem-broadcast~=&quot;task13&quot;]"')}`)
+      await vi.waitFor(() => expect(root.hasAttribute("data-phem-push-pending")).toBe(false))
+
+      expect(toasts.map(({ detail }) => detail.message)).toEqual(["Ana added PHEM-13"])
+    })
+
+    it("shows the toast of a component only in a page with an instance of its key", async () => {
+      const source = await subscribe('<p data-phem-c="b1" data-phem-broadcast="all post1">1</p>')
+
+      source.push(toast({ message: "A like on post 2" }, ' targets="[data-phem-broadcast~=&quot;post2&quot;]"'))
+      source.push(toast({ message: "A like on post 1" }, ' targets="[data-phem-broadcast~=&quot;post1&quot;]"'))
+
+      await vi.waitFor(() => expect(toasts.map(({ detail }) => detail.message)).toEqual(["A like on post 1"]))
+    })
+  })
+
   it("morphs the keys of a component with #[Broadcast] after an event", async () => {
     await subscribe('<button id="next" data-phem-on-click="b1.next" data-phem-c="b1" data-phem-broadcast="all post1">Next</button>')
     const streams = '<turbo-stream action="replace" method="morph" targets="[data-phem-c=b1]"><template><button id="next" data-phem-on-click="b1.next" data-phem-c="b1" data-phem-broadcast="all post2">Next</button></template></turbo-stream>'

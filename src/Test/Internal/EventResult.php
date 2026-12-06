@@ -54,10 +54,11 @@ final class EventResult
 
     /**
      * @param list<array{name: string, detail: mixed}> $dispatched the browser events that the next page shows
+     * @param string|null                              $sender     the token of the toasts of the event (see Phem\Stream\SenderToken)
      */
-    public static function redirect(string $url, array $dispatched = []): self
+    public static function redirect(string $url, array $dispatched = [], ?string $sender = null): self
     {
-        return new self(dispatched: $dispatched, redirect: $url);
+        return new self(dispatched: $dispatched, sender: $sender, redirect: $url);
     }
 
     public static function reload(): self

@@ -22,11 +22,6 @@ namespace Phem;
  */
 final class Toasts
 {
-    /**
-     * The longest duration in ms: the browser runs a longer timer at once.
-     */
-    public const MAX_DURATION = 2_147_483_647;
-
     public function __construct(
         private readonly BrowserEventDispatcher $dispatcher,
     ) {
@@ -35,9 +30,9 @@ final class Toasts
     /**
      * @param ToastType|null             $type     a type, or null for a toast with no type
      * @param int|null                   $duration the time on the screen in ms (up to
-     *                                             MAX_DURATION), `0` to keep the toast until its
-     *                                             close button, or null for the `duration` value of
-     *                                             the controller
+     *                                             Toast::MAX_DURATION), `0` to keep the toast until
+     *                                             its close button, or null for the `duration`
+     *                                             value of the controller
      * @param string|null                $title    a short title above the message
      * @param string|null                $id       a toast with the id of a toast on the screen
      *                                             updates it
@@ -65,31 +60,7 @@ final class Toasts
         ?string $anchor = null,
         ?string $viewport = null,
     ): void {
-        if ('' === trim($message)) {
-            throw new \InvalidArgumentException('The message of a toast cannot be empty.');
-        }
-
-        if (null !== $title && '' === trim($title)) {
-            throw new \InvalidArgumentException('The title of a toast cannot be empty. Give null for a toast with no title.');
-        }
-
-        if (null !== $duration && ($duration < 0 || $duration > self::MAX_DURATION)) {
-            throw new \InvalidArgumentException(\sprintf('The duration of a toast is from 0 to %d ms, %d given. Give 0 to keep the toast until the user closes it.', self::MAX_DURATION, $duration));
-        }
-
-        foreach (['id' => $id, 'action' => $action, 'anchor' => $anchor, 'viewport' => $viewport] as $name => $value) {
-            if (null !== $value && '' === trim($value)) {
-                throw new \InvalidArgumentException(\sprintf('The %s of a toast cannot be empty. Give null for a toast with no %1$s.', $name));
-            }
-        }
-
-        foreach ($data as $key => $value) {
-            if (!\is_string($key) || (null !== $value && !\is_scalar($value))) {
-                throw new \InvalidArgumentException('The data of a toast is an array of names and texts, numbers, booleans or null: the template shows each one in its `[data-phem-toast-data]` part.');
-            }
-        }
-
-        $this->dispatcher->dispatch('toast', new Toast($message, $type, $duration, $title, $id, $action, $data, $anchor, $viewport)->detail());
+        $this->dispatcher->dispatch('toast', Toast::create($message, $type, $duration, $title, $id, $action, $data, $anchor, $viewport)->detail());
     }
 
     public function info(string $message, ?int $duration = null, ?string $title = null): void

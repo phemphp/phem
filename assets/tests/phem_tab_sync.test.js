@@ -241,6 +241,26 @@ describe("the sync between tabs", () => {
     await vi.waitFor(() => expect(tab.messages).toEqual([{ path: window.location.pathname }]))
   })
 
+  it("tells the other tabs after an event that pushed only a toast: the hub refreshes nothing", async () => {
+    vi.stubGlobal(
+      "EventSource",
+      class {
+        static OPEN = 1
+        readyState = 1
+        addEventListener() {}
+        close() {}
+      },
+    )
+    await mount(PAGE, `${ROOT} data-phem-stream-value="/.well-known/mercure?match=x"`)
+    const tab = otherTab()
+    // A `sender` with no `rendered`: the token of a toast, not of a refresh.
+    respond(PAGE, {}, { sender: "t1" })
+    click("#add")
+    await nextDone()
+
+    await vi.waitFor(() => expect(tab.messages).toEqual([{ path: window.location.pathname }]))
+  })
+
   it("refreshes a page that Turbo shows again from its cache after a message of the time it was away", async () => {
     await mount(PAGE, ROOT)
     await leave()

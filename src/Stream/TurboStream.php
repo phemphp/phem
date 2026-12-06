@@ -18,7 +18,8 @@ use Phem\Dom\Attributes;
 /**
  * One Turbo Stream of a push (see PageStreams), or of the feeds of an event (see
  * Phem\Http\FeedStreams): an action on the element with the `target` id, or on the elements of
- * the `targets` CSS selector. `refresh` is the action of Phem (`phem-refresh`): it has no content.
+ * the `targets` CSS selector. REFRESH, FEED and TOAST are the actions of Phem: they have no
+ * content.
  *
  * @internal
  */
@@ -29,6 +30,11 @@ final class TurboStream
      * The action of Phem for an item of a feed (see FeedPush): it has no content.
      */
     public const FEED = 'phem-feed';
+    /**
+     * The action of Phem for a toast (see PageStreams::toast()): the detail of the `phem:toast`
+     * browser event is in `data-phem-toast`.
+     */
+    public const TOAST = 'phem-toast';
 
     /**
      * @param string                $action  a Turbo Stream action, or REFRESH
@@ -36,8 +42,8 @@ final class TurboStream
      * @param string|null           $content the HTML of the template, or null for `remove` and REFRESH
      * @param bool                  $morph   `method="morph"` (for `replace` and `update`)
      * @param bool                  $many    the target is a CSS selector (`targets`)
-     * @param string|null           $sender  the token of the event of a refresh (see SenderToken)
-     * @param array<string, string> $data    the `data-*` attributes, with no prefix (for FEED)
+     * @param string|null           $sender  the token of the event of a refresh or a toast (see SenderToken)
+     * @param array<string, string> $data    the `data-*` attributes, with no prefix (for FEED and TOAST)
      */
     public function __construct(
         public readonly string $action,

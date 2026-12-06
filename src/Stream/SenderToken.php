@@ -16,15 +16,16 @@ namespace Phem\Stream;
 use Symfony\Contracts\Service\ResetInterface;
 
 /**
- * The token of the refreshes of an event (see Streams): each refresh that an event request sends
- * has it. The browser that sent the event does not render again the fibers that the event
- * rendered.
+ * The token of the refreshes and the toasts of an event (see Streams): each refresh that an event
+ * request sends has it. The browser that sent the event does not render again the fibers that the
+ * event rendered, and does not show a toast with the token (see PageStreams::toast()).
  */
 final class SenderToken implements ResetInterface
 {
     private bool $event = false;
     private bool $refresh = false;
     private ?string $token = null;
+    private bool $refreshed = false;
 
     /**
      * The handlers of an event of a browser run: their refreshes get the token.
@@ -60,11 +61,32 @@ final class SenderToken implements ResetInterface
      */
     public function forRefresh(): ?string
     {
+        $this->refreshed = $this->refreshed || $this->event;
+
+        return $this->forToast();
+    }
+
+    /**
+     * The token for a toast that the browser of the event does not show: the token of a refresh,
+     * but the event has no refresh because of it. Else null.
+     */
+    public function forToast(): ?string
+    {
         return $this->event ? $this->token ??= bin2hex(random_bytes(12)) : null;
     }
 
     /**
-     * The token of this event, or null when no refresh has it.
+     * Whether a refresh has the token (see forRefresh()): the hub refreshes the other tabs of the
+     * browser.
+     */
+    public function refreshes(): bool
+    {
+        return $this->refreshed;
+    }
+
+    /**
+     * The token of this event, or null when no refresh and no toast has it. A token does not mean
+     * a refresh: see refreshes().
      */
     public function issued(): ?string
     {
@@ -76,5 +98,6 @@ final class SenderToken implements ResetInterface
         $this->event = false;
         $this->refresh = false;
         $this->token = null;
+        $this->refreshed = false;
     }
 }

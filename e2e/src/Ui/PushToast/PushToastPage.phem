@@ -1,0 +1,87 @@
+<?phem
+
+namespace App\Ui\PushToast;
+
+use App\Guestbook;
+use Phem\Attribute\{Component, Page, Path, Prop, State, Broadcast};
+use Phem\{Head, Node, Reply, ToastType};
+use Phem\Stream\Streams;
+
+use function App\Ui\Layout\Document;
+
+// The number of entries of the room: data with no state, so a refresh reads it again.
+#[Component]
+final class PushToastStats
+{
+    #[Prop] public string $room;
+    public int $count = 0;
+
+    public function __construct(private readonly Guestbook $guestbook)
+    {
+    }
+
+    public function mount(): void
+    {
+        $this->count = \count($this->guestbook->entries($this->room));
+    }
+
+    public function render(): Node
+    {
+        return <p id="stats">{{ count }} entries</p>;
+    }
+}
+
+// The form signs the guestbook: the browser of the event shows its reply, and the other browsers
+// of the room refresh the stats and show a toast.
+#[Component]
+final class PushToastForm
+{
+    #[Prop] public string $room;
+    #[State] public string $text = '';
+
+    public function __construct(
+        private readonly Guestbook $guestbook,
+        private readonly Streams $streams,
+    ) {
+    }
+
+    public function sign(Reply $reply): void
+    {
+        $this->guestbook->add($this->room, $this->text);
+        $reply->toast('You signed', ToastType::Success);
+
+        $this->streams->toPage(PushToastPage::class, ['room' => $this->room])
+            ->refresh('stats')
+            ->toast('Someone signed: '.$this->text, ToastType::Info, title: 'Guestbook');
+
+        $this->text = '';
+    }
+
+    public function render(): Node
+    {
+        return (
+            <form onSubmit={{ sign }}>
+                <input name="text" aria-label="Message" phem:bind={{ text }} />
+                <button id="sign" type="submit">Sign</button>
+            </form>
+        );
+    }
+}
+
+#[Page('/push-toast/{room}'), Broadcast]
+final class PushToastPage
+{
+    #[Path] public string $room;
+
+    public function render(): Node
+    {
+        return (
+            <Document>
+                <Head><title>Push toast {{ room }}</title></Head>
+                <PushToastForm room={{ room }} />
+                <PushToastStats room={{ room }} />
+                <div id="toasts" data-controller="phem-toast" data-phem-toast-duration-value={{ 0 }}></div>
+            </Document>
+        );
+    }
+}

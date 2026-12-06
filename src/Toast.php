@@ -20,6 +20,11 @@ namespace Phem;
 final class Toast
 {
     /**
+     * The longest duration in ms: the browser runs a longer timer at once.
+     */
+    public const MAX_DURATION = 2_147_483_647;
+
+    /**
      * @param ToastType|null             $type     a type, or null for a toast with no type
      * @param int|null                   $duration the time on the screen in ms, `0` to keep the
      *                                             toast until its close button, or null for the
@@ -45,6 +50,56 @@ final class Toast
         public readonly ?string $anchor = null,
         public readonly ?string $viewport = null,
     ) {
+    }
+
+    /**
+     * A toast from the arguments of Phem\Toasts::show(), after a check of each one.
+     *
+     * @param array<array-key, mixed> $data
+     *
+     * @throws \InvalidArgumentException for an empty message, an empty title (id, action, anchor,
+     *                                   viewport), data that is not a map of scalars, or a
+     *                                   duration out of range
+     */
+    public static function create(
+        string $message,
+        ?ToastType $type = null,
+        ?int $duration = null,
+        ?string $title = null,
+        ?string $id = null,
+        ?string $action = null,
+        array $data = [],
+        ?string $anchor = null,
+        ?string $viewport = null,
+    ): self {
+        if ('' === trim($message)) {
+            throw new \InvalidArgumentException('The message of a toast cannot be empty.');
+        }
+
+        if (null !== $title && '' === trim($title)) {
+            throw new \InvalidArgumentException('The title of a toast cannot be empty. Give null for a toast with no title.');
+        }
+
+        if (null !== $duration && ($duration < 0 || $duration > self::MAX_DURATION)) {
+            throw new \InvalidArgumentException(\sprintf('The duration of a toast is from 0 to %d ms, %d given. Give 0 to keep the toast until the user closes it.', self::MAX_DURATION, $duration));
+        }
+
+        foreach (['id' => $id, 'action' => $action, 'anchor' => $anchor, 'viewport' => $viewport] as $name => $value) {
+            if (null !== $value && '' === trim($value)) {
+                throw new \InvalidArgumentException(\sprintf('The %s of a toast cannot be empty. Give null for a toast with no %1$s.', $name));
+            }
+        }
+
+        $fields = [];
+        foreach ($data as $key => $value) {
+            if (!\is_string($key) || (null !== $value && !\is_scalar($value))) {
+                throw new \InvalidArgumentException('The data of a toast is an array of names and texts, numbers, booleans or null: the template shows each one in its `[data-phem-toast-data]` part.');
+            }
+
+            $fields[$key] = $value;
+        }
+
+        return new self($message, $type, $duration, $title, $id, $action, $fields, $anchor, $viewport);
     }
 
     /**
