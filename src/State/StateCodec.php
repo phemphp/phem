@@ -32,6 +32,11 @@ use Symfony\Component\HttpFoundation\Session\SessionInterface;
 final class StateCodec
 {
     /**
+     * The most HMACs of a signature: one for each session that the browser can have.
+     */
+    private const MAX_MACS = 2;
+
+    /**
      * @param string                 $secret      the `phem.secret` option (by default `kernel.secret`, from APP_SECRET)
      * @param int                    $maxAge      the `phem.state_max_age` option: the seconds that a signature is valid, 0 for no limit
      * @param bool                   $bindSession the `phem.state_bind_session` option
@@ -53,14 +58,17 @@ final class StateCodec
      * @param array<string, mixed> $state
      * @param Request|null         $request the request, for `bind_session`
      *
-     * @return array{0: string, 1: string} the JSON and its signature
+     * @return array{0: string, 1: string} the JSON and its signature: the time and an HMAC for each
+     *                                     session that the browser can have after the response
      */
     public function encode(array $state, string $page, ?Request $request = null): array
     {
         $json = StateJson::encode($state);
         $issuedAt = $this->now();
 
-        return [$json, $issuedAt.'.'.$this->sign($json, $page, $issuedAt, $request)];
+        $macs = array_map(fn (string $session): string => $this->sign($json, $page, $issuedAt, $session), $this->signedSessions($page, $request));
+
+        return [$json, $issuedAt.'.'.implode('.', $macs)];
     }
 
     /**
@@ -68,8 +76,9 @@ final class StateCodec
      */
     public function decode(string $json, string $signature, string $page, ?Request $request = null): ?array
     {
-        [$issuedAt, $mac] = explode('.', $signature, 2) + [1 => ''];
-        if (!ctype_digit($issuedAt) || !hash_equals($this->sign($json, $page, (int) $issuedAt, $request), $mac)) {
+        $parts = explode('.', $signature, self::MAX_MACS + 2);
+        $issuedAt = array_shift($parts);
+        if (!ctype_digit($issuedAt) || [] === $parts || \count($parts) > self::MAX_MACS || !$this->matches($parts, $json, $page, (int) $issuedAt, $request)) {
             return null;
         }
 
@@ -93,38 +102,92 @@ final class StateCodec
         return $this->maxAge > 0 && ctype_digit($issuedAt) && $this->now() - (int) $issuedAt > $this->maxAge;
     }
 
-    private function sign(string $json, string $page, int $issuedAt, ?Request $request): string
+    /**
+     * Whether an HMAC of the signature is for a session that the request has.
+     *
+     * @param list<string> $macs
+     */
+    private function matches(array $macs, string $json, string $page, int $issuedAt, ?Request $request): bool
     {
-        return hash_hmac('sha256', $page."\n".$issuedAt."\n".$this->session($page, $request)."\n".$json, $this->secret);
+        foreach ($this->receivedSessions($page, $request) as $session) {
+            $expected = $this->sign($json, $page, $issuedAt, $session);
+
+            foreach ($macs as $mac) {
+                if (hash_equals($expected, $mac)) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    private function sign(string $json, string $page, int $issuedAt, string $session): string
+    {
+        return hash_hmac('sha256', $page."\n".$issuedAt."\n".$session."\n".$json, $this->secret);
     }
 
     /**
-     * The session id with `bind_session`: the id of the session that the request started and
-     * keeps, or else the id in the session cookie. It does not start a session. A page with
-     * #[Cache] has no session id.
+     * The sessions of a new signature, with `bind_session`: the session that the browser has
+     * after the response. It does not start a session. A page with #[Cache] has no session.
      *
-     * A session that the request started and left empty (a render that only reads it) is not
-     * kept: Symfony sends no cookie for it, so the next request of the browser has no session.
+     * - A session that the request did not start: the id in the session cookie, or none.
+     * - A session with data: its id. Symfony sends its cookie.
+     * - A session that the request started and that is empty now (a render that only reads it,
+     *   or a session that expired on the server): its id and none. Symfony sends no cookie for an
+     *   empty session, and clears the cookie of an empty one, but a listener of the response can
+     *   still put data in it (the security token of a remember-me login).
+     *
+     * @return non-empty-list<string>
      */
-    private function session(string $page, ?Request $request): string
+    private function signedSessions(string $page, ?Request $request): array
     {
-        if (!$this->bindSession || null === $request || !$request->hasSession() || null !== $this->metadata->cache($page)) {
-            return '';
+        if (!$this->binds($page, $request)) {
+            return [''];
+        }
+
+        $session = $request->getSession();
+        if (!$session->isStarted()) {
+            return [(string) $request->cookies->get($session->getName(), '')];
+        }
+
+        if (!self::isEmpty($session)) {
+            return [$session->getId()];
+        }
+
+        return array_values(array_unique([$session->getId(), '']));
+    }
+
+    /**
+     * The sessions of the browser that sent the request: the id in its session cookie (or none),
+     * and the id of the session that the request started. A listener of the request can change
+     * the id before the event (the remember-me login of a firewall).
+     *
+     * @return non-empty-list<string>
+     */
+    private function receivedSessions(string $page, ?Request $request): array
+    {
+        if (!$this->binds($page, $request)) {
+            return [''];
         }
 
         $session = $request->getSession();
         $cookie = (string) $request->cookies->get($session->getName(), '');
 
-        if (!$session->isStarted() || ('' === $cookie && self::isEmpty($session))) {
-            return $cookie;
-        }
-
-        return $session->getId();
+        return $session->isStarted() ? array_values(array_unique([$cookie, $session->getId()])) : [$cookie];
     }
 
     /**
-     * As Symfony's session listener: it sends the cookie of a new session only when the session
-     * has data. The listener also checks `$_SESSION`, after the save that removes the empty bags:
+     * @phpstan-assert-if-true Request $request
+     */
+    private function binds(string $page, ?Request $request): bool
+    {
+        return $this->bindSession && null !== $request && $request->hasSession() && null === $this->metadata->cache($page);
+    }
+
+    /**
+     * As Symfony's session listener: it keeps the cookie of a session only when the session has
+     * data. The listener also checks `$_SESSION`, after the save that removes the empty bags:
      * during the render, `$_SESSION` still has them.
      */
     private static function isEmpty(SessionInterface $session): bool

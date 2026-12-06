@@ -43,6 +43,7 @@ final class PrefetchShopPage
                 <p id="count">{{ items }}</p>
                 <a id="cart-link" href="/prefetch/cart" phem:prefetch="mount">Cart</a>
                 <a id="login-link" href="/prefetch/login" phem:prefetch="mount">Log in</a>
+                <a id="basket-link" href="/prefetch/basket" phem:prefetch="mount">Basket</a>
                 <a id="help-link" href="/prefetch/help">Help</a>
                 <a id="logout-link" href="/prefetch/logout" phem:prefetch={{ false }}>Log out</a>
                 <button id="add" onClick={{ add }}>Add</button>
@@ -71,6 +72,30 @@ final class PrefetchCartPage
                 <Head><title>Cart</title></Head>
                 <h1>Cart</h1>
                 <p id="items">{{ items }} items</p>
+            </Document>
+        );
+    }
+}
+
+// A page with the morph refresh of Turbo: a refresh keeps its root element.
+#[Page('/prefetch/basket')]
+final class PrefetchBasketPage
+{
+    #[State] public int $bumps = 0;
+
+    public function bump(): void
+    {
+        ++$this->bumps;
+    }
+
+    public function render(): Node
+    {
+        return (
+            <Document>
+                <Head><title>Basket</title><meta name="turbo-refresh-method" content="morph" /></Head>
+                <h1>Basket</h1>
+                <p id="bumps">{{ bumps }}</p>
+                <button id="bump" onClick={{ bump }}>Bump</button>
             </Document>
         );
     }

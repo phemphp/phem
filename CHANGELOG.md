@@ -8,9 +8,13 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
-- With `state_bind_session`, a page that reads the session in its render but leaves it empty (a
-  visitor with no session cookie) no longer binds its state to that session. Symfony sends no
-  cookie for an empty session, so each event of the page loaded the page again (409).
+- With `state_bind_session`, the state of a page that reads the session in its render but leaves
+  it empty (a visitor with no session cookie, or a session that expired on the server) is valid
+  with no session and in that session. Symfony sends no cookie for a new empty session and clears
+  the cookie of an empty one, so the next event of the page loaded the page again (409). A
+  listener of the response can still fill the session (the security token of a remember-me
+  login), so the state stays valid in it too. Its signature then has two HMACs. An event also
+  accepts the session of its cookie when a listener of the request changed the session id.
 - A link sets when the browser loads its page with `phem:prefetch`: `phem:prefetch="mount"`
   (`data-phem-prefetch="mount"`) loads the page when the link is in the page (after a page load or
   a visit, in a modal, and when an event or a push adds the link), and puts it in the Turbo cache
@@ -18,8 +22,11 @@ that break the code of an application start with **Breaking**.
   `"hover"` is the default of Turbo. After an event of the user runs a handler, the browser drops
   the prefetched pages and the loads that did not end, and the `"mount"` links load their pages
   again one second after the last event. A redirect or an error is not kept. The response of a
-  `"mount"` load (with the `X-Phem-Preload` header) sets no cookie, so a new session cookie
-  cannot make the state of the current page invalid. `phemc` reports a wrong value (E032), and a
+  `"mount"` load (with the `X-Phem-Preload` header) does not start or end the session of the
+  browser: Phem removes a new session cookie, and a cookie that clears the session, so it cannot
+  make the state of the current page invalid. Its other cookies stay (for example a remember-me
+  login). When the Back button restores a loaded page from the Turbo cache, the browser gets the
+  page again, also with the morph refresh of Turbo: the loaded copy is only a preview. `phemc` reports a wrong value (E032), and a
   `phem:prefetch` that is not on a link with an `href` (W006).
 - A Turbo preview (a page from the Turbo cache, shown until the new page renders) sends no event:
   its phem root starts only on the rendered page. Before, a preview could load its `<Suspense>`

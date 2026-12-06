@@ -9,6 +9,10 @@
 //   Turbo starts its preloads before phem can mark them (see PRELOAD_HEADER), and it preloads
 //   only after a render.
 //
+// The Back and Forward buttons restore a snapshot of the cache as the page, with no request. A
+// preload is only a preview: its body is marked (PRELOADED), and when Turbo restores it as the
+// page, the client gets the page again.
+//
 // After an event of the user runs a handler, the data can change: the prefetched pages are
 // dropped, a preload that is still loading is not kept, and the links load their pages again
 // after PRELOAD_DELAY with no other change.
@@ -21,9 +25,13 @@ const MOUNT = 'a[href][data-phem-prefetch="mount"]'
 // sends an event for each key.
 export const PRELOAD_DELAY = 1000
 
-// The header of a preload: its response sets no cookie (see Phem\EventListener\PreloadListener).
-// A new session cookie would make the state of the current page invalid.
+// The header of a preload: its response does not change the session of the browser (see
+// Phem\EventListener\PreloadListener). A new session cookie would make the state of the current
+// page invalid.
 export const PRELOAD_HEADER = "X-Phem-Preload"
+
+// The attribute of the body of a preloaded snapshot.
+export const PRELOADED = "data-phem-preloaded"
 
 // The cache keys (the URL with no hash, as Turbo's toCacheKey()) of the pages that the links
 // loaded or load since the last change. A page loads one time: also when Turbo's cache of 10
@@ -40,7 +48,26 @@ let timer = null
 
 whenReady(() => preloadLinks(document.body))
 // A visit renders a new page.
-document.addEventListener("turbo:load", () => preloadLinks(document.body))
+document.addEventListener("turbo:load", () => {
+  if (isPreloadedPage()) {
+    // A page refresh: Turbo does not show the cache again, and gets the page. After the
+    // dispatch: Turbo forgets its current visit when `turbo:load` ends, and could not cancel this
+    // one for the next click.
+    setTimeout(() => {
+      if (isPreloadedPage()) Turbo.visit(window.location.href, { action: "replace" })
+    }, 0)
+
+    return
+  }
+
+  preloadLinks(document.body)
+})
+
+// Whether the page is a preloaded snapshot that Turbo restored as the page (not as a preview).
+// Its data can be old, and its state can be bound to a session that the browser does not have.
+export function isPreloadedPage() {
+  return document.body?.hasAttribute(PRELOADED) === true && !document.documentElement.hasAttribute("data-turbo-preview")
+}
 
 // Loads the page of each `phem:prefetch="mount"` link in `element` that did not load it yet.
 export function preloadLinks(element) {
@@ -95,7 +122,9 @@ async function preload(url, key) {
     // The data changed while the page loaded, or a visit cached the page.
     if (started !== generation || !cache || (!stored.has(key) && cache.has(url))) return
 
-    cache.put(url, Turbo.PageSnapshot.fromHTMLString(html))
+    const snapshot = Turbo.PageSnapshot.fromHTMLString(html)
+    snapshot.element.setAttribute(PRELOADED, "")
+    cache.put(url, snapshot)
     stored.add(key)
   } catch (e) {
     // No preview: a click loads the page.

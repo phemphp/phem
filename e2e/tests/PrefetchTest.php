@@ -72,7 +72,7 @@ final class PrefetchTest extends E2eTestCase
         self::assertSame(1, $this->requests($page, '/prefetch/orders'));
     }
 
-    public function testAPreloadSetsNoCookieSoTheEventsOfThePageWork(): void
+    public function testAPreloadGivesNoNewSessionSoTheEventsOfThePageWork(): void
     {
         $page = $this->visitInNewBrowser('/prefetch');
         $page->waitForFunction('() => '.self::hasSnapshot('/prefetch/login'));
@@ -83,6 +83,51 @@ final class PrefetchTest extends E2eTestCase
         // With the session cookie of the preload, the state of the page would not be valid: the
         // event would load the page again.
         expect($page->locator('#orders-link'))->toBeVisible();
+    }
+
+    public function testTheBackButtonGetsAPageThatOnlyAPreloadCached(): void
+    {
+        $page = $this->visit('/prefetch/cart');
+        $page->evaluate("() => window.Turbo.visit('/prefetch')");
+        expect($page->locator('#count'))->toBeVisible();
+
+        // Only a preload caches the page of the history entry.
+        $page->evaluate('() => window.Turbo.session.view.snapshotCache.evict(new URL("/prefetch/cart", location.href).href)');
+        $requests = $this->requests($page, '/prefetch/cart');
+        $page->locator('#add')->click();
+        $page->waitForFunction(\sprintf('() => %s === %d', self::requestsExpression('/prefetch/cart'), $requests + 1));
+        $page->waitForFunction('() => '.self::hasSnapshot('/prefetch/cart'));
+
+        $page->goBack();
+
+        // Turbo restores the preload, and the client gets the page.
+        expect($page->locator('h1'))->toHaveExactText('Cart');
+        $page->waitForFunction(\sprintf('() => %s === %d', self::requestsExpression('/prefetch/cart'), $requests + 2));
+        self::assertSame($requests + 2, $this->requests($page, '/prefetch/cart'));
+    }
+
+    public function testAPageWithTheMorphRefreshWorksAfterTheBackButtonGetsIt(): void
+    {
+        $page = $this->visit('/prefetch/basket');
+        $page->evaluate("() => window.Turbo.visit('/prefetch')");
+        expect($page->locator('#count'))->toBeVisible();
+
+        // Only a preload caches the page of the history entry.
+        $page->evaluate('() => window.Turbo.session.view.snapshotCache.evict(new URL("/prefetch/basket", location.href).href)');
+        $requests = $this->requests($page, '/prefetch/basket');
+        $page->locator('#add')->click();
+        $page->waitForFunction(\sprintf('() => %s === %d', self::requestsExpression('/prefetch/basket'), $requests + 1));
+        $page->waitForFunction('() => '.self::hasSnapshot('/prefetch/basket'));
+
+        $page->goBack();
+        $page->waitForFunction(\sprintf('() => %s === %d', self::requestsExpression('/prefetch/basket'), $requests + 2));
+        $page->waitForFunction('() => !document.body.hasAttribute("data-phem-preloaded")');
+
+        // The morph keeps the root element: its events work.
+        $page->locator('#bump')->click();
+
+        expect($page->locator('#bumps'))->toHaveExactText('1');
+        self::assertSame('/prefetch/basket', parse_url($page->url(), \PHP_URL_PATH));
     }
 
     public function testALinkPrefetchesOnHoverUnlessItTurnsThePrefetchOff(): void
@@ -107,6 +152,12 @@ final class PrefetchTest extends E2eTestCase
     // The requests of the browser to the path.
     private function requests(PageInterface $page, string $path): int
     {
-        return $page->evaluate(\sprintf('() => performance.getEntriesByType("resource").filter((e) => new URL(e.name).pathname === %s).length', json_encode($path)));
+        return $page->evaluate('() => '.self::requestsExpression($path));
+    }
+
+    // A JS expression: the number of the requests of the browser to the path.
+    private static function requestsExpression(string $path): string
+    {
+        return \sprintf('performance.getEntriesByType("resource").filter((e) => new URL(e.name).pathname === %s).length', json_encode($path));
     }
 }

@@ -30,9 +30,10 @@ final class StateCache
     public const POOL = 'cache.phem.state';
 
     /**
-     * The form of a signature (see StateCodec): the time, a dot, and the HMAC in hex.
+     * The form of a signature (see StateCodec): the time, and one or two HMACs in hex, each after a
+     * dot.
      */
-    private const SIGNATURE = '/^\d{1,20}\.[0-9a-f]{64}$/D';
+    private const SIGNATURE = '/^\d{1,20}(\.[0-9a-f]{64}){1,2}$/D';
 
     /**
      * @param int $minSize the `phem.state_cache_min_size` option: the bytes of the smallest state

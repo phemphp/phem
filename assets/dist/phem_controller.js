@@ -15,7 +15,7 @@ import { receiveHistoryToken } from "./phem_history.js"
 import { scrollTargets, scrollToNew } from "./phem_scroll.js"
 // Preloads the `phem:prefetch="mount"` links of a root and of a morph, and drops the prefetched
 // pages after an event that changes data.
-import { dropPrefetched, preloadLinks } from "./phem_prefetch.js"
+import { dropPrefetched, isPreloadedPage, preloadLinks } from "./phem_prefetch.js"
 // Announces the new text of a `phem:announce` element after the morph of an event.
 import { watchAnnounce } from "./phem_announce_changes.js"
 import { DialogQuestion } from "./phem_dialog_question.js"
@@ -984,6 +984,22 @@ export default class PhemController extends Controller {
     // connects then.
     if (document.documentElement.hasAttribute("data-turbo-preview")) return
 
+    // A preload that the Back button restored as the page is the same: the client gets the page
+    // again (see phem_prefetch.js). A morph of that refresh keeps this element, so Stimulus does
+    // not connect it again: the root starts after the refresh.
+    if (isPreloadedPage()) {
+      this.waitRefresh = () => {
+        if (isPreloadedPage()) return
+
+        document.removeEventListener("turbo:load", this.waitRefresh)
+        this.waitRefresh = null
+        this.connect()
+      }
+      document.addEventListener("turbo:load", this.waitRefresh)
+
+      return
+    }
+
     if (this.element.hasAttribute("data-phem-streaming")) {
       if (document.readyState === "loading") {
         this.waitStream = () => {
@@ -1431,6 +1447,8 @@ export default class PhemController extends Controller {
   disconnect() {
     if (this.waitStream) document.removeEventListener("DOMContentLoaded", this.waitStream)
     this.waitStream = null
+    if (this.waitRefresh) document.removeEventListener("turbo:load", this.waitRefresh)
+    this.waitRefresh = null
     if (this.inactive) return
 
     this.source?.close()

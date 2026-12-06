@@ -14,12 +14,15 @@ const { snapshots, cache } = vi.hoisted(() => {
   return { snapshots, cache }
 })
 
+const { visit } = vi.hoisted(() => ({ visit: vi.fn() }))
+
 vi.mock("@hotwired/turbo", () => ({
   session: { drive: true, view: { snapshotCache: cache } },
-  PageSnapshot: { fromHTMLString: (html) => ({ html }) },
+  PageSnapshot: { fromHTMLString: (html) => ({ html, element: document.createElement("body") }) },
+  visit,
 }))
 
-const { PRELOAD_DELAY, PRELOAD_HEADER, dropPrefetched, preloadLinks } = await import("../dist/phem_prefetch.js")
+const { PRELOADED, PRELOAD_DELAY, PRELOAD_HEADER, dropPrefetched, isPreloadedPage, preloadLinks } = await import("../dist/phem_prefetch.js")
 
 const origin = window.location.origin
 
@@ -82,7 +85,8 @@ describe("phem_prefetch", () => {
     expect(requests[0].url).toBe(`${origin}/cart#top`)
     expect(requests[0].options.headers[PRELOAD_HEADER]).toBe("1")
     expect(requests[0].options.headers["X-Sec-Purpose"]).toBe("prefetch")
-    expect(snapshots.get(`${origin}/cart`)).toEqual({ html: pages["/cart"] })
+    expect(snapshots.get(`${origin}/cart`).html).toBe(pages["/cart"])
+    expect(snapshots.get(`${origin}/cart`).element.hasAttribute(PRELOADED)).toBe(true)
   })
 
   it("does not load a page again when the cache of Turbo dropped it", async () => {
@@ -163,6 +167,37 @@ describe("phem_prefetch", () => {
     await settle()
 
     expect(snapshots.size).toBe(0)
+  })
+
+  it("gets the page again when Turbo restores a preload as the page, after the dispatch of turbo:load", async () => {
+    document.body.setAttribute(PRELOADED, "")
+
+    try {
+      expect(isPreloadedPage()).toBe(true)
+      document.dispatchEvent(new Event("turbo:load"))
+
+      // Turbo forgets its current visit when the dispatch ends.
+      expect(visit).not.toHaveBeenCalled()
+
+      await vi.advanceTimersByTimeAsync(0)
+    } finally {
+      document.body.removeAttribute(PRELOADED)
+    }
+
+    expect(visit).toHaveBeenCalledWith(window.location.href, { action: "replace" })
+    expect(requests).toHaveLength(0)
+  })
+
+  it("keeps a preload that Turbo shows as a preview", () => {
+    document.body.setAttribute(PRELOADED, "")
+    document.documentElement.setAttribute("data-turbo-preview", "")
+
+    try {
+      expect(isPreloadedPage()).toBe(false)
+    } finally {
+      document.body.removeAttribute(PRELOADED)
+      document.documentElement.removeAttribute("data-turbo-preview")
+    }
   })
 
   it("sends a GET request on the link under the pointer, so Turbo drops the page that it prefetched", () => {

@@ -42,6 +42,17 @@ final class StateCacheTest extends TestCase
         self::assertNull($cache->find(new StateCodec('secret')->encode(['phem1' => ['n' => 2]], 'App\\A')[1]), 'another state');
     }
 
+    /** The signature of a state for an empty session has two HMACs (see StateCodec). */
+    public function testCacheFindsTheStateOfASignatureWithTwoHmacs(): void
+    {
+        $cache = new StateCache(new ArrayAdapter(), 0);
+        $mac = str_repeat('a', 64);
+        $cache->save('1700000000.'.$mac.'.'.$mac, '{}');
+
+        self::assertSame('{}', $cache->find('1700000000.'.$mac.'.'.$mac));
+        self::assertNull($cache->find('1700000000.'.$mac.'.'.$mac.'.'.$mac), 'not a signature');
+    }
+
     public function testCacheDoesNotKeepAStateUnderItsMinimumSize(): void
     {
         $pool = new ArrayAdapter();

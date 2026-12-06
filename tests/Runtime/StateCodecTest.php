@@ -82,8 +82,12 @@ final class StateCodecTest extends TestCase
         self::assertSame([], $codec->decode($json, $signature, 'App\\A', $this->request('s3')));
     }
 
-    /** Symfony sends no cookie for a new session with no data: the next request has no session. */
-    public function testAPageThatOnlyReadsANewSessionIsNotBoundToIt(): void
+    /**
+     * Symfony sends no cookie for a new session with no data, so the next request has no session.
+     * A listener of the response can still fill it (the token of a remember-me login): the state
+     * is valid with no session, and in that session.
+     */
+    public function testAPageThatOnlyReadsANewSessionIsValidWithNoSessionAndInThatSession(): void
     {
         $codec = $this->codec(bindSession: true);
         $request = $this->request(null);
@@ -92,12 +96,13 @@ final class StateCodecTest extends TestCase
         [$json, $signature] = $codec->encode([], 'App\\A', $request);
 
         self::assertTrue($request->getSession()->isStarted());
-        self::assertSame([], $codec->decode($json, $signature, 'App\\A', $this->request(null)));
-        self::assertNull($codec->decode($json, $signature, 'App\\A', $this->request('s3')), 'a session that the browser does not have');
+        self::assertSame([], $codec->decode($json, $signature, 'App\\A', $this->request(null)), 'Symfony sends no cookie');
+        self::assertSame([], $codec->decode($json, $signature, 'App\\A', $this->request('s3')), 'a listener of the response filled the session');
+        self::assertNull($codec->decode($json, $signature, 'App\\A', $this->request('s4')), 'another session');
     }
 
-    /** A session of the cookie stays bound when the request leaves it empty. */
-    public function testAnEmptySessionOfTheCookieIsBound(): void
+    /** A session of the cookie that the request leaves empty (it expired on the server). */
+    public function testAnEmptySessionOfTheCookieIsValidWithNoSessionAndInThatSession(): void
     {
         $codec = $this->codec(bindSession: true);
         $request = $this->request('s1');
@@ -105,8 +110,47 @@ final class StateCodecTest extends TestCase
         $request->getSession()->get('cart');
         [$json, $signature] = $codec->encode([], 'App\\A', $request);
 
+        self::assertSame([], $codec->decode($json, $signature, 'App\\A', $this->request(null)), 'Symfony clears the cookie');
         self::assertSame([], $codec->decode($json, $signature, 'App\\A', $this->request('s1')));
-        self::assertNull($codec->decode($json, $signature, 'App\\A', $this->request(null)), 'no session');
+        self::assertNull($codec->decode($json, $signature, 'App\\A', $this->request('s2')), 'another session');
+    }
+
+    /** A session with data has one HMAC: the state is valid only in it. */
+    public function testASessionWithDataSignsOnlyItsId(): void
+    {
+        $codec = $this->codec(bindSession: true);
+        $request = $this->request(null);
+        $request->getSession()->setId('s3');
+        $request->getSession()->set('cart', [7]);
+        [, $signature] = $codec->encode([], 'App\\A', $request);
+
+        self::assertCount(2, explode('.', $signature));
+    }
+
+    /** A firewall that logs the user in by remember-me changes the session id before the event. */
+    public function testAnEventChecksTheSessionOfTheCookieAfterTheSessionChangesItsId(): void
+    {
+        $codec = $this->codec(bindSession: true);
+        [$json, $signature] = $codec->encode([], 'App\\A', $this->request('s1'));
+
+        $request = $this->request('s1');
+        $request->getSession()->setId('s2');
+        $request->getSession()->set('token', 't');
+
+        self::assertSame([], $codec->decode($json, $signature, 'App\\A', $request));
+    }
+
+    public function testASignatureHasAtMostTwoHmacs(): void
+    {
+        $codec = $this->codec(bindSession: true);
+        $request = $this->request(null);
+        $request->getSession()->setId('s3');
+        $request->getSession()->get('cart');
+        [$json, $signature] = $codec->encode([], 'App\\A', $request);
+
+        self::assertCount(3, explode('.', $signature));
+        self::assertNull($codec->decode($json, $signature.'.'.str_repeat('0', 64), 'App\\A', $this->request(null)));
+        self::assertNull($codec->decode($json, explode('.', $signature)[0], 'App\\A', $this->request(null)), 'no HMAC');
     }
 
     public function testStateCanBeValidInAllSessions(): void

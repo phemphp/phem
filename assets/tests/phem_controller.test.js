@@ -37,6 +37,25 @@ describe("a preview of Turbo", () => {
 
     expect(fetch).not.toHaveBeenCalled()
   })
+
+  it("sends no event from a preload that the Back button restored as the page, and starts after a morph of the refresh", async () => {
+    document.body.setAttribute("data-phem-preloaded", "")
+    onTestFinished(() => document.body.removeAttribute("data-phem-preloaded"))
+    await mount(`<button data-phem-on-click="c1.save">Save</button>`)
+
+    click("button")
+    await new Promise((resolve) => setTimeout(resolve, 10))
+
+    expect(fetch).not.toHaveBeenCalled()
+
+    // The morph of the refresh keeps the root element, and removes the mark of the body.
+    document.body.removeAttribute("data-phem-preloaded")
+    document.dispatchEvent(new Event("turbo:load"))
+    respond(`<button data-phem-on-click="c1.save">Saved</button>`)
+    click("button")
+
+    await vi.waitFor(() => expect(fetch.mock.calls.some(([, options]) => options?.headers?.["X-Phem-Event"])).toBe(true))
+  })
 })
 
 describe("phem:prefetch", () => {
