@@ -22,6 +22,7 @@ use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigura
 use Symfony\Component\ExpressionLanguage\ExpressionLanguage;
 use Symfony\Component\RateLimiter\Storage\InMemoryStorage;
 use Symfony\Component\Routing\Loader\Configurator\RoutingConfigurator;
+use Symfony\Component\Security\Core\User\InMemoryUser;
 
 /**
  * A Symfony application for the fixture project in tests/Fixtures/app.
@@ -123,16 +124,23 @@ final class TestKernel extends PhemTestKernel
 
         if ('security' === $this->environment) {
             // The logout of the firewall clears the history of the browser, also with the cookies of
-            // the site (see LogoutHistoryTest).
+            // the site (see LogoutHistoryTest). The users log in with HTTP Basic, and ScientistVoter
+            // gives them their own scientist (see PageIsGrantedTest).
             $container->extension('framework', ['session' => ['storage_factory_id' => 'session.storage.factory.mock_file']]);
             $container->extension('security', [
-                'providers' => ['users' => ['memory' => ['users' => []]]],
+                'password_hashers' => [InMemoryUser::class => 'plaintext'],
+                'providers' => ['users' => ['memory' => ['users' => [
+                    'Ada' => ['password' => 'ada'],
+                    'Marie' => ['password' => 'marie'],
+                ]]]],
                 'firewalls' => ['main' => [
                     'lazy' => true,
                     'provider' => 'users',
+                    'http_basic' => null,
                     'logout' => ['path' => '/logout', 'target' => '/flash/shop', 'clear_site_data' => ['cookies']],
                 ]],
             ]);
+            $container->services()->set(ScientistVoter::class)->tag('security.voter');
         }
 
         if ('profiler' === $this->environment) {

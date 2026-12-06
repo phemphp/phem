@@ -57,7 +57,7 @@ The check needs `symfony/security-bundle`. It runs before `#[RateLimit]`, so a d
 - **A handler method** of a page or a component.
 - **A closure** in `render()`: `#[IsGranted('ROLE_ADMIN')] fn () => ...`.
 - **A component class**: every handler of the component needs the role, including static closures and methods inherited from a parent class. As with controllers, Phem reads the attribute of the component's own class, not of its parents.
-- **A page class**: it's a page rule, so it protects the page and its events. If you also render that page component as a tag inside another page, its handlers still check the class attribute.
+- **A page class**: it's a page rule, so it protects the page and its events. Its subject can name a `#[Path]` property (see [The Subject of a Page](#the-subject-of-a-page)). If you also render that page component as a tag inside another page, its handlers still check the class attribute.
 
 When the class and the method both have the attribute, the user needs both:
 
@@ -104,6 +104,23 @@ When the handler has no parameter with that name, the subject is the component p
 | `['todo', 'list' => 'owner']` | An array: `todo`, and `list` from the `owner` argument or property |
 | `new Expression('args["todo"].list')` | The expression's value. It has `args` (the call's arguments), `request` and `this` (the component) |
 | A closure | The return value of `fn (array $args, Request $request, object $component)` |
+
+### The Subject of a Page
+
+A page's `#[IsGranted]` runs before the page is created, for the page itself and for every one of its events. So its subject names a `#[Path]` property, and the voter gets the value the page gets, after the route value is converted:
+
+```php
+#[IsGranted('PROJECT_VIEW', subject: 'project')]
+#[Page('/p/{key:project}')]
+final class BoardPage
+{
+    #[Path] public Project $project;
+}
+```
+
+The URL `/p/acme` gives the voter the `Project` with the key `acme`, not the string. A user the voter accepts sees the board; anyone else gets a 403, or goes to the login page when they aren't logged in. The board's events get the same check, so a click on a project you can't see never reaches its handler. If no project has that key, the page is a 404 and the voter isn't called. An event of a page whose project was deleted gets no check either: the page reloads and shows its 404 (see [The Page Reloads After an Event](failed-events.md#the-page-reloads-after-an-event)).
+
+On a function page, the subject names a parameter with a route value (`function BoardPage(Project $project)`). The other properties of a page don't have their values yet when the check runs, so a subject can't name a `#[State]` or `#[Prop]` property; that's an error. A name that isn't a `#[Path]` property falls back to the controller's arguments (`request`) and then to the request attributes, as for a controller. An `Expression` or a closure gets the `#[Path]` values and the `request` argument as `args`, with no component. With `statusCode`, a denied request gets the exception of that status, such as a `NotFoundHttpException` for a 404.
 
 ## A Disabled Element Has No Handler
 

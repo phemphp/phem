@@ -1,0 +1,46 @@
+<?phem
+
+namespace App\Ui\Access;
+
+use Phem\Attribute\{Page, Path, State};
+use Phem\Node;
+use Phem\Tests\Fixtures\Scientist;
+use Symfony\Component\Security\Http\Attribute\IsGranted;
+
+use function App\Ui\Layout\Document;
+
+// The subject of the #[IsGranted] of a page is a #[Path] prop: the entity of {name:scientist},
+// for the render of the page and for its events (see PageIsGrantedTest).
+#[IsGranted('SCIENTIST_VIEW', subject: 'scientist')]
+#[Page('/granted/scientists/{name:scientist}')]
+final class GrantedScientistPage
+{
+    #[Path] public Scientist $scientist;
+    #[State] public int $likes = 0;
+
+    public function like(): void
+    {
+        ++$this->likes;
+    }
+
+    public function render(): Node
+    {
+        return (
+            <Document>
+                <button id="scientist" onClick={{ like }}>{{ scientist.name }}: {{ likes }}</button>
+            </Document>
+        );
+    }
+}
+
+// The subject of a function page is a parameter with a route value.
+#[IsGranted('SCIENTIST_VIEW', subject: 'scientist')]
+#[Page('/granted/scientist-cards/{name:scientist}')]
+function GrantedScientistCardPage(Scientist $scientist): Node
+{
+    return (
+        <Document>
+            <p id="card">{{ scientist.name }}</p>
+        </Document>
+    );
+}

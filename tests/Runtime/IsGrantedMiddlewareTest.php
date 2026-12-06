@@ -16,6 +16,7 @@ namespace Phem\Tests\Runtime;
 use Phem\Event;
 use Phem\Handler\HandlerCall;
 use Phem\Handler\HandlerInvoker;
+use Phem\Handler\IsGrantedCheck;
 use Phem\Handler\IsGrantedMiddleware;
 use Phem\Tests\Fixtures\GrantedHandlers\AdminPanel;
 use Phem\Tests\Fixtures\GrantedHandlers\AdminTable;
@@ -175,7 +176,7 @@ final class IsGrantedMiddlewareTest extends TestCase
 
     public function testTheClassAttributeOfThePageOfTheRequestIsLeftToThePage(): void
     {
-        // PageAttributesListener checks it for the page and its events.
+        // PageIsGrantedListener checks it for the page and its events.
         $this->requests->getCurrentRequest()?->attributes->set('_phem_page', GrantedPage::class);
 
         self::assertSame('saved', $this->handle(new GrantedPage()->save(...), []));
@@ -241,6 +242,6 @@ final class IsGrantedMiddlewareTest extends TestCase
         $tokens->setToken(new UsernamePasswordToken(new InMemoryUser($user, null, $roles), 'main', $roles));
         $authorization = new AuthorizationChecker($tokens, new AccessDecisionManager([new RoleVoter(), new PostVoter()]));
 
-        return new HandlerInvoker([new IsGrantedMiddleware($authorization, requests: $this->requests)])->invoke($handler, new Event('click'), Replies::make());
+        return new HandlerInvoker([new IsGrantedMiddleware(new IsGrantedCheck($authorization), $this->requests)])->invoke($handler, new Event('click'), Replies::make());
     }
 }

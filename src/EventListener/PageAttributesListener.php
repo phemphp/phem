@@ -16,11 +16,13 @@ namespace Phem\EventListener;
 use Symfony\Component\HttpKernel\Event\ControllerEvent;
 use Symfony\Component\HttpKernel\Kernel;
 use Symfony\Component\Routing\Attribute\Route;
+use Symfony\Component\Security\Http\Attribute\IsGranted;
 
 /**
  * Gives the attributes of a page component (a class or a function) to the controller of its
- * requests: `#[IsGranted]`, `#[Cache]` and the other controller attributes of Symfony apply to
- * the page and to its events.
+ * requests: `#[Cache]`, `#[RateLimit]` and the other controller attributes of Symfony apply to
+ * the page and to its events. PageIsGrantedListener checks `#[IsGranted]`: its subject can be a
+ * #[Path] prop of the page, which is not an argument of the controller.
  */
 final class PageAttributesListener
 {
@@ -74,7 +76,7 @@ final class PageAttributesListener
         $out = [];
         foreach ($reflection->getAttributes() as $attribute) {
             $class = $attribute->getName();
-            if (!class_exists($class) || is_a($class, Route::class, true)) {
+            if (!class_exists($class) || is_a($class, Route::class, true) || is_a($class, IsGranted::class, true)) {
                 continue;
             }
 

@@ -8,6 +8,22 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- The subject of an `#[IsGranted]` on a page can name a `#[Path]` property:
+  `#[IsGranted('PROJECT_VIEW', subject: 'project')]` on `#[Page('/p/{key:project}')]` with
+  `#[Path] public Project $project` gives the voter the `Project` entity, for the render of the
+  page and for its events. Before, the render failed with "Could not find the subject" because
+  the listener of Symfony looked only at the controller arguments and the request attributes.
+  Phem now checks the `#[IsGranted]` of a page itself, at the priority of the listener of
+  Symfony (before `#[RateLimit]` and the 103 Early Hints). On a function page, the subject names
+  a parameter with a route value. A name that is not a `#[Path]` prop is an argument of the
+  controller (`request`) or a request attribute, as before. An `Expression` or a closure gets the
+  `#[Path]` values and the `request` argument as `args`. An event of a page whose entity was
+  deleted still loads the page again (409), before the check. A page with `#[IsGranted]` and no
+  `symfony/security-bundle` is now an error, as a handler with it already was.
+- With `statusCode`, a denied `#[IsGranted]` of an event handler throws the exception of the
+  status, as Symfony does (`HttpException::fromStatusCode()`): a `NotFoundHttpException` for a
+  404, not a plain `HttpException`.
+
 - A `phem-toggle` switch (a `Phem\Ui\SwitchRoot`) can be the `switch` target of `phem-theme`:
   `<label data-controller="phem-theme"><SwitchRoot data-phem-theme-target="switch"><SwitchThumb /></SwitchRoot> Dark mode</label>`.
   It is on when the current theme is dark (also with `system`), after a change in another switch

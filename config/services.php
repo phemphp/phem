@@ -338,8 +338,9 @@ return static function (ContainerConfigurator $container): void {
     $services->set('phem.stateless_authentication', StatelessAuthentication::class)
         ->args([service('security.untracked_token_storage')->nullOnInvalid()]);
 
-    // The 103 Early Hints of a page: after the controller attributes, such as #[IsGranted]
-    // (priority 20 in Symfony 7.4 and 8.0, -10000 with the ControllerAttributesListener of 8.1).
+    // The 103 Early Hints of a page: after the controller attributes (priority 20 in Symfony 7.4
+    // and 8.0, -10000 with the ControllerAttributesListener of 8.1), and after the #[IsGranted]
+    // of the page (priority 20, see PhemBundle).
     $services->set('phem.early_hints', EarlyHints::class)
         ->args([service(EarlyHints::POOL)]);
 

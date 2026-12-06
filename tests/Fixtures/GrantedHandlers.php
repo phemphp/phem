@@ -15,6 +15,8 @@ namespace Phem\Tests\Fixtures\GrantedHandlers;
 
 use Phem\Attribute\Component;
 use Phem\Attribute\Page;
+use Phem\Attribute\Path;
+use Phem\Tests\Fixtures\Scientist;
 use Symfony\Component\ExpressionLanguage\Expression;
 use Symfony\Component\Security\Core\Authentication\Token\TokenInterface;
 use Symfony\Component\Security\Core\Authorization\Voter\Vote;
@@ -166,7 +168,7 @@ final class AdminPanel
     }
 }
 
-// The #[IsGranted] of the class of a page is a rule of the page (see PageAttributesListener). A
+// The #[IsGranted] of the class of a page is a rule of the page (see PageIsGrantedListener). A
 // component with a route can also be a tag in another page.
 #[IsGranted('ROLE_ADMIN')]
 #[Component]
@@ -196,5 +198,44 @@ abstract class BaseTable
 
 #[IsGranted('ROLE_ADMIN')]
 final class AdminTable extends BaseTable
+{
+}
+
+// Pages with a #[Path] subject for their #[IsGranted] (see PageIsGrantedListenerTest).
+#[IsGranted('EDIT', subject: new Expression('args["scientist"].name'))]
+#[Component]
+#[Page('/expression/{id:scientist}')]
+final class ExpressionSubjectPage
+{
+    #[Path] public Scientist $scientist;
+}
+
+#[IsGranted('EDIT', subject: 'count')]
+#[Component]
+#[Page('/state/{id:scientist}')]
+final class StateSubjectPage
+{
+    #[Path] public Scientist $scientist;
+    public int $count = 0;
+}
+
+#[IsGranted('ROLE_ADMIN', methods: 'GET')]
+#[Component]
+#[Page('/get-only')]
+final class GetOnlyPage
+{
+}
+
+#[IsGranted('EDIT', subject: 'request')]
+#[Component]
+#[Page('/request-subject')]
+final class RequestSubjectPage
+{
+}
+
+#[IsGranted('ROLE_ADMIN', message: 'Not here.', statusCode: 404)]
+#[Component]
+#[Page('/hidden')]
+final class HiddenPage
 {
 }

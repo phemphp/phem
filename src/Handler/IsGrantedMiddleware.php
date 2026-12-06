@@ -15,19 +15,14 @@ namespace Phem\Handler;
 
 use Phem\Event;
 use Phem\Reply;
-use Symfony\Component\ExpressionLanguage\Expression;
-use Symfony\Component\ExpressionLanguage\ExpressionLanguage;
 use Symfony\Component\HttpFoundation\RequestStack;
-use Symfony\Component\HttpKernel\Exception\HttpException;
-use Symfony\Component\Security\Core\Authorization\AccessDecision;
-use Symfony\Component\Security\Core\Authorization\AuthorizationCheckerInterface;
-use Symfony\Component\Security\Core\Exception\AccessDeniedException;
 use Symfony\Component\Security\Http\Attribute\IsGranted;
 
 /**
  * Checks the `#[IsGranted]` attribute of Symfony on an event handler, as on a controller
  * method: on the handler method, on a closure in `render()`, and on the class of a component
- * for all its handlers.
+ * for all its handlers. A subject name is an argument of the call, or else a property of the
+ * component.
  */
 final class IsGrantedMiddleware implements HandlerCallMiddleware
 {
@@ -37,8 +32,7 @@ final class IsGrantedMiddleware implements HandlerCallMiddleware
     private array $classes = [];
 
     public function __construct(
-        private readonly ?AuthorizationCheckerInterface $authorization = null,
-        private readonly ?ExpressionLanguage $expressionLanguage = null,
+        private readonly IsGrantedCheck $check = new IsGrantedCheck(),
         private readonly ?RequestStack $requests = null,
         private readonly HandlerAttributes $attributes = new HandlerAttributes(),
     ) {
@@ -52,14 +46,10 @@ final class IsGrantedMiddleware implements HandlerCallMiddleware
     public function handleCall(\Closure $handler, array $arguments, Event $event, Reply $reply, \Closure $next): mixed
     {
         $context = HandlerContext::of($handler, $arguments, $this->requests?->getCurrentRequest());
-        $attributes = [...$this->classAttributes($handler, $context), ...$this->attributes->of($handler, IsGranted::class)];
+        $named = fn (string $reference): mixed => $this->subject($reference, $context, $handler);
 
-        foreach ($attributes as $attribute) {
-            if (null !== $context->request && $attribute->methods && !\in_array($context->request->getMethod(), array_map(strtoupper(...), $attribute->methods), true)) {
-                continue;
-            }
-
-            $this->check($attribute, $context, $handler);
+        foreach ([...$this->classAttributes($handler, $context), ...$this->attributes->of($handler, IsGranted::class)] as $attribute) {
+            $this->check->check($attribute, $context, $named, 'an event handler');
         }
 
         return $next();
@@ -67,7 +57,7 @@ final class IsGrantedMiddleware implements HandlerCallMiddleware
 
     /**
      * The `#[IsGranted]` of the class of the component, not of the page of the request:
-     * PageAttributesListener checks it.
+     * PageIsGrantedListener checks it.
      *
      * @return list<IsGranted>
      */
@@ -84,46 +74,8 @@ final class IsGrantedMiddleware implements HandlerCallMiddleware
         );
     }
 
-    private function check(IsGranted $attribute, HandlerContext $context, \Closure $handler): void
+    private function subject(string $reference, HandlerContext $context, \Closure $handler): mixed
     {
-        $authorization = $this->authorization ?? throw new \LogicException('The #[IsGranted] attribute of an event handler needs the security of Symfony. Try running "composer require symfony/security-bundle".');
-
-        $subject = null;
-        if (\is_array($attribute->subject)) {
-            foreach ($attribute->subject as $key => $reference) {
-                $subject[\is_string($key) ? $key : (string) $reference] = $this->subject($reference, $context, $handler);
-            }
-        } elseif (null !== $attribute->subject) {
-            $subject = $this->subject($attribute->subject, $context, $handler);
-        }
-
-        $decision = new AccessDecision();
-        $decision->isGranted = $authorization->isGranted($attribute->attribute, $subject, $decision);
-        if ($decision->isGranted) {
-            return;
-        }
-
-        $message = $attribute->message ?: $decision->getMessage();
-        if (null !== $attribute->statusCode) {
-            throw new HttpException($attribute->statusCode, $message, code: $attribute->exceptionCode ?? 0);
-        }
-
-        $e = new AccessDeniedException($message, code: $attribute->exceptionCode ?? 403);
-        $e->setAttributes([$attribute->attribute]);
-        $e->setSubject($subject);
-        $e->setAccessDecision($decision);
-
-        throw $e;
-    }
-
-    private function subject(string|Expression|\Closure $reference, HandlerContext $context, \Closure $handler): mixed
-    {
-        if (!\is_string($reference)) {
-            $language = $this->expressionLanguage ?? (class_exists(ExpressionLanguage::class) ? new ExpressionLanguage() : null);
-
-            return $context->evaluate($reference, $language, 'an #[IsGranted] subject');
-        }
-
         if (\array_key_exists($reference, $context->arguments)) {
             return $context->arguments[$reference];
         }

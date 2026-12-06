@@ -24,8 +24,10 @@ use Phem\DependencyInjection\TestPublisherPass;
 use Phem\DependencyInjection\TestServerErrorsPass;
 use Phem\Dom\TailwindClassMerger;
 use Phem\EventListener\LogoutHistoryListener;
+use Phem\EventListener\PageIsGrantedListener;
 use Phem\EventListener\PwaPageCacheListener;
 use Phem\Handler\HandlerMiddleware;
+use Phem\Handler\IsGrantedCheck;
 use Phem\Handler\IsGrantedMiddleware;
 use Phem\Handler\RateLimitMiddleware;
 use Phem\Http\EarlyHints;
@@ -280,15 +282,23 @@ final class PhemBundle extends AbstractBundle
         }
 
         if (class_exists(IsGranted::class)) {
-            // The #[IsGranted] attribute of Symfony on a handler, before the rate limit: a
-            // denied event uses no limit.
-            $container->services()->set('phem.handler_middleware.is_granted', IsGrantedMiddleware::class)
+            // The check of the #[IsGranted] attribute of Symfony, for the handlers and the pages.
+            $container->services()->set('phem.is_granted_check', IsGrantedCheck::class)
                 ->args([
                     service('security.authorization_checker')->nullOnInvalid(),
                     service('security.is_granted_attribute_expression_language')->nullOnInvalid(),
-                    service('request_stack'),
-                ])
+                ]);
+
+            // On a handler, before the rate limit: a denied event uses no limit.
+            $container->services()->set('phem.handler_middleware.is_granted', IsGrantedMiddleware::class)
+                ->args([service('phem.is_granted_check'), service('request_stack')])
                 ->tag('phem.handler_middleware', ['priority' => 200]);
+
+            // The #[IsGranted] of a page, for its render and its events, at the priority of the
+            // listener of Symfony: before #[RateLimit] and the 103 Early Hints.
+            $container->services()->set('phem.listener.page_is_granted', PageIsGrantedListener::class)
+                ->args([service('phem.is_granted_check'), service('phem.path_resolver'), service('phem.metadata')])
+                ->tag('kernel.event_listener', ['event' => 'kernel.controller_arguments', 'method' => 'onKernelControllerArguments', 'priority' => 20]);
         }
     }
 
