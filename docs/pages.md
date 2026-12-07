@@ -678,7 +678,7 @@ A link opens normally when it can't open in a modal: it has a `target` or `downl
 
 ### Style the Modal
 
-`phem.css` gives the dialog a default look: a centered box, a dark backdrop and a close button at the top right. The rules are in `:where()`, so any rule of yours overrides them:
+`phem.css` gives the dialog a default look: a centered box, a dark backdrop and a close button at the top right. The box stays centered under a CSS reset such as Tailwind's preflight, because the rule sets `margin: auto` on the dialog. The rules are in `:where()`, so any rule of yours overrides them:
 
 ```css
 dialog[data-phem-modal-route] { width: min(64rem, 100vw); border-radius: 0; }

@@ -8,6 +8,10 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- The modal of a `phem:modal` link stays in the center of the screen when the CSS of the app
+  resets the margins (the preflight of Tailwind CSS sets `margin: 0`): the default rule of
+  `phem.css` sets `margin: auto` on the dialog. Before, the modal showed at the top left.
+
 - The events of a page in a `phem:modal` send the `X-Phem-Modal: 1` header too, as the request
   that opens it. A page that renders less in a modal (it checks the header) renders the same
   tree in its events, so its components keep their state: before, a bound field got its old

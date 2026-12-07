@@ -27,8 +27,8 @@ phem-suspense{display:block}
 /* A modal phem-dialog: a scroll on the dialog or on its backdrop does not scroll the page. The backdrop needs an overflow to be a scroll container. */
 :where(dialog[data-phem-dialog-target]:modal){overscroll-behavior:contain}
 :where(dialog[data-phem-dialog-target])::backdrop{overflow:hidden;overscroll-behavior:contain}
-/* The dialog of a modal route (phem:modal): a box in the center of the screen, with a close button at the top right. A scroll on the dialog or on its backdrop does not scroll the page. :where() lets the app change it. */
-:where(dialog[data-phem-modal-route]){box-sizing:border-box;width:min(48rem,calc(100vw - 2rem));max-height:calc(100dvh - 2rem);padding:2.5rem 1.5rem 1.5rem;border:0;border-radius:.5rem;background:Canvas;color:CanvasText;box-shadow:0 10px 40px rgb(0 0 0/.25);overscroll-behavior:contain}
+/* The dialog of a modal route (phem:modal): a box in the center of the screen, with a close button at the top right. margin:auto keeps the center under a CSS reset (the preflight of Tailwind sets margin:0). A scroll on the dialog or on its backdrop does not scroll the page. :where() lets the app change it. */
+:where(dialog[data-phem-modal-route]){box-sizing:border-box;margin:auto;width:min(48rem,calc(100vw - 2rem));max-height:calc(100dvh - 2rem);padding:2.5rem 1.5rem 1.5rem;border:0;border-radius:.5rem;background:Canvas;color:CanvasText;box-shadow:0 10px 40px rgb(0 0 0/.25);overscroll-behavior:contain}
 :where(dialog[data-phem-modal-route])::backdrop{overflow:hidden;overscroll-behavior:contain;background:rgb(0 0 0/.5)}
 :where([data-phem-modal-close]){position:absolute;top:.5rem;right:.75rem;padding:0 .25rem;border:0;background:none;color:inherit;font:inherit;font-size:1.5rem;line-height:1;cursor:pointer}
 /* The swipe of a drawer (phem-dialog with a swipe direction): no text selection. */

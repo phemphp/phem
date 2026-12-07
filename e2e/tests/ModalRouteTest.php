@@ -37,6 +37,26 @@ final class ModalRouteTest extends E2eTestCase
         self::assertSame(1, $page->locator('h1#photo-title')->count());
     }
 
+    public function testTheModalStaysInTheCenterUnderACssReset(): void
+    {
+        $page = $this->openPhoto();
+
+        // The preflight of Tailwind sets margin: 0 on each element, also on the <dialog>, in a
+        // cascade layer.
+        $page->evaluate('() => document.head.insertAdjacentHTML("beforeend", "<style>@layer base { * { margin: 0 } }</style>")');
+
+        $box = $this->modal($page)->evaluate(<<<'JS'
+            (el) => {
+                const box = el.getBoundingClientRect()
+                return { left: box.left, right: innerWidth - box.right, top: box.top, bottom: innerHeight - box.bottom }
+            }
+            JS);
+
+        self::assertGreaterThan(0, $box['left']);
+        self::assertEqualsWithDelta($box['left'], $box['right'], 1);
+        self::assertEqualsWithDelta($box['top'], $box['bottom'], 1);
+    }
+
     public function testEachRootSendsItsEventsToItsPage(): void
     {
         $page = $this->openPhoto();
