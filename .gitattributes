@@ -8,7 +8,6 @@
 /.php-cs-fixer.dist.php export-ignore
 /CLAUDE.md export-ignore
 /Makefile export-ignore
-/TODO.md export-ignore
 /assets/package-lock.json export-ignore
 /assets/tests export-ignore
 /website export-ignore
