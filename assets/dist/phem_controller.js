@@ -1309,11 +1309,10 @@ export default class PhemController extends Controller {
     document.addEventListener("turbo:before-cache", this.dropForCache)
 
     // The snapshot keeps the state and the signature of its render: the Back button restores the
-    // page with them.
-    // Turbo clones the page in a timer that it starts after this event, so stateValueChanged()
-    // does not take the attribute before. A timer in a timer of now runs after the clone: a root
-    // that the visit keeps (a morph of the same page) takes its state again, and a later morph of
-    // the root gives its new state.
+    // page with them. Turbo clones the page in a timer that it starts after this event, so
+    // stateValueChanged() and signatureValueChanged() do not take the attributes before. A timer
+    // in a timer of now runs after the clone: a root that the visit keeps (a morph of the same
+    // page) takes its state again, and a later morph of the root gives its new state.
     this.stateForCache = () => {
       this.cachingState = true
       this.element.setAttribute("data-phem-state-value", this.state)
