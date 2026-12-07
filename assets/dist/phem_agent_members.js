@@ -35,10 +35,13 @@
 //   `element` is shown.
 // - `disabled` (optional): the component takes no change now.
 // - `items` (optional): a function that gives the choices of a list, as `{ value, label }`, with
-//   `disabled` and `checked` (a checkbox item of a menu) when they apply. With
-//   `closed`, the first argument of the actions of `itemActions` (by default `["setValue"]`) must
-//   be one of the items: the agent can give its label or its value.
-// - `secret` (optional): the agent reads `"[redacted]"` for the `value` of the state.
+//   `disabled`, `checked` (a checkbox item of a menu) and `confirm` (the sentences of the
+//   `data-agent-confirm` marks of the item, see `confirmsOf()`) when they apply. With `closed`,
+//   the first argument of the actions of `itemActions` (by default `["setValue"]`) must be one of
+//   the items: the agent can give its label or its value. A step on an item with `confirm` needs
+//   a person, as a step on a component with a mark.
+// - `secret` (optional): the agent reads `"[redacted]"` for the `value` and the `text` of the
+//   state.
 // - `contains` (optional): the element holds other components (the content of a dialog). By
 //   default, the elements in the element of the controller belong to it, so the bridge does not
 //   list them alone. With `contains`, only the elements of `parts` belong to it.
@@ -56,4 +59,21 @@ export function joinAgent(controller) {
 // The controllers of the bridge, in the order of their join.
 export function agentMembers() {
   return [...members]
+}
+
+// The sentences of the `data-agent-confirm` marks on `elements` and around them, joined with
+// "; ", or null. With `within`, the marks on that element and around it don't count (the marks of
+// an item, not the marks of its menu).
+export function confirmsOf(elements, { within = null } = {}) {
+  const inside = (node) => within === null || !node.contains(within)
+
+  const sentences = []
+  for (const el of elements) {
+    for (let node = el.closest("[data-agent-confirm]"); node && inside(node); node = node.parentElement?.closest("[data-agent-confirm]")) {
+      const sentence = node.getAttribute("data-agent-confirm").trim()
+      if (sentence !== "" && !sentences.includes(sentence)) sentences.push(sentence)
+    }
+  }
+
+  return sentences.length > 0 ? sentences.join("; ") : null
 }

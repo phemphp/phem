@@ -12,7 +12,7 @@ import { textMatcher } from "./phem_match.js"
 import { controlWhileOpen, link } from "./phem_aria.js"
 import { Triggers, activationDirection } from "./phem_triggers.js"
 import { isComposing } from "./phem_keys.js"
-import { joinAgent } from "./phem_agent_members.js"
+import { confirmsOf, joinAgent } from "./phem_agent_members.js"
 import { accessibleName } from "./phem_accname.js"
 import { changeSource } from "./phem_source.js"
 
@@ -313,11 +313,11 @@ export default class PhemMenuController extends Controller {
 
   // The bridge of the agents (phem_agent.js, see phem_agent_members.js): the open state and the
   // items. `press` clicks an item, as the user does: its handler runs, or its link opens. The
-  // items of a submenu are not in the list.
+  // items of a submenu are not in the list. An item with a `data-agent-confirm` mark needs a person.
   get agent() {
     const popup = this.popupTargets[0] ?? null
     const element = this.openValue && popup ? popup : (this.#trigger ?? popup ?? this.element)
-    const items = () => this.itemTargets.filter((item) => !item.hidden).map((item) => menuItem(item))
+    const items = () => this.itemTargets.filter((item) => !item.hidden).map((item) => menuItem(item, this.element))
 
     return {
       kind: "menu",
@@ -1365,13 +1365,17 @@ export default class PhemMenuController extends Controller {
   }
 }
 
-// An item of the menu for the agent bridge: its name is its value, and a checkbox or radio item
-// tells whether it is checked.
-function menuItem(item) {
+// An item of the menu for the agent bridge: its name is its value, a checkbox or radio item
+// tells whether it is checked, and the `data-agent-confirm` marks in the menu (on the item or on
+// its group) give its `confirm`.
+function menuItem(item, menu) {
   const label = accessibleName(item)
   const role = item.getAttribute("role")
   const entry = { value: label, label, disabled: isDisabled(item) }
   if (role === "menuitemcheckbox" || role === "menuitemradio") entry.checked = item.getAttribute("aria-checked") === "true"
+
+  const confirm = confirmsOf([item], { within: menu })
+  if (confirm) entry.confirm = confirm
 
   return entry
 }

@@ -133,6 +133,15 @@ The mark applies to everything inside the element too, so you can put it on a fo
 { "ok": false, "error": "Step 1 failed: Needs a person: \"Deletes the project\". Ask them to press \"Delete\" themselves." }
 ```
 
+A menu item can carry the mark too. Only a `press` on that item needs a person; the menu's other items stay free:
+
+```php
+<MenuItem onClick={{ rename }}>Rename</MenuItem>
+<MenuItem data-agent-confirm="Deletes the project" onClick={{ delete }}>Delete</MenuItem>
+```
+
+The snapshot shows the sentence on the item, `{ "value": "Delete", "label": "Delete", "confirm": "Deletes the project" }`, so the agent knows before it tries.
+
 To ask the person instead, pass `allow` to `createAgent()`. It gets each step and returns `true`, `false`, or a promise of one:
 
 ```js
@@ -150,7 +159,7 @@ const agent = createAgent({
 Two more marks keep things away from the agent:
 
 - `data-agent-hidden` removes an element and everything inside it from the snapshot, `act()` and `query()`.
-- `data-agent-secret` keeps a component listed but replaces its value with `"[redacted]"`. Password inputs, `autocomplete="one-time-code"` inputs and the OTP field are secret without the mark.
+- `data-agent-secret` keeps a component listed but replaces its value, and the text typed in a combobox, with `"[redacted]"`. Password inputs, `autocomplete="one-time-code"` inputs and the OTP field are secret without the mark.
 
 ```php
 <section data-agent-hidden>…internal tools…</section>
@@ -340,7 +349,7 @@ The bridge reads the native fields and buttons, and the controllers listed below
 | `phem-slider` | `value` | `setValue` (an array for a range) |
 | `phem-otp-field` | `value` (secret) | `setValue`, `clear` |
 
-The combobox's items are the ones in the list right now. With a list from the server, the agent calls `setText` first, waits for the new items, then picks one with `setValue`. `press` on a menu clicks the item, so its handler runs or its link opens; items of a submenu aren't listed.
+The combobox's items are the ones in the list right now. With a list from the server, the agent calls `setText` first, waits for the new items, then picks one with `setValue`. A combobox whose input is disabled or read-only is disabled for the agent too. `press` on a menu clicks the item, so its handler runs or its link opens; items of a submenu aren't listed.
 
 The fields inside an open dialog, popover, collapsible, accordion panel or tab panel are listed on their own, after the component that holds them.
 
@@ -390,10 +399,10 @@ The getter can also return these keys:
 | `name` | The name to use when `element` has no accessible name. |
 | `visible` | Whether a person can see the component. By default, whether `element` is shown. |
 | `disabled` | The component takes no change now. |
-| `items` | A function that returns the choices, as `{ value, label, disabled?, checked? }`. |
+| `items` | A function that returns the choices, as `{ value, label, disabled?, checked?, confirm? }`. A step on an item with a `confirm` sentence needs a person; `confirmsOf([item], { within: this.element })` from `phem_agent_members.js` reads the item's marks. |
 | `closed` | The first argument of the item actions must be one of the items. The agent can pass a label or a value. |
 | `itemActions` | The actions that take an item. By default, `["setValue"]`. |
-| `secret` | The agent reads `"[redacted]"` for the value. |
+| `secret` | The agent reads `"[redacted]"` for the `value` and the `text`. |
 | `contains` | The component holds other components (a dialog). Only the elements in `parts` belong to it. Without it, every element inside the controller belongs to it. |
 | `parts` | With `contains`, the elements that belong to the component (its triggers). |
 

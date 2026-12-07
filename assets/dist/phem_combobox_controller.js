@@ -1165,7 +1165,8 @@ export default class PhemComboboxController extends Controller {
   // The bridge of the agents (phem_agent.js, see phem_agent_members.js): the text, the selection
   // and the items of the list now. `setText` types a text (the server can give new items), and
   // `setValue` (`toggle` with `multiple`) clicks an item, as the user does. With the input in the
-  // popup, the trigger names the combobox, also while the popup is closed.
+  // popup, the trigger names the combobox, also while the popup is closed. A disabled or read-only
+  // input takes no change, as for a person.
   get agent() {
     const input = this.#input
     const state = { text: input?.value ?? "", open: this.#open }
@@ -1180,6 +1181,7 @@ export default class PhemComboboxController extends Controller {
       kind: "combobox",
       element: element ?? undefined,
       state,
+      disabled: Boolean(input?.disabled || input?.readOnly),
       items: () => this.#items.map((item) => ({ value: this.#agentValue(item), label: this.#labelOf(item), disabled: isDisabled(item) })),
       closed: true,
       itemActions: [pick],

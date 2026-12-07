@@ -1,5 +1,5 @@
 import { accessibleName } from "./phem_accname.js"
-import { agentMembers } from "./phem_agent_members.js"
+import { agentMembers, confirmsOf } from "./phem_agent_members.js"
 
 // The components of a page that the agent bridge lists (see phem_agent.js), in the order of the
 // page:
@@ -75,21 +75,8 @@ function complete(component) {
     closed: Boolean(component.closed),
     itemActions: component.itemActions ?? ["setValue"],
     secret: Boolean(component.secret) || element.closest("[data-agent-secret]") !== null || component.el.closest("[data-agent-secret]") !== null,
-    confirm: confirmsOf(component.el, element),
+    confirm: confirmsOf([component.el, element]),
   }
-}
-
-// The sentences of the `data-agent-confirm` marks around the component.
-function confirmsOf(...elements) {
-  const sentences = []
-  for (const el of elements) {
-    for (let node = el.closest("[data-agent-confirm]"); node; node = node.parentElement?.closest("[data-agent-confirm]")) {
-      const sentence = node.getAttribute("data-agent-confirm").trim()
-      if (sentence !== "" && !sentences.includes(sentence)) sentences.push(sentence)
-    }
-  }
-
-  return sentences.length > 0 ? sentences.join("; ") : null
 }
 
 // Whether a person can see `el`: no hidden ancestor.

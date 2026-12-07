@@ -37,9 +37,10 @@ that break the code of an application start with **Breaking**.
   and actions), `act({ steps })` (actions such as `setValue`, `setChecked`, `setOpen` and
   `press`, which take the path of a person and wait for the answer of the server) and `query()`.
   `agentTools` describes the three tools, and `registerTools()` gives them to a browser agent with
-  WebMCP. `data-agent-confirm` needs a person (or an `allow` function) for a step,
-  `data-agent-hidden` hides a region, and `data-agent-secret` (and the password and one-time-code
-  inputs) redacts a value. The controllers toggle, select, combobox, radio group, checkbox group,
+  WebMCP. `data-agent-confirm` needs a person (or an `allow` function) for a step, also for a
+  `press` on a marked menu item, `data-agent-hidden` hides a region, and `data-agent-secret` (and
+  the password and one-time-code inputs) redacts a value and the text of a combobox. A combobox
+  with a disabled or read-only input takes no step. The controllers toggle, select, combobox, radio group, checkbox group,
   tabs, accordion, collapsible, number field, slider, OTP field, dialog, popover and menu join the
   bridge, and an app controller can join with `joinAgent()` and an `agent` getter.
 - The change events of the controllers have a `source` in their detail: `keyboard`, `mouse`,
