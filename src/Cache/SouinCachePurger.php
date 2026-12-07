@@ -23,13 +23,13 @@ use Symfony\Contracts\HttpClient\HttpClientInterface;
 final class SouinCachePurger implements CachePurger, CacheTagsFormat
 {
     /**
-     * @param string $url     the URL of the Souin API for the server (`http://localhost/souin-api/souin`)
+     * @param string $url     the URL of the Souin API on the Caddy admin endpoint (`http://localhost:2019/souin-api/souin`)
      * @param int    $size    the maximum number of tags in one request, so the header stays small
      * @param float  $timeout the seconds to wait for the API: the purge runs before the response
      */
     public function __construct(
         private readonly HttpClientInterface $client,
-        private readonly string $url = 'http://localhost/souin-api/souin',
+        private readonly string $url = 'http://localhost:2019/souin-api/souin',
         private readonly ?LoggerInterface $logger = null,
         private readonly int $size = 100,
         private readonly float $timeout = 2.0,

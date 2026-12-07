@@ -254,7 +254,7 @@ final class CachedPageTest extends TestCase
         self::assertSame('phem.cache.souin_purger', $container->getParameter('phem.cache.purger'));
         self::assertSame('Surrogate-Key', $container->getParameter('phem.cache.tags_header'));
         self::assertSame('phem.cache.souin_purger', (string) $container->getAlias('phem.cache.purger'));
-        self::assertSame('http://localhost/souin-api/souin', $container->getDefinition('phem.cache.souin_purger')->getArgument(1));
+        self::assertSame('http://localhost:2019/souin-api/souin', $container->getDefinition('phem.cache.souin_purger')->getArgument(1));
         self::assertSame('Surrogate-Key', $container->getDefinition('phem.listener.cached_page')->getArgument(1));
         self::assertSame(', ', $container->getDefinition('phem.listener.cached_page')->getArgument(2));
         self::assertSame(3600, $container->getDefinition('phem.listener.cached_page')->getArgument(3));

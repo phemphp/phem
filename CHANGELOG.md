@@ -8,6 +8,11 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- The default of `phem.cache.souin.url` is `http://localhost:2019/souin-api/souin`, the Caddy
+  admin endpoint. Caddy's cache-handler serves the Souin API there, not on the site, so the old
+  default `http://localhost/souin-api/souin` reached PHP, and each purge failed with a 404. Remove
+  the old URL from the config of an app, or set the URL of the admin endpoint.
+
 - A redirect of a handler of a page in a `phem:modal` to the page under the modal (the same path,
   with no query or the same query) closes the modal, as Back does. The page under keeps its state
   and its query, shows the toasts of the handler, and renders again. A "Save and close" button returns a `RedirectTo` to the list,

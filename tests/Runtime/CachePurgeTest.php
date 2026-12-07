@@ -70,7 +70,7 @@ final class CachePurgeTest extends TestCase
         self::assertSame([], $purger->tags());
     }
 
-    public function testSouinGetsAPurgeWithTheSurrogateKeys(): void
+    public function testSouinGetsAPurgeWithTheSurrogateKeysOnTheCaddyAdminEndpoint(): void
     {
         $requests = [];
         $client = new MockHttpClient(static function (string $method, string $url, array $options) use (&$requests): MockResponse {
@@ -79,9 +79,9 @@ final class CachePurgeTest extends TestCase
             return new MockResponse('', ['http_code' => 204]);
         });
 
-        new SouinCachePurger($client, 'http://localhost/souin-api/souin')->purge(['phem:a', 'phem:b']);
+        new SouinCachePurger($client)->purge(['phem:a', 'phem:b']);
 
-        self::assertSame([['PURGE', 'http://localhost/souin-api/souin', ['Surrogate-Key: phem:a, phem:b']]], $requests);
+        self::assertSame([['PURGE', 'http://localhost:2019/souin-api/souin', ['Surrogate-Key: phem:a, phem:b']]], $requests);
     }
 
     public function testSouinGetsTheTagsInChunks(): void
@@ -103,10 +103,10 @@ final class CachePurgeTest extends TestCase
         $logger = new RecordingLogger();
         $client = new MockHttpClient([new MockResponse('down', ['http_code' => 500]), new MockResponse('', ['http_code' => 204])]);
 
-        new SouinCachePurger($client, 'http://localhost/souin-api/souin', $logger, 1)->purge(['phem:a', 'phem:b']);
+        new SouinCachePurger($client, 'http://localhost:2019/souin-api/souin', $logger, 1)->purge(['phem:a', 'phem:b']);
 
         self::assertCount(1, $logger->logs);
-        self::assertStringStartsWith('error: Phem could not purge the cache tags phem:a with the Souin API at http://localhost/souin-api/souin: ', $logger->logs[0]);
+        self::assertStringStartsWith('error: Phem could not purge the cache tags phem:a with the Souin API at http://localhost:2019/souin-api/souin: ', $logger->logs[0]);
         self::assertSame(2, $client->getRequestsCount(), 'the next chunk goes on');
     }
 }

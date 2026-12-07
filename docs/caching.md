@@ -69,7 +69,7 @@ public function comment(): void
 
 ```http
 PURGE /souin-api/souin HTTP/1.1
-Host: localhost
+Host: localhost:2019
 Surrogate-Key: phem:4bJd8e2FAc9bD1e2f3A4bQ
 ```
 
@@ -109,22 +109,36 @@ example.com {
 }
 ```
 
-Then tell Phem where the API is:
+Caddy serves the Souin API on its [admin endpoint](https://caddyserver.com/docs/caddyfile/options#admin), not on your site, so a `PURGE` to `https://example.com/souin-api/souin` reaches PHP and gets a 404. The admin endpoint listens on `localhost:2019` by default, and that's where Phem sends the purge. With `admin off`, there's no API to purge, so leave the admin endpoint on:
+
+```http
+PURGE http://localhost:2019/souin-api/souin
+```
+
+If PHP can't reach Caddy on `localhost`, or you move the admin endpoint with the `admin` global option, tell Phem where the API is. For example, when a Messenger worker runs in another container than the `caddy` one, open Caddy's admin endpoint to the other containers:
+
+```caddyfile
+{
+    admin 0.0.0.0:2019
+}
+```
 
 ```yaml
 # config/packages/phem.yaml
 phem:
     cache:
         souin:
-            url: 'http://localhost/souin-api/souin'
+            url: 'http://caddy:2019/souin-api/souin'
 ```
+
+The purger sends no credentials, so keep the API's `security` option off: with it on, Souin refuses every purge.
 
 The Souin purger needs `symfony/http-client`; without it, a page with `#[Cache]` fails the container build, so install it or set `phem.cache.purger` to `null`. Souin reads comma-separated tags from `Surrogate-Key`, which is the default, so changing `tags_header` or setting `tags_separator: ' '` with the Souin purger also fails the build.
 
 The purge runs before the response of the request that changed the data, so the browser's next page load is fresh. The purger waits at most 2 seconds for the API.
 
 > [!WARNING]
-> Anyone who can send a `PURGE` to the Souin API can empty your cache. Turn on the API's `security` option, or make it reachable only from the server.
+> Anyone who can reach the Caddy admin endpoint can empty your cache, and change Caddy's whole config too. The default `localhost:2019` accepts only local connections, so keep it there. If you change the `admin` address, for example to `0.0.0.0:2019` so another container can reach it, Caddy also stops checking the `Host` header, so keep that port off the public network.
 
 ## Use Another Cache
 

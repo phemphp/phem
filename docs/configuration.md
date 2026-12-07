@@ -45,7 +45,7 @@ phem:
         tags_header: Surrogate-Key
         tags_separator: ', '
         souin:
-            url: 'http://localhost/souin-api/souin'
+            url: 'http://localhost:2019/souin-api/souin'
     mercure:
         hub_url: '/.well-known/mercure'
         subscriber_key: null
@@ -140,7 +140,7 @@ The `cache` options configure the shared HTTP cache for pages with `#[Cache]`. S
 | `cache.purger` | `phem.cache.souin_purger` | The id of the `Phem\Cache\CachePurger` service that purges cache tags after a Doctrine flush. The default purges FrankenPHP's Souin cache and needs `symfony/http-client`. `null` turns purging off |
 | `cache.tags_header` | `Surrogate-Key` | The response header that carries a page's cache tags. Souin and Fastly read `Surrogate-Key`, Cloudflare reads `Cache-Tag`. The Souin purger needs `Surrogate-Key` |
 | `cache.tags_separator` | `', '` | The separator between tags in the header: `', '` or `','` for Souin and Cloudflare, `' '` for Fastly and Varnish's `xkey` module (not with the Souin purger) |
-| `cache.souin.url` | `http://localhost/souin-api/souin` | The server-side URL of the Souin API's `souin` endpoint. See [Set up Souin in FrankenPHP](caching.md#set-up-souin-in-frankenphp) |
+| `cache.souin.url` | `http://localhost:2019/souin-api/souin` | The URL of the Souin API's `souin` endpoint. Caddy serves it on its admin endpoint, not on your site. See [Set up Souin in FrankenPHP](caching.md#set-up-souin-in-frankenphp) |
 
 ## Mercure
 
