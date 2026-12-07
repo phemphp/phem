@@ -80,7 +80,9 @@ final class PersistTest extends E2eTestCase
         $page->locator('#collapse')->click();
         expect($page->locator('#nav'))->toHaveAttribute('class', 'expanded');
 
-        self::assertStringContainsString('"count":1', (string) $page->evaluate("() => document.getElementById('phem-root').getAttribute('data-phem-state-value')"), 'the state of page two');
+        // The state of page two: the next event counts from 1.
+        $page->locator('#increment')->click();
+        expect($page->locator('#increment'))->toHaveExactText('Count 2');
         self::assertStringEndsWith('/persist/two', (string) $page->evaluate('() => location.pathname'));
     }
 

@@ -8,6 +8,13 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- **Breaking** The `phem` controller keeps the state of the page and its signature in memory: it
+  reads the `data-phem-state-value` and `data-phem-signature-value` attributes of the root when
+  the page starts, then removes them. Code that reads these attributes from the live DOM gets
+  `null` after the page starts. An event does not write the new state or signature to the DOM.
+  The snapshot of the Turbo cache gets the attributes back, so the Back button restores the page
+  with its state.
+
 - The agent bridge reports, undoes and stages changes, and a model on the server can use it:
   `agent.subscribe()` gives the changes of the page that the agent did not make (a person, the
   server) with their old and new state and their source, `createHistory()` records the changes and
