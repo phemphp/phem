@@ -39,7 +39,7 @@ A component whose body is only `return <markup>;` is a template component: it re
 
 Phem keeps no session on the server, so the browser remembers each component's state between events. The `phem` Stimulus controller on the `<Root>` element stores the `#[State]` properties of every component on the page in one signed JSON value, and sends it back with each event.
 
-The server sends that value in the `data-phem-state-value` attribute of the root. The controller reads it when the page starts, keeps it in memory, and removes the attribute, so a large state doesn't sit in the DOM and an event doesn't write it back. When Turbo caches the page for the Back button, the controller puts the attribute back first, so the restored page carries on from the state it shows.
+The server sends that value and its signature in the `data-phem-state-value` and `data-phem-signature-value` attributes of the root. The controller reads them when the page starts, keeps them in memory, and removes the attributes, so a large state doesn't sit in the DOM and an event doesn't write it back. When Turbo caches the page for the Back button, the controller puts the attributes back first, so the restored page carries on from the state it shows.
 
 ### The Server Signs the State
 

@@ -26,9 +26,13 @@ afterEach(() => {
   document.body.innerHTML = ""
 })
 
-// The state that the controller of the root keeps in memory.
+// The state and the signature that the controller of the root keeps in memory.
 function pageState() {
   return application.getControllerForElementAndIdentifier(document.getElementById("phem-root"), "phem").state
+}
+
+function pageSignature() {
+  return application.getControllerForElementAndIdentifier(document.getElementById("phem-root"), "phem").signature
 }
 
 describe("a preview of Turbo", () => {
@@ -81,7 +85,9 @@ describe("the state of the page", () => {
     await mount(`<button data-phem-on-click="c1.save">Save</button>`)
 
     expect(root().hasAttribute("data-phem-state-value")).toBe(false)
+    expect(root().hasAttribute("data-phem-signature-value")).toBe(false)
     expect(pageState()).toBe("{}")
+    expect(pageSignature()).toBe("s1")
   })
 
   it("sends the state of memory with an event, and does not write the new state to the DOM", async () => {
@@ -91,9 +97,11 @@ describe("the state of the page", () => {
     click("button")
     await done
 
-    expect(JSON.parse(fetch.mock.calls[0][1].body)).toMatchObject({ state: "{}" })
+    expect(JSON.parse(fetch.mock.calls[0][1].body)).toMatchObject({ state: "{}", signature: "s1" })
     expect(pageState()).toBe('{\n"phem0a":{"n":1}\n}')
+    expect(pageSignature()).toBe("s2")
     expect(root().hasAttribute("data-phem-state-value")).toBe(false)
+    expect(root().hasAttribute("data-phem-signature-value")).toBe(false)
   })
 
   it("takes a new state of a morph of the root", async () => {
@@ -113,6 +121,7 @@ describe("the state of the page", () => {
     await new Promise((resolve) => setTimeout(resolve, 0))
 
     expect(root().getAttribute("data-phem-state-value")).toBe("{}")
+    expect(root().getAttribute("data-phem-signature-value")).toBe("s1")
   })
 
   it("takes the new state of a morph that keeps the root after the snapshot", async () => {
@@ -124,6 +133,7 @@ describe("the state of the page", () => {
     root().setAttribute("data-phem-state-value", '{"page":2}')
     root().setAttribute("data-phem-signature-value", "s-two")
     await vi.waitFor(() => expect(root().hasAttribute("data-phem-state-value")).toBe(false))
+    expect(root().hasAttribute("data-phem-signature-value")).toBe(false)
     expect(pageState()).toBe('{"page":2}')
 
     respond(`<button data-phem-on-click="c1.save">Saved</button>`)
@@ -140,6 +150,7 @@ describe("the state of the page", () => {
     await mount(`<button data-phem-on-click="c1.save">Save</button>`)
 
     expect(root().getAttribute("data-phem-state-value")).toBe("{}")
+    expect(root().getAttribute("data-phem-signature-value")).toBe("s1")
   })
 })
 
@@ -229,7 +240,7 @@ describe("a visit that keeps a persistent layout", () => {
     await done
 
     expect(pageState()).toBe('{"page":2}')
-    expect(root().getAttribute("data-phem-signature-value")).toBe("s-two")
+    expect(pageSignature()).toBe("s-two")
     expect(document.querySelector("button").textContent).toBe("Save")
 
     // The events of the new page still run.
@@ -402,7 +413,7 @@ describe("the state", () => {
     await done
 
     expect(pageState()).toBe(vector.after)
-    expect(root().getAttribute("data-phem-signature-value")).toBe("s2")
+    expect(pageSignature()).toBe("s2")
   })
 
   it("starts with no entries for a state with another form", async () => {

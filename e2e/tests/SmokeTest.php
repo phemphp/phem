@@ -40,7 +40,7 @@ final class SmokeTest extends E2eTestCase
         self::assertSame('1', $this->getLastRequest()->headers->get('X-Phem-Event'));
     }
 
-    public function testTheStateStaysInMemoryAndTheBackButtonRestoresIt(): void
+    public function testTheSignedStateStaysInMemoryAndTheBackButtonRestoresIt(): void
     {
         $page = $this->visit('/counter');
         self::assertResponseIsSuccessful();
@@ -51,6 +51,7 @@ final class SmokeTest extends E2eTestCase
         $page->locator('#increment')->click();
         expect($page->locator('#count'))->toHaveExactText('2');
         self::assertFalse($page->evaluate("() => document.getElementById('phem-root').hasAttribute('data-phem-state-value')"), 'the state is not in the DOM');
+        self::assertFalse($page->evaluate("() => document.getElementById('phem-root').hasAttribute('data-phem-signature-value')"), 'the signature is not in the DOM');
 
         // A Turbo visit caches the page with its state, and the Back button restores the snapshot.
         $page->evaluate("() => window.Turbo.visit('/scroll/keep/room-'+Math.random().toString(16).slice(2))");

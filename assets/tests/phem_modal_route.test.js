@@ -506,7 +506,8 @@ describe("a phem:modal link", () => {
     await open()
 
     expect(modalRoot().querySelector("#exif").textContent).toBe("f/2.8")
-    expect(modalRoot().getAttribute("data-phem-signature-value")).toBe("p42")
+    expect(application.getControllerForElementAndIdentifier(modalRoot(), "phem").signature).toBe("p42")
+    expect(modalRoot().hasAttribute("data-phem-signature-value")).toBe(false)
     expect(modalRoot().hasAttribute("data-phem-streaming")).toBe(false)
     expect(document.querySelector("template[data-phem-for], template[data-phem-root-state]")).toBeNull()
   })
