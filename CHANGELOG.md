@@ -8,6 +8,11 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- `data-phem-guard-unsaved={{ expr }}` on a `data-phem-guard` element makes the guard ask while
+  the value is true, even when no field is dirty: with `phem:live`, or after another event of the
+  page, the server has every bound value, but the changes are not saved. All the questions of the
+  guard use it: a Turbo link or visit, the close of a modal page, `beforeunload`, and the `409` of
+  a refresh. The value `"false"` (`data-phem-guard-unsaved={{ false }}`) asks nothing.
 - A layout component can stay between the pages: `#[Component(persistent: true)]` on a
   component inside `<Root>`. A Turbo visit to a page that renders the same component keeps its
   `#[State]` (the browser sends it, signed, in the `X-Phem-Persist` header) and morphs the

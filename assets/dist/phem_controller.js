@@ -532,6 +532,12 @@ document.addEventListener("turbo:morph-element", (event) => {
   if (isHidden(target) && target.value === (detail?.newElement?.getAttribute?.("value") ?? "")) editedHidden.delete(target)
 }, true)
 
+// Whether the server marks a `data-phem-guard` element unsaved: `data-phem-guard-unsaved` with
+// any value but "false" (`data-phem-guard-unsaved={{ false }}` renders "false").
+function isUnsaved(guard) {
+  return guard.hasAttribute("data-phem-guard") && ![null, "false"].includes(guard.getAttribute("data-phem-guard-unsaved"))
+}
+
 // Whether the user changed a bound field: its value is not the value of the server render. A file
 // input is dirty while it has files that a submit sends.
 function isDirty(field) {
@@ -1342,7 +1348,7 @@ export default class PhemController extends Controller {
     this.leaving = false
     // The browser asks before it unloads the page: a page cannot show its own question.
     this.guardUnload = (event) => {
-      if (this.leaving || !this.dirtyGuard()) return
+      if (this.leaving || !this.unsavedGuard()) return
 
       event.preventDefault()
       event.returnValue = ""
@@ -1354,7 +1360,7 @@ export default class PhemController extends Controller {
     this.guardClick = (event) => {
       if (event.defaultPrevented || this.leaving) return
 
-      const guard = this.dirtyGuard()
+      const guard = this.unsavedGuard()
       if (guard && this.askGuardDialog(guard, event.target, event.detail.url)) {
         // Turbo follows no link, and the browser neither.
         event.preventDefault()
@@ -1390,7 +1396,7 @@ export default class PhemController extends Controller {
       this.confirmed = passed ? url : null
       if (passed) return
 
-      const guard = this.dirtyGuard()
+      const guard = this.unsavedGuard()
       if (!guard) return
 
       if (window.confirm(guard.getAttribute("data-phem-guard") || this.guardMessageValue)) this.confirmed = url
@@ -1400,7 +1406,7 @@ export default class PhemController extends Controller {
       if (null !== this.confirmed && event.detail?.url === this.confirmed) this.leaving = true
     }
     // A modal route asks before the page in it leaves (see mayLeave() in phem_modal_route.js):
-    // the message of the guard of a dirty field.
+    // the message of the guard of a dirty field, or of an unsaved guard.
     this.guardLeave = (event) => {
       // The user confirmed: no other question until the page leaves.
       if (event.detail.confirmed) {
@@ -1408,7 +1414,7 @@ export default class PhemController extends Controller {
         return
       }
 
-      const guard = this.dirtyGuard()
+      const guard = this.unsavedGuard()
       if (guard) event.detail.message = guard.getAttribute("data-phem-guard") || this.guardMessageValue
     }
     this.element.addEventListener("phem:leave", this.guardLeave)
@@ -2683,7 +2689,7 @@ export default class PhemController extends Controller {
       // refresh comes from a push, not from the user: it does not drop the changes of a
       // `data-phem-guard`, it shows the error, and the user can copy the changes first.
       failed(409)
-      if (event.refresh && this.dirtyGuard()) this.showError(handler, 409, ids)
+      if (event.refresh && this.unsavedGuard()) this.showError(handler, 409, ids)
       else this.reload()
       return
     }
@@ -3216,11 +3222,18 @@ export default class PhemController extends Controller {
     return true
   }
 
-  // The closest `data-phem-guard` element of a dirty bound field or file input, or null.
-  dirtyGuard() {
+  // The `data-phem-guard` element that asks before the page leaves, or null: the closest guard of
+  // a dirty bound field or file input (the server does not have its value yet), else a guard that
+  // the server marks unsaved with `data-phem-guard-unsaved` (it has the values, but they are not
+  // saved).
+  unsavedGuard() {
     for (const field of this.element.querySelectorAll(DIRTY_FIELDS)) {
       const guard = field.closest("[data-phem-guard]")
       if (guard && this.element.contains(guard) && isDirty(field)) return guard
+    }
+
+    for (const guard of [this.element, ...this.element.querySelectorAll("[data-phem-guard-unsaved]")]) {
+      if (isUnsaved(guard)) return guard
     }
 
     return null

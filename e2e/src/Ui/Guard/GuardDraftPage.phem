@@ -1,0 +1,39 @@
+<?phem
+
+namespace App\Ui\Guard;
+
+use Phem\Attribute\{Page, State};
+use Phem\{Head, Node};
+
+use function App\Ui\Layout\Document;
+
+// A draft that the server gets while the user types (GuardTest): no field is dirty, but the draft
+// is not saved, so the guard asks with `data-phem-guard-unsaved`.
+#[Page('/guard/draft')]
+final class GuardDraftPage
+{
+    #[State] public string $title = 'First';
+    #[State] public string $draft = 'First';
+
+    public function save(): void
+    {
+        $this->title = $this->draft;
+    }
+
+    public function render(): Node
+    {
+        $unsaved = $this->draft !== $this->title;
+
+        return (
+            <Document>
+                <Head><title>Draft</title></Head>
+                <form onSubmit={{ save }} data-phem-guard={{ 'Discard the draft?' }} data-phem-guard-unsaved={{ unsaved }}>
+                    <label>Title <input id="draft" phem:bind={{ draft }} phem:live /></label>
+                    <button id="save" type="submit">Save</button>
+                    <output id="status">{{ unsaved ? 'Changes not saved' : 'Saved' }}</output>
+                </form>
+                <a id="away" href="/counter">Counter</a>
+            </Document>
+        );
+    }
+}

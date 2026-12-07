@@ -3458,6 +3458,18 @@ describe("pushes", () => {
     })
   })
 
+  it("keeps the changes of an unsaved guard when a refresh gets a 409: it shows the error", async () => {
+    const source = await subscribe('<form data-phem-guard data-phem-guard-unsaved="true"><input data-phem-bind="c1.text" value=""></form>')
+    const errors = vi.fn((e) => e.preventDefault())
+    await withErrors(errors, async () => {
+      fetch.mockResolvedValueOnce(new Response(JSON.stringify({ reload: true }), { status: 409 }))
+      source.push('<turbo-stream action="phem-refresh"></turbo-stream>')
+
+      await vi.waitFor(() => expect(errors).toHaveBeenCalledOnce())
+      expect(Turbo.visit).not.toHaveBeenCalled()
+    })
+  })
+
   it("shows the error banner when a refresh gets a 404: only the server says when the page goes", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {})
     const source = await subscribe("<p>Product</p>")

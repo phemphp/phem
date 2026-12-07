@@ -647,7 +647,7 @@ Click a photo, and the browser shows `/photos/42` with a `<dialog>` that holds `
 - **History works.** Back closes the modal, and Forward opens it again. Escape, a backdrop click and the close button go back to the page underneath. A `phem:modal` link inside the modal replaces its page.
 - **The modal sets the head.** Its `<Head>` tags win while it's open, and the page underneath gets its own back on close. A page with another document (another layout) also brings its stylesheets, but not its importmap, so the page underneath must load the JavaScript that the modal page needs. Under a CSP with nonces, a script with the nonce of the modal page's response doesn't run.
 - **A reload shows the full page**, and so do a shared link and a Ctrl/Cmd click.
-- **Unsaved changes are guarded.** A modal page with a `data-phem-guard` and a changed field asks before it closes (see [Warn before leaving with unsaved changes](forms.md#warn-about-unsaved-changes)).
+- **Unsaved changes are guarded.** A modal page with a `data-phem-guard` and a changed field, or an unsaved one (`data-phem-guard-unsaved`), asks before it closes (see [Warn before leaving with unsaved changes](forms.md#warn-about-unsaved-changes)).
 
 The browser fetches the page with an `X-Phem-Modal: 1` header. To render less in a modal, check `$request->headers->has('X-Phem-Modal')`, and add `Vary: X-Phem-Modal` to the response so an HTTP cache keeps both versions apart.
 

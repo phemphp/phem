@@ -474,6 +474,7 @@ These attributes change how the browser treats an element:
 | `data-phem-client="hidden"` | The morph leaves the listed attributes alone. See [Client code with Stimulus](client-side.md#keep-stimulus-changes-through-the-morph) |
 | `data-phem-ignore` | The morph leaves the element and its content alone |
 | `data-phem-guard` | Asks the user to confirm before leaving the page with unsaved changes. See [Unsaved changes](forms.md#warn-about-unsaved-changes) |
+| `data-phem-guard-unsaved={{ expr }}` | On a `data-phem-guard` element: asks while the value is true, even with no dirty field, for changes the server has but hasn't saved. See [Ask until the changes are saved](forms.md#ask-until-the-changes-are-saved) |
 | `data-phem-guard-dialog` | A selector for a `<dialog>` that asks the `data-phem-guard` question instead of `window.confirm()`. See [Unsaved changes](forms.md#warn-about-unsaved-changes) |
 | `data-phem-guard-accept` | The label of the accept button in the `data-phem-guard-dialog` dialog |
 | `data-phem-guard-message-value` | On the `<Root>` element: the question for a `data-phem-guard` without a value. Defaults to "You have unsaved changes. Leave the page?" |

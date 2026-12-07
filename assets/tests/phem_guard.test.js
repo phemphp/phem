@@ -309,3 +309,71 @@ describe("data-phem-guard with a dialog", () => {
     expect(Turbo.visit).not.toHaveBeenCalled()
   })
 })
+
+describe("data-phem-guard-unsaved", () => {
+  // The question of a modal route before the page in it leaves (see mayLeave() in phem_modal_route.js).
+  function leaveMessage() {
+    const detail = {}
+    document.getElementById("phem-root").dispatchEvent(new CustomEvent("phem:leave", { detail }))
+
+    return detail.message
+  }
+
+  it("asks with no dirty field when the server marks the guard unsaved", async () => {
+    await mount(page('data-phem-guard-unsaved="true"'))
+    const confirm = stubConfirm(false)
+
+    expect(asksBeforeUnload()).toBe(true)
+    expect(visit()).toBe(true)
+    expect(confirm).toHaveBeenCalledWith("Discard the draft?")
+    expect(leaveMessage()).toBe("Discard the draft?")
+  })
+
+  it("asks in the dialog of the guard for a click on a link", async () => {
+    await mount(page('data-phem-guard-unsaved data-phem-guard-dialog="#confirm" data-phem-guard-accept="Discard"'))
+
+    expect(follow()).toBe(true)
+    expect(message().textContent).toBe("Discard the draft?")
+    expect(accept().textContent).toBe("Discard")
+  })
+
+  it("asks nothing when the value is false", async () => {
+    await mount(page('data-phem-guard-unsaved="false"'))
+    const confirm = stubConfirm(false)
+
+    expect(asksBeforeUnload()).toBe(false)
+    expect(visit()).toBe(false)
+    expect(leaveMessage()).toBeUndefined()
+    expect(confirm).not.toHaveBeenCalled()
+  })
+
+  it("asks nothing once the server marks the guard saved", async () => {
+    await mount(page('data-phem-guard-unsaved="true"'))
+    document.querySelector("form").setAttribute("data-phem-guard-unsaved", "false")
+
+    expect(asksBeforeUnload()).toBe(false)
+  })
+
+  it("asks nothing when the element is not a guard", async () => {
+    await mount(`<div data-phem-guard-unsaved="true"></div>${page()}`)
+
+    expect(asksBeforeUnload()).toBe(false)
+  })
+
+  it("asks with the message of the controller on the root element", async () => {
+    await mount("", 'data-phem-guard data-phem-guard-unsaved="true" data-phem-guard-message-value="Leave the page?"')
+    const confirm = stubConfirm(false)
+
+    expect(visit()).toBe(true)
+    expect(confirm).toHaveBeenCalledWith("Leave the page?")
+  })
+
+  it("asks the message of the guard of a dirty field first", async () => {
+    await mount(`<div data-phem-guard="Discard the note?" data-phem-guard-unsaved="true"></div>${page()}`)
+    const confirm = stubConfirm(false)
+    edit()
+    visit()
+
+    expect(confirm).toHaveBeenCalledWith("Discard the draft?")
+  })
+})

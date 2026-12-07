@@ -8,10 +8,10 @@ Read a result with `phemc docs <key>`, `phemc components <key>` or `phemc exampl
 
 1. `Acme\Ui\Examples\DialogFormDemo` (example) DialogFormDemo — example of Dialog (acme/ui), uses Dialog, DialogTrigger, DialogPopup, DialogTitle, Button
    Dialog with a form.
-2. `forms#warn-about-unsaved-changes` (doc) Handle Forms › Warn About Unsaved Changes — A form in Phem submits to a handler, like any other event.
-   A bound field the user changed, whose value the server hasn't received yet, gets the `phem-dirty` class, and so do its component, its form and the root element:
-3. `ai-agents#search-output` (doc) Use Phem with Coding Agents › Command Reference › Search Output — A coding agent (Claude Code, Codex, Cursor, or any agent that can run a shell command) writes better `.phem` code when…
+2. `ai-agents#search-output` (doc) Use Phem with Coding Agents › Command Reference › Search Output — A coding agent (Claude Code, Codex, Cursor, or any agent that can run a shell command) writes better `.phem` code when…
    `phemc search` is a lexical (BM25) search.
+3. `forms#ask-until-the-changes-are-saved` (doc) Handle Forms › Warn About Unsaved Changes › Ask Until the Changes Are Saved — A form in Phem submits to a handler, like any other event.
+   A field is dirty only until its value reaches the server.
 4. `controllers#submit-the-form` (doc) Build UI With the Built-in Controllers › Validate a Field in the Browser › Submit the Form — Phem ships Stimulus controllers for the common UI patterns: popovers, menus, dialogs, tabs, comboboxes, toasts and more.
    The form gets `novalidate`, so the fields show their own errors instead of the browser's bubbles.
 5. `acme/ui#naming` (guide) Acme UI › Naming — The components of Acme, for the forms and the popups of an app.

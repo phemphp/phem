@@ -618,6 +618,31 @@ Add `data-phem-guard` to ask for confirmation before the user leaves the page wi
 
 Only bound fields and file inputs can be dirty. A page in a modal also asks before the modal closes (see [Open a page in a modal](pages.md#open-a-page-in-a-modal)).
 
+### Ask Until the Changes Are Saved
+
+A field is dirty only until its value reaches the server. With [`phem:live`](#send-each-change-to-the-server), or after any other event of the page, like a search in a combobox, the server already has every bound value. No field is dirty, so the guard doesn't ask, even though nothing is saved yet.
+
+The server knows better. Tell the guard with `data-phem-guard-unsaved`, and it asks while the value is true, just like it does for a dirty field:
+
+```php
+public function render(): Node
+{
+    $unsaved = $this->draft != TaskDraft::of($this->task);
+
+    return (
+        <form onSubmit={{ save }} data-phem-guard={{ 'Discard the changes?' }} data-phem-guard-unsaved={{ unsaved }}>
+            <input phem:bind={{ draft.title }} phem:live />
+            <button type="submit">Save</button>
+            {% if unsaved %}<p>Changes not saved</p>{% endif %}
+        </form>
+    );
+}
+```
+
+Each render updates the flag. After a change reaches the server, the form renders `data-phem-guard-unsaved="true"`, and every way out of the page asks: a link, a script or form visit, closing a modal, and the browser's own `beforeunload` prompt. Once `save` runs, the form renders `data-phem-guard-unsaved="false"` and the user leaves with no question.
+
+Pass a boolean: the guard treats any value but `"false"` as unsaved, so a count of `0` would still ask. The flag only counts on a `data-phem-guard` element, and a dirty field still makes the guard ask on its own. It's meant for a form that saves through a handler (`onSubmit={{ save }}`): a plain Turbo form that posts to another URL would ask before the visit of its own redirect. It doesn't add the `phem-dirty` class: that class still means "the server doesn't have this value yet", so style the unsaved state from your own render, like the hint above.
+
 By default, `window.confirm()` asks the question. To ask in a `<dialog>` of your page instead, pass its selector in `data-phem-guard-dialog`, and the accept button's label in `data-phem-guard-accept`. It's the same dialog as [`phem-confirm`](controllers.md#ask-in-a-dialog-of-the-page), so one dialog in the layout can serve both:
 
 ```php

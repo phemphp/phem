@@ -95,10 +95,10 @@ function returnToModal(entries) {
 }
 
 // The question of a `data-phem-guard` of the page in the modal (see `phem:leave` in
-// phem_controller.js): true when the page can leave, because it has no dirty field or the user
-// confirmed. The question is `window.confirm()`: the popstate of Back needs an answer at once. A
-// browser that blocks the dialogs (a sandboxed frame, or the user stopped the dialogs of the page)
-// gives false at once: the page leaves, so the user is never kept in the modal.
+// phem_controller.js): true when the page can leave, because it has no dirty field and no unsaved
+// guard, or the user confirmed. The question is `window.confirm()`: the popstate of Back needs an
+// answer at once. A browser that blocks the dialogs (a sandboxed frame, or the user stopped the
+// dialogs of the page) gives false at once: the page leaves, so the user is never kept in the modal.
 function mayLeave() {
   if (!open || open.leaving) return true
 
