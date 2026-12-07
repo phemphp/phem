@@ -7,7 +7,7 @@ import "./phem_announcer.js"
 // Listens on each page: the keyboard shortcuts of `phem:shortcut`.
 import "./phem_shortcut.js"
 // Listens on each page: the `phem:modal` links open their page in a modal.
-import "./phem_modal_route.js"
+import { inModalRoute, modalHeaders } from "./phem_modal_route.js"
 // Listens on each page: clears the Turbo cache of each tab after a logout (`phem_clear_history`).
 import { receiveHistoryToken } from "./phem_history.js"
 // Keeps the scroll position of `phem:keep-scroll` in each render, and scrolls to a new
@@ -608,6 +608,20 @@ const MAX_SENT = 20
 // takeToast()). A root in a modal sends the event, and the root under it gets the push too.
 const senders = new Set()
 
+// The roots of this document with events that run now (root => number of events), and the roots
+// whose pushed toasts wait for the events of the other roots: the hub can send the push of an
+// event to another root (the page under a modal) before the answer of the event gives its token
+// (see showToasts()). The events of a root hold its own pushes (see receive()).
+const busyRoots = new Map()
+const waiting = new Set()
+
+// Whether a root of the document other than `root` has an event that runs now.
+function othersRunning(root) {
+  for (const other of busyRoots.keys()) if (other !== root) return true
+
+  return false
+}
+
 function rememberSender(token) {
   if (!token) return
 
@@ -1070,7 +1084,7 @@ export default class PhemController extends Controller {
     this.runningJob = null
     this.offlineQueue = this.offlineQueueValue && OfflineQueue.supported() ? new OfflineQueue() : null
     // The events that an earlier load of this page did not send go first (see replayOfflineQueue()).
-    if (this.offlineQueue) this.queue = this.offlineQueue.take(withoutHash(this.pageUrl()), this.offlineQueueMaxAgeValue).then(
+    if (this.offlineQueue) this.queue = this.offlineQueue.take(withoutHash(this.pageUrl()), this.offlineQueueMaxAgeValue, inModalRoute(this.element)).then(
       (records) => this.replayOfflineQueue(records),
       (e) => console.warn("[phem] the offline queue could not be read", e),
     )
@@ -1624,10 +1638,11 @@ export default class PhemController extends Controller {
   }
 
   // `data-phem-push-pending` on the root element while the page is not done with its pushes: a
-  // push waits for an event, Turbo renders it, or its refresh waits or runs. A test with a real
-  // browser waits until the attribute goes away (see Phem\Test\BrowserHub).
+  // push waits for an event, Turbo renders it, its refresh waits or runs, or its toast did not
+  // show yet (see showToasts()). A test with a real browser waits until the attribute goes away
+  // (see Phem\Test\BrowserHub).
   showPushPending() {
-    this.element.toggleAttribute("data-phem-push-pending", this.held.length > 0 || this.pushing > 0 || this.refreshing > 0)
+    this.element.toggleAttribute("data-phem-push-pending", this.held.length > 0 || this.pushing > 0 || this.refreshing > 0 || this.toasts.length > 0)
   }
 
   // Renders the Turbo Streams of a push. In the root element, each stream marks the component
@@ -1697,10 +1712,11 @@ export default class PhemController extends Controller {
   // showToasts(). Not a toast of an event of this document (`data-phem-sender`, see `senders`):
   // the event showed its own toasts. Returns false: a toast makes no component stale.
   takeToast(stream, toasts) {
-    if (senders.has(stream.getAttribute("data-phem-sender") ?? "")) return false
+    const sender = stream.getAttribute("data-phem-sender")
+    if (senders.has(sender ?? "")) return false
 
     try {
-      toasts.push({ detail: JSON.parse(stream.getAttribute("data-phem-toast")), targets: stream.getAttribute("targets") })
+      toasts.push({ detail: JSON.parse(stream.getAttribute("data-phem-toast")), targets: stream.getAttribute("targets"), sender })
     } catch (e) {
       console.error("[phem] A pushed toast has no valid detail.", e)
     }
@@ -1712,14 +1728,23 @@ export default class PhemController extends Controller {
   // controller, when Turbo rendered the pushes and the refresh that waited when each toast came
   // ended: the toast shows the new page, and its `anchor` can be a new element. A later refresh
   // does not hold it. A toast of the `targets` selector (the instances of a component with
-  // #[Broadcast]) shows only when the page has one of them then.
+  // #[Broadcast]) shows only when the page has one of them then. A toast with the token of an
+  // event (`sender`) also waits while an event of another root of the document runs: it can be
+  // the event of the toast (the page in a modal), whose answer did not give its token yet.
   showToasts() {
     if (!this.toasts.length || this.pushing > 0 || !this.element.isConnected) return
 
-    const ready = this.toasts.filter(({ after }) => after <= this.refreshed)
-    this.toasts = this.toasts.filter(({ after }) => after > this.refreshed)
+    // The toasts show in their order: a toast that is not ready holds the toasts after it.
+    const others = othersRunning(this)
+    const isReady = ({ after, sender }) => after <= this.refreshed && (sender === null || !others)
+    const waits = this.toasts.findIndex((toast) => !isReady(toast))
+    const ready = waits === -1 ? this.toasts : this.toasts.slice(0, waits)
+    this.toasts = waits === -1 ? [] : this.toasts.slice(waits)
+    if (others && this.toasts.some(({ sender }) => sender !== null)) waiting.add(this)
+    this.showPushPending()
 
-    for (const { detail, targets } of ready) {
+    for (const { detail, targets, sender } of ready) {
+      if (senders.has(sender ?? "")) continue
       if (targets !== null && !this.element.querySelector(targets)) continue
 
       this.element.dispatchEvent(new CustomEvent("phem:toast", { detail, bubbles: true }))
@@ -2249,7 +2274,7 @@ export default class PhemController extends Controller {
 
       return segment ? { ...entry, state: segment.state, signature: segment.signature } : entry
     })
-    this.offlineQueue.save({ url: withoutHash(this.pageUrl()), state: this.stateValue, signature: this.signatureValue, events })
+    this.offlineQueue.save({ url: withoutHash(this.pageUrl()), modal: inModalRoute(this.element), state: this.stateValue, signature: this.signatureValue, events })
   }
 
   // The password inputs of the page: their form field names, and their bound keys.
@@ -2584,14 +2609,22 @@ export default class PhemController extends Controller {
     // A restart (see connect()) counts the events of its own run only.
     const run = this.run
     this.busy++
+    busyRoots.set(this, (busyRoots.get(this) ?? 0) + 1)
     try {
       return await this.sendNow(el, handler, event, beforeRender, onProgress, ids, onDone, options)
     } finally {
+      if (busyRoots.get(this) > 1) busyRoots.set(this, busyRoots.get(this) - 1)
+      else busyRoots.delete(this)
       if (run === this.run) this.busy--
       if (run === this.run && !this.busy && this.held.length) {
         this.held.splice(0).forEach((data) => this.applyPush(data))
         this.showPushPending()
       }
+
+      // The roots that wait for this event: each one waits again for the events that still run.
+      const roots = [...waiting]
+      waiting.clear()
+      for (const root of roots) root.showToasts()
     }
   }
 
@@ -3081,7 +3114,8 @@ export default class PhemController extends Controller {
 
       let response = null
       let error = null
-      const headers = { Accept: "application/json", "X-Phem-Event": "1", ...plain?.headers }
+      // A root in a modal route renders its page as in the modal (see phem_modal_route.js).
+      const headers = { Accept: "application/json", "X-Phem-Event": "1", ...modalHeaders(this.element), ...plain?.headers }
       // The answer signs them again (see phem_persist.js).
       const layout = persistHeader({ quiet: true })
       if (layout) headers[PERSIST_HEADER] = layout

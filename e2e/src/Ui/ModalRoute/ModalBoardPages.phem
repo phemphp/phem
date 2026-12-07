@@ -1,0 +1,126 @@
+<?phem
+
+namespace App\Ui\ModalRoute;
+
+use Phem\Attribute\{Broadcast, Component, Page, Path, Prop, State};
+use Phem\{Head, Html, Node, Reply, ToastType};
+use Phem\Stream\Streams;
+use Symfony\Component\HttpFoundation\RequestStack;
+
+use function App\Ui\Layout\Document;
+
+// A board with a `phem:modal` link to a task (ModalRouteTest): the task opens in a modal over the
+// board. Its ping pushes a toast to each browser of the board.
+#[Page('/modal-board/{board}'), Broadcast]
+final class ModalBoardPage
+{
+    #[Path] public string $board;
+
+    public function __construct(private readonly Streams $streams)
+    {
+    }
+
+    public function ping(): void
+    {
+        $this->streams->toPage(self::class, ['board' => $this->board])->toast('Ping', toSender: true);
+    }
+
+    public function render(): Node
+    {
+        return (
+            <Document>
+                <Head><title>Board</title></Head>
+                <h1>Board</h1>
+                <button id="ping" type="button" onClick={{ ping }}>Ping</button>
+                <a id="task" href={{ path(ModalTaskPage, {board: board}) }} phem:modal>PHEM-12</a>
+                <div id="toasts" data-controller="phem-toast" data-phem-toast-duration-value={{ 0 }}></div>
+            </Document>
+        );
+    }
+}
+
+// The layout of the full page of a task: a navigation with its own state around the document. It
+// is a fiber, so the form under it has another path (and another state) than in the modal.
+#[Component]
+final class ModalTaskShell
+{
+    #[Prop] public Html $children;
+    #[State] public bool $collapsed = false;
+
+    public function toggle(): void
+    {
+        $this->collapsed = !$this->collapsed;
+    }
+
+    public function render(): Node
+    {
+        return (
+            <Document>
+                <nav id="shell"><button type="button" onClick={{ toggle }}>Tasks</button></nav>
+                <main>{{ children }}</main>
+            </Document>
+        );
+    }
+}
+
+// The form of a task: a live title, and a save that tells the board.
+#[Component]
+final class ModalTaskForm
+{
+    #[Prop] public string $board;
+    #[State] public string $title = 'Fix the login';
+
+    public function __construct(private readonly Streams $streams)
+    {
+    }
+
+    public function save(Reply $reply): void
+    {
+        $reply->toast('Saved', ToastType::Success);
+
+        $this->streams->toPage(ModalBoardPage::class, ['board' => $this->board])
+            ->toast('Mo edited PHEM-12: '.$this->title, title: 'Board');
+    }
+
+    public function render(): Node
+    {
+        return (
+            <form onSubmit={{ save }}>
+                <label>Title <input id="title" phem:bind={{ title }} phem:live /></label>
+                <output id="title-preview">{{ title }}</output>
+                <button id="save" type="submit">Save</button>
+            </form>
+        );
+    }
+}
+
+// The page of a task renders less in a modal: no layout around the document. Its events in the
+// modal render the same tree, so the form keeps its state.
+#[Page('/modal-board/{board}/task')]
+final class ModalTaskPage
+{
+    #[Path] public string $board;
+
+    public function __construct(private readonly RequestStack $requests)
+    {
+    }
+
+    public function render(): Node
+    {
+        if ($this->requests->getCurrentRequest()?->headers->has('X-Phem-Modal')) {
+            return (
+                <Document>
+                    <Head><title>PHEM-12</title></Head>
+                    <ModalTaskForm board={{ board }} />
+                </Document>
+            );
+        }
+
+        return (
+            <ModalTaskShell>
+                <Head><title>PHEM-12</title></Head>
+                <ModalTaskForm board={{ board }} />
+            </ModalTaskShell>
+        );
+    }
+}

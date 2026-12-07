@@ -13,9 +13,11 @@
 // The module fetches the page with the `X-Phem-Modal: 1` header, and puts the root element of the
 // page (`<Root>`) in the dialog, with no document around it: no layout, no header. The root keeps
 // its state, so its events work: they go to the URL of the link (the `url` value of the root, see
-// phem_controller.js). The root of the page under the modal gets its own URL in its `url` value
-// while the modal is open, so its events still go to its page. The title of the document is the
-// title of the page in the modal while the modal is open.
+// phem_controller.js), with the same header (see modalHeaders()): a page that renders less in a
+// modal renders the same tree in its events, so its components find their state. The root of the
+// page under the modal gets its own URL in its `url` value while the modal is open, so its events
+// still go to its page. The title of the document is the title of the page in the modal while the
+// modal is open.
 //
 // The modal has its own history entry: Back closes it, and Forward opens it again. Escape, a tap on
 // the backdrop and the close button go back in the history to the page under the modal, also
@@ -38,12 +40,24 @@ import { ROOT } from "./phem_find.js"
 
 const LINK = "a[data-phem-modal][href]"
 const DIALOG = "data-phem-modal-route"
+// The header of the requests of a page in a modal: the fetch of the page, and the events of its root.
+const MODAL_HEADER = "X-Phem-Modal"
 const URL_VALUE = "data-phem-url-value"
 // The stylesheets and the styles of the page in the modal that the document did not have.
 const ASSET = "data-phem-modal-asset"
 const STYLES = 'link[rel~="stylesheet"], style'
 // A `window.confirm()` that gives false in less milliseconds did not show: the browser blocks it.
 const BLOCKED_DIALOG = 50
+
+// Whether the root `root` is the root of a page in a modal route.
+export function inModalRoute(root) {
+  return root.closest(`[${DIALOG}]`) !== null
+}
+
+// The headers of a request of the root `root`: the header of a modal for a root in a modal route.
+export function modalHeaders(root) {
+  return inModalRoute(root) ? { [MODAL_HEADER]: "1" } : {}
+}
 
 // The open modal: {dialog, from, depth, length, index, leaving, pinned, stop, unlock}, or null. `from` is the page
 // under the modal: {base, url, title, index}. The history entries of the modal keep it, with their
@@ -272,7 +286,7 @@ async function show(url, from, { push, link = null }) {
 // The root of the page of `url`, with the elements that a streamed page has after it: {url,
 // title, root, streams}, or null when the response is not a page of the same origin with a root.
 async function fetchPage(url, signal) {
-  const response = await fetch(url, { headers: { Accept: "text/html", "X-Phem-Modal": "1" }, signal })
+  const response = await fetch(url, { headers: { Accept: "text/html", [MODAL_HEADER]: "1" }, signal })
   const type = response.headers.get("Content-Type") ?? ""
   if (!response.ok || !type.includes("text/html")) return null
 

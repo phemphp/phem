@@ -649,7 +649,30 @@ Click a photo, and the browser shows `/photos/42` with a `<dialog>` that holds `
 - **A reload shows the full page**, and so do a shared link and a Ctrl/Cmd click.
 - **Unsaved changes are guarded.** A modal page with a `data-phem-guard` and a changed field, or an unsaved one (`data-phem-guard-unsaved`), asks before it closes (see [Warn before leaving with unsaved changes](forms.md#warn-about-unsaved-changes)).
 
-The browser fetches the page with an `X-Phem-Modal: 1` header. To render less in a modal, check `$request->headers->has('X-Phem-Modal')`, and add `Vary: X-Phem-Modal` to the response so an HTTP cache keeps both versions apart.
+The browser fetches the page with an `X-Phem-Modal: 1` header, and every event of the page in the modal sends it too. To render less in a modal, check the header. Here, the task page skips its app shell in a modal:
+
+```php
+#[Page('/tasks/{id:task}')]
+final class TaskPage
+{
+    #[Path] public Task $task;
+
+    public function __construct(private readonly RequestStack $requests)
+    {
+    }
+
+    public function render(): Node
+    {
+        if ($this->requests->getCurrentRequest()?->headers->has('X-Phem-Modal')) {
+            return <Document><TaskForm task={{ task }} /></Document>;
+        }
+
+        return <AppShell><TaskForm task={{ task }} /></AppShell>;
+    }
+}
+```
+
+Because the events carry the header, they render the same tree as the modal, so `TaskForm` keeps its state and its bound fields. Add `Vary: X-Phem-Modal` to the page's response so an HTTP cache keeps both versions apart.
 
 A link opens normally when it can't open in a modal: it has a `target` or `download`, it points to another origin, or the response isn't a same-origin page with a `<Root>`. `phem:modal={{ expr }}` turns the modal on only when the value is `true`.
 

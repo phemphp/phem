@@ -1,11 +1,13 @@
 // The events of a page that wait for the connection, in IndexedDB, so they stay after a reload or
 // after the tab closes (see `data-phem-offline-queue-value`). Each page keeps one record: its URL,
-// the signed state before the first event, and the events in their order.
+// whether it was in a modal route, the signed state before the first event, and the events in
+// their order. A page in a modal renders another tree than the full page of its URL (see
+// modalHeaders() in phem_modal_route.js), so only a page in the same place takes its record.
 //
 //     const queue = new OfflineQueue()
-//     queue.save({ url, state, signature, events })   // replaces the record of this page
-//     queue.remove()                                  // the events went to the server
-//     await queue.take(url, maxAge)                   // the records of other pages, with their events
+//     queue.save({ url, modal, state, signature, events })   // replaces the record of this page
+//     queue.remove()                                         // the events went to the server
+//     await queue.take(url, maxAge, modal)                   // the records of other pages, with their events
 //
 // A page with a record holds a Web Lock, so take() does not take the record of an open tab: that
 // tab sends its events itself. The browser releases the lock when the page unloads. The page
@@ -113,10 +115,11 @@ export class OfflineQueue {
     this.#writes = this.#writes.then(() => release?.())
   }
 
-  // The records of the pages of `url` that do not live any more, the oldest first. They leave the
-  // database: the page that takes them sends their events. The records of any URL that are older
-  // than `maxAge` seconds (0 for no limit) leave it too, with their events.
-  async take(url, maxAge = 0) {
+  // The records of the pages of `url` that do not live any more, the oldest first: of a page in a
+  // modal route when `modal` is true, else of a full page. They leave the database: the page that
+  // takes them sends their events. The records of any URL that are older than `maxAge` seconds (0
+  // for no limit) leave it too, with their events.
+  async take(url, maxAge = 0, modal = false) {
     if (!marked()) return []
 
     const living = await livingPages()
@@ -126,11 +129,12 @@ export class OfflineQueue {
     const all = await request(store.getAll())
     const expired = (r) => maxAge > 0 && Date.now() - (r.saved ?? r.created) > maxAge * 1000
     const mine = (r) => r.id === this.#id || living.has(r.id)
+    const other = (r) => r.url !== url || (r.modal === true) !== modal
 
     const records = []
     let left = 0
     for (const record of all) {
-      if (mine(record) || (!expired(record) && record.url !== url)) {
+      if (mine(record) || (!expired(record) && other(record))) {
         left++
         continue
       }

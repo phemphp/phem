@@ -8,6 +8,19 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- The events of a page in a `phem:modal` send the `X-Phem-Modal: 1` header too, as the request
+  that opens it. A page that renders less in a modal (it checks the header) renders the same
+  tree in its events, so its components keep their state: before, a bound field got its old
+  value back.
+- The page under a modal no longer shows a pushed toast of an event of the page in the modal
+  (`$streams->toPage(...)->toast()`) when the push arrives before the answer of the event. A
+  pushed toast of an event waits while an event of another root of the document runs.
+- Pushed toasts show in the order they arrive: a toast that waits (for a refresh, or for the
+  event of a modal) holds the toasts after it. `data-phem-push-pending` stays on the root until
+  the pushed toasts showed.
+- The offline queue keeps the events of a page in a `phem:modal` apart: only the same page in a
+  modal sends them again, not the full page of its URL, which can render another tree.
+
 - The `Slider` and the `Combobox` with `multiple` of `Phem\Ui` take `phem:bind`: a `Slider` binds
   a number (one thumb) or a list (a range), and a multiple `Combobox` binds the `list<string>` of
   the chosen values, in the order of the choices. A bound multiple `Combobox` gets the `multiple`

@@ -24,9 +24,10 @@ vi.mock("../dist/phem_offline_queue.js", () => ({
       db.saved = null
     }
 
-    async take(url) {
-      const records = db.records.filter((r) => r.url === url)
-      db.records = db.records.filter((r) => r.url !== url)
+    async take(url, maxAge, modal) {
+      const mine = (r) => r.url === url && (r.modal === true) === modal
+      const records = db.records.filter(mine)
+      db.records = db.records.filter((r) => !mine(r))
 
       return records
     }
@@ -83,6 +84,7 @@ describe("the offline queue", () => {
     await vi.waitFor(() => expect(db.saved?.events).toHaveLength(2))
 
     expect(db.saved.url).toBe(window.location.href)
+    expect(db.saved.modal).toBe(false)
     expect(db.saved.state).toBe("{}")
     expect(db.saved.signature).toBe("s1")
     expect(db.saved.events.map((e) => [e.handler, e.event.type, e.bound])).toEqual([
@@ -157,6 +159,46 @@ describe("the offline queue", () => {
 
     expect(body(0).bound).toEqual({ "c1.title": "first" })
     expect(body(1).bound).toEqual({ "c1.title": "second" })
+  })
+
+  it("keeps the events of a page in a modal route in a record of the modal", async () => {
+    await mount(PAGE, ROOT)
+    const dialog = document.createElement("dialog")
+    dialog.setAttribute("data-phem-modal-route", "")
+    document.body.append(dialog)
+    dialog.append(document.getElementById("phem-root"))
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    online = false
+    fetch.mockRejectedValue(new TypeError("Failed to fetch"))
+
+    click("#add")
+    await vi.waitFor(() => expect(db.saved?.events).toHaveLength(1))
+
+    expect(db.saved.modal).toBe(true)
+  })
+
+  it("does not send the events of a page in a modal route from the full page of its URL", async () => {
+    const record = {
+      url: window.location.href,
+      modal: true,
+      state: '{"c1":{"count":1}}',
+      signature: "old",
+      events: [{ handler: "c1.add", event: { type: "click", value: null, checked: null, key: null, form: null }, bound: {} }],
+    }
+    db.records = [record]
+
+    await mount(`<p id="count">0</p>`, ROOT)
+    respond(`<p id="count">0</p>`)
+    // A later event of the page proves that the queue was read.
+    document.querySelector("phem-c").insertAdjacentHTML("beforeend", '<button id="go" data-phem-on-click="c1.go">Go</button>')
+    const done = nextDone()
+    click("#go")
+    await done
+
+    expect(fetch).toHaveBeenCalledTimes(1)
+    expect(body(0).handler).toBe("c1.go")
+    // The page in the modal takes the record when it opens again.
+    expect(db.records).toEqual([record])
   })
 
   it("sends the events of an earlier load of the page with their signed state", async () => {

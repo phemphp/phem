@@ -96,6 +96,33 @@ describe("a visit that keeps a persistent layout", () => {
     expect(document.querySelector("button").textContent).toBe("Saved")
   })
 
+  it("sends the events of a root in a modal route with the header of the modal", async () => {
+    await mount(`<button data-phem-on-click="c1.save">Save</button>`)
+    const dialog = document.createElement("dialog")
+    dialog.setAttribute("data-phem-modal-route", "")
+    document.body.append(dialog)
+    dialog.append(root())
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    respond(`<button data-phem-on-click="c1.save">Saved</button>`)
+    const done = nextDone()
+
+    click("button")
+    await done
+
+    expect(fetch.mock.calls[0][1].headers).toMatchObject({ "X-Phem-Event": "1", "X-Phem-Modal": "1" })
+  })
+
+  it("sends the events of a root that is not in a modal route with no header of the modal", async () => {
+    await mount(`<button data-phem-on-click="c1.save">Save</button>`)
+    respond(`<button data-phem-on-click="c1.save">Saved</button>`)
+    const done = nextDone()
+
+    click("button")
+    await done
+
+    expect(fetch.mock.calls[0][1].headers).not.toHaveProperty("X-Phem-Modal")
+  })
+
   it("does not restart a root in a modal route", async () => {
     await mount(`<button data-phem-on-click="c1.save">Save</button>`)
     const connect = vi.spyOn(PhemController.prototype, "connect")
@@ -3327,6 +3354,38 @@ describe("pushes", () => {
       source.push(toast({ message: "Bob moved PHEM-13" }, ' data-phem-sender="t4"'))
 
       await vi.waitFor(() => expect(toasts.map(({ detail }) => detail.message)).toEqual(["Bob moved PHEM-13"]))
+    })
+
+    it("does not show the toast of an event of the root in a modal that pushes to the page under it", async () => {
+      // The page under the modal subscribes; the root of the page in the modal sends the event.
+      document.body.innerHTML = `
+        <div id="phem-root" data-controller="phem" data-phem-state-value="{}" data-phem-signature-value="s1"
+             data-phem-stream-value="/.well-known/mercure?match=board"><p id="stats">1 entry</p></div>
+        <dialog data-phem-modal-route open>
+          <div id="modal-root" data-controller="phem" data-action="click->phem#dispatch" data-phem-state-value="{}"
+               data-phem-signature-value="s1" data-phem-loading-delay-value="0" data-phem-url-value="http://localhost:3000/tasks/12">
+            <phem-c data-phem-c="c1"><button data-phem-on-click="c1.save">Save</button></phem-c>
+          </div>
+        </dialog>`
+      await new Promise((resolve) => setTimeout(resolve, 0))
+      const source = FakeEventSource.last
+      let release
+      fetch.mockImplementationOnce(() => new Promise((resolve) => (release = () => resolve(new Response(JSON.stringify(answer('<button data-phem-on-click="c1.save">Save</button>', {}, { sender: "t6" })), { status: 200, headers: { "Content-Type": "application/json" } })))))
+      const done = nextDone()
+      click("button")
+      await vi.waitFor(() => expect(release).toBeDefined())
+
+      // The hub sends the push of the event before the answer of the event.
+      source.push(toast({ message: "Mo edited PHEM-12" }, ' data-phem-sender="t6"'))
+      // A toast with no sender (a command) shows in its order: after the toast that waits.
+      source.push(toast({ message: "The report is ready" }))
+      expect(toasts).toEqual([])
+      expect(document.getElementById("phem-root").hasAttribute("data-phem-push-pending")).toBe(true)
+      release()
+      await done
+      source.push(toast({ message: "Ana moved PHEM-13" }, ' data-phem-sender="t7"'))
+
+      await vi.waitFor(() => expect(toasts.map(({ detail }) => detail.message)).toEqual(["The report is ready", "Ana moved PHEM-13"]))
     })
 
     it("does not show the toast of an event that redirected", async () => {

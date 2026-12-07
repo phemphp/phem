@@ -120,6 +120,7 @@ Keep these limits in mind:
 - **Only user events are stored.** Suspense loads, polls, `onVisible` events and refreshes aren't, because the next load runs them again.
 - **There's no offline page by default.** Reloading with no connection shows the browser's own error page. Turn on [`phem.pwa`](pwa.md#show-a-page-when-the-network-fails) to show an offline page instead.
 - **Passwords are never stored.** While a waiting event carries a password field's value, the page's events stay in memory only.
+- **A modal keeps its own events.** Events made in a page opened with [`phem:modal`](pages.md#open-a-page-in-a-modal) are sent only when that page opens in a modal again, because a page can render a different tree in a modal. The full page at the same URL leaves them alone.
 - **The data stays on the device.** Bound values and files sit in the browser until the server gets them. Don't turn the queue on for pages with data a shared computer shouldn't keep.
 - **Handlers can run twice,** as with a [retry](#a-handler-runs-two-times).
 

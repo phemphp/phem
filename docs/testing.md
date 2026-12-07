@@ -325,7 +325,7 @@ The tester runs no JavaScript, so your Stimulus controllers don't run in it. For
 1. Add `BrowserHub::initScript()` to each page before its scripts (Playwright's `addInitScript()`). It replaces `EventSource` with a fake.
 2. Get the hub with `$this->browserHub()`. It collects updates from that point on.
 3. After each step that can publish, evaluate `$hub->deliverScript()` in each page.
-4. Wait until the root element loses its `data-phem-push-pending` attribute, which means the page has rendered the pushes. Wait for it instead of sleeping.
+4. Wait until the root element loses its `data-phem-push-pending` attribute, which means the page has rendered the pushes and shown their toasts. Wait for it instead of sleeping.
 
 With a Playwright client for PHP (method names depend on the client):
 

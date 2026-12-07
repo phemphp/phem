@@ -150,6 +150,51 @@ final class ModalRouteTest extends E2eTestCase
         expect($page->locator('#likes'))->toHaveText('1');
     }
 
+    public function testTheEventsOfAPageThatRendersLessInAModalKeepTheState(): void
+    {
+        $page = $this->openTask('board-'.bin2hex(random_bytes(4)));
+        // The page renders no layout in the modal.
+        expect($page->locator('#shell'))->toHaveCount(0);
+
+        $this->modal($page)->locator('#title')->fill('Fix the logout');
+
+        expect($this->modal($page)->locator('#title-preview'))->toHaveText('Fix the logout');
+        expect($this->modal($page)->locator('#title'))->toHaveValue('Fix the logout');
+    }
+
+    public function testThePageUnderTheModalDoesNotShowTheToastOfAnEventOfTheModal(): void
+    {
+        $board = 'board-'.bin2hex(random_bytes(4));
+        $mo = $this->openTask($board);
+        $ana = $this->visitInNewBrowser('/modal-board/'.$board);
+        $this->waitForStream($mo);
+        $this->waitForStream($ana);
+
+        $this->modal($mo)->locator('#save')->click();
+
+        expect($mo->locator('#toasts [data-phem-toast]'))->toHaveCount(1);
+        expect($mo->locator('#toasts [data-phem-toast]'))->toContainText('Saved');
+        expect($ana->locator('#toasts [data-phem-toast]'))->toContainText('Mo edited PHEM-12: Fix the login');
+
+        // The hub sends the ping to Mo after the push of the save: when the ping shows, Mo got the
+        // push of the save too, and did not show it.
+        $ana->locator('#ping')->click();
+        expect($mo->locator('#toasts [data-phem-toast]'))->toHaveCount(2);
+        expect($mo->locator('#toasts [data-phem-toast]')->first())->toContainText('Ping');
+        expect($mo->locator('#toasts [data-phem-toast]')->last())->toContainText('Saved');
+    }
+
+    private function openTask(string $board): PageInterface
+    {
+        $page = $this->visit('/modal-board/'.$board);
+        self::assertResponseIsSuccessful();
+
+        $page->locator('#task')->click();
+        expect($this->modal($page)->locator('#title'))->toBeVisible();
+
+        return $page;
+    }
+
     private function openPhoto(): PageInterface
     {
         $page = $this->visit('/modal-gallery');
