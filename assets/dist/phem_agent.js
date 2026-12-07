@@ -197,10 +197,12 @@ class Agent {
     return states
   }
 
-  // The state of a component, with its secret value redacted.
+  // The state of a component, with its secret value and text redacted.
   #state(component) {
     const state = { ...component.state }
-    if (component.secret && "value" in state) state.value = redact(state.value)
+    if (component.secret) {
+      for (const key of ["value", "text"]) if (key in state) state[key] = redact(state[key])
+    }
 
     return state
   }
@@ -242,7 +244,8 @@ class Agent {
     const resolved = this.#itemArgs(component, action, args, name)
     if (resolved.error) return { ...done, ok: false, error: resolved.error }
 
-    const request = { ref: done.ref, component: component.kind, label: component.label, action, args: resolved.args, confirm: component.confirm }
+    const confirm = [...new Set([component.confirm, ...resolved.confirms].filter(Boolean))].join("; ") || null
+    const request = { ref: done.ref, component: component.kind, label: component.label, action, args: resolved.args, confirm }
     const refusal = await this.#permit(request, [this.allow, allow], { signal })
     if (refusal) return { ...done, ok: false, error: refusal }
 
@@ -278,13 +281,15 @@ class Agent {
   }
 
   // The arguments of a step, with the labels of the items of a closed list replaced by their
-  // values.
+  // values, and the `confirm` sentences of the chosen items.
   #itemArgs(component, action, args, name) {
-    if (!component.closed || !component.items || !component.itemActions.includes(action) || args.length === 0) return { args }
+    if (!component.closed || !component.items || !component.itemActions.includes(action) || args.length === 0) return { args, confirms: [] }
 
     const items = component.items()
+    const confirms = []
     const resolve = (wanted) => {
       const found = items.find((item) => String(item.value) === String(wanted)) ?? items.find((item) => sameText(item.label, String(wanted)))
+      if (found?.confirm) confirms.push(found.confirm)
 
       return found ? found.value : undefined
     }
@@ -297,7 +302,7 @@ class Agent {
       return { error: `No item "${missing.join('", "')}" in ${name}. Its items: ${items.map((item) => item.label).join(", ") || "none"}.` }
     }
 
-    return { args: [Array.isArray(first) ? values : values[0], ...rest] }
+    return { args: [Array.isArray(first) ? values : values[0], ...rest], confirms }
   }
 
   // The refusal of a step, or null when every `allow` approves it. With no `allow`, a step with a
@@ -520,10 +525,11 @@ function normalize(text) {
     .trim()
 }
 
-function item({ value, label, disabled, checked }) {
+function item({ value, label, disabled, checked, confirm }) {
   const entry = { value, label }
   if (disabled) entry.disabled = true
   if (typeof checked === "boolean") entry.checked = checked
+  if (confirm) entry.confirm = confirm
 
   return entry
 }

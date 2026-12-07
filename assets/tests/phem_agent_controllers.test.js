@@ -339,6 +339,44 @@ describe("phem-combobox", () => {
     expect(entry("City").value).toBe("Parma")
   })
 
+  it("redacts its text and its value in a data-agent-secret region", async () => {
+    await mount(`<div data-agent-secret data-controller="phem-combobox" data-phem-combobox-selection-mode-value="single">
+        <input data-phem-combobox-target="input" aria-label="Account" value="4111 1111">
+        <div data-phem-combobox-target="popup" hidden>
+          <ul data-phem-combobox-target="list"><li data-phem-combobox-target="item">4111 1111</li></ul>
+        </div>
+      </div>`)
+    const agent = createAgent()
+
+    expect(entry("Account")).toMatchObject({ component: "combobox", text: "[redacted]" })
+
+    const result = await agent.act({ steps: [{ ref: "Account", action: "setText", args: ["4242 4242"] }] })
+    expect(result.ok).toBe(true)
+    expect(JSON.stringify(result)).not.toContain("4242")
+    expect(JSON.stringify(agent.snapshot())).not.toContain("4242")
+  })
+
+  it("takes no change when its input is disabled or read-only", async () => {
+    await mount(`<div data-controller="phem-combobox">
+        <input id="locked" data-phem-combobox-target="input" aria-label="City" value="Paris" readonly>
+        <div data-phem-combobox-target="popup" hidden><ul data-phem-combobox-target="list"></ul></div>
+      </div>`)
+    const agent = createAgent()
+
+    expect(entry("City")).toMatchObject({ component: "combobox", disabled: true, actions: [] })
+    const result = await agent.act({ steps: [{ ref: "City", action: "setText", args: ["Rome"] }] })
+    expect(result.ok).toBe(false)
+    expect(result.error).toContain("is disabled now")
+    expect(el("locked").value).toBe("Paris")
+
+    el("locked").readOnly = false
+    el("locked").disabled = true
+    expect(entry("City")).toMatchObject({ disabled: true, actions: [] })
+
+    el("locked").disabled = false
+    expect(entry("City").actions).toEqual(["setText", "setValue", "clear"])
+  })
+
   it("is named by its trigger when its input is in the popup, also while the popup is closed", async () => {
     await mount(`<div data-controller="phem-combobox" data-phem-combobox-selection-mode-value="single" data-phem-combobox-filter-value="contains">
         <button data-phem-combobox-target="trigger" aria-label="Country">Choose</button>
@@ -448,6 +486,43 @@ describe("phem-menu", () => {
     respond("")
     expect((await agent.act({ steps: [{ ref: "View", action: "press", args: ["Save"] }] })).ok).toBe(true)
     expect(fetch).toHaveBeenCalledTimes(1)
+  })
+
+  it("needs a person for an item with a data-agent-confirm mark", async () => {
+    await mount(`<div data-controller="phem-menu">
+        <button data-phem-menu-target="trigger">Project</button>
+        <div data-phem-menu-target="popup" hidden>
+          <button data-phem-menu-target="item" data-phem-on-click="c1.rename">Rename</button>
+          <div role="group" data-agent-confirm="Deletes the project">
+            <button id="delete" data-phem-menu-target="item" data-phem-on-click="c1.delete">Delete</button>
+          </div>
+        </div>
+      </div>`)
+    const clicks = []
+    el("delete").addEventListener("click", () => clicks.push("delete"))
+
+    // The mark of the item is in its entry, not in the entry of the menu.
+    expect(entry("Project")).not.toHaveProperty("confirm")
+    expect(entry("Project").items).toEqual([
+      { value: "Rename", label: "Rename" },
+      { value: "Delete", label: "Delete", confirm: "Deletes the project" },
+    ])
+
+    const refused = await createAgent().act({ steps: [{ ref: "Project", action: "press", args: ["Delete"] }] })
+    expect(refused.ok).toBe(false)
+    expect(refused.error).toContain('Needs a person: "Deletes the project"')
+    expect(clicks).toEqual([])
+
+    const asked = []
+    const allow = (step) => {
+      asked.push(step.confirm)
+
+      return true
+    }
+    respond("")
+    expect((await createAgent({ allow }).act({ steps: [{ ref: "Project", action: "press", args: ["Delete"] }] })).ok).toBe(true)
+    expect(asked).toEqual(["Deletes the project"])
+    expect(clicks).toEqual(["delete"])
   })
 })
 
