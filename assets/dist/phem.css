@@ -52,3 +52,5 @@ phem-suspense{display:block}
 [data-phem-dialog-target~="popup"][data-swiping]{-webkit-user-select:none;user-select:none}
 /* The scrub area of a phem-number-field: a touch scrubs and does not scroll, and no text selection. */
 [data-phem-number-field-target~="scrubArea"]{touch-action:none;-webkit-user-select:none;user-select:none}
+/* A phem-toast element in the top layer (a popover) has none of the default look of a popover. A class styles the element: reset that look in the class too (Tailwind: p-0 border-0 bg-transparent text-inherit overflow-visible). */
+:where([data-controller~="phem-toast"][popover]:not([class])){overflow:visible;padding:0;border:0;background:none;color:inherit}

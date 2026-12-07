@@ -8,6 +8,37 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- A redirect of a handler of a page in a `phem:modal` to the page under the modal (the same path,
+  with no query or the same query) closes the modal, as Back does. The page under keeps its state
+  and its query, shows the toasts of the handler, and renders again. A "Save and close" button returns a `RedirectTo` to the list,
+  and it works in the modal and on the full page.
+
+- A press in a `<dialog>` or a popover inside a `phem-sortable` item (an open alert dialog, a menu)
+  no longer starts a drag of the item.
+
+- A `phem-toast` element with a fixed position is a manual popover in the top layer: its toasts
+  show above every `z-index` and above a modal `<dialog>` that opens later, and their timers keep
+  running while the dialog is open. A `phem-toast` element in the open modal dialog takes the
+  toasts of an element with the same name outside it, so the user can dismiss them without
+  closing the dialog; the element outside stays under the dialog and pauses its timers. An element
+  in a closed dialog takes no toasts. A click on a toast above a modal dialog does not close a
+  `phem-dialog` or a `phem:modal` (its backdrop is under the toast). An element that you place
+  yourself needs a value for each side, because the popover styles set `inset: 0` and
+  `margin: auto`: an element that they would move stays out of the top layer, with a console
+  warning. The element becomes a popover when its position is fixed, also when its styles load
+  after its connect. `phem.css` removes the popover look only on an element with no `class`; the
+  Base UI `ToastViewport` removes it with its classes.
+
+- `Select` has a `live` prop: with `phem:bind`, each choice sends the value to the state right
+  away, as `phem:live` on a field. A bound `Select` that filters a list no longer waits for the
+  next event.
+
+- `Feed::delete()` works after the handler removes the entity: the feed keeps the identifier of
+  the item of the event, and of a deleted item, when it gets them. Before, the response failed
+  with "Phem cannot identify it" for an entity with a generated id, because Doctrine clears the
+  id at the flush of the removal. A push (`->feed()->delete()`) still reads the identifier at
+  once: push it before the removal.
+
 - A bound date field whose `type` comes from a spread, such as
   `<FieldControl type="date" phem:bind={{ dueAt }} />`, renders the date in the format of its
   type (`2027-03-15`). Before, it rendered the full date and time, and the browser showed an

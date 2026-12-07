@@ -49,8 +49,8 @@ class ToastViewport
     {
         $place = match (true) {
             $this->anchored => 'outline-0',
-            ToastPosition::TopCenter === $this->position => 'fixed top-[1rem] right-0 bottom-auto left-0 z-1 mx-auto w-[calc(100vw-2rem)] max-w-[22.5rem]',
-            default => 'fixed top-auto right-[1rem] bottom-[1rem] z-1 mx-auto w-[calc(100vw-2rem)] sm:right-[2rem] sm:bottom-[2rem] sm:w-[22.5rem]',
+            ToastPosition::TopCenter === $this->position => 'fixed top-[1rem] right-0 bottom-auto left-0 z-1 mx-auto w-[calc(100vw-2rem)] max-w-[22.5rem] overflow-visible border-0 bg-transparent p-0 text-inherit',
+            default => 'fixed top-auto right-[1rem] bottom-[1rem] left-auto z-1 mx-auto w-[calc(100vw-2rem)] sm:right-[2rem] sm:bottom-[2rem] sm:w-[22.5rem] overflow-visible border-0 bg-transparent p-0 text-inherit',
         };
         $swipe = ToastPosition::TopCenter === $this->position ? 'up' : null;
 

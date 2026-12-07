@@ -31,12 +31,20 @@ final class Feed
     private array $loaded = [];
 
     /**
+     * @var array<int, array<string, int|float|string|bool>> the identifiers of the loaded and the deleted items, by object id
+     */
+    private array $identifiers = [];
+
+    /**
      * @internal Phem makes the feed of a component (see Phem\Rendering\FeedBinder)
      *
-     * @param string $name the name of the property
+     * @param string                                                     $name     the name of the property
+     * @param (\Closure(object): array<string, int|float|string|bool>)|null $identify gives the identifier of an item
      */
-    public function __construct(public readonly string $name)
-    {
+    public function __construct(
+        public readonly string $name,
+        private readonly ?\Closure $identify = null,
+    ) {
     }
 
     /**
@@ -70,6 +78,7 @@ final class Feed
      */
     public function delete(object $item): void
     {
+        $this->remember($item);
         $this->add('delete', [$item]);
     }
 
@@ -86,7 +95,19 @@ final class Feed
      */
     public function load(object $item): void
     {
+        $this->remember($item);
         $this->loaded[] = $item;
+    }
+
+    /**
+     * @internal the identifier of a loaded or a deleted item, as it was when the item came in: the
+     *           handler can remove the entity, and then the entity has no identifier
+     *
+     * @return array<string, int|float|string|bool>|null
+     */
+    public function identifierOf(object $item): ?array
+    {
+        return $this->identifiers[spl_object_id($item)] ?? null;
     }
 
     /**
@@ -161,6 +182,19 @@ final class Feed
         }
 
         return array_values($list);
+    }
+
+    private function remember(object $item): void
+    {
+        if (null === $this->identify || isset($this->identifiers[spl_object_id($item)])) {
+            return;
+        }
+
+        try {
+            $this->identifiers[spl_object_id($item)] = ($this->identify)($item);
+        } catch (\LogicException) {
+            // The item has no identifier: its render says why.
+        }
     }
 
     /**

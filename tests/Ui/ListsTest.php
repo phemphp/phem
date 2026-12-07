@@ -47,6 +47,14 @@ final class ListsTest extends UiTestCase
             ->assertSelectorExists('[data-phem-select-target="value"][data-phem-select-template="{first} (+{others} more)"][data-phem-select-markup]');
     }
 
+    public function testALiveSelectSendsEachChoice(): void
+    {
+        $this->mount(self::APP.'SelectLiveDemo')
+            ->assertSelectorExists('[data-controller="phem-select"] input[data-phem-select-target="input"][data-phem-bind][data-phem-live][value="name"]')
+            ->change('[data-controller="phem-select"] input[data-phem-select-target="input"]', 'date')
+            ->assertState('sort', 'date');
+    }
+
     public function testASelectWithAValueMarksItsItem(): void
     {
         $this->mount(self::APP.'SelectDemo', ['value' => 'fuji'])

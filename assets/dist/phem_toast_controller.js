@@ -163,6 +163,7 @@ export default class PhemToastController extends Controller {
       "aria-atomic": "false",
       "aria-relevant": "additions text",
     }
+
     const owned = new Set((this.element.getAttribute(OWNED) ?? "").split(" ").filter(Boolean))
 
     for (const [name, value] of Object.entries(attributes)) {
@@ -173,6 +174,11 @@ export default class PhemToastController extends Controller {
     }
 
     if (owned.size > 0) this.element.setAttribute(OWNED, [...owned].join(" "))
+
+    // A fixed viewport goes in the top layer, as a manual popover: the toasts show above a modal
+    // dialog too, which no z-index can do (see #topLayer()).
+    this.topLayer = null
+    this.#raise()
 
     this.keepLive = (event) => {
       const { attributeName, mutationType } = event.detail
@@ -387,11 +393,14 @@ export default class PhemToastController extends Controller {
     this.returnFocus = null
   }
 
-  // A modal dialog opens or closes: the time of the toasts stops while it is open.
+  // A modal dialog opens or closes: the viewport goes on top of it, or the time of the toasts
+  // stops while it covers them.
   onDialogToggle = (event) => {
     if (!(event.target instanceof HTMLDialogElement)) return
 
-    if (this.#blocked) this.#pause()
+    if (this.topLayer === null || (this.#blocked && !this.#yields)) this.#raise()
+
+    if (this.#covered) this.#pause()
     else this.#resume()
   }
 
@@ -452,7 +461,7 @@ export default class PhemToastController extends Controller {
 
   // True for the first phem-toast element that gets the event.
   #take(event) {
-    if (shown.has(event)) return false
+    if (shown.has(event) || this.#yields || this.#closed) return false
 
     shown.add(event)
 
@@ -503,6 +512,10 @@ export default class PhemToastController extends Controller {
     const first = this.#toasts()[0]
     if (first) first.before(el)
     else this.element.append(el)
+
+    // A dialog opened after the viewport is above it: the viewport goes on top again. The styles
+    // that make the viewport fixed can load after its connect.
+    if (this.topLayer === null || this.#blocked) this.#raise()
 
     // The toast shows before its place: the place needs its size.
     show(el)
@@ -718,14 +731,82 @@ export default class PhemToastController extends Controller {
   }
 
   // The time runs while the stack is not expanded, the window has the focus, and no modal dialog
-  // makes the element inert.
+  // covers the toasts.
   get #running() {
-    return !this.expanded && this.windowFocused && !this.#blocked
+    return !this.expanded && this.windowFocused && !this.#covered
+  }
+
+  // Puts the viewport on top of the top layer: the last popover or modal dialog that shows is on
+  // top, so the viewport shows again.
+  #raise() {
+    if (!this.#topLayer()) return
+
+    if (this.element.matches(":popover-open")) this.element.hidePopover()
+    this.element.showPopover()
+  }
+
+  // Whether the viewport is a manual popover in the top layer. A viewport with a fixed position
+  // becomes one at its first raise: its styles can load after the connect. The default styles of
+  // a popover (`inset: 0`, `margin: auto`) can move a viewport that its styles place with two
+  // sides only: it stays out of the top layer, under a modal dialog, with a warning.
+  #topLayer() {
+    if (this.topLayer !== null) return this.topLayer
+    if (typeof this.element.showPopover !== "function" || getComputedStyle(this.element).position !== "fixed") return false
+
+    // A popover of the app, or of an earlier connect.
+    if (this.element.hasAttribute("popover")) {
+      this.topLayer = true
+
+      return true
+    }
+
+    const before = this.element.getBoundingClientRect()
+    this.element.setAttribute("popover", "manual")
+    this.element.showPopover()
+    const after = this.element.getBoundingClientRect()
+
+    if (Math.abs(after.left - before.left) > 1 || Math.abs(after.top - before.top) > 1) {
+      this.element.hidePopover()
+      this.element.removeAttribute("popover")
+      console.warn("[phem] The phem-toast element moves in the top layer, so it stays under a modal dialog: a popover gets `inset: 0` and `margin: auto`. Give it a value for each side, such as `top: auto; left: auto`.", this.element)
+      this.topLayer = false
+
+      return false
+    }
+
+    const owned = new Set((this.element.getAttribute(OWNED) ?? "").split(" ").filter(Boolean))
+    owned.add("popover")
+    this.element.setAttribute(OWNED, [...owned].join(" "))
+    this.topLayer = true
+
+    return true
+  }
+
+  // A modal dialog covers the toasts, unless the viewport is on top of it in the top layer. On top,
+  // the toasts are visible but inert, so their time runs: nothing can pause it. A viewport that
+  // leaves its toasts to a viewport in the dialog stays under the dialog.
+  get #covered() {
+    return this.#blocked && (this.#yields || !(this.topLayer && this.element.hasAttribute("popover")))
+  }
+
+  // The viewport of a closed dialog, such as the modal that a redirect closes: its toasts would go
+  // away with it.
+  get #closed() {
+    return this.element.closest("dialog:not([open]), [data-phem-modal-closing]") !== null
   }
 
   // An open modal dialog that is not around the element makes it inert.
   get #blocked() {
-    return [...document.querySelectorAll("dialog[open]")].some((dialog) => !dialog.contains(this.element) && isModal(dialog))
+    return blocked(this.element)
+  }
+
+  // A viewport out of an open modal dialog leaves the toasts to a viewport with the same name in
+  // the dialog: there the user can click them, and a click does not close the dialog.
+  get #yields() {
+    if (!this.#blocked) return false
+
+    return [...document.querySelectorAll("dialog[open] [data-controller~='phem-toast']")].some((el) =>
+      el !== this.element && (el.getAttribute("data-phem-toast-name-value") ?? "") === this.nameValue && !blocked(el))
   }
 
   // A new timer with the full time of the toast. It runs only while the time runs.
@@ -812,6 +893,11 @@ export default class PhemToastController extends Controller {
 }
 
 // jsdom does not know `:modal`.
+// An open modal dialog that is not around the element makes it inert.
+function blocked(element) {
+  return [...document.querySelectorAll("dialog[open]")].some((dialog) => !dialog.contains(element) && isModal(dialog))
+}
+
 function isModal(dialog) {
   try {
     return dialog.matches(":modal")

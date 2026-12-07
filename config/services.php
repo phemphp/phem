@@ -471,6 +471,7 @@ return static function (ContainerConfigurator $container): void {
             service('phem.feed_item_token'),
             service('phem.entity_finder')->nullOnInvalid(),
             service('phem.broadcast_keys'),
+            service('phem.feed_identity'),
         ]);
 
     $services->set('phem.feed_streams', FeedStreams::class)

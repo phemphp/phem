@@ -1333,7 +1333,7 @@ Pressing an item and moving it 5 px starts a drag. A line marks where the item w
 
 ### Handles and Touch
 
-A press on a link in an item starts a drag too once it moves, so a card whose title is a link still drags, and a plain click still opens the link. Other controls in an item, like buttons and inputs, keep their own press. With `handle` parts in an item, only the handle starts a drag. On a touch screen, a handle drags at once, while an item without a handle needs a 250 ms hold so the page can still scroll. Add handles when users often scroll and drag on a phone.
+A press on a link in an item starts a drag too once it moves, so a card whose title is a link still drags, and a plain click still opens the link. Other controls in an item, like buttons and inputs, keep their own press. So does a `<dialog>` or a popover inside an item, such as a card's "Archive?" alert or its menu: a press there never drags the card. With `handle` parts in an item, only the handle starts a drag. On a touch screen, a handle drags at once, while an item without a handle needs a 250 ms hold so the page can still scroll. Add handles when users often scroll and drag on a phone.
 
 ### Show the Move With a Gap
 
@@ -2658,7 +2658,9 @@ Toasts arrive with an event's response, on the next page after a redirect (see [
 
 The same type, title and message as a toast already on screen doesn't stack a second one: it restarts the existing toast's timer. So two quick `$reply->toast('Saved')` calls show one toast.
 
-While a modal `<dialog>` is open, new toasts still show, and their timers pause until it closes.
+Toasts always show on top of the page. A `phem-toast` element with a fixed position (as `phem.css` and the [Base UI Toast](ui.md) place it) becomes a manual popover in the browser's top layer, so no `z-index` of your layout covers it, and it goes back on top when a modal `<dialog>` opens after it. The popover's default styles set `inset: 0` and `margin: auto`, so give the element a value for each side (`top: auto; left: auto`) when you place it yourself. An element that those styles would move stays out of the top layer, and the console tells you why. `phem.css` also removes the popover's default border, padding and background, but only on an element with no `class`: with your own classes, remove them yourself (with Tailwind, `p-0 border-0 bg-transparent text-inherit overflow-visible`). The Base UI `ToastViewport` already does.
+
+A modal `<dialog>` makes everything outside it inert, a popover on top of it too. So while one is open, the toasts of an element outside the dialog show but can't be clicked or swiped, and their timers keep running so they still go away. A click on one of them reaches the dialog's backdrop under it, but it doesn't close a `phem-dialog` or a `phem:modal`. A `phem-toast` element inside the open dialog takes the toasts instead: put one in the dialog (for example in the page that [`phem:modal`](pages.md#open-a-page-in-a-modal) opens) and its toasts can be dismissed without closing the dialog. It needs the same `name` as the element it stands in for. Meanwhile the element outside the dialog stays under it, and its timers pause until the dialog closes. An element in a closed dialog takes no toasts, so the toasts of a redirect that closes a `phem:modal` go to the page under it. An element with no fixed position (an old browser, or your own styles) stays under the dialog: its new toasts still show, and their timers pause until the dialog closes.
 
 | Value | Default | Description |
 |---|---|---|

@@ -97,6 +97,12 @@ The form components take `phem:bind`, like a plain field: the browser keeps the 
 <Combobox id="labels" multiple filter="contains" phem:bind={{ labels }}>…</Combobox>
 ```
 
+A bound component sends its value with the next event. To send each choice right away, as `phem:live` does on a field, give a `Select` the `live` prop. That's what a filter needs:
+
+```php
+<Select phem:bind={{ status }} live>…</Select>
+```
+
 A `Slider` binds a number for one thumb, or an array for a range: a range sends a list of strings, like `['20', '75']`. A `Combobox` with `multiple` binds the list of the chosen values, in the order of the choices. Render a `ComboboxChip` for each bound value, so the user sees it. A bound multiple `Combobox` keeps the choices in the browser, so a choice runs no `onClick` handler round trip with a pending chip: for choices that the server saves at once, don't bind it. When the server doesn't accept a value (a `2.5` for an `int`), the component goes back to the server's value.
 
 ## Let an AI Agent Use Them

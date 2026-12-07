@@ -27,6 +27,9 @@ final class Chat implements EntityFinder, ObjectIdentifier
     private array $rooms = [];
     private int $id = 0;
 
+    /** @var \WeakMap<ChatMessage, true>|null the removed messages: they have no identifier, like a Doctrine entity with a generated id after its removal */
+    private ?\WeakMap $removed = null;
+
     public function add(string $room, string $text): ChatMessage
     {
         $message = new ChatMessage(++$this->id, $room, $text);
@@ -37,6 +40,8 @@ final class Chat implements EntityFinder, ObjectIdentifier
 
     public function remove(ChatMessage $message): void
     {
+        $this->removed ??= new \WeakMap();
+        $this->removed[$message] = true;
         $this->rooms[$message->room] = array_values(array_filter($this->messages($message->room), static fn (ChatMessage $m): bool => $m !== $message));
     }
 
@@ -75,7 +80,11 @@ final class Chat implements EntityFinder, ObjectIdentifier
 
     public function identify(object $value): ?array
     {
-        return $value instanceof ChatMessage ? ['id' => $value->id] : null;
+        if (!$value instanceof ChatMessage || isset($this->removed[$value])) {
+            return null;
+        }
+
+        return ['id' => $value->id];
     }
 
     /** @return list<ChatMessage> */

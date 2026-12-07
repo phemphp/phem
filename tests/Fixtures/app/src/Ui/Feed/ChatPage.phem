@@ -66,9 +66,11 @@ final class ChatRoom
 
     public function remove(ChatMessage $message): void
     {
+        // The push needs the identifier, so it goes before the removal. The feed keeps the
+        // identifier of the item of the event.
+        $this->push()->delete($message);
         $this->chat->remove($message);
         $this->messages->delete($message);
-        $this->push()->delete($message);
     }
 
     public function older(): void

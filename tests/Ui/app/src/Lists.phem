@@ -2,7 +2,7 @@
 
 namespace Phem\Tests\Ui\App;
 
-use Phem\Attribute\Component;
+use Phem\Attribute\{Component, State};
 use Phem\Node;
 
 use function Phem\Ui\{MenuItem, MenuPopup, MenuTrigger, NavigationMenuContent, NavigationMenuIcon, NavigationMenuItem, NavigationMenuLink, NavigationMenuList, NavigationMenuPopup, NavigationMenuPositioner, NavigationMenuTrigger, NavigationMenuViewport, ScrollArea, ScrollAreaContent, ScrollAreaScrollbar, ScrollAreaThumb, ScrollAreaViewport, SelectIcon, SelectItem, SelectItemIndicator, SelectItemText, SelectLabel, SelectList, SelectPopup, SelectTrigger, SelectValue};
@@ -73,4 +73,25 @@ function NavigationMenuDemo(): Node
             <NavigationMenuPositioner><NavigationMenuPopup><NavigationMenuViewport /></NavigationMenuPopup></NavigationMenuPositioner>
         </NavigationMenu>
     );
+}
+
+#[Component]
+final class SelectLiveDemo
+{
+    #[State] public string $sort = 'name';
+
+    public function render(): Node
+    {
+        return (
+            <Select id="sort" phem:bind={{ sort }} live>
+                <SelectTrigger><SelectValue /><SelectIcon /></SelectTrigger>
+                <SelectPopup>
+                    <SelectList>
+                        <SelectItem value="name"><SelectItemText>Name</SelectItemText></SelectItem>
+                        <SelectItem value="date"><SelectItemText>Date</SelectItemText></SelectItem>
+                    </SelectList>
+                </SelectPopup>
+            </Select>
+        );
+    }
 }

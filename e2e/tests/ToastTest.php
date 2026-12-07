@@ -48,6 +48,31 @@ final class ToastTest extends E2eTestCase
         self::assertLessThan(1400, $time);
     }
 
+    public function testAToastShowsAboveAModalDialog(): void
+    {
+        $page = $this->open();
+        expect($page->locator('#toasts'))->toHaveAttribute('popover', 'manual');
+
+        // A red modal dialog that covers the page opens after the viewport.
+        $page->evaluate('() => { const d = document.createElement("dialog"); d.style.cssText = "width: 100vw; height: 100vh; max-width: none; max-height: none; margin: 0; background: rgb(255, 0, 0)"; document.body.append(d); d.showModal() }');
+        $this->toast($page, '{ message: "Saved", duration: 0 }');
+        $toast = $page->locator(self::TOASTS);
+        expect($toast)->toHaveCount(1);
+        expect($toast)->not()->toHaveAttribute('data-starting-style', '');
+        $this->waitForAnimations($toast);
+
+        // The pixel at the middle of the toast is the toast, not the red dialog. The toast is inert
+        // (all the nodes out of a modal dialog are), so only a screenshot shows the order.
+        $box = $toast->boundingBox();
+        $path = sys_get_temp_dir().'/toast-'.bin2hex(random_bytes(8)).'.png';
+        $page->screenshot($path, ['clip' => ['x' => $box['x'] + $box['width'] / 2, 'y' => $box['y'] + $box['height'] / 2, 'width' => 1, 'height' => 1]]);
+        $pixel = $page->evaluate('async (png) => { const image = await createImageBitmap(await (await fetch("data:image/png;base64," + png)).blob()); const canvas = new OffscreenCanvas(1, 1); const context = canvas.getContext("2d"); context.drawImage(image, 0, 0); return [...context.getImageData(0, 0, 1, 1).data.slice(0, 3)] }', base64_encode((string) file_get_contents($path)));
+        unlink($path);
+
+        self::assertNotSame([255, 0, 0], $pixel);
+        self::assertTrue($page->evaluate('() => document.querySelector("#toasts").matches(":popover-open")'));
+    }
+
     public function testADiagonalSwipeMovesOnOneAxis(): void
     {
         $page = $this->open();

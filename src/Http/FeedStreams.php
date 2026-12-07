@@ -80,7 +80,7 @@ final class FeedStreams
 
     private function ofItem(FeedContent $content, object $item, bool $delete): string
     {
-        $id = $this->identity->elementId($content->id, $content->feed->name, $item);
+        $id = $this->identity->elementId($content->id, $content->feed->name, $item, $content->feed->identifierOf($item));
         if ($delete) {
             return new TurboStream('remove', $id)->toHtml();
         }

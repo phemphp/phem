@@ -108,6 +108,8 @@ public function remove(Message $message): void
 
 The browser sends the item's signed copy with the event. The server checks the signature and loads the item again by its identifier. After the handler, the item renders again, even if you don't call `update()`. If the item is gone from the database, or the signature is invalid, the handler doesn't run and the page reloads (409).
 
+In `remove()` above, the order of the two calls doesn't matter: the feed keeps the identifier of the item it got from the browser, so the delete still finds the element after Doctrine clears the id of the removed entity. For an item that you loaded yourself, call `delete()` before you remove it.
+
 The signature ties the item to this feed and this component instance (the page, its route values and the component's position), so a message from `/chat/a` isn't valid in `/chat/b`. When the room comes from the state instead of the URL, give the component a key (see [Start a new feed](#start-a-new-feed)).
 
 > [!WARNING]
@@ -207,7 +209,7 @@ final class ChatRoom
 }
 ```
 
-`feed()` has `append()`, `prepend()`, `update()` and `delete()`. The push carries only the signed item, not markup. Each browser that shows the feed sends it back with a refresh and gets the rendered item, handlers included. A `delete()` removes the element right away, with no request. The browser that sent the event skips the push, since its feed already changed.
+`feed()` has `append()`, `prepend()`, `update()` and `delete()`. The push carries only the signed item, not markup, and it reads the item's identifier right away: push a `delete()` before you remove the entity. Each browser that shows the feed sends it back with a refresh and gets the rendered item, handlers included. A `delete()` removes the element right away, with no request. The browser that sent the event skips the push, since its feed already changed.
 
 The signature covers the broadcast key, so a push to room A never lands in room B's feed. Phem doesn't check whether each user may see the item: push only to the instances whose users may see it, or check access in the item's markup.
 

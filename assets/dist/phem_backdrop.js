@@ -14,6 +14,9 @@
 // focus stays in the dialog until the close, and then goes back to the trigger with its focus
 // ring, after an open with the keyboard.
 //
+// A toast on top of the dialog (a `phem-toast` element in the top layer) is not the backdrop. The
+// dialog makes it inert, so a press on it goes to the backdrop under it: it is not a tap.
+//
 // The browser support of `closedby="any"` is not complete (Safari has none), so the dialog
 // listens itself.
 
@@ -26,15 +29,36 @@ export function onBackdropTap(dialog, tap, signal, { outside = (event) => outsid
   const options = { signal }
   let pressed = false
 
-  dialog.addEventListener("pointerdown", (event) => (pressed = outside(event)), options)
+  dialog.addEventListener("pointerdown", (event) => (pressed = outside(event) && !onToast(event)), options)
   dialog.addEventListener("mousedown", (event) => {
     if (backdrop(event)) event.preventDefault()
   }, options)
   dialog.addEventListener("click", (event) => {
-    const tapped = pressed && outside(event)
+    const tapped = pressed && outside(event) && !onToast(event)
     pressed = false
     if (tapped) tap()
   }, options)
+}
+
+// Whether the point of the event is on a toast of a `phem-toast` element in the top layer.
+function onToast(event) {
+  for (const toast of document.querySelectorAll('[data-controller~="phem-toast"][popover] > [data-phem-toast]')) {
+    if (!shown(toast.parentElement)) continue
+
+    const box = toast.getBoundingClientRect()
+    if (box.width > 0 && event.clientX >= box.left && event.clientX <= box.right && event.clientY >= box.top && event.clientY <= box.bottom) return true
+  }
+
+  return false
+}
+
+// jsdom does not know `:popover-open`.
+function shown(popover) {
+  try {
+    return popover.matches(":popover-open")
+  } catch {
+    return false
+  }
 }
 
 function outsideBox(dialog, event) {

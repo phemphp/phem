@@ -269,6 +269,11 @@ export default class PhemSortableController extends Controller {
   }
 
   #canStart(item, target) {
+    // A press in a dialog or a popover of the item (an open alert dialog, a menu) is not a press
+    // on the item: these are their own layer over the page.
+    const layer = target.closest("dialog, [popover]")
+    if (layer && item.contains(layer)) return false
+
     const handles = this.#handles(item)
     if (handles.length > 0) return handles.some((el) => el.contains(target))
 

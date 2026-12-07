@@ -1195,6 +1195,23 @@ describe("phem-toast: the options of a toast", () => {
       return dialog
     }
 
+    // jsdom has no popovers: the stubs keep the open state in `data-open`.
+    function stubPopovers() {
+      const names = ["showPopover", "hidePopover"]
+      const saved = names.map((name) => Object.getOwnPropertyDescriptor(HTMLElement.prototype, name))
+      HTMLElement.prototype.showPopover = function () { this.dataset.open = "" }
+      HTMLElement.prototype.hidePopover = function () { delete this.dataset.open }
+
+      return {
+        restore() {
+          names.forEach((name, index) => {
+            if (saved[index]) Object.defineProperty(HTMLElement.prototype, name, saved[index])
+            else delete HTMLElement.prototype[name]
+          })
+        },
+      }
+    }
+
     function closeModal(dialog) {
       dialog.removeAttribute("open")
       dialog.dispatchEvent(new Event("close"))
@@ -1215,6 +1232,80 @@ describe("phem-toast: the options of a toast", () => {
       expect(toasts()[0].hasAttribute("data-ending-style")).toBe(false)
       vi.advanceTimersByTime(1)
       expect(toasts().every((el) => el.hasAttribute("data-ending-style") || !el.isConnected)).toBe(true)
+    })
+
+    it("runs the time of the toasts of a viewport on top of a modal dialog", async () => {
+      // jsdom has no popovers: a viewport with a fixed position goes in the top layer.
+      const methods = stubPopovers()
+      try {
+        await mount(page(`style="position: fixed" data-phem-toast-duration-value="1000"`))
+        const viewport = document.getElementById("toasts")
+        viewport.matches = (selector) => selector === ":popover-open" ? "open" in viewport.dataset : Element.prototype.matches.call(viewport, selector)
+        vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] })
+        openModal()
+        toast("Saved")
+
+        expect(viewport.getAttribute("popover")).toBe("manual")
+        vi.advanceTimersByTime(1000)
+        expect(toasts().every((el) => el.hasAttribute("data-ending-style") || !el.isConnected)).toBe(true)
+      } finally {
+        methods.restore()
+      }
+    })
+
+    it("keeps a viewport that a popover moves out of the top layer, with a warning", async () => {
+      const methods = stubPopovers()
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {})
+      // The default styles of a popover center a viewport that has only a bottom and a right.
+      vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function () {
+        const top = this.hasAttribute("popover") ? 300 : 580
+        return { left: 600, top, right: 900, bottom: top, width: 300, height: 0 }
+      })
+      try {
+        await mount(page(`style="position: fixed" data-phem-toast-duration-value="1000"`))
+        const viewport = document.getElementById("toasts")
+        vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] })
+        openModal()
+        toast("Saved")
+
+        expect(viewport.hasAttribute("popover")).toBe(false)
+        expect(warn).toHaveBeenCalledWith(expect.stringContaining("moves in the top layer"), viewport)
+        // Under the dialog, the time of the toast waits for the close.
+        vi.advanceTimersByTime(5000)
+        expect(toasts()[0].hasAttribute("data-ending-style")).toBe(false)
+      } finally {
+        methods.restore()
+      }
+    })
+
+    it("leaves the toasts of a redirect to the page under a closed modal", async () => {
+      await mount(page())
+      const dialog = openModal(`<dialog id="modal"><div id="inner" data-controller="phem-toast"></div></dialog>`)
+      await vi.waitFor(() => expect(document.getElementById("inner").getAttribute("role")).toBe("region"))
+      // The page viewport connects again: the inner viewport gets the window events first.
+      const outer = document.getElementById("toasts")
+      outer.remove()
+      document.body.prepend(outer)
+      await new Promise((resolve) => setTimeout(resolve, 0))
+      closeModal(dialog)
+      toast("Saved and closed")
+
+      expect(messages()).toEqual(["Saved and closed"])
+      expect(dialog.querySelectorAll("[data-phem-toast]")).toHaveLength(0)
+    })
+
+    it("leaves a toast to a viewport in the open modal dialog", async () => {
+      await mount(page())
+      const dialog = openModal(`<dialog id="modal"><div id="inner" data-controller="phem-toast"></div></dialog>`)
+      await vi.waitFor(() => expect(document.getElementById("inner").getAttribute("role")).toBe("region"))
+      toast("Saved")
+
+      expect(messages()).toEqual([])
+      expect([...dialog.querySelectorAll("[data-phem-toast-description]")].map((el) => el.textContent)).toEqual(["Saved"])
+
+      closeModal(dialog)
+      toast("Moved")
+      expect(messages()).toEqual(["Moved"])
     })
 
     it("shows a toast at once in a modal dialog around the element", async () => {

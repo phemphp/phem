@@ -3,18 +3,19 @@
 namespace App\Ui\ModalRoute;
 
 use Phem\Attribute\{Broadcast, Component, Page, Path, Prop, State};
-use Phem\{Head, Html, Node, Reply, ToastType};
+use Phem\{Head, Html, Node, RedirectTo, Reply, ToastType};
 use Phem\Stream\Streams;
 use Symfony\Component\HttpFoundation\RequestStack;
 
 use function App\Ui\Layout\Document;
 
 // A board with a `phem:modal` link to a task (ModalRouteTest): the task opens in a modal over the
-// board. Its ping pushes a toast to each browser of the board.
+// board. Its ping counts, and pushes a toast to each browser of the board.
 #[Page('/modal-board/{board}'), Broadcast]
 final class ModalBoardPage
 {
     #[Path] public string $board;
+    #[State] public int $pings = 0;
 
     public function __construct(private readonly Streams $streams)
     {
@@ -22,6 +23,7 @@ final class ModalBoardPage
 
     public function ping(): void
     {
+        ++$this->pings;
         $this->streams->toPage(self::class, ['board' => $this->board])->toast('Ping', toSender: true);
     }
 
@@ -32,6 +34,7 @@ final class ModalBoardPage
                 <Head><title>Board</title></Head>
                 <h1>Board</h1>
                 <button id="ping" type="button" onClick={{ ping }}>Ping</button>
+                <output id="pings">{{ pings }}</output>
                 <a id="task" href={{ path(ModalTaskPage, {board: board}) }} phem:modal>PHEM-12</a>
                 <div id="toasts" data-controller="phem-toast" data-phem-toast-duration-value={{ 0 }}></div>
             </Document>
@@ -63,7 +66,8 @@ final class ModalTaskShell
     }
 }
 
-// The form of a task: a live title, and a save that tells the board.
+// The form of a task: a live title, a save that tells the board, a save that goes back to the
+// board (in the modal: closes it), and a save that goes to the board with another query.
 #[Component]
 final class ModalTaskForm
 {
@@ -82,6 +86,18 @@ final class ModalTaskForm
             ->toast('Mo edited PHEM-12: '.$this->title, title: 'Board');
     }
 
+    public function saveAndClose(Reply $reply): RedirectTo
+    {
+        $reply->toast('Saved and closed', ToastType::Success);
+
+        return new RedirectTo(ModalBoardPage::class, ['board' => $this->board]);
+    }
+
+    public function saveAndShowGrid(): RedirectTo
+    {
+        return new RedirectTo(ModalBoardPage::class, ['board' => $this->board, 'view' => 'grid']);
+    }
+
     public function render(): Node
     {
         return (
@@ -89,6 +105,8 @@ final class ModalTaskForm
                 <label>Title <input id="title" phem:bind={{ title }} phem:live /></label>
                 <output id="title-preview">{{ title }}</output>
                 <button id="save" type="submit">Save</button>
+                <button id="save-and-close" type="button" onClick={{ saveAndClose }}>Save and close</button>
+                <button id="save-and-grid" type="button" onClick={{ saveAndShowGrid }}>Save and show the grid</button>
             </form>
         );
     }

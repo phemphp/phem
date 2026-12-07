@@ -56,10 +56,12 @@ final class FeedIdentity
 
     /**
      * The key of an item in the id of its element: the value of its identifier, or a hash.
+     *
+     * @param array<string, int|float|string|bool>|null $identifier the identifier of the item, when the feed knows it
      */
-    public function key(string $feed, object $item): string
+    public function key(string $feed, object $item, ?array $identifier = null): string
     {
-        $values = array_values($this->of($feed, $item)[1]);
+        $values = array_values($identifier ?? $this->of($feed, $item)[1]);
         $key = 1 === \count($values) ? (string) $values[0] : '';
 
         if (1 !== preg_match('/\A[A-Za-z0-9_-]+\z/', $key)) {
@@ -71,9 +73,11 @@ final class FeedIdentity
 
     /**
      * The id of the element of an item: the id of the feed element and the key of the item.
+     *
+     * @param array<string, int|float|string|bool>|null $identifier the identifier of the item, when the feed knows it
      */
-    public function elementId(string $feedId, string $feed, object $item): string
+    public function elementId(string $feedId, string $feed, object $item, ?array $identifier = null): string
     {
-        return $feedId.'-'.$this->key($feed, $item);
+        return $feedId.'-'.$this->key($feed, $item, $identifier);
     }
 }

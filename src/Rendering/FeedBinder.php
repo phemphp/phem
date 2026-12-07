@@ -31,6 +31,7 @@ final class FeedBinder
         private readonly ?FeedItemToken $tokens = null,
         private readonly ?EntityFinder $finder = null,
         private readonly BroadcastKeys $keys = new BroadcastKeys(),
+        private readonly FeedIdentity $identity = new FeedIdentity(),
     ) {
     }
 
@@ -40,7 +41,8 @@ final class FeedBinder
     public function bind(object $component): void
     {
         foreach ($this->metadata->feedProperties($component::class) as $property) {
-            $property->setValue($component, new Feed($property->getName()));
+            $name = $property->getName();
+            $property->setValue($component, new Feed($name, fn (object $item): array => $this->identity->of($name, $item)[1]));
         }
     }
 

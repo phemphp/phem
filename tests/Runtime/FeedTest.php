@@ -55,6 +55,24 @@ final class FeedTest extends TestCase
         self::assertSame([$d], $feed->ordered());
     }
 
+    public function testTheFeedKeepsTheIdentifierOfALoadedOrADeletedItem(): void
+    {
+        $chat = new Chat();
+        $identity = new FeedIdentity($chat);
+        [$loaded, $other] = $chat->latest('r', 2);
+        $feed = new Feed('messages', static fn (object $item): array => $identity->of('messages', $item)[1]);
+
+        $feed->load($loaded);
+        // Deleted, and then removed: the entity has no identifier after its removal.
+        $feed->delete($other);
+        $chat->remove($loaded);
+        $chat->remove($other);
+
+        self::assertSame(['id' => $loaded->id], $feed->identifierOf($loaded));
+        self::assertSame(['id' => $other->id], $feed->identifierOf($other));
+        self::assertSame('phem0123456789ab-messages-'.$other->id, $identity->elementId('phem0123456789ab-messages', 'messages', $other, $feed->identifierOf($other)));
+    }
+
     public function testAnEmptyAppendIsNoChange(): void
     {
         $feed = new Feed('messages');

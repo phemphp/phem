@@ -159,6 +159,17 @@ describe("phem-sortable", () => {
     expect(calls).toEqual([])
   })
 
+  it("does not drag on a press in a dialog or a popover of the item", () => {
+    $("a").insertAdjacentHTML("beforeend", `<dialog open><p id="in-dialog">Archive a?</p></dialog><div popover="manual"><p id="in-popover">Move to</p></div>`)
+
+    for (const id of ["in-dialog", "in-popover"]) {
+      drag($(id), [50, 20], [50, 100])
+
+      expect($("a").hasAttribute("data-dragging")).toBe(false)
+      expect(calls).toEqual([])
+    }
+  })
+
   it("stops the click after a drop", async () => {
     const clicked = vi.fn()
     $("a").addEventListener("click", clicked)

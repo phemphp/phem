@@ -59,6 +59,25 @@ export function modalHeaders(root) {
   return inModalRoute(root) ? { [MODAL_HEADER]: "1" } : {}
 }
 
+// A redirect of a handler of the page in the modal to the page under the modal (the same path,
+// with no query or the same query, and any fragment) closes the modal, as Back does: the page
+// under keeps its state and its query, and the guard of the page in the modal does not ask. A
+// redirect with another query visits it. Gives the root of the page under the modal, or null when
+// the redirect is a visit.
+export function closeModalTo(root, url) {
+  if (!open || !open.dialog.open || !open.dialog.contains(root)) return null
+
+  const base = pageRoot()
+  const under = new URL(base?.getAttribute(URL_VALUE) ?? open.from.url, window.location.href)
+  if (under.origin !== url.origin || under.pathname !== url.pathname) return null
+  if (url.search !== "" && url.search !== under.search) return null
+
+  open.leaving = true
+  open.dialog.close()
+
+  return base
+}
+
 // The open modal: {dialog, from, depth, length, index, leaving, pinned, stop, unlock}, or null. `from` is the page
 // under the modal: {base, url, title, index}. The history entries of the modal keep it, with their
 // depth: the number of entries of the modal up to this one (`phemModalDepth`). A close goes back

@@ -7,7 +7,7 @@ import "./phem_announcer.js"
 // Listens on each page: the keyboard shortcuts of `phem:shortcut`.
 import "./phem_shortcut.js"
 // Listens on each page: the `phem:modal` links open their page in a modal.
-import { inModalRoute, modalHeaders } from "./phem_modal_route.js"
+import { closeModalTo, inModalRoute, modalHeaders } from "./phem_modal_route.js"
 // Listens on each page: clears the Turbo cache of each tab after a logout (`phem_clear_history`).
 import { receiveHistoryToken } from "./phem_history.js"
 // Keeps the scroll position of `phem:keep-scroll` in each render, and scrolls to a new
@@ -2850,10 +2850,21 @@ export default class PhemController extends Controller {
       rememberSender(data.sender)
       this.announceEvent(handler, event, data)
       notify("done", { ok: true, status: response.status, redirect: url.href })
+      if (changesData(handler, event)) dropPrefetched()
+
+      // A redirect of the page in a modal to the page under it closes the modal. The page under
+      // shows the browser events of the handler, and renders again for the new data.
+      const under = closeModalTo(this.element, url)
+      if (under) {
+        for (const { name, detail } of data.events ?? []) under.dispatchEvent(new CustomEvent(`phem:${name}`, { detail, bubbles: true }))
+        const page = this.application.getControllerForElementAndIdentifier(under, "phem")
+        if (changesData(handler, event) && page?.markContentStale()) page.scheduleRefresh()
+        return
+      }
+
       // The next page dispatches the browser events of the handler (see showFlash()). A page of
       // another site does not have a phem root: the events are dropped.
       if (url.origin === window.location.origin) keepFlash(data.events, url.href)
-      if (changesData(handler, event)) dropPrefetched()
       Turbo.visit(url.href)
       return
     }

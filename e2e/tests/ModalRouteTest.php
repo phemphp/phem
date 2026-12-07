@@ -225,6 +225,75 @@ final class ModalRouteTest extends E2eTestCase
         expect($mo->locator('#toasts [data-phem-toast]')->last())->toContainText('Saved');
     }
 
+    public function testARedirectToThePageUnderTheModalClosesTheModal(): void
+    {
+        $board = 'board-'.bin2hex(random_bytes(4));
+        $page = $this->visit('/modal-board/'.$board.'?view=list');
+        $page->locator('#ping')->click();
+        expect($page->locator('#pings'))->toHaveText('1');
+        $page->locator('#task')->click();
+        expect($this->modal($page)->locator('#title'))->toBeVisible();
+
+        $this->modal($page)->locator('#save-and-close')->click();
+
+        // The modal closes, and the board keeps its state, its query and its history entry.
+        expect($this->modal($page))->toHaveCount(0);
+        self::assertStringEndsWith('/modal-board/'.$board.'?view=list', $page->url());
+        expect($page->locator('#pings'))->toHaveText('1');
+        expect($page->locator('#toasts [data-phem-toast]')->filter(['hasText' => 'Saved and closed']))->toHaveCount(1);
+        self::assertSame(1, $page->evaluate('() => history.state?.phemModal ? 0 : 1'));
+    }
+
+    public function testARedirectToThePageUnderTheModalWithAnotherQueryVisitsIt(): void
+    {
+        $board = 'board-'.bin2hex(random_bytes(4));
+        $page = $this->visit('/modal-board/'.$board.'?view=list');
+        $page->locator('#ping')->click();
+        expect($page->locator('#pings'))->toHaveText('1');
+        $page->locator('#task')->click();
+        expect($this->modal($page)->locator('#title'))->toBeVisible();
+
+        $this->modal($page)->locator('#save-and-grid')->click();
+
+        // A visit: the board renders again, with the query of the redirect.
+        expect($page->locator('#pings'))->toHaveText('0');
+        expect($this->modal($page))->toHaveCount(0);
+        self::assertStringEndsWith('/modal-board/'.$board.'?view=grid', $page->url());
+    }
+
+    public function testAClickOnAToastAboveTheModalKeepsTheModalOpen(): void
+    {
+        $board = 'board-'.bin2hex(random_bytes(4));
+        $page = $this->visit('/modal-board/'.$board);
+        $page->locator('#ping')->click();
+        $toast = $page->locator('#toasts [data-phem-toast]')->filter(['hasText' => 'Ping']);
+        expect($toast)->toHaveCount(1);
+        $page->locator('#task')->click();
+        expect($this->modal($page)->locator('#title'))->toBeVisible();
+
+        // The toast shows above the modal, and the dialog makes it inert: the click goes to the
+        // backdrop under it.
+        $this->waitForAnimations($toast);
+        $box = $toast->boundingBox();
+        $page->mouse()->click($box['x'] + $box['width'] / 2, $box['y'] + $box['height'] / 2);
+
+        $page->locator('#title')->click();
+        expect($this->modal($page))->toBeVisible();
+        self::assertStringEndsWith('/modal-board/'.$board.'/task', $page->url());
+    }
+
+    public function testARedirectFromTheFullPageVisitsTheBoard(): void
+    {
+        $board = 'board-'.bin2hex(random_bytes(4));
+        $page = $this->visit('/modal-board/'.$board.'/task');
+
+        $page->locator('#save-and-close')->click();
+
+        expect($page->locator('h1'))->toHaveText('Board');
+        self::assertStringEndsWith('/modal-board/'.$board, $page->url());
+        expect($page->locator('#toasts [data-phem-toast]'))->toContainText('Saved and closed');
+    }
+
     private function openTask(string $board): PageInterface
     {
         $page = $this->visit('/modal-board/'.$board);

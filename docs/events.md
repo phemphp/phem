@@ -463,6 +463,8 @@ The handler's browser events go with the redirect: its toasts, announcements and
 
 The browser keeps them in `sessionStorage` until the next page connects, so they also survive a full page load. A redirect to another site drops them. See [Show a Toast After a Redirect](controllers.md#show-a-toast-after-a-redirect).
 
+A redirect from a page in a modal to the page under it closes the modal instead, and the events fire on the page under it right away (see [Open a Page in a Modal](pages.md#open-a-page-in-a-modal)).
+
 ## Send Events to Your JavaScript
 
 Call `$reply->dispatch()` to send an event to the JavaScript on the page:

@@ -648,6 +648,30 @@ Click a photo, and the browser shows `/photos/42` with a `<dialog>` that holds `
 - **The modal sets the head.** Its `<Head>` tags win while it's open, and the page underneath gets its own back on close. A page with another document (another layout) also brings its stylesheets, but not its importmap, so the page underneath must load the JavaScript that the modal page needs. Under a CSP with nonces, a script with the nonce of the modal page's response doesn't run.
 - **A reload shows the full page**, and so do a shared link and a Ctrl/Cmd click.
 - **Unsaved changes are guarded.** A modal page with a `data-phem-guard` and a changed field, or an unsaved one (`data-phem-guard-unsaved`), asks before it closes (see [Warn before leaving with unsaved changes](forms.md#warn-about-unsaved-changes)).
+- **A redirect back closes the modal.** When a handler of the modal page redirects to the page under the modal (the same path, with no query or the same query), the modal closes as if the user went back. The page under keeps its state and its query, shows the handler's toasts, and renders again for the new data. The guard doesn't ask. A redirect anywhere else, or with another query, visits that page as usual.
+
+That makes a "Save and close" button a plain redirect. It works in the modal, where the board under it keeps its filters, and on the full page, where it visits the board:
+
+```php
+#[Validated]
+public function save(Event $e): ?RedirectTo
+{
+    $this->tasks->save($this->task, $this->draft);
+
+    if ('close' !== ($e->form['then'] ?? null)) {
+        return null;
+    }
+
+    return new RedirectTo(BoardPage::class, ['project' => $this->task->project]);
+}
+```
+
+```html
+<button type="submit">Save</button>
+<button type="submit" name="then" value="close">Save and close</button>
+```
+
+Enter in a field submits the form with its first submit button, so put the plain "Save" first. Use CSS (`order`) to show the buttons in another order.
 
 The browser fetches the page with an `X-Phem-Modal: 1` header, and every event of the page in the modal sends it too. To render less in a modal, check the header. Here, the task page skips its app shell in a modal:
 
