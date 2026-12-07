@@ -76,6 +76,27 @@ final class BoundFieldControlDemo
 }
 
 #[Component]
+final class BoundDateFieldControlDemo
+{
+    #[State] public ?\DateTimeImmutable $dueAt;
+
+    public function mount(): void
+    {
+        $this->dueAt = new \DateTimeImmutable('2027-03-15');
+    }
+
+    public function render(): Node
+    {
+        return (
+            <Field id="due">
+                <FieldLabel>Due date</FieldLabel>
+                <FieldControl type="date" phem:bind={{ dueAt }} />
+            </Field>
+        );
+    }
+}
+
+#[Component]
 function NumberFieldDemo(): Node
 {
     return (

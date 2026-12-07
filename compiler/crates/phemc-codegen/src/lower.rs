@@ -342,7 +342,7 @@ impl<'a> Lowerer<'a> {
         self.check_link_directive(e, &name, MODAL, "<a href={{ path(PhotoPage, {id: 42}) }} phem:modal>");
         self.check_link_directive(e, &name, PREFETCH, "<a href={{ path(CheckoutPage) }} phem:prefetch=\"mount\">");
         let error = self.error_of(e, &name);
-        let bind = self.bind(e);
+        let mut bind = self.bind(e);
         let feed = self.feed(e);
 
         if let Some(err) = &error {
@@ -373,8 +373,11 @@ impl<'a> Lowerer<'a> {
             self.control_attrs = is_control(&name);
             let groups = self.merged_attrs(&e.attrs, &last, out);
             self.control_attrs = false;
-            if bind.is_some() {
-                described_by = Some(format!("(phem_props({})[{}] ?? null)", groups.join(", "), php_str(DESCRIBED_BY)));
+            if let Some(b) = bind.as_mut() {
+                let props = format!("phem_props({})", groups.join(", "));
+                described_by = Some(format!("({props}[{}] ?? null)", php_str(DESCRIBED_BY)));
+                // The `type` can come from the spread: a date has the format of its type.
+                b.ty = format!("({props}['type'] ?? null)");
             }
         } else {
             self.skip_described_by = bind.is_some();
@@ -402,7 +405,7 @@ impl<'a> Lowerer<'a> {
                 (Some(d), None) => format!(", {d}"),
                 (None, None) => String::new(),
             };
-            out.push_str(&format!(" {{{{ {}{extra}) }}}}", b.call));
+            out.push_str(&format!(" {{{{ {}, {}, {}{extra}) }}}}", b.head, b.ty, b.tail));
         }
 
         if name == "option" {
@@ -1587,7 +1590,9 @@ impl<'a> Lowerer<'a> {
         };
 
         Some(BoundField {
-            call: format!("phem_bind({target}, {code}, {}, {ty}, {option}, {owner}", php_str(&tag)),
+            head: format!("phem_bind({target}, {code}, {}", php_str(&tag)),
+            ty,
+            tail: format!("{option}, {owner}"),
             owned: fallback.as_ref().and(owned),
             fallback,
             described_by,
@@ -2553,8 +2558,12 @@ fn feed_property_problem(p: &Prop) -> Option<String> {
 
 /// The lowered parts of a bound field (see `Lowerer::bind()`).
 struct BoundField {
-    /// The call with no `aria-describedby` and no `)`: `phem_bind('query', query, 'input', null, null, this`.
-    call: String,
+    /// The start of the call, up to the tag: `phem_bind('query', query, 'input'`.
+    head: String,
+    /// The `type` of the field: `'date'`, or `null` when the element has none.
+    ty: String,
+    /// The end of the call with no `aria-describedby` and no `)`: `null, this`.
+    tail: String,
     /// The `value` or `checked` of the markup for a field with an optional Bound prop: the
     /// runtime renders it when the prop is null (see `phem_bind()`). The element does not render
     /// the attribute itself.

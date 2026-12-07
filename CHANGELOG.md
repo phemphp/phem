@@ -8,6 +8,11 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- A bound date field whose `type` comes from a spread, such as
+  `<FieldControl type="date" phem:bind={{ dueAt }} />`, renders the date in the format of its
+  type (`2027-03-15`). Before, it rendered the full date and time, and the browser showed an
+  empty field after each update of the server.
+
 - **Breaking** The `phem` controller keeps the state of the page and its signature in memory: it
   reads the `data-phem-state-value` and `data-phem-signature-value` attributes of the root when
   the page starts, then removes them. Code that reads these attributes from the live DOM gets

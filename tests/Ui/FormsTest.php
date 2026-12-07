@@ -63,6 +63,13 @@ final class FormsTest extends UiTestCase
             ->assertSelectorExists('input#name-control[data-phem-field-target="control"][data-phem-bind][value="Grace"]');
     }
 
+    public function testABoundDateFieldControlHasTheFormatOfItsType(): void
+    {
+        // The `type` reaches the input through the spread of the props of Input.
+        $this->mount(self::APP.'BoundDateFieldControlDemo')
+            ->assertSelectorExists('input#due-control[type="date"][value="2027-03-15"]');
+    }
+
     public function testTheNumberFieldHasItsParts(): void
     {
         $this->mount(self::APP.'NumberFieldDemo')
