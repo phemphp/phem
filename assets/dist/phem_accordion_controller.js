@@ -1,4 +1,6 @@
 import { Controller } from "@hotwired/stimulus"
+import { accessibleName } from "./phem_accname.js"
+import { joinAgent } from "./phem_agent_members.js"
 import { ClientState, OPEN_ATTRIBUTES } from "./phem_client_state.js"
 import { realId } from "./phem_ids.js"
 import { isDisabled, nextItem } from "./phem_roving.js"
@@ -40,6 +42,10 @@ import { collapse, fit, hide, measure, render, settle, show, showFound } from ".
 // `hiddenUntilFound` value, a closed panel has `hidden="until-found"`: the search of the browser
 // (Ctrl+F) finds its text, and opens its item. A panel with `data-phem-accordion-hidden-until-found`
 // does the same, for this panel only.
+//
+// The agent bridge (see phem_agent.js) lists the accordion as an `accordion` with the `value` state
+// (the list of the open items), its items, and the `open(value)`, `close(value)`, `toggle(value)`
+// and `setValue(values)` actions. The panels hold other components.
 export default class PhemAccordionController extends Controller {
   static targets = ["item", "header", "trigger", "panel"]
   static values = {
@@ -63,14 +69,50 @@ export default class PhemAccordionController extends Controller {
     this.element.addEventListener("keydown", this.onKeyDown)
     this.element.addEventListener("beforematch", this.onBeforeMatch)
     this.#render()
+    this.leaveAgent = joinAgent(this)
   }
 
   disconnect() {
+    this.leaveAgent()
     this.state.disconnect()
     this.element.removeEventListener("click", this.onClick)
     this.element.removeEventListener("keydown", this.onKeyDown)
     this.element.removeEventListener("beforematch", this.onBeforeMatch)
     this.rendered = undefined
+  }
+
+  // The description of the accordion for the agent bridge (see phem_agent_members.js).
+  get agent() {
+    const parts = this.#parts()
+    const enabled = (value) => {
+      const part = parts.find((entry) => entry.value === String(value))
+      if (!part) throw new Error(`No item has the value ${JSON.stringify(value)}.`)
+      if (part.trigger && isDisabled(part.trigger)) throw new Error(`The item "${accessibleName(part.trigger)}" is disabled.`)
+
+      return part.value
+    }
+
+    return {
+      kind: "accordion",
+      state: { value: this.#open },
+      contains: true,
+      parts: this.triggerTargets,
+      items: () => parts.map(({ value, trigger }) => ({ value, label: trigger ? accessibleName(trigger) : value, disabled: trigger ? isDisabled(trigger) : false })),
+      closed: true,
+      itemActions: ["open", "close", "toggle", "setValue"],
+      actions: {
+        open: (value) => this.#set(enabled(value), true),
+        close: (value) => this.#set(enabled(value), false),
+        toggle: (value) => this.#toggle(enabled(value)),
+        setValue: (values) => {
+          const wanted = [values].flat().map(enabled)
+          if (!this.multipleValue && wanted.length > 1) throw new Error("Only one item can be open: the accordion has no `multiple` value.")
+
+          this.openValue = wanted
+          this.#apply()
+        },
+      },
+    }
   }
 
   orientationValueChanged() {

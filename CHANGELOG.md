@@ -8,6 +8,43 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- The agent bridge reports, undoes and stages changes, and a model on the server can use it:
+  `agent.subscribe()` gives the changes of the page that the agent did not make (a person, the
+  server) with their old and new state and their source, `createHistory()` records the changes and
+  puts them back (`undo()`, `seek()`, `undoSource("agent")`), and `stageChanges()` runs the steps of
+  an agent as staged changes (`data-agent-staged`) that `commit()` keeps and `revert()` puts back (a
+  component whose revert fails stays staged, and one that the person changed keeps the person's
+  change). A person's change while the agent waits keeps the person's source, the server's answer to
+  a person's event and a push (a Turbo Stream) have the source `server`, an undo only records what
+  an action can put back (a native radio goes back by checking the old one, a multiple combobox with
+  a `toggle` of each item), `undoSource()` skips a change only when the person changed the same
+  keys, `seek()` rejects an index below -1, a key that goes away (the error of a valid field) is
+  `null` in `changed`, and a component with an `id` keeps its ref when a morph replaces it (with the
+  same kind and label). `act()` takes an `onChange` listener for the changes of its call, and
+  `agent.actionsOf(ref)` gives the actions of a component. `serveTools()` runs the tool calls that a
+  handler sends with `Phem\Agent\PageTools::call()` (the `agent-tools` browser event), and sends the
+  results to the `onCall` handler of the component (its root, an element in it, else the closest one
+  around it), where `PageTools::results()` reads them. `PageTools::definitions()` gives the tools to
+  the model.
+- `act()` of the agent bridge also waits for the events that a controller sends in the next task
+  (the search of a combobox after a pick), and a field with `phem:debounce="blur"` gets a
+  `focusout` after a step, so its event goes. Before, the wait ended too soon, or lasted until
+  the timeout.
+
+- An agent bridge lets an AI agent in the browser use the page through its components
+  (`phemjs/phem_agent.js`, imported as `@phem/phem/agent`): `createAgent()` gives `snapshot()`
+  (the fields, buttons and controllers that a person can see, with their accessible names, state
+  and actions), `act({ steps })` (actions such as `setValue`, `setChecked`, `setOpen` and
+  `press`, which take the path of a person and wait for the answer of the server) and `query()`.
+  `agentTools` describes the three tools, and `registerTools()` gives them to a browser agent with
+  WebMCP. `data-agent-confirm` needs a person (or an `allow` function) for a step,
+  `data-agent-hidden` hides a region, and `data-agent-secret` (and the password and one-time-code
+  inputs) redacts a value. The controllers toggle, select, combobox, radio group, checkbox group,
+  tabs, accordion, collapsible, number field, slider, OTP field, dialog, popover and menu join the
+  bridge, and an app controller can join with `joinAgent()` and an `agent` getter.
+- The change events of the controllers have a `source` in their detail: `keyboard`, `mouse`,
+  `touch`, `pen`, `agent` or `programmatic`.
+
 - `phem-sortable` has a `marker` value: with `gap`, a drag with the pointer keeps the item as a
   hole at its place (`data-sortable-hole`), a copy follows the pointer (`data-sortable-ghost`),
   and the list opens a gap of the size of the item at the drop place (`data-sortable-gap` and

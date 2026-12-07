@@ -1,4 +1,6 @@
 import { Controller } from "@hotwired/stimulus"
+import { accessibleName } from "./phem_accname.js"
+import { joinAgent } from "./phem_agent_members.js"
 import { ClientState, OPEN_ATTRIBUTES } from "./phem_client_state.js"
 import { modal } from "./phem_modal.js"
 import { Popup } from "./phem_popup.js"
@@ -7,6 +9,7 @@ import { isDisabled, leaveList, movesFocus, nextItem, Typeahead } from "./phem_r
 import { hide, render, show } from "./phem_transition.js"
 import { link } from "./phem_aria.js"
 import { isComposing } from "./phem_keys.js"
+import { changeSource } from "./phem_source.js"
 
 // A release of the pointer on an item selects it after a drag from the trigger: a move of this
 // distance (px), or a press of this time (ms).
@@ -104,7 +107,7 @@ const TOLERANCE = 1
 // by a comma with `multiple`), and a `<select>` gets its options with the values selected. It
 // gets `required` and `disabled` from the values of the controller. When the user changes the
 // value, it sends `input` and `change` events, and the controller dispatches `phem-select:change`
-// with the `value` in the detail (an array with `multiple`). A focus on the input goes to the
+// with the `value` (an array with `multiple`) and the `source` (see phem_source.js) in the detail. A focus on the input goes to the
 // trigger, for the message of a form that is not valid.
 //
 // The trigger gets `role="combobox"`, `aria-haspopup="listbox"`, `aria-expanded`,
@@ -180,9 +183,11 @@ export default class PhemSelectController extends Controller {
     this.#renderModal()
     this.#render()
     if (this.openValue) this.#place()
+    this.leaveAgent = joinAgent(this)
   }
 
   disconnect() {
+    this.leaveAgent()
     this.state.disconnect()
     this.listening.abort()
     this.listening = null
@@ -199,6 +204,26 @@ export default class PhemSelectController extends Controller {
 
   open() {
     this.#open()
+  }
+
+  // The description of the select for the agent bridge (see phem_agent_members.js): the
+  // `setValue(value)` action takes the value of an item (a list of values with `multiple`).
+  get agent() {
+    const value = this.multipleValue ? this.#values : (this.#values[0] ?? null)
+
+    return {
+      kind: "select",
+      element: this.#trigger ?? this.element,
+      state: { value, open: this.openValue },
+      disabled: this.#disabled,
+      items: () => this.#items.map((item) => ({ value: this.#valueOf(item), label: itemLabel(item), disabled: isDisabled(item) })),
+      closed: true,
+      actions: {
+        setValue: (wanted) => this.#agentSet(this.multipleValue ? [wanted].flat() : [wanted]),
+        clear: () => this.#agentSet([]),
+        setOpen: (open) => (open ? this.#open() : this.#close({ focus: false })),
+      },
+    }
   }
 
   close() {
@@ -531,15 +556,16 @@ export default class PhemSelectController extends Controller {
     if (this.#disabled || isDisabled(item)) return
 
     const value = this.#valueOf(item)
-    let values = [value]
+    const values = this.multipleValue ? (this.#values.includes(value) ? this.#values.filter((v) => v !== value) : [...this.#values, value]) : [value]
+    this.#commit(values)
 
-    if (this.multipleValue) {
-      values = this.#values.includes(value) ? this.#values.filter((v) => v !== value) : [...this.#values, value]
-      this.valueValue = JSON.stringify(values)
-    } else {
-      this.valueValue = value
-    }
+    if (!this.multipleValue) this.#close({ focus: true })
+  }
 
+  // Sets the values of a change by the user: the input sends `input` and `change`, and the
+  // controller dispatches `phem-select:change`.
+  #commit(values) {
+    this.valueValue = this.multipleValue ? JSON.stringify(values) : (values[0] ?? "")
     this.#render({ animate: true })
 
     for (const input of this.inputTargets) {
@@ -547,9 +573,20 @@ export default class PhemSelectController extends Controller {
       input.dispatchEvent(new Event("change", { bubbles: true }))
     }
 
-    this.dispatch("change", { detail: { value: this.multipleValue ? values : value } })
+    this.dispatch("change", { detail: { value: this.multipleValue ? values : (values[0] ?? null), source: changeSource() } })
+  }
 
-    if (!this.multipleValue) this.#close({ focus: true })
+  // The values that the agent bridge sets: each one is the value of an item that is not disabled.
+  #agentSet(values) {
+    const items = this.#items
+    for (const value of values) {
+      const item = items.find((el) => this.#valueOf(el) === String(value))
+      if (!item) throw new Error(`No item has the value ${JSON.stringify(value)}.`)
+      if (isDisabled(item)) throw new Error(`The item "${itemLabel(item)}" is disabled.`)
+    }
+
+    this.#commit(values.map(String))
+    if (!this.multipleValue) this.#close({ focus: false })
   }
 
   // The item gets the focus. The scroll keeps it out from under a visible scroll arrow: a scroll
@@ -1115,4 +1152,9 @@ function given(el, name, on, value) {
   } else if (names.delete(name)) {
     el.removeAttribute(name)
   }
+}
+
+// The label of an item: its `itemText` target, or its name.
+function itemLabel(item) {
+  return item.querySelector("[data-phem-select-target~='itemText']")?.textContent.trim() || accessibleName(item)
 }

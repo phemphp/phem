@@ -1,4 +1,6 @@
 import { Controller } from "@hotwired/stimulus"
+import { accessibleName } from "./phem_accname.js"
+import { joinAgent } from "./phem_agent_members.js"
 import { ClientState, OPEN_ATTRIBUTES } from "./phem_client_state.js"
 import { isDisabled, movesFocus, nextItem, setTabStop } from "./phem_roving.js"
 import { hide, render, show } from "./phem_transition.js"
@@ -93,13 +95,41 @@ export default class PhemTabsController extends Controller {
     }
 
     this.#render({ animate: false })
+    this.leaveAgent = joinAgent(this)
   }
 
   disconnect() {
+    this.leaveAgent()
     this.state.disconnect()
     this.listening.abort()
     this.rendered = undefined
     this.highlighted = undefined
+  }
+
+  // The description of the tabs for the agent bridge (see phem_agent_members.js): the panels hold
+  // other components, and the tabs are the items of the `setValue(value)` action.
+  get agent() {
+    const tabs = this.tabTargets.map((tab, index) => ({ tab, value: valueOf(tab, index) }))
+    const selected = tabs[this.#selected]
+
+    return {
+      kind: "tabs",
+      element: this.listTargets[0] ?? this.element,
+      state: { value: selected?.value ?? null },
+      contains: true,
+      parts: this.listTargets.length > 0 ? this.listTargets : this.tabTargets,
+      items: () => tabs.map(({ tab, value }) => ({ value, label: accessibleName(tab), disabled: isDisabled(tab) })),
+      closed: true,
+      actions: {
+        setValue: (value) => {
+          const tab = tabs.find((entry) => entry.value === String(value))?.tab
+          if (!tab) throw new Error(`No tab has the value ${JSON.stringify(value)}.`)
+          if (isDisabled(tab)) throw new Error(`The tab "${accessibleName(tab)}" is disabled.`)
+
+          this.#select(tab)
+        },
+      },
+    }
   }
 
   // A server render with a new `active` value, or a change of the value by a script.

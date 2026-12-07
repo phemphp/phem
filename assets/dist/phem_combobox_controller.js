@@ -9,6 +9,8 @@ import { controlWhileOpen, link } from "./phem_aria.js"
 import { setListValue, textValue } from "./phem_fields.js"
 import { PendingChoices } from "./phem_pending_choices.js"
 import { isComposing } from "./phem_keys.js"
+import { joinAgent } from "./phem_agent_members.js"
+import { changeSource } from "./phem_source.js"
 
 // The `phem-combobox` controller: a text field with a list of suggestions that the server gives,
 // for a search, a city or a user. The list stays open after the morph of an event.
@@ -104,7 +106,7 @@ import { isComposing } from "./phem_keys.js"
 // popup closes, else it stays open. The first values are the items that the server renders with
 // `data-selected`, and a server render that changes the `data-selected` of an item adds or removes
 // its value. Each change dispatches `phem-combobox:change` with the `item` (or null) and the
-// `value` (the array of the values) in the detail. While a value is chosen, the input has no
+// `value` (the array of the values) in the detail, and its `source` (see phem_source.js). While a value is chosen, the input has no
 // `placeholder`, it gets the `aria-description` of its `data-phem-combobox-description` attribute
 // (`{count}` is the number of the values), and a `chips` target (the box of the chips, which gets
 // `role="toolbar"`) keeps its `aria-label`. With no value, they lose it. The form fields of a
@@ -387,9 +389,11 @@ export default class PhemComboboxController extends Controller {
 
     this.popup.render(false)
     this.#render()
+    this.leaveAgent = joinAgent(this)
   }
 
   disconnect() {
+    this.leaveAgent()
     this.state.disconnect()
     this.choices.disconnect()
     this.listening.abort()
@@ -1144,7 +1148,7 @@ export default class PhemComboboxController extends Controller {
       el.dispatchEvent(new Event("change", { bubbles: true }))
     }
 
-    this.dispatch("change", { detail: { item: item ?? null, value: item ? value : null } })
+    this.dispatch("change", { detail: { item: item ?? null, value: item ? value : null, source: changeSource() } })
   }
 
   // The `multiple` selection mode: the new values, and the item that the user chose (or null).
@@ -1155,7 +1159,59 @@ export default class PhemComboboxController extends Controller {
       if (setListValue(el, values)) for (const type of ["input", "change"]) el.dispatchEvent(new Event(type, { bubbles: true }))
     }
 
-    this.dispatch("change", { detail: { item, value: [...values] } })
+    this.dispatch("change", { detail: { item, value: [...values], source: changeSource() } })
+  }
+
+  // The bridge of the agents (phem_agent.js, see phem_agent_members.js): the text, the selection
+  // and the items of the list now. `setText` types a text (the server can give new items), and
+  // `setValue` (`toggle` with `multiple`) clicks an item, as the user does. With the input in the
+  // popup, the trigger names the combobox, also while the popup is closed.
+  get agent() {
+    const input = this.#input
+    const state = { text: input?.value ?? "", open: this.#open }
+    if (this.#selectingMany) state.value = [...this.values]
+    else if (this.#multiple) state.value = this.itemTargets.filter((item) => item.getAttribute("aria-selected") === "true").map((item) => this.#agentValue(item))
+    else if (this.#selecting) state.value = this.#selectedItem ? this.#agentValue(this.#selectedItem) : null
+
+    const pick = this.#multiple ? "toggle" : "setValue"
+    const element = this.#inPopup ? (this.triggerTargets[0] ?? input) : input
+
+    return {
+      kind: "combobox",
+      element: element ?? undefined,
+      state,
+      items: () => this.#items.map((item) => ({ value: this.#agentValue(item), label: this.#labelOf(item), disabled: isDisabled(item) })),
+      closed: true,
+      itemActions: [pick],
+      actions: {
+        setText: (text) => this.#agentType(String(text ?? "")),
+        [pick]: (value) => this.#agentPick(value),
+        clear: () => this.#clear(),
+      },
+    }
+  }
+
+  // The value of an item for the agents: its `data-value`, else its label.
+  #agentValue(item) {
+    return item.hasAttribute("data-value") ? valueOf(item) : this.#labelOf(item)
+  }
+
+  // A text that the agent types: the same `input` event as a key of the user.
+  #agentType(text) {
+    const input = this.#input
+    if (!input) throw new Error("The combobox has no input.")
+
+    input.value = text
+    input.dispatchEvent(new Event("input", { bubbles: true }))
+  }
+
+  // An item that the agent chooses: a click on it, so its handler runs.
+  #agentPick(value) {
+    const item = this.#items.find((el) => this.#agentValue(el) === String(value))
+    if (!item) throw new Error(`No item "${value}" in the list now. Type a text first (setText).`)
+    if (isDisabled(item)) throw new Error(`The item "${this.#labelOf(item)}" is disabled.`)
+
+    item.click()
   }
 
   // An inline `mode`: the input shows the label of the highlighted item, or the text of the user

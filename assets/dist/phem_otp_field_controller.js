@@ -1,8 +1,10 @@
 import { Controller } from "@hotwired/stimulus"
+import { joinAgent } from "./phem_agent_members.js"
 import { ClientState } from "./phem_client_state.js"
 import { link } from "./phem_aria.js"
 import { isAndroid } from "./phem_platform.js"
 import { OtpCodeInput } from "./phem_otp_code_input.js"
+import { changeSource } from "./phem_source.js"
 
 // The `phem-otp-field` controller: a one-time code with one input for each character (a slot). The
 // value stays after the morph of an event.
@@ -24,8 +26,9 @@ import { OtpCodeInput } from "./phem_otp_code_input.js"
 // server render gives its first value, and a server render with a new value sets it. The
 // `hiddenInput` target gets the value, so a form submit and a phem event send it with its
 // `name`. When the user changes the value, it gets an `input` and a `change` event, and the
-// controller sends `phem-otp-field:change` with `detail.value` and `detail.reason`
-// (`input-change`, `input-clear`, `input-paste` or `keyboard`). When all the slots have a value,
+// controller sends `phem-otp-field:change` with `detail.value`, `detail.reason`
+// (`input-change`, `input-clear`, `input-paste` or `keyboard`) and `detail.source` (see
+// phem_source.js). When all the slots have a value,
 // it sends `phem-otp-field:complete` (when a typed character fills the last empty slot, or at
 // each paste after which all the slots have a value, also with the same code), and with the
 // `autoSubmit` value it submits the form (`requestSubmit()`). A typed character in a complete code
@@ -129,14 +132,39 @@ export default class PhemOtpFieldController extends Controller {
     this.element.addEventListener("compositionend", this.onCompositionend, options)
 
     this.#render()
+    this.leaveAgent = joinAgent(this)
   }
 
   disconnect() {
+    this.leaveAgent()
     this.state.disconnect()
     this.listening.abort()
     this.code?.disconnect()
     this.code = undefined
     this.rendered = undefined
+  }
+
+  // The description of the field for the agent bridge (see phem_agent_members.js): a secret, so
+  // the agent fills it and reads `"[redacted]"`. `setValue(code)` is a paste.
+  get agent() {
+    return {
+      kind: "otp",
+      element: this.#slots[0] ?? this.element,
+      state: { value: this.#value },
+      disabled: this.#locked,
+      secret: true,
+      actions: {
+        setValue: (code) => {
+          if (typeof code !== "string" && typeof code !== "number") throw new Error("setValue takes a text.")
+
+          const value = [...this.#filter(String(code))].slice(0, this.#length).join("")
+          if ([...value].length < [...String(code).replace(/\s+/g, "")].length) throw new Error(`The field takes ${this.#length} characters of its kind.`)
+
+          this.#change(value, "input-paste")
+        },
+        clear: () => this.#change("", "input-clear"),
+      },
+    }
   }
 
   // A server render with a new value, or a change of the value by a script.
@@ -420,7 +448,7 @@ export default class PhemOtpFieldController extends Controller {
       el.dispatchEvent(new Event("change", { bubbles: true }))
     }
 
-    this.dispatch("change", { detail: { value, reason } })
+    this.dispatch("change", { detail: { value, reason, source: changeSource() } })
     if (completes) this.#completed(value)
   }
 

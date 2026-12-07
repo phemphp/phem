@@ -1,9 +1,11 @@
 import { Controller } from "@hotwired/stimulus"
+import { joinAgent } from "./phem_agent_members.js"
 import { ClientState } from "./phem_client_state.js"
 import { link } from "./phem_aria.js"
 import { MINUS_SIGNS, PLUS_SIGNS, clamp, clean, flag, isDigit, nextStep, numberFormat, sendEvents, toAsciiDigits } from "./phem_number.js"
 import { isGecko, isIOS, isWebKit } from "./phem_platform.js"
 import { isComposing } from "./phem_keys.js"
+import { changeSource } from "./phem_source.js"
 
 // The `phem-number-field` controller: a text input for a number, with increment and decrement
 // buttons, the keyboard, the mouse wheel, a scrub area and the format of the locale. The value
@@ -74,9 +76,14 @@ import { isComposing } from "./phem_keys.js"
 // `autocomplete="off"`, `autocorrect="off"` and `spellcheck="false"`, unless the markup gives them. The buttons get `tabindex="-1"`, `aria-label` ("Increase" or
 // "Decrease"), a link to the input (`aria-controls`), and `disabled` at the limit.
 //
-// A change of the value dispatches `phem-number-field:change` ({ value, reason }), and sends
-// `input` on the inputs. The end of a change (a blur, a key, the release of a button or of the
-// scrub area, a wheel step) dispatches `phem-number-field:commit` and sends `change`.
+// A change of the value dispatches `phem-number-field:change` ({ value, reason, source }, see
+// phem_source.js), and sends `input` on the inputs. The end of a change (a blur, a key, the
+// release of a button or of the scrub area, a wheel step) dispatches `phem-number-field:commit`
+// ({ value, reason, source }) and sends `change`.
+//
+// The agent bridge (see phem_agent.js) lists the field as a `number` with the `value` state, and the
+// `setValue(number)`, `increment()`, `decrement()` and `clear()` actions. Each one is a change and
+// its end.
 export default class PhemNumberFieldController extends Controller {
   static targets = ["group", "input", "increment", "decrement", "scrubArea", "scrubAreaCursor", "hiddenInput"]
   static values = {
@@ -124,9 +131,11 @@ export default class PhemNumberFieldController extends Controller {
     this.element.addEventListener("wheel", this.onWheel, { ...options, passive: false })
 
     this.#render({ text: true })
+    this.leaveAgent = joinAgent(this)
   }
 
   disconnect() {
+    this.leaveAgent()
     this.state.disconnect()
     this.listening.abort()
     this.#stopRepeat()
@@ -439,6 +448,31 @@ export default class PhemNumberFieldController extends Controller {
     if (document.pointerLockElement === document.body) document.exitPointerLock?.()
   }
 
+  // The description of the field for the agent bridge (see phem_agent_members.js).
+  get agent() {
+    const change = (fn, reason) => {
+      fn()
+      this.#commit(reason)
+    }
+
+    return {
+      kind: "number",
+      element: this.inputTargets[0] ?? this.element,
+      state: { value: this.number },
+      disabled: this.#locked,
+      actions: {
+        setValue: (value) => {
+          if (typeof value !== "number" || Number.isNaN(value)) throw new Error(`setValue takes a number, not ${JSON.stringify(value)}.`)
+
+          change(() => this.#set(this.#limit(value), "input-change"), "input-change")
+        },
+        increment: () => change(() => this.#step(1, this.stepValue, "increment-press"), "increment-press"),
+        decrement: () => change(() => this.#step(-1, this.stepValue, "decrement-press"), "decrement-press"),
+        clear: () => change(() => this.#set(null, "input-clear"), "input-clear"),
+      },
+    }
+  }
+
   // Adds `steps` steps of `amount` to the value (a negative number removes them), in the limits.
   // Returns whether the value changed.
   #step(steps, amount, reason) {
@@ -473,7 +507,7 @@ export default class PhemNumberFieldController extends Controller {
     this.valueValue = value === null ? "" : String(value)
     this.#render()
 
-    this.dispatch("change", { detail: { value, reason } })
+    this.dispatch("change", { detail: { value, reason, source: changeSource() } })
   }
 
   // The end of a change: `change` on the inputs and `phem-number-field:commit`. The browser sends
@@ -484,7 +518,7 @@ export default class PhemNumberFieldController extends Controller {
     this.committed = this.number
     this.#send(...(native ? [] : this.inputTargets), ...this.hiddenInputTargets, "change")
 
-    this.dispatch("commit", { detail: { value: this.number, reason } })
+    this.dispatch("commit", { detail: { value: this.number, reason, source: changeSource() } })
   }
 
   // The text of the input on blur: the formatted value, in the limits. A text that is

@@ -9,6 +9,8 @@ import { PopupViewport } from "./phem_popup_viewport.js"
 import { positionOptions, positionValues } from "./phem_position.js"
 import { isTouchClick } from "./phem_press.js"
 import { Triggers, activationDirection } from "./phem_triggers.js"
+import { joinAgent } from "./phem_agent_members.js"
+import { accessibleName } from "./phem_accname.js"
 
 // The links and the fields of the popup of a preview card: they get `tabindex="-1"`.
 const FOCUSABLE = "a[href], button, input, select, textarea, [tabindex]"
@@ -146,9 +148,11 @@ export default class PhemPopoverController extends Controller {
 
     this.viewport.capture()
     this.#render()
+    this.leaveAgent = joinAgent(this)
   }
 
   disconnect() {
+    this.leaveAgent()
     this.state.disconnect()
     this.listening.abort()
     this.hover.cancel()
@@ -168,6 +172,25 @@ export default class PhemPopoverController extends Controller {
 
   close() {
     this.#close({ focus: false })
+  }
+
+  // The bridge of the agents (phem_agent.js, see phem_agent_members.js): the open state. The open
+  // popup is the component, else its trigger. The bridge lists the fields and the buttons in the
+  // popup on their own.
+  get agent() {
+    const popup = this.popupTargets[0] ?? null
+    const triggers = this.triggers.all
+    const element = this.openValue && popup ? popup : (this.#trigger ?? popup ?? this.element)
+
+    return {
+      kind: "popover",
+      element,
+      name: accessibleName(this.triggers.active ?? this.element),
+      state: { open: this.openValue },
+      contains: true,
+      parts: triggers,
+      actions: { setOpen: (open) => (open ? this.open() : this.close()) },
+    }
   }
 
   // A server render with a new `open` value, or a change of the value by a script.
