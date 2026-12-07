@@ -992,6 +992,32 @@ export default class PhemController extends Controller {
     url: String,
   }
 
+  // The signed state of the page. The server sends it in the `state` value of the root, and the
+  // controller keeps it here: the attribute leaves the page (see takeState()).
+  state = ""
+
+  // A root starts inactive (see connect()). An inactive root keeps the state in its attribute:
+  // it has no listener that puts the state back for the snapshot of the Turbo cache (a preloaded
+  // page that waits for its refresh, a stream that waits for the end of the page).
+  inactive = true
+
+  // The server render, the end of a stream and a morph of the root (a persistent layout, a Turbo
+  // refresh) give a new state in the attribute. The removal of the attribute gives no value.
+  stateValueChanged() {
+    if (!this.cachingState && !this.inactive) this.takeState()
+  }
+
+  // Moves the state of the attribute into memory. A big state does not stay in the DOM, and an
+  // event does not write it to the DOM again. The snapshot of the Turbo cache gets it back (see
+  // stateForCache).
+  takeState() {
+    const value = this.element.getAttribute("data-phem-state-value")
+    if (value === null) return
+
+    this.state = value
+    this.element.removeAttribute("data-phem-state-value")
+  }
+
   // The URL of the page of this root: its events go to this URL. A value of another origin does
   // not count: the events go only to the origin of the page.
   pageUrl() {
@@ -1068,6 +1094,11 @@ export default class PhemController extends Controller {
         return
       }
     }
+
+    // The root is active from now: it takes the state that the server render, the end of a
+    // stream or a morph of the root gave to the attribute while it was inactive.
+    this.cachingState = false
+    this.takeState()
 
     this.inactive = false
     // Each start has its own run: an answer of an earlier run does not change the page (see
@@ -1263,6 +1294,21 @@ export default class PhemController extends Controller {
     }
     document.addEventListener("turbo:before-cache", this.dropForCache)
 
+    // The snapshot keeps the state of its render: the Back button restores the page with it.
+    // Turbo clones the page in a timer that it starts after this event, so stateValueChanged()
+    // does not take the attribute before. A timer in a timer of now runs after the clone: a root
+    // that the visit keeps (a morph of the same page) takes its state again, and a later morph of
+    // the root gives its new state.
+    this.stateForCache = () => {
+      this.cachingState = true
+      this.element.setAttribute("data-phem-state-value", this.state)
+      setTimeout(() => setTimeout(() => {
+        this.cachingState = false
+        if (!this.inactive && this.element.isConnected) this.takeState()
+      }))
+    }
+    document.addEventListener("turbo:before-cache", this.stateForCache)
+
     // The attributes in the `data-phem-client` list of an element belong to the client (a Stimulus
     // controller): the morph does not change them.
     // The `url` value of the root belongs to the client too (see phem_modal_route.js).
@@ -1314,7 +1360,7 @@ export default class PhemController extends Controller {
 
       // The state before the event, for the runs of kept components: the controller sets the
       // new state before it renders the streams.
-      const state = this.stateBefore ?? this.stateValue
+      const state = this.stateBefore ?? this.state
       const render = event.detail.render
       event.detail.render = async (element) => {
         const content = stream.templateElement.content
@@ -1547,6 +1593,7 @@ export default class PhemController extends Controller {
     this.element.removeEventListener("turbo:before-morph-element", this.dropMorphed)
     document.removeEventListener("turbo:before-stream-render", this.dropDetached)
     document.removeEventListener("turbo:before-cache", this.dropForCache)
+    document.removeEventListener("turbo:before-cache", this.stateForCache)
     this.heldEvents.drop(() => true)
     this.element.removeEventListener("turbo:before-morph-attribute", this.keepClient)
     document.removeEventListener("turbo:before-stream-render", this.scopeTargets)
@@ -2274,7 +2321,7 @@ export default class PhemController extends Controller {
 
       return segment ? { ...entry, state: segment.state, signature: segment.signature } : entry
     })
-    this.offlineQueue.save({ url: withoutHash(this.pageUrl()), modal: inModalRoute(this.element), state: this.stateValue, signature: this.signatureValue, events })
+    this.offlineQueue.save({ url: withoutHash(this.pageUrl()), modal: inModalRoute(this.element), state: this.state, signature: this.signatureValue, events })
   }
 
   // The password inputs of the page: their form field names, and their bound keys.
@@ -2319,8 +2366,8 @@ export default class PhemController extends Controller {
   // Before the first event of a segment: the page takes the signed state of the segment. The
   // page shows the render of the state of now, so the first event renders all the content again.
   startReplay(segment) {
-    segment.before = { state: this.stateValue, signature: this.signatureValue }
-    this.stateValue = segment.state
+    segment.before = { state: this.state, signature: this.signatureValue }
+    this.state = segment.state
     this.signatureValue = segment.signature
     segment.content = this.markContentStale() ? this.element.querySelector(`[${FIBER}]`).getAttribute(FIBER) : null
     this.element.dispatchEvent(new CustomEvent("phem:replay", { detail: { events: segment.events }, bubbles: true }))
@@ -2332,7 +2379,7 @@ export default class PhemController extends Controller {
   dropReplay(segment, status) {
     segment.dropped = true
     if (segment.sent === 0) {
-      this.stateValue = segment.before.state
+      this.state = segment.before.state
       this.signatureValue = segment.before.signature
       if (segment.content) this.stale.delete(segment.content)
     }
@@ -2805,8 +2852,8 @@ export default class PhemController extends Controller {
       for (const { feed } of this.feedItems) this.stale.add(feed.slice(0, feed.indexOf("-")))
       this.scheduleRefresh()
     }
-    const stateBefore = this.stateValue
-    this.stateValue = applyStateChanges(this.stateValue, data.changes ?? {})
+    const stateBefore = this.state
+    this.state = applyStateChanges(this.state, data.changes ?? {})
     this.signatureValue = data.signature
     // Before the pushes that wait for this event (see receive()).
     if (data.sender) {
@@ -3076,7 +3123,7 @@ export default class PhemController extends Controller {
       onProgress = progress && ((loaded, size) => progress(before + (size > 0 ? loaded / size : 0) * (total - before), total))
     }
 
-    const withState = Boolean(event.files?.length || event.uploads?.length) || this.stateValue.length < this.stateInlineValue
+    const withState = Boolean(event.files?.length || event.uploads?.length) || this.state.length < this.stateInlineValue
     const response = await this.fetchWithRetry(handler, event, bound, onProgress, withState)
     if (withState || response.status !== 409) return response
 
@@ -3096,7 +3143,7 @@ export default class PhemController extends Controller {
     // A `phem:live` event has no handler: the server only sets the bound values. A refresh has
     // no handler either: the server renders the stale components. A load of many boundaries has
     // the list of their handlers.
-    const state = withState ? { state: this.stateValue } : {}
+    const state = withState ? { state: this.state } : {}
     const json = JSON.stringify({ ...state, signature: this.signatureValue, handler: data.live ? null : (loads ?? handler), event: data, bound, ...(stale.length ? { stale } : {}), ...(item ? { item } : {}), ...(feeds.length ? { feeds } : {}) })
 
     // An event with files is not compressed: the files are most of the body.

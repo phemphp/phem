@@ -26,6 +26,11 @@ afterEach(() => {
   document.body.innerHTML = ""
 })
 
+// The state that the controller of the root keeps in memory.
+function pageState() {
+  return application.getControllerForElementAndIdentifier(document.getElementById("phem-root"), "phem").state
+}
+
 describe("a preview of Turbo", () => {
   it("sends no event: the root of the page that renders after it does", async () => {
     document.documentElement.setAttribute("data-turbo-preview", "")
@@ -66,6 +71,75 @@ describe("phem:prefetch", () => {
     await vi.waitFor(() => expect(fetch.mock.calls.some(([url]) => new URL(url).pathname === "/prefetch-connect")).toBe(true), { timeout: 2000 })
     const [, options] = fetch.mock.calls.find(([url]) => new URL(url).pathname === "/prefetch-connect")
     expect(options.headers["X-Phem-Preload"]).toBe("1")
+  })
+})
+
+describe("the state of the page", () => {
+  const root = () => document.getElementById("phem-root")
+
+  it("keeps the state in memory and removes it from the DOM", async () => {
+    await mount(`<button data-phem-on-click="c1.save">Save</button>`)
+
+    expect(root().hasAttribute("data-phem-state-value")).toBe(false)
+    expect(pageState()).toBe("{}")
+  })
+
+  it("sends the state of memory with an event, and does not write the new state to the DOM", async () => {
+    await mount(`<button data-phem-on-click="c1.save">Save</button>`)
+    respond(`<button data-phem-on-click="c1.save">Saved</button>`, { phem0a: '{"n":1}' })
+    const done = nextDone()
+    click("button")
+    await done
+
+    expect(JSON.parse(fetch.mock.calls[0][1].body)).toMatchObject({ state: "{}" })
+    expect(pageState()).toBe('{\n"phem0a":{"n":1}\n}')
+    expect(root().hasAttribute("data-phem-state-value")).toBe(false)
+  })
+
+  it("takes a new state of a morph of the root", async () => {
+    await mount(`<button data-phem-on-click="c1.save">Save</button>`)
+
+    root().setAttribute("data-phem-state-value", '{"page":2}')
+    await vi.waitFor(() => expect(root().hasAttribute("data-phem-state-value")).toBe(false))
+
+    expect(pageState()).toBe('{"page":2}')
+  })
+
+  it("puts the state back for the snapshot of the Turbo cache", async () => {
+    await mount(`<button data-phem-on-click="c1.save">Save</button>`)
+
+    document.dispatchEvent(new CustomEvent("turbo:before-cache"))
+    // Turbo clones the page a task later.
+    await new Promise((resolve) => setTimeout(resolve, 0))
+
+    expect(root().getAttribute("data-phem-state-value")).toBe("{}")
+  })
+
+  it("takes the new state of a morph that keeps the root after the snapshot", async () => {
+    await mount(`<button data-phem-on-click="c1.save">Save</button>`)
+
+    // A visit of the same page with a morph: Turbo caches the page, then morphs the kept root.
+    document.dispatchEvent(new CustomEvent("turbo:before-cache"))
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    root().setAttribute("data-phem-state-value", '{"page":2}')
+    root().setAttribute("data-phem-signature-value", "s-two")
+    await vi.waitFor(() => expect(root().hasAttribute("data-phem-state-value")).toBe(false))
+    expect(pageState()).toBe('{"page":2}')
+
+    respond(`<button data-phem-on-click="c1.save">Saved</button>`)
+    const done = nextDone()
+    click("button")
+    await done
+
+    expect(JSON.parse(fetch.mock.calls[0][1].body)).toMatchObject({ state: '{"page":2}', signature: "s-two" })
+  })
+
+  it("leaves the state in the DOM while the root is inactive", async () => {
+    document.documentElement.setAttribute("data-turbo-preview", "")
+    onTestFinished(() => document.documentElement.removeAttribute("data-turbo-preview"))
+    await mount(`<button data-phem-on-click="c1.save">Save</button>`)
+
+    expect(root().getAttribute("data-phem-state-value")).toBe("{}")
   })
 })
 
@@ -154,7 +228,7 @@ describe("a visit that keeps a persistent layout", () => {
     release()
     await done
 
-    expect(root().getAttribute("data-phem-state-value")).toBe('{"page":2}')
+    expect(pageState()).toBe('{"page":2}')
     expect(root().getAttribute("data-phem-signature-value")).toBe("s-two")
     expect(document.querySelector("button").textContent).toBe("Save")
 
@@ -302,7 +376,7 @@ describe("the state", () => {
     click("button")
     await done
 
-    expect(root().getAttribute("data-phem-state-value")).toBe(patchVector.after)
+    expect(pageState()).toBe(patchVector.after)
   })
 
   it("applies a patch with more new parts than a call can have arguments", async () => {
@@ -316,7 +390,7 @@ describe("the state", () => {
     click("button")
     await done
 
-    expect(root().getAttribute("data-phem-state-value")).toBe(`{\n"phem0a":[0,${Array(count).fill("1").join(",")},0]\n}`)
+    expect(pageState()).toBe(`{\n"phem0a":[0,${Array(count).fill("1").join(",")},0]\n}`)
   })
 
   it("sets the changes of the response in the state, as the server does", async () => {
@@ -327,7 +401,7 @@ describe("the state", () => {
     click("button")
     await done
 
-    expect(root().getAttribute("data-phem-state-value")).toBe(vector.after)
+    expect(pageState()).toBe(vector.after)
     expect(root().getAttribute("data-phem-signature-value")).toBe("s2")
   })
 
@@ -340,7 +414,7 @@ describe("the state", () => {
     click("button")
     await done
 
-    expect(root().getAttribute("data-phem-state-value")).toBe(vector.after)
+    expect(pageState()).toBe(vector.after)
   })
 
   it("sends the new state when the server does not have it", async () => {
@@ -2825,6 +2899,7 @@ describe("<Suspense>", () => {
     expect(document.querySelector("[data-phem-load='b1.load']")).toBeNull()
     expect(document.querySelector("template[data-phem-for], template[data-phem-root-state], script")).toBeNull()
     expect(root.hasAttribute("data-phem-streaming")).toBe(false)
+    expect(root.hasAttribute("data-phem-state-value")).toBe(false)
 
     // The boundary whose stream failed keeps its fallback: it loads with an event, with the state of the end of the page.
     await done
