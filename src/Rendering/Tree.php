@@ -69,6 +69,10 @@ final class Tree
      * @var array<string, true> the ids of all the boundaries that defer() got
      */
     private array $deferredIds = [];
+    /**
+     * The tree rendered a persistent component (see PersistentLayout).
+     */
+    public bool $persistent = false;
 
     /**
      * @param string                              $page      the page component, or '' for a tree without a page
@@ -81,6 +85,7 @@ final class Tree
      * @param SuspenseLoad                        $suspense  how the `<Suspense>` boundaries that show their fallback load
      * @param list<FeedItem>                      $feedItems the items of the feeds that the browser sent (see FeedBinder)
      * @param string                              $idScope   what makes the stable ids of a tree outside a page unique in the document (see StableIds)
+     * @param array<string, array<string, mixed>> $persisted identity => the state of a persistent component that the browser sent with a visit (see Phem\State\PersistedState)
      */
     public function __construct(
         public readonly string $page = '',
@@ -93,6 +98,7 @@ final class Tree
         public readonly SuspenseLoad $suspense = SuspenseLoad::Event,
         private readonly array $feedItems = [],
         public readonly string $idScope = '',
+        private array $persisted = [],
     ) {
         $this->head = new HeadTags();
     }
@@ -386,6 +392,20 @@ final class Tree
     public function restored(string $id): ?array
     {
         return $this->state[$id] ?? null;
+    }
+
+    /**
+     * The state that the browser sent for a persistent component, one time only: only the first
+     * fiber of the identity gets it.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function takePersisted(string $identity): ?array
+    {
+        $state = $this->persisted[$identity] ?? null;
+        unset($this->persisted[$identity]);
+
+        return $state;
     }
 
     /**

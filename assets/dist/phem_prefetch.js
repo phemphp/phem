@@ -18,6 +18,7 @@
 // after PRELOAD_DELAY with no other change.
 
 import * as Turbo from "@hotwired/turbo"
+import { PERSIST_HEADER, persistHeader } from "./phem_persist.js"
 
 const MOUNT = 'a[href][data-phem-prefetch="mount"]'
 
@@ -109,8 +110,12 @@ async function preload(url, key) {
   const started = generation
 
   try {
+    const headers = { Accept: "text/html, application/xhtml+xml", "X-Sec-Purpose": "prefetch", [PRELOAD_HEADER]: "1" }
+    // The preview has the layout state of now (see phem_persist.js): an event drops it.
+    const layout = persistHeader()
+    if (layout) headers[PERSIST_HEADER] = layout
     const response = await fetch(url, {
-      headers: { Accept: "text/html, application/xhtml+xml", "X-Sec-Purpose": "prefetch", [PRELOAD_HEADER]: "1" },
+      headers,
       credentials: "same-origin",
       priority: "low",
     })

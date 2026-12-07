@@ -1,0 +1,236 @@
+<?phem
+
+namespace App\Ui\Persist;
+
+use Phem\Attribute\{Cache, Component, Page, Prop, State};
+use Phem\{Feed, Html, Node, Root};
+use Phem\Tests\Fixtures\Chat;
+
+use function App\Ui\Layout\Document;
+
+// The persistent layouts (see PersistentLayoutTest): a visit with the X-Phem-Persist header
+// keeps their state.
+
+#[Component(persistent: true)]
+final class PersistLayout
+{
+    #[Prop] public string $section = '';
+    #[Prop] public ?Html $children = null;
+    #[State] public bool $collapsed = false;
+    #[State] public int $mounts = 0;
+    // A state that the markup does not show.
+    #[State] public int $hidden = 0;
+
+    public function mount(): void
+    {
+        ++$this->mounts;
+    }
+
+    public function toggle(): void
+    {
+        $this->collapsed = !$this->collapsed;
+    }
+
+    public function bump(): void
+    {
+        ++$this->hidden;
+    }
+
+    public function render(): Node
+    {
+        return (
+            <div className="layout">
+                <nav className={{ collapsed ? 'collapsed' : 'expanded' }}>
+                    <button className="toggle" onClick={{ toggle }}>Toggle</button>
+                    <button className="bump" onClick={{ bump }}>Bump</button>
+                    <span className="mounts">Mounts {{ mounts }}</span>
+                </nav>
+                <main><h2>{{ section }}</h2>{{ children }}</main>
+            </div>
+        );
+    }
+}
+
+// A persistent class component with no state: mount() runs on each visit.
+#[Component(persistent: true)]
+final class PersistStatelessLayout
+{
+    #[Prop] public ?Html $children = null;
+    /** @var list<string> */
+    public array $links;
+
+    public function mount(): void
+    {
+        $this->links = ['Inbox', 'Settings'];
+    }
+
+    public function render(): Node
+    {
+        return <div className="stateless">{% for link in links %}<a>{{ link }}</a>{% endfor %}{{ children }}</div>;
+    }
+}
+
+// A persistent class component with a feed: it starts again on each visit (mount() adds the
+// first items).
+#[Component(persistent: true)]
+final class PersistFeedLayout
+{
+    #[State] public bool $open = false;
+    public Feed $notes;
+
+    public function __construct(private readonly Chat $chat)
+    {
+    }
+
+    public function mount(): void
+    {
+        $this->notes->append(...$this->chat->latest('persist', 1));
+    }
+
+    public function render(): Node
+    {
+        return <div className="feed-layout"><ul phem:feed={{ notes }}>{% for note in notes %}<li>{{ note.text }}</li>{% endfor %}</ul></div>;
+    }
+}
+
+#[Component(persistent: true)]
+function PersistFunctionLayout(?Html $children = null): Node
+{
+    return <div className="function-layout">{{ children }}</div>;
+}
+
+// A persistent component that renders the <Root>: an error.
+#[Component(persistent: true)]
+function PersistDocument(?Html $children = null): Node
+{
+    return (
+        <html lang="en">
+            <head><meta charset="utf-8" /></head>
+            <body><Root>{{ children }}</Root></body>
+        </html>
+    );
+}
+
+// A persistent component outside the <Root>: an error.
+#[Component(persistent: true)]
+function PersistBadge(): Node
+{
+    return <span className="badge">Badge</span>;
+}
+
+#[Component]
+function PersistOutsideDocument(?Html $children = null): Node
+{
+    return (
+        <html lang="en">
+            <head><meta charset="utf-8" /></head>
+            <body><PersistBadge /><Root>{{ children }}</Root></body>
+        </html>
+    );
+}
+
+#[Page('/persist/one')]
+function PersistOnePage(): Node
+{
+    return (
+        <Document>
+            <PersistLayout section="One"><p id="page">One</p></PersistLayout>
+        </Document>
+    );
+}
+
+#[Page('/persist/two')]
+function PersistTwoPage(): Node
+{
+    return (
+        <Document>
+            <PersistLayout section="Two"><p id="page">Two</p></PersistLayout>
+        </Document>
+    );
+}
+
+// Two layouts of the same identity: only the first gets the state.
+#[Page('/persist/twice')]
+function PersistTwicePage(): Node
+{
+    return (
+        <Document>
+            <PersistLayout section="First" />
+            <PersistLayout section="Second" />
+        </Document>
+    );
+}
+
+#[Page('/persist/keyed')]
+function PersistKeyedPage(): Node
+{
+    return (
+        <Document>
+            <PersistLayout key="a" section="A" />
+            <PersistLayout key="b" section="B" />
+        </Document>
+    );
+}
+
+#[Page('/persist/function')]
+function PersistFunctionPage(): Node
+{
+    return (
+        <Document>
+            <PersistFunctionLayout><p id="page">Function</p></PersistFunctionLayout>
+        </Document>
+    );
+}
+
+#[Page('/persist/cached'), Cache(maxAge: 60)]
+function PersistCachedPage(): Node
+{
+    return (
+        <Document>
+            <PersistLayout section="Cached" />
+        </Document>
+    );
+}
+
+#[Page('/persist/root')]
+function PersistRootPage(): Node
+{
+    return <PersistDocument><p>Root</p></PersistDocument>;
+}
+
+#[Page('/persist/outside')]
+function PersistOutsidePage(): Node
+{
+    return <PersistOutsideDocument><p>Outside</p></PersistOutsideDocument>;
+}
+
+#[Page('/persist/stateless')]
+function PersistStatelessPage(): Node
+{
+    return (
+        <Document>
+            <PersistStatelessLayout><p id="page">Stateless</p></PersistStatelessLayout>
+        </Document>
+    );
+}
+
+#[Page('/persist/feed')]
+function PersistFeedPage(): Node
+{
+    return (
+        <Document>
+            <PersistFeedLayout />
+        </Document>
+    );
+}
+
+// A page with no persistent component.
+#[Page('/persist/none')]
+function PersistNonePage(): Node
+{
+    return (
+        <Document>
+            <p id="page">None</p>
+        </Document>
+    );
+}

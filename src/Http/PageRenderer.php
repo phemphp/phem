@@ -25,6 +25,7 @@ use Phem\Rendering\Tree;
 use Phem\Root;
 use Phem\Routing\PageName;
 use Phem\Routing\PageUrlGenerator;
+use Phem\State\PersistedState;
 use Phem\State\StateAccessor;
 use Phem\State\StateCache;
 use Phem\State\StateCodec;
@@ -56,6 +57,7 @@ final class PageRenderer
         private readonly ?PageCacheTags $cacheTags = null,
         private readonly BrowserEventDispatcher $dispatcher = new BrowserEventDispatcher(),
         private readonly ?FlashedEvents $flash = null,
+        private readonly ?PersistedState $persisted = null,
     ) {
     }
 
@@ -80,7 +82,7 @@ final class PageRenderer
             throw new NotFoundHttpException($e->getMessage(), $e);
         }
 
-        $tree = new Tree($page, props: $props, values: $values, query: $request->query->all(), suspense: $this->suspenseLoad($page, $request));
+        $tree = new Tree($page, props: $props, values: $values, query: $request->query->all(), suspense: $this->suspenseLoad($page, $request), persisted: $this->persistedStates($page, $request));
 
         try {
             $html = $this->renderer->render($tree);
@@ -115,7 +117,29 @@ final class PageRenderer
 
         $this->flash?->forget($request, $response);
 
+        // A page with a persistent component renders the states of the header, also when the
+        // request has none: a cache keeps a response for each one. A page with #[Cache] ignores them.
+        if ($tree->persistent && null === $this->metadata->cache($page)) {
+            $response->setVary(PersistedState::HEADER, false);
+        }
+
         return $response;
+    }
+
+    /**
+     * The states of the persistent components that the browser sent with a visit, or with a Turbo
+     * form and its redirect (see PersistedState). A modal route and a page with #[Cache] ignore
+     * them: a shared cache keeps one response for all the visitors.
+     *
+     * @return array<string, array<string, mixed>>
+     */
+    private function persistedStates(string $page, Request $request): array
+    {
+        if (null === $this->persisted || $request->headers->has('X-Phem-Modal') || null !== $this->metadata->cache($page)) {
+            return [];
+        }
+
+        return $this->persisted->fromRequest($request);
     }
 
     /**

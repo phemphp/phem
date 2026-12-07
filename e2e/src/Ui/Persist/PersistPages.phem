@@ -1,0 +1,94 @@
+<?phem
+
+namespace App\Ui\Persist;
+
+use Phem\Attribute\{Component, Page, Prop, State};
+use Phem\{Head, Html, Node};
+
+use function App\Ui\Layout\Document;
+
+// A persistent layout (see PersistTest): a visit between the pages that render it keeps its
+// state and its element. Its `<nav>` scrolls, and the pages are taller than the window.
+
+#[Component(persistent: true)]
+final class PersistLayout
+{
+    #[Prop] public string $section = '';
+    #[Prop] public Html $children;
+    #[State] public bool $collapsed = false;
+
+    public function toggle(): void
+    {
+        $this->collapsed = !$this->collapsed;
+    }
+
+    public function render(): Node
+    {
+        return (
+            <div className="layout">
+                <nav id="nav" className={{ collapsed ? 'collapsed' : 'expanded' }} style="height: 150px; overflow-y: auto">
+                    <button id="collapse" onClick={{ toggle }}>{{ collapsed ? 'Expand' : 'Collapse' }}</button>
+                    <a id="to-one" href="/persist/one" style="display: block">One</a>
+                    <a id="to-two" href="/persist/two" style="display: block">Two</a>
+                    <a id="to-plain" href="/persist/plain" style="display: block">Plain</a>
+                    {% for i in 1..40 %}
+                        <a href="#" style="display: block">Link {{ i }}</a>
+                    {% endfor %}
+                </nav>
+                <div id="widget" data-phem-ignore></div>
+                <audio id="player" data-turbo-permanent></audio>
+                <p id="section">{{ section }}</p>
+                <main style="min-height: 3000px">{{ children }}</main>
+            </div>
+        );
+    }
+}
+
+#[Page('/persist/one')]
+function PersistOnePage(): Node
+{
+    return (
+        <Document>
+            <Head><title>One</title></Head>
+            <PersistLayout section="Section one">
+                <h1>One</h1>
+            </PersistLayout>
+        </Document>
+    );
+}
+
+#[Page('/persist/two')]
+final class PersistTwoPage
+{
+    #[State] public int $count = 0;
+
+    public function increment(): void
+    {
+        ++$this->count;
+    }
+
+    public function render(): Node
+    {
+        return (
+            <Document>
+                <Head><title>Two</title></Head>
+                <PersistLayout section="Section two">
+                    <h1>Two</h1>
+                    <button id="increment" onClick={{ increment }}>Count {{ count }}</button>
+                </PersistLayout>
+            </Document>
+        );
+    }
+}
+
+#[Page('/persist/plain')]
+function PersistPlainPage(): Node
+{
+    return (
+        <Document>
+            <Head><title>Plain</title></Head>
+            <h1>Plain</h1>
+            <a id="to-one" href="/persist/one">One</a>
+        </Document>
+    );
+}

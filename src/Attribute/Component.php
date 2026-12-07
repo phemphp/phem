@@ -21,10 +21,13 @@ namespace Phem\Attribute;
 final class Component
 {
     /**
-     * @param string|null $replaces the class name of the component that this component replaces
+     * @param string|null $replaces   the class name of the component that this component replaces
+     * @param bool        $persistent keep the state and the element of the component between the
+     *                                visits of pages that render it (a layout inside `<Root>`)
      */
     public function __construct(
         public readonly ?string $replaces = null,
+        public readonly bool $persistent = false,
     ) {
     }
 }

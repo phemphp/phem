@@ -39,7 +39,7 @@ Set `PHEM_XDEBUG=1` wherever you run `phemc build`, like your shell profile or t
 export PHEM_XDEBUG=1
 ```
 
-The map is off by default, so a project that doesn't use Xdebug gets no `.xdebug/` directory. When the variable is missing or set to `0`, `false`, `off` or `no`, the build removes the map that an earlier build wrote and leaves any other file in `.xdebug/` alone.
+The map is off by default, so a project that doesn't use Xdebug gets no `.xdebug/` directory. When the variable is missing or set to `0`, `false`, `off` or `no`, the build removes the map that an earlier build wrote, prints a note about it, and leaves any other file in `.xdebug/` alone.
 
 Now set a breakpoint in a `.phem` file:
 

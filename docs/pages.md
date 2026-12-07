@@ -85,6 +85,102 @@ function Document(Html $children, string $title = 'My app'): Node
 
 Each page renders its content inside the document and passes its title with the `title` prop, as `HomePage` does above: `<Document title="Home">`. The document renders the title in its own `<Head>`, outside `<Root>`, so it stays the same after an event. For a title that changes with the state, or for more `<meta>` and `<link>` tags, put a `<Head>` in the page (see below). For another layout, such as an admin area, write another document component and use it in that area's pages.
 
+### Keep a Layout Between Visits
+
+A Turbo visit renders the next page on the server and swaps the `<body>`, so a sidebar loses its scroll position, an open menu closes, and the layout's `#[State]` starts over. To keep them, mark the layout component inside `<Root>` with `persistent: true`:
+
+```php title="src/Ui/Layout/AppLayout.phem"
+<?phem
+
+namespace App\Ui\Layout;
+
+use Phem\Attribute\{Component, Prop, State};
+use Phem\{Html, Node};
+
+#[Component(persistent: true)]
+final class AppLayout
+{
+    #[Prop] public string $section = '';
+    #[Prop] public Html $children;
+    #[State] public bool $collapsed = false;
+
+    public function toggle(): void
+    {
+        $this->collapsed = !$this->collapsed;
+    }
+
+    public function render(): Node
+    {
+        return (
+            <div className="app">
+                <nav id="sidebar" className={{ collapsed ? 'collapsed' : '' }}>
+                    <button onClick={{ toggle }}>{{ collapsed ? 'Expand' : 'Collapse' }}</button>
+                    <a href="/inbox">Inbox</a>
+                    <a href="/settings">Settings</a>
+                </nav>
+                <main>
+                    <h2>{{ section }}</h2>
+                    {{ children }}
+                </main>
+            </div>
+        );
+    }
+}
+```
+
+Each page wraps its content in the layout, inside the document:
+
+```php title="src/Ui/Inbox/InboxPage.phem"
+#[Page('/inbox')]
+final class InboxPage
+{
+    public function render(): Node
+    {
+        return (
+            <Document title="Inbox">
+                <AppLayout section="Inbox">
+                    <p>3 new messages</p>
+                </AppLayout>
+            </Document>
+        );
+    }
+}
+```
+
+Collapse the sidebar on `/inbox`, then click "Settings". The browser sends the layout's state with the visit, and `/settings` renders `AppLayout` with `collapsed` still `true`. Instead of swapping the `<body>`, the client morphs it, so the layout's elements stay in the page: the sidebar keeps its scroll position, a menu stays open, an `<audio>` keeps playing, and the layout's Stimulus controllers stay connected. The props (`section`), the page's content and the page's own state are new, and the window scrolls to the top as on any visit.
+
+The server marks the layout's element with its identity and its signed state:
+
+```html
+<div class="app" data-phem-c="phem1a2b3c4d5e6f"
+     data-phem-persist="App\Ui\Layout\AppLayout"
+     data-phem-persist-state="{
+&quot;collapsed&quot;:true
+}|8c1f…e27a.1765000000.3f9a…">
+```
+
+The Back and Forward buttons keep the current layout state too. When the cached copy of the page has an older state, the client gets the page again with the current one. If you start another visit before that request finishes, the client drops it and shows the cached copy, and your new page renders right after.
+
+Keeping the layout's elements needs Turbo 8.0.14 or later, the first version with `Turbo.morphBodyElements`. With an older Turbo, the layout still keeps its state, but the visit swaps the `<body>` as usual.
+
+A few rules apply:
+
+- The layout is kept only between two pages that render the same component with the same `key`. `<AppLayout key="admin">` is a different layout from `<AppLayout>`. A visit to a page without it swaps the `<body>` as usual.
+- A kept layout doesn't run `mount()` again and doesn't read its `#[Url]` properties: its state comes from the previous page. A layout with no `#[State]` has nothing to keep, so its `mount()` runs on each page, and so does the `mount()` of a layout with a [feed](feeds.md): the next page has no items to give it.
+- The state goes in the `X-Phem-Persist` request header, which is limited to 4 KB. Above that, the browser warns in the console and the next page renders the layout fresh.
+- The signature follows `state_max_age` and `state_bind_session`, like the state of a page. Each event signs it again, so a layout state expires only after `state_max_age` without an event, as the page does.
+- The value also carries a hash of the names and types of the layout's `#[State]` properties, and the signature covers it. After a deploy that changes them, the state that a browser still holds is no longer valid, and the layout starts fresh. The same goes for a state that the class can't take anymore, like an enum case you removed: the visit renders the layout fresh instead of failing.
+- A Turbo form sends the state too, and so does the redirect after it, so a form submit doesn't reset the layout. A request of a `<turbo-frame>` doesn't send it, but a link or a form inside a frame that targets `_top` does: that's a visit.
+- The morph matches the layout's element by its position among the persistent elements, so it's kept even when the new page renders other content before it or gives it another `id`. After the morph, it has the `id` of the new page.
+- The response of a page with a persistent layout has `Vary: X-Phem-Persist`, so an HTTP cache doesn't give a visit the response of another layout state.
+- A function component can be persistent too. It has no state, so only its elements are kept.
+- A page with `#[Cache]` keeps the layout's elements but not its state: a shared cache serves the same response to every visitor.
+- A modal route (`phem:modal`) doesn't use it.
+- The layout must render inside `<Root>`. Putting `persistent` on the document, or on a component outside `<Root>`, throws an error.
+
+> [!WARNING]
+> The browser keeps the layout's state and sends it with each visit. It can send back an older state that the server signed for that layout, so keep limits and security decisions out of it (see [Keep security decisions out of the state](security.md#keep-security-decisions-out-of-the-state)).
+
 ### Set the Title and the Meta Tags
 
 The `title` prop of the document covers most pages. When a page needs more, `<Head>` (`Phem\Head`) holds its `<title>`, `<meta>` and `<link>` tags. Any component on the page can have one, and the document prints the winning tags with `{{ head() }}`. Its tags update with events, so this inbox shows the unread count in the tab title:

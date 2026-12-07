@@ -64,11 +64,28 @@ final class StateCodec
     public function encode(array $state, string $page, ?Request $request = null): array
     {
         $json = StateJson::encode($state);
-        $issuedAt = $this->now();
 
-        $macs = array_map(fn (string $session): string => $this->sign($json, $page, $issuedAt, $session), $this->signedSessions($page, $request));
+        return [$json, $this->signature($json, $page, $request)];
+    }
 
-        return [$json, $issuedAt.'.'.implode('.', $macs)];
+    /**
+     * A new signature of the same JSON text, with the time of now. The browser compares the text
+     * with the JSON that it has: a decode and an encode can give other text (for example the
+     * order of the keys, or a float).
+     *
+     * @param Request|null $request the request, for `bind_session`: the decode and the new signature
+     *
+     * @return string|null null when the signature is not valid, or too old
+     *
+     * @throws \JsonException when the JSON is not valid
+     */
+    public function renew(string $json, string $signature, string $page, ?Request $request = null): ?string
+    {
+        if (null === $this->decode($json, $signature, $page, $request)) {
+            return null;
+        }
+
+        return $this->signature($json, $page, $request);
     }
 
     /**
@@ -120,6 +137,17 @@ final class StateCodec
         }
 
         return false;
+    }
+
+    /**
+     * The time of now and an HMAC for each session that the browser can have after the response.
+     */
+    private function signature(string $json, string $page, ?Request $request): string
+    {
+        $issuedAt = $this->now();
+        $macs = array_map(fn (string $session): string => $this->sign($json, $page, $issuedAt, $session), $this->signedSessions($page, $request));
+
+        return $issuedAt.'.'.implode('.', $macs);
     }
 
     private function sign(string $json, string $page, int $issuedAt, string $session): string
@@ -182,7 +210,9 @@ final class StateCodec
      */
     private function binds(string $page, ?Request $request): bool
     {
-        return $this->bindSession && null !== $request && $request->hasSession() && null === $this->metadata->cache($page);
+        // A page with ":" is not a class (see PersistedState): it has no #[Cache]. Its name can
+        // come from the browser, so it does not go in the cache of the metadata.
+        return $this->bindSession && null !== $request && $request->hasSession() && (str_contains($page, ':') || null === $this->metadata->cache($page));
     }
 
     /**

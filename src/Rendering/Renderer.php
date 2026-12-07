@@ -78,6 +78,7 @@ final class Renderer implements ResetInterface
         private readonly BroadcastKeys $broadcasts = new BroadcastKeys(),
         private readonly RootElement $rootElement = new RootElement(),
         private readonly FieldErrors $fieldErrors = new FieldErrors(),
+        private readonly ?PersistentLayout $persistent = null,
     ) {
     }
 
@@ -528,7 +529,14 @@ final class Renderer implements ResetInterface
         $index = null !== $key ? '@'.$key : '#'.(null !== $parent ? $parent->nextIndex($fqcn) : $tree->nextRootIndex());
         $path = ($parent->path ?? '').'/'.$fqcn.$index;
         $id = Fiber::idOf($path);
-        $fiber = $tree->fiber($id, static fn (?array $restored): Fiber => new Fiber($id, $path, $fqcn, $restored, $tree->query, $tree->idScope));
+
+        // A new persistent fiber of a visit starts from the state that the browser sent.
+        $keyString = null !== $key ? (string) $key : null;
+        $fiber = $tree->fiber($id, function (?array $restored) use ($tree, $id, $path, $fqcn, $keyString): Fiber {
+            $persisted = null === $restored ? $this->persistent?->restored($tree, $fqcn, $keyString) : null;
+
+            return new Fiber($id, $path, $fqcn, $restored ?? $persisted, $tree->query, $tree->idScope, $keyString, null !== $persisted);
+        });
 
         // What the parent gave the fiber in the pass before, if the fiber got to that pass.
         $previous = $fiber->pass > 0 && $fiber->pass === $tree->pass - 1 ? $fiber->inputs() : null;
@@ -622,7 +630,8 @@ final class Renderer implements ResetInterface
         }
 
         $own = strtr($html, $placeholders);
-        $fiber->ownHtml[$tree->pass] = $own;
+        // The state of a persistent fiber is in the hash of its own HTML (see PersistentLayout).
+        $fiber->ownHtml[$tree->pass] = $own.($this->persistent?->mark($tree, $fiber) ?? '');
 
         if (null !== $fiber->instance) {
             $this->checkFeeds($fiber, $fiber->instance);

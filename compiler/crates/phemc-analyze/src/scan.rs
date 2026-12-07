@@ -168,6 +168,9 @@ pub struct Func {
     pub validated_attr: Option<Span>,
     /// `#[Component(replaces: ...)]` on a function component.
     pub replaces: Option<Replaces>,
+    /// `#[Component(persistent: true)]` on a function component: it needs a fiber, so it is
+    /// never a template component.
+    pub persistent: bool,
 }
 
 /// The `replaces` argument of `#[Component(replaces: Button::class)]`: the component replaces
@@ -398,6 +401,7 @@ pub fn scan(rel: &str, src: &str, lexed: &Lexed) -> FileInfo {
     // The names of the attributes with `handlers: false` (see `receive_only_attrs()`).
     let mut receive_only: Vec<String> = Vec::new();
     let mut replaces: Option<Replaces> = None;
+    let mut persistent = false;
     let mut i = 0;
     let n = toks.t.len();
     while i < n {
@@ -408,6 +412,7 @@ pub fn scan(rel: &str, src: &str, lexed: &Lexed) -> FileInfo {
                 attrs.extend(attr_names(&toks, i + 1, end));
                 receive_only.extend(receive_only_attrs(&toks, i + 1, end));
                 replaces = replaces.or_else(|| replaces_arg(&toks, i + 1, end, &info));
+                persistent = persistent || persistent_arg(&toks, i + 1, end, &info);
                 i = end + 1;
                 continue;
             }
@@ -463,6 +468,7 @@ pub fn scan(rel: &str, src: &str, lexed: &Lexed) -> FileInfo {
 
                         f.validated_attr = validated_attr(&info, &attrs);
                         f.replaces = replaces.take();
+                        f.persistent = std::mem::take(&mut persistent);
                         info.functions.push(f);
                         i = end + 1;
                         continue;
@@ -481,6 +487,7 @@ pub fn scan(rel: &str, src: &str, lexed: &Lexed) -> FileInfo {
                             let receive_only = is_receive_only(&info, &std::mem::take(&mut receive_only));
                             let (mut c, end) = parse_class(&toks, i, &mut info, attrs.into_iter().map(|(a, _)| a).collect());
                             c.replaces = replaces.take();
+                            persistent = false;
                             c.receive_only = broadcast.filter(|_| receive_only);
                             if let Some(span) = broadcast.filter(|_| !c.is_component && !c.abstract_component) {
                                 info.broadcasts.push((c.fqn.clone(), span));
@@ -516,6 +523,7 @@ pub fn scan(rel: &str, src: &str, lexed: &Lexed) -> FileInfo {
                         attrs.clear();
                         receive_only.clear();
                         replaces = None;
+                        persistent = false;
                         let (mut c, end) = parse_class(&toks, i, &mut info, vec![]);
                         c.is_trait = true;
                         info.classes.push(c);
@@ -526,6 +534,7 @@ pub fn scan(rel: &str, src: &str, lexed: &Lexed) -> FileInfo {
                         attrs.clear();
                         receive_only.clear();
                         replaces = None;
+                        persistent = false;
                         let (e, end) = parse_enum(&toks, i, &info.namespace);
                         info.enums.push(e);
                         i = end + 1;
@@ -541,6 +550,7 @@ pub fn scan(rel: &str, src: &str, lexed: &Lexed) -> FileInfo {
                         attrs.clear();
                         receive_only.clear();
                         replaces = None;
+                        persistent = false;
                         i = toks.matching(j) + 1;
                         continue;
                     }
@@ -597,9 +607,10 @@ pub fn scan(rel: &str, src: &str, lexed: &Lexed) -> FileInfo {
     }
 
     // A component function whose body is only `return <markup>;` is a template component. A
-    // function with a `#[Context]` or an `#[Id]` parameter needs a fiber: it is not one.
+    // function with a `#[Context]` or an `#[Id]` parameter, or a persistent function, needs a
+    // fiber: it is not one.
     for f in &mut info.functions {
-        if f.component_kind == Some(Kind::Function) && !f.params.iter().any(|p| p.is_context || p.is_id) {
+        if f.component_kind == Some(Kind::Function) && !f.persistent && !f.params.iter().any(|p| p.is_context || p.is_id) {
             f.template_markup = template_body(&toks, f.body);
             if f.template_markup.is_some() {
                 f.component_kind = Some(Kind::Template);
@@ -666,6 +677,65 @@ fn replaces_arg(toks: &Toks, from: usize, to: usize, info: &FileInfo) -> Option<
     }
 
     None
+}
+
+/// Whether a list of attributes has a `#[Component]` that can be persistent: a `persistent`
+/// argument (by name, or the second one by position) whose value is not `false`. The runtime reads
+/// the value, so a constant or an expression counts: the function gets a fiber, and the runtime
+/// decides.
+fn persistent_arg(toks: &Toks, from: usize, to: usize, info: &FileInfo) -> bool {
+    let mut i = from;
+    while i < to {
+        if toks.t[i].kind == TokKind::Ident && toks.is_op(i + 1, "(") {
+            let end = toks.matching(i + 1);
+            if info.resolve_class(toks.text(i)) == ATTR_COMPONENT {
+                return component_persistent(toks, i + 2, end);
+            }
+
+            i = end;
+        } else if toks.is_op(i, "(") || toks.is_op(i, "[") {
+            i = toks.matching(i);
+        }
+
+        i += 1;
+    }
+
+    false
+}
+
+/// The `persistent` value in the arguments of `#[Component(...)]` is not `false` (see
+/// `persistent_arg()`).
+fn component_persistent(toks: &Toks, from: usize, to: usize) -> bool {
+    let mut start = from;
+    let mut position = 0;
+    while start < to {
+        let mut end = start;
+        while end < to && !toks.is_op(end, ",") {
+            if toks.is_op(end, "(") || toks.is_op(end, "[") {
+                end = toks.matching(end);
+            }
+
+            end += 1;
+        }
+
+        let named = toks.t[start].kind == TokKind::Ident && toks.is_op(start + 1, ":");
+        let value = if named && toks.is_word(start, "persistent") {
+            Some(start + 2)
+        } else if !named && position == 1 {
+            Some(start)
+        } else {
+            None
+        };
+
+        if let Some(v) = value.filter(|v| *v < end) {
+            return !(end - v == 1 && toks.is_word(v, "false"));
+        }
+
+        position += 1;
+        start = end + 1;
+    }
+
+    false
 }
 
 /// The `replaces` value in the arguments of `#[Component(...)]`: `Name::class` (resolved with the
@@ -1074,6 +1144,7 @@ fn parse_function(toks: &Toks, at: usize, ns: &str) -> (Func, usize) {
         receive_only: false,
         validated_attr: None,
         replaces: None,
+        persistent: false,
     };
 
     (f, end)
@@ -1533,6 +1604,67 @@ function Other() { return <p />; }
         assert_eq!(f.functions[0].component_kind, Some(Kind::Function), "the stable id needs a fiber: not a template component");
         assert_eq!(f.functions[0].params.iter().map(|p| p.is_id).collect::<Vec<_>>(), [false, true]);
         assert_eq!(crate::components(&f)[0].props, ["text"], "the instance gives the id, not the parent");
+    }
+
+    #[test]
+    fn a_persistent_function_is_not_a_template_component() {
+        let f = scan_src(
+            r#"<?phem
+namespace App;
+use Phem\Attribute\Component;
+#[Component(persistent: true)]
+function Layout(?Html $children = null) { return <div>{{ children }}</div>; }
+#[Component(persistent: false)]
+function Plain() { return <div />; }
+#[Component(replaces: Plain::class, persistent: true)]
+function Replacing() { return <div />; }
+#[Component]
+function After() { return <div />; }
+#[Component(null, TRUE)]
+function ByPosition() { return <div />; }
+#[Component(persistent: self::KEEP)]
+function ByConstant() { return <div />; }
+#[Component(null, False)]
+function NotByPosition() { return <div />; }
+"#,
+        );
+
+        let kinds: Vec<_> = f.functions.iter().map(|x| x.component_kind).collect();
+        assert_eq!(
+            kinds,
+            [Some(Kind::Function), Some(Kind::Template), Some(Kind::Function), Some(Kind::Template), Some(Kind::Function), Some(Kind::Function), Some(Kind::Template)],
+            "the element of a persistent component needs a fiber"
+        );
+        assert_eq!(f.functions[2].replaces.as_ref().map(|r| r.fqcn.as_str()), Some("App\\Plain"));
+    }
+
+    #[test]
+    fn a_persistent_function_with_another_attribute_name_is_not_a_template_component() {
+        let f = scan_src(
+            r#"<?phem
+namespace App;
+use Phem\Attribute\Component as C;
+#[C(persistent: true)]
+function Aliased() { return <div />; }
+#[\Phem\Attribute\Component(persistent: true)]
+function Qualified() { return <div />; }
+#[Deprecated, C(persistent: true)]
+function InAGroup() { return <div />; }
+#[Deprecated]
+#[C(persistent: true)]
+function InASecondGroup() { return <div />; }
+#[C(persistent: true)]
+final class Layout {}
+#[C]
+function AfterAClass() { return <div />; }
+"#,
+        );
+
+        let kinds: Vec<_> = f.functions.iter().map(|x| (x.name.as_str(), x.component_kind)).collect();
+        assert_eq!(
+            kinds,
+            [("Aliased", Some(Kind::Function)), ("Qualified", Some(Kind::Function)), ("InAGroup", Some(Kind::Function)), ("InASecondGroup", Some(Kind::Function)), ("AfterAClass", Some(Kind::Template))]
+        );
     }
 
     #[test]

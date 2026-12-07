@@ -2,6 +2,8 @@
 
 ## 0.16.0
 
+- The language server knows `#[Component(persistent: true)]`: a persistent function component
+  is never a template component, because it needs a fiber.
 - The Debugging section of the README tells you to set `PHEM_XDEBUG=1`: `phemc build` writes
   `.xdebug/phem.map` only with this environment variable.
 

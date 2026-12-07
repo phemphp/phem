@@ -33,7 +33,7 @@ A component tag in markup compiles to a `{% component %}` Twig tag, in one of tw
 - **Include form** for a self-closing tag, like `<Badge label="New" />`.
 - **Embed form** for a tag with children. The children and named slots (`<Card.footer>`) become Twig blocks.
 
-A component whose body is only `return <markup>;` is a template component: it renders as plain Twig, with no PHP call. Every other function component and every `#[Component]` class goes through the `Renderer` service.
+A component whose body is only `return <markup>;` is a template component: it renders as plain Twig, with no PHP call. Every other function component (a persistent one included) and every `#[Component]` class goes through the `Renderer` service.
 
 ## The Browser Keeps the State
 

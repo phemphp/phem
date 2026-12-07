@@ -85,6 +85,7 @@ use Phem\Rendering\FunctionComponentRenderer;
 use Phem\Rendering\FunctionPageRenderer;
 use Phem\Rendering\InputsComparator;
 use Phem\Rendering\MarkupResolver;
+use Phem\Rendering\PersistentLayout;
 use Phem\Rendering\Renderer;
 use Phem\Rendering\RootElement;
 use Phem\Rendering\SuspenseRenderer;
@@ -100,6 +101,7 @@ use Phem\Routing\PageUrlGenerator;
 use Phem\Routing\PageUrlKeys;
 use Phem\Routing\PageUrlValues;
 use Phem\State\BoundValues;
+use Phem\State\PersistedState;
 use Phem\State\StateAccessor;
 use Phem\State\StateCache;
 use Phem\State\StateCodec;
@@ -429,6 +431,12 @@ return static function (ContainerConfigurator $container): void {
     $services->set('phem.field_errors', FieldErrors::class)
         ->args([service('phem.metadata')]);
 
+    $services->set('phem.persisted_state', PersistedState::class)
+        ->args([service('phem.state_codec'), service('request_stack'), service('phem.metadata')]);
+
+    $services->set('phem.persistent_layout', PersistentLayout::class)
+        ->args([service('phem.persisted_state'), service('phem.state_accessor'), service('phem.metadata')]);
+
     $services->set('phem.renderer', Renderer::class)
         ->args([
             service('phem.manifest'),
@@ -442,6 +450,7 @@ return static function (ContainerConfigurator $container): void {
             service('phem.broadcast_keys'),
             service('phem.root_element'),
             service('phem.field_errors'),
+            service('phem.persistent_layout'),
         ])
         ->tag('kernel.reset', ['method' => 'reset']);
     $services->alias(Renderer::class, 'phem.renderer');
@@ -676,6 +685,7 @@ return static function (ContainerConfigurator $container): void {
             service('phem.page_cache_tags'),
             service('phem.browser_event_dispatcher'),
             service('phem.flashed_events'),
+            service('phem.persisted_state'),
         ]);
     $services->alias(PageRenderer::class, 'phem.page_renderer');
 
@@ -788,6 +798,7 @@ return static function (ContainerConfigurator $container): void {
             service('phem.feed_streams'),
             service('phem.controller.upload'),
             service('phem.upload_resolver'),
+            service('phem.persisted_state'),
         ]);
 
     /*

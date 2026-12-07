@@ -16,6 +16,9 @@ import { scrollTargets, scrollToNew } from "./phem_scroll.js"
 // Preloads the `phem:prefetch="mount"` links of a root and of a morph, and drops the prefetched
 // pages after an event that changes data.
 import { dropPrefetched, isPreloadedPage, preloadLinks } from "./phem_prefetch.js"
+// Listens on each page: keeps a persistent layout between the visits, with a morph of the body
+// (see phem_persist.js). The morph listeners of the root are for the morph of an event.
+import { layoutMorphing, layoutStates, persistHeader, PERSIST_HEADER, renewStates } from "./phem_persist.js"
 // Announces the new text of a `phem:announce` element after the morph of an event.
 import { watchAnnounce } from "./phem_announce_changes.js"
 import { DialogQuestion } from "./phem_dialog_question.js"
@@ -988,6 +991,21 @@ export default class PhemController extends Controller {
   }
 
   connect() {
+    // A visit between two pages with the same persistent layout morphs the body: the root element
+    // stays, with the URL, the state and the signature of the new page. It starts again as a new
+    // page. A root in a modal route belongs to another page.
+    if (!this.restartOnLayout) {
+      this.restartOnLayout = () => {
+        if (!this.element.isConnected || this.element.closest("[data-phem-modal-route]")) return
+
+        // A page with a persistent layout is often not in the cache: no `turbo:before-cache`.
+        if (!this.inactive) this.dropForCache()
+        this.disconnect()
+        this.connect()
+      }
+      document.addEventListener("phem:layout-kept", this.restartOnLayout)
+    }
+
     // A streamed page has its state at its end: Stimulus starts after the parse of the page, but
     // an application can start it before. The actions of the root element do nothing before the
     // state.
@@ -1032,6 +1050,9 @@ export default class PhemController extends Controller {
     }
 
     this.inactive = false
+    // Each start has its own run: an answer of an earlier run does not change the page (see
+    // sendNow()).
+    this.run = {}
     this.showFlash()
     // A root that Turbo did not render: a page in a modal, or the boundaries of a stream.
     preloadLinks(this.element)
@@ -1106,6 +1127,8 @@ export default class PhemController extends Controller {
     // values when the request left, not with the default value.
     // A pushed morph runs with no event: it keeps a bound field that the user changed.
     this.keepEdited = (event) => {
+      if (layoutMorphing()) return
+
       const field = event.target instanceof HTMLOptionElement ? event.target.closest("select") : event.target
       const key = field?.getAttribute?.("data-phem-bind")
       if (!key) {
@@ -1138,6 +1161,8 @@ export default class PhemController extends Controller {
     // The fields that the controller marked as touched, and the server not yet (see dispatch()).
     this.clientMarks = new WeakSet()
     this.keepValue = (event) => {
+      if (layoutMorphing()) return
+
       const t = event.target
       const next = event.detail.newElement
       if (next?.hasAttribute?.(TOUCHED)) this.clientMarks.delete(t)
@@ -1155,8 +1180,15 @@ export default class PhemController extends Controller {
     // element and its content as they are. The same for a `data-phem-ignore` element that the
     // server renders again, because JS owns it. The morph removes it when the server render does
     // not have it.
+    // In the morph of a visit (see phem_persist.js), only an element with the same id: the new
+    // page can have another JS-owned element at the same place.
     this.keepKept = (event) => {
       const next = event.detail.newElement
+      if (layoutMorphing()) {
+        if (next?.hasAttribute?.("data-phem-ignore") && event.target.hasAttribute("data-phem-ignore") && next.id && next.id === event.target.id) event.preventDefault()
+        return
+      }
+
       if (next?.hasAttribute?.("data-phem-keep")) event.preventDefault()
       else if (next?.hasAttribute?.("data-phem-ignore") && event.target.hasAttribute("data-phem-ignore")) event.preventDefault()
     }
@@ -1167,6 +1199,8 @@ export default class PhemController extends Controller {
     // streams. The morph of the same feed element keeps its children. A feed element with another
     // id is a new feed (a component with another key): the morph replaces its children.
     this.keepFeed = (event) => {
+      if (layoutMorphing()) return
+
       const t = event.target
       const next = event.detail.newElement
       if (next?.hasAttribute?.("data-phem-feed")) t._phemSameFeed = t.id === next.id
@@ -1179,6 +1213,8 @@ export default class PhemController extends Controller {
     // elements that left the page.
     this.heldEvents = new HeldEvents()
     this.dropMorphed = (event) => {
+      if (layoutMorphing()) return
+
       const target = event.target
       const removed = !event.detail.newElement
       // An item that the feed keeps (see keepFeed) stays in the page.
@@ -1463,6 +1499,11 @@ export default class PhemController extends Controller {
   }
 
   disconnect() {
+    // The events of this run do not change the page after a stop: also when the next start waits
+    // (a preview, a preload, a stream). See sendNow().
+    this.run = {}
+    if (this.restartOnLayout) document.removeEventListener("phem:layout-kept", this.restartOnLayout)
+    this.restartOnLayout = null
     if (this.waitStream) document.removeEventListener("DOMContentLoaded", this.waitStream)
     this.waitStream = null
     if (this.waitRefresh) document.removeEventListener("turbo:load", this.waitRefresh)
@@ -1548,8 +1589,10 @@ export default class PhemController extends Controller {
       this.streamTimer = setTimeout(() => {
         this.markContentStale()
         const refresh = this.beginRefresh()
+        // A job of an earlier run (see connect()) does not run: the page changed.
+        const run = this.run
         this.queue = this.queue
-          .then(() => this.send(this.element, null, REFRESH_EVENT, () => {}))
+          .then(() => (run === this.run ? this.send(this.element, null, REFRESH_EVENT, () => {}) : null))
           .catch((e) => console.error("[phem]", e))
           .finally(() => this.endRefresh(refresh))
           .then(() => this.element.isConnected && !this.source && this.openStream())
@@ -1758,8 +1801,10 @@ export default class PhemController extends Controller {
     clearTimeout(this.refreshTimer)
     const refresh = this.beginRefresh()
     this.refreshTimer = setTimeout(() => {
+      // A job of an earlier run (see connect()) does not run: the page changed.
+      const run = this.run
       this.queue = this.queue
-        .then(() => (this.stale.size ? this.send(this.element, null, REFRESH_EVENT, () => {}) : null))
+        .then(() => (run === this.run && this.stale.size ? this.send(this.element, null, REFRESH_EVENT, () => {}) : null))
         .catch((e) => console.error("[phem]", e))
         .finally(() => this.endRefresh(refresh))
     }, REFRESH_WAIT)
@@ -1824,8 +1869,10 @@ export default class PhemController extends Controller {
     const [first, ...rest] = batch
     const ends = rest.map(({ el, handler }) => this.startLoading(el, handler))
     this.enqueue(first.el, "data-phem-load", first.handler, { ...load, loads: batch.map(({ handler }) => handler) })
+    const run = this.run
     this.queue = this.queue.then((ok) => {
       ends.forEach((end) => end())
+      if (run !== this.run) return
 
       // A boundary with no error slot that throws fails the event of all of them (a server
       // error): load each one alone, so the others show their children.
@@ -2113,6 +2160,9 @@ export default class PhemController extends Controller {
     const unlock = payload.type === "submit" && el instanceof HTMLFormElement ? this.lockForm(el) : el.hasAttribute("data-phem-lock") ? this.lockTrigger(el) : () => {}
     const onProgress = upload && ((loaded, total) => this.uploadProgress(el, handler, payload.files, upload, loaded, total))
 
+    // The run of the root when the event joins the queue: a visit that keeps the layout starts
+    // another run (see connect()), and the events of the page before it do not run.
+    const run = this.run
     this.queue = this.queue
       .then(() => {
         if (waiting?.get(attr) === job) {
@@ -2120,9 +2170,9 @@ export default class PhemController extends Controller {
           if (!waiting.size) this.waiting.delete(group)
         }
 
-        // The page left with the event in the offline queue (see disconnect()), or the server did
-        // not take an earlier event of the same replay.
-        if (job.left || job.replay?.segment.dropped) return
+        // The page left with the event in the offline queue (see disconnect()), a visit kept the
+        // layout (another run), or the server did not take an earlier event of the same replay.
+        if (job.left || run !== this.run || job.replay?.segment.dropped) return
         if (job.replay?.first) this.startReplay(job.replay.segment)
 
         this.runningJob = job
@@ -2525,12 +2575,14 @@ export default class PhemController extends Controller {
   // the bound values of the page (an event that waited for the connection), and `options.replay`
   // is the record of the offline queue of the event (see replayOfflineQueue()).
   async send(el, handler, event, beforeRender, onProgress = null, ids = new Set(), onDone = null, options = {}) {
+    // A restart (see connect()) counts the events of its own run only.
+    const run = this.run
     this.busy++
     try {
       return await this.sendNow(el, handler, event, beforeRender, onProgress, ids, onDone, options)
     } finally {
-      this.busy--
-      if (!this.busy && this.held.length) {
+      if (run === this.run) this.busy--
+      if (run === this.run && !this.busy && this.held.length) {
         this.held.splice(0).forEach((data) => this.applyPush(data))
         this.showPushPending()
       }
@@ -2543,6 +2595,9 @@ export default class PhemController extends Controller {
       if (name === "done") onDone?.(detail.ok === true)
       this.notify(el, handler, name, { ids: [...ids], ...detail })
     }
+    // The run of the root when the event starts: a visit with a persistent layout starts a new
+    // run (see connect()).
+    const run = this.run
 
     // The bound fields when the event starts: the newest values. The request sends the fields
     // that changed. A state value of a built-in controller that changes after this time keeps
@@ -2587,6 +2642,12 @@ export default class PhemController extends Controller {
       // The next load of the page sends the event (see disconnect()).
       if (e instanceof PageLeft) return
 
+      // The root left the page while the event ran: no error message on another page.
+      if (this.inactive || !this.element.isConnected || run !== this.run) {
+        failed(null)
+        return
+      }
+
       console.error("[phem] event failed (network error)", e)
       this.showError(handler, null, ids)
       failed(null)
@@ -2598,9 +2659,10 @@ export default class PhemController extends Controller {
 
     // The root left the page while the event ran (a modal that closed, a visit): its answer has no
     // page to change, not even an error message or a redirect. Its streams would find the
-    // components of another root. Again after the read of the body, which can take time.
+    // components of another root. Again after the read of the body, which can take time. A visit
+    // that kept the layout keeps the root element, but it is another page now (another run).
     const left = () => {
-      if (!this.inactive && this.element.isConnected) return false
+      if (!this.inactive && this.element.isConnected && run === this.run) return false
 
       notify("done", { ok: response.ok, status: response.status })
       return true
@@ -2719,6 +2781,8 @@ export default class PhemController extends Controller {
 
     // Before the morph, so a listener can stop its own changes of the page.
     notify("receive")
+    // The layout state before the morph: a preview with another layout state is old (see below).
+    const layoutBefore = layoutStates()
     // Turbo dispatches `turbo:before-stream-render` while renderStreams() runs (see keyMorph).
     this.stateBefore = stateBefore
     // Only an event of the user scrolls and announces: not a refresh (the changes of another
@@ -2766,9 +2830,11 @@ export default class PhemController extends Controller {
       this.markDirty()
       if (scrolls) scrollToNew(this.element, scrolls)
       announces?.announce()
-      // The prefetched pages can show the old data. The morph can add a `phem:prefetch="mount"`
-      // link.
-      if (changesData(handler, event)) dropPrefetched()
+      // The values of the persistent layouts, signed again (see phem_persist.js).
+      if (data.persist) renewStates(data.persist)
+      // The prefetched pages can show the old data or the old layout state (also after a live
+      // event). The morph can add a `phem:prefetch="mount"` link.
+      if (changesData(handler, event) || layoutStates() !== layoutBefore) dropPrefetched()
       else preloadLinks(this.element)
 
       // After the morph, so a listener sees the new page.
@@ -2997,6 +3063,10 @@ export default class PhemController extends Controller {
     // An event with files is not compressed: the files are most of the body.
     const multipart = files.length > 0 || uploads.length > 0
     const plain = multipart ? null : await jsonBody(json)
+    // The run and the URL of the page of this root: a try does not go to the page of a later run
+    // (a visit that kept the layout).
+    const run = this.run
+    const url = this.pageUrl()
 
     for (let attempt = 0; ; attempt++) {
       // A try does not start while the browser is offline: the request cannot leave, so the wait
@@ -3006,6 +3076,9 @@ export default class PhemController extends Controller {
       let response = null
       let error = null
       const headers = { Accept: "application/json", "X-Phem-Event": "1", ...plain?.headers }
+      // The answer signs them again (see phem_persist.js).
+      const layout = persistHeader({ quiet: true })
+      if (layout) headers[PERSIST_HEADER] = layout
       let body = plain?.body
       if (multipart) {
         // The browser sets the Content-Type, with the boundary of the parts.
@@ -3019,7 +3092,6 @@ export default class PhemController extends Controller {
       try {
         // The URL of the page of this root: always the same origin (the URL of the browser, or the
         // URL of a same-origin link, see phem_modal_route.js).
-        const url = this.pageUrl()
         response = files.length && onProgress ? await sendXhr("POST", url, headers, body, onProgress) : await fetch(url, { method: "POST", headers, body })
       } catch (e) {
         error = e
@@ -3036,6 +3108,11 @@ export default class PhemController extends Controller {
       if (!Number.isNaN(retryAfter)) delay = Math.max(delay, retryAfter * 1000)
       console.warn(`[phem] event failed (${error ? "network error" : response.status}), new try in ${delay} ms`)
       await new Promise((resolve) => setTimeout(resolve, delay))
+      // The page left during the wait: the last try is the result (see left() in sendNow()).
+      if (run !== this.run || !this.element.isConnected) {
+        if (error) throw error
+        return response
+      }
     }
   }
 

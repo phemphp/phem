@@ -8,11 +8,33 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- A layout component can stay between the pages: `#[Component(persistent: true)]` on a
+  component inside `<Root>`. A Turbo visit to a page that renders the same component keeps its
+  `#[State]` (the browser sends it, signed, in the `X-Phem-Persist` header) and morphs the
+  `<body>`, so the layout keeps its element, its inner scroll, its open menus and a playing
+  `<audio>`. The props and the page part are new. Back and Forward keep the current layout
+  state. A state above 4 KB is not sent: the layout starts fresh. Each event signs the state
+  again, and a Turbo form and its redirect send it too. The response of a page with a persistent
+  layout has `Vary: X-Phem-Persist`. A layout with no `#[State]` or with a feed runs `mount()` on
+  each page. After the morph, `phem:layout-kept` fires on `document`. In that morph, a
+  `data-phem-ignore` element of the layout stays only when the old and the new element have the
+  same `id`. The compiler does not make a persistent function component a template component:
+  it needs a fiber. The kept elements need Turbo 8.0.14 or later (`Turbo.morphBodyElements`):
+  an older Turbo replaces the `<body>`, and the layout keeps only its state (also on Back and
+  Forward). The signature
+  covers the names and types of the `#[State]` properties, so a deploy that changes them starts
+  the layout fresh. A request of a `<turbo-frame>` does not send the state, but a `_top` link or
+  form in a frame does. A state that the class cannot take any more (an enum case that is gone)
+  starts the layout fresh, and the server reads the class of an identity only after it checks the
+  signature. A visit that starts while Back or Forward gets the page with the current
+  layout state cancels that request. An event of the page before the visit does not run, try
+  again or show an error after the morph.
 - `phemc build` writes the Xdebug map (`.xdebug/phem.map`) only when the `PHEM_XDEBUG`
   environment variable is on. A project that does not use Xdebug gets no `.xdebug/` directory.
   To keep the breakpoints in `.phem` files, set `PHEM_XDEBUG=1` where you run `phemc build`.
   When the variable is missing or is `0`, `false`, `off` or `no`, the build removes the map of
-  an earlier build (and the `.xdebug/` directory when it is then empty). The new `--no-xdebug`
+  an earlier build (and the `.xdebug/` directory when it is then empty), and prints a note that
+  says to set `PHEM_XDEBUG=1`. The new `--no-xdebug`
   option of `phemc build` leaves the map as it is. The test kernel (`Phem\Test\TestKernel`)
   uses it, so a test build does not replace the map of the app.
 - A push can show a toast in the other browsers: `$streams->toPage(BoardPage::class,

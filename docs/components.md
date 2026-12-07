@@ -40,6 +40,24 @@ For a value object of your own, implement `Phem\State\StateValue`, as `Validatio
 > [!WARNING]
 > The browser can send back an older state that the server signed. Keep limits and security decisions out of the state (see [Keep security decisions out of the state](security.md#keep-security-decisions-out-of-the-state)).
 
+### Keep a Layout's State Between Pages
+
+A component's state lives in its page, so a visit to another page starts it over. For a layout that wraps many pages, such as a sidebar, add `persistent: true` to `#[Component]`:
+
+```php
+#[Component(persistent: true)]
+final class AppLayout
+{
+    #[State] public bool $collapsed = false;
+    // ...
+}
+```
+
+A visit to another page that renders `AppLayout` inside `<Root>` keeps its state and its elements. See [Keep a layout between visits](pages.md#keep-a-layout-between-visits).
+
+> [!WARNING]
+> The browser sends this state back with each visit, and it can send an older one. Keep limits and security decisions out of it (see [Keep security decisions out of the state](security.md#keep-security-decisions-out-of-the-state)).
+
 ### Keep a Draft Object in the State
 
 A form for an entity needs a value for each field. Put the fields in a plain class (a draft), and keep one object of it in a `#[State]` property:

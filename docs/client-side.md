@@ -20,6 +20,23 @@ To keep a whole element, with its attributes and content, add `data-phem-ignore`
 
 The morph keeps focus where the user left it, even if they moved it while the response was on its way. If the morph removes the focused element, focus goes to the new element with the same `id`.
 
+### Keep Controllers Across Visits
+
+A visit between two pages with the same persistent layout (see [Keep a layout between visits](pages.md#keep-a-layout-between-visits)) morphs the `<body>` instead of swapping it. The layout's controllers stay connected and keep their own state. After the morph, Phem dispatches `phem:layout-kept` on `document`, so a controller can react to the new page:
+
+```js
+connect() {
+  this.refresh = () => this.highlightCurrentLink()
+  document.addEventListener("phem:layout-kept", this.refresh)
+}
+
+disconnect() {
+  document.removeEventListener("phem:layout-kept", this.refresh)
+}
+```
+
+The new page can render a different element at the same place, so the morph keeps a `data-phem-ignore` element of the layout only when the old and the new element have the same `id`. Give such an element an `id`.
+
 ## Use HTML and CSS Before a Controller
 
 CSS reads browser state (text, focus, checked boxes) that the morph doesn't touch, so many behaviors need no JavaScript at all:
@@ -43,6 +60,8 @@ The element that sent an event receives these browser events. Each one has the `
 | `phem:send` | The request starts |
 | `phem:receive` | The server accepted the event, before the morph |
 | `phem:done` | The event ended. `detail.ok` is `false` if it failed. For a redirect, `detail.redirect` is the URL, and this event fires before the visit |
+
+A visit that keeps a persistent layout dispatches `phem:layout-kept` on `document` after its morph (see [Keep controllers across visits](#keep-controllers-across-visits)).
 
 Every `phem:send` gets exactly one `phem:done`, even when the event fails, redirects or reloads the page, so you can use the pair to track a request.
 

@@ -30,6 +30,7 @@ use Phem\Rendering\EventRenderer;
 use Phem\Rendering\Fiber;
 use Phem\Rendering\Tree;
 use Phem\State\PageState;
+use Phem\State\PersistedState;
 use Phem\State\StateAccessor;
 use Phem\State\StateCache;
 use Phem\State\StateCodec;
@@ -93,6 +94,7 @@ final class EventController
         private readonly FeedStreams $feeds = new FeedStreams(),
         private readonly ?UploadController $uploads = null,
         private readonly ?UploadResolver $resolver = null,
+        private readonly ?PersistedState $persisted = null,
     ) {
     }
 
@@ -225,6 +227,12 @@ final class EventController
             if ($this->sender->refreshes()) {
                 $data['rendered'] = array_map(static fn (Fiber $f): string => $f->id, $tree->rendered());
             }
+        }
+
+        // The values of the persistent components, signed again: they get no older than the state
+        // of the page (see PersistedState::renewed()).
+        if ([] !== $renewed = $this->persisted?->renewed($request) ?? []) {
+            $data['persist'] = $renewed;
         }
 
         if ($outcome->clearFiles) {

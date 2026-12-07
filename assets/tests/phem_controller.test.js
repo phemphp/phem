@@ -69,6 +69,162 @@ describe("phem:prefetch", () => {
   })
 })
 
+describe("a visit that keeps a persistent layout", () => {
+  const root = () => document.getElementById("phem-root")
+
+  it("restarts the root as a new page on phem:layout-kept", async () => {
+    await mount(`<button data-phem-on-click="c1.save">Save</button>`)
+    const connect = vi.spyOn(PhemController.prototype, "connect")
+    onTestFinished(() => connect.mockRestore())
+
+    // The morph of the visit kept the root element, with the state of the new page.
+    root().setAttribute("data-phem-state-value", '{"page":2}')
+    root().setAttribute("data-phem-signature-value", "s-two")
+    document.dispatchEvent(new CustomEvent("phem:layout-kept"))
+    expect(connect).toHaveBeenCalledOnce()
+
+    // One listener after the restart: a second visit restarts it one time.
+    document.dispatchEvent(new CustomEvent("phem:layout-kept"))
+    expect(connect).toHaveBeenCalledTimes(2)
+
+    respond(`<button data-phem-on-click="c1.save">Saved</button>`)
+    const done = nextDone()
+    click("button")
+    await done
+
+    expect(JSON.parse(fetch.mock.calls[0][1].body)).toMatchObject({ signature: "s-two" })
+    expect(document.querySelector("button").textContent).toBe("Saved")
+  })
+
+  it("does not restart a root in a modal route", async () => {
+    await mount(`<button data-phem-on-click="c1.save">Save</button>`)
+    const connect = vi.spyOn(PhemController.prototype, "connect")
+    onTestFinished(() => connect.mockRestore())
+    const wrapper = document.createElement("div")
+    wrapper.setAttribute("data-phem-modal-route", "")
+    // Stimulus disconnects and connects the moved root: the restart comes after.
+    document.body.append(wrapper)
+    wrapper.append(root())
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    connect.mockClear()
+
+    document.dispatchEvent(new CustomEvent("phem:layout-kept"))
+
+    expect(connect).not.toHaveBeenCalled()
+  })
+
+  it("does not apply an answer of the page before the restart", async () => {
+    await mount(`<button data-phem-on-click="c1.save">Save</button>`)
+    let release
+    fetch.mockImplementationOnce(() => new Promise((resolve) => (release = () => resolve(new Response(JSON.stringify(answer(`<button data-phem-on-click="c1.save">Old page</button>`, { phem0a: '{"n":1}' })), { status: 200, headers: { "Content-Type": "application/json" } })))))
+    click("button")
+    await vi.waitFor(() => expect(release).toBeDefined())
+
+    root().setAttribute("data-phem-state-value", '{"page":2}')
+    root().setAttribute("data-phem-signature-value", "s-two")
+    document.dispatchEvent(new CustomEvent("phem:layout-kept"))
+    const done = nextDone()
+    release()
+    await done
+
+    expect(root().getAttribute("data-phem-state-value")).toBe('{"page":2}')
+    expect(root().getAttribute("data-phem-signature-value")).toBe("s-two")
+    expect(document.querySelector("button").textContent).toBe("Save")
+
+    // The events of the new page still run.
+    respond(`<button data-phem-on-click="c1.save">Saved</button>`)
+    const next = nextDone()
+    click("button")
+    await next
+    expect(document.querySelector("button").textContent).toBe("Saved")
+  })
+
+  it("does not run an event of the page before a restart that stops at a preview", async () => {
+    await mount(`<button data-phem-on-click="c1.save">Save</button>`)
+    let release
+    fetch.mockImplementationOnce(() => new Promise((resolve) => (release = () => resolve(new Response(JSON.stringify(answer(`<button data-phem-on-click="c1.save">Old page</button>`)), { status: 200, headers: { "Content-Type": "application/json" } })))))
+    click("button")
+    await vi.waitFor(() => expect(release).toBeDefined())
+    // The second click waits in the queue for the first one.
+    click("button")
+
+    // The restart stops at the preview: the root starts with the page that renders after it.
+    document.documentElement.setAttribute("data-turbo-preview", "")
+    onTestFinished(() => document.documentElement.removeAttribute("data-turbo-preview"))
+    root().setAttribute("data-phem-signature-value", "s-two")
+    document.dispatchEvent(new CustomEvent("phem:layout-kept"))
+    const done = nextDone()
+    release()
+    await done
+    await new Promise((resolve) => setTimeout(resolve, 0))
+
+    expect(fetch).toHaveBeenCalledOnce()
+    expect(document.querySelector("button").textContent).toBe("Save")
+  })
+
+  it("does not try an event of the page before the restart again, and shows no error", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {})
+    // The restart comes with the warning of the next try, before its wait starts.
+    vi.spyOn(console, "warn").mockImplementation((message) => {
+      if (!String(message).includes("new try")) return
+
+      root().setAttribute("data-phem-signature-value", "s-two")
+      document.dispatchEvent(new CustomEvent("phem:layout-kept"))
+    })
+    onTestFinished(() => vi.restoreAllMocks())
+    await mount(`<button data-phem-on-click="c1.save">Save</button>`, 'data-phem-retry-delay-value="0"')
+    fetch.mockImplementationOnce(() => Promise.reject(new TypeError("offline")))
+    const done = nextDone()
+    click("button")
+    await done
+
+    expect(fetch).toHaveBeenCalledOnce()
+    expect(error).not.toHaveBeenCalled()
+    expect(document.querySelector(".phem-error, [data-phem-error]")).toBeNull()
+  })
+
+  it("does not run an event of the page before the restart that waited in the queue", async () => {
+    await mount(`<button data-phem-on-click="c1.save">Save</button>`)
+    let release
+    fetch.mockImplementationOnce(() => new Promise((resolve) => (release = () => resolve(new Response(JSON.stringify(answer(`<button data-phem-on-click="c1.save">Old page</button>`)), { status: 200, headers: { "Content-Type": "application/json" } })))))
+    click("button")
+    await vi.waitFor(() => expect(release).toBeDefined())
+    // The second click waits in the queue for the first one.
+    click("button")
+
+    root().setAttribute("data-phem-signature-value", "s-two")
+    document.dispatchEvent(new CustomEvent("phem:layout-kept"))
+    const done = nextDone()
+    release()
+    await done
+    await new Promise((resolve) => setTimeout(resolve, 0))
+
+    expect(fetch).toHaveBeenCalledOnce()
+  })
+
+  it("sends the layout values with an event, and puts the values that the answer signed again on their elements", async () => {
+    const layout = (value) => `<div data-phem-persist="App\\L" data-phem-persist-state='${value}'><button data-phem-on-click="c1.save">Save</button></div>`
+    await mount(layout('{"a":1}|100.old'))
+    const before = document.querySelector("[data-phem-persist]").getAttribute("data-phem-persist-state")
+
+    respond(layout('{"a":1}|100.old'), {}, { persist: { "App\\L": '{"a":1}|200.new' } })
+    const done = nextDone()
+    click("button")
+    await done
+
+    expect(fetch.mock.calls[0][1].headers["X-Phem-Persist"]).toBe(`${encodeURIComponent("App\\L")}=${encodeURIComponent(before)}`)
+    expect(document.querySelector("[data-phem-persist]").getAttribute("data-phem-persist-state")).toBe('{"a":1}|200.new')
+
+    // A state that the morph changed keeps its value: the renewed one is of the state before.
+    respond(layout('{"a":2}|300.morph'), {}, { persist: { "App\\L": '{"a":1}|300.new' } })
+    const next = nextDone()
+    click("button")
+    await next
+
+    expect(document.querySelector("[data-phem-persist]").getAttribute("data-phem-persist-state")).toBe('{"a":2}|300.morph')
+  })
+})
+
 describe("data-phem-client", () => {
   it("keeps the attributes in the list, and morphs the others", async () => {
     await mount(`<p id="menu" data-phem-client="hidden aria-expanded" hidden aria-expanded="false" title="old">Menu</p><button data-phem-on-click="c1.star">Star</button>`)

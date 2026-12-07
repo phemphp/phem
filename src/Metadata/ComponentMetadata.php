@@ -88,6 +88,11 @@ final class ComponentMetadata
     private array $replaces = [];
 
     /**
+     * @var array<string, bool>
+     */
+    private array $persistents = [];
+
+    /**
      * @var array<string, array<string, \ReflectionProperty>>
      */
     private array $props = [];
@@ -335,6 +340,25 @@ final class ComponentMetadata
         $replaces = $attribute?->newInstance()->replaces;
 
         return $this->replaces[$name] = null !== $replaces ? ltrim($replaces, '\\') : null;
+    }
+
+    /**
+     * Whether a component keeps its state and its element between the visits of pages that
+     * render it (`#[Component(persistent: true)]`). A page is never persistent.
+     */
+    public function persistent(string $name): bool
+    {
+        if (isset($this->persistents[$name])) {
+            return $this->persistents[$name];
+        }
+
+        if (!$this->isComponent($name)) {
+            return $this->persistents[$name] = false;
+        }
+
+        $attribute = self::reflect($name)?->getAttributes(Component::class)[0] ?? null;
+
+        return $this->persistents[$name] = true === $attribute?->newInstance()->persistent;
     }
 
     /**

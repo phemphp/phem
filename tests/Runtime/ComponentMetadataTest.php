@@ -14,6 +14,7 @@ declare(strict_types=1);
 namespace Phem\Tests\Runtime;
 
 use Phem\Attribute\Component;
+use Phem\Attribute\Page;
 use Phem\Attribute\Path;
 use Phem\Attribute\Prop;
 use Phem\Attribute\State;
@@ -49,6 +50,18 @@ final class ComponentMetadataTest extends TestCase
         self::assertNull($metadata->replaces((new #[Component] class {})::class));
         self::assertNull($metadata->replaces((new class {})::class), 'not a component');
         self::assertNull($metadata->replaces('App\\Missing'));
+    }
+
+    public function testPersistentIsTheOptionOfTheAttribute(): void
+    {
+        $metadata = new ComponentMetadata();
+
+        self::assertTrue($metadata->persistent((new #[Component(persistent: true)] class {})::class));
+        self::assertFalse($metadata->persistent((new #[Component(persistent: false)] class {})::class));
+        self::assertFalse($metadata->persistent((new #[Component] class {})::class));
+        self::assertFalse($metadata->persistent((new #[Component(persistent: true), Page('/persistent')] class {})::class), 'a page');
+        self::assertFalse($metadata->persistent((new class {})::class), 'not a component');
+        self::assertFalse($metadata->persistent('App\\Missing'));
     }
 
     public function testAnAbstractClassIsNotAComponent(): void

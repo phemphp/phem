@@ -67,6 +67,8 @@ fn remove_map(project: &Path) -> Result<usize> {
     if map.is_file() {
         std::fs::remove_file(&map).with_context(|| format!("cannot remove {}", map.display()))?;
         removed += 1;
+        // A project that used the map before PHEM_XDEBUG: its breakpoints stop in `.phem` files no more.
+        eprintln!("phemc: removed {}: set {ENV}=1 to keep the Xdebug map (breakpoints in .phem files)", map.display());
     }
 
     let gitignore = dir.join(".gitignore");

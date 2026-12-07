@@ -131,11 +131,18 @@ final class Fiber
      * The scope of the items of its feed elements (see FeedItemToken).
      */
     public string $feedScope = '';
+    /**
+     * The attributes of a persistent fiber on its element: its identity and its signed state
+     * (see PersistentLayout).
+     */
+    public string $persist = '';
 
     /**
-     * @param array<string, mixed>|null $restored the state that the browser sent back, or null for a new fiber
-     * @param array<array-key, mixed>   $query    the query string of the page request, for the #[Url] properties
-     * @param string                    $idScope  the id scope of its tree (see Tree and StableIds)
+     * @param array<string, mixed>|null $restored  the state that the browser sent back, or null for a new fiber
+     * @param array<array-key, mixed>   $query     the query string of the page request, for the #[Url] properties
+     * @param string                    $idScope   the id scope of its tree (see Tree and StableIds)
+     * @param string|null               $key       the key that the parent gave the fiber, or null
+     * @param bool                      $persisted the restored state is the state of a persistent component that the browser sent with a visit (see PersistentLayout)
      */
     public function __construct(
         public readonly string $id,
@@ -144,6 +151,8 @@ final class Fiber
         public readonly ?array $restored = null,
         public readonly array $query = [],
         public readonly string $idScope = '',
+        public readonly ?string $key = null,
+        public readonly bool $persisted = false,
     ) {
     }
 
@@ -163,6 +172,7 @@ final class Fiber
         $this->children = [];
         $this->childIndexes = [];
         $this->feeds = [];
+        $this->persist = '';
     }
 
     public function nextIndex(string $fqcn): int
@@ -193,7 +203,7 @@ final class Fiber
             return '<template data-phem-keep="'.$this->id.'"></template>';
         }
 
-        $attributes = ' data-phem-c="'.$this->id.'"'.([] !== $this->broadcast ? ' '.BroadcastKeys::ATTRIBUTE.'="'.implode(' ', $this->broadcast).'"' : '');
+        $attributes = ' data-phem-c="'.$this->id.'"'.([] !== $this->broadcast ? ' '.BroadcastKeys::ATTRIBUTE.'="'.implode(' ', $this->broadcast).'"' : '').$this->persist;
 
         if (null !== $this->rootTag) {
             return substr_replace($this->html, $attributes, $this->rootTag, 0);

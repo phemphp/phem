@@ -543,7 +543,7 @@ A prop's type decides what an array of markup becomes. An `array` prop gets a PH
 
 ## Template Components
 
-A component whose body is just `return <markup>;` compiles to a plain Twig template. It renders through a Twig `include` or `embed` with no PHP call, so it's faster. You write it like any other component.
+A component whose body is just `return <markup>;` compiles to a plain Twig template. It renders through a Twig `include` or `embed` with no PHP call, so it's faster. You write it like any other component. A function with `#[Component(persistent: true)]` is the exception: it always renders through PHP, because the browser has to keep track of it between visits.
 
 ## PHP Attributes
 
@@ -555,7 +555,7 @@ Phem's PHP attributes live in the `Phem\Attribute` namespace:
 
 | Attribute | On | Effect |
 |---|---|---|
-| `#[Component]` | a function or a class | Makes a component. `replaces:` replaces a package's component (see [Replace a component of a package](packages.md#replace-a-component-of-a-package)) |
+| `#[Component]` | a function or a class | Makes a component. `replaces:` replaces a package's component (see [Replace a component of a package](packages.md#replace-a-component-of-a-package)). `persistent: true` keeps a layout between visits (see [Keep a layout between visits](pages.md#keep-a-layout-between-visits)) |
 | `#[Page]` | a function or a class | Gives a component a URL |
 | `#[ErrorPage]` | a function | Renders an HTTP error page. See [Error pages](error-pages.md) |
 | `#[Prop]` | a property | Makes a prop. `rest: true` makes it the rest prop |
