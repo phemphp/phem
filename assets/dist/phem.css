@@ -22,14 +22,31 @@ phem-suspense{display:block}
 [data-controller~="phem-sortable"] [data-phem-sortable-target~="handle"]{touch-action:none}
 [data-phem-sorting],[data-phem-sorting] *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 /* The drop marker of phem-sortable: a line in the gap of the drop place, on the list with data-drop. The controller sets its center and its length (--sortable-drop-x, -y, -width, -height on the root). The app changes --sortable-drop-color and --sortable-drop-thickness, or the whole rule: :where() lets it. */
-:where([data-controller~="phem-sortable"][data-drop])::after{content:"";position:fixed;z-index:2147483646;left:var(--sortable-drop-x);top:var(--sortable-drop-y);width:max(var(--sortable-drop-width),var(--sortable-drop-thickness,2px));height:max(var(--sortable-drop-height),var(--sortable-drop-thickness,2px));translate:-50% -50%;border-radius:1px;background:var(--sortable-drop-color,#2563eb);pointer-events:none}
-@media (forced-colors:active){:where([data-controller~="phem-sortable"][data-drop])::after{background:Highlight}}
+:where([data-controller~="phem-sortable"]:not([data-phem-sortable-marker-value="gap"])[data-drop])::after{content:"";position:fixed;z-index:2147483646;left:var(--sortable-drop-x);top:var(--sortable-drop-y);width:max(var(--sortable-drop-width),var(--sortable-drop-thickness,2px));height:max(var(--sortable-drop-height),var(--sortable-drop-thickness,2px));translate:-50% -50%;border-radius:1px;background:var(--sortable-drop-color,#2563eb);pointer-events:none}
+@media (forced-colors:active){:where([data-controller~="phem-sortable"]:not([data-phem-sortable-marker-value="gap"])[data-drop])::after{background:Highlight}}
+/* The gap marker of phem-sortable (marker value "gap"): the dragged item stays as a hole (its content is hidden), and the list opens a gap of --sortable-gap at the drop place, with a transition. The copy that follows the pointer has data-sortable-ghost. :where() lets the app change them. */
+:where([data-sortable-hole]>*){visibility:hidden}
+:where([data-phem-sortable-marker-value="gap"] [data-phem-sortable-target~="item"]){transition:margin .15s ease-out}
+:where([data-sortable-gap="start"]){margin-block-start:var(--sortable-gap)}
+:where([data-sortable-gap="end"]){margin-block-end:var(--sortable-gap)}
+:where([data-sortable-gap="inside"])::after{content:"";display:block;block-size:var(--sortable-gap)}
+:where([data-phem-sortable-orientation-value="horizontal"][data-sortable-gap="inside"])::after{block-size:auto;inline-size:var(--sortable-gap)}
+:where([data-phem-sortable-orientation-value="horizontal"] [data-sortable-gap="start"]){margin-block-start:0;margin-inline-start:var(--sortable-gap)}
+:where([data-phem-sortable-orientation-value="horizontal"] [data-sortable-gap="end"]){margin-block-end:0;margin-inline-end:var(--sortable-gap)}
+@media (prefers-reduced-motion:reduce){:where([data-phem-sortable-marker-value="gap"] [data-phem-sortable-target~="item"]){transition:none}}
 /* A modal phem-dialog: a scroll on the dialog or on its backdrop does not scroll the page. The backdrop needs an overflow to be a scroll container. */
 :where(dialog[data-phem-dialog-target]:modal){overscroll-behavior:contain}
 :where(dialog[data-phem-dialog-target])::backdrop{overflow:hidden;overscroll-behavior:contain}
 /* The dialog of a modal route (phem:modal): a box in the center of the screen, with a close button at the top right. margin:auto keeps the center under a CSS reset (the preflight of Tailwind sets margin:0). A scroll on the dialog or on its backdrop does not scroll the page. :where() lets the app change it. */
 :where(dialog[data-phem-modal-route]){box-sizing:border-box;margin:auto;width:min(48rem,calc(100vw - 2rem));max-height:calc(100dvh - 2rem);padding:2.5rem 1.5rem 1.5rem;border:0;border-radius:.5rem;background:Canvas;color:CanvasText;box-shadow:0 10px 40px rgb(0 0 0/.25);overscroll-behavior:contain}
 :where(dialog[data-phem-modal-route])::backdrop{overflow:hidden;overscroll-behavior:contain;background:rgb(0 0 0/.5)}
+/* The open and the close of the modal: a fade and a small zoom of the dialog, and a fade of its backdrop. overlay and display keep the dialog in the top layer while it closes; phem_modal_route.js removes it when the transitions end. Change the duration, the property or the start state ([open] in @starting-style, :not([open])) in the app; transition:none turns it off. */
+:where(dialog[data-phem-modal-route]){transition:opacity .2s ease-out,scale .2s ease-out,overlay .2s allow-discrete,display .2s allow-discrete}
+:where(dialog[data-phem-modal-route]:not([open])){opacity:0;scale:.96}
+:where(dialog[data-phem-modal-route])::backdrop{transition:opacity .2s ease-out,overlay .2s allow-discrete,display .2s allow-discrete}
+:where(dialog[data-phem-modal-route]:not([open]))::backdrop{opacity:0}
+@starting-style{:where(dialog[data-phem-modal-route][open]){opacity:0;scale:.96}:where(dialog[data-phem-modal-route][open])::backdrop{opacity:0}}
+@media (prefers-reduced-motion:reduce){:where(dialog[data-phem-modal-route]),:where(dialog[data-phem-modal-route])::backdrop{transition:none}}
 :where([data-phem-modal-close]){position:absolute;top:.5rem;right:.75rem;padding:0 .25rem;border:0;background:none;color:inherit;font:inherit;font-size:1.5rem;line-height:1;cursor:pointer}
 /* The swipe of a drawer (phem-dialog with a swipe direction): no text selection. */
 [data-phem-dialog-target~="popup"][data-swiping]{-webkit-user-select:none;user-select:none}

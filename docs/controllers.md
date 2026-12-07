@@ -1323,7 +1323,25 @@ Pressing an item and moving it 5 px starts a drag. A line marks where the item w
 
 ### Handles and Touch
 
-With `handle` parts in an item, only the handle starts a drag. On a touch screen, a handle drags at once, while an item without a handle needs a 250 ms hold so the page can still scroll. Add handles when users often scroll and drag on a phone.
+A press on a link in an item starts a drag too once it moves, so a card whose title is a link still drags, and a plain click still opens the link. Other controls in an item, like buttons and inputs, keep their own press. With `handle` parts in an item, only the handle starts a drag. On a touch screen, a handle drags at once, while an item without a handle needs a 250 ms hold so the page can still scroll. Add handles when users often scroll and drag on a phone.
+
+### Show the Move With a Gap
+
+The default drop marker is a line. With `marker` set to `gap`, a pointer drag shows the move instead: the item stays in its place as an empty hole, a copy of it follows the pointer, and the list under the pointer opens a gap of the item's size where it will land. Give every list of the group the same value:
+
+```html
+<ul data-controller="phem-sortable" data-phem-sortable-group-value="board"
+    data-phem-sortable-list-value="todo" data-phem-sortable-marker-value="gap">
+```
+
+During the drag, the item gets `data-sortable-hole` (`phem.css` hides its content), the copy gets `data-sortable-ghost` and goes at the end of the `<body>`, and the item where the gap opens gets `data-sortable-gap="start"`, with the size in `--sortable-gap`. At the end of a list, the last item gets `data-sortable-gap="end"`, and an empty list gets `data-sortable-gap="inside"`. `phem.css` turns the size into a margin with a short transition. Style the holes and the copy with the attributes:
+
+```css
+[data-sortable-hole] { outline: 2px dashed #94a3b8; }
+[data-sortable-ghost] { rotate: 2deg; box-shadow: 0 8px 24px rgb(0 0 0 / 0.2); }
+```
+
+A keyboard drag still moves the item itself, step by step.
 
 ### Sortable List Keyboard
 

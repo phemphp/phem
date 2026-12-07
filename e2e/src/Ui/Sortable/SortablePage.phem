@@ -2,17 +2,19 @@
 
 namespace App\Ui\Sortable;
 
-use Phem\Attribute\{Page, State};
+use Phem\Attribute\{Page, State, Url};
 use Phem\{Event, Head};
 use Phem\Node;
 
 use function App\Ui\Layout\Document;
 
-// A board with two columns: a drop moves a card in a column or to the other column.
+// A board with two columns: a drop moves a card in a column or to the other column. Card a is a
+// link. ?marker=gap shows the move with a gap instead of a line.
 #[Page('/sortable')]
 final class SortablePage
 {
     #[State] public array $columns = ['todo' => ['a', 'b', 'c'], 'done' => ['d']];
+    #[State, Url] public string $marker = 'line';
 
     public function move(Event $e): void
     {
@@ -39,10 +41,10 @@ final class SortablePage
                 <div style="display: flex; gap: 40px">
                     {% for name, cards in columns %}
                         <ul key={{ name }} id={{ name }} data-controller="phem-sortable" data-phem-sortable-group-value="board"
-                            data-phem-sortable-list-value={{ name }} onCall={{ move }} style="width: 120px; min-height: 160px; padding: 0">
+                            data-phem-sortable-list-value={{ name }} data-phem-sortable-marker-value={{ marker }} onCall={{ move }} style="width: 120px; min-height: 160px; padding: 0">
                             {% for card in cards %}
                                 <li key={{ card }} id={{ 'card-' ~ card }} data-phem-sortable-target="item" data-phem-sortable-id={{ card }}
-                                    style="height: 40px; list-style: none; border: 1px solid">{{ card }}</li>
+                                    style="height: 40px; list-style: none; border: 1px solid">{% if card == 'a' %}<a href="#picked" style="display: block">a</a>{% else %}{{ card }}{% endif %}</li>
                             {% endfor %}
                         </ul>
                     {% endfor %}

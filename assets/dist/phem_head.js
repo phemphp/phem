@@ -29,7 +29,8 @@ export function headKey(el) {
 // win.
 function templates() {
   const all = document.querySelectorAll("template[data-phem-head]")
-  const modal = document.querySelector("dialog[data-phem-modal-route]")
+  // A modal that fades out after its close (data-phem-modal-closing) does not count.
+  const modal = document.querySelector("dialog[data-phem-modal-route]:not([data-phem-modal-closing])")
   if (!modal) return all
 
   return [...all].filter((template) => document.head.contains(template) || modal.contains(template))

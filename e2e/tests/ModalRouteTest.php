@@ -57,6 +57,27 @@ final class ModalRouteTest extends E2eTestCase
         self::assertEqualsWithDelta($box['top'], $box['bottom'], 1);
     }
 
+    public function testTheModalFadesOutAndGivesThePageBackAtOnce(): void
+    {
+        $page = $this->openPhoto();
+
+        // A long close: the test sees the dialog while it fades.
+        $page->evaluate('() => document.head.insertAdjacentHTML("beforeend", "<style>dialog[data-phem-modal-route] { transition-duration: 60s } dialog[data-phem-modal-route]::backdrop { transition-duration: 60s }</style>")');
+        $page->keyboard()->press('Escape');
+
+        // The page is the page again: the dialog fades, inert, and its elements have no id.
+        expect($page->locator('dialog[data-phem-modal-route]:not([open])[inert]'))->toHaveCount(1);
+        self::assertSame(0, $this->modal($page)->locator('[id]')->count());
+        self::assertStringEndsWith('/modal-gallery', $page->url());
+        self::assertSame('Gallery', $page->title());
+        $page->locator('#star')->click();
+        expect($page->locator('#stars'))->toHaveText('1');
+
+        // The end of the transitions removes the dialog.
+        $this->modal($page)->evaluate('(dialog) => dialog.getAnimations({ subtree: true }).forEach((animation) => animation.finish())');
+        expect($this->modal($page))->toHaveCount(0);
+    }
+
     public function testEachRootSendsItsEventsToItsPage(): void
     {
         $page = $this->openPhoto();

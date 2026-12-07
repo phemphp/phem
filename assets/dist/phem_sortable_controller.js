@@ -18,6 +18,10 @@ const LIST = '[data-controller~="phem-sortable"]'
 const ITEM = '[data-phem-sortable-target~="item"]'
 const HANDLE = '[data-phem-sortable-target~="handle"]'
 
+// A press on these elements in an item does not start a drag: they have their own press. A link
+// does: a drag moves the item, and a click with no move opens the link.
+const NO_DRAG = INTERACTIVE.split(", ").filter((selector) => selector !== "a[href]").join(", ")
+
 // The custom properties of the root for the drop marker: its center and its size in the viewport.
 const MARKER = ["--sortable-drop-x", "--sortable-drop-y", "--sortable-drop-width", "--sortable-drop-height"]
 
@@ -47,6 +51,14 @@ let announcing = null
 // new position in the list (from 0), and the `list` value of the list. There is no marker and no
 // call when the drop place is the place of the item. Escape cancels the drag.
 //
+// With `data-phem-sortable-marker-value="gap"`, a drag with the pointer shows the move instead of
+// a line: the item stays at its place as a hole (`data-sortable-hole`, phem.css hides its
+// content), a copy of it follows the pointer (`data-sortable-ghost`, at the end of the body), and
+// the list of the drop place opens a gap of the size of the item there. The item before which the
+// gap opens gets `data-sortable-gap="start"` (the last item gets "end" for the end of the list,
+// and an empty list gets "inside"), with the size in `--sortable-gap`: phem.css turns it into a
+// margin, with a transition. The lists of the group must have the same `marker` value.
+//
 // With the keyboard: Space or Enter on an item (or on its handle) takes it, the arrow keys of the
 // `orientation` value (vertical by default) move it, the other arrow keys move it to the list
 // before or after in the group, and Space or Enter drops it. Escape and the blur cancel it: the
@@ -73,6 +85,7 @@ export default class PhemSortableController extends Controller {
     group: String,
     list: String,
     orientation: { type: String, default: "vertical" },
+    marker: { type: String, default: "line" },
     pickedUpMessage: { type: String, default: "Picked up {item}. Position {position} of {count} in {list}." },
     movedMessage: { type: String, default: "{item}: position {position} of {count} in {list}." },
     droppedMessage: { type: String, default: "Dropped {item} at position {position} of {count} in {list}." },
@@ -83,7 +96,8 @@ export default class PhemSortableController extends Controller {
     this.state = new ClientState(this, {
       owns: (el, name) => {
         if (name === "data-sorting" || name === "data-drop") return el === this.element && drag !== null
-        if (name === "data-dragging") return el === drag?.item
+        if (name === "data-dragging" || name === "data-sortable-hole") return el === drag?.item
+        if (name === "data-sortable-gap" || name === "style") return el === drag?.gapped
         if (name === "aria-pressed") return el === drag?.pressed
 
         return false
@@ -258,7 +272,7 @@ export default class PhemSortableController extends Controller {
     const handles = this.#handles(item)
     if (handles.length > 0) return handles.some((el) => el.contains(target))
 
-    const interactive = target.closest(INTERACTIVE)
+    const interactive = target.closest(NO_DRAG)
 
     return !interactive || !item.contains(interactive) || interactive === item
   }
@@ -308,7 +322,7 @@ function rightToLeft(list) {
 // finds the drop place there.
 function begin(controller, item, mode, pressing, point = { x: 0, y: 0 }) {
   const list = controller.element
-  const origin = { list, parent: item.parentElement, next: item.nextSibling, index: itemsOf(list).indexOf(item) }
+  const origin = { list, parent: item.parentElement, next: item.nextSibling, index: itemsOf(list).indexOf(item), point }
 
   drag = {
     controller,
@@ -325,12 +339,51 @@ function begin(controller, item, mode, pressing, point = { x: 0, y: 0 }) {
     wasPressed: null,
     lists: () => groupOf(origin.list),
     moveTo: (x, y) => moveTo(x, y),
+    // The `gap` marker: the copy of the item that follows the pointer, and the element with the gap.
+    ghost: null,
+    gapped: null,
   }
   drag.keys = keyboardMoves()
+
+  if (mode === "pointer" && controller.markerValue === "gap") {
+    drag.ghost = ghostOf(item)
+    item.setAttribute("data-sortable-hole", "")
+  }
 
   item.setAttribute("data-dragging", "")
   for (const el of drag.lists()) el.setAttribute("data-sorting", "")
   document.documentElement.setAttribute("data-phem-sorting", "")
+}
+
+// The copy of the item that follows the pointer: at the place of the item, out of the lists (at the
+// end of the body), with no id, no controller and no action, and hidden from the screen readers.
+function ghostOf(item) {
+  const box = item.getBoundingClientRect()
+  const ghost = item.cloneNode(true)
+  for (const el of [ghost, ...ghost.querySelectorAll("*")]) {
+    for (const name of ["id", "data-controller", "data-action", "data-phem-sortable-target", "tabindex"]) el.removeAttribute(name)
+  }
+
+  ghost.setAttribute("data-sortable-ghost", "")
+  ghost.setAttribute("aria-hidden", "true")
+  ghost.inert = true
+  Object.assign(ghost.style, {
+    position: "fixed",
+    left: `${box.left}px`,
+    top: `${box.top}px`,
+    width: `${box.width}px`,
+    height: `${box.height}px`,
+    margin: "0",
+    boxSizing: "border-box",
+    // An item of a list out of its list shows no marker.
+    listStyle: "none",
+    pointerEvents: "none",
+    zIndex: "2147483646",
+    viewTransitionName: "none",
+  })
+  document.body.append(ghost)
+
+  return ghost
 }
 
 // The arrow keys of a keyboard drag: along the list, and to the list before or after.
@@ -373,6 +426,10 @@ function keyboardMoves() {
 // pointer passed). The item does not move: the marker shows the place.
 function moveTo(x, y) {
   drag.pointer = { x, y }
+  if (drag.ghost) {
+    const start = drag.origin.point
+    drag.ghost.style.translate = `${x - start.x}px ${y - start.y}px`
+  }
 
   const under = document.elementFromPoint(x, y)
   const list = under?.closest(LIST)
@@ -404,6 +461,12 @@ function nextItem(item) {
 // The drop marker: `data-drop` on the list of the drop place, and the line in the gap of the place
 // in the custom properties of the root.
 function renderMarker() {
+  if (drag.ghost) {
+    renderGap()
+
+    return
+  }
+
   clearMarker()
   if (!drag.target) return
 
@@ -418,6 +481,50 @@ function renderMarker() {
   root.setProperty("--sortable-drop-width", `${line.width}px`)
   root.setProperty("--sortable-drop-height", `${line.height}px`)
   list.setAttribute("data-drop", "")
+}
+
+// The gap of the `gap` marker at the drop place: a margin of the size of the item (and of the gap
+// of the list) before the item of the place, after the last item, or in an empty list.
+function renderGap() {
+  for (const el of document.querySelectorAll(`${LIST}[data-drop]`)) if (el !== drag.target?.list) el.removeAttribute("data-drop")
+  if (!drag.target) {
+    clearGap()
+
+    return
+  }
+
+  const { list, before } = drag.target
+  const items = itemsOf(list).filter((el) => el !== drag.item)
+  const [el, side] = before ? [before, "start"] : items.length > 0 ? [items.at(-1), "end"] : [list, "inside"]
+
+  const box = drag.item.getBoundingClientRect()
+  const style = getComputedStyle(list)
+  const isVertical = vertical(list)
+  const space = side === "inside" ? 0 : parseFloat(isVertical ? style.rowGap : style.columnGap) || 0
+  const size = `${(isVertical ? box.height : box.width) + space}px`
+
+  list.setAttribute("data-drop", "")
+  if (drag.gapped === el && el.getAttribute("data-sortable-gap") === side && el.style.getPropertyValue("--sortable-gap") === size) return
+
+  clearGap()
+  drag.gapped = el
+  el.setAttribute("data-sortable-gap", side)
+  el.style.setProperty("--sortable-gap", size)
+}
+
+// Closes the gap: with its transition, or at once when the item takes its place (the drop).
+function clearGap({ animate = true } = {}) {
+  const el = drag?.gapped
+  if (!el) return
+
+  drag.gapped = null
+  if (!animate) el.style.transition = "none"
+  el.removeAttribute("data-sortable-gap")
+  el.style.removeProperty("--sortable-gap")
+  if (animate) return
+
+  getComputedStyle(el).getPropertyValue("margin-top")
+  el.style.removeProperty("transition")
 }
 
 function clearMarker() {
@@ -510,6 +617,7 @@ function move(parent, item, next) {
 // of the drop, when the place changed.
 function drop() {
   const { item, origin, mode, target } = drag
+  clearGap({ animate: false })
   if (mode === "pointer" && target) insert(target.list, target.before)
 
   const list = listOf(item)
@@ -536,7 +644,10 @@ function cancel() {
 }
 
 function end() {
-  const { item, pressing, pressed, wasPressed } = drag
+  const { item, pressing, pressed, wasPressed, ghost } = drag
+  clearGap()
+  ghost?.remove()
+  item.removeAttribute("data-sortable-hole")
   item.removeAttribute("data-dragging")
   for (const el of drag.lists()) el.removeAttribute("data-sorting")
   document.documentElement.removeAttribute("data-phem-sorting")

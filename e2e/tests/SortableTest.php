@@ -89,6 +89,54 @@ final class SortableTest extends E2eTestCase
         expect($page->locator('#done li')->first())->toHaveExactText('b');
     }
 
+    public function testAClickOnALinkInACardOpensTheLink(): void
+    {
+        $page = $this->visit('/sortable');
+        self::assertResponseIsSuccessful();
+
+        $page->locator('#card-a a')->click();
+
+        self::assertStringEndsWith('#picked', $page->url());
+        expect($page->locator('#order'))->toHaveExactText('a,b,c|d');
+    }
+
+    public function testTheGapMarkerKeepsAHoleAndOpensAGapAtTheDropPlace(): void
+    {
+        $page = $this->visit('/sortable?marker=gap');
+        self::assertResponseIsSuccessful();
+
+        // The press is on the link of card a.
+        $a = $page->locator('#card-a')->boundingBox();
+        $d = $page->locator('#card-d')->boundingBox();
+        $mouse = $page->mouse();
+        $mouse->move($a['x'] + $a['width'] / 2, $a['y'] + $a['height'] / 2);
+        $mouse->down();
+        $mouse->move($d['x'] + $d['width'] / 2, $d['y'] + $d['height'] * 0.25, ['steps' => 10]);
+
+        // The card stays at its place as a hole, and a copy with no id follows the pointer.
+        expect($page->locator('#card-a'))->toHaveAttribute('data-sortable-hole', '');
+        expect($page->locator('#todo li')->first())->toHaveAttribute('id', 'card-a');
+        $ghost = $page->locator('[data-sortable-ghost]');
+        expect($ghost)->toHaveCount(1);
+        expect($ghost)->toHaveText('a');
+        self::assertSame(0, $ghost->locator('[id]')->count());
+        $box = $ghost->boundingBox();
+        self::assertEqualsWithDelta($d['x'] + $d['width'] / 2 - $a['width'] / 2, $box['x'], 1);
+
+        // The other column opens a gap of the size of the card before card d, and draws no line.
+        expect($page->locator('#card-d'))->toHaveAttribute('data-sortable-gap', 'start');
+        expect($page->locator('#card-d'))->toHaveCSS('margin-top', $a['height'].'px');
+        self::assertSame('none', $page->evaluate('() => getComputedStyle(document.getElementById("done"), "::after").content'));
+
+        $mouse->up();
+        expect($page->locator('#order'))->toHaveExactText('b,c|a,d');
+        expect($ghost)->toHaveCount(0);
+        expect($page->locator('#card-a'))->not()->toHaveAttribute('data-sortable-hole', '');
+        expect($page->locator('#card-d'))->toHaveCSS('margin-top', '0px');
+        // The drag was not a click on the link.
+        self::assertStringNotContainsString('#picked', $page->url());
+    }
+
     public function testKeyboardMovesACard(): void
     {
         $page = $this->visit('/sortable');

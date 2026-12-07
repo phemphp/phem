@@ -1,7 +1,9 @@
 import { Controller } from "@hotwired/stimulus"
+import { joinAgent } from "./phem_agent_members.js"
 import { ClientState, OPEN_ATTRIBUTES } from "./phem_client_state.js"
 import { link } from "./phem_aria.js"
 import { hide, render, show } from "./phem_transition.js"
+import { changeSource } from "./phem_source.js"
 import { linkInput, requiredMessage, unlinkInput } from "./phem_validation.js"
 
 // The attributes of the pressed or checked state.
@@ -73,7 +75,12 @@ const STATE_ATTRIBUTES = new Set(["aria-pressed", "aria-checked", "data-pressed"
 // (`data-starting-style`, `data-ending-style`). With the `keepMounted` value, it does not get
 // `hidden`.
 //
-// Each change by the user dispatches `phem-toggle:change` with `{ checked, indeterminate, value }`.
+// Each change by the user dispatches `phem-toggle:change` with `{ checked, indeterminate, value,
+// source }` (see phem_source.js).
+//
+// The agent bridge (see phem_agent.js) lists a toggle button as a `toggle` with the `pressed` state
+// and the `setPressed(pressed)` action, and a switch or a checkbox as a `switch` or a `checkbox`
+// with the `checked` state and the `setChecked(checked)` action.
 export default class PhemToggleController extends Controller {
   static targets = ["indicator", "input"]
   static values = {
@@ -110,9 +117,11 @@ export default class PhemToggleController extends Controller {
     document.addEventListener("click", this.onLabelClick, options)
 
     this.#render({ animate: false })
+    this.leaveAgent = joinAgent(this)
   }
 
   disconnect() {
+    this.leaveAgent()
     this.checkedState.disconnect()
     this.indeterminateState.disconnect()
     this.listening.abort()
@@ -136,6 +145,20 @@ export default class PhemToggleController extends Controller {
 
   get readOnly() {
     return this.readOnlyValue
+  }
+
+  // The description of the toggle for the agent bridge (see phem_agent_members.js).
+  get agent() {
+    const kind = this.#kind
+    const set = (checked) => {
+      if (typeof checked !== "boolean") throw new Error(`It takes true or false, not ${JSON.stringify(checked)}.`)
+
+      this.setChecked(checked)
+    }
+
+    if (kind === "button") return { kind: "toggle", state: { pressed: this.checked }, disabled: this.disabled || this.readOnly, actions: { setPressed: set } }
+
+    return { kind, state: { checked: this.indeterminate ? "mixed" : this.checked }, disabled: this.disabled || this.readOnly, actions: { setChecked: set } }
   }
 
   // Toggles the state, as a click does. A disabled or read-only element does not change.
@@ -259,7 +282,7 @@ export default class PhemToggleController extends Controller {
     }
 
     const value = input ? (input.disabled ? null : input.value) : (this.hasValueValue ? this.valueValue : null)
-    this.dispatch("change", { detail: { checked: this.checkedValue, indeterminate: this.indeterminate, value, event } })
+    this.dispatch("change", { detail: { checked: this.checkedValue, indeterminate: this.indeterminate, value, event, source: changeSource() } })
   }
 
   #rerender() {

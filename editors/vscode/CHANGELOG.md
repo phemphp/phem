@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.23.0
+
+- The completion of the values of `phem-sortable` shows `marker`: `gap` shows a drag with a hole
+  at the place of the item and a gap at the drop place.
+
 ## 0.22.0
 
 - The completion of the targets of `phem-slider` shows `hiddenInput`: the bound field of a

@@ -247,8 +247,8 @@ if (turboHistory?.started && typeof turboHistory.onPopState === "function") {
 
 // A Turbo visit renders a new page: the modal does not stay in the snapshot of the page, nor in
 // the new page.
-document.addEventListener("turbo:before-cache", () => close())
-document.addEventListener("turbo:before-render", () => close())
+document.addEventListener("turbo:before-cache", () => close({ animate: false }))
+document.addEventListener("turbo:before-render", () => close({ animate: false }))
 
 // Fetches the page of `url` and shows its root in the modal over the page `from`. `push` adds a
 // history entry.
@@ -440,8 +440,9 @@ function create(content, from) {
   return { dialog, from, depth: 1, length: window.history.length, index: null, leaving: false, pinned, stop, unlock }
 }
 
-// Removes the open modal.
-function close() {
+// Removes the open modal. With `animate`, the dialog stays until its close transitions end (see
+// phem.css). A Turbo render removes it at once: the dialog does not go in the snapshot.
+function close({ animate = true } = {}) {
   loading?.abort()
   if (!open) return
 
@@ -450,7 +451,8 @@ function close() {
   stop.abort()
   unlock()
   if (dialog.open) dialog.close()
-  dialog.remove()
+  if (animate) removeAfterTransitions(dialog)
+  else dialog.remove()
 
   // The page under the modal belongs to the URL of the browser again. A #[Url] property that
   // changed while the modal was open gives its URL to the history entry of the page.
@@ -466,6 +468,26 @@ function close() {
 
   document.title = from.title
   syncHead()
+}
+
+// Removes a closed dialog when its close transitions end. While it fades, the page is the page
+// again: the dialog is inert, its `<Head>` tags do not count (`data-phem-modal-closing`, see
+// phem_head.js), and its elements give up their ids, so `getElementById()` and a `<label for>`
+// find the elements of the page. The browser starts a transition when it reads the
+// new styles. It waits only for the animations of the dialog and of its backdrop: an animation of
+// the page in the modal does not hold the close.
+function removeAfterTransitions(dialog) {
+  dialog.inert = true
+  dialog.setAttribute("data-phem-modal-closing", "")
+  for (const el of dialog.querySelectorAll("[id]")) el.removeAttribute("id")
+
+  if (typeof dialog.getAnimations !== "function") return dialog.remove()
+
+  getComputedStyle(dialog).getPropertyValue("opacity")
+  const running = dialog.getAnimations({ subtree: true }).filter((animation) => animation.effect?.target === dialog && animation.effect.getTiming().iterations !== Infinity)
+  if (running.length === 0) return dialog.remove()
+
+  Promise.allSettled(running.map((animation) => animation.finished)).then(() => dialog.remove())
 }
 
 // Gives `url` to the history entry of the page, as updateUrl() of phem_controller.js does.

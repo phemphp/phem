@@ -382,7 +382,7 @@ pub const BUILT_IN: &[BuiltIn] = &[
         summary: "moves the items of a list with the pointer (mouse, touch and pen) and with the keyboard",
         doc: "controllers#sort-a-list-with-drag-and-drop",
         targets: &["item", "handle"],
-        values: &[("group", "String"), ("list", "String"), ("orientation", "String"), ("picked-up-message", "String"), ("moved-message", "String"), ("dropped-message", "String"), ("cancelled-message", "String")],
+        values: &[("group", "String"), ("list", "String"), ("orientation", "String"), ("marker", "String"), ("picked-up-message", "String"), ("moved-message", "String"), ("dropped-message", "String"), ("cancelled-message", "String")],
     },
     BuiltIn {
         name: "phem-tabs",

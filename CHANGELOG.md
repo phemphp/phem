@@ -8,6 +8,20 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- `phem-sortable` has a `marker` value: with `gap`, a drag with the pointer keeps the item as a
+  hole at its place (`data-sortable-hole`), a copy follows the pointer (`data-sortable-ghost`),
+  and the list opens a gap of the size of the item at the drop place (`data-sortable-gap` and
+  `--sortable-gap`, a margin with a transition in `phem.css`). The default is still the line.
+- A press on a link in a `phem-sortable` item starts a drag when it moves: a card whose title is
+  a link drags, and a click with no move opens the link. Before, a press on a link never started
+  a drag.
+
+- The modal of a `phem:modal` link fades and zooms in when it opens, and out when it closes, with
+  a fade of its backdrop (CSS transitions in `phem.css`, none with `prefers-reduced-motion`). A
+  closed dialog stays until its transitions end: it is inert, has `data-phem-modal-closing`, its
+  `<Head>` tags no longer count, and its elements lose their `id`. Before, the dialog showed and
+  went away at once.
+
 - The modal of a `phem:modal` link stays in the center of the screen when the CSS of the app
   resets the margins (the preflight of Tailwind CSS sets `margin: 0`): the default rule of
   `phem.css` sets `margin: auto` on the dialog. Before, the modal showed at the top left.

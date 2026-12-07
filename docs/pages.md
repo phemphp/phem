@@ -686,6 +686,18 @@ dialog[data-phem-modal-route]::backdrop { background: rgb(0 0 0 / 0.8); }
 [data-phem-modal-close] { font-size: 2rem; }
 ```
 
+The modal also fades and zooms in a little when it opens, and does the reverse when it closes, with its backdrop fading along. These are CSS transitions: the open state starts from `@starting-style`, and the closed state is `:not([open])`. Phem keeps a closed dialog on the page until its transitions end, then removes it. While it fades, it's inert and marked with `data-phem-modal-closing`, and its elements drop their `id`s, so the page underneath is fully back. Change the transitions like any other rule, for example to slide the modal up from the bottom on a phone:
+
+```css
+@media (max-width: 40rem) {
+  dialog[data-phem-modal-route] { margin: auto 0 0; transition-property: translate, overlay, display; }
+  dialog[data-phem-modal-route]:not([open]) { translate: 0 100%; }
+  @starting-style { dialog[data-phem-modal-route][open] { translate: 0 100%; } }
+}
+```
+
+`transition: none` turns the animation off. With `prefers-reduced-motion: reduce`, there's none by default.
+
 The close button's screen reader label is "Close". Translate it with `data-phem-modal-close-label` on the document's `<Root>`:
 
 ```php

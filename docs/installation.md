@@ -90,7 +90,7 @@ The stylesheet has these rules:
 - `[data-phem-toast]`, `[data-type]`, `[data-limited]`, `[data-phem-toast-content]`, `[data-phem-toast-description]`, `[data-phem-toast-close]` and the `phem-toast` container: the default toast look, for parts without a `class` attribute.
 - `overscroll-behavior: contain` on a modal `phem-dialog` and its `::backdrop`, so scrolling the dialog doesn't scroll the page.
 - `dialog[data-phem-modal-route]`, its `::backdrop` and `[data-phem-modal-close]`: the default look of a `phem:modal` link's modal (see [Open a page in a modal](pages.md#open-a-page-in-a-modal)).
-- `touch-action: none` on `phem-sortable` handles, no text selection during a drag (`[data-phem-sorting]`), and the drop marker (`[data-drop]::after`).
+- `touch-action: none` on `phem-sortable` handles, no text selection during a drag (`[data-phem-sorting]`), the drop marker (`[data-drop]::after`), and the hole and the gap of the `gap` marker (`[data-sortable-hole]`, `[data-sortable-gap]`).
 
 To restyle them:
 
