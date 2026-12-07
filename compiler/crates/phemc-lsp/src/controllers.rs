@@ -374,7 +374,7 @@ pub const BUILT_IN: &[BuiltIn] = &[
         name: "phem-slider",
         summary: "moves one thumb, or more thumbs for a range, on a track, with the pointer and the keys",
         doc: "controllers#select-a-value-on-a-slider",
-        targets: &["control", "track", "indicator", "thumb", "value", "label"],
+        targets: &["control", "track", "indicator", "thumb", "value", "label", "hiddenInput"],
         values: &[("value", "String"), ("min", "Number"), ("max", "Number"), ("step", "Number"), ("large-step", "Number"), ("min-steps-between-values", "Number"), ("orientation", "String"), ("disabled", "Boolean"), ("thumb-alignment", "String"), ("thumb-collision-behavior", "String"), ("format", "Object"), ("locale", "String")],
     },
     BuiltIn {

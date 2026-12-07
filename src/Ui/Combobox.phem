@@ -19,6 +19,11 @@ use Phem\{Bound, Html, Node};
  * bind the root to a state with `phem:bind`: the browser selects one item (`selectionMode` is
  * `single`), and keeps the selected item in the list. With `multiple`, the browser keeps the items
  * of the chips (a ComboboxChip with a `value`). A ComboboxStatus shows the state of the search.
+ * With `multiple`, `phem:bind` binds the list of the chosen values (`list<string>`): the browser
+ * keeps the choices (`selectionMode` is `multiple`), a hidden `<select multiple>` keeps the values,
+ * and the state gets them with the next event. Render a chip for each bound value. A bound list
+ * keeps the choices in the browser: a choice shows no pending chip while an `onClick` handler of
+ * the item runs, so do not bind a combobox whose handlers save each choice.
  * An item with an `onClick` handler shows its choice before the server answers: with `multiple`,
  * a ComboboxChipTemplate gives the chip. While the handler runs, the ComboboxChipRemove of the
  * chip (or the ComboboxClear) shows a spinner. When the handler fails, it shows a warning, and
@@ -76,7 +81,9 @@ class Combobox
     #[Prop] public ?string $name = null;
     /**
      * The `value` of the selected item, bound to a state with `phem:bind`: the browser selects (the
-     * `single` selection mode, with no `multiple`), and the state gets the value with the next event.
+     * `single` selection mode), and the state gets the value with the next event. With `multiple`,
+     * the list of the chosen values (`list<string>`): the browser keeps the choices (the `multiple`
+     * selection mode).
      */
     #[Prop] public ?Bound $value = null;
     /** The `value` of the item that is selected at first (a list with `multiple`): Base UI `defaultValue`. */
@@ -113,8 +120,8 @@ class Combobox
 
     /**
      * The selection of Base UI: a Combobox with a list of the browser has one selected item, and
-     * its input has no free text, or with `multiple` the chosen items. A bound `value` with no
-     * `multiple` is one selected item. An Autocomplete has no selection.
+     * its input has no free text, or with `multiple` the chosen items. A bound `value` is one
+     * selected item, or the chosen items with `multiple`. An Autocomplete has no selection.
      */
     public function resolvedSelectionMode(): string
     {
@@ -122,19 +129,25 @@ class Combobox
             return $this->selectionMode;
         }
 
-        if ($this->hasClientList()) {
+        if ($this->hasClientList() || null !== $this->value) {
             return $this->multiple ? 'multiple' : 'single';
         }
 
-        return null !== $this->value && !$this->multiple ? 'single' : 'none';
+        return 'none';
     }
 
     /** Whether the item with this `value` is selected: the bound value, or `defaultValue`. */
     public function isSelected(string $value): bool
     {
+        return \in_array($value, $this->selectedValues(), true);
+    }
+
+    /** @return list<string> the values of the selected items: the bound value, or `defaultValue` */
+    public function selectedValues(): array
+    {
         $selected = null !== $this->value ? $this->value->value : $this->defaultValue;
 
-        return \in_array($value, array_map(strval(...), (array) ($selected ?? [])), true);
+        return array_values(array_map(strval(...), (array) ($selected ?? [])));
     }
 
     /**
@@ -159,6 +172,7 @@ class Combobox
         $openOnInputClick = $this->resolvedOpenOnInputClick();
         $highlight = true === $this->autoHighlight ? 'true' : ($this->autoHighlight ?: null);
         $slot = $this->dataSlot();
+        $values = $this->selectedValues();
 
         return (
             <div
@@ -187,6 +201,11 @@ class Combobox
             >
                 {{ children }}
                 {% if (name or value) and 'single' === selectionMode %}<input type="hidden" name={{ name }} phem:bind={{ value }} value={{ defaultValue }} data-phem-combobox-target="value" />{% endif %}
+                {% if value and 'multiple' === selectionMode %}
+                    <select multiple hidden phem:bind={{ value }} data-phem-combobox-target="value">
+                        {% for item in values %}<option value={{ item }}></option>{% endfor %}
+                    </select>
+                {% endif %}
             </div>
         );
     }

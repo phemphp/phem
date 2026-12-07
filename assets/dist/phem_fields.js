@@ -17,6 +17,36 @@ export function fieldsValue(fields, { list = fields[0]?.hasAttribute("data-phem-
   return textValue(first)
 }
 
+// Gives a list of values to a `<select multiple>`, in their order: the field of a custom control
+// that binds a list (`phem:bind`), such as the chosen values of a combobox or the values of a range
+// slider. The options of the server render stay, so the field is dirty only when the values are
+// not the values of the server: an option of the server whose value is in the list is selected
+// (each option gives one value), the others lose their selection, and a value with no such option
+// gets a new option. An option that the browser made and that has no value leaves. The options go
+// in the order of the values. Returns true when the value of the field changed.
+export function setListValue(select, values) {
+  const before = fieldsValue([select])
+  const free = [...select.options].filter((option) => option.defaultSelected)
+
+  const order = []
+  for (const value of values.map(String)) {
+    const at = free.findIndex((option) => option.value === value)
+    const option = at >= 0 ? free.splice(at, 1)[0] : new Option(value, value, false, true)
+    option.selected = true
+    order.push(option)
+  }
+
+  for (const option of [...select.options]) if (!option.defaultSelected && !order.includes(option)) option.remove()
+  for (const option of free) option.selected = false
+
+  const options = [...order, ...free]
+  if (options.some((option, i) => select.options[i] !== option)) select.append(...options)
+
+  const after = fieldsValue([select])
+
+  return before.length !== after.length || before.some((value, i) => value !== after[i])
+}
+
 // The value of a text field. A controller can show a text that is not the value of the user, and
 // give the value of the user in `phemValue` (the inline completion of `phem-combobox`).
 export function textValue(field) {

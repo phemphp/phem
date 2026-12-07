@@ -106,4 +106,30 @@ final class FormsTest extends UiTestCase
             ->assertSelectorExists('[data-phem-slider-thumb-alignment-value="edge"][data-phem-slider-thumb-collision-behavior-value="swap"]')
             ->assertSelectorCount(2, 'input[type="range"][name="price[]"]');
     }
+
+    public function testABoundSliderKeepsItsValueInAHiddenField(): void
+    {
+        $this->mount(self::APP.'SliderBoundDemo')
+            // One thumb: a hidden input with the bound value.
+            ->assertSelectorExists('#volume[data-phem-slider-value-value="40"] > input[type="hidden"][data-phem-slider-target="hiddenInput"][data-phem-bind][value="40"][data-phem-value="40"]')
+            ->assertSelectorExists('#volume [data-phem-slider-target="thumb"] input[type="range"][value="40"]')
+            // A range: a hidden `<select multiple>` with an option for each value.
+            ->assertSelectorExists('#price[data-phem-slider-value-value="[20,60]"] > select[multiple][hidden][data-phem-slider-target="hiddenInput"][data-phem-bind]')
+            ->assertSelectorCount(2, '#price > select option[selected]')
+            ->assertSelectorExists('#price > select option[value="20"][selected] + option[value="60"][selected]')
+            ->assertSelectorTextContains('#price output[data-phem-slider-target="value"]', '20 – 60')
+            // A null value: the thumb shows `defaultValue`, and the hidden input has no value.
+            ->assertSelectorExists('#level[data-phem-slider-value-value="3"] > input[type="hidden"][data-phem-slider-target="hiddenInput"][value=""]')
+            ->assertSelectorExists('#level [data-phem-slider-target="thumb"] input[type="range"][value="3"]');
+    }
+
+    public function testABoundSliderSendsItsValueToTheState(): void
+    {
+        // The browser tests check a range: the controller gives the new values to the `<select>`.
+        $this->mount(self::APP.'SliderBoundDemo')
+            ->fill('#volume > input[type="hidden"]', '75')
+            ->click('#save')
+            ->assertState('volume', 75)
+            ->assertSelectorExists('#volume[data-phem-slider-value-value="75"] > input[type="hidden"][value="75"][data-phem-value="75"]');
+    }
 }

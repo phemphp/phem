@@ -286,6 +286,112 @@ describe("phem-slider", () => {
   })
 })
 
+describe("phem-slider: a bound value", () => {
+  const body = (call = 0) => JSON.parse(fetch.mock.calls[call][1].body)
+  const single = (value = "25") =>
+    slider(`data-phem-slider-value-value="${value}"`).replace("</output>", `</output><input type="hidden" id="hidden" data-phem-bind="c1.volume" data-phem-slider-target="hiddenInput" value="${value}" data-phem-value="${value}">`)
+  const bounds = (values = ["20", "60"]) =>
+    range(`data-phem-slider-value-value="[${values.join(", ")}]"`).replace(
+      "</output>",
+      `</output><select multiple hidden id="hidden" data-phem-bind="c1.price" data-phem-slider-target="hiddenInput">${values.map((v) => `<option value="${v}" selected></option>`).join("")}</select>`,
+    )
+
+  it("sends the value of one thumb with the next event", async () => {
+    await mount(single())
+    const seen = []
+    for (const name of ["input", "change"]) el("hidden").addEventListener(name, () => seen.push(name))
+    respond(single("26"))
+
+    press(el("input-0"), "ArrowRight")
+    expect(el("hidden").value).toBe("26")
+    expect(seen).toEqual(["input", "change"])
+
+    await morphOnSave()
+    expect(body().bound).toEqual({ "c1.volume": "26" })
+    expect(el("hidden").classList.contains("phem-dirty")).toBe(false)
+  })
+
+  it("sends the values of a range as a list", async () => {
+    await mount(bounds())
+    respond(bounds(["20", "61"]))
+
+    press(el("input-1"), "ArrowRight")
+    expect([...el("hidden").selectedOptions].map((o) => o.value)).toEqual(["20", "61"])
+
+    await morphOnSave()
+    expect(body().bound).toEqual({ "c1.price": ["20", "61"] })
+    expect([...el("hidden").selectedOptions].map((o) => o.value)).toEqual(["20", "61"])
+    expect(el("hidden").classList.contains("phem-dirty")).toBe(false)
+  })
+
+  it("is not dirty when the value of the server goes back", async () => {
+    await mount(bounds())
+
+    press(el("input-1"), "ArrowRight")
+    press(el("input-1"), "ArrowLeft")
+    expect([...el("hidden").selectedOptions].map((o) => o.value)).toEqual(["20", "60"])
+    expect(el("hidden").options).toHaveLength(2)
+
+    respond(bounds())
+    await morphOnSave()
+    expect(body().bound ?? {}).toEqual({})
+  })
+
+  it("goes back to the server value when the server does not take the value", async () => {
+    await mount(single())
+    press(el("input-0"), "ArrowRight")
+    expect(el("hidden").value).toBe("26")
+    // The server render keeps 25: it did not take 26.
+    respond(single())
+
+    await morphOnSave()
+    await new Promise((resolve) => setTimeout(resolve, 0))
+
+    expect(body().bound).toEqual({ "c1.volume": "26" })
+    expect(el("hidden").value).toBe("25")
+    expect(state()).toBe("25")
+    expect(el("input-0").value).toBe("25")
+    expect(el("value").textContent).toBe("25")
+    expect(el("hidden").classList.contains("phem-dirty")).toBe(false)
+  })
+
+  it("gives the hidden field a new server value with no dirty state", async () => {
+    await mount(single())
+    press(el("input-0"), "ArrowRight")
+    // The handler sets another value.
+    respond(single("50"))
+
+    await morphOnSave()
+
+    expect(el("hidden").value).toBe("50")
+    expect(el("hidden").classList.contains("phem-dirty")).toBe(false)
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(state()).toBe("50")
+    expect(el("hidden").value).toBe("50")
+  })
+
+  it("warns when an input keeps a range", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {})
+    await mount(range().replace("</output>", '</output><input type="hidden" id="hidden" data-phem-bind="c1.price" data-phem-slider-target="hiddenInput" value="20" data-phem-value="20">'))
+
+    press(el("input-1"), "ArrowRight")
+    press(el("input-1"), "ArrowRight")
+
+    expect(el("hidden").value).toBe("20")
+    expect(warn).toHaveBeenCalledTimes(1)
+    expect(warn.mock.calls[0][0]).toContain("keeps only the first value of a range")
+  })
+
+  it("keeps the value of the server until the user changes a value", async () => {
+    await mount(single("").replace('data-phem-slider-value-value=""', 'data-phem-slider-value-value="0"'))
+
+    expect(el("hidden").value).toBe("")
+    respond(single(""))
+    await morphOnSave()
+    expect(body().bound ?? {}).toEqual({})
+  })
+})
+
 describe("phem-slider: the thumb of a press", () => {
   it("gives the focus to the thumb input with no focus ring", async () => {
     await mount(slider())

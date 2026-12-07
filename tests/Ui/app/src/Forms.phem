@@ -120,3 +120,43 @@ function SliderDemo(): Node
         </Slider>
     );
 }
+
+// `phem:bind` on a Slider: a hidden input keeps one value, and a hidden `<select multiple>` the
+// values of a range.
+#[Component]
+final class SliderBoundDemo
+{
+    #[State] public int $volume = 40;
+    /** @var list<int> */
+    #[State] public array $price = [20, 60];
+    #[State] public ?int $level = null;
+
+    public function save(): void
+    {
+    }
+
+    public function render(): Node
+    {
+        return (
+            <div>
+                <Slider id="volume" phem:bind={{ volume }}>
+                    <SliderControl><SliderTrack><SliderIndicator /><SliderThumb aria-label="Volume" /></SliderTrack></SliderControl>
+                </Slider>
+                <Slider id="price" phem:bind={{ price }}>
+                    <SliderValue />
+                    <SliderControl>
+                        <SliderTrack>
+                            <SliderIndicator />
+                            <SliderThumb index={{ 0 }} aria-label="Minimum price" />
+                            <SliderThumb index={{ 1 }} aria-label="Maximum price" />
+                        </SliderTrack>
+                    </SliderControl>
+                </Slider>
+                <Slider id="level" phem:bind={{ level }} defaultValue={{ 3 }} max={{ 5 }}>
+                    <SliderControl><SliderTrack><SliderIndicator /><SliderThumb aria-label="Level" /></SliderTrack></SliderControl>
+                </Slider>
+                <button id="save" onClick={{ save }}>Save</button>
+            </div>
+        );
+    }
+}

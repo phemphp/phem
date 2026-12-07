@@ -177,6 +177,42 @@ final class PickersTest extends UiTestCase
             ->assertSelectorExists('#langs-item-php[data-selected]');
     }
 
+    public function testABoundMultipleComboboxKeepsTheChosenValuesInAHiddenSelect(): void
+    {
+        $this->mount(self::APP.'ComboboxBoundMultipleDemo')
+            ->assertSelectorExists('#bound-input')
+            ->assertSelectorExists('[data-controller="phem-combobox"][data-phem-combobox-selection-mode-value="multiple"][data-phem-combobox-multiple-value="true"]')
+            // A hidden `<select multiple>` binds the list, with an option for each value, in the order of the state.
+            ->assertSelectorExists('[data-controller="phem-combobox"] > select[multiple][hidden][data-phem-combobox-target="value"][data-phem-bind]:not([name])')
+            ->assertSelectorCount(2, 'select[data-phem-combobox-target="value"] option[selected]')
+            ->assertSelectorExists('select[data-phem-combobox-target="value"] option[value="php"][selected] + option[value="go"][selected]')
+            ->assertSelectorNotExists('input[type="hidden"][data-phem-combobox-target="value"]')
+            // The chips and the items of the bound values are chosen.
+            ->assertSelectorExists('[data-phem-combobox-target="chip"][data-value="go"]:not([hidden])')
+            ->assertSelectorExists('[data-phem-combobox-target="chip"][data-value="js"][hidden]')
+            ->assertSelectorExists('[data-phem-combobox-target="chip"][data-value="php"]:not([hidden])')
+            ->assertSelectorExists('#bound-item-php[data-selected][aria-selected="true"]')
+            ->assertSelectorExists('#bound-item-js:not([data-selected])[aria-selected="false"]');
+    }
+
+    public function testABoundMultipleComboboxSendsTheChosenValuesToTheState(): void
+    {
+        $this->mount(self::APP.'ComboboxBoundMultipleDemo')
+            ->fill('select[data-phem-combobox-target="value"]', ['go'])
+            ->click('#save')
+            ->assertState('languages', ['go'])
+            ->assertSelectorExists('[data-phem-combobox-target="chip"][data-value="php"][hidden]')
+            ->assertSelectorCount(1, 'select[data-phem-combobox-target="value"] option[selected]');
+    }
+
+    public function testABoundListGivesTheMultipleSelectionModeToAListOfTheServer(): void
+    {
+        $this->mount(self::APP.'ComboboxServerBoundMultipleDemo')
+            ->assertSelectorExists('[data-controller="phem-combobox"][data-phem-combobox-selection-mode-value="multiple"]:not([data-phem-combobox-filter-value])')
+            ->assertSelectorExists('select[data-phem-combobox-target="value"] option[value="ada"][selected]')
+            ->assertSelectorExists('[data-phem-combobox-target="chip"][data-value="ada"]:not([hidden])');
+    }
+
     public function testASelectionModeGivesTheSelectionOfAListOfTheServerToTheBrowser(): void
     {
         $html = $this->mount(self::APP.'ComboboxFormDemo')

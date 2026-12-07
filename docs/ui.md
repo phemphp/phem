@@ -78,6 +78,27 @@ Browse every component with live examples, code and API reference on the [Compon
 
 The `format` and `locale` props of `Meter` and `Progress` need PHP's `intl` extension.
 
+## Bind a Component to State
+
+The form components take `phem:bind`, like a plain field: the browser keeps the value while the user works, and the next event sends it to a `#[State]` property (see [Bind a field to state](forms.md#bind-a-field-to-state-without-a-handler)). That gives them live validation and the unsaved changes guard, and the handler reads the state instead of `$e->form`:
+
+```php
+#[State] public string $status = 'open';
+#[State] public int $priority = 2;
+#[State] public array $price = [20, 60];
+#[State] public array $labels = ['bug'];
+```
+
+```php
+<Select phem:bind={{ status }}>…</Select>
+<NumberField phem:bind={{ priority }}>…</NumberField>
+<Slider phem:bind={{ priority }} max={{ 5 }}>…</Slider>
+<Slider phem:bind={{ price }}>…two SliderThumb parts…</Slider>
+<Combobox id="labels" multiple filter="contains" phem:bind={{ labels }}>…</Combobox>
+```
+
+A `Slider` binds a number for one thumb, or an array for a range: a range sends a list of strings, like `['20', '75']`. A `Combobox` with `multiple` binds the list of the chosen values, in the order of the choices. Render a `ComboboxChip` for each bound value, so the user sees it. A bound multiple `Combobox` keeps the choices in the browser, so a choice runs no `onClick` handler round trip with a pending chip: for choices that the server saves at once, don't bind it. When the server doesn't accept a value (a `2.5` for an `int`), the component goes back to the server's value.
+
 ## Customize
 
 The components take their colors, radius and popup shadow from CSS variables named like [shadcn/ui](https://ui.shadcn.com/docs/theming)'s: `bg-background`, `text-foreground`, `border-input`, `bg-primary`… The defaults match the look of Base UI's Tailwind demos. There are no `dark:` classes in the components; the theme sets the dark values.

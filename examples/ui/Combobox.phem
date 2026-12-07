@@ -362,6 +362,72 @@ function ComboboxMultipleDemo(): Node
     );
 }
 
+// The state keeps the chosen languages: the browser shows the chips with no request, and the
+// next event (the click on "Save") sends the list.
+/**
+ * Binding to a state.
+ *
+ * Bind a multiple combobox to a `list<string>` state of the component with `phem:bind`. The browser
+ * keeps the choices, and the next event sends the chosen values, in the order of the choices.
+ * Render a `ComboboxChip` for each item, as in the multiple select: the chips of the bound values
+ * show.
+ */
+#[Component]
+final class ComboboxBoundMultipleDemo
+{
+    /** @var list<string> */
+    #[State] public array $languages = ['ts', 'go'];
+    #[State] public ?string $saved = null;
+
+    public function save(): void
+    {
+        $this->saved = [] === $this->languages ? 'No languages.' : 'Languages: '.implode(', ', $this->languages).'.';
+    }
+
+    public function render(): Node
+    {
+        $options = [
+            'js' => 'JavaScript',
+            'ts' => 'TypeScript',
+            'py' => 'Python',
+            'go' => 'Go',
+            'rust' => 'Rust',
+        ];
+
+        return (
+            <div className="flex flex-col items-start gap-4">
+                <Combobox id="bound-languages" multiple filter="contains" phem:bind={{ languages }} className="max-w-md">
+                    <ComboboxLabel>Favorite languages</ComboboxLabel>
+                    <ComboboxInputGroup>
+                        <ComboboxChips aria-label="Selected languages">
+                            {% for id, label in options %}
+                                <ComboboxChip key={{ id }} value={{ id }} aria-label={{ label }}>
+                                    {{ label }}
+                                    <ComboboxChipRemove aria-label="Remove {{ label }}" />
+                                </ComboboxChip>
+                            {% endfor %}
+                            <ComboboxInput placeholder="e.g. TypeScript" selectedDescription="{count} selected. From the start of the input, press Left Arrow to focus the selected items" />
+                        </ComboboxChips>
+                    </ComboboxInputGroup>
+                    <ComboboxPopup className="duration-150">
+                        <ComboboxEmpty className="py-2">No languages found.</ComboboxEmpty>
+                        <ComboboxList className="max-h-[min(var(--available-height),24.5rem)] scroll-py-0 data-empty:py-1">
+                            {% for id, label in options %}
+                                <ComboboxItem key={{ id }} value={{ id }}>
+                                    <ComboboxItemIndicator />
+                                    <ComboboxItemLabel>{{ label }}</ComboboxItemLabel>
+                                </ComboboxItem>
+                            {% endfor %}
+                        </ComboboxList>
+                    </ComboboxPopup>
+                </Combobox>
+                <Button onClick={{ save }}>Save</Button>
+                <p role="status" className="text-sm empty:hidden">{{ saved }}</p>
+            </div>
+        );
+    }
+}
+
 /**
  * Grouped.
  *

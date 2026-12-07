@@ -6,7 +6,7 @@ import { Popup } from "./phem_popup.js"
 import { positionOptions, positionValues } from "./phem_position.js"
 import { isDisabled, leaveList, nextItem } from "./phem_roving.js"
 import { controlWhileOpen, link } from "./phem_aria.js"
-import { textValue } from "./phem_fields.js"
+import { setListValue, textValue } from "./phem_fields.js"
 import { PendingChoices } from "./phem_pending_choices.js"
 import { isComposing } from "./phem_keys.js"
 
@@ -109,6 +109,9 @@ import { isComposing } from "./phem_keys.js"
 // (`{count}` is the number of the values), and a `chips` target (the box of the chips, which gets
 // `role="toolbar"`) keeps its `aria-label`. With no value, they lose it. The form fields of a
 // hidden chip (a hidden input with the value) are disabled: a form sends only the chosen values.
+// A `value` target that is a `<select multiple>` (the field of a bound list, `phem:bind`) gets the
+// values (see setListValue() in phem_fields.js): a change of the user sends its `input` and
+// `change` events.
 //
 // The `multiple` selection mode also works with a list of the server, for a form that sends the
 // choices on submit: the server searches, and the browser keeps the chosen items. The first
@@ -364,6 +367,7 @@ export default class PhemComboboxController extends Controller {
     this.element.addEventListener("phem:queue", this.onQueue, options)
     this.element.addEventListener("phem:send", this.onSend, options)
     this.element.addEventListener("phem:done", this.onDone, options)
+    this.element.addEventListener("phem:reset", this.onReset, options)
     // A morph of the combobox, or of an element around it: the items of a grid go back to their
     // first rows before the morph compares them with the server render.
     document.addEventListener("turbo:before-morph-element", this.onBeforeAnyMorph, options)
@@ -788,6 +792,15 @@ export default class PhemComboboxController extends Controller {
     else if (this.serverSelection === undefined) this.serverSelection = null
   }
 
+  // The server did not take the values of a bound list: phem gave the `<select>` the server values
+  // again (`phem:reset`), and the chips and the items show them.
+  onReset = (event) => {
+    if (!this.#listFields.includes(event.target)) return
+
+    this.values = selectedValues(event.target)
+    this.#render()
+  }
+
   // An event of the input waits: the `status` parts keep their state. The event of a click on an
   // item is a choice that shows at once.
   onQueue = (event) => {
@@ -1137,6 +1150,11 @@ export default class PhemComboboxController extends Controller {
   // The `multiple` selection mode: the new values, and the item that the user chose (or null).
   #choose(values, item) {
     this.values = values
+
+    for (const el of this.#listFields) {
+      if (setListValue(el, values)) for (const type of ["input", "change"]) el.dispatchEvent(new Event(type, { bubbles: true }))
+    }
+
     this.dispatch("change", { detail: { item, value: [...values] } })
   }
 
@@ -1475,14 +1493,16 @@ export default class PhemComboboxController extends Controller {
     for (const el of this.valueTargets) if (el instanceof HTMLInputElement && el.value === "") el.value = value
   }
 
-  // The first values of the `multiple` selection mode: the items that the server renders with
+  // The first values of the `multiple` selection mode: the selected options of a bound list (a
+  // value with no chip and no item stays), the items that the server renders with
   // `data-selected`, and the chips with a `data-value` that it shows (a list of the server has no
   // item before the user types).
   #takeFirstValues() {
+    const bound = this.#listFields.flatMap(selectedValues)
     const items = this.itemTargets.filter((el) => el.hasAttribute("data-selected")).map(valueOf)
     const chips = this.chipTargets.filter((el) => el.hasAttribute("data-value") && !el.hidden).map((el) => el.getAttribute("data-value"))
 
-    this.values = [...new Set([...chips, ...items])]
+    this.values = [...new Set([...bound, ...chips, ...items])]
   }
 
   // The state: the open popup, the highlight and the ARIA attributes.
@@ -1514,7 +1534,7 @@ export default class PhemComboboxController extends Controller {
     // A `value` target that is not an input shows the label of the selection, or its `placeholder`.
     const label = this.#selectedItem ? this.#labelOf(this.#selectedItem) : null
     for (const el of this.valueTargets) {
-      if (el instanceof HTMLInputElement) continue
+      if (el instanceof HTMLInputElement || el instanceof HTMLSelectElement) continue
 
       const text = label ?? el.getAttribute("placeholder") ?? ""
       if (el.textContent !== text) el.textContent = text
@@ -1678,6 +1698,8 @@ export default class PhemComboboxController extends Controller {
   #renderChips() {
     if (!this.#selectingMany) return
 
+    for (const el of this.#listFields) setListValue(el, this.values)
+
     const chips = this.chipTargets.filter((el) => el.hasAttribute("data-value"))
     for (const chip of chips) {
       chip.hidden = !this.values.includes(chip.getAttribute("data-value"))
@@ -1812,6 +1834,12 @@ export default class PhemComboboxController extends Controller {
   // The trigger has a `value` target that shows the label of the selected item.
   #showsValue(trigger) {
     return this.#selecting && this.valueTargets.some((el) => !(el instanceof HTMLInputElement) && trigger.contains(el))
+  }
+
+  // The `value` targets of the `multiple` selection mode that keep the list of the values: a
+  // `<select multiple>`.
+  get #listFields() {
+    return this.#selectingMany ? this.valueTargets.filter((el) => el instanceof HTMLSelectElement && el.multiple) : []
   }
 
   // The popup that has the input and a list: a searchable select. Null when the input is out of
@@ -2003,4 +2031,9 @@ function activeDescendant(input, item) {
   if (!item) input.removeAttribute("aria-activedescendant")
   else if (id) input.setAttribute("aria-activedescendant", id)
   else if ("ariaActiveDescendantElement" in input && input.ariaActiveDescendantElement !== item) input.ariaActiveDescendantElement = item
+}
+
+// The values of the selected options of a `<select>`.
+function selectedValues(select) {
+  return [...select.selectedOptions].map((option) => option.value)
 }

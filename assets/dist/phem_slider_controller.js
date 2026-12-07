@@ -2,6 +2,7 @@ import { Controller } from "@hotwired/stimulus"
 import { ClientState } from "./phem_client_state.js"
 import { link } from "./phem_aria.js"
 import { clamp, clean, flag, nextStep, numberFormat, roundToStep, sendEvents } from "./phem_number.js"
+import { setListValue } from "./phem_fields.js"
 
 // The `phem-slider` controller: one thumb, or more thumbs for a range, on a track, with the
 // pointer and the keyboard. Each thumb has a native `<input type="range">` for the ARIA and the
@@ -51,11 +52,18 @@ import { clamp, clean, flag, nextStep, numberFormat, roundToStep, sendEvents } f
 // `Intl.NumberFormat`, as JSON), separated by " – ". All the parts get `data-orientation`,
 // `data-disabled` and `data-dragging` (while the user drags), and the thumbs `data-index`.
 //
+// The `hiddenInput` targets keep the value for a bound field (`phem:bind`): an `<input>` gets the
+// value of one thumb, and a `<select multiple>` gets the values of a range (see setListValue() in
+// phem_fields.js). They keep the value of the server render until the user changes a value: a
+// bound value that the slider cannot show (null, or out of the limits) does not make them dirty.
+// A value that the server does not take (`phem:reset` on the field) puts the thumbs back on the
+// server value. An `<input>` keeps one value: with a range, the controller warns in the console.
+//
 // A change of a value dispatches `phem-slider:change` ({ value, values, index, reason }) and sends
-// `input` on the inputs that change. The end of a change (the release of the pointer, a key)
-// dispatches `phem-slider:commit` and sends `change`.
+// `input` on the inputs that change and on the `hiddenInput` targets. The end of a change (the
+// release of the pointer, a key) dispatches `phem-slider:commit` and sends `change`.
 export default class PhemSliderController extends Controller {
-  static targets = ["control", "track", "indicator", "thumb", "value", "label"]
+  static targets = ["control", "track", "indicator", "thumb", "value", "label", "hiddenInput"]
   static values = {
     value: String,
     min: { type: Number, default: 0 },
@@ -74,6 +82,8 @@ export default class PhemSliderController extends Controller {
   connect() {
     this.values = this.#read()
     this.committed = [...this.values]
+    // The user changed a value: the `hiddenInput` targets get the values.
+    this.edited = false
     this.lastUsed = -1
     this.pressed = -1
     this.dragging = false
@@ -82,7 +92,11 @@ export default class PhemSliderController extends Controller {
     this.state = new ClientState(this, {
       value: "value",
       owns: (el, name) => this.#owns(el, name),
-      morphed: () => this.#render(),
+      // The morph can give a new server value: the hidden fields get it, not the old values.
+      morphed: () => {
+        this.#take()
+        this.#render()
+      },
     })
     this.state.connect()
 
@@ -91,6 +105,7 @@ export default class PhemSliderController extends Controller {
     this.element.addEventListener("pointerdown", this.onPointerdown, options)
     this.element.addEventListener("keydown", this.onKeydown, options)
     this.element.addEventListener("input", this.onInput, options)
+    this.element.addEventListener("phem:reset", this.onReset, options)
 
     this.#render()
   }
@@ -104,14 +119,27 @@ export default class PhemSliderController extends Controller {
 
   // A server render with a new `value` value, or a change of the value by a script.
   valueValueChanged() {
-    if (!this.rendered) return
+    if (this.rendered && this.#take()) this.#render()
+  }
 
+  // The server did not take the value of a bound field: phem gave the field the server value again
+  // (`phem:reset`), and the thumbs go back to the server value.
+  onReset = (event) => {
+    if (!this.hiddenInputTargets.includes(event.target)) return
+
+    this.edited = false
+    this.valueValue = this.state.server ?? ""
+  }
+
+  // Takes the values of the `value` value. Returns whether they changed.
+  #take() {
     const values = this.#read()
-    if (same(values, this.values)) return
+    if (same(values, this.values)) return false
 
     this.values = values
     this.committed = [...values]
-    this.#render()
+
+    return true
   }
 
   // A target that the morph adds gets the state.
@@ -127,6 +155,10 @@ export default class PhemSliderController extends Controller {
   }
 
   valueTargetConnected() {
+    if (this.rendered) this.#render()
+  }
+
+  hiddenInputTargetConnected() {
     if (this.rendered) this.#render()
   }
 
@@ -231,9 +263,10 @@ export default class PhemSliderController extends Controller {
 
     const changed = this.#inputs.filter((input, i) => input && values[i] !== this.values[i])
     this.values = values
+    this.edited = true
     this.#write()
     this.#render()
-    this.#send(changed, "input")
+    this.#send([...changed, ...this.hiddenInputTargets], "input")
 
     this.dispatch("change", { detail: { value: this.#external, values: [...values], index: this.lastUsed, reason } })
 
@@ -281,7 +314,7 @@ export default class PhemSliderController extends Controller {
 
     const changed = this.#inputs.filter((input, i) => input && this.values[i] !== start[i])
     this.committed = [...this.values]
-    if (!native) this.#send(changed, "change")
+    this.#send([...(native ? [] : changed), ...this.hiddenInputTargets], "change")
 
     this.dispatch("commit", { detail: { value: this.#external, values: [...this.values], reason } })
   }
@@ -433,6 +466,17 @@ export default class PhemSliderController extends Controller {
     this.thumbTargets.forEach((thumb, i) => this.#renderThumb(thumb, Math.min(i, this.values.length - 1), vertical))
 
     this.#renderIndicator(vertical)
+
+    for (const el of this.edited ? this.hiddenInputTargets : []) {
+      if (el instanceof HTMLSelectElement) setListValue(el, this.values)
+      else el.value = String(this.values[0])
+
+      // A range needs a list: an `<input>` keeps only the first value.
+      if (!(el instanceof HTMLSelectElement) && this.values.length > 1 && !this.warned) {
+        this.warned = true
+        console.warn("[phem] phem-slider: an <input> `hiddenInput` keeps only the first value of a range. Bind the range to an array (a <select multiple>).", this.element)
+      }
+    }
 
     const text = this.values.map((v) => this.#format(v)).join(" – ")
     for (const el of this.valueTargets) {

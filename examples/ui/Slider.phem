@@ -2,11 +2,11 @@
 
 namespace Phem\Ui\Examples;
 
-use Phem\Attribute\Component;
+use Phem\Attribute\{Component, State};
 use Phem\Node;
 use Phem\Ui\{Field, Fieldset, Orientation, Slider};
 
-use function Phem\Ui\{FieldsetLegend, Form, SliderControl, SliderIndicator, SliderLabel, SliderThumb, SliderTrack, SliderValue};
+use function Phem\Ui\{Button, FieldsetLegend, Form, SliderControl, SliderIndicator, SliderLabel, SliderThumb, SliderTrack, SliderValue};
 
 /**
  * An easily stylable range input.
@@ -231,4 +231,59 @@ function SliderFormDemo(): Node
             </Field>
         </Form>
     );
+}
+
+// The state keeps the values: the browser moves the thumbs, and the next event (the click on
+// "Save") sends them. A form with `phem:bind` fields gets the values in the state, not in
+// `$e->form`, so they also get live validation and the unsaved changes guard.
+/**
+ * Binding to a state.
+ *
+ * Bind a slider to a state of the component with `phem:bind`: a number for one thumb, or a list for
+ * a range. The browser moves the thumbs with no request, and the next event sends the values. A
+ * range gives a list of strings, such as `['25', '75']`.
+ */
+#[Component]
+final class SliderBoundDemo
+{
+    #[State] public int $volume = 50;
+    /** @var list<int|string> */
+    #[State] public array $price = [25, 75];
+    #[State] public ?string $saved = null;
+
+    public function save(): void
+    {
+        $this->saved = 'Volume '.$this->volume.', price '.implode(' – ', $this->price).'.';
+    }
+
+    public function render(): Node
+    {
+        return (
+            <div className="flex flex-col items-center gap-6">
+                <Slider phem:bind={{ volume }}>
+                    <SliderLabel>Volume</SliderLabel>
+                    <SliderValue />
+                    <SliderControl>
+                        <SliderTrack>
+                            <SliderIndicator />
+                            <SliderThumb />
+                        </SliderTrack>
+                    </SliderControl>
+                </Slider>
+                <Slider phem:bind={{ price }}>
+                    <SliderLabel>Price</SliderLabel>
+                    <SliderValue />
+                    <SliderControl>
+                        <SliderTrack>
+                            <SliderIndicator />
+                            <SliderThumb index={{ 0 }} aria-label="Minimum price" />
+                            <SliderThumb index={{ 1 }} aria-label="Maximum price" />
+                        </SliderTrack>
+                    </SliderControl>
+                </Slider>
+                <Button onClick={{ save }}>Save</Button>
+                <p role="status" className="text-sm empty:hidden">{{ saved }}</p>
+            </div>
+        );
+    }
 }

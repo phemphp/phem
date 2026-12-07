@@ -318,6 +318,50 @@ final class FormsTest extends BaseUiTestCase
         expect($hero->locator('[data-slot="slider-thumb"]'))->not()->toHaveAttribute('data-dragging', '');
     }
 
+    public function testABoundSliderSendsItsValuesWithTheNextEvent(): void
+    {
+        $page = $this->visitComponent('slider');
+        $bound = $page->getByRole('region', ['name' => 'Binding to a state']);
+        $volume = $bound->getByRole('slider', ['name' => 'Volume']);
+        $min = $bound->getByRole('slider', ['name' => 'Minimum price']);
+        $max = $bound->getByRole('slider', ['name' => 'Maximum price']);
+        $status = $bound->locator('p[role="status"]');
+
+        // The page records the events: a move of a thumb sends no request.
+        $page->evaluate("() => { window.sent = 0; document.addEventListener('phem:send', () => window.sent++, true) }");
+
+        $volume->focus();
+        $page->keyboard()->press('ArrowRight');
+        $page->keyboard()->press('ArrowRight');
+        $max->focus();
+        $page->keyboard()->press('PageUp');
+        $min->focus();
+        $page->keyboard()->press('Home');
+        expect($volume)->toHaveValue('52');
+        self::assertSame(0, $page->evaluate('() => window.sent'));
+
+        // The click on "Save" sends the bound values: the handler reads them in the state.
+        $bound->getByRole('button', ['name' => 'Save'])->click();
+        expect($status)->toHaveText('Volume 52, price 0 – 85.');
+        expect($volume)->toHaveValue('52');
+        expect($min)->toHaveValue('0');
+        expect($max)->toHaveValue('85');
+        expect($bound->locator('.phem-dirty'))->toHaveCount(0);
+
+        // A value that goes back to the value of the state is not a change.
+        $volume->focus();
+        $page->keyboard()->press('ArrowRight');
+        expect($bound->locator('input[type="hidden"].phem-dirty'))->toHaveCount(1);
+        $page->keyboard()->press('ArrowLeft');
+        expect($bound->locator('.phem-dirty'))->toHaveCount(0);
+
+        // The list of the range gets the new values too.
+        $max->focus();
+        $page->keyboard()->press('End');
+        $bound->getByRole('button', ['name' => 'Save'])->click();
+        expect($status)->toHaveText('Volume 52, price 0 – 100.');
+    }
+
     public function testSliderExamples(): void
     {
         $page = $this->visitComponent('slider');

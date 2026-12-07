@@ -1085,6 +1085,26 @@ Clicking an item toggles its value and shows or hides its chip, in the order of 
 
 Items rendered with `data-selected`, and chips rendered without `hidden`, are the initial values. To submit the values with a form, put a hidden input in each chip (`<input type="hidden" name="languages" value="js">`): the fields of a hidden chip are disabled.
 
+### Bind the Chosen Values to State
+
+To keep the chosen values in a `#[State]` array instead of sending them with a form, add a hidden `<select multiple>` with `phem:bind` as a `value` part. Phem renders a selected option for each bound value, and the controller keeps the options in step with the chips:
+
+```php
+#[State] public array $languages = ['ts', 'go'];
+```
+
+```php
+<div data-controller="phem-combobox" data-phem-combobox-filter-value="contains"
+     data-phem-combobox-selection-mode-value="multiple" data-phem-combobox-multiple-value="true">
+    <!-- the chips and the list, as above -->
+    <select multiple hidden phem:bind={{ languages }} data-phem-combobox-target="value">
+        {% for id in languages %}<option value={{ id }}></option>{% endfor %}
+    </select>
+</div>
+```
+
+Choosing or removing an item fires `input` and `change` on the `<select>`, and the next event sends the list in the order of the choices, like `['go', 'rust']`. Going back to the server's values isn't a change, so the field isn't dirty. The `<select>` also gives the first values, so a bound value with no chip on the page isn't lost, and a value the server rejects goes back to the server's list. A bound list keeps the choices in the browser, so don't bind a combobox whose item handlers save each choice: those choices lose their pending chip. The `Combobox` [Base UI component](ui.md) renders this field for you when you bind it with `multiple`: `<Combobox multiple phem:bind={{ languages }}>`.
+
 ### Choose More Than One Item of a List of the Server
 
 The `multiple` mode works with a server list too, for a form that sends the choices on submit. The items have no `onClick`, and a choice adds a chip from the `chipTemplate`. `{label}` becomes the item's label, and `{value}` (in attributes) its value:
@@ -2191,6 +2211,31 @@ Pressing the `control` moves the nearest thumb there and starts a drag. Thumbs s
 | `disabled` | `false` | Ignores the user |
 | `format` | none | `Intl.NumberFormat` options as JSON, for the `value` part and `aria-valuetext` |
 | `locale` | the browser's | The locale of the format |
+
+### Bind a Slider to State
+
+Add a hidden field with `phem:bind` as a `hiddenInput` part, and the slider writes its value there. Use an `<input type="hidden">` for one thumb, or a `<select multiple>` for a range:
+
+```php
+#[State] public int $volume = 50;
+#[State] public array $price = [20, 60];
+```
+
+```php
+<div data-controller="phem-slider" data-phem-slider-value-value={{ volume }}>
+    <!-- the parts, as above -->
+    <input type="hidden" phem:bind={{ volume }} data-phem-slider-target="hiddenInput">
+</div>
+
+<div data-controller="phem-slider" data-phem-slider-value-value={{ price|json_encode }}>
+    <!-- the parts, as above -->
+    <select multiple hidden phem:bind={{ price }} data-phem-slider-target="hiddenInput">
+        {% for value in price %}<option value={{ value }}></option>{% endfor %}
+    </select>
+</div>
+```
+
+The field fires `input` while the thumb moves and `change` at the end, and the next event sends the value: a number for one thumb, or a list of strings like `['20', '75']` for a range. Until the user moves a thumb, the field keeps the server's value, so a `null` state or a value outside the limits doesn't make it dirty. When the server rejects the value, the thumbs go back to the server's value. Bind a range to a `<select multiple>`: an `<input>` keeps only the first value, and the controller warns in the console. The `Slider` [Base UI component](ui.md) renders this field for you: `<Slider phem:bind={{ volume }}>`.
 
 ### Slider Keyboard
 

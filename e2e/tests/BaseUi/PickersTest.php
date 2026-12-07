@@ -212,6 +212,47 @@ final class PickersTest extends BaseUiTestCase
         self::assertSame('form', end($senders));
     }
 
+    public function testABoundMultipleComboboxSendsTheChosenValuesWithTheNextEvent(): void
+    {
+        $page = $this->visitComponent('combobox');
+        $bound = $page->getByRole('region', ['name' => 'Binding to a state']);
+        $input = $bound->getByRole('combobox', ['name' => 'Favorite languages']);
+        $chips = $bound->locator('[data-phem-combobox-target="chip"]:visible');
+        $status = $bound->getByRole('status');
+
+        // The chips of the bound values show.
+        expect($chips)->toHaveCount(2);
+        expect($chips->nth(0))->toHaveText('TypeScript');
+        expect($chips->nth(1))->toHaveText('Go');
+
+        // A choice sends no request.
+        $page->evaluate("() => { window.sent = 0; document.addEventListener('phem:send', () => window.sent++, true) }");
+        $input->click();
+        $page->getByRole('option', ['name' => 'Rust'])->click();
+        $page->keyboard()->press('Escape');
+        $bound->getByRole('button', ['name' => 'Remove TypeScript'])->click();
+        expect($chips)->toHaveCount(2);
+        expect($chips->nth(0))->toHaveText('Go');
+        expect($chips->nth(1))->toHaveText('Rust');
+        self::assertSame(0, $page->evaluate('() => window.sent'));
+
+        // The click on "Save" sends the list, in the order of the choices.
+        $bound->getByRole('button', ['name' => 'Save'])->click();
+        expect($status)->toHaveText('Languages: go, rust.');
+        expect($chips)->toHaveCount(2);
+        expect($chips->nth(0))->toHaveText('Go');
+        expect($chips->nth(1))->toHaveText('Rust');
+        expect($bound->locator('.phem-dirty'))->toHaveCount(0);
+
+        // The clear of all the chips sends an empty list.
+        $input->focus();
+        $page->keyboard()->press('Escape');
+        expect($chips)->toHaveCount(0);
+        $bound->getByRole('button', ['name' => 'Save'])->click();
+        expect($status)->toHaveText('No languages.');
+        expect($chips)->toHaveCount(0);
+    }
+
     public function testComboboxAsyncSearchShowsAChoiceBeforeTheAnswer(): void
     {
         $page = $this->visitComponent('combobox');

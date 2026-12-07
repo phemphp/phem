@@ -8,6 +8,18 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- The `Slider` and the `Combobox` with `multiple` of `Phem\Ui` take `phem:bind`: a `Slider` binds
+  a number (one thumb) or a list (a range), and a multiple `Combobox` binds the `list<string>` of
+  the chosen values, in the order of the choices. A bound multiple `Combobox` gets the `multiple`
+  selection mode, also with a list of the server, and a hidden `<select multiple>` keeps the
+  values. The `phem-slider` controller has a `hiddenInput` target (an `<input>` for one value, a
+  `<select multiple>` for a range), and the `phem-combobox` controller gives the chosen values to
+  a `value` target that is a `<select multiple>`. Such a list field is dirty only when its values
+  are not the values of the server. A value that the server does not take puts the slider and the
+  chips back on the server value. The bound `<select>` gives the first values of the combobox, so
+  a bound value with no chip is not lost. A bound multiple `Combobox` keeps the choices in the
+  browser: its choices show no pending chip. An `<input>` `hiddenInput` keeps only the first value
+  of a range, and `phem-slider` warns in the console.
 - `data-phem-guard-unsaved={{ expr }}` on a `data-phem-guard` element makes the guard ask while
   the value is true, even when no field is dirty: with `phem:live`, or after another event of the
   page, the server has every bound value, but the changes are not saved. All the questions of the

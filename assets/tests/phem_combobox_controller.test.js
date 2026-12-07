@@ -1630,8 +1630,9 @@ describe("phem-combobox", () => {
 
     describe("with the multiple selection mode", () => {
       // The languages: the server renders a chip and an item for each one, one time.
-      function languages({ chosen = [] } = {}) {
+      function languages({ chosen = [], bound = false } = {}) {
         const names = { js: "JavaScript", ts: "TypeScript", go: "Go" }
+        const field = bound ? `<select multiple hidden id="field" data-phem-bind="c1.languages" data-phem-combobox-target="value">${chosen.map((v) => `<option value="${v}" selected></option>`).join("")}</select>` : ""
         const chip = (v) => `<span id="chip-${v}" data-phem-combobox-target="chip" data-value="${v}"${chosen.includes(v) ? "" : " hidden"}>${names[v]}<button id="remove-${v}" data-phem-combobox-target="chipRemove" aria-label="Remove ${names[v]}">×</button></span>`
         const item = (v) => `<li id="lang-${v}" data-phem-combobox-target="item" data-value="${v}"${chosen.includes(v) ? " data-selected" : ""}>${names[v]}</li>`
 
@@ -1647,10 +1648,117 @@ describe("phem-combobox", () => {
               <ul id="list" data-phem-combobox-target="list">${Object.keys(names).map(item).join("")}</ul>
             </div>
             <button id="refresh" data-phem-on-click="c1.refresh">Refresh</button>
+            ${field}
           </div>`
       }
 
       const chips = () => [...$("chips").children].filter((el) => el.matches("[data-phem-combobox-target=chip]") && !el.hidden).map((el) => el.id)
+
+      describe("bound to a list (phem:bind)", () => {
+        const body = () => JSON.parse(fetch.mock.calls[0][1].body)
+        const values = () => [...$("field").selectedOptions].map((o) => o.value)
+
+        it("sends the chosen values in the order of the choices with the next event", async () => {
+          await mount(languages({ chosen: ["go"], bound: true }))
+          const seen = []
+          for (const name of ["input", "change"]) $("field").addEventListener(name, () => seen.push(name))
+          $("input").focus()
+          press("ArrowDown")
+
+          $("lang-ts").click()
+          $("lang-go").click()
+          $("lang-js").click()
+          expect(values()).toEqual(["ts", "js"])
+          expect(seen).toEqual(["input", "change", "input", "change", "input", "change"])
+
+          respond(languages({ chosen: ["ts", "js"], bound: true }))
+          const done = nextDone()
+          $("refresh").click()
+          await done
+
+          expect(body().bound).toEqual({ "c1.languages": ["ts", "js"] })
+          expect(chips().sort()).toEqual(["chip-js", "chip-ts"])
+          expect(values().sort()).toEqual(["js", "ts"])
+          expect($("field").classList.contains("phem-dirty")).toBe(false)
+        })
+
+        it("sends an empty list when the user removes all the values", async () => {
+          await mount(languages({ chosen: ["js", "go"], bound: true }))
+          $("clear").click()
+          expect(values()).toEqual([])
+
+          respond(languages({ bound: true }))
+          const done = nextDone()
+          $("refresh").click()
+          await done
+
+          expect(body().bound).toEqual({ "c1.languages": [] })
+        })
+
+        it("sends nothing when the values are the values of the server again", async () => {
+          await mount(languages({ chosen: ["js"], bound: true }))
+          $("remove-js").click()
+          $("input").focus()
+          press("ArrowDown")
+          $("lang-js").click()
+          expect(values()).toEqual(["js"])
+          expect($("field").options).toHaveLength(1)
+
+          respond(languages({ chosen: ["js"], bound: true }))
+          const done = nextDone()
+          $("refresh").click()
+          await done
+
+          expect(body().bound ?? {}).toEqual({})
+        })
+
+        it("goes back to the server values when the server does not take the values", async () => {
+          await mount(languages({ chosen: ["js"], bound: true }))
+          $("input").focus()
+          press("ArrowDown")
+          $("lang-go").click()
+          expect(values()).toEqual(["js", "go"])
+
+          // The server render keeps ["js"]: it did not take the new list.
+          respond(languages({ chosen: ["js"], bound: true }))
+          const done = nextDone()
+          $("refresh").click()
+          await done
+          await new Promise((resolve) => setTimeout(resolve, 0))
+
+          expect(body().bound).toEqual({ "c1.languages": ["js", "go"] })
+          expect(values()).toEqual(["js"])
+          expect(chips()).toEqual(["chip-js"])
+          expect($("lang-go").hasAttribute("data-selected")).toBe(false)
+          expect($("field").classList.contains("phem-dirty")).toBe(false)
+        })
+
+        it("keeps a bound value that has no chip and no item", async () => {
+          // The server renders no chip for "rust": the `<select>` still gives the value.
+          await mount(languages({ chosen: ["js"], bound: true }).replace('<option value="js" selected></option>', '<option value="rust" selected></option><option value="js" selected></option>'))
+          expect(values()).toEqual(["rust", "js"])
+
+          respond(languages({ chosen: ["js"], bound: true }))
+          const done = nextDone()
+          $("refresh").click()
+          await done
+
+          expect(body().bound ?? {}).toEqual({})
+        })
+
+        it("takes the values of a server render", async () => {
+          await mount(languages({ chosen: ["js"], bound: true }))
+
+          respond(languages({ chosen: ["go"], bound: true }))
+          const done = nextDone()
+          $("refresh").click()
+          await done
+
+          expect(chips()).toEqual(["chip-go"])
+          expect(values()).toEqual(["go"])
+          expect($("field").classList.contains("phem-dirty")).toBe(false)
+        })
+      })
 
       it("removes all the values with Escape on a closed popup, as in Base UI", async () => {
         await mount(languages({ chosen: ["js", "go"] }))

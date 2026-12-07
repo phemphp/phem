@@ -3,14 +3,16 @@
 namespace Phem\Ui;
 
 use Phem\Attribute\{Component, Context, Prop, Provide};
-use Phem\{Html, Node};
+use Phem\{Bound, Html, Node};
 
 /**
  * A value, or a range, on a track: Base UI Slider.Root, on the `phem-slider` controller.
  *
  * `defaultValue` is a number for one thumb, or a list for a range: put one SliderThumb for each
  * value, with its `index`. The server render places the thumbs, so they do not move when the
- * controller starts.
+ * controller starts. Bind it to a state of the app with `phem:bind`: a number for one thumb, or a
+ * list of numbers for a range (bind a range to an array: the field of a number keeps only the
+ * first value). A hidden field keeps the value, and the state gets it with the next event.
  *
  * @aliases range, range input, range slider
  */
@@ -27,6 +29,11 @@ class Slider
     #[Prop] public bool $disabled = false;
     /** The name of the inputs of the thumbs in a form. A thumb can have its own `name`. */
     #[Prop] public ?string $name = null;
+    /**
+     * The value, bound to a state with `phem:bind`: a number (`int` or `float`) for one thumb, or a
+     * list for a range (the state gets a list of strings). A null value shows `defaultValue`.
+     */
+    #[Prop] public ?Bound $value = null;
     /** `center` (the center of a thumb at `min` and `max` is on the edge) or `edge` (the thumb stays in the control). */
     #[Prop] public string $thumbAlignment = 'center';
     /** What a thumb does when it meets another thumb during a drag: `push`, `swap` or `none`. */
@@ -36,10 +43,28 @@ class Slider
     #[Prop] public ?Html $children = null;
     #[Prop(rest: true)] public array $attrs = [];
 
+    /** The bound value, or `defaultValue`. */
+    public function current(): float|array
+    {
+        $bound = $this->value?->value;
+
+        if (is_array($bound)) {
+            return $bound;
+        }
+
+        return is_numeric($bound) ? (float) $bound : $this->defaultValue;
+    }
+
     /** @return list<float> */
     public function values(): array
     {
-        return array_map(floatval(...), (array) $this->defaultValue);
+        return array_values(array_map(floatval(...), (array) $this->current()));
+    }
+
+    /** Whether the slider is a range: a list of values. */
+    public function isRange(): bool
+    {
+        return is_array($this->current());
     }
 
     public function percent(float $value): float
@@ -54,7 +79,9 @@ class Slider
 
     public function render(): Node
     {
-        $value = json_encode(is_array($this->defaultValue) ? $this->values() : (float) $this->defaultValue);
+        $range = $this->isRange();
+        $json = json_encode($range ? $this->values() : (float) $this->current());
+        $bound = (array) ($this->value?->value ?? []);
         $formatJson = null === $this->format ? null : json_encode($this->format);
 
         return (
@@ -64,7 +91,7 @@ class Slider
                 data-orientation={{ orientation.value }}
                 data-disabled={{ disabled ? '' : null }}
                 data-controller="phem-slider"
-                data-phem-slider-value-value={{ value }}
+                data-phem-slider-value-value={{ json }}
                 data-phem-slider-min-value={{ min }}
                 data-phem-slider-max-value={{ max }}
                 data-phem-slider-step-value={{ step }}
@@ -80,6 +107,13 @@ class Slider
                 {{ ...attrs }}
             >
                 {{ children }}
+                {% if value is not null and range %}
+                    <select multiple hidden phem:bind={{ value }} data-phem-slider-target="hiddenInput">
+                        {% for item in bound %}<option value={{ item }}></option>{% endfor %}
+                    </select>
+                {% elseif value is not null %}
+                    <input type="hidden" phem:bind={{ value }} data-phem-slider-target="hiddenInput" />
+                {% endif %}
             </div>
         );
     }
