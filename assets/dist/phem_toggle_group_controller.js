@@ -1,6 +1,7 @@
 import { Controller } from "@hotwired/stimulus"
 import { ClientState } from "./phem_client_state.js"
 import { isDisabled, movesFocus, nextItem } from "./phem_roving.js"
+import { changeSource } from "./phem_source.js"
 import { isToggle, itemValue, syncChecked } from "./phem_toggle_items.js"
 
 // The `phem-toggle-group` controller: a group of toggle buttons with one shared state, for
@@ -49,7 +50,8 @@ import { isToggle, itemValue, syncChecked } from "./phem_toggle_items.js"
 // items get `aria-pressed`, `data-pressed`, `data-orientation`, `tabindex`, and `data-disabled`
 // when the group or the item is disabled.
 //
-// Each change by the user dispatches `phem-toggle-group:change` with `{ value }`.
+// Each change by the user dispatches `phem-toggle-group:change` with `{ value, source }`
+// (see phem_source.js).
 export default class PhemToggleGroupController extends Controller {
   static targets = ["item"]
   static values = {
@@ -156,7 +158,7 @@ export default class PhemToggleGroupController extends Controller {
 
     this.valueValue = next
     this.#render({ notify: true })
-    this.dispatch("change", { detail: { value: next } })
+    this.dispatch("change", { detail: { value: next, source: changeSource() } })
   }
 
   // With `notify` (a press of the user), a `phem-toggle` item that the press changes sends the

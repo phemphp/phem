@@ -15,6 +15,15 @@ return [
         'path' => './assets/base-ui.js',
         'entrypoint' => true,
     ],
+    // The page of the agent bridge (src/Ui/Agent/).
+    'agent' => [
+        'path' => './assets/agent.js',
+        'entrypoint' => true,
+    ],
+    // The agent bridge of phem (docs/agents-in-the-page.md).
+    '@phem/phem/agent' => [
+        'path' => 'phemjs/phem_agent.js',
+    ],
     '@hotwired/stimulus' => [
         'version' => '3.2.2',
     ],

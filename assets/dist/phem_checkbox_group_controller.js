@@ -1,5 +1,8 @@
 import { Controller } from "@hotwired/stimulus"
+import { accessibleName } from "./phem_accname.js"
+import { joinAgent } from "./phem_agent_members.js"
 import { ClientState } from "./phem_client_state.js"
+import { changeSource } from "./phem_source.js"
 import { isChecked, isFixed, isToggle, itemValue, setChecked, syncChecked } from "./phem_toggle_items.js"
 
 // The attributes of the state of the parent checkbox.
@@ -38,7 +41,11 @@ const PARENT_ATTRIBUTES = new Set(["data-checked", "data-unchecked", "data-indet
 // `aria-controls` (the items with an id). The parent shows the state again after the morph of an
 // event.
 //
-// Each change by the user dispatches `phem-checkbox-group:change` with `{ value }`.
+// Each change by the user dispatches `phem-checkbox-group:change` with `{ value, source }` (see
+// phem_source.js).
+//
+// The agent bridge (see phem_agent.js) lists the group as a `checkbox-group` with the `value` state
+// (the checked values), its items, and the `setValue(values)` action.
 //
 // A group can be an item of the group around it: give the element of the inner group a
 // `data-value`. The inner group is checked when all its items are checked, and makes the parent of
@@ -76,9 +83,11 @@ export default class PhemCheckboxGroupController extends Controller {
     // A group inside a group: the outer group shows its state.
     const outer = this.element.hasAttribute("data-value") && this.element.parentElement?.closest(`[data-controller~="${this.identifier}"]`)
     if (outer) this.application.getControllerForElementAndIdentifier(outer, this.identifier)?.render()
+    this.leaveAgent = joinAgent(this)
   }
 
   disconnect() {
+    this.leaveAgent()
     this.state.disconnect()
     this.listening.abort()
     this.connected = false
@@ -153,6 +162,20 @@ export default class PhemCheckboxGroupController extends Controller {
     return !this.allChecked && children.some((item) => this.#isOn(item) || this.#isSome(item))
   }
 
+  // The description of the group for the agent bridge (see phem_agent_members.js). The items are
+  // the items of the parent; a fixed item (disabled or read-only) keeps its state.
+  get agent() {
+    const children = this.#children()
+
+    return {
+      kind: "checkbox-group",
+      state: { value: this.#checkedValues(this.#items()) },
+      items: () => children.map((item) => ({ value: this.#valueOf(item), label: accessibleName(item), disabled: this.#isFixed(item) })),
+      closed: true,
+      actions: { setValue: (values) => this.#agentSet([values].flat().map(String)) },
+    }
+  }
+
   // Checks or unchecks all the items of the parent, for the parent of the group around it.
   setAll(on) {
     const editable = this.#children().filter((item) => !this.#isFixed(item))
@@ -168,14 +191,14 @@ export default class PhemCheckboxGroupController extends Controller {
 
     this.saved = null
     this.render()
-    this.dispatch("change", { detail: { value: this.valueValue } })
+    this.dispatch("change", { detail: { value: this.valueValue, source: changeSource() } })
   }
 
   // The user changed an item: the parent remembers the checked items.
   #changed() {
     this.saved = this.#checkedValues(this.#children())
     this.render()
-    this.dispatch("change", { detail: { value: this.valueValue } })
+    this.dispatch("change", { detail: { value: this.valueValue, source: changeSource() } })
   }
 
   // Checks all the items, unchecks all of them, or gives back the mixed state.
@@ -207,7 +230,32 @@ export default class PhemCheckboxGroupController extends Controller {
 
     this.render()
     parent.focus()
-    this.dispatch("change", { detail: { value: this.valueValue } })
+    this.dispatch("change", { detail: { value: this.valueValue, source: changeSource() } })
+  }
+
+  // Checks the items of the values and unchecks the others, as the clicks of a person.
+  #agentSet(values) {
+    const children = this.#children()
+    const known = children.map((item) => this.#valueOf(item))
+    const unknown = values.filter((value) => !known.includes(value))
+    if (unknown.length > 0) throw new Error(`No item has the value ${unknown.map((value) => JSON.stringify(value)).join(", ")}.`)
+
+    const fixed = children.filter((item) => this.#isFixed(item) && values.includes(this.#valueOf(item)) !== this.#isOn(item))
+    if (fixed.length > 0) throw new Error(`These items can't change: ${fixed.map((item) => accessibleName(item) || this.#valueOf(item)).join(", ")}.`)
+
+    this.applying = true
+    try {
+      for (const item of children) {
+        const on = values.includes(this.#valueOf(item))
+        if (this.#isOn(item) !== on || this.#isSome(item)) this.#set(item, on)
+      }
+    } finally {
+      this.applying = false
+    }
+
+    this.saved = null
+    this.render()
+    this.dispatch("change", { detail: { value: this.valueValue, source: changeSource() } })
   }
 
   // Sets the items to the values.

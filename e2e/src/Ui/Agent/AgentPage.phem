@@ -1,0 +1,113 @@
+<?phem
+
+namespace App\Ui\Agent;
+
+use Phem\Agent\{PageToolCall, PageTools};
+use Phem\Attribute\{Page, State};
+use Phem\{Event, Head, Node, Reply, Root};
+use Phem\Ui\{Select, SwitchRoot, Tabs};
+
+use function Phem\Ui\{Button, SelectItem, SelectItemText, SelectLabel, SelectList, SelectPopup, SelectTrigger, SelectValue, SwitchThumb, TabsList, TabsPanel, TabsTab};
+
+// The agent bridge (phem_agent.js) on the Phem\Ui components: a bound select and a bound switch
+// that a "Save" button sends, tabs, and a "Delete" button with a confirm mark. The `agent`
+// entrypoint puts createAgent() in window, and serves the page tools: "Ask the model" is a model
+// on the server that changes the region and reads the page.
+#[Page('/agent')]
+final class AgentPage
+{
+    #[State] public string $region = 'europe';
+
+    #[State] public bool $notifications = false;
+
+    #[State] public string $saved = '';
+
+    #[State] public int $deletes = 0;
+
+    /** @var list<string> the ids of the tool calls that wait for their results */
+    #[State] public array $pending = [];
+
+    #[State] public string $answer = '';
+
+    public array $regions = ['europe' => 'Europe', 'north-america' => 'North America', 'asia' => 'Asia'];
+
+    public function save(): void
+    {
+        $this->saved = $this->region.' '.($this->notifications ? 'on' : 'off');
+    }
+
+    public function delete(): void
+    {
+        ++$this->deletes;
+    }
+
+    // The tool calls of a model: the browser runs them, and results() gets their results.
+    public function ask(Reply $reply): void
+    {
+        $calls = [
+            new PageToolCall('t1', 'act', ['steps' => [['ref' => 'Region', 'action' => 'setValue', 'args' => ['Asia']]]]),
+            new PageToolCall('t2', 'snapshot'),
+        ];
+        $this->pending = array_map(static fn (PageToolCall $call): string => $call->id, $calls);
+        PageTools::call($reply, ...$calls);
+    }
+
+    public function results(Event $e): void
+    {
+        [$act, $snapshot] = PageTools::results($e, $this->pending);
+        $this->pending = [];
+        $components = json_decode($snapshot->content, true);
+        $this->answer = \sprintf('%s, %s, %d components', $act->isError ? 'failed' : 'done', $this->region, \is_array($components) ? \count($components) : 0);
+    }
+
+    public function render(): Node
+    {
+        return (
+            <html lang="en">
+                <head>
+                    <meta charset="utf-8" />
+                    <Head><title>Agent · Phem e2e</title></Head>
+                    {{ head() }}
+                    <link rel="icon" href="data:," />
+                    {{ theme_script() }}
+                    {{ palette_script(['base', 'shadcn']) }}
+                    {{ importmap(['base-ui', 'agent']) }}
+                </head>
+                <body>
+                    <Root>
+                        <main className="flex flex-col gap-6 p-10">
+                            <Select id="region" phem:bind={{ region }}>
+                                <SelectLabel>Region</SelectLabel>
+                                <SelectTrigger><SelectValue placeholder="Select a region" /></SelectTrigger>
+                                <SelectPopup>
+                                    <SelectList>
+                                        {% for value, name in regions %}
+                                            <SelectItem key={{ value }} value={{ value }}><SelectItemText>{{ name }}</SelectItemText></SelectItem>
+                                        {% endfor %}
+                                    </SelectList>
+                                </SelectPopup>
+                            </Select>
+                            <label><SwitchRoot phem:bind={{ notifications }}><SwitchThumb /></SwitchRoot> Notifications</label>
+                            <Tabs defaultValue="general">
+                                <TabsList aria-label="Settings">
+                                    <TabsTab value="general">General</TabsTab>
+                                    <TabsTab value="billing">Billing</TabsTab>
+                                </TabsList>
+                                <TabsPanel value="general"><p>General settings.</p></TabsPanel>
+                                <TabsPanel value="billing"><input id="card-holder" aria-label="Card holder" /></TabsPanel>
+                            </Tabs>
+                            <Button id="save" onClick={{ save }}>Save</Button>
+                            <Button id="delete" data-agent-confirm="Deletes the project" onClick={{ delete }}>Delete</Button>
+                            <div onCall={{ results }}>
+                                <Button id="ask" onClick={{ ask }}>Ask the model</Button>
+                                <output id="answer">{{ answer }}</output>
+                            </div>
+                            <output id="saved">{{ saved }}</output>
+                            <output id="deletes">{{ deletes }}</output>
+                        </main>
+                    </Root>
+                </body>
+            </html>
+        );
+    }
+}

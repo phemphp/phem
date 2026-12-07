@@ -10,6 +10,8 @@ import { dialogScrollLock } from "./phem_modal.js"
 import { PopupViewport } from "./phem_popup_viewport.js"
 import { isTouchClick } from "./phem_press.js"
 import { Triggers } from "./phem_triggers.js"
+import { joinAgent } from "./phem_agent_members.js"
+import { accessibleName } from "./phem_accname.js"
 
 // The attributes of a dialog in a dialog.
 const NESTED_ATTRIBUTES = new Set(["data-nested", "data-nested-dialog-open", "data-nested-drawer-open", "data-nested-drawer-swiping", "style"])
@@ -175,9 +177,11 @@ export default class PhemDialogController extends Controller {
     if (this.openValue) this.payload.render(this.triggers.active)
     for (const el of this.backdropTargets) render(el, this.openValue)
     this.#renderAria()
+    this.leaveAgent = joinAgent(this)
   }
 
   disconnect() {
+    this.leaveAgent()
     this.state.disconnect()
     this.element.removeEventListener("click", this.onClick)
     this.element.removeEventListener("keydown", this.onKeydown)
@@ -205,6 +209,25 @@ export default class PhemDialogController extends Controller {
     if (this.#confirm()) return
 
     this.#set(false)
+  }
+
+  // The bridge of the agents (phem_agent.js, see phem_agent_members.js): the open state. The open
+  // dialog is the component (its title names it), else its trigger. The bridge lists the fields
+  // and the buttons in the dialog on their own.
+  get agent() {
+    const popup = this.#dialogs[0] ?? this.popupTargets[0] ?? null
+    const triggers = this.triggers.all
+    const element = this.openValue && popup ? popup : (triggers.find((el) => !el.hidden) ?? popup ?? this.element)
+
+    return {
+      kind: "dialog",
+      element,
+      name: accessibleName(this.triggers.active ?? this.element),
+      state: { open: this.openValue },
+      contains: true,
+      parts: triggers,
+      actions: { setOpen: (open) => (open ? this.open() : this.close()) },
+    }
   }
 
   // A server render with a new `open` value, or a change of the value by a script.

@@ -12,6 +12,9 @@ import { textMatcher } from "./phem_match.js"
 import { controlWhileOpen, link } from "./phem_aria.js"
 import { Triggers, activationDirection } from "./phem_triggers.js"
 import { isComposing } from "./phem_keys.js"
+import { joinAgent } from "./phem_agent_members.js"
+import { accessibleName } from "./phem_accname.js"
+import { changeSource } from "./phem_source.js"
 
 // The controllers of a menu: a submenu is a menu in the popup of one of them.
 const IDENTIFIERS = ["phem-menu", "phem-context-menu"]
@@ -89,7 +92,8 @@ const CHECKABLE = ["menuitemcheckbox", "menuitemradio"]
 // With no handler (`onClick`), its state belongs to the browser. A click on a checkbox item
 // changes its `aria-checked`. A click on a radio item checks it, and unchecks the other radio
 // items of its group: the radio items in the same `group` target, or the radio items in no group.
-// The item sends `phem-menu:change`, with `{ checked, value }` (the `data-value` of the item) in
+// The item sends `phem-menu:change`, with `{ checked, value, source }` (the `data-value` of the item, and the
+// `source` of the change, see phem_source.js) in
 // the detail. The first state is the `aria-checked` of the server render. The state stays after
 // the morph of an event, unless the server render gives a new `aria-checked`: then the new value
 // sets the state, and a radio item that the server checks unchecks the others of its group. A
@@ -275,9 +279,11 @@ export default class PhemMenuController extends Controller {
     this.#renderModal()
     this.#renderParts()
     this.#filter()
+    this.leaveAgent = joinAgent(this)
   }
 
   disconnect() {
+    this.leaveAgent()
     this.state.disconnect()
     this.listening.abort()
     this.release.disarm()
@@ -303,6 +309,35 @@ export default class PhemMenuController extends Controller {
 
   close() {
     this.#close({ focus: false })
+  }
+
+  // The bridge of the agents (phem_agent.js, see phem_agent_members.js): the open state and the
+  // items. `press` clicks an item, as the user does: its handler runs, or its link opens. The
+  // items of a submenu are not in the list.
+  get agent() {
+    const popup = this.popupTargets[0] ?? null
+    const element = this.openValue && popup ? popup : (this.#trigger ?? popup ?? this.element)
+    const items = () => this.itemTargets.filter((item) => !item.hidden).map((item) => menuItem(item))
+
+    return {
+      kind: "menu",
+      element,
+      name: accessibleName(this.triggers.active ?? this.element),
+      state: { open: this.openValue },
+      items,
+      closed: true,
+      itemActions: ["press"],
+      actions: {
+        setOpen: (open) => (open ? this.open() : this.close()),
+        press: (label) => {
+          const item = this.itemTargets.find((el) => !el.hidden && menuItem(el).value === label)
+          if (!item) throw new Error(`No item "${label}" in the menu.`)
+          if (isDisabled(item)) throw new Error(`The item "${label}" is disabled.`)
+
+          item.click()
+        },
+      },
+    }
   }
 
   // A server render with a new `open` value, or a change of the value by a script.
@@ -755,7 +790,7 @@ export default class PhemMenuController extends Controller {
     const items = role === "menuitemradio" ? this.#radios(item) : [item]
     for (const el of items) this.#setChecked(el, el === item ? !checked : false)
 
-    this.dispatch("change", { target: item, detail: { checked: !checked, value: item.getAttribute("data-value") } })
+    this.dispatch("change", { target: item, detail: { checked: !checked, value: item.getAttribute("data-value"), source: changeSource() } })
   }
 
   #setChecked(item, checked) {
@@ -1328,4 +1363,15 @@ export default class PhemMenuController extends Controller {
   #inSubmenu(el) {
     return this.#submenus.some((menu) => menu.popupTargets.some((popup) => popup.contains(el)))
   }
+}
+
+// An item of the menu for the agent bridge: its name is its value, and a checkbox or radio item
+// tells whether it is checked.
+function menuItem(item) {
+  const label = accessibleName(item)
+  const role = item.getAttribute("role")
+  const entry = { value: label, label, disabled: isDisabled(item) }
+  if (role === "menuitemcheckbox" || role === "menuitemradio") entry.checked = item.getAttribute("aria-checked") === "true"
+
+  return entry
 }

@@ -29,10 +29,13 @@
 //   `agent` (see phem_source.js), so the change events of the controller carry it.
 // - `element` (optional): the element that gives the name and the visibility of the component
 //   (the trigger of a select). By default, the element of the controller.
+// - `name` (optional): the name of the component when `element` has no accessible name (the
+//   trigger of a popup with no title).
 // - `visible` (optional): whether a person can see the component now. By default, whether
 //   `element` is shown.
 // - `disabled` (optional): the component takes no change now.
-// - `items` (optional): a function that gives the choices of a list, as `{ value, label }`. With
+// - `items` (optional): a function that gives the choices of a list, as `{ value, label }`, with
+//   `disabled` and `checked` (a checkbox item of a menu) when they apply. With
 //   `closed`, the first argument of the actions of `itemActions` (by default `["setValue"]`) must
 //   be one of the items: the agent can give its label or its value.
 // - `secret` (optional): the agent reads `"[redacted]"` for the `value` of the state.

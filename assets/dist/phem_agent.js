@@ -1,13 +1,16 @@
+import { PageChanges, changedKeys } from "./phem_agent_changes.js"
 import { readComponents } from "./phem_agent_page.js"
 import { textMatcher } from "./phem_match.js"
 import { withSource } from "./phem_source.js"
 
-export { agentTools, registerTools } from "./phem_agent_tools.js"
+export { agentTools, registerTools, serveTools } from "./phem_agent_tools.js"
+export { createHistory, stageChanges } from "./phem_agent_history.js"
 
 // The agent bridge: an AI agent reads the components of the page and calls their actions, with no
 // clicks and no screenshots.
 //
-//     import { createAgent } from "phemjs/phem_agent.js"
+//     // importmap.php: "@phem/phem/agent" => ["path" => "phemjs/phem_agent.js"]
+//     import { createAgent } from "@phem/phem/agent"
 //
 //     const agent = createAgent({ allow: (step) => !step.confirm || confirm(step.confirm) })
 //
@@ -34,6 +37,9 @@ const QUERY_LIMIT = 50
 // A snapshot lists the items of a list that has at most this number.
 const SNAPSHOT_ITEMS = 10
 
+// The most ids of the agent's events that the bridge keeps.
+const EVENT_IDS = 1000
+
 // What the agent reads for a secret value.
 const REDACTED = "[redacted]"
 
@@ -45,17 +51,28 @@ export function createAgent({ allow = null, timeout = 300_000, root = document }
 }
 
 class Agent {
-  // The refs of the elements: `c1`, `c2`…
+  // The refs of the elements: `c1`, `c2`… A component with an id keeps its ref when a morph
+  // replaces its element: the new element has the same id, kind and label, and the old one left
+  // the page.
   refs = new WeakMap()
+  // id => { ref, el (a WeakRef), kind, label }
+  refsById = new Map()
   lastRef = 0
+
+  // The ids of the phem events of the agent's steps: the changes of their answers are the agent's.
+  eventIds = new Set()
 
   // The calls of act() and query() run one after the other.
   running = Promise.resolve()
+
+  // The number of the calls of act() that run now.
+  acting = 0
 
   constructor({ allow, timeout, root }) {
     this.allow = allow
     this.timeout = timeout
     this.root = root
+    this.changes = new PageChanges({ read: () => this.#states(), acting: () => this.acting > 0, agentEvent: (ids) => this.#agentEvent(ids) })
   }
 
   // The components of the page, with their state and the actions that they take now.
@@ -71,9 +88,22 @@ class Agent {
   }
 
   // Runs the steps in order: `{ ref, action, args }`. `ref` is a ref of the snapshot, or a label.
-  // A step that fails stops the steps after it: the steps before it stay done.
-  act({ steps } = {}, { signal = null, allow = null } = {}) {
-    return this.#serial(() => this.#act(steps, { signal, allow }))
+  // A step that fails stops the steps after it: the steps before it stay done. `onChange(changes)`
+  // gets the changes of the page while this call runs, as a listener of subscribe() with `agent`.
+  act({ steps } = {}, { signal = null, allow = null, onChange = null } = {}) {
+    return this.#serial(async () => {
+      const stop = typeof onChange === "function" ? this.changes.add(onChange, { agent: true }) : null
+      this.acting++
+
+      try {
+        return await this.#act(steps, { signal, allow })
+      } finally {
+        // The changes of the steps go to the listeners of subscribe() with the source `agent`.
+        this.changes.flush("agent")
+        this.acting--
+        stop?.()
+      }
+    })
   }
 
   // The items of a list (`within`, a ref or a label), or the components and the items that match
@@ -82,9 +112,24 @@ class Agent {
     return this.#serial(() => this.#query({ within, text, from, kind }))
   }
 
+  // Calls `listener(changes)` after each change of the page that the agent did not make: a
+  // person's input, or the server's render (see phem_agent_changes.js). With `agent`, the listener
+  // also gets the changes of the agent's steps. Returns the function that removes the listener.
+  subscribe(listener, { agent = false } = {}) {
+    return this.changes.add(listener, { agent })
+  }
+
   // The element of a ref, or null.
   elementOf(ref) {
-    return this.#components().find((component) => this.#ref(component.el) === ref)?.el ?? null
+    return this.#components().find((component) => this.#ref(component) === ref)?.el ?? null
+  }
+
+  // The names of the actions that the component of a ref takes now: also a component after the
+  // first ones of the snapshot. None for a disabled component or an unknown ref.
+  actionsOf(ref) {
+    const component = this.#components().find((other) => this.#ref(other) === ref)
+
+    return component && !component.disabled ? Object.keys(component.actions) : []
   }
 
   #serial(fn) {
@@ -98,19 +143,32 @@ class Agent {
     return readComponents(this.root)
   }
 
-  #ref(el) {
+  #ref({ el, kind, label }) {
     let ref = this.refs.get(el)
-    if (ref === undefined) {
-      ref = `c${++this.lastRef}`
-      this.refs.set(el, ref)
-    }
+    if (ref !== undefined) return ref
+
+    // The first element with an id: a second element with the same id gets its own ref.
+    const id = el.id && el.ownerDocument.getElementById(el.id) === el ? el.id : null
+    const known = id !== null ? this.refsById.get(id) : undefined
+    const replaced = known !== undefined && !known.el.deref()?.isConnected && known.kind === kind && known.label === label
+    ref = replaced ? known.ref : `c${++this.lastRef}`
+    this.refs.set(el, ref)
+    if (id !== null) this.refsById.set(id, { ref, el: new WeakRef(el), kind, label })
 
     return ref
   }
 
+  // Whether `ids` are events of the agent's steps. Each id counts one time.
+  #agentEvent(ids) {
+    let found = false
+    for (const id of ids) found = this.eventIds.delete(id) || found
+
+    return found
+  }
+
   #entry(component) {
     const entry = {
-      ref: this.#ref(component.el),
+      ref: this.#ref(component),
       component: component.kind,
       label: component.label,
       ...this.#state(component),
@@ -126,6 +184,17 @@ class Agent {
     }
 
     return entry
+  }
+
+  // The state of each component now, by ref, for subscribe().
+  #states() {
+    const states = new Map()
+    for (const component of this.#components()) {
+      const ref = this.#ref(component)
+      states.set(ref, { ref, el: component.el, component: component.kind, label: component.label, state: this.#state(component) })
+    }
+
+    return states
   }
 
   // The state of a component, with its secret value redacted.
@@ -159,8 +228,8 @@ class Agent {
     if (found.error) return failed(found.error)
 
     const component = found.component
-    const name = `${component.label || component.kind} (${this.#ref(component.el)})`
-    const done = { ref: this.#ref(component.el), action }
+    const name = `${component.label || component.kind} (${this.#ref(component)})`
+    const done = { ref: this.#ref(component), action }
     if (component.disabled) return { ...done, ok: false, error: `${name} is disabled now.` }
 
     const run = component.actions[action]
@@ -185,22 +254,22 @@ class Agent {
       return { ...done, ok: false, error: error?.message ?? String(error) }
     }
 
-    const after = this.#components().find((other) => other.el === component.el)
+    const after = this.#components().find((other) => this.#ref(other) === done.ref)
 
-    return { ...done, ok: true, changed: after ? changes(before, this.#state(after)) : {} }
+    return { ...done, ok: true, changed: after ? changedKeys(before, this.#state(after)) : {} }
   }
 
   // The component of a ref or of a label.
   #find(ref) {
     const components = this.#components()
-    const byRef = components.find((component) => this.#ref(component.el) === ref)
+    const byRef = components.find((component) => this.#ref(component) === ref)
     if (byRef) return { component: byRef }
 
     const matches = matchLabel(components, ref)
     if (matches.length === 1) return { component: matches[0] }
 
     if (matches.length > 1) {
-      return { error: `"${ref}" names more than one component: ${matches.map((component) => `${component.label} (${this.#ref(component.el)})`).join(", ")}. Use a ref.` }
+      return { error: `"${ref}" names more than one component: ${matches.map((component) => `${component.label} (${this.#ref(component)})`).join(", ")}. Use a ref.` }
     }
 
     const labels = [...new Set(components.map((component) => component.label).filter(Boolean))]
@@ -254,24 +323,36 @@ class Agent {
   }
 
   // Runs an action with the source `agent`, and waits for the end of the phem events that it
-  // sends.
+  // sends: in its task, and in the next task (a controller that sends an event after phem takes
+  // a click). A field that sends its events on blur (`phem:debounce="blur"`) gets a `focusout`, as
+  // when a person leaves it.
   async #run(action, { signal }) {
-    const ids = new Set()
-    const queued = (event) => ids.add(event.detail?.id)
-    document.addEventListener("phem:queue", queued, { capture: true })
+    const events = new PhemEvents((id) => this.#addEventId(id))
 
-    let result
     try {
-      result = withSource("agent", action)
+      const result = withSource("agent", action)
+      await this.#wait(() => result, { signal })
+      await nextTask()
+      events.stopQueue()
+
+      for (const el of events.onBlur) {
+        if (el.isConnected) el.dispatchEvent(new FocusEvent("focusout", { bubbles: true }))
+      }
+
+      if (events.ids.size > 0) await this.#wait((wait) => events.ended(wait), { signal })
     } finally {
-      document.removeEventListener("phem:queue", queued, { capture: true })
+      events.stop()
     }
 
-    await this.#wait(() => result, { signal })
-    if (ids.size > 0) await this.#wait((wait) => doneOf(ids, wait), { signal })
-
     // The morph of the answer and the renders of the controllers end in this task.
-    await new Promise((resolve) => setTimeout(resolve, 0))
+    await nextTask()
+  }
+
+  // Keeps the id of an event of a step, for the changes of its answer. The oldest go first: an
+  // event that never ends doesn't keep its id forever.
+  #addEventId(id) {
+    this.eventIds.add(id)
+    if (this.eventIds.size > EVENT_IDS) this.eventIds.delete(this.eventIds.values().next().value)
   }
 
   // The result of `fn(signal)`, or an error when `timeout` passes or `signal` aborts.
@@ -311,7 +392,7 @@ class Agent {
       const component = found.component
       const items = matching(component.items?.() ?? [])
       const page = items.slice(from, from + QUERY_LIMIT)
-      const result = { ref: this.#ref(component.el), component: component.kind, label: component.label, items: page.map(item) }
+      const result = { ref: this.#ref(component), component: component.kind, label: component.label, items: page.map(item) }
       if (items.length > from + QUERY_LIMIT) result.more = items.length - from - QUERY_LIMIT
       if (!component.items) result.note = "It has no items."
 
@@ -324,7 +405,7 @@ class Agent {
       const named = text !== "" && matches(component.label, text)
       if (text !== "" && !named && items.length === 0) continue
 
-      const result = { ref: this.#ref(component.el), component: component.kind, label: component.label }
+      const result = { ref: this.#ref(component), component: component.kind, label: component.label }
       if (component.items) {
         result.items = items.slice(from, from + QUERY_LIMIT).map(item)
         if (items.length > from + QUERY_LIMIT) result.more = items.length - from - QUERY_LIMIT
@@ -341,33 +422,77 @@ class Agent {
     for (const component of this.#components()) {
       const state = this.#state(component)
       const key = ["value", "checked", "pressed", "open"].find((name) => name in state)
-      if (key) values[component.label || this.#ref(component.el)] = state[key]
+      if (key) values[component.label || this.#ref(component)] = state[key]
     }
 
     return values
   }
 }
 
-// Resolves when the `phem:done` events give an end to each id, or rejects when one fails.
-function doneOf(ids, signal) {
-  return new Promise((resolve, reject) => {
-    const left = new Set(ids)
-    const done = (event) => {
-      for (const id of event.detail?.ids ?? []) left.delete(id)
+// The phem events of an action: the ids of their `phem:queue`, and the results of their
+// `phem:done`. It listens from the start of the action, so it also gets a `phem:done` that phem
+// dispatches in the same task (a bound field that has its server value again).
+class PhemEvents {
+  ids = new Set()
+  // The fields whose events wait for a blur.
+  onBlur = new Set()
+  results = new Map()
+  checks = new Set()
 
-      if (event.detail?.ok === false) {
-        stop()
-        reject(new Error("The server did not take the change: its event failed."))
-      } else if (left.size === 0) {
-        stop()
-        resolve()
+  // `onQueue(id)` gets the id of each event.
+  constructor(onQueue) {
+    this.onQueue = onQueue
+    document.addEventListener("phem:queue", this.queued, { capture: true })
+    window.addEventListener("phem:done", this.done)
+  }
+
+  queued = (event) => {
+    const id = event.detail?.id
+    if (id === undefined) return
+
+    this.ids.add(id)
+    this.onQueue(id)
+    if (event.target?.dataset?.phemDebounce === "blur") this.onBlur.add(event.target)
+  }
+
+  done = (event) => {
+    for (const id of event.detail?.ids ?? []) this.results.set(id, event.detail?.ok !== false)
+    for (const check of [...this.checks]) check()
+  }
+
+  // Resolves when each event ended, or rejects when one failed.
+  ended(signal) {
+    return new Promise((resolve, reject) => {
+      const check = () => {
+        const results = [...this.ids].map((id) => this.results.get(id))
+        if (results.includes(false)) {
+          this.checks.delete(check)
+          reject(new Error("The server did not take the change: its event failed."))
+        } else if (!results.includes(undefined)) {
+          this.checks.delete(check)
+          resolve()
+        }
       }
-    }
-    const stop = () => window.removeEventListener("phem:done", done)
 
-    window.addEventListener("phem:done", done)
-    signal.addEventListener("abort", stop, { once: true })
-  })
+      this.checks.add(check)
+      signal.addEventListener("abort", () => this.checks.delete(check), { once: true })
+      check()
+    })
+  }
+
+  stopQueue() {
+    document.removeEventListener("phem:queue", this.queued, { capture: true })
+  }
+
+  stop() {
+    this.stopQueue()
+    window.removeEventListener("phem:done", this.done)
+    this.checks.clear()
+  }
+}
+
+function nextTask() {
+  return new Promise((resolve) => setTimeout(resolve, 0))
 }
 
 // The components that a label names: the same text, or the words of the label.
@@ -395,20 +520,14 @@ function normalize(text) {
     .trim()
 }
 
-function item({ value, label, disabled }) {
-  return disabled ? { value, label, disabled: true } : { value, label }
+function item({ value, label, disabled, checked }) {
+  const entry = { value, label }
+  if (disabled) entry.disabled = true
+  if (typeof checked === "boolean") entry.checked = checked
+
+  return entry
 }
 
 function redact(value) {
   return value === "" || value === null || (Array.isArray(value) && value.length === 0) ? value : REDACTED
-}
-
-// The keys of `after` that changed.
-function changes(before, after) {
-  const changed = {}
-  for (const [key, value] of Object.entries(after)) {
-    if (JSON.stringify(value) !== JSON.stringify(before[key])) changed[key] = value
-  }
-
-  return changed
 }

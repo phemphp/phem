@@ -7,6 +7,7 @@ import { positionOptions, positionValues } from "./phem_position.js"
 import { isDisabled, movesFocus, nextItem } from "./phem_roving.js"
 import { hide, render, show } from "./phem_transition.js"
 import { link } from "./phem_aria.js"
+import { changeSource } from "./phem_source.js"
 
 // The elements that the Tab key goes to in a content.
 const TABBABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
@@ -109,7 +110,7 @@ const KEEPS_FOCUS = new Set(["hover", "outside", "focusout"])
 // open. The contents, the positioner, the popup and the backdrop get
 // `data-open`, `data-closed` and the animations of phem_transition.js. A link with
 // `aria-current="page"` or `data-active` from the server gets both. The controller sends
-// `phem-navigation-menu:change` with `{ value }` when the user opens, changes or closes an item.
+// `phem-navigation-menu:change` with `{ value, source }` (see phem_source.js) when the user opens, changes or closes an item.
 export default class PhemNavigationMenuController extends Controller {
   static targets = ["list", "item", "trigger", "icon", "content", "link", "backdrop", "positioner", "popup", "arrow", "viewport"]
   static values = {
@@ -392,7 +393,7 @@ export default class PhemNavigationMenuController extends Controller {
     this.openedAt = Date.now()
     this.valueValue = valueOf(item, this.itemTargets.indexOf(item))
     this.#apply()
-    this.dispatch("change", { detail: { value: this.valueValue } })
+    this.dispatch("change", { detail: { value: this.valueValue, source: changeSource() } })
   }
 
   // Closes the open item. `reason` is "escape", "outside", "hover", "focusout", "trigger", "link"
@@ -406,7 +407,7 @@ export default class PhemNavigationMenuController extends Controller {
 
     this.valueValue = ""
     this.#apply()
-    this.dispatch("change", { detail: { value: "" } })
+    this.dispatch("change", { detail: { value: "", source: changeSource() } })
 
     if (back) trigger?.focus()
   }

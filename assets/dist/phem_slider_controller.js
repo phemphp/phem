@@ -1,8 +1,10 @@
 import { Controller } from "@hotwired/stimulus"
+import { joinAgent } from "./phem_agent_members.js"
 import { ClientState } from "./phem_client_state.js"
 import { link } from "./phem_aria.js"
 import { clamp, clean, flag, nextStep, numberFormat, roundToStep, sendEvents } from "./phem_number.js"
 import { setListValue } from "./phem_fields.js"
+import { changeSource } from "./phem_source.js"
 
 // The `phem-slider` controller: one thumb, or more thumbs for a range, on a track, with the
 // pointer and the keyboard. Each thumb has a native `<input type="range">` for the ARIA and the
@@ -59,9 +61,14 @@ import { setListValue } from "./phem_fields.js"
 // A value that the server does not take (`phem:reset` on the field) puts the thumbs back on the
 // server value. An `<input>` keeps one value: with a range, the controller warns in the console.
 //
-// A change of a value dispatches `phem-slider:change` ({ value, values, index, reason }) and sends
-// `input` on the inputs that change and on the `hiddenInput` targets. The end of a change (the
-// release of the pointer, a key) dispatches `phem-slider:commit` and sends `change`.
+// A change of a value dispatches `phem-slider:change` ({ value, values, index, reason, source }, see
+// phem_source.js) and sends `input` on the inputs that change and on the `hiddenInput` targets. The
+// end of a change (the release of the pointer, a key) dispatches `phem-slider:commit` ({ value,
+// values, reason, source }) and sends `change`.
+//
+// The agent bridge (see phem_agent.js) lists the slider as a `slider` with the `value` state (a
+// number, or a list for more than one thumb) and the `setValue(value)` action: a change and its
+// end. The value goes on the steps, in the limits.
 export default class PhemSliderController extends Controller {
   static targets = ["control", "track", "indicator", "thumb", "value", "label", "hiddenInput"]
   static values = {
@@ -108,13 +115,25 @@ export default class PhemSliderController extends Controller {
     this.element.addEventListener("phem:reset", this.onReset, options)
 
     this.#render()
+    this.leaveAgent = joinAgent(this)
   }
 
   disconnect() {
+    this.leaveAgent()
     this.state.disconnect()
     this.listening.abort()
     this.drag?.abort()
     this.rendered = false
+  }
+
+  // The description of the slider for the agent bridge (see phem_agent_members.js).
+  get agent() {
+    return {
+      kind: "slider",
+      state: { value: this.#external },
+      disabled: this.disabledValue,
+      actions: { setValue: (value) => this.#agentSet(value) },
+    }
   }
 
   // A server render with a new `value` value, or a change of the value by a script.
@@ -255,6 +274,24 @@ export default class PhemSliderController extends Controller {
     return roundToStep(clean(value + direction * step), this.stepValue, this.minValue)
   }
 
+  // The values of the agent bridge: one number for each thumb, in order. Each thumb moves as with
+  // a key, and the change ends.
+  #agentSet(value) {
+    const wanted = [value].flat()
+    if (wanted.length !== this.values.length || wanted.some((v) => typeof v !== "number" || Number.isNaN(v))) {
+      throw new Error(this.single ? `setValue takes a number, not ${JSON.stringify(value)}.` : `setValue takes a list of ${this.values.length} numbers, not ${JSON.stringify(value)}.`)
+    }
+
+    if (wanted.some((v, i) => i > 0 && v < wanted[i - 1])) throw new Error(`The values go in order: ${JSON.stringify(value)} does not.`)
+
+    const start = [...this.values]
+    wanted.forEach((v, i) => {
+      this.lastUsed = i
+      this.#move(i, roundToStep(clamp(v, this.minValue, this.maxValue), this.stepValue, this.minValue), "none", "push")
+    })
+    this.#commit(start, "none")
+  }
+
   // Moves the thumb `index` to `value`, with the collision behavior. Returns whether a value
   // changed.
   #move(index, value, reason, behavior) {
@@ -268,7 +305,7 @@ export default class PhemSliderController extends Controller {
     this.#render()
     this.#send([...changed, ...this.hiddenInputTargets], "input")
 
-    this.dispatch("change", { detail: { value: this.#external, values: [...values], index: this.lastUsed, reason } })
+    this.dispatch("change", { detail: { value: this.#external, values: [...values], index: this.lastUsed, reason, source: changeSource() } })
 
     return true
   }
@@ -316,7 +353,7 @@ export default class PhemSliderController extends Controller {
     this.committed = [...this.values]
     this.#send([...(native ? [] : changed), ...this.hiddenInputTargets], "change")
 
-    this.dispatch("commit", { detail: { value: this.#external, values: [...this.values], reason } })
+    this.dispatch("commit", { detail: { value: this.#external, values: [...this.values], reason, source: changeSource() } })
   }
 
   // The values of the `value` value, in the limits and on the steps, one for each thumb.

@@ -2,6 +2,8 @@
 
 A coding agent (Claude Code, Codex, Cursor, or any agent that can run a shell command) writes better `.phem` code when it reads the docs of your installed Phem version and the components of your installed packages, then checks its work with the compiler. The `phemc` commands give it all three, with no network or API key.
 
+This page is about agents that write your code. To let an agent use your running page (fill a form, pick an option, open a tab), see [Let an AI Agent Use the Page](agents-in-the-page.md).
+
 ## Know What the Agent Gets
 
 `phemc` gives the agent four kinds of text, each with a stable key it can read again later:

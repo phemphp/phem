@@ -54,7 +54,7 @@ e2e/src/Kernel.php       the kernel: a Phem\Test\TestKernel, with the services o
 e2e/src/Ui/              the .phem pages: /counter, /guestbook/{room}, /transactional/{room}, /chat/{room}, /chat-switch/{prefix}
 e2e/src/BaseUi/          the pages of the Base UI examples, /base-ui/{family}: bin/base-ui-pages writes them (not in git)
 e2e/config/              phem.yaml (the hub), playwright.yaml (the hosts of the kernel), framework.yaml, tailwind.yaml
-e2e/assets/              app.js, base-ui.js and styles/base-ui.css (the pages of the Base UI examples), controllers.json (the importmap of importmap.php)
+e2e/assets/              app.js, base-ui.js and styles/base-ui.css (the pages of the Base UI examples), agent.js (the page of the agent bridge), controllers.json (the importmap of importmap.php)
 e2e/tests/               the specs: SmokeTest.php, FeedTest.php, and E2eTestCase.php (the base class)
 e2e/tests/BaseUi/        the specs of the Base UI examples, and BaseUiTestCase.php (their base class)
 e2e/var/                 the phemc output, the SQLite file of the pages, the hub log, the failures of the last run

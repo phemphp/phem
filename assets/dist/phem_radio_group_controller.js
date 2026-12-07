@@ -1,6 +1,9 @@
 import { Controller } from "@hotwired/stimulus"
+import { accessibleName } from "./phem_accname.js"
+import { joinAgent } from "./phem_agent_members.js"
 import { ClientState, OPEN_ATTRIBUTES } from "./phem_client_state.js"
 import { nextItem } from "./phem_roving.js"
+import { changeSource } from "./phem_source.js"
 import { hide, render, show } from "./phem_transition.js"
 import { linkInput, unlinkInput } from "./phem_validation.js"
 
@@ -50,7 +53,11 @@ const CHECKED_ATTRIBUTES = new Set(["aria-checked", "tabindex", "data-checked", 
 // An `input` target keeps the value for a form: a hidden input gets the value of the checked
 // radio, and a native radio input is checked when its `value` is the value of the checked radio.
 // When the user checks a radio, the input that changes sends `input` and `change` events, and the
-// controller dispatches `phem-radio-group:change` with the `value` in its detail.
+// controller dispatches `phem-radio-group:change` with the `value` and the `source` (see
+// phem_source.js) in its detail.
+//
+// The agent bridge (see phem_agent.js) lists the group as a `radio-group` with the `value` state, its
+// radios as items, and the `setValue(value)` action.
 //
 // The browser does not validate an `<input type="hidden">`. For a required group, use an input that
 // the browser validates and the user does not see, such as `<input hidden>`: with no checked
@@ -86,13 +93,38 @@ export default class PhemRadioGroupController extends Controller {
 
     this.#render({ animate: false })
     this.#sync()
+    this.leaveAgent = joinAgent(this)
   }
 
   disconnect() {
+    this.leaveAgent()
     this.state.disconnect()
     this.listening.abort()
     this.rendered = undefined
     for (const input of this.inputTargets) unlinkInput(input, this.element)
+  }
+
+  // The description of the group for the agent bridge (see phem_agent_members.js).
+  get agent() {
+    const checked = this.#checked
+    const radios = this.radioTargets.map((radio, index) => ({ radio, value: valueOf(radio, index) }))
+
+    return {
+      kind: "radio-group",
+      state: { value: checked === -1 ? null : valueOf(this.radioTargets[checked], checked) },
+      disabled: this.disabledValue || this.readOnlyValue,
+      items: () => radios.map(({ radio, value }) => ({ value, label: accessibleName(radio), disabled: this.#disabled(radio) })),
+      closed: true,
+      actions: {
+        setValue: (value) => {
+          const radio = radios.find((entry) => entry.value === String(value))?.radio
+          if (!radio) throw new Error(`No radio has the value ${JSON.stringify(value)}.`)
+          if (this.#disabled(radio)) throw new Error(`The radio "${accessibleName(radio)}" is disabled.`)
+
+          this.#check(radio)
+        },
+      },
+    }
   }
 
   // A server render with a new `value` value, or a change of the value by a script.
@@ -179,7 +211,7 @@ export default class PhemRadioGroupController extends Controller {
     this.valueValue = value
     this.#render({ animate: true })
     this.#sync({ events: true })
-    this.dispatch("change", { detail: { value } })
+    this.dispatch("change", { detail: { value, source: changeSource() } })
   }
 
   // The index of the checked radio, or -1.

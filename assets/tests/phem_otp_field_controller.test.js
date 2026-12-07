@@ -120,7 +120,7 @@ describe("phem-otp-field", () => {
     expect(el("otp").hasAttribute("data-filled")).toBe(true)
     expect(slots()[1].hasAttribute("data-filled")).toBe(true)
     expect(slots()[2].hasAttribute("data-filled")).toBe(false)
-    expect(changes).toHaveBeenLastCalledWith({ value: "12", reason: "input-change" })
+    expect(changes).toHaveBeenLastCalledWith({ value: "12", reason: "input-change", source: "programmatic" })
     expect(inputs).toHaveBeenCalledTimes(2)
   })
 
@@ -340,7 +340,7 @@ describe("phem-otp-field: the keys of Base UI", () => {
     first.dispatchEvent(new CompositionEvent("compositionend", { bubbles: true, data: "12" }))
     expect(el("otp").getAttribute("data-phem-otp-field-value-value")).toBe("12")
     expect(changes).toHaveBeenCalledTimes(1)
-    expect(changes).toHaveBeenCalledWith({ value: "12", reason: "input-change" })
+    expect(changes).toHaveBeenCalledWith({ value: "12", reason: "input-change", source: "programmatic" })
   })
 
   it("completes on a paste of the same value", async () => {
@@ -618,7 +618,7 @@ describe("phem-otp-field: one input for the whole code", () => {
     expect(boxes().map((b) => b.hasAttribute("data-filled"))).toEqual([true, true, false, false])
     expect(boxes().map((b) => b.hasAttribute("data-active"))).toEqual([false, false, true, false])
     expect(el("otp").getAttribute("data-phem-otp-field-value-value")).toBe("12")
-    expect(changes).toHaveBeenLastCalledWith({ value: "12", reason: "input-change" })
+    expect(changes).toHaveBeenLastCalledWith({ value: "12", reason: "input-change", source: "programmatic" })
     expect(complete).not.toHaveBeenCalled()
 
     edit("1234")
@@ -627,7 +627,7 @@ describe("phem-otp-field: one input for the whole code", () => {
     expect(el("one").hasAttribute("data-complete")).toBe(true)
 
     edit("")
-    expect(changes).toHaveBeenLastCalledWith({ value: "", reason: "input-clear" })
+    expect(changes).toHaveBeenLastCalledWith({ value: "", reason: "input-clear", source: "programmatic" })
     expect(shown()).toBe("|||")
   })
 

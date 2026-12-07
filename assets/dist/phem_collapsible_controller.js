@@ -1,4 +1,5 @@
 import { Controller } from "@hotwired/stimulus"
+import { joinAgent } from "./phem_agent_members.js"
 import { ClientState, OPEN_ATTRIBUTES } from "./phem_client_state.js"
 import { realId } from "./phem_ids.js"
 import { PhemStorage } from "./phem_storage.js"
@@ -58,9 +59,11 @@ export default class PhemCollapsibleController extends Controller {
     this.element.addEventListener("click", this.onClick)
     this.element.addEventListener("beforematch", this.onBeforeMatch)
     this.#render()
+    this.leaveAgent = joinAgent(this)
   }
 
   disconnect() {
+    this.leaveAgent()
     this.listening?.abort()
     this.state.disconnect()
     this.element.removeEventListener("click", this.onClick)
@@ -70,6 +73,28 @@ export default class PhemCollapsibleController extends Controller {
 
   toggle() {
     this.#set(!this.openValue, { store: true })
+  }
+
+  // The description of the collapsible for the agent bridge (see phem_agent_members.js): its
+  // trigger names it, and its panel holds other components.
+  get agent() {
+    const trigger = this.triggerTargets[0] ?? this.element
+
+    return {
+      kind: "collapsible",
+      element: trigger,
+      state: { open: this.openValue },
+      disabled: trigger.disabled === true,
+      contains: true,
+      parts: this.triggerTargets,
+      actions: {
+        setOpen: (open) => {
+          if (typeof open !== "boolean") throw new Error(`setOpen takes true or false, not ${JSON.stringify(open)}.`)
+
+          this.#set(open, { store: true })
+        },
+      },
+    }
   }
 
   open() {

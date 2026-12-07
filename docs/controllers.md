@@ -123,6 +123,16 @@ The `arrow` part gets its `left` or `top` so it points at the anchor's center. G
 
 A controller's state belongs to the browser, so the morph after an event doesn't touch its state attributes or position. The `open` value (or `active` for `phem-tabs`) is the exception: the server render sets its initial value, and a render with a new value changes the state. For example, a handler can open a dialog with `data-phem-dialog-open-value={{ editing }}`. If the user changed the state while the request was in flight, the user's change wins, just as with a bound field.
 
+### The Source of a Change
+
+The change events of the controllers (`phem-select:change`, `phem-toggle:change`, `phem-slider:change`…) carry a `source` in their detail: `keyboard`, `mouse`, `touch` or `pen` when a person made the change, `agent` for a step of the [agent bridge](agents-in-the-page.md), and `programmatic` for a script, such as a call to a controller's method or a render after a round trip:
+
+```js
+document.addEventListener('phem-select:change', (event) => {
+  console.log(event.detail.value, event.detail.source) // "fuji" "keyboard"
+})
+```
+
 ## Show and Hide a Section
 
 `phem-collapsible` shows and hides a panel in place, for a "more" text or an optional section of a form:

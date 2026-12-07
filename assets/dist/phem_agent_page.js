@@ -13,7 +13,8 @@ import { agentMembers } from "./phem_agent_members.js"
 // secret, confirm }`. The bridge skips what a person can't see: a component in a `hidden`
 // element, a closed `<details>` or `<dialog>`, a closed popover, `display: none`,
 // `aria-hidden="true"`, and a `data-agent-hidden` region. A component in an `inert` region, or
-// outside an open modal dialog, is disabled.
+// outside an open modal dialog, is disabled. A component with `aria-invalid="true"` (`phem:bind`,
+// `phem-field`) gets `invalid` and its `error` in its state.
 
 // The native fields and buttons.
 const NATIVE = "input, textarea, select, button, [role=button], [data-phem-on-click]"
@@ -38,7 +39,7 @@ export function readComponents(root = document) {
 
   const natives = []
   for (const el of root.querySelectorAll(NATIVE)) {
-    if (own.some((member) => ownedBy(el, member))) continue
+    if (own.some((member) => member.el === el || ownedBy(el, member))) continue
 
     const agent = nativeAgent(el)
     if (agent) natives.push({ el, ...agent })
@@ -59,14 +60,14 @@ function ownedBy(el, member) {
 // The values that the description of a controller can leave out.
 function complete(component) {
   const element = component.element ?? component.el
-  const label = accessibleName(element) || (element === component.el ? "" : accessibleName(component.el))
+  const label = accessibleName(element) || (component.name ?? "") || (element === component.el ? "" : accessibleName(component.el))
   const blocked = isBlocked(element)
 
   return {
     ...component,
     element,
     label,
-    state: component.state ?? {},
+    state: { ...validity(element), ...component.state },
     actions: component.actions ?? {},
     disabled: Boolean(component.disabled) || blocked,
     visible: component.visible ?? isShown(element),
@@ -185,7 +186,7 @@ function textAgent(el, kind) {
 
   return {
     kind,
-    state: { value: el.value, ...validity(el) },
+    state: { value: el.value },
     disabled: el.disabled || el.readOnly,
     actions: { setValue: set, clear: () => set("") },
   }
@@ -239,14 +240,20 @@ function buttonAgent(el) {
   }
 }
 
-// The error of a field, when it is invalid: the text of its `aria-errormessage`, or the message
-// of the browser.
+// The error of a field or a control, when it is invalid (`aria-invalid="true"`): the text of its
+// `aria-errormessage`, else of the shown `error` targets of `phem-field` in its
+// `aria-describedby`, else the message of the browser.
 function validity(el) {
   if (el.getAttribute("aria-invalid") !== "true") return {}
 
-  const ids = el.getAttribute("aria-errormessage")?.trim()
-  const elements = ids ? ids.split(/\s+/).map((id) => el.ownerDocument.getElementById(id)).filter(Boolean) : []
-  const error = elements.map((message) => message.textContent.trim()).join(" ") || el.validationMessage
+  const messages = (name) => {
+    const ids = el.getAttribute(name)?.trim()
+
+    return ids ? ids.split(/\s+/).map((id) => el.ownerDocument.getElementById(id)).filter(Boolean) : []
+  }
+  let elements = messages("aria-errormessage")
+  if (elements.length === 0) elements = messages("aria-describedby").filter((message) => message.matches("[data-phem-field-target~='error']") && isShown(message))
+  const error = elements.map((message) => message.textContent.trim()).join(" ") || (el.validationMessage ?? "")
 
   return { invalid: true, ...(error ? { error } : {}) }
 }

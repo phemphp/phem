@@ -297,7 +297,7 @@ describe("phem-menu", () => {
 
       click("#wrap")
       expect(checked("wrap")).toBe(false)
-      expect(changes).toEqual([["wrap", { checked: true, value: null }], ["wrap", { checked: false, value: null }]])
+      expect(changes).toEqual([["wrap", { checked: true, value: null, source: "programmatic" }], ["wrap", { checked: false, value: null, source: "programmatic" }]])
       expect(fetch).not.toHaveBeenCalled()
     })
 
@@ -316,7 +316,7 @@ describe("phem-menu", () => {
       // A click on the checked radio item changes nothing.
       click("#small")
       expect(checked("small")).toBe(true)
-      expect(changes).toEqual([["small", { checked: true, value: "s" }]])
+      expect(changes).toEqual([["small", { checked: true, value: "s", source: "programmatic" }]])
     })
 
     it("closes the menu after a click on an item, unless it has data-phem-menu-close-on-click false", async () => {
