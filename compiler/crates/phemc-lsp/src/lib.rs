@@ -49,6 +49,7 @@ mod templates;
 mod trans_call;
 mod translations;
 mod twig;
+mod twig_extension;
 mod types;
 mod workspace_symbols;
 mod wrap;

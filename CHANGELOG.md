@@ -8,6 +8,13 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- Go to definition of the language server works on the built-in Twig filters, functions and
+  tests: it opens their `new TwigFilter()` declaration in `vendor/` (`{{ s|upper }}` opens
+  Twig's `CoreExtension`, `path()` opens Symfony's `RoutingExtension`). The language server also
+  reads the `getFilters()`, `getFunctions()` and `getTests()` extensions of the app: their items
+  complete, show their signature (also with a method of a runtime class or of a parent class), and
+  go to their declaration. See [Editors](docs/editors.md#what-the-language-server-does).
+
 - The default of `phem.cache.souin.url` is `http://localhost:2019/souin-api/souin`, the Caddy
   admin endpoint. Caddy's cache-handler serves the Souin API there, not on the site, so the old
   default `http://localhost/souin-api/souin` reached PHP, and each purge failed with a 404. Remove

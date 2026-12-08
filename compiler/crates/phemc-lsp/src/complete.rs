@@ -195,14 +195,18 @@ pub fn rel(root: &Path, file: &Path) -> String {
     file.strip_prefix(root).unwrap_or(file).display().to_string()
 }
 
-/// The documentation of a Twig item of the application: its summary, its method and its file.
-pub fn twig_app_doc(doc: &str, method: &str, root: &Path, file: &Path) -> String {
+/// The documentation of a Twig item: its summary, its method, and the file of its declaration.
+pub fn twig_item_doc(doc: &str, method: Option<&str>, root: &Path, file: &Path) -> String {
     let mut lines = Vec::new();
     if !doc.is_empty() {
         lines.extend([doc.to_string(), String::new()]);
     }
 
-    lines.extend([format!("`{method}()`"), String::new(), format!("Defined in `{}`", rel(root, file))]);
+    if let Some(method) = method {
+        lines.extend([format!("`{method}()`"), String::new()]);
+    }
+
+    lines.push(format!("Defined in `{}`", rel(root, file)));
 
     lines.join("\n")
 }
@@ -1020,10 +1024,11 @@ impl<'a, 'p> Completer<'a, 'p> {
         items
     }
 
-    /// The doc of a Twig filter, function or test: for an app item, also its method and its file.
+    /// The doc of a Twig filter, function or test, with its method and the file of its
+    /// declaration.
     fn twig_doc(&self, f: &TwigCallable) -> String {
-        match &f.app {
-            Some((method, file, _)) => twig_app_doc(&f.doc, method, self.root(), file),
+        match &f.location {
+            Some((file, _)) => twig_item_doc(&f.doc, f.method.as_deref(), self.root(), file),
             None => f.doc.clone(),
         }
     }

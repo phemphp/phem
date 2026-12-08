@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.18.0
+
+- Go to definition works on the built-in Twig filters, functions and tests: it opens their
+  `new TwigFilter()` declaration in `vendor/` (`{{ s|upper }}` opens Twig's `CoreExtension`).
+- The completion, the hover and the signature help know the Twig items of `getFilters()`,
+  `getFunctions()` and `getTests()` in the app, also with a runtime class
+  (`[AppRuntime::class, 'money']`). Go to definition opens their declaration.
+
 ## 0.17.0
 
 - The completion of the values of `phem-sortable` shows `marker`: `gap` shows a drag with a hole

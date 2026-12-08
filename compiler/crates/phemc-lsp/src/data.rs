@@ -387,6 +387,10 @@ pub const FILTERS: &[(&str, &str, &str)] = &[
     ("yaml_dump", "yaml_dump(inline = 0, dumpObjects = 0)", "Dump a value as YAML (Symfony)"),
 ];
 
+/// The prefix of the Twig functions and filters that the compiled templates use (`phem_on`): the
+/// editor does not show them.
+pub const INTERNAL_PREFIX: &str = "phem_";
+
 /// name, signature, description
 pub const FUNCTIONS: &[(&str, &str, &str)] = &[
     ("attribute", "attribute(object, method, arguments = [])", "A dynamic attribute of a variable"),

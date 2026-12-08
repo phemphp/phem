@@ -132,7 +132,7 @@ impl Project {
 
         p.walk_sources(root, true);
         p.load_packages();
-        p.app = AppIndex::new(app_files(root, &p.php));
+        p.app = AppIndex::new(app_files(root, &p.php), p.twig_extensions(&vendor));
         p.router_cache = RouterCache::new(root);
         p.translations = Translations::new(root);
         p.assets = Assets::new(root);
@@ -436,10 +436,23 @@ impl Project {
         router_cache::merge(list, &self.router_cache.routes())
     }
 
-    /// The Twig filters, functions or tests: the built-in items and the items of the Twig
-    /// extensions of the source files. An app item replaces a built-in item with the same name.
+    /// The Twig filters, functions or tests: the built-in items, the items of the Twig extensions
+    /// of the source files, and the items of the Twig extensions of the Composer vendor dir. An app
+    /// item replaces a built-in item with the same name.
     pub fn twig(&self, kind: TwigKind) -> Rc<Vec<TwigCallable>> {
-        self.app.twig(kind)
+        self.app.twig(kind, &|fqn| self.file_of(SymbolKind::Class, fqn))
+    }
+
+    /// The files of the Twig extensions of the Composer vendor dir: the classes of a `Twig`
+    /// namespace with a name that ends with `Extension` (`Twig\Extension\CoreExtension`,
+    /// `Symfony\Bridge\Twig\Extension\RoutingExtension`).
+    fn twig_extensions(&self, vendor: &Path) -> Vec<PathBuf> {
+        self.symbols
+            .values()
+            .filter(|s| s.kind == SymbolKind::Class && s.file.starts_with(vendor))
+            .filter(|s| s.fqn.ends_with("Extension") && s.fqn.split('\\').any(|part| part == "Twig"))
+            .map(|s| s.file.clone())
+            .collect()
     }
 
     /// The Twig filter, function or test with a name.

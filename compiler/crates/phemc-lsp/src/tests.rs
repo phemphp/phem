@@ -637,6 +637,66 @@ final class AppExtension
 ",
     ),
     (
+        "src/Twig/LegacyExtension.php",
+        r"<?php
+
+namespace App\Twig;
+
+use Twig\Extension\AbstractExtension;
+use Twig\TwigFilter;
+
+final class LegacyExtension extends AbstractExtension
+{
+    public function getFilters(): array
+    {
+        return [
+            new TwigFilter('stars', [LegacyRuntime::class, 'stars']),
+        ];
+    }
+}
+",
+    ),
+    (
+        "src/Twig/LegacyRuntime.php",
+        r"<?php
+
+namespace App\Twig;
+
+final class LegacyRuntime
+{
+    /**
+     * A rating as stars.
+     */
+    public function stars(int $rating, int $max = 5): string
+    {
+        return str_repeat('*', $rating);
+    }
+}
+",
+    ),
+    (
+        "vendor/phem/phem/src/Twig/PhemExtension.php",
+        r"<?php
+
+namespace Phem\Twig;
+
+use Phem\ClassList;
+use Twig\Extension\AbstractExtension;
+use Twig\TwigFunction;
+
+final class PhemExtension extends AbstractExtension
+{
+    public function getFunctions(): array
+    {
+        return [
+            new TwigFunction('phem_on', [PhemRuntime::class, 'on']),
+            new TwigFunction('classes', ClassList::of(...)),
+        ];
+    }
+}
+",
+    ),
+    (
         "tests/Fixtures/FakeController.php",
         r"<?php
 
@@ -972,7 +1032,7 @@ fn props_slots_and_closing_tags() {
 #[test]
 fn use_statements_complete_namespaces_and_symbols() {
     let r = run(&format!("{PAGE}use Phem\\|\n"));
-    assert_eq!(r.sorted(), ["Attribute", "Html"]);
+    assert_eq!(r.sorted(), ["Attribute", "Html", "Twig"]);
     assert_eq!(r.get("Attribute").insert.as_deref(), Some("Attribute\\"));
     assert_eq!(r.get("Html").insert.as_deref(), Some("Html;"));
 
@@ -2132,6 +2192,25 @@ fn hover_and_definition_of_an_app_filter() {
     let r = at_page(&src);
     assert_eq!(target(&r, &src), pair("src/Twig/AppExtension.php", "isWeekend(\\DateTimeInterface $date): bool"));
     assert!(hover(&r).starts_with("```twig\nis weekend\n```\n\n`App\\Twig\\AppExtension::isWeekend()`"));
+}
+
+#[test]
+fn hover_and_definition_of_a_filter_of_get_filters() {
+    let src = def_fn("<p>{{ s.likes|st‸ars }}</p>", "");
+    let r = at_page(&src);
+    assert_eq!(target(&r, &src), pair("src/Twig/LegacyExtension.php", "stars', [LegacyRuntime::class, 'stars']),"));
+    assert_eq!(hover(&r), "```twig\n|stars(max = 5)\n```\n\nA rating as stars.\n\n`App\\Twig\\LegacyRuntime::stars()`\n\nDefined in `src/Twig/LegacyExtension.php`");
+}
+
+#[test]
+fn definition_of_a_built_in_function_of_a_vendor_extension() {
+    let src = def_fn("<p class={{ clas‸ses('a') }} />", "");
+    let r = at_page(&src);
+    assert_eq!(target(&r, &src), pair("vendor/phem/phem/src/Twig/PhemExtension.php", "classes', ClassList::of(...)),"));
+    assert!(hover(&r).ends_with("Defined in `vendor/phem/phem/src/Twig/PhemExtension.php`"));
+
+    // A built-in function that no vendor extension declares has no definition.
+    assert!(at_page(&def_fn("<p>{{ pa‸th('x') }}</p>", "")).location.is_none());
 }
 
 #[test]

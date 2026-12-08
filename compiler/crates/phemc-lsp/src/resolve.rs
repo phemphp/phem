@@ -422,23 +422,24 @@ impl Resolver<'_, '_> {
         Some(Symbol { built_in: None, role: Role::Html, calls: Vec::new(), range, location, hover: Some(hover) })
     }
 
-    /// A Twig filter, function or test: `head` is the Twig code of the hover. An app item goes to
-    /// its method.
+    /// A Twig filter, function or test: `head` is the Twig code of the hover. An item goes to its
+    /// declaration: the method of an attribute, or the name in `new TwigFilter('money', ...)`.
     fn twig_callable_result(&self, f: &TwigCallable, head: &str, range: (usize, usize)) -> Symbol {
         let mut hover = code("twig", head);
         if !f.doc.is_empty() {
             hover += &format!("\n\n{}", f.doc);
         }
 
-        let location = match &f.app {
-            Some((method, file, offset)) => {
-                hover += &format!("\n\n`{method}()`{}", self.defined_in(Some(file)));
-                self.location(file, *offset)
-            }
-            None => None,
-        };
+        if let Some(method) = &f.method {
+            hover += &format!("\n\n`{method}()`");
+        }
 
-        Symbol { built_in: None, role: Role::TwigCallable { builtin: f.app.is_none() }, calls: Callable::parse(&f.signature, &f.doc).into_iter().collect(), range, location, hover: Some(hover) }
+        let file = f.location.as_ref().map(|(file, _)| file.as_path());
+        hover += &self.defined_in(file);
+
+        let location = f.location.as_ref().and_then(|(file, offset)| self.location(file, *offset));
+
+        Symbol { built_in: None, role: Role::TwigCallable { builtin: f.builtin }, calls: Callable::parse(&f.signature, &f.doc).into_iter().collect(), range, location, hover: Some(hover) }
     }
 
     /// A route of the router cache: the hover shows its path and its controller. The route comes
