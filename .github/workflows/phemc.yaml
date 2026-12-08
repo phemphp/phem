@@ -1,7 +1,8 @@
 name: Build phemc binaries
-# Builds the phemc binary of each platform. With a version (dispatched by release.yaml on the
-# tag), it also attests the binaries and uploads them and phemc-checksums.txt to the release.
-# bin/phemc downloads them from there.
+# Builds the phemc binary of each platform. It runs on a push to main that changes the compiler,
+# and on a release (dispatched by release.yaml on the tag). Pull requests do not build it: they
+# build the Linux phemc in tests.yaml for the tests. With a version, it also attests the binaries
+# and uploads them and phemc-checksums.txt to the release. bin/phemc downloads them from there.
 on:
   workflow_dispatch:
     inputs:
@@ -11,8 +12,6 @@ on:
         type: string
   push:
     branches: [main]
-    paths: ["compiler/**", ".github/workflows/phemc.yaml"]
-  pull_request:
     paths: ["compiler/**", ".github/workflows/phemc.yaml"]
 permissions:
   contents: read
