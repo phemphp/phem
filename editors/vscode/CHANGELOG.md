@@ -6,6 +6,10 @@
   `#[Header]` property that is not public or is static (E042), or that is a feed (E065). A
   `#[Header]` with no import gets W004 and its quick fix. A `Header` attribute of another library
   is not a prop.
+- The bundled compiler renders no attribute for `phem:stop`, `phem:prevent`, `phem:lock`,
+  `phem:scroll-into-view`, `phem:announce`, `phem:modal` and `phem:live` with a value other
+  than `true` (`phem:announce={{ false }}`). With `true`, it renders the bare attribute
+  (`data-phem-announce`).
 
 ## 0.24.0
 

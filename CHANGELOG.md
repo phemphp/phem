@@ -16,6 +16,12 @@ that break the code of an application start with **Breaking**.
   reads the modal header with `#[Header(Header::MODAL)] public bool $modal = false;`, with no
   `RequestStack` and no `Vary: X-Phem-Modal` by hand. See [Pages](docs/pages.md#read-request-headers).
 
+- `phem:stop`, `phem:prevent`, `phem:lock`, `phem:scroll-into-view`, `phem:announce`,
+  `phem:modal` and `phem:live` with a value other than `true` (`phem:announce={{ false }}`)
+  render no attribute, as in a spread. They rendered `data-phem-announce="false"`, and the
+  browser turned the directive on. With `true`, they render the bare attribute
+  (`data-phem-announce`, was `data-phem-announce="true"`). Fixes #13.
+
 - The trigger of a submenu in a context menu gets `role="menuitem"`, its `tabindex` and its
   `data-disabled`, and the popup of the submenu gets `data-nested`, as in a menu. With lazy
   controllers (the default), `phem-menu` loads before `phem-context-menu`, so the submenu

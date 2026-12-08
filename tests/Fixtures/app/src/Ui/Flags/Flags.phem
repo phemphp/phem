@@ -1,0 +1,35 @@
+<?phem
+
+namespace App\Ui\Flags;
+
+use Phem\Attribute\{Component, Prop, State};
+use Phem\Node;
+
+// The flag directives with an expression: `true` renders the bare attribute, and any other
+// value renders no attribute, as in a spread.
+#[Component]
+final class Flags
+{
+    #[Prop] public bool $on = false;
+
+    #[State] public string $query = '';
+
+    public function noop(): void
+    {
+    }
+
+    public function render(): Node
+    {
+        return (
+            <div>
+                <span id="stop" phem:stop={{ on }}>Stop</span>
+                <a id="prevent" phem:prevent={{ on }} href="/x" onClick={{ noop }}>Prevent</a>
+                <button id="lock" phem:lock={{ on }} onClick={{ noop }}>Lock</button>
+                <li id="scroll-into-view" phem:scroll-into-view={{ on }}>Scroll</li>
+                <p id="announce" phem:announce={{ on }}>Announce</p>
+                <a id="modal" phem:modal={{ on }} href="/photos/1">Modal</a>
+                <input id="live" phem:live={{ on }} phem:bind={{ query }} />
+            </div>
+        );
+    }
+}
