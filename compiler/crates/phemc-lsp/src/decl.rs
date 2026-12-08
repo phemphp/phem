@@ -1163,10 +1163,10 @@ pub fn has_attr(attrs: &[String], name: &str) -> bool {
     attrs.iter().any(|a| a == name || a.ends_with(&format!("\\{name}")))
 }
 
-/// A prop of a class component: a `#[Prop]` (or `#[Path]`) property that is public, not static,
-/// not promoted, and not `#[State]`.
-pub fn is_prop(p: &Property) -> bool {
-    (has_attr(&p.attrs, "Prop") || has_attr(&p.attrs, "Path"))
+/// A prop of a class component: a `#[Prop]` (or `#[Path]`, `#[Header]`) property that is public, not static,
+/// not promoted, and not `#[State]`. `Header` is a common name, so only Phem's attribute counts.
+pub fn is_prop(parsed: &Parsed, p: &Property) -> bool {
+    (has_attr(&p.attrs, "Prop") || has_attr(&p.attrs, "Path") || p.attrs.iter().any(|a| crate::types::resolve_name(parsed, a).as_deref() == Some("Phem\\Attribute\\Header")))
         && !p.promoted
         && p.modifiers.iter().any(|m| m == "public")
         && !p.modifiers.iter().any(|m| m == "static")
@@ -1287,7 +1287,7 @@ fn components(parsed: &Parsed) -> Vec<Component> {
         };
 
         let mut lines = Vec::new();
-        for p in c.properties.iter().filter(|p| is_prop(p)) {
+        for p in c.properties.iter().filter(|p| is_prop(parsed, p)) {
             let decl = format!(
                 "public {}${}{}",
                 if p.ty.is_empty() { String::new() } else { format!("{} ", p.ty) },
@@ -1468,6 +1468,19 @@ mod tests {
         let parsed = parse("<?phem\nfunction A($p) { return $p->class; }\nfunction B() { f(class: 1); $o->enum instanceof X; }\nfunction C() { return <p />; }\n");
         assert_eq!(parsed.functions.iter().map(|f| f.name.as_str()).collect::<Vec<_>>(), ["A", "B", "C"]);
         assert!(parsed.classes.is_empty());
+    }
+
+    #[test]
+    fn only_the_header_attribute_of_phem_makes_a_prop() {
+        let props = |import: &str| {
+            let parsed = parse(&format!("<?phem\nnamespace App;\n\n{import}\n\nfinal class Home\n{{\n    #[Header('X-Rate')] public string $rate = '';\n}}\n"));
+            parsed.classes[0].properties.iter().filter(|p| is_prop(&parsed, p)).map(|p| p.name.clone()).collect::<Vec<_>>()
+        };
+
+        assert_eq!(props("use Phem\\Attribute\\Header;"), ["rate"]);
+        assert_eq!(props("use Phem\\Attribute\\{Header, Page};"), ["rate"]);
+        assert!(props("use OpenApi\\Attributes\\Header;").is_empty(), "another Header attribute");
+        assert!(props("").is_empty(), "App\\Header");
     }
 
     #[test]

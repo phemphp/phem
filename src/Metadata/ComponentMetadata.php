@@ -18,6 +18,7 @@ use Phem\Attribute\BroadcastKey;
 use Phem\Attribute\Cache;
 use Phem\Attribute\Component;
 use Phem\Attribute\Context;
+use Phem\Attribute\Header;
 use Phem\Attribute\Page;
 use Phem\Attribute\Path;
 use Phem\Attribute\Prop;
@@ -103,6 +104,11 @@ final class ComponentMetadata
     private array $rests = [];
 
     /**
+     * @var array<string, array<string, string>>
+     */
+    private array $headers = [];
+
+    /**
      * @var array<string, list<\ReflectionProperty>>
      */
     private array $states = [];
@@ -161,8 +167,8 @@ final class ComponentMetadata
     }
 
     /**
-     * The props of a class component: its #[Prop] properties, and the #[Path] properties of a
-     * page. The rest prop is not in the list (see restProp()).
+     * The props of a class component: its #[Prop] properties, and the #[Path] and #[Header]
+     * properties of a page. The rest prop is not in the list (see restProp()).
      *
      * @param class-string $class
      *
@@ -174,16 +180,23 @@ final class ComponentMetadata
             return $this->props[$class];
         }
 
+        $reflection = new \ReflectionClass($class);
+
         $out = [];
         $rest = null;
-        foreach ((new \ReflectionClass($class))->getProperties() as $p) {
+        foreach ($reflection->getProperties() as $p) {
             $prop = $p->getAttributes(Prop::class)[0] ?? null;
-            if (null === $prop && [] === $p->getAttributes(Path::class)) {
+            $header = [] !== $p->getAttributes(Header::class);
+            if (null === $prop && [] === $p->getAttributes(Path::class) && !$header) {
                 continue;
             }
 
+            if ($header) {
+                self::checkHeader($reflection, $p);
+            }
+
             if (!$p->isPublic() || $p->isStatic() || $p->isPromoted() || [] !== $p->getAttributes(State::class)) {
-                $attribute = null !== $prop ? 'Prop' : 'Path';
+                $attribute = null !== $prop ? 'Prop' : ([] !== $p->getAttributes(Path::class) ? 'Path' : 'Header');
                 throw new PropError(\sprintf('The #[%s] property "%s" of <%s> must be a prop: public, not static, not promoted, and not #[State].', $attribute, $p->getName(), ComponentName::short($class)));
             }
 
@@ -611,9 +624,9 @@ final class ComponentMetadata
                 continue;
             }
 
-            $attributes = array_filter([State::class, Prop::class, Path::class, Context::class], static fn (string $a): bool => [] !== $property->getAttributes($a));
+            $attributes = array_filter([State::class, Prop::class, Path::class, Header::class, Context::class], static fn (string $a): bool => [] !== $property->getAttributes($a));
             if (!$property->isPublic() || $property->isStatic() || $property->isReadOnly() || $property->isPromoted() || $type->allowsNull() || [] !== $attributes) {
-                throw new \LogicException(\sprintf('The feed "%s::$%s" must be a public property with the type Feed, not static, readonly, promoted or nullable, and with no #[State], #[Prop], #[Path] or #[Context]: Phem sets it on each new instance.', $class, $property->getName()));
+                throw new \LogicException(\sprintf('The feed "%s::$%s" must be a public property with the type Feed, not static, readonly, promoted or nullable, and with no #[State], #[Prop], #[Path], #[Header] or #[Context]: Phem sets it on each new instance.', $class, $property->getName()));
             }
 
             $feeds[] = $property;
@@ -703,6 +716,59 @@ final class ComponentMetadata
         }
 
         return $this->paths[$page] = $out;
+    }
+
+    /**
+     * The #[Header] properties of a class page: they get the values of the request headers.
+     *
+     * @return array<string, string> property name => header name
+     *
+     * @throws \LogicException when a #[Header] property is wrong (see checkHeader())
+     */
+    public function headerProps(string $page): array
+    {
+        if (isset($this->headers[$page])) {
+            return $this->headers[$page];
+        }
+
+        if (!class_exists($page)) {
+            return $this->headers[$page] = [];
+        }
+
+        $out = [];
+        foreach ($this->props($page) as $name => $p) {
+            $attribute = $p->getAttributes(Header::class)[0] ?? null;
+            if (null !== $attribute) {
+                $out[$name] = $attribute->newInstance()->name;
+            }
+        }
+
+        return $this->headers[$page] = $out;
+    }
+
+    /**
+     * @throws \LogicException when the #[Header] property is not on a page, is also a #[Path], has a type that is not bool, string or ?string, or has no default value
+     */
+    private static function checkHeader(\ReflectionClass $class, \ReflectionProperty $p): void
+    {
+        $what = \sprintf('The #[Header] property "%s" of <%s>', $p->getName(), ComponentName::short($class->getName()));
+
+        if ([] === $class->getAttributes(Page::class)) {
+            throw new \LogicException($what.' must be on a #[Page]: a component gets the value as a prop.');
+        }
+
+        if ([] !== $p->getAttributes(Path::class)) {
+            throw new \LogicException($what.' cannot also be a #[Path]: it gets either a route value or a header.');
+        }
+
+        $type = $p->getType();
+        if (!$type instanceof \ReflectionNamedType || !\in_array($type->getName(), ['bool', 'string'], true) || ('bool' === $type->getName() && $type->allowsNull())) {
+            throw new \LogicException($what.' must be a bool, a string or a ?string.');
+        }
+
+        if (!$p->hasDefaultValue()) {
+            throw new \LogicException(\sprintf('%s needs a default value for a request with no "%s" header.', $what, $p->getAttributes(Header::class)[0]->newInstance()->name));
+        }
     }
 
     /**

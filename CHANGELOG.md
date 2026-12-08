@@ -8,6 +8,14 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- A page gets a request header in a `#[Header]` property: `#[Header('Save-Data')] public bool
+  $saveData = false;`. A `bool` property is true when the request has the header, and a `string`
+  or `?string` property gets its value, or keeps its default (the property needs one). The
+  property can be the subject of `#[IsGranted]`. Phem reads the header again in each event of
+  the page, and adds the header to the `Vary` header of the response. A page in a `phem:modal`
+  reads the modal header with `#[Header(Header::MODAL)] public bool $modal = false;`, with no
+  `RequestStack` and no `Vary: X-Phem-Modal` by hand. See [Pages](docs/pages.md#read-request-headers).
+
 - `phem:stop`, `phem:prevent`, `phem:lock`, `phem:scroll-into-view`, `phem:announce`,
   `phem:modal` and `phem:live` with a value other than `true` (`phem:announce={{ false }}`)
   render no attribute, as in a spread. They rendered `data-phem-announce="false"`, and the

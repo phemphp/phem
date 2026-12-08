@@ -2,7 +2,7 @@
     "name": "phem",
     "displayName": "Phem",
     "description": "Syntax highlighting, and the Phem language server for .phem files: diagnostics as you type, quick fixes, completion, go to definition, find references with usage counts, document highlight, folding, rename, tag editing, hover, and outline.",
-    "version": "0.24.1",
+    "version": "0.25.0",
     "publisher": "yceruto",
     "license": "MIT",
     "repository": {

@@ -99,7 +99,7 @@ pub fn document_symbols(parsed: &Parsed, text: &str) -> Vec<Outline> {
         }
 
         for p in &cls.properties {
-            let detail = if comp && is_prop(p) {
+            let detail = if comp && is_prop(parsed, p) {
                 if p.rest {
                     "rest props".into()
                 } else {

@@ -14,6 +14,7 @@ declare(strict_types=1);
 namespace Phem\Metadata;
 
 use Phem\Attribute\Context;
+use Phem\Attribute\Header;
 use Phem\Attribute\Path;
 use Phem\Attribute\Prop;
 use Phem\Attribute\Provide;
@@ -63,7 +64,7 @@ final class ContextMetadata
             }
 
             $what = \sprintf('The #[Context] property "%s" of <%s>', $p->getName(), ComponentName::short($class));
-            if ($p->isStatic() || $p->isReadOnly() || $p->isPromoted() || [] !== $p->getAttributes(Prop::class) || [] !== $p->getAttributes(State::class) || [] !== $p->getAttributes(Path::class)) {
+            if ($p->isStatic() || $p->isReadOnly() || $p->isPromoted() || [] !== $p->getAttributes(Prop::class) || [] !== $p->getAttributes(State::class) || [] !== $p->getAttributes(Path::class) || [] !== $p->getAttributes(Header::class)) {
                 throw new \LogicException($what.' must not be static, readonly, promoted, a prop or state: the context sets it in each render.');
             }
 

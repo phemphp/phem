@@ -14,6 +14,7 @@ declare(strict_types=1);
 namespace Phem\Tests\Fixtures\GrantedHandlers;
 
 use Phem\Attribute\Component;
+use Phem\Attribute\Header;
 use Phem\Attribute\Page;
 use Phem\Attribute\Path;
 use Phem\Tests\Fixtures\Scientist;
@@ -224,6 +225,14 @@ final class StateSubjectPage
 #[Page('/get-only')]
 final class GetOnlyPage
 {
+}
+
+#[IsGranted('VIEW', subject: 'country')]
+#[Component]
+#[Page('/header-subject')]
+final class HeaderSubjectPage
+{
+    #[Header('CF-IPCountry')] public ?string $country = null;
 }
 
 #[IsGranted('EDIT', subject: 'request')]

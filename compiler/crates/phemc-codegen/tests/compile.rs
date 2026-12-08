@@ -812,6 +812,22 @@ fn a_parent_class_and_a_trait_load_before_the_classes_that_use_them() {
 }
 
 #[test]
+fn a_header_property_of_a_page_is_a_prop() {
+    let codes_with = |import: &str, property: &str| {
+        let src = format!("<?phem\nnamespace App;\nuse Phem\\Attribute\\Page;\n{import}\n#[Page('/')]\nfinal class Home {{ {property} public function render() {{ return <p />; }} }}\n");
+        let (_, diags) = compile(vec![SourceInput::app("Home.phem", src)]);
+        diags.iter().flat_map(|f| f.diags.iter().map(|d| d.code)).collect::<Vec<_>>()
+    };
+    let codes = |property: &str| codes_with("use Phem\\Attribute\\Header;", property);
+
+    assert_eq!(codes("#[Header(Header::MODAL)] public bool $modal = false;"), Vec::<&str>::new());
+    assert_eq!(codes("#[Header(Header::MODAL)] private bool $modal = false;"), ["E042"], "a #[Header] property is a public prop");
+    assert_eq!(codes("#[Header(Header::MODAL)] public static bool $modal = false;"), ["E042"]);
+    assert_eq!(codes_with("", "#[Header('Save-Data')] public bool $saveData = false;"), ["W004"], "no import");
+    assert_eq!(codes_with("use OpenApi\\Attributes\\Header;", "#[Header('X-Rate')] private string $rate = '';"), Vec::<&str>::new(), "another Header attribute");
+}
+
+#[test]
 fn a_page_class_is_a_component_with_a_route() {
     let page = |attrs: &str, class: &str| {
         let src = format!("<?phem\nnamespace App;\nuse Phem\\Attribute\\{{Component, Page, Prop, Broadcast, BroadcastKey}};\nuse Symfony\\Component\\Routing\\Attribute\\Route;\n{attrs}\n{class}\n");

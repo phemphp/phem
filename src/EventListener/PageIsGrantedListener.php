@@ -16,6 +16,7 @@ namespace Phem\EventListener;
 use Phem\Controller\EventController;
 use Phem\Handler\HandlerContext;
 use Phem\Handler\IsGrantedCheck;
+use Phem\Http\HeaderValues;
 use Phem\Http\RouteValues;
 use Phem\Metadata\ComponentMetadata;
 use Phem\Path\PathResolver;
@@ -27,11 +28,11 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
 
 /**
  * Checks the `#[IsGranted]` attribute of a page component (a class or a function) for all the
- * requests of the page: its render, its events and its uploads. A subject name is a #[Path]
- * prop of the page (the parameter of a function page), with the value that the page gets: the
- * entity of `{key:project}`, not the `key`. Else it is an argument of the controller (`request`)
- * or a request attribute, as for a controller. An Expression or a Closure gets the #[Path] props
- * and the arguments of the controller as `args`.
+ * requests of the page: its render, its events and its uploads. A subject name is a #[Path] or
+ * #[Header] prop of the page (the parameter of a function page), with the value that the page
+ * gets: the entity of `{key:project}`, not the `key`. Else it is an argument of the controller
+ * (`request`) or a request attribute, as for a controller. An Expression or a Closure gets the #[Path] and
+ * #[Header] props and the arguments of the controller as `args`.
  *
  * PageAttributesListener gives the other attributes of the page to the controller, not this one:
  * the controller of the page has no argument with the name of a #[Path] prop.
@@ -47,6 +48,7 @@ final class PageIsGrantedListener
         private readonly IsGrantedCheck $check = new IsGrantedCheck(),
         private readonly PathResolver $paths = new PathResolver(),
         private readonly ComponentMetadata $metadata = new ComponentMetadata(),
+        private readonly HeaderValues $headers = new HeaderValues(),
     ) {
     }
 
@@ -87,9 +89,9 @@ final class PageIsGrantedListener
     }
 
     /**
-     * The #[Path] props of the page, as the page renderer resolves them. Null for an event when a
-     * prop gets no value (for example the entity was deleted): the event answers 409 in place of
-     * its controller, and the browser loads the page again to show its 404.
+     * The #[Path] and #[Header] props of the page, as the page renderer resolves them. Null for an
+     * event when a prop gets no value (for example the entity was deleted): the event answers 409
+     * in place of its controller, and the browser loads the page again to show its 404.
      *
      * @return array<string, mixed>|null
      *
@@ -100,7 +102,7 @@ final class PageIsGrantedListener
         $values = array_intersect_key(RouteValues::fromRequest($request), $this->metadata->pathProps($page));
 
         try {
-            return $this->paths->resolve($page, $values);
+            return $this->paths->resolve($page, $values) + $this->headers->resolve($page, $request);
         } catch (\UnexpectedValueException $e) {
             // An upload runs before the checks of the state: it gets the 404.
             if ($request->headers->has(EventController::HEADER) && !$request->headers->has(UploadController::HEADER)) {
@@ -121,7 +123,7 @@ final class PageIsGrantedListener
             return $context->request->attributes->get($reference);
         }
 
-        throw new \RuntimeException(\sprintf('Could not find the subject "%s" for the #[IsGranted] attribute of the page "%s". Add a #[Path] property "$%s" to the page (a "$%s" parameter to a function page): the subject of a page is a route value, an argument of the controller or a request attribute, and the other properties of the page get their values after the check.', $reference, $page, $reference, $reference));
+        throw new \RuntimeException(\sprintf('Could not find the subject "%s" for the #[IsGranted] attribute of the page "%s". Add a #[Path] or #[Header] property "$%s" to the page (a "$%s" parameter to a function page): the subject of a page is a route value, a header, an argument of the controller or a request attribute, and the other properties of the page get their values after the check.', $reference, $page, $reference, $reference));
     }
 
     /**

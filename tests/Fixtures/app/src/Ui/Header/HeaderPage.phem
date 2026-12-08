@@ -1,0 +1,36 @@
+<?phem
+
+namespace App\Ui\Header;
+
+use Phem\Attribute\{Header, Page, State};
+use Phem\Node;
+
+use function App\Ui\Layout\Document;
+
+// The #[Header] properties get the headers of the request (HeaderTest): in the first render and
+// in each event of the page.
+#[Page('/header')]
+final class HeaderPage
+{
+    #[Header(Header::MODAL)] public bool $modal = false;
+    #[Header('CF-IPCountry')] public ?string $country = null;
+    #[Header('Save-Data')] public string $saveData = 'off';
+    #[State] public int $count = 0;
+
+    public function increment(): void
+    {
+        ++$this->count;
+    }
+
+    public function render(): Node
+    {
+        return (
+            <Document>
+                <p id="modal">{{ modal ? 'modal' : 'page' }}</p>
+                <p id="country">{{ country ?? 'none' }}</p>
+                <p id="save-data">{{ saveData }}</p>
+                <button id="increment" onClick={{ increment }}>{{ count }}</button>
+            </Document>
+        );
+    }
+}

@@ -47,6 +47,8 @@ pub const ATTR_ID: &str = "Phem\\Attribute\\Id";
 pub const ATTR_PROVIDE: &str = "Phem\\Attribute\\Provide";
 /// The route value attribute of a page property: the property is a prop, with no `#[Prop]`.
 pub const ATTR_PATH: &str = "Phem\\Attribute\\Path";
+/// The request header attribute of a page property: the property is a prop, with no `#[Prop]`.
+pub const ATTR_HEADER: &str = "Phem\\Attribute\\Header";
 /// The Phem page attribute: it exposes a class or a function as a page (it extends `Route`). The
 /// class or the function is a component, with no `#[Component]`.
 pub const ATTR_PAGE: &str = "Phem\\Attribute\\Page";

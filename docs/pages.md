@@ -476,6 +476,39 @@ Throw an `\UnexpectedValueException` when the value doesn't fit, and the page re
 
 Links don't convert the value back, so pass the route value itself: `path(AgendaPage, {day: '2026-11-10'})`, or `['day' => $day->format('Y-m-d')]` in PHP.
 
+## Read Request Headers
+
+A class page gets a request header in a public `#[Header]` property, so it doesn't need the `RequestStack`:
+
+```php
+use Phem\Attribute\{Header, Page};
+
+#[Page('/products')]
+final class ProductsPage
+{
+    #[Header('Save-Data')] public bool $saveData = false;
+    #[Header('CF-IPCountry')] public ?string $country = null;
+
+    public function render(): Node
+    {
+        return (
+            <Document>
+                {% if not saveData %}<HeroVideo />{% endif %}
+                <ProductList country={{ country }} />
+            </Document>
+        );
+    }
+}
+```
+
+A `bool` property is `true` when the request has the header, whatever its value. A `string` or `?string` property gets the header's value, and keeps its default when the request doesn't have the header. Those are the only types, and every `#[Header]` property needs a default.
+
+Like a `#[Path]` property, a `#[Header]` property is a prop. Phem reads the header before `mount()`, and again on every event of the page, so the value is always the one of the current request. The browser sends its own headers (`Accept-Language`, `Save-Data`) with the events too, but a header that only the first visit had, say one that a proxy adds to page loads only, is missing from the events.
+
+The page's response gets a `Vary` header with the names of its `#[Header]` properties, so an HTTP cache keeps one response per value.
+
+The headers come from the browser, so don't trust their values. Only pages can have `#[Header]` properties: pass the value to a component as a prop. A `#[Header]` property can also be the subject of the page's [`#[IsGranted]`](security.md#the-subject-of-a-page).
+
 ## Link to a Page
 
 Pass the page's class or function to `path()`, or to `url()` for an absolute URL. Import the page with `use` (or `use function`), as for a component tag:
@@ -673,21 +706,18 @@ public function save(Event $e): ?RedirectTo
 
 Enter in a field submits the form with its first submit button, so put the plain "Save" first. Use CSS (`order`) to show the buttons in another order.
 
-The browser fetches the page with an `X-Phem-Modal: 1` header, and every event of the page in the modal sends it too. To render less in a modal, check the header. Here, the task page skips its app shell in a modal:
+The browser fetches the page with a modal header, and every event of the page in the modal sends it too. To render less in a modal, read it in a [`#[Header]` property](#read-request-headers) with the `Header::MODAL` name. Here, the task page skips its app shell in a modal:
 
 ```php
 #[Page('/tasks/{id:task}')]
 final class TaskPage
 {
     #[Path] public Task $task;
-
-    public function __construct(private readonly RequestStack $requests)
-    {
-    }
+    #[Header(Header::MODAL)] public bool $modal = false;
 
     public function render(): Node
     {
-        if ($this->requests->getCurrentRequest()?->headers->has('X-Phem-Modal')) {
+        if ($this->modal) {
             return <Document><TaskForm task={{ task }} /></Document>;
         }
 
@@ -696,7 +726,7 @@ final class TaskPage
 }
 ```
 
-Because the events carry the header, they render the same tree as the modal, so `TaskForm` keeps its state and its bound fields. Add `Vary: X-Phem-Modal` to the page's response so an HTTP cache keeps both versions apart.
+Because the events carry the header, they render the same tree as the modal, so `TaskForm` keeps its state and its bound fields. The response varies on the header, so an HTTP cache keeps both versions apart.
 
 A link opens normally when it can't open in a modal: it has a `target` or `download`, it points to another origin, or the response isn't a same-origin page with a `<Root>`. `phem:modal={{ expr }}` turns the modal on only when the value is `true`. Any other value leaves the attribute out, so the link opens normally.
 

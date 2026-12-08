@@ -2,7 +2,7 @@
 //! function that contains each markup literal. It is not a PHP parser; it reads only the
 //! declarations that the compiler needs.
 
-use crate::{Kind, ATTR_BROADCAST, ATTR_BROADCAST_KEY, ATTR_COMPONENT, ATTR_CONTEXT, ATTR_ERROR_PAGE, ATTR_ID, ATTR_PAGE, ATTR_PATH, ATTR_PROP, ATTR_PROVIDE, ATTR_ROUTE, ATTR_STATE, ATTR_VALIDATED};
+use crate::{Kind, ATTR_BROADCAST, ATTR_BROADCAST_KEY, ATTR_COMPONENT, ATTR_CONTEXT, ATTR_ERROR_PAGE, ATTR_HEADER, ATTR_ID, ATTR_PAGE, ATTR_PATH, ATTR_PROP, ATTR_PROVIDE, ATTR_ROUTE, ATTR_STATE, ATTR_VALIDATED};
 use phemc_syntax::php::{Lexed, TokKind, Token};
 use phemc_syntax::Span;
 use std::collections::HashMap;
@@ -297,7 +297,7 @@ pub struct Prop {
     pub is_readonly: bool,
     pub is_static: bool,
     pub is_state: bool,
-    /// The attribute that marks the property as a prop: `Prop`, or `Path` on a page.
+    /// The attribute that marks the property as a prop: `Prop`, or `Path` or `Header` on a page.
     pub prop_attr: Option<&'static str>,
     /// `#[Prop(rest: true)]`: the prop gets the props that no other prop takes.
     pub is_rest: bool,
@@ -318,7 +318,7 @@ pub struct Prop {
 }
 
 impl Prop {
-    /// A `#[Prop]` (or `#[Path]`) property that is public, not static, not promoted, and not
+    /// A `#[Prop]` (or `#[Path]`, `#[Header]`) property that is public, not static, not promoted, and not
     /// `#[State]`: a prop of the class component.
     pub fn is_prop(&self) -> bool {
         self.prop_attr.is_some() && self.is_public && !self.is_static && !self.is_state && !self.is_promoted
@@ -1256,7 +1256,7 @@ fn validated_attr(info: &FileInfo, attrs: &[(String, Span)]) -> Option<Span> {
     attrs.iter().find(|(a, _)| info.resolve_class(a) == ATTR_VALIDATED).map(|(_, s)| *s)
 }
 
-/// Records `#[Page]` / `#[Route]` / `#[Component]` / `#[State]` / `#[Prop]` / `#[Path]` that do not resolve to the expected
+/// Records `#[Page]` / `#[Route]` / `#[Component]` / `#[State]` / `#[Prop]` / `#[Path]` / `#[Header]` that do not resolve to the expected
 /// attributes (usually a missing `use ...;`).
 fn check_attrs(info: &mut FileInfo, attrs: &[(String, Span)]) {
     for (a, span) in attrs {
@@ -1269,6 +1269,8 @@ fn check_attrs(info: &mut FileInfo, attrs: &[(String, Span)]) {
             "State" => ATTR_STATE,
             "Prop" => ATTR_PROP,
             "Path" => ATTR_PATH,
+            // `Header` is a common name: only a short name with no import at all is reported.
+            "Header" if a == short && !info.class_uses.contains_key("header") => ATTR_HEADER,
             "Context" => ATTR_CONTEXT,
             "Provide" => ATTR_PROVIDE,
             "Broadcast" => ATTR_BROADCAST,
@@ -1462,6 +1464,8 @@ fn parse_class(toks: &Toks, at: usize, info: &mut FileInfo, attrs: Vec<String>) 
                     Some("Prop")
                 } else if has_attr(ATTR_PATH) {
                     Some("Path")
+                } else if has_attr(ATTR_HEADER) {
+                    Some("Header")
                 } else {
                     None
                 },
