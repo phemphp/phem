@@ -310,7 +310,7 @@ final class Checkout
 
 While locked, the element sends no other event, so a double click sends one event. It keeps focus because it isn't `disabled`. Style it with `[aria-disabled="true"]`, or the `aria-disabled:` and `in-aria-disabled:` Tailwind variants as above.
 
-`phem:lock={{ expr }}` locks only when the value is `true`. A `<form>` already locks itself on submit, so it doesn't need `phem:lock`. `phemc` warns about `phem:lock` on an element without a handler (W006).
+`phem:lock={{ expr }}` locks only when the value is `true`. Any other value leaves the attribute out. A `<form>` already locks itself on submit, so it doesn't need `phem:lock`. `phemc` warns about `phem:lock` on an element without a handler (W006).
 
 ## Filter Keys and Stop Events
 
@@ -363,7 +363,7 @@ Add `phem:prevent` to cancel the event's default action. This link runs `add` in
 <a href="/cart/add/{{ product.id }}" onClick={{ add(product) }} phem:prevent>Add to cart</a>
 ```
 
-`phem:stop` and `phem:prevent` also take a bool: `phem:stop={{ inRow }}`. `phemc` checks the keys of `phem:key` (E032), and warns about `phem:key` without `onKeyDown` or `onKeyUp`, and `phem:prevent` without a handler (W006).
+`phem:stop` and `phem:prevent` also take a bool: `phem:stop={{ inRow }}`. They apply only when the value is `true`, and any other value leaves the attribute out. `phemc` checks the keys of `phem:key` (E032), and warns about `phem:key` without `onKeyDown` or `onKeyUp`, and `phem:prevent` without a handler (W006).
 
 ## Add Keyboard Shortcuts
 
@@ -571,7 +571,7 @@ final class ProductGrid
 
 After the user's event, the browser announces the element's text if it changed: `3 results` → `12 results` announces `12 results`, and a new `Saved` element announces `Saved`. The same text, or an empty one, announces nothing. To repeat the same text, call `$reply->announce()`.
 
-The text is what a screen reader would read, so hidden content doesn't count. A `phem:announce` inside another one is part of the outer text. As with scrolling, page loads, polls, `onVisible` and pushes don't announce. `phem:announce={{ expr }}` adds the attribute only when the value is `true`.
+The text is what a screen reader would read, so hidden content doesn't count. A `phem:announce` inside another one is part of the outer text. As with scrolling, page loads, polls, `onVisible` and pushes don't announce. `phem:announce={{ expr }}` adds the attribute only when the value is `true`. Any other value, `false` included, leaves it out.
 
 ## Call a Handler From Your JavaScript
 

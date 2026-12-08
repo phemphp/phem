@@ -440,24 +440,26 @@ A `phem:*` attribute adds Phem behavior to an element:
 | Directive | Effect |
 |---|---|
 | `phem:bind={{ prop }}` | Binds a form field to a `#[State]` property or a `Bound` prop. On a component tag, it passes the property to the child's `Bound` prop. See [Bound fields](forms.md#bind-a-field-to-state-without-a-handler) and [Bind a parent property from a child component](forms.md#bind-a-parent-property-from-a-child-component) |
-| `phem:live` | Sends each change of a bound field right away. `phem:live={{ expr }}` turns it on only when the value is `true` |
+| `phem:live` | Sends each change of a bound field right away. `phem:live={{ expr }}` turns it on only when the value is `true`, and any other value renders no attribute |
 | `phem:error={{ prop }}` | Renders the element only when the bound property has a validation error, and fills in the error's id and message. See [Show the error of a bound field](forms.md#show-the-error-of-a-bound-field). Not to be confused with the browser's `phem:error` event |
 | `phem:loading={{ handler }}` | Shows the element only while the handler runs. See [Loading states](events.md#show-a-loading-state) |
 | `phem:debounce={{ ms }}` | Waits until the user pauses for `ms` milliseconds. `'blur'` waits until the field loses focus. See [Debounce and throttle](events.md#control-when-typing-sends-an-event) |
 | `phem:throttle={{ ms }}` | Sends at most one event every `ms` milliseconds |
 | `phem:key="keys"` | Sends `onKeyDown` or `onKeyUp` only for these keys, like `"Enter"` or `"ctrl+s Escape"`. See [Filter keys and stop events](events.md#filter-keys-and-stop-events) |
 | `phem:shortcut="keys"` | Clicks the element, or focuses a field, when the user presses these keys anywhere on the page, like `"mod+k"` or `"j ArrowDown"`. See [Add keyboard shortcuts](events.md#add-keyboard-shortcuts) |
-| `phem:stop` | Stops the element's events (and its content's) from reaching handlers around it |
-| `phem:prevent` | Cancels the default action of the event, such as following a link |
-| `phem:lock` | Sets `aria-disabled="true"` on the element as soon as its event starts, without waiting for the server, and blocks further events until the response arrives. See [Disable the element while its event runs](events.md#disable-the-element-while-its-event-runs) |
+| `phem:stop` | Stops the element's events (and its content's) from reaching handlers around it. `phem:stop={{ expr }}` turns it on only when the value is `true` |
+| `phem:prevent` | Cancels the default action of the event, such as following a link. `phem:prevent={{ expr }}` turns it on only when the value is `true` |
+| `phem:lock` | Sets `aria-disabled="true"` on the element as soon as its event starts, without waiting for the server, and blocks further events until the response arrives. `phem:lock={{ expr }}` turns it on only when the value is `true`. See [Disable the element while its event runs](events.md#disable-the-element-while-its-event-runs) |
 | `phem:poll={{ ms }}` | Sends the element's `onPoll` event every `ms` milliseconds while the tab is visible. `null` stops polling. See [Poll the server](events.md#poll-the-server) |
-| `phem:scroll-into-view` | After a user event, scrolls to the element if it's new. `phem:scroll-into-view={{ expr }}` turns it on only when the value is `true`. See [Scroll to a new item](events.md#scroll-to-a-new-item-after-an-event) |
-| `phem:announce` | After a user event, announces the element's text to screen readers if it changed. Hidden content isn't announced, and a nested `phem:announce` element doesn't announce twice. `phem:announce={{ expr }}` turns it on only when the value is `true`. See [Announce a new text](events.md#announce-the-new-text-of-an-element) |
-| `phem:modal` | On a link: opens the linked page in a modal over the current page and updates the URL. Back closes the modal, and a reload shows the full page. `phem:modal={{ expr }}` turns it on only when the value is `true`. See [Open a page in a modal](pages.md#open-a-page-in-a-modal) |
+| `phem:scroll-into-view` | After a user event, scrolls to the element if it's new. `phem:scroll-into-view={{ expr }}` turns it on only when the value is `true`, and any other value renders no attribute. See [Scroll to a new item](events.md#scroll-to-a-new-item-after-an-event) |
+| `phem:announce` | After a user event, announces the element's text to screen readers if it changed. Hidden content isn't announced, and a nested `phem:announce` element doesn't announce twice. `phem:announce={{ expr }}` turns it on only when the value is `true`, and any other value renders no attribute. See [Announce a new text](events.md#announce-the-new-text-of-an-element) |
+| `phem:modal` | On a link: opens the linked page in a modal over the current page and updates the URL. Back closes the modal, and a reload shows the full page. `phem:modal={{ expr }}` turns it on only when the value is `true`, and any other value renders no attribute. See [Open a page in a modal](pages.md#open-a-page-in-a-modal) |
 | `phem:prefetch="mode"` | On a link: when Turbo loads the linked page before the click. `"mount"` loads it when the link shows, `{{ false }}` turns the prefetch off, and `"hover"` is the default. See [Prefetch the linked page](pages.md#prefetch-the-linked-page) |
 | `phem:keep-scroll` | On a scrolling element: keeps the visible content in place across renders. `phem:keep-scroll="end"` also sticks to the end when the user is at the end (a chat). See [Keep the scroll position](feeds.md#keep-the-scroll-position-of-a-list) |
 | `phem:progress={{ handler }}` | Shows a file upload's progress. See [File uploads](forms.md#accept-file-uploads) |
 | `phem:feed={{ prop }}` | Renders a `Feed` property: the element holds one `{% for %}` loop over the feed, with one element per item, and the browser keeps the items. See [Feeds](feeds.md) |
+
+The on/off directives (`phem:live`, `phem:stop`, `phem:prevent`, `phem:lock`, `phem:scroll-into-view`, `phem:announce` and `phem:modal`) aren't like a plain `data-*` attribute: `phem:announce={{ false }}` renders nothing, not `data-phem-announce="false"`, and `true` renders the bare attribute.
 
 The value of `phem:bind` and `phem:error` is a property name, or a path into an array property or a draft object: `phem:bind={{ filters.status }}`, `phem:bind={{ rows[i].name }}`, `phem:bind={{ draft.address.city }}`. Write it without spaces or filters. `phemc` checks directive values (E032, E033, E061, E065, E066).
 

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.18.1
+
+- The bundled compiler renders no attribute for `phem:stop`, `phem:prevent`, `phem:lock`,
+  `phem:scroll-into-view`, `phem:announce`, `phem:modal` and `phem:live` with a value other
+  than `true` (`phem:announce={{ false }}`). With `true`, it renders the bare attribute
+  (`data-phem-announce`).
+
 ## 0.18.0
 
 - Go to definition works on the built-in Twig filters, functions and tests: it opens their

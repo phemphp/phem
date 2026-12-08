@@ -137,6 +137,36 @@ fn a_quoted_url_with_an_expression_goes_through_phem_attr() {
     assert!(twig.contains(r#"src="/a.png""#), "a static URL keeps its text: {twig}");
 }
 
+#[test]
+fn a_flag_with_an_expression_renders_only_for_true() {
+    // phem_attr() renders `data-phem-x="false"` for false, and the client checks only the
+    // presence of the attribute.
+    let src = "<?phem\nuse Phem\\Attribute\\{Component, Prop, State};\n\
+        #[Component] final class Flags { #[Prop] public bool $on = false; #[State] public string $query = '';\n\
+        public function noop(): void {}\n\
+        public function render() { return <div>\
+        <span phem:stop={{ on }}>a</span>\
+        <a href=\"/x\" onClick={{ noop }} phem:prevent={{ on }}>b</a>\
+        <button onClick={{ noop }} phem:lock={{ on }}>c</button>\
+        <li phem:scroll-into-view={{ on }}>d</li>\
+        <p phem:announce={{ on }}>e</p>\
+        <a href=\"/photos/1\" phem:modal={{ on }}>f</a>\
+        <input phem:bind={{ query }} phem:live={{ on }} />\
+        </div>; } }\n";
+    let (out, diags) = compile(vec![SourceInput::app("Flags.phem", src)]);
+
+    let msgs: Vec<String> = diags.iter().flat_map(|f| f.diags.iter().map(|d| format!("{} {}", d.code, d.message))).collect();
+    assert!(msgs.is_empty(), "unexpected diagnostics: {msgs:#?}");
+
+    let twig = &out.expect("output").files[0].templates[0].content;
+    for name in ["stop", "prevent", "lock", "scroll-into-view", "announce", "modal", "live"] {
+        let expected = format!("{{{{ (on) is same as(true) ? 'data-phem-{name}' }}}}");
+        assert!(twig.contains(&expected), "{expected} in {twig}");
+    }
+
+    assert!(!twig.contains("phem_attr('data-phem-"), "no phem_attr() for a flag: {twig}");
+}
+
 /// The variables that the markup of `body` (a function body) gives to its template.
 fn template_vars(body: &str) -> String {
     let src = format!("<?phem\nfunction App(array $items, #[\\SensitiveParameter] ?string $q = null) {{\n{body}\n}}\n");

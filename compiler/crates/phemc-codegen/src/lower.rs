@@ -1757,7 +1757,7 @@ impl<'a> Lowerer<'a> {
                         AttrValue::None => out.push_str(&format!("{ws}data-phem-live")),
                         AttrValue::Expr(x) => {
                             let c = self.expr_code(x);
-                            out.push_str(&format!("{ws}{{{{ phem_attr('data-phem-live', ({c}) is same as(true)) }}}}"));
+                            out.push_str(&format!("{ws}{}", flag_code("data-phem-live", &c)));
                         }
                         AttrValue::Quoted { .. } => {
                             self.error(codes::BAD_ATTRIBUTE, "`phem:live` takes no text", *name_span).help = Some("write `phem:live`, or `phem:live={{ live }}` with a bool".into());
@@ -1845,7 +1845,7 @@ impl<'a> Lowerer<'a> {
                     let html = format!("data-{}", name.replace(':', "-"));
                     match self.flag_value(name, *name_span, value) {
                         Some(None) => out.push_str(&format!("{ws}{html}")),
-                        Some(Some(c)) => out.push_str(&format!("{ws}{{{{ phem_attr('{html}', ({c}) is same as(true)) }}}}")),
+                        Some(Some(c)) => out.push_str(&format!("{ws}{}", flag_code(&html, &c))),
                         None => {}
                     }
 
@@ -2783,6 +2783,13 @@ const LOCK: &str = "phem:lock";
 /// announces the text of the element to screen readers when the text changed. `phem:modal`: a
 /// click on the link opens its page in a modal, with the URL of the link.
 const FLAGS: &[&str] = &[STOP, PREVENT, LOCK, "phem:scroll-into-view", "phem:announce", MODAL];
+
+/// `phem:x={{ c }}` on an element: the bare `data-phem-x` when the value is `true`, and nothing
+/// for any other value, as `Attributes::flag()` in a spread. `phem_attr()` would render
+/// `data-phem-x="false"`, and the client checks only the presence of the attribute.
+fn flag_code(html: &str, c: &str) -> String {
+    format!("{{{{ ({c}) is same as(true) ? '{html}' }}}}")
+}
 
 /// `phem:modal`: on a link, a click opens the page of the link in a modal.
 const MODAL: &str = "phem:modal";

@@ -698,7 +698,7 @@ final class TaskPage
 
 Because the events carry the header, they render the same tree as the modal, so `TaskForm` keeps its state and its bound fields. Add `Vary: X-Phem-Modal` to the page's response so an HTTP cache keeps both versions apart.
 
-A link opens normally when it can't open in a modal: it has a `target` or `download`, it points to another origin, or the response isn't a same-origin page with a `<Root>`. `phem:modal={{ expr }}` turns the modal on only when the value is `true`.
+A link opens normally when it can't open in a modal: it has a `target` or `download`, it points to another origin, or the response isn't a same-origin page with a `<Root>`. `phem:modal={{ expr }}` turns the modal on only when the value is `true`. Any other value leaves the attribute out, so the link opens normally.
 
 ### Style the Modal
 
