@@ -107,7 +107,7 @@ When the handler has no parameter with that name, the subject is the component p
 
 ### The Subject of a Page
 
-A page's `#[IsGranted]` runs before the page is created, for the page itself and for every one of its events. So its subject names a `#[Path]` property, and the voter gets the value the page gets, after the route value is converted:
+A page's `#[IsGranted]` runs before the page is created, for the page itself and for every one of its events. So its subject names a `#[Path]` property (or a [`#[Header]`](pages.md#read-request-headers) property), and the voter gets the value the page gets, after the route value is converted:
 
 ```php
 #[IsGranted('PROJECT_VIEW', subject: 'project')]
@@ -120,7 +120,7 @@ final class BoardPage
 
 The URL `/p/acme` gives the voter the `Project` with the key `acme`, not the string. A user the voter accepts sees the board; anyone else gets a 403, or goes to the login page when they aren't logged in. The board's events get the same check, so a click on a project you can't see never reaches its handler. If no project has that key, the page is a 404 and the voter isn't called. An event of a page whose project was deleted gets no check either: the page reloads and shows its 404 (see [The Page Reloads After an Event](failed-events.md#the-page-reloads-after-an-event)).
 
-On a function page, the subject names a parameter with a route value (`function BoardPage(Project $project)`). The other properties of a page don't have their values yet when the check runs, so a subject can't name a `#[State]` or `#[Prop]` property; that's an error. A name that isn't a `#[Path]` property falls back to the controller's arguments (`request`) and then to the request attributes, as for a controller. An `Expression` or a closure gets the `#[Path]` values and the `request` argument as `args`, with no component. With `statusCode`, a denied request gets the exception of that status, such as a `NotFoundHttpException` for a 404.
+On a function page, the subject names a parameter with a route value (`function BoardPage(Project $project)`). The other properties of a page don't have their values yet when the check runs, so a subject can't name a `#[State]` or `#[Prop]` property; that's an error. A name that isn't a `#[Path]` or `#[Header]` property falls back to the controller's arguments (`request`) and then to the request attributes, as for a controller. An `Expression` or a closure gets the `#[Path]` and `#[Header]` values and the `request` argument as `args`, with no component. With `statusCode`, a denied request gets the exception of that status, such as a `NotFoundHttpException` for a 404.
 
 ## A Disabled Element Has No Handler
 

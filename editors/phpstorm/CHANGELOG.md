@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.19.0
+
+- A `#[Header]` property of a page is a prop, like a `#[Path]` property: the diagnostics report a
+  `#[Header]` property that is not public or is static (E042), or that is a feed (E065). A
+  `#[Header]` with no import gets W004 and its quick fix. A `Header` attribute of another library
+  is not a prop.
+
 ## 0.18.0
 
 - Go to definition works on the built-in Twig filters, functions and tests: it opens their

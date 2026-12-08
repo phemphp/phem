@@ -562,6 +562,7 @@ Phem's PHP attributes live in the `Phem\Attribute` namespace:
 | `#[Prop]` | a property | Makes a prop. `rest: true` makes it the rest prop |
 | `#[State]` | a property | Makes state. See [State](components.md#keep-state-between-events) |
 | `#[Path]` | a property | Receives a route parameter |
+| `#[Header]` | a page property | Receives a request header. See [Read request headers](pages.md#read-request-headers) |
 | `#[Url]` | a `#[State]` property | Keeps the value in the query string. See [State in the URL](components.md#keep-state-in-the-url) |
 | `#[Provide]`, `#[Context]` | a class, a property or a parameter | Passes a value down to nested components. See [Context](components.md#pass-a-value-down-the-tree-with-context) |
 | `#[Id]` | a property or a parameter | Gives the instance a stable id for `for` and `aria-*` links. See [Stable ids](components.md#link-elements-with-stable-ids) |

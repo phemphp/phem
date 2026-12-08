@@ -15,6 +15,7 @@ declare(strict_types=1);
 namespace Phem\Metadata;
 
 use Phem\Attribute\Context;
+use Phem\Attribute\Header;
 use Phem\Attribute\Id;
 use Phem\Attribute\Path;
 use Phem\Attribute\Prop;
@@ -58,8 +59,8 @@ final class IdMetadata
             }
 
             $what = \sprintf('The #[Id] property "%s" of <%s>', $p->getName(), ComponentName::short($class));
-            if ($p->isStatic() || $p->isReadOnly() || $p->isPromoted() || [] !== $p->getAttributes(State::class) || [] !== $p->getAttributes(Context::class) || [] !== $p->getAttributes(Path::class)) {
-                throw new \LogicException($what.' must not be static, readonly, promoted, state, a context or a route value: Phem sets it in each render.');
+            if ($p->isStatic() || $p->isReadOnly() || $p->isPromoted() || [] !== $p->getAttributes(State::class) || [] !== $p->getAttributes(Context::class) || [] !== $p->getAttributes(Path::class) || [] !== $p->getAttributes(Header::class)) {
+                throw new \LogicException($what.' must not be static, readonly, promoted, state, a context, a route value or a header: Phem sets it in each render.');
             }
 
             $prop = [] !== $p->getAttributes(Prop::class);

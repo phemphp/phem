@@ -58,6 +58,7 @@ use Phem\Http\ErrorPagesWarmer;
 use Phem\Http\EventBody;
 use Phem\Http\FeedStreams;
 use Phem\Http\FlashedEvents;
+use Phem\Http\HeaderValues;
 use Phem\Http\PageRenderer;
 use Phem\Http\PageStream;
 use Phem\Http\StatelessAuthentication;
@@ -687,10 +688,14 @@ return static function (ContainerConfigurator $container): void {
             service('phem.browser_event_dispatcher'),
             service('phem.flashed_events'),
             service('phem.persisted_state'),
+            service('phem.header_values'),
         ]);
     $services->alias(PageRenderer::class, 'phem.page_renderer');
 
     $services->set('phem.flashed_events', FlashedEvents::class);
+
+    $services->set('phem.header_values', HeaderValues::class)
+        ->args([service('phem.metadata')]);
 
     $services->set('phem.controller.page', PageController::class)
         ->public()
@@ -800,6 +805,7 @@ return static function (ContainerConfigurator $container): void {
             service('phem.controller.upload'),
             service('phem.upload_resolver'),
             service('phem.persisted_state'),
+            service('phem.header_values'),
         ]);
 
     /*

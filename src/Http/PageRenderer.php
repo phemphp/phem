@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace Phem\Http;
 
+use Phem\Attribute\Header;
 use Phem\BrowserEventDispatcher;
 use Phem\Cache\PageCacheTags;
 use Phem\Metadata\ComponentMetadata;
@@ -58,6 +59,7 @@ final class PageRenderer
         private readonly BrowserEventDispatcher $dispatcher = new BrowserEventDispatcher(),
         private readonly ?FlashedEvents $flash = null,
         private readonly ?PersistedState $persisted = null,
+        private readonly HeaderValues $headers = new HeaderValues(),
     ) {
     }
 
@@ -68,7 +70,8 @@ final class PageRenderer
      * boundaries in the page, and the request gets its cache tags (see PageCacheTags). A 302 when
      * the `mount()` of the page, or the function page, returns a Phem\RedirectTo: its browser
      * events go to the next page in the session (see FlashedEvents), unless the next page has
-     * #[Cache]. The root element of the next page has them in `data-phem-flash`.
+     * #[Cache]. The root element of the next page has them in `data-phem-flash`. The #[Header]
+     * props of the page come from the request, and the response varies on their headers.
      *
      * @throws NotFoundHttpException when a #[Path] prop gets no value (for example no entity)
      */
@@ -82,12 +85,15 @@ final class PageRenderer
             throw new NotFoundHttpException($e->getMessage(), $e);
         }
 
+        $props += $this->headers->resolve($page, $request);
+
         $tree = new Tree($page, props: $props, values: $values, query: $request->query->all(), suspense: $this->suspenseLoad($page, $request), persisted: $this->persistedStates($page, $request));
 
         try {
             $html = $this->renderer->render($tree);
         } catch (PageRedirect $e) {
             $response = $this->urls->redirect($e->redirect);
+            $this->headers->vary($page, $response);
 
             // A page with #[Cache] does not read the session: its events would show on a later page.
             if (null === $this->metadata->cache(PageName::of($e->redirect->page))) {
@@ -123,6 +129,8 @@ final class PageRenderer
             $response->setVary(PersistedState::HEADER, false);
         }
 
+        $this->headers->vary($page, $response);
+
         return $response;
     }
 
@@ -135,7 +143,7 @@ final class PageRenderer
      */
     private function persistedStates(string $page, Request $request): array
     {
-        if (null === $this->persisted || $request->headers->has('X-Phem-Modal') || null !== $this->metadata->cache($page)) {
+        if (null === $this->persisted || $request->headers->has(Header::MODAL) || null !== $this->metadata->cache($page)) {
             return [];
         }
 

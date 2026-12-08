@@ -2,10 +2,9 @@
 
 namespace App\Ui\ModalRoute;
 
-use Phem\Attribute\{Broadcast, Component, Page, Path, Prop, State};
+use Phem\Attribute\{Broadcast, Component, Header, Page, Path, Prop, State};
 use Phem\{Head, Html, Node, RedirectTo, Reply, ToastType};
 use Phem\Stream\Streams;
-use Symfony\Component\HttpFoundation\RequestStack;
 
 use function App\Ui\Layout\Document;
 
@@ -118,14 +117,11 @@ final class ModalTaskForm
 final class ModalTaskPage
 {
     #[Path] public string $board;
-
-    public function __construct(private readonly RequestStack $requests)
-    {
-    }
+    #[Header(Header::MODAL)] public bool $modal = false;
 
     public function render(): Node
     {
-        if ($this->requests->getCurrentRequest()?->headers->has('X-Phem-Modal')) {
+        if ($this->modal) {
             return (
                 <Document>
                     <Head><title>PHEM-12</title></Head>

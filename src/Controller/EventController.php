@@ -21,6 +21,7 @@ use Phem\Http\EventPayload;
 use Phem\Http\EventRequest;
 use Phem\Http\FeedStreams;
 use Phem\Http\FileTree;
+use Phem\Http\HeaderValues;
 use Phem\Http\RouteValues;
 use Phem\Http\SameOrigin;
 use Phem\Http\TurboStreams;
@@ -95,6 +96,7 @@ final class EventController
         private readonly ?UploadController $uploads = null,
         private readonly ?UploadResolver $resolver = null,
         private readonly ?PersistedState $persisted = null,
+        private readonly HeaderValues $headers = new HeaderValues(),
     ) {
     }
 
@@ -167,6 +169,9 @@ final class EventController
             // An entity of the page is not there any more: the page shows a 404 response.
             return self::reload();
         }
+
+        // The #[Header] props come from the request of the event, as in the first render.
+        $props += $this->headers->resolve($page, $request);
 
         $tree = new Tree($page, $state->fibers, $props, $state->values, shape: $state->shape, feedItems: $payload->feedItems());
 

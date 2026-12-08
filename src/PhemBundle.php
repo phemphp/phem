@@ -297,7 +297,7 @@ final class PhemBundle extends AbstractBundle
             // The #[IsGranted] of a page, for its render and its events, at the priority of the
             // listener of Symfony: before #[RateLimit] and the 103 Early Hints.
             $container->services()->set('phem.listener.page_is_granted', PageIsGrantedListener::class)
-                ->args([service('phem.is_granted_check'), service('phem.path_resolver'), service('phem.metadata')])
+                ->args([service('phem.is_granted_check'), service('phem.path_resolver'), service('phem.metadata'), service('phem.header_values')])
                 ->tag('kernel.event_listener', ['event' => 'kernel.controller_arguments', 'method' => 'onKernelControllerArguments', 'priority' => 20]);
         }
     }

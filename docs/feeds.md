@@ -232,7 +232,7 @@ To replace the items in the same instance, call `reset()`.
 - **The loop only names the item.** An event renders only new and changed items, so a loop key (`{% for key, message in messages %}`) and `loop.index` wouldn't match the item's position (E066). Read the value from the item, or use CSS (`:nth-child()`, `counter()`).
 - **One element per feed, always rendered.** Don't put the feed element in a loop, inside another feed's item, or twice (E065). Render it even when the list is empty, because `mount()` adds the first items only once. Hide it with CSS or `hidden`, not `{% if %}`.
 - **No ids of your own.** The feed element can't have an `id`, `phem:bind` or `phem:error`, and an item's element can't have an `id`. `phem:feed` can't come from a spread.
-- **A plain property.** The feed property is public, not static, readonly, promoted or nullable, and has no `#[State]`, `#[Prop]`, `#[Path]` or `#[Context]` (E065).
+- **A plain property.** The feed property is public, not static, readonly, promoted or nullable, and has no `#[State]`, `#[Prop]`, `#[Path]`, `#[Header]` or `#[Context]` (E065).
 - **100 pushed items per event.** The next refresh sends the rest.
 
 ## Test a Feed

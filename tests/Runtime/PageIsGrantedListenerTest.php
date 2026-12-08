@@ -21,6 +21,7 @@ use Phem\Path\PathResolver;
 use Phem\Path\ScalarPathConverter;
 use Phem\Tests\Fixtures\GrantedHandlers\ExpressionSubjectPage;
 use Phem\Tests\Fixtures\GrantedHandlers\GetOnlyPage;
+use Phem\Tests\Fixtures\GrantedHandlers\HeaderSubjectPage;
 use Phem\Tests\Fixtures\GrantedHandlers\HiddenPage;
 use Phem\Tests\Fixtures\GrantedHandlers\RequestSubjectPage;
 use Phem\Tests\Fixtures\GrantedHandlers\StateSubjectPage;
@@ -49,6 +50,13 @@ final class PageIsGrantedListenerTest extends TestCase
         $this->check(ExpressionSubjectPage::class, '/expression/1', ['id' => 1], ['id' => 'scientist']);
 
         self::assertSame(['Ada'], $this->subjects);
+    }
+
+    public function testAHeaderPropIsASubject(): void
+    {
+        $this->check(HeaderSubjectPage::class, '/header-subject', server: ['HTTP_CF_IPCOUNTRY' => 'ES']);
+
+        self::assertSame(['ES'], $this->subjects);
     }
 
     public function testAnArgumentOfTheControllerIsASubject(): void
@@ -92,7 +100,7 @@ final class PageIsGrantedListenerTest extends TestCase
     public function testASubjectThatIsNotAPathPropIsAnError(): void
     {
         $this->expectException(\RuntimeException::class);
-        $this->expectExceptionMessage('Could not find the subject "count" for the #[IsGranted] attribute of the page "Phem\Tests\Fixtures\GrantedHandlers\StateSubjectPage". Add a #[Path] property "$count" to the page');
+        $this->expectExceptionMessage('Could not find the subject "count" for the #[IsGranted] attribute of the page "Phem\Tests\Fixtures\GrantedHandlers\StateSubjectPage". Add a #[Path] or #[Header] property "$count" to the page');
 
         $this->check(StateSubjectPage::class, '/state/1', ['id' => 1], ['id' => 'scientist']);
     }
