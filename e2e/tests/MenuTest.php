@@ -24,8 +24,7 @@ final class MenuTest extends E2eTestCase
 {
     public function testKeyboardOpensTheMenuMovesTheFocusAndRunsAnItem(): void
     {
-        $page = $this->visit('/menu');
-        self::assertResponseIsSuccessful();
+        $page = $this->visitMenu();
 
         $page->locator('#trigger')->focus();
         $page->keyboard()->press('ArrowDown');
@@ -47,8 +46,7 @@ final class MenuTest extends E2eTestCase
 
     public function testClickOpensTheMenuAndEscapeClosesIt(): void
     {
-        $page = $this->visit('/menu');
-        self::assertResponseIsSuccessful();
+        $page = $this->visitMenu();
 
         $page->locator('#trigger')->click();
         expect($page->locator('#popup'))->toBeVisible();
@@ -65,8 +63,7 @@ final class MenuTest extends E2eTestCase
 
     public function testThePointerGoesToASubmenuOnADiagonalPath(): void
     {
-        $page = $this->visit('/menu');
-        self::assertResponseIsSuccessful();
+        $page = $this->visitMenu();
 
         $page->locator('#trigger')->click();
         $page->locator('#move')->hover();
@@ -86,8 +83,7 @@ final class MenuTest extends E2eTestCase
 
     public function testPointerOpensASubmenuAndItsItemClosesAllTheMenus(): void
     {
-        $page = $this->visit('/menu');
-        self::assertResponseIsSuccessful();
+        $page = $this->visitMenu();
 
         $page->locator('#trigger')->click();
         $page->locator('#move')->hover();
@@ -103,8 +99,7 @@ final class MenuTest extends E2eTestCase
 
     public function testKeyboardOpensAndClosesASubmenu(): void
     {
-        $page = $this->visit('/menu');
-        self::assertResponseIsSuccessful();
+        $page = $this->visitMenu();
 
         $page->locator('#trigger')->focus();
         $page->keyboard()->press('ArrowDown');
@@ -122,8 +117,7 @@ final class MenuTest extends E2eTestCase
 
     public function testRightClickOpensTheContextMenuAtThePointer(): void
     {
-        $page = $this->visit('/menu');
-        self::assertResponseIsSuccessful();
+        $page = $this->visitMenu();
 
         $box = $page->locator('#area')->boundingBox();
         $page->mouse()->click($box['x'] + 50, $box['y'] + 30, ['button' => 'right']);
@@ -147,8 +141,7 @@ final class MenuTest extends E2eTestCase
 
     public function testAPopupAndAGroupLabelWithNoIdLinkWithElementReferences(): void
     {
-        $page = $this->visit('/menu');
-        self::assertResponseIsSuccessful();
+        $page = $this->visitMenu();
 
         $controls = "document.getElementById('sort-trigger').ariaControlsElements?.[0]?.classList.contains('sort-popup') ?? false";
         $page->locator('#sort-trigger')->click();
@@ -165,8 +158,7 @@ final class MenuTest extends E2eTestCase
 
     public function testACheckboxItemAndARadioItemKeepTheirStateInTheBrowser(): void
     {
-        $page = $this->visit('/menu');
-        self::assertResponseIsSuccessful();
+        $page = $this->visitMenu();
 
         $page->locator('#sort-trigger')->click();
 
@@ -193,8 +185,7 @@ final class MenuTest extends E2eTestCase
     // The menu opens at the press, and a release on an item after 200 ms runs it.
     public function testPressDragAndReleaseAfter200MsRunsAnItem(): void
     {
-        $page = $this->visit('/menu');
-        self::assertResponseIsSuccessful();
+        $page = $this->visitMenu();
 
         $trigger = $page->locator('#trigger')->boundingBox();
         $mouse = $page->mouse();
@@ -219,8 +210,7 @@ final class MenuTest extends E2eTestCase
     // focus goes to the trigger.
     public function testARightButtonPressOutsideClosesTheMenuAndFocusesTheTrigger(): void
     {
-        $page = $this->visit('/menu');
-        self::assertResponseIsSuccessful();
+        $page = $this->visitMenu();
 
         $page->locator('#trigger')->focus();
         $page->keyboard()->press('ArrowDown');
@@ -239,8 +229,7 @@ final class MenuTest extends E2eTestCase
     // UShift+Tab in an open menu gives the focus to the trigger.
     public function testShiftTabGivesTheFocusToTheTrigger(): void
     {
-        $page = $this->visit('/menu');
-        self::assertResponseIsSuccessful();
+        $page = $this->visitMenu();
 
         $page->locator('#trigger')->focus();
         $page->keyboard()->press('ArrowDown');
@@ -253,8 +242,7 @@ final class MenuTest extends E2eTestCase
     // Tab in an open context menu closes it: the menu does not trap the focus.
     public function testTabClosesTheContextMenu(): void
     {
-        $page = $this->visit('/menu');
-        self::assertResponseIsSuccessful();
+        $page = $this->visitMenu();
 
         $box = $page->locator('#area')->boundingBox();
         $page->mouse()->click($box['x'] + 50, $box['y'] + 30, ['button' => 'right']);
@@ -269,8 +257,7 @@ final class MenuTest extends E2eTestCase
     // the open point, runs the item at once.
     public function testARightButtonReleaseOnAContextMenuItemRunsIt(): void
     {
-        $page = $this->visit('/menu');
-        self::assertResponseIsSuccessful();
+        $page = $this->visitMenu();
         $this->releaseOnCopy($page, 'MacIntel');
 
         expect($page->locator('#log'))->toHaveExactText('copy');
@@ -281,8 +268,7 @@ final class MenuTest extends E2eTestCase
     // the item, as in Base UI.
     public function testARightButtonReleaseOnAContextMenuItemDoesNothingOnOtherSystems(): void
     {
-        $page = $this->visit('/menu');
-        self::assertResponseIsSuccessful();
+        $page = $this->visitMenu();
         $this->releaseOnCopy($page, 'Linux x86_64');
 
         expect($page->locator('#context-popup'))->toBeVisible();
@@ -293,8 +279,7 @@ final class MenuTest extends E2eTestCase
     // loses the highlight. The pointer on a sibling item closes it.
     public function testASubmenuStaysOpenWhenThePointerGoesToEmptySpace(): void
     {
-        $page = $this->visit('/menu');
-        self::assertResponseIsSuccessful();
+        $page = $this->visitMenu();
 
         $page->locator('#trigger')->click();
         $page->locator('#move')->hover();
@@ -329,5 +314,15 @@ final class MenuTest extends E2eTestCase
         $copy = $page->locator('#context-copy')->boundingBox();
         $mouse->move($copy['x'] + $copy['width'] / 2, $copy['y'] + $copy['height'] / 2, ['steps' => 5]);
         $mouse->up(['button' => 'right']);
+    }
+
+    /** Opens the page of the menus. Its `phem-context-menu` is lazy (controllers.json). */
+    private function visitMenu(): PageInterface
+    {
+        $page = $this->visit('/menu');
+        self::assertResponseIsSuccessful();
+        $this->waitForControllers($page);
+
+        return $page;
     }
 }
