@@ -279,6 +279,37 @@ describe("phem-context-menu: the behavior of Base UI", () => {
     expect(isOpen()).toBe(true)
   })
 
+  // A lazy `phem-context-menu` loads after `phem-menu` (its module imports phem_menu_controller.js):
+  // the submenu connects before the menu around it.
+  it("renders the trigger of a submenu that connected before the context menu", async () => {
+    await mount(area().replace('data-controller="phem-context-menu"', ""))
+    expect($("share").hasAttribute("role")).toBe(false)
+
+    $("menu").setAttribute("data-controller", "phem-context-menu")
+    await vi.waitFor(() => expect($("share").getAttribute("role")).toBe("menuitem"))
+
+    expect($("share").tabIndex).toBe(-1)
+    expect($("share-popup").hasAttribute("data-nested")).toBe(true)
+
+    contextMenu($("area"))
+    $("share").focus()
+    press("ArrowRight")
+
+    expect($("share-popup").hidden).toBe(false)
+    expect(document.activeElement.id).toBe("email")
+  })
+
+  it("renders a submenu again as a root menu when the context menu loses its controller", async () => {
+    await mount(area())
+    expect($("share-popup").hasAttribute("data-nested")).toBe(true)
+
+    $("menu").removeAttribute("data-controller")
+    await vi.waitFor(() => expect($("share-popup").hasAttribute("data-nested")).toBe(false))
+
+    const submenu = application.getControllerForElementAndIdentifier($("share").parentElement, "phem-menu")
+    expect(submenu.isSubmenu).toBe(false)
+  })
+
   it("a submenu of a context menu does not get the context collision", async () => {
     await mount(area())
     const menu = application.getControllerForElementAndIdentifier($("menu"), "phem-context-menu")

@@ -13,6 +13,14 @@ that break the code of an application start with **Breaking**.
   render no attribute, as in a spread. They rendered `data-phem-announce="false"`, and the
   browser turned the directive on. With `true`, they render the bare attribute
   (`data-phem-announce`, was `data-phem-announce="true"`). Fixes #13.
+
+- The trigger of a submenu in a context menu gets `role="menuitem"`, its `tabindex` and its
+  `data-disabled`, and the popup of the submenu gets `data-nested`, as in a menu. With lazy
+  controllers (the default), `phem-menu` loads before `phem-context-menu`, so the submenu
+  connected before the menu around it and rendered as a root menu. A menu now renders again the
+  submenus in its popup when it connects. When a menu loses its controller and stays in the page
+  (a morph removes its `data-controller`), its submenus render again as root menus.
+
 - Go to definition of the language server works on the built-in Twig filters, functions and
   tests: it opens their `new TwigFilter()` declaration in `vendor/` (`{{ s|upper }}` opens
   Twig's `CoreExtension`, `path()` opens Symfony's `RoutingExtension`). The language server also

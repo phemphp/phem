@@ -279,6 +279,7 @@ export default class PhemMenuController extends Controller {
     this.#renderModal()
     this.#renderParts()
     this.#filter()
+    this.#renderSubmenus()
     this.leaveAgent = joinAgent(this)
   }
 
@@ -294,6 +295,7 @@ export default class PhemMenuController extends Controller {
     this.unlock?.()
     this.unlock = null
     this.rendered = undefined
+    this.#renderFormerSubmenus()
   }
 
   toggle() {
@@ -1297,24 +1299,57 @@ export default class PhemMenuController extends Controller {
     return null
   }
 
-  // The submenus in the popup of this menu.
-  get #submenus() {
-    return this.#memo("submenus", () => this.#findSubmenus())
+  // A submenu that connected before this menu found no menu around it: a lazy `phem-context-menu`
+  // loads after `phem-menu`, because its module imports this one. The submenu forgets the menus
+  // that it found and renders its parts again, as a submenu.
+  #renderSubmenus() {
+    this.memos?.clear()
+    const menus = this.#menusIn(this.popupTargets)
+    for (const menu of menus) menu.memos?.clear()
+
+    for (const menu of menus) {
+      if (menu.#parent !== this) continue
+
+      menu.#renderModal()
+      menu.#renderParts()
+    }
   }
 
-  #findSubmenus() {
-    const submenus = []
+  // A menu that stays in the page with no controller (a morph removes its `data-controller`): its
+  // submenus are root menus now, and they render their parts again. Stimulus finds no controller
+  // in disconnect(), so their menu around is another menu or none. With no `data-controller`, the
+  // element has no targets: the menus are the ones in the element.
+  #renderFormerSubmenus() {
+    if (!this.element.isConnected) return
 
-    for (const popup of this.popupTargets) {
-      for (const el of popup.querySelectorAll(MENU)) {
+    const menus = this.#menusIn([this.element])
+    for (const menu of menus) menu.memos?.clear()
+
+    for (const menu of menus) {
+      menu.#renderModal()
+      menu.#renderParts()
+    }
+  }
+
+  // The submenus in the popup of this menu.
+  get #submenus() {
+    return this.#memo("submenus", () => this.#menusIn(this.popupTargets).filter((menu) => menu.#parent === this))
+  }
+
+  // The controllers of the menus in the elements, at each depth.
+  #menusIn(elements) {
+    const menus = []
+
+    for (const element of elements) {
+      for (const el of element.querySelectorAll(MENU)) {
         for (const identifier of IDENTIFIERS) {
           const menu = this.application.getControllerForElementAndIdentifier(el, identifier)
-          if (menu instanceof PhemMenuController && menu.#parent === this) submenus.push(menu)
+          if (menu instanceof PhemMenuController) menus.push(menu)
         }
       }
     }
 
-    return submenus
+    return menus
   }
 
   // A value of the DOM for the time of one task: the events of a pointer move, a key or a morph
