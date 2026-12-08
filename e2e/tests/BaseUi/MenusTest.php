@@ -313,7 +313,8 @@ final class MenusTest extends BaseUiTestCase
         expect($page->getByRole('menuitem', ['name' => 'Delete']))->toBeVisible();
         $page->keyboard()->press('Escape');
 
-        // The submenu of a context menu.
+        // The submenu of a context menu. Its trigger is a menu item, also when the lazy
+        // `phem-context-menu` (e2e/assets/controllers.json) connects after the submenu.
         $page->getByRole('region', ['name' => 'Nested menu'])->getByText('Right click here')->click(['button' => 'right']);
         $page->getByRole('menuitem', ['name' => 'Add to Playlist'])->hover();
         expect($page->getByRole('menuitem', ['name' => 'New playlist…']))->toBeVisible();

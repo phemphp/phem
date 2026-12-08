@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace App\Tests;
 
+use Playwright\Exception\TimeoutException;
 use Playwright\Locator\LocatorInterface;
 use Playwright\Page\PageInterface;
 use Playwright\Symfony\Client\PlaywrightKernelClient;
@@ -26,6 +27,14 @@ use Playwright\Symfony\Test\PlaywrightTestCase;
  */
 abstract class E2eTestCase extends PlaywrightTestCase
 {
+    /** The controllers that are not connected: `name` on the element `tag`. */
+    private const string NOT_CONNECTED = <<<'JS'
+        () => window.Stimulus ? [...document.querySelectorAll('[data-controller]')].flatMap((el) =>
+            el.dataset.controller.split(/\s+/).filter(Boolean)
+                .filter((name) => !window.Stimulus.getControllerForElementAndIdentifier(el, name))
+                .map((name) => `${name} on <${el.localName}>`)) : ['Stimulus (window.Stimulus is not set)']
+        JS;
+
     /**
      * Keeps the open EventSource objects of the page in window.openStreams. It wraps the
      * EventSource class, so it does not depend on the phem controller.
@@ -82,6 +91,20 @@ abstract class E2eTestCase extends PlaywrightTestCase
         }
 
         return $page;
+    }
+
+    /**
+     * Waits until each controller of the page is connected: a lazy controller of
+     * controllers.json connects after the page loads. A controller that is not enabled in
+     * controllers.json never connects: the test names it.
+     */
+    protected function waitForControllers(PageInterface $page): void
+    {
+        try {
+            $page->waitForFunction('() => ('.self::NOT_CONNECTED.')().length === 0', null, ['timeout' => 10_000]);
+        } catch (TimeoutException) {
+            self::fail('These controllers did not connect: '.implode(', ', $page->evaluate(self::NOT_CONNECTED)).'.');
+        }
     }
 
     /** Waits until the EventSource of the page is open: the hub accepted the cookie of the page. */

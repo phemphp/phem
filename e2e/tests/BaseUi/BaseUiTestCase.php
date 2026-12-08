@@ -14,7 +14,6 @@ declare(strict_types=1);
 namespace App\Tests\BaseUi;
 
 use App\Tests\E2eTestCase;
-use Playwright\Exception\TimeoutException;
 use Playwright\Page\PageInterface;
 
 /**
@@ -24,14 +23,6 @@ use Playwright\Page\PageInterface;
  */
 abstract class BaseUiTestCase extends E2eTestCase
 {
-    /** The controllers that are not connected: `name` on the element `tag`. */
-    private const string NOT_CONNECTED = <<<'JS'
-        () => window.Stimulus ? [...document.querySelectorAll('[data-controller]')].flatMap((el) =>
-            el.dataset.controller.split(/\s+/).filter(Boolean)
-                .filter((name) => !window.Stimulus.getControllerForElementAndIdentifier(el, name))
-                .map((name) => `${name} on <${el.localName}>`)) : ['Stimulus (window.Stimulus is not set)']
-        JS;
-
     /**
      * The slug of each family, from the pages of src/BaseUi/: `alert-dialog` for
      * AlertDialogPage.phem.
@@ -61,13 +52,7 @@ abstract class BaseUiTestCase extends E2eTestCase
         $page = $newBrowser ? $this->visitInNewBrowser('/base-ui/'.$slug) : $this->visit('/base-ui/'.$slug);
         self::assertResponseIsSuccessful();
 
-        // The controllers are lazy: wait until each controller of the page is connected. A
-        // controller that is not enabled in controllers.json never connects: the test names it.
-        try {
-            $page->waitForFunction('() => ('.self::NOT_CONNECTED.')().length === 0', null, ['timeout' => 10_000]);
-        } catch (TimeoutException) {
-            self::fail('These controllers did not connect: '.implode(', ', $page->evaluate(self::NOT_CONNECTED)).'.');
-        }
+        $this->waitForControllers($page);
 
         return $page;
     }

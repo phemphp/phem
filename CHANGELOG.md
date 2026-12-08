@@ -11,10 +11,17 @@ that break the code of an application start with **Breaking**.
 - A page gets a request header in a `#[Header]` property: `#[Header('Save-Data')] public bool
   $saveData = false;`. A `bool` property is true when the request has the header, and a `string`
   or `?string` property gets its value, or keeps its default (the property needs one). The
-  property can be the subject of `#[IsGranted]`. Phem reads the header again in each event of the page, and
-  adds the header to the `Vary` header of the response. A page in a `phem:modal` reads the modal
-  header with `#[Header(Header::MODAL)] public bool $modal = false;`, with no `RequestStack` and no
-  `Vary: X-Phem-Modal` by hand. See [Pages](docs/pages.md#read-request-headers).
+  property can be the subject of `#[IsGranted]`. Phem reads the header again in each event of
+  the page, and adds the header to the `Vary` header of the response. A page in a `phem:modal`
+  reads the modal header with `#[Header(Header::MODAL)] public bool $modal = false;`, with no
+  `RequestStack` and no `Vary: X-Phem-Modal` by hand. See [Pages](docs/pages.md#read-request-headers).
+
+- The trigger of a submenu in a context menu gets `role="menuitem"`, its `tabindex` and its
+  `data-disabled`, and the popup of the submenu gets `data-nested`, as in a menu. With lazy
+  controllers (the default), `phem-menu` loads before `phem-context-menu`, so the submenu
+  connected before the menu around it and rendered as a root menu. A menu now renders again the
+  submenus in its popup when it connects. When a menu loses its controller and stays in the page
+  (a morph removes its `data-controller`), its submenus render again as root menus.
 
 - Go to definition of the language server works on the built-in Twig filters, functions and
   tests: it opens their `new TwigFilter()` declaration in `vendor/` (`{{ s|upper }}` opens
