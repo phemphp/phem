@@ -8,12 +8,12 @@ expression: t.content
                 <a href="/rows/1" {{ phem_on('click', open) }} data-phem-prevent>
                     Row
                     <button {{ phem_on('click', star) }} data-phem-stop>★</button>
-                    <span {{ phem_attr('data-phem-stop', (guard) is same as(true)) }}>Info</span>
+                    <span {{ (guard) is same as(true) ? 'data-phem-stop' }}>Info</span>
                 </a>
                 <button {{ phem_control_attrs({'type': 'button'}, rest, {'onClick': (star), 'phem:prevent': true, 'phem:key': 'Enter'}) }}>Star</button>
                 <input {{ phem_control_attrs(rest, {'onKeyDown': (save), 'phem:key': '\\ ctrl+n'}) }}>
                 <button type="button" {{ phem_on('click', save) }} data-phem-lock>Save</button>
-                <button type="button" {{ phem_on('click', save) }} {{ phem_attr('data-phem-lock', (guard) is same as(true)) }}>Save once</button>
+                <button type="button" {{ phem_on('click', save) }} {{ (guard) is same as(true) ? 'data-phem-lock' }}>Save once</button>
                 <button type="button" {{ phem_on('click', open) }} data-phem-shortcut="mod+k">Search</button>
                 <input type="search" data-phem-shortcut="/">
                 <button type="button" {{ phem_on('click', star) }} {{ phem_shortcut((next)) }}>Next</button>

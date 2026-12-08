@@ -8,6 +8,11 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- `phem:stop`, `phem:prevent`, `phem:lock`, `phem:scroll-into-view`, `phem:announce`,
+  `phem:modal` and `phem:live` with a value other than `true` (`phem:announce={{ false }}`)
+  render no attribute, as in a spread. They rendered `data-phem-announce="false"`, and the
+  browser turned the directive on. With `true`, they render the bare attribute
+  (`data-phem-announce`, was `data-phem-announce="true"`). Fixes #13.
 - Go to definition of the language server works on the built-in Twig filters, functions and
   tests: it opens their `new TwigFilter()` declaration in `vendor/` (`{{ s|upper }}` opens
   Twig's `CoreExtension`, `path()` opens Symfony's `RoutingExtension`). The language server also

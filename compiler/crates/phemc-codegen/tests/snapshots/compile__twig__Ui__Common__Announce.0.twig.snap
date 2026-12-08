@@ -4,6 +4,6 @@ expression: t.content
 ---
 <section>
                 <p data-phem-announce>{{ products|length }} results</p>
-                <p {{ phem_attr('data-phem-announce', (loaded) is same as(true)) }}>Loaded</p>
+                <p {{ (loaded) is same as(true) ? 'data-phem-announce' }}>Loaded</p>
                 <p {{ phem_attrs(rest) }}>Rest</p>
             </section>
