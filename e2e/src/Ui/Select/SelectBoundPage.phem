@@ -1,0 +1,40 @@
+<?phem
+
+namespace App\Ui\Select;
+
+use Phem\Attribute\{Page, State, Url};
+use Phem\{Head, Node};
+
+use function App\Ui\Layout\Document;
+
+// A live bound select in the URL, as a filter: each choice sends its value, and ?label=UI gives the
+// value of the first render. Its input is a text input (`sr-only` in the Phem\Ui Select), not a
+// hidden input.
+#[Page('/select-bound')]
+final class SelectBoundPage
+{
+    #[State, Url] public string $label = '';
+
+    public function render(): Node
+    {
+        return (
+            <Document>
+                <Head><title>Bound select</title></Head>
+                <div id="filter" data-controller="phem-select" data-phem-select-value-value={{ label }} style="margin: 40px">
+                    <button id="trigger" data-phem-select-target="trigger" aria-label="Label">
+                        <span id="value" data-phem-select-target="value" placeholder="Any"></span>
+                    </button>
+                    <div id="popup" data-phem-select-target="popup" popover="manual" hidden style="margin: 0; border: 1px solid; background: white">
+                        <div data-phem-select-target="list">
+                            <div id="item-any" data-phem-select-target="item" data-value="" style="padding: 4px 8px"><span data-phem-select-target="itemText">Any</span></div>
+                            <div id="item-cache" data-phem-select-target="item" data-value="Cache" style="padding: 4px 8px"><span data-phem-select-target="itemText">Cache</span></div>
+                            <div id="item-ui" data-phem-select-target="item" data-value="UI" style="padding: 4px 8px"><span data-phem-select-target="itemText">UI</span></div>
+                        </div>
+                    </div>
+                    <input id="input" phem:bind={{ label }} phem:live style="position: absolute; opacity: 0; pointer-events: none" data-phem-select-target="input" />
+                </div>
+                <output id="label">{{ label }}</output>
+            </Document>
+        );
+    }
+}

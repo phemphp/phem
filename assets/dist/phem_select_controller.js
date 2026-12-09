@@ -169,6 +169,7 @@ export default class PhemSelectController extends Controller {
     const options = { signal: this.listening.signal }
     this.element.addEventListener("click", this.onClick, options)
     this.element.addEventListener("keydown", this.onKeydown, options)
+    this.element.addEventListener("phem:reset", this.onReset, options)
     this.element.addEventListener("pointerdown", this.onPointerDown, options)
     this.element.addEventListener("pointerover", this.onPointerOver, options)
     this.element.addEventListener("pointermove", this.onPointerMove, options)
@@ -284,6 +285,14 @@ export default class PhemSelectController extends Controller {
 
     this.popup.render(this.openValue)
     this.#later()
+  }
+
+  // phem gives a bound input the server value again (`phem:reset`, a value that the server did not
+  // take): the select takes the server value too, so the input keeps it.
+  onReset = (event) => {
+    if (!this.inputTargets.includes(event.target)) return
+
+    this.valueValue = this.state.server ?? ""
   }
 
   onClick = (event) => {
@@ -962,7 +971,9 @@ export default class PhemSelectController extends Controller {
     if (this.itemTargets.includes(el)) return ["aria-selected", "data-selected", "data-highlighted", "tabindex"].includes(name)
     if (this.itemIndicatorTargets.includes(el) || this.backdropTargets.includes(el)) return OPEN_ATTRIBUTES.has(name)
     if (this.#scrollArrows.includes(el)) return OPEN_ATTRIBUTES.has(name) || ["data-visible", "data-side", "style"].includes(name)
-    if (this.inputTargets.includes(el)) return name === "value"
+    // The value of an input with no `phem:bind` belongs to the client. A bound input gets the value
+    // of the server render, as each bound field (see keepEdited in phem_controller.js).
+    if (this.inputTargets.includes(el)) return name === "value" && !el.hasAttribute("data-phem-bind")
 
     return false
   }

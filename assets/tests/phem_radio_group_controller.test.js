@@ -216,6 +216,27 @@ describe("phem-radio-group", () => {
     expect(document.getElementById("gala").tabIndex).toBe(0)
   })
 
+  it("goes back to the server value when the server does not take the value of a bound input", async () => {
+    const bound = () =>
+      group('data-phem-radio-group-value-value="fuji"').replace('type="hidden" name="apple"', 'name="apple" hidden value="fuji" data-phem-bind="c1.apple"')
+    await mount(bound())
+    click("#gala")
+    expect(document.getElementById("input").value).toBe("gala")
+
+    // The server render keeps fuji: it did not take gala.
+    respond(bound())
+    const done = nextDone()
+    click("#save")
+    await done
+    await new Promise((resolve) => setTimeout(resolve, 0))
+
+    const input = document.getElementById("input")
+    expect(JSON.parse(fetch.mock.calls[0][1].body).bound).toEqual({ "c1.apple": "gala" })
+    expect(checked()).toBe("fuji")
+    expect(input.value).toBe("fuji")
+    expect(input.classList.contains("phem-dirty")).toBe(false)
+  })
+
   it("makes the input of a required group invalid with no checked radio, also after the morph", async () => {
     const markup = () => group('data-phem-radio-group-required-value="true"').replace('type="hidden" name="apple"', 'name="apple" hidden')
     await mount(markup())

@@ -84,4 +84,19 @@ final class RadioGroupTest extends E2eTestCase
         expect($page->locator('#fuji .indicator'))->toBeHidden();
         expect($page->locator('#input'))->toHaveValue('pink');
     }
+
+    // The input of the Phem\Ui RadioGroup is a bound text input with the `hidden` attribute. A
+    // choice of the value of the first render sends it again, after another choice.
+    public function testABoundTextInputSendsTheValueOfTheFirstRenderAgain(): void
+    {
+        $page = $this->visit('/radio-group-bound');
+        self::assertResponseIsSuccessful();
+
+        $page->locator('#label-gala')->click();
+        expect($page->locator('#apple'))->toHaveText('gala');
+
+        $page->locator('#label-fuji')->click();
+        expect($page->locator('#apple'))->toHaveText('fuji');
+        expect($page->locator('#input'))->toHaveValue('fuji');
+    }
 }

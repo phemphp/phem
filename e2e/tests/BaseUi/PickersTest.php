@@ -1132,6 +1132,55 @@ final class PickersTest extends BaseUiTestCase
         expect($page->getByRole('option', ['name' => 'Kale']))->toBeVisible();
     }
 
+    // A live bound select sends each choice, also the choice of the empty value of the first
+    // render, after another choice.
+    public function testABoundSelectSendsTheEmptyValueOfTheFirstRenderAgain(): void
+    {
+        $page = $this->visitComponent('select');
+        $bound = $page->getByRole('region', ['name' => 'Binding to a state']);
+        $trigger = $bound->getByRole('combobox', ['name' => 'Label']);
+        $status = $bound->getByRole('status');
+
+        expect($status)->toHaveText('Label: any');
+
+        $trigger->click();
+        $page->getByRole('option', ['name' => 'Cache', 'exact' => true])->click();
+        expect($status)->toHaveText('Label: cache');
+        $page->waitForFunction("() => location.search === '?label=cache'");
+
+        $trigger->click();
+        $page->getByRole('option', ['name' => 'Any', 'exact' => true])->click();
+        expect($trigger)->toContainText('Any');
+        expect($status)->toHaveText('Label: any');
+        $page->waitForFunction("() => location.search === ''");
+    }
+
+    // The value "ui" of the first render of ?label=ui, after the choice of "Any".
+    public function testABoundSelectSendsTheValueOfTheFirstRenderAgain(): void
+    {
+        $page = $this->visit('/base-ui/select?label=ui');
+        self::assertResponseIsSuccessful();
+        $this->waitForControllers($page);
+
+        $bound = $page->getByRole('region', ['name' => 'Binding to a state']);
+        $trigger = $bound->getByRole('combobox', ['name' => 'Label']);
+        $status = $bound->getByRole('status');
+
+        expect($trigger)->toContainText('UI');
+        expect($status)->toHaveText('Label: ui');
+
+        $trigger->click();
+        $page->getByRole('option', ['name' => 'Any', 'exact' => true])->click();
+        expect($status)->toHaveText('Label: any');
+        $page->waitForFunction("() => location.search === ''");
+
+        $trigger->click();
+        $page->getByRole('option', ['name' => 'UI', 'exact' => true])->click();
+        expect($trigger)->toContainText('UI');
+        expect($status)->toHaveText('Label: ui');
+        $page->waitForFunction("() => location.search === '?label=ui'");
+    }
+
     /**
      * In Base UI, only a move of the pointer highlights an item. A popup that opens under a pointer
      * that does not move keeps the highlight of the keyboard.

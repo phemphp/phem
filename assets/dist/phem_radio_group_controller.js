@@ -79,7 +79,11 @@ export default class PhemRadioGroupController extends Controller {
     this.state = new ClientState(this, {
       value: "value",
       owns: (el, name) => this.#owns(el, name),
-      morphed: () => this.#render({ animate: false }),
+      // The morph gives a bound input the server value: the inputs follow the radios again.
+      morphed: () => {
+        this.#render({ animate: false })
+        this.#sync()
+      },
     })
     this.state.connect()
 
@@ -87,6 +91,7 @@ export default class PhemRadioGroupController extends Controller {
     const options = { signal: this.listening.signal }
     this.element.addEventListener("click", this.onClick, options)
     this.element.addEventListener("keydown", this.onKeydown, options)
+    this.element.addEventListener("phem:reset", this.onReset, options)
 
     // The morph sets the `aria-disabled` of the server render again.
     this.element.addEventListener("turbo:morph-element", (event) => this.given.delete(event.target), options)
@@ -166,6 +171,14 @@ export default class PhemRadioGroupController extends Controller {
 
   inputTargetDisconnected(input) {
     unlinkInput(input, this.element)
+  }
+
+  // phem gives a bound input the server value again (`phem:reset`, a value that the server did not
+  // take): the group takes the server value too, so the input keeps it.
+  onReset = (event) => {
+    if (!this.inputTargets.includes(event.target)) return
+
+    this.valueValue = this.state.server ?? ""
   }
 
   onClick = (event) => {
@@ -330,7 +343,9 @@ export default class PhemRadioGroupController extends Controller {
   #owns(el, name) {
     if (this.radioTargets.includes(el)) return CHECKED_ATTRIBUTES.has(name)
     if (this.indicatorTargets.includes(el)) return OPEN_ATTRIBUTES.has(name) || CHECKED_ATTRIBUTES.has(name)
-    if (this.inputTargets.includes(el)) return name === "value" || name === "checked"
+    // The value of an input with no `phem:bind` belongs to the client. A bound input gets the value
+    // of the server render, as each bound field (see keepEdited in phem_controller.js).
+    if (this.inputTargets.includes(el)) return (name === "value" || name === "checked") && !el.hasAttribute("data-phem-bind")
 
     return false
   }

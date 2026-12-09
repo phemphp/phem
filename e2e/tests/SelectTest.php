@@ -450,4 +450,42 @@ final class SelectTest extends E2eTestCase
 
         expect($page->locator('#trigger'))->toBeFocused();
     }
+
+    // A live bound select sends each choice, also the choice of the value of the first render: the
+    // empty value of /select-bound, after another choice.
+    public function testABoundSelectSendsTheEmptyValueOfTheFirstRenderAgain(): void
+    {
+        $page = $this->visit('/select-bound');
+        self::assertResponseIsSuccessful();
+
+        $page->locator('#trigger')->click();
+        $page->locator('#item-cache')->click();
+        expect($page->locator('#label'))->toHaveText('Cache');
+        $page->waitForFunction("() => location.search === '?label=Cache'");
+
+        $page->locator('#trigger')->click();
+        $page->locator('#item-any')->click();
+        expect($page->locator('#input'))->toHaveValue('');
+        $page->waitForFunction("() => document.getElementById('label').textContent === ''");
+        $page->waitForFunction("() => location.search === ''");
+    }
+
+    // The value "UI" of the first render of /select-bound?label=UI, after the choice of "Any".
+    public function testABoundSelectSendsTheValueOfTheFirstRenderAgain(): void
+    {
+        $page = $this->visit('/select-bound?label=UI');
+        self::assertResponseIsSuccessful();
+        expect($page->locator('#value'))->toHaveText('UI');
+
+        $page->locator('#trigger')->click();
+        $page->locator('#item-any')->click();
+        $page->waitForFunction("() => document.getElementById('label').textContent === ''");
+        $page->waitForFunction("() => location.search === ''");
+
+        $page->locator('#trigger')->click();
+        $page->locator('#item-ui')->click();
+        expect($page->locator('#input'))->toHaveValue('UI');
+        expect($page->locator('#label'))->toHaveText('UI');
+        $page->waitForFunction("() => location.search === '?label=UI'");
+    }
 }

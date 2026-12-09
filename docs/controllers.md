@@ -1858,7 +1858,7 @@ The group gets `role="radiogroup"`, and each radio gets `role="radio"` and `aria
 
 ### Radio Group Form Field
 
-The `input` part holds the value for a form. A hidden input gets the checked value, and a native radio (`type="radio"`) is checked when its `value` matches. User changes dispatch `input` and `change` on it, so `phem:bind` and `phem:live` see them, and the controller dispatches `phem-radio-group:change` with the `value`.
+The `input` part holds the value for a form. A hidden input gets the checked value, and a native radio (`type="radio"`) is checked when its `value` matches. User changes dispatch `input` and `change` on it, so `phem:bind` and `phem:live` see them, and the controller dispatches `phem-radio-group:change` with the `value`. The controller keeps the value of an input with no `phem:bind` through a round trip. A bound input is a normal bound field: each server render gives it the server's value, so every choice that differs from it is sent, including the page's first value. When the server doesn't take a value, the input and the component go back to the server's value.
 
 The browser doesn't validate an `<input type="hidden">`. For a required group, use an input the browser validates but the user doesn't see, like `<input hidden>`:
 
@@ -2406,7 +2406,7 @@ The keys skip disabled items (`disabled` or `aria-disabled="true"`).
 
 ### Select Form Field
 
-The `input` part is the form field. An `<input>` gets the value (comma-separated with `multiple`). A `<select>`, such as `<select multiple name="apples[]" hidden>` with an `<option>` per item, gets its options selected. User changes fire `input` and `change` on it, and the controller dispatches `phem-select:change` with the `value` (an array with `multiple`).
+The `input` part is the form field. An `<input>` gets the value (comma-separated with `multiple`). A `<select>`, such as `<select multiple name="apples[]" hidden>` with an `<option>` per item, gets its options selected. User changes fire `input` and `change` on it, and the controller dispatches `phem-select:change` with the `value` (an array with `multiple`). The controller keeps the value of an input with no `phem:bind` through a round trip. A bound input is a normal bound field: each server render gives it the server's value, so every choice that differs from it is sent, including the page's first value. When the server doesn't take a value, the input and the component go back to the server's value.
 
 > [!WARNING]
 > For `required`, hide the input visually (`class="sr-only"`), not with `hidden`: the browser doesn't validate a field it doesn't show.

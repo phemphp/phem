@@ -103,6 +103,8 @@ A bound component sends its value with the next event. To send each choice right
 <Select phem:bind={{ status }} live>…</Select>
 ```
 
+A bound `Select` or `RadioGroup` sends a choice whenever it differs from the server's value, so a filter can go back to the value it had when the page loaded.
+
 A `Slider` binds a number for one thumb, or an array for a range: a range sends a list of strings, like `['20', '75']`. A `Combobox` with `multiple` binds the list of the chosen values, in the order of the choices. Render a `ComboboxChip` for each bound value, so the user sees it. A bound multiple `Combobox` keeps the choices in the browser, so a choice runs no `onClick` handler round trip with a pending chip: for choices that the server saves at once, don't bind it. When the server doesn't accept a value (a `2.5` for an `int`), the component goes back to the server's value.
 
 ## Let an AI Agent Use Them

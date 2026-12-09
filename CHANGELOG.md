@@ -8,6 +8,14 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- A `Select` (`phem-select`) or a `RadioGroup` (`phem-radio-group`) bound with `phem:bind` sends
+  a choice of the value that it had in the first render of the page. The controller kept the
+  `value` attribute of its input, so after another choice the browser saw the first value as
+  unchanged and did not send it: a `live` filter stayed on "Cache" when the user chose "Any"
+  again. A bound input now gets the value of each server render, and a value that the server does not
+  take goes back to the server value, in the input and in the component. An input with no
+  `phem:bind` keeps the value of the client. Fixes #28.
+
 - A pointer click on the `<label>` of a `phem-toggle` switch or checkbox focuses it without the
   focus ring, as a click on the element itself (in browsers that support the `focusVisible` option
   of `focus()`). The element matched `:focus-visible` when the page had no focus before the click.
