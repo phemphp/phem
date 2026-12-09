@@ -8,6 +8,11 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- A pointer click on the `<label>` of a `phem-toggle` switch or checkbox focuses it without the
+  focus ring, as a click on the element itself (in browsers that support the `focusVisible` option
+  of `focus()`). The element matched `:focus-visible` when the page had no focus before the click.
+  A label click with no pointer (a key, a screen reader or a script) keeps the ring. Fixes #27.
+
 - `phem-menu`: a menu that opened on hover no longer gives the focus back to its trigger when
   the pointer leaves it. The focus goes to the body, as in Base UI, so the trigger shows no
   focus ring after a mouse-only use. Escape, the keys and a submenu still return the focus to

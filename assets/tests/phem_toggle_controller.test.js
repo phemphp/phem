@@ -166,6 +166,53 @@ describe("phem-toggle", () => {
     expect(document.activeElement).toBe(el("switch"))
   })
 
+  it("focuses the element with no focus ring after a pointer click on its label", async () => {
+    await mount(aSwitch() + `<span id="other" role="switch" data-controller="phem-toggle">
+        <input id="other-input" type="hidden" data-phem-toggle-target="input">
+      </span>
+      <label id="other-label" for="other-input">Alerts</label>`)
+
+    const focus = vi.spyOn(HTMLElement.prototype, "focus")
+    const pointerClick = (selector) => document.querySelector(selector).dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, detail: 1 }))
+
+    try {
+      // The browser clicks the checkbox input of the label.
+      pointerClick("#input")
+      expect(focus).toHaveBeenLastCalledWith({ focusVisible: false })
+      expect(document.activeElement).toBe(el("switch"))
+
+      // A label for a hidden input has no control: the controller toggles the element.
+      pointerClick("#other-label")
+      expect(focus).toHaveBeenLastCalledWith({ focusVisible: false })
+      expect(document.activeElement).toBe(el("other"))
+    } finally {
+      focus.mockRestore()
+    }
+  })
+
+  it("keeps the focus ring after a label click with no pointer", async () => {
+    await mount(aSwitch() + `<span id="other" role="switch" data-controller="phem-toggle">
+        <input id="other-input" type="hidden" data-phem-toggle-target="input">
+      </span>
+      <label id="other-label" for="other-input">Alerts</label>`)
+
+    const focus = vi.spyOn(HTMLElement.prototype, "focus")
+
+    try {
+      // A key, an assistive technology or a script clicks the control of the label: the click has
+      // no detail.
+      click("#input")
+      expect(focus).toHaveBeenLastCalledWith()
+      expect(document.activeElement).toBe(el("switch"))
+
+      click("#other-label")
+      expect(focus).toHaveBeenLastCalledWith()
+      expect(document.activeElement).toBe(el("other"))
+    } finally {
+      focus.mockRestore()
+    }
+  })
+
   it("disables a hidden input with no unchecked value", async () => {
     await mount(`<span id="switch" role="switch" data-controller="phem-toggle">
         <input id="input" type="hidden" name="alerts" data-phem-toggle-target="input">

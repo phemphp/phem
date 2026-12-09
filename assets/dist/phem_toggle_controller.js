@@ -246,7 +246,7 @@ export default class PhemToggleController extends Controller {
     if (!ours) return
 
     this.toggle(event)
-    this.element.focus()
+    this.#focusAfter(event)
   }
 
   // The browser toggled the checkbox input: the state follows it.
@@ -262,7 +262,14 @@ export default class PhemToggleController extends Controller {
     if (input.type === "checkbox") this.#set(input.checked, false, { event, inputEvents: false })
     else this.toggle(event)
 
-    this.element.focus()
+    this.#focusAfter(event)
+  }
+
+  // The focus of a label click. A pointer click shows no focus ring, as a click on the element
+  // itself. A click with no pointer (a key, an assistive technology or a script) keeps the ring.
+  #focusAfter(event) {
+    if (event.detail > 0) this.element.focus({ focusVisible: false })
+    else this.element.focus()
   }
 
   #set(checked, indeterminate, { notify = true, event = null, inputEvents = true } = {}) {
