@@ -95,6 +95,27 @@ final class MenusTest extends BaseUiTestCase
         expect($sidebar)->toHaveAttribute('data-checked', '');
     }
 
+    // A menu that closed because the pointer left does not give the focus back to its trigger:
+    // the trigger shows no focus ring for a user who used only the mouse.
+    public function testMenuOpenOnHoverDoesNotFocusTheTriggerWhenThePointerLeaves(): void
+    {
+        $page = $this->visitComponent('menu');
+
+        $trigger = $page->getByRole('region', ['name' => 'Open on hover', 'exact' => true])->getByRole('button', ['name' => 'Add to playlist']);
+        $trigger->hover();
+        $item = $page->getByRole('menuitem', ['name' => 'Night Beats']);
+        expect($item)->toBeVisible();
+        $this->waitForMenuFocus($page);
+
+        $item->hover();
+        $page->mouse()->move(5, 5);
+        expect($page->getByRole('menu'))->toHaveCount(0);
+
+        expect($trigger)->not()->toBeFocused();
+        self::assertFalse($trigger->evaluate('el => el.matches(":focus-visible")'));
+        self::assertTrue($page->evaluate('() => document.activeElement === document.body'));
+    }
+
     public function testMenuExamples(): void
     {
         $page = $this->visitComponent('menu');

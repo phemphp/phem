@@ -8,6 +8,11 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- `phem-menu`: a menu that opened on hover no longer gives the focus back to its trigger when
+  the pointer leaves it. The focus goes to the body, as in Base UI, so the trigger shows no
+  focus ring after a mouse-only use. Escape, the keys and a submenu still return the focus to
+  the trigger (#26).
+
 - A page gets a request header in a `#[Header]` property: `#[Header('Save-Data')] public bool
   $saveData = false;`. A `bool` property is true when the request has the header, and a `string`
   or `?string` property gets its value, or keeps its default (the property needs one). The
