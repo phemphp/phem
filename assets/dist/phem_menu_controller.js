@@ -214,7 +214,11 @@ export default class PhemMenuController extends Controller {
       popups: () => this.popupTargets,
       isOpen: () => this.openValue,
       open: () => this.#open(null, { focus: !this.isSubmenu, hover: true, trigger: this.hoverTrigger }),
-      close: () => this.#close({ focus: false }),
+      // The pointer that leaves a root menu that opened on hover releases the focus to the body,
+      // as in Base UI: the trigger does not get a focus ring that the mouse did not ask for. A
+      // menu that a key or a click opened gives the focus back to its trigger, and a submenu to
+      // its trigger in the parent popup, which stays open.
+      close: () => this.#close({ focus: false, release: !this.isSubmenu && this.hovered }),
       delay: () => this.delayValue,
       closeDelay: () => this.closeDelayValue,
       // A submenu that the pointer entered stays open in empty space (see onPointerMove).
@@ -1074,19 +1078,26 @@ export default class PhemMenuController extends Controller {
     popup?.focus({ preventScroll: true })
   }
 
-  #close({ focus, instant = null }) {
+  // A focus in the popup goes back to the trigger (restoreFocus()), or to the body with `release`.
+  // The blur comes before the popup hides: with an exit animation the popup stays visible for a
+  // time, and the browser does not move the focus by itself.
+  #close({ focus, instant = null, release = false }) {
     this.hover.reset()
     this.#cancelHighlight()
     if (!this.openValue) return
 
-    for (const submenu of this.#submenus) submenu.#close({ focus: false, instant: instant === "group" ? null : instant })
+    // A submenu with the focus in it also releases it: the focus does not go to its trigger first.
+    for (const submenu of this.#submenus) submenu.#close({ focus: false, release, instant: instant === "group" ? null : instant })
 
-    const inside = this.popupTargets.some((el) => el.contains(document.activeElement))
+    const active = document.activeElement
+    const inside = this.popupTargets.some((el) => el.contains(active))
+    if (inside && release && !focus) active.blur()
+
     this.cause = instant
     this.openValue = false
     this.#apply()
     this.typeahead.reset()
-    if (focus || inside) this.restoreFocus()
+    if (focus || (inside && !release)) this.restoreFocus()
     this.#parent?.#highlightNow()
   }
 

@@ -444,6 +444,8 @@ The user can also press the trigger, drag to an item and release to pick it, lik
 
 With `data-phem-menu-open-on-hover-value="true"`, the menu opens when the pointer rests on the trigger for the `delay` value (100 ms).
 
+When the pointer leaves a menu that opened on hover, the menu closes and focus goes to the page, not back to the trigger, so a mouse user doesn't see a focus ring on it. Escape and the keyboard still return focus to the trigger.
+
 ### Menu Keyboard and Focus
 
 | Key | On | Action |
@@ -520,7 +522,7 @@ Put a `phem-menu` inside the popup of a menu. Its trigger becomes an item of the
 </div>
 ```
 
-Hovering **Move to** opens the submenu after 100 ms, and the pointer can cross other items on its way there. Click, Enter, Space or ArrowRight opens it with the focus on its first item. ArrowLeft, Escape or Shift+Tab closes it and returns focus to **Move to** (the arrows swap in a right-to-left page). Clicking an item in the submenu runs its handler and closes all the menus.
+Hovering **Move to** opens the submenu after 100 ms, and the pointer can cross other items on its way there. Click, Enter, Space or ArrowRight opens it with the focus on its first item. ArrowLeft, Escape or Shift+Tab closes it and returns focus to **Move to** (the arrows swap in a right-to-left page). When the pointer leaves the submenu, it closes and focus goes back to the parent menu, which stays open. Clicking an item in the submenu runs its handler and closes all the menus.
 
 The submenu's popup opens on the `inline-end` side and gets `data-nested`. A trigger with `aria-disabled="true"` doesn't open it. Set `data-phem-menu-open-on-hover-value="false"` on the submenu to open it only with a click or a key.
 

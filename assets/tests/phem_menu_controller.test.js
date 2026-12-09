@@ -1052,6 +1052,80 @@ describe("phem-menu: the behavior of Base UI", () => {
       expect(isOpen()).toBe(false)
     })
 
+    // The focus does not go back to the trigger: a focus ring that the mouse did not ask for.
+    it("releases the focus to the body when the pointer leaves a root menu that opened on hover", async () => {
+      await mount(nested().replace('data-controller="phem-menu">', 'data-controller="phem-menu" data-phem-menu-open-on-hover-value="true">'))
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] })
+      hover($("trigger"))
+      vi.advanceTimersByTime(100)
+      expect(isOpen()).toBe(true)
+
+      out($("trigger"), $("popup"))
+      hover($("popup"))
+      out($("popup"), $("rename"))
+      hover($("rename"))
+      expect(document.activeElement.id).toBe("rename")
+
+      out($("rename"), document.body)
+      vi.advanceTimersByTime(10)
+      expect(isOpen()).toBe(false)
+      expect(document.activeElement).toBe(document.body)
+    })
+
+    it("keeps the focus in the parent popup when the pointer leaves a submenu", async () => {
+      await enter()
+      expect(document.activeElement.id).toBe("inbox")
+
+      out($("inbox"), $("rename"))
+      hover($("rename"))
+      vi.advanceTimersByTime(1000)
+      expect(subOpen()).toBe(false)
+      expect(isOpen()).toBe(true)
+      // The focus stays in the parent popup, on the item under the pointer.
+      expect(document.activeElement.id).toBe("rename")
+    })
+
+    // A keyboard user keeps the focus: the menu did not open on hover.
+    it("gives the focus back to the trigger when the pointer leaves a menu with openOnHover that a key opened", async () => {
+      await mount(nested().replace('data-controller="phem-menu">', 'data-controller="phem-menu" data-phem-menu-open-on-hover-value="true">'))
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] })
+      $("trigger").focus()
+      press("ArrowDown")
+      expect(isOpen()).toBe(true)
+      expect(document.activeElement.id).toBe("rename")
+
+      hover($("trigger"))
+      out($("trigger"), document.body)
+      vi.advanceTimersByTime(10)
+      expect(isOpen()).toBe(false)
+      expect(document.activeElement.id).toBe("trigger")
+    })
+
+    it("releases the focus when the pointer leaves the root menu with the focus in its submenu", async () => {
+      await mount(nested().replace('data-controller="phem-menu">', 'data-controller="phem-menu" data-phem-menu-open-on-hover-value="true">'))
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] })
+      hover($("trigger"))
+      vi.advanceTimersByTime(100)
+      out($("trigger"), $("popup"))
+      hover($("popup"))
+      out($("popup"), $("move-trigger"))
+      hover($("move-trigger"))
+      vi.advanceTimersByTime(100)
+      expect(subOpen()).toBe(true)
+
+      out($("move-trigger"), $("move-popup"))
+      hover($("move-popup"))
+      out($("move-popup"), $("inbox"))
+      hover($("inbox"))
+      expect(document.activeElement.id).toBe("inbox")
+
+      out($("inbox"), document.body)
+      vi.advanceTimersByTime(1000)
+      expect(isOpen()).toBe(false)
+      expect(subOpen()).toBe(false)
+      expect(document.activeElement).toBe(document.body)
+    })
+
     it("Shift+Tab in a submenu closes the submenu and focuses its trigger", async () => {
       await mount(nested())
       click("#trigger")
