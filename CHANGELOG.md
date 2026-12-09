@@ -8,6 +8,11 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- A pointer click on the `<label>` of a `phem-toggle` switch or checkbox focuses it without the
+  focus ring, as a click on the element itself (in browsers that support the `focusVisible` option
+  of `focus()`). The element matched `:focus-visible` when the page had no focus before the click.
+  A label click with no pointer (a key, a screen reader or a script) keeps the ring. Fixes #27.
+
 - A page gets a request header in a `#[Header]` property: `#[Header('Save-Data')] public bool
   $saveData = false;`. A `bool` property is true when the request has the header, and a `string`
   or `?string` property gets its value, or keeps its default (the property needs one). The

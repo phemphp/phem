@@ -69,6 +69,30 @@ final class ControlsTest extends BaseUiTestCase
         expect($page->locator('input[name="notifications"]'))->toBeChecked();
     }
 
+    public function testAClickOnTheLabelOfASwitchShowsNoFocusRing(): void
+    {
+        $page = $this->visitComponent('switch', newBrowser: true);
+        $region = $page->getByRole('region', ['name' => 'Labeling a switch']);
+        $switch = $region->getByRole('switch', ['name' => 'Notifications']);
+
+        // The first click of the page, on the middle of the text of the label (not on the switch):
+        // the switch gets the focus and shows no ring, as after a click on the switch itself.
+        $point = $region->getByText('Notifications', ['exact' => true])->evaluate(<<<'JS'
+            label => {
+                const text = [...label.childNodes].find((node) => node.nodeType === Node.TEXT_NODE && node.textContent.trim() !== '')
+                const range = document.createRange()
+                range.selectNodeContents(text)
+                const rect = range.getBoundingClientRect()
+
+                return [rect.x + rect.width / 2, rect.y + rect.height / 2]
+            }
+            JS);
+        $page->mouse()->click($point[0], $point[1]);
+        expect($switch)->toHaveAttribute('aria-checked', 'true');
+        expect($switch)->toBeFocused();
+        self::assertFalse($switch->evaluate("el => el.matches(':focus-visible')"));
+    }
+
     /**
      * A switch of `phem-theme` is on when the page is dark, also with the theme of the system. A
      * click stores the dark or the light theme, and the other tabs get it.

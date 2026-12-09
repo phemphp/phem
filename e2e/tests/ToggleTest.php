@@ -59,6 +59,66 @@ final class ToggleTest extends E2eTestCase
         expect($page->locator('#terms'))->toHaveAttribute('aria-checked', 'true');
     }
 
+    public function testAClickOnTheTextOfALabelFocusesTheSwitchWithNoFocusRing(): void
+    {
+        $page = $this->visit('/toggle');
+        self::assertResponseIsSuccessful();
+        $this->waitForControllers($page);
+
+        // The first click of the page, on the text of the label: the switch gets the focus and
+        // shows no ring, as after a click on the switch itself.
+        $page->locator('#alerts-text')->click();
+        expect($page->locator('#alerts'))->toHaveAttribute('aria-checked', 'true');
+        expect($page->locator('#alerts'))->toBeFocused();
+        self::assertFalse($page->evaluate("document.getElementById('alerts').matches(':focus-visible')"));
+    }
+
+    public function testAClickOnALabelForAHiddenInputFocusesTheSwitchWithNoFocusRing(): void
+    {
+        $page = $this->visit('/toggle');
+        self::assertResponseIsSuccessful();
+        $this->waitForControllers($page);
+
+        // The first click of the page, on a label for the hidden input of the switch.
+        $page->locator('#newsletter-label')->click();
+        expect($page->locator('#newsletter'))->toHaveAttribute('aria-checked', 'true');
+        expect($page->locator('#newsletter'))->toBeFocused();
+        self::assertFalse($page->evaluate("document.getElementById('newsletter').matches(':focus-visible')"));
+    }
+
+    public function testAKeyboardToggleKeepsTheFocusRing(): void
+    {
+        $page = $this->visit('/toggle');
+        self::assertResponseIsSuccessful();
+        $this->waitForControllers($page);
+
+        // Tab moves the focus to the button, then to the switch.
+        $page->keyboard()->press('Tab');
+        expect($page->locator('#bold'))->toBeFocused();
+        $page->keyboard()->press('Tab');
+        expect($page->locator('#alerts'))->toBeFocused();
+
+        $page->keyboard()->press('Space');
+        expect($page->locator('#alerts'))->toHaveAttribute('aria-checked', 'true');
+        self::assertTrue($page->evaluate("document.getElementById('alerts').matches(':focus-visible')"));
+    }
+
+    public function testALabelClickWithNoPointerKeepsTheFocusRing(): void
+    {
+        $page = $this->visit('/toggle');
+        self::assertResponseIsSuccessful();
+        $this->waitForControllers($page);
+
+        // A key moves the focus first, then a script clicks the label (as a shortcut does): the
+        // click has no pointer, so the switch shows the ring.
+        $page->keyboard()->press('Tab');
+        expect($page->locator('#bold'))->toBeFocused();
+        $page->evaluate("() => { document.getElementById('alerts-label').click() }");
+        expect($page->locator('#alerts'))->toHaveAttribute('aria-checked', 'true');
+        expect($page->locator('#alerts'))->toBeFocused();
+        self::assertTrue($page->evaluate("document.getElementById('alerts').matches(':focus-visible')"));
+    }
+
     public function testALabelAroundASwitchOrACheckboxNamesIt(): void
     {
         $page = $this->visit('/toggle');

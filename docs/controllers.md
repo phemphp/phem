@@ -1686,7 +1686,7 @@ With `data-phem-tabs-hidden-until-found-value="true"` (or `data-phem-tabs-hidden
 </label>
 ```
 
-The role decides the kind. With `role="switch"` or `role="checkbox"`, the element gets `aria-checked` and `data-checked` or `data-unchecked`. Anything else is a toggle button with `aria-pressed` and `data-pressed`. A click, or a click on its `<label>`, toggles it. Space toggles all three, and Enter toggles a toggle button and a switch.
+The role decides the kind. With `role="switch"` or `role="checkbox"`, the element gets `aria-checked` and `data-checked` or `data-unchecked`. Anything else is a toggle button with `aria-pressed` and `data-pressed`. A click, or a click on its `<label>`, toggles it. A mouse click on the `<label>` also focuses it without a focus ring, just like a click on the element itself (in browsers that support the `focusVisible` option of `focus()`). A label click that comes from the keyboard, a screen reader or a script keeps the ring. Space toggles all three, and Enter toggles a toggle button and a switch.
 
 The `checked` value holds the state. Without it, the initial state comes from the input's `checked`, or from `aria-checked` or `aria-pressed`. Each change by the user dispatches `phem-toggle:change` with `{ checked, indeterminate, value }`.
 
