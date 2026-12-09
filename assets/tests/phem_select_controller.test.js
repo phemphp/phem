@@ -364,6 +364,24 @@ describe("phem-select", () => {
     expect(el("down").hidden).toBe(true)
   })
 
+  it("goes back to the server value when the server does not take the value of a bound input", async () => {
+    const bound = () =>
+      select('data-phem-select-value-value="gala"', '<input id="input" data-phem-select-target="input" name="apple" class="sr-only" value="gala" data-phem-bind="c1.apple" />')
+    await mount(bound())
+    click("#trigger")
+    click("#item-fuji")
+    expect(el("input").value).toBe("fuji")
+
+    // The server render keeps gala: it did not take fuji.
+    await morphOnSave(bound())
+
+    expect(JSON.parse(fetch.mock.calls[0][1].body).bound).toEqual({ "c1.apple": "fuji" })
+    expect(el("select").getAttribute("data-phem-select-value-value")).toBe("gala")
+    expect(el("value").textContent).toBe("Gala")
+    expect(el("input").value).toBe("gala")
+    expect(el("input").classList.contains("phem-dirty")).toBe(false)
+  })
+
   it("keeps the value and the open popup after the morph", async () => {
     await mount(select('data-phem-select-multiple-value="true"'))
     click("#trigger")

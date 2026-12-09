@@ -91,6 +91,7 @@ export default class PhemRadioGroupController extends Controller {
     const options = { signal: this.listening.signal }
     this.element.addEventListener("click", this.onClick, options)
     this.element.addEventListener("keydown", this.onKeydown, options)
+    this.element.addEventListener("phem:reset", this.onReset, options)
 
     // The morph sets the `aria-disabled` of the server render again.
     this.element.addEventListener("turbo:morph-element", (event) => this.given.delete(event.target), options)
@@ -170,6 +171,14 @@ export default class PhemRadioGroupController extends Controller {
 
   inputTargetDisconnected(input) {
     unlinkInput(input, this.element)
+  }
+
+  // phem gives a bound input the server value again (`phem:reset`, a value that the server did not
+  // take): the group takes the server value too, so the input keeps it.
+  onReset = (event) => {
+    if (!this.inputTargets.includes(event.target)) return
+
+    this.valueValue = this.state.server ?? ""
   }
 
   onClick = (event) => {
