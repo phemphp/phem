@@ -1,0 +1,42 @@
+<?phem
+
+namespace App\Ui\RadioGroup;
+
+use Phem\Attribute\{Page, State};
+use Phem\{Head, Node};
+
+use function App\Ui\Layout\Document;
+
+// A radio group with the input of the Phem\Ui RadioGroup: a bound text input with the `hidden`
+// attribute, not a hidden input. Each choice sends its value, also the value of the first render.
+#[Page('/radio-group-bound')]
+final class RadioGroupBoundPage
+{
+    #[State] public string $apple = 'fuji';
+
+    public function render(): Node
+    {
+        return (
+            <Document>
+                <Head><title>Bound radio group</title></Head>
+                <style>{{ ".radio { display: inline-block; width: 12px; height: 12px; border: 1px solid }" }}</style>
+                <div id="group" data-controller="phem-radio-group" data-phem-radio-group-value-value={{ apple }} aria-label="Apple">
+                    <label id="label-fuji">
+                        <span id="fuji" data-phem-radio-group-target="radio" data-value="fuji" class="radio">
+                            <span class="indicator" data-phem-radio-group-target="indicator" aria-hidden="true">*</span>
+                        </span>
+                        Fuji
+                    </label>
+                    <label id="label-gala">
+                        <span id="gala" data-phem-radio-group-target="radio" data-value="gala" class="radio">
+                            <span class="indicator" data-phem-radio-group-target="indicator" aria-hidden="true">*</span>
+                        </span>
+                        Gala
+                    </label>
+                    <input id="input" hidden name="apple" phem:bind={{ apple }} phem:live data-phem-radio-group-target="input" />
+                </div>
+                <output id="apple">{{ apple }}</output>
+            </Document>
+        );
+    }
+}

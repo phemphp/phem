@@ -2,7 +2,7 @@
 
 namespace Phem\Ui\Examples;
 
-use Phem\Attribute\Component;
+use Phem\Attribute\{Component, State, Url};
 use Phem\Node;
 use Phem\Ui\Select;
 
@@ -301,4 +301,44 @@ function SelectGroupedDemo(): Node
             </SelectPopup>
         </Select>
     );
+}
+
+/**
+ * Binding to a state.
+ *
+ * Bind a select to a `#[State]` property with `phem:bind`. With `live`, each choice sends its value
+ * right away, as a filter needs. Add `#[Url]` to keep the value in the query string.
+ */
+#[Component]
+final class SelectBoundDemo
+{
+    #[State, Url] public string $label = '';
+
+    public function render(): Node
+    {
+        $labels = ['' => 'Any', 'cache' => 'Cache', 'ui' => 'UI'];
+
+        return (
+            <div className="flex flex-col items-start gap-4">
+                <Select id="label" phem:bind={{ label }} live sideOffset={{ 4 }}>
+                    <SelectLabel>Label</SelectLabel>
+                    <SelectTrigger>
+                        <SelectValue placeholder="Any" />
+                        <SelectIcon />
+                    </SelectTrigger>
+                    <SelectPopup>
+                        <SelectList>
+                            {% for value, name in labels %}
+                                <SelectItem key={{ name }} value={{ value }}>
+                                    <SelectItemIndicator />
+                                    <SelectItemText>{{ name }}</SelectItemText>
+                                </SelectItem>
+                            {% endfor %}
+                        </SelectList>
+                    </SelectPopup>
+                </Select>
+                <p role="status" className="text-sm">Label: {{ label ?: 'any' }}</p>
+            </div>
+        );
+    }
 }

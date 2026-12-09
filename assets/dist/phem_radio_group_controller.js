@@ -79,7 +79,11 @@ export default class PhemRadioGroupController extends Controller {
     this.state = new ClientState(this, {
       value: "value",
       owns: (el, name) => this.#owns(el, name),
-      morphed: () => this.#render({ animate: false }),
+      // The morph gives a bound input the server value: the inputs follow the radios again.
+      morphed: () => {
+        this.#render({ animate: false })
+        this.#sync()
+      },
     })
     this.state.connect()
 
@@ -330,7 +334,9 @@ export default class PhemRadioGroupController extends Controller {
   #owns(el, name) {
     if (this.radioTargets.includes(el)) return CHECKED_ATTRIBUTES.has(name)
     if (this.indicatorTargets.includes(el)) return OPEN_ATTRIBUTES.has(name) || CHECKED_ATTRIBUTES.has(name)
-    if (this.inputTargets.includes(el)) return name === "value" || name === "checked"
+    // The value of an input with no `phem:bind` belongs to the client. A bound input gets the value
+    // of the server render, as each bound field (see keepEdited in phem_controller.js).
+    if (this.inputTargets.includes(el)) return (name === "value" || name === "checked") && !el.hasAttribute("data-phem-bind")
 
     return false
   }
