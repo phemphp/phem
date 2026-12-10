@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace Phem\Argument;
 
+use Phem\Detail\DetailMapper;
 use Phem\Event;
 use Phem\Form\FormMapper;
 use Phem\Form\UploadedFileMapper;
@@ -60,7 +61,7 @@ final class CallableArguments
      */
     public function __construct(?ArgumentResolverInterface $resolver = null)
     {
-        $this->resolver = $resolver ?? new ArgumentResolver(null, [new CallValueResolver(), new MappedArgumentValueResolver([new FormMapper(), new UploadedFileMapper()]), new PathValueResolver(), new RequestAttributeValueResolver(Event::class, self::EVENT), new RequestAttributeValueResolver(Reply::class, self::REPLY), ...ArgumentResolver::getDefaultArgumentValueResolvers()]);
+        $this->resolver = $resolver ?? new ArgumentResolver(null, [new CallValueResolver(), new MappedArgumentValueResolver([new FormMapper(), new UploadedFileMapper(), new DetailMapper()]), new PathValueResolver(), new RequestAttributeValueResolver(Event::class, self::EVENT), new RequestAttributeValueResolver(Reply::class, self::REPLY), ...ArgumentResolver::getDefaultArgumentValueResolvers()]);
     }
 
     /**

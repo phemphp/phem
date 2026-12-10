@@ -29,6 +29,7 @@ use Phem\Command\RenderCommand;
 use Phem\Command\WarmupCommand;
 use Phem\Controller\EventController;
 use Phem\Controller\PageController;
+use Phem\Detail\DetailMapper;
 use Phem\Dom\ClassAttribute;
 use Phem\Dom\ClassMerger;
 use Phem\Dom\UniqueClassMerger;
@@ -263,6 +264,10 @@ return static function (ContainerConfigurator $container): void {
 
     $services->set('phem.uploaded_file_mapper', UploadedFileMapper::class)
         ->args([service('validator')->nullOnInvalid()])
+        ->tag('phem.argument_mapper');
+
+    $services->set('phem.detail_mapper', DetailMapper::class)
+        ->args([service('serializer')->nullOnInvalid(), service('validator')->nullOnInvalid()])
         ->tag('phem.argument_mapper');
 
     // Before the EntityValueResolver of Doctrine (110): the entity is already in the value.

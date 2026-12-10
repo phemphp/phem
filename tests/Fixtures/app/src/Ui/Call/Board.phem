@@ -2,9 +2,10 @@
 
 namespace App\Ui\Call;
 
-use Phem\Attribute\{Component, State};
+use Phem\Attribute\{Component, MapDetail, State};
 use Phem\Event;
 use Phem\Node;
+use Phem\Tests\Fixtures\MoveCard;
 
 // A handler that JS code calls with a `phem:call` event (onCall): a sortable list.
 #[Component]
@@ -26,6 +27,18 @@ final class Board
         $this->cards = $cards;
     }
 
+    // The Serializer and the Validator check the detail.
+    public function moveMapped(#[MapDetail] MoveCard $move): void
+    {
+        if (!\in_array($move->id, $this->cards, true)) {
+            return;
+        }
+
+        $cards = array_values(array_diff($this->cards, [$move->id]));
+        array_splice($cards, min($move->index, \count($cards)), 0, [$move->id]);
+        $this->cards = $cards;
+    }
+
     public function render(): Node
     {
         return (
@@ -35,6 +48,7 @@ final class Board
                         <li key={{ card }} id={{ 'card-' ~ card }}>{{ card }}</li>
                     {% endfor %}
                 </ul>
+                <ul id="mapped" onCall={{ moveMapped }}></ul>
                 <output id="order">{{ cards|join(',') }}</output>
             </div>
         );
