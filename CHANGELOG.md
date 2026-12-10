@@ -8,6 +8,24 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- An image submit button (`<input type="image" name="go">`) sends `go.x` and `go.y` in the
+  fields of the form, as `new FormData(form, submitter)` does in the browser, in the events of
+  `ComponentTester` too. Before, the tester sent `go` with the value of the button.
+- **Breaking** A `form_login` or `json_login` whose `check_path` is a page (its path, its route
+  name or its class) now fails when the routes load. The firewall took each event of the page
+  as a login attempt, and the event failed with a 400. The error names the firewall, the page and
+  the fixes: give `check_path` a route of its own, or set `form_only: true` on a `form_login`.
+  Fixes #14.
+- `ComponentTester::submit()` sends a form with no `onSubmit` handler to its `action` with its
+  `method`, as a browser does: the fields, the submitter and the hidden inputs (`_csrf_token`) go
+  in the query of a `GET` or the body of a `POST`, and the files only with
+  `multipart/form-data`. It returns the next page, so `->submit('form', [...])->followRedirect()`
+  tests a Symfony `form_login`. A `click()` on the submit button of such a form does the same.
+  As in the browser, a required field with no value fails the test (unless `novalidate` or
+  `formnovalidate`), `enctype="text/plain"` sends one line per field, a form that is not
+  multipart sends the name of each file, and the line breaks go as CRLF. Before, the test failed
+  with "The form has no onSubmit handler". The security docs show `form_login` as the login of a
+  Phem app. Fixes #15.
 - `agent.subscribe()` gives a person's click on a controller with a bound input (a switch, a
   radio group, a select…) the person's source, such as `mouse`. Before, the `input` and `change`
   events that the controller sends on its bound input turned the source into `programmatic`. A

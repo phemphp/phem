@@ -18,6 +18,7 @@ use Phem\DependencyInjection\CachePass;
 use Phem\DependencyInjection\ComponentPass;
 use Phem\DependencyInjection\DirectUploaderPass;
 use Phem\DependencyInjection\EntityBroadcastPass;
+use Phem\DependencyInjection\LoginCheckPathPass;
 use Phem\DependencyInjection\TailwindTheme;
 use Phem\DependencyInjection\TestCachePurgerPass;
 use Phem\DependencyInjection\TestPublisherPass;
@@ -378,6 +379,7 @@ final class PhemBundle extends AbstractBundle
         $container->addCompilerPass(new TestCachePurgerPass());
         $container->addCompilerPass(new TestServerErrorsPass());
         $container->addCompilerPass(new DirectUploaderPass());
+        $container->addCompilerPass(new LoginCheckPathPass());
     }
 
     public function boot(): void

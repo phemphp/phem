@@ -183,6 +183,117 @@ The same rule applies to a persistent layout (see [Keep a layout between visits]
 
 A page left open longer than `state_max_age` reloads on its next event. A page with real-time updates also reloads when its hub token expires, even with no event (see [Set Up the Mercure Hub in FrankenPHP](real-time.md#set-up-the-mercure-hub-in-frankenphp)). Raise `state_max_age` for pages users keep open.
 
+## Sign In With a Login Form
+
+Use Symfony's `form_login` for a password login. The login page is a Phem page with a plain form, and the firewall does the rest: it checks the password, runs `login_throttling`, dispatches `LoginFailureEvent`, keeps the last error for `AuthenticationUtils`, and redirects to the target path. Don't rebuild that in a handler.
+
+```php
+<?phem
+
+namespace App\Ui\Auth;
+
+use Phem\Attribute\Page;
+use Phem\Node;
+use Symfony\Component\Security\Http\Authentication\AuthenticationUtils;
+
+use function App\Ui\Layout\Document;
+
+#[Page('/login')]
+final class LoginPage
+{
+    public ?string $error = null;
+    public string $lastUsername = '';
+
+    public function mount(AuthenticationUtils $auth): void
+    {
+        $this->error = $auth->getLastAuthenticationError()?->getMessageKey();
+        $this->lastUsername = $auth->getLastUsername();
+    }
+
+    public function render(): Node
+    {
+        return (
+            <Document title="Sign in">
+                <form method="post" action={{ path('login_check') }}>
+                    <input type="email" name="_username" value={{ lastUsername }} />
+                    <input type="password" name="_password" />
+                    <input type="hidden" name="_csrf_token" value={{ csrf_token('authenticate') }} />
+                    {% if error %}
+                        <p role="alert">{{ error|trans({}, 'security') }}</p>
+                    {% endif %}
+                    <button type="submit">Sign in</button>
+                </form>
+            </Document>
+        );
+    }
+}
+```
+
+Then point the firewall at the page, and give it a route of its own to check the password:
+
+```yaml
+# config/packages/security.yaml
+security:
+    firewalls:
+        main:
+            lazy: true
+            provider: app_user_provider
+            form_login:
+                login_path: App\Ui\Auth\LoginPage # the page class works as a route name
+                check_path: login_check
+                enable_csrf: true
+            login_throttling: ~
+            logout:
+                path: app_logout
+```
+
+```yaml
+# config/routes.yaml
+login_check:
+    path: /login_check
+```
+
+The `login_check` route needs no controller, because the firewall answers `/login_check` before one runs. The form has no `onSubmit` handler, so Turbo sends it like any form and follows the firewall's redirect. A wrong password redirects back to `/login`, where `mount()` reads the error and the last username.
+
+The page's own events keep working, as long as `check_path` isn't the page. Every event is a `POST` to the page's URL, so a firewall that checks the password there takes each event as a login attempt, and the event fails with a 400. `check_path` accepts a route name or a path, and the page class is a route name too, so `/login`, the page's route name and `App\Ui\Auth\LoginPage` all have this problem. That's also the config `make:security:form-login` writes, with the same route for `login_path` and `check_path`.
+
+Phem catches it when the routes load, and throws an error that names the firewall and the page:
+
+```
+The "check_path" "/login" of the form_login of the firewall "main" is the path of the page
+"App\Ui\Auth\LoginPage". The firewall takes the events of the page, because each event is a JSON
+POST to its path. Give "check_path" a route of its own, such as "login_check", or set
+"form_only: true".
+```
+
+There are two fixes:
+
+- Give `check_path` a route of its own, as above. This is the one to pick.
+- Keep the page as `check_path` and add `form_only: true`. Then the firewall only takes form posts, and an event is JSON, so it goes through. The exception is an event that uploads files: it's sent as `multipart/form-data`, which is a form post too, so the firewall still takes it. Don't use this fix on a login page with an upload.
+
+```yaml
+form_login:
+    login_path: App\Ui\Auth\LoginPage
+    check_path: App\Ui\Auth\LoginPage
+    form_only: true
+```
+
+`json_login` has the same check, and only the first fix: it takes every JSON `POST` to `check_path`, and every event is one.
+
+For a sign-in that isn't a password form, such as right after a sign-up or from a magic link, call [`Security::login()`](https://symfony.com/doc/current/security.html#login-programmatically) in the handler.
+
+To test the login, `submit()` sends the plain form to `check_path` the way the browser does, and returns the firewall's redirect:
+
+```php
+$this->visit('/login')
+    ->submit('form', ['_username' => 'ada@example.com', '_password' => 'secret'])
+    ->assertRedirect()
+    ->followRedirect()
+    ->assertSee('Hello Ada');
+```
+
+See [Fill Fields and Submit Forms](testing.md#fill-fields-and-submit-forms) for the details.
+
 ## Clear the History at Logout
 
 After a user logs out, the Back button shouldn't bring their pages back. A browser keeps old pages in two places, and Phem clears both:

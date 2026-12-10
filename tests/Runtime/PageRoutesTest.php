@@ -14,6 +14,7 @@ declare(strict_types=1);
 namespace Phem\Tests\Runtime;
 
 use Phem\Manifest\Manifest;
+use Phem\Routing\LoginCheckPaths;
 use Phem\Routing\PageLoader;
 use Phem\Routing\PageRoutes;
 use Phem\Routing\PageRoutesLoader;
@@ -205,6 +206,16 @@ final class PageRoutesTest extends TestCase
 
         self::assertSame(RoutedInConfig::class, $routes->get('item')?->getDefault('_phem_page'));
         self::assertNotNull($routes->get('phem_event.item'));
+    }
+
+    public function testTheCheckPathOfALoginCannotTakeTheEventsOfAPage(): void
+    {
+        $logins = new LoginCheckPaths([['firewall' => 'main', 'login' => 'form_login', 'check_path' => '/en/paged', 'form_only' => false]]);
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('The "check_path" "/en/paged" of the form_login of the firewall "main" is the path of the page "'.Paged::class.'".');
+
+        (new PageRoutes(new Manifest($this->dir), logins: $logins))->complete($this->pages());
     }
 
     public function testAnImportCanAddRouteValuesThatThePageDoesNotHave(): void

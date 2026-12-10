@@ -41,8 +41,8 @@ final class TestKernel extends PhemTestKernel
             $bundles[] = new DoctrineBundle();
         }
 
-        // A firewall with a logout (see LogoutHistoryTest).
-        if ('security' === $this->environment) {
+        // A firewall with a logout (see LogoutHistoryTest), and a firewall with a form login (see FormLoginTest).
+        if ('security' === $this->environment || 'form_login' === $this->environment) {
             $bundles[] = new SecurityBundle();
         }
 
@@ -143,6 +143,31 @@ final class TestKernel extends PhemTestKernel
             $container->services()->set(ScientistVoter::class)->tag('security.voter');
         }
 
+        if ('form_login' === $this->environment) {
+            // The login page of Ui/Login: the firewall checks the password at `login_check`, and
+            // the page is UI only (see FormLoginTest).
+            $container->extension('framework', [
+                'session' => ['storage_factory_id' => 'session.storage.factory.mock_file'],
+                'csrf_protection' => true,
+            ]);
+            $container->extension('security', [
+                'password_hashers' => [InMemoryUser::class => 'plaintext'],
+                'providers' => ['users' => ['memory' => ['users' => ['ada' => ['password' => 'ada', 'roles' => ['ROLE_USER']]]]]],
+                'firewalls' => ['main' => [
+                    'lazy' => true,
+                    'provider' => 'users',
+                    'form_login' => [
+                        // The route alias of the page class.
+                        'login_path' => 'App\\Ui\\Login\\LoginPage',
+                        'check_path' => 'login_check',
+                        'enable_csrf' => true,
+                        'default_target_path' => '/login/account',
+                    ],
+                ]],
+                'access_control' => [['path' => '^/login/account', 'roles' => 'ROLE_USER']],
+            ]);
+        }
+
         if ('profiler' === $this->environment) {
             $container->extension('framework', ['profiler' => ['enabled' => true, 'collect' => true]]);
             $container->extension('web_profiler', ['toolbar' => false]);
@@ -185,6 +210,11 @@ final class TestKernel extends PhemTestKernel
         // The logout path of the firewall: the firewall answers it before the controller.
         if ('security' === $this->environment) {
             $routes->add('logout', '/logout')->controller(RedirectController::class)->defaults(['path' => '/', 'permanent' => false]);
+        }
+
+        // The check path of the form login: the firewall answers it before a controller.
+        if ('form_login' === $this->environment) {
+            $routes->add('login_check', '/login_check');
         }
 
         // The preview of the error pages of Symfony: /_error/{code}.

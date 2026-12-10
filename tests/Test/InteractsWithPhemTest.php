@@ -938,6 +938,161 @@ final class InteractsWithPhemTest extends KernelTestCase
         $this->assertFails(static fn () => $tester->upload('input[name=photo]', $a.'.missing'), 'does not exist');
     }
 
+    public function testSubmitSendsAPlainGetFormToItsAction(): void
+    {
+        $results = $this->visit('/plain')->submit('#search button[value=new]', ['q' => 'Marie Curie']);
+
+        // The fields replace the query, the fragment stays, and the submitter and the hidden field go too.
+        self::assertSame('/plain/results?q=Marie+Curie&from=plain&sort=new#top', $results->url());
+        $results->assertStatus(200)
+            ->assertSelectorTextContains('#method', 'GET')
+            ->assertSelectorTextContains('#query', 'q=Marie+Curie&from=plain&sort=new');
+
+        // The `formaction` of the submitter wins, and its query goes away.
+        $old = $this->visit('/plain')->submit('#search button[value=old]', ['q' => 'Ada']);
+        self::assertSame('/plain/results?q=Ada&from=plain&sort=old', $old->url());
+
+        // The events of the next page go to its URL.
+        $results->click('#again')->assertStatus(200);
+    }
+
+    public function testSubmitSendsAPlainPostFormToItsAction(): void
+    {
+        $results = $this->visit('/plain')
+            ->upload('#save input[name=photo]', __FILE__)
+            ->submit('#save', ['user[name]' => 'Ada']);
+
+        self::assertSame('/plain/results', $results->url());
+        $results->assertStatus(200)
+            ->assertSelectorTextContains('#method', 'POST')
+            ->assertSelectorTextContains('#body', '{"user":{"name":"Ada"},"tags":["a","b"],"_token":"secret"}')
+            ->assertSelectorTextContains('#files', 'InteractsWithPhemTest.php')
+            ->click('#again')
+            ->assertStatus(200);
+
+        // A form that is not multipart sends the name of each file, not the file.
+        $page = $this->visit('/plain')
+            ->upload('#save input[name=photo]', __FILE__)
+            ->submit('#save button[formenctype]')
+            ->assertSelectorTextContains('#body', '"_token":"secret","photo":"InteractsWithPhemTest.php"');
+        self::assertSame('', trim($page->document()->querySelector('#files')->textContent ?? ''));
+    }
+
+    public function testClickOnTheSubmitButtonOfAPlainFormSendsIt(): void
+    {
+        $results = $this->visit('/plain')->fill('#search [name=q]', 'Ada')->click('#search button[value=new]');
+
+        self::assertSame('/plain/results?q=Ada&from=plain&sort=new#top', $results->url());
+    }
+
+    public function testClickOnASubmitButtonWithAnOnClickHandlerSendsThePlainFormToo(): void
+    {
+        // As the browser: the click event goes, and then the form goes to its action.
+        $results = $this->visit('/plain')->click('#track button:not([data-phem-prevent])');
+
+        self::assertSame('/plain/results', $results->url());
+        $results->assertSelectorTextContains('#body', '"_token":"secret"');
+
+        // `phem:prevent` cancels the click, so the form stays.
+        self::assertSame('/plain', $this->visit('/plain')->click('#track button[data-phem-prevent]')->url());
+
+        // Also on the ancestor whose handler gets the click.
+        self::assertSame('/plain', $this->visit('/plain')->click('#wrapped button')->url());
+
+        // The form goes as it was at the click: the answer of the click renders it again.
+        $this->visit('/plain')
+            ->click('#tracked button')
+            ->assertSelectorTextContains('#body', '{"_token":"secret","clicks":"0"}');
+    }
+
+    public function testClickOnTheSubmitButtonOfAPlainPostFormSendsItWithItsOverrides(): void
+    {
+        $results = $this->visit('/plain')->click('#save button[formenctype]');
+
+        self::assertSame('/plain/results', $results->url());
+        $results->assertSelectorTextContains('#method', 'POST')
+            ->assertSelectorTextContains('#body', '"_token":"secret"');
+
+        self::assertSame('/plain/results?q=&from=plain&sort=old', $this->visit('/plain')->click('#search button[value=old]')->url());
+    }
+
+    public function testAnImageSubmitterSendsThePointOfTheClick(): void
+    {
+        $results = $this->visit('/plain')->click('#search input[type=image]');
+
+        self::assertSame('/plain/results?q=&from=plain&go.x=0&go.y=0#top', $results->url());
+        $results->assertSelectorTextContains('#query', 'go_x=0&go_y=0');
+    }
+
+    public function testATextPlainFormSendsEachFieldOnALine(): void
+    {
+        $results = $this->visit('/plain')->click('#track button[formenctype]');
+
+        // The body as JSON: the page shows a CR as a line break.
+        $results->assertSelectorTextContains('#content', '"_token=secret\\r\\nmode=plain\\r\\n"')
+            ->assertSelectorTextContains('#body', '[]');
+    }
+
+    public function testARequiredFieldWithNoValueBlocksAPlainForm(): void
+    {
+        $page = $this->visit('/plain');
+
+        $this->assertFails(static fn () => $page->submit('#signup'), 'The element "#signup" submits a form with no onSubmit handler, but its field "email" is required and has no value: the browser does not send the form.');
+        $this->assertFails(static fn () => $page->submit('#signup', ['email' => 'ada@example.com']), 'its field "terms" is required');
+
+        // A hidden input is not checked, and `formnovalidate` sends the form as it is.
+        self::assertSame('/plain/results', $page->submit('#signup', ['email' => 'ada@example.com', 'terms' => true])->url());
+        self::assertSame('/plain/results', $this->visit('/plain')->click('#signup button[formnovalidate]')->url());
+    }
+
+    public function testAPlainFormPostSendsTheServerValuesOfTheBrowser(): void
+    {
+        $this->visit('/plain', server: ['HTTP_ACCEPT_LANGUAGE' => 'fr'])
+            ->submit('#save')
+            ->assertSelectorTextContains('#language', 'fr');
+    }
+
+    public function testAPlainFormGetsTheStatusOfItsAnswer(): void
+    {
+        $this->visit('/plain')->submit('#missing')->assertStatus(404);
+    }
+
+    public function testClickOnAButtonWithNoHandlerOutsideAFormFails(): void
+    {
+        $page = $this->visit('/plain');
+
+        $this->assertFails(static fn () => $page->click('#nothing'), 'The element "#nothing" has no onClick handler, and it does not submit a form.');
+    }
+
+    public function testAPlainFormPostSendsTheOriginOfThePage(): void
+    {
+        $this->visit('/plain')->submit('#save')->assertSelectorTextContains('#origin', 'http://localhost same-origin');
+        $this->visit('https://app.test:8443/plain')->submit('#save')->assertSelectorTextContains('#origin', 'https://app.test:8443 same-origin');
+    }
+
+    public function testAPlainFormKeepsTheCookiesOfTheBrowser(): void
+    {
+        $page = $this->visit('/plain', cookies: ['theme' => 'dark']);
+
+        self::assertSame('theme=dark', self::sent($page->submit('#search')));
+        self::assertSame('theme=dark', self::sent($page->submit('#save')));
+    }
+
+    public function testSubmitOfAPlainFormInAMountedComponentFails(): void
+    {
+        $search = $this->mount('App\Ui\Form\PlainSearch');
+
+        $this->assertFails(static fn () => $search->submit('form'), 'The element "form" submits a form with no onSubmit handler. The browser sends it to its action, but a mounted component has no browser');
+        $this->assertFails(static fn () => $search->click('button'), 'The element "button" submits a form with no onSubmit handler.');
+    }
+
+    public function testSubmitOfADialogFormFails(): void
+    {
+        $page = $this->visit('/plain');
+
+        $this->assertFails(static fn () => $page->submit('#close'), 'The element "#close" submits a form with no onSubmit handler. The form has the method "dialog"');
+    }
+
     /** The cookies that the server got for the page (see CookiesPage.phem), as the page shows them. */
     private static function sent(ComponentTester $page): string
     {

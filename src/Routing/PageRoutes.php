@@ -40,6 +40,7 @@ final class PageRoutes
         private readonly Manifest $manifest,
         ComponentMetadata $metadata = new ComponentMetadata(),
         private readonly ?ParameterBagInterface $parameters = null,
+        private readonly LoginCheckPaths $logins = new LoginCheckPaths(),
     ) {
         $this->check = new PageRouteCheck($metadata);
     }
@@ -48,7 +49,8 @@ final class PageRoutes
      * The routes, with an event route before each page route.
      *
      * @throws \InvalidArgumentException when a route value of a route file has no #[Path] property
-     *                                   or parameter, or a page with no path has no route
+     *                                   or parameter, a page with no path has no route, or the
+     *                                   check_path of a login is a page route
      */
     public function complete(RouteCollection $routes): RouteCollection
     {
@@ -95,6 +97,8 @@ final class PageRoutes
                 $added->setDeprecated($deprecation['package'], $deprecation['version'], $deprecation['message']);
             }
         }
+
+        $this->logins->check($out);
 
         return $out;
     }

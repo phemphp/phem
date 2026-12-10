@@ -47,9 +47,10 @@ final class PageDriver implements Driver
     private string $url;
 
     /**
-     * @param ServerErrors          $errors  the listener that keeps the exception of a server error
-     * @param array<string, string> $server  more server values and headers (`HTTP_ACCEPT_LANGUAGE`) for each request
-     * @param CookieJar             $cookies the cookies of the browser
+     * @param ServerErrors          $errors     the listener that keeps the exception of a server error
+     * @param array<string, string> $server     more server values and headers (`HTTP_ACCEPT_LANGUAGE`) for each request
+     * @param CookieJar             $cookies    the cookies of the browser
+     * @param FormSubmission|null   $submission the form that the browser sends to the URL, or null for a GET
      */
     public function __construct(
         private readonly HttpKernelInterface $kernel,
@@ -58,10 +59,11 @@ final class PageDriver implements Driver
         private readonly array $server = [],
         private readonly CookieJar $cookies = new CookieJar(),
         private readonly KeptRuns $runs = new KeptRuns(),
+        private readonly ?FormSubmission $submission = null,
     ) {
         $this->url = $this->uri;
 
-        [$request, , $content] = $this->send(Request::create($this->uri, 'GET', cookies: $this->cookies->for($this->uri), server: $this->server));
+        [$request, , $content] = $this->send($this->firstRequest());
         $this->html = self::finishStream($content);
         $this->page = (string) $request->attributes->get('_phem_page', '');
 
@@ -82,6 +84,30 @@ final class PageDriver implements Driver
     public function html(): string
     {
         return $this->html;
+    }
+
+    /**
+     * The request of the page: a GET, or the POST of a form, as the browser sends it.
+     */
+    private function firstRequest(): Request
+    {
+        $cookies = $this->cookies->for($this->uri);
+        if (null === $this->submission || 'POST' !== $this->submission->method) {
+            return Request::create($this->uri, 'GET', cookies: $cookies, server: $this->server);
+        }
+
+        // As the browser: a form POST sends the origin of the page that sends it (the stateless
+        // CSRF check of Symfony reads these headers). A URL with no host is on localhost, as
+        // Request::create() makes it.
+        $origin = $this->submission->origin ?: 'http://localhost';
+        $target = RelativeUrl::origin($this->uri) ?: 'http://localhost';
+        $server = [
+            'CONTENT_TYPE' => FormSubmission::MULTIPART === $this->submission->enctype ? FormSubmission::MULTIPART.'; boundary=phem' : $this->submission->enctype,
+            'HTTP_SEC_FETCH_SITE' => $origin === $target ? 'same-origin' : 'cross-site',
+            'HTTP_ORIGIN' => $origin,
+        ] + $this->server;
+
+        return Request::create($this->uri, 'POST', $this->submission->parameters, $cookies, TestFiles::of($this->submission->files), $server, $this->submission->content);
     }
 
     public function isDocument(): bool
