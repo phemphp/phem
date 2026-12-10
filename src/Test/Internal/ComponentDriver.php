@@ -74,18 +74,19 @@ final class ComponentDriver implements Driver
         private readonly FeedStreams $feeds = new FeedStreams(),
         private readonly ?UploadController $uploads = null,
         private readonly ?UploadResolver $resolver = null,
+        private readonly ?ComponentToken $token = null,
     ) {
         $this->state = new PageState();
         // As the end of the stream of a page: the `<Suspense>` boundaries that are not lazy show
         // their children.
         $this->tree = new Tree($this->component, props: $this->props, suspense: SuspenseLoad::Inline);
 
-        $this->html = $this->within($this->request('GET'), function (Request $request): string {
+        $this->html = $this->signedIn(fn (): string => $this->within($this->request('GET'), function (Request $request): string {
             $html = $this->renderer->render($this->tree);
             $this->url = UrlQuery::merge($this->url, $this->query->of($this->tree)['values']);
 
             return $this->withState($html, $this->save($request));
-        });
+        }));
     }
 
     public function html(): string
@@ -100,7 +101,21 @@ final class ComponentDriver implements Driver
 
     public function dispatch(array $handlers, array $event, array $bound = [], array $stale = [], ?array $item = null, array $feeds = []): EventResult
     {
-        $this->resetter?->reset();
+        return $this->signedIn(fn (): EventResult => $this->send($handlers, $event, $bound, $stale, $item, $feeds), $this->resetter);
+    }
+
+    /**
+     * Sends the event, after the reset of the services.
+     *
+     * @param list<string>                                         $handlers
+     * @param array<string, mixed>                                 $event
+     * @param array<string, mixed>                                 $bound
+     * @param list<string>                                         $stale
+     * @param array{feed: string, token: string}|null              $item
+     * @param list<array{feed: string, token: string, op: string}> $feeds
+     */
+    private function send(array $handlers, array $event, array $bound, array $stale, ?array $item, array $feeds): EventResult
+    {
         $this->redirect = null;
 
         $request = $this->request('POST');
@@ -238,6 +253,27 @@ final class ComponentDriver implements Driver
         }
 
         return $request;
+    }
+
+    /**
+     * Runs the callback with the user of this component signed in (see ComponentToken), after
+     * the reset of the services.
+     *
+     * @template T
+     *
+     * @param \Closure(): T $callback
+     *
+     * @return T
+     */
+    private function signedIn(\Closure $callback, ?ResetInterface $resetter = null): mixed
+    {
+        if (null !== $this->token) {
+            return $this->token->run($callback, $resetter);
+        }
+
+        $resetter?->reset();
+
+        return $callback();
     }
 
     /**
