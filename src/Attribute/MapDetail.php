@@ -19,9 +19,10 @@ namespace Phem\Attribute;
  * JSON types, and the Validator checks the object. Map to a class for the detail (a DTO), not to
  * an entity: the browser builds the detail, so it can send any value. When the detail is not
  * valid, the handler does not run, and the event gets a 400 (see Phem\Detail\InvalidDetail).
+ * A call in the markup can't give it an argument.
  */
 #[\Attribute(\Attribute::TARGET_PARAMETER)]
-final class MapDetail
+final class MapDetail implements MappedArgument
 {
     /**
      * @param list<string>         $validationGroups     the groups of the Validator. No group is

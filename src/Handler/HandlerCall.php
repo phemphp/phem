@@ -13,8 +13,7 @@ declare(strict_types=1);
 
 namespace Phem\Handler;
 
-use Phem\Attribute\MapDetail;
-use Phem\Attribute\MapForm;
+use Phem\Attribute\MappedArgument;
 
 /**
  * A handler call with arguments in the markup: `onClick={{ pickReason(r) }}`. The call does not
@@ -69,8 +68,8 @@ final class HandlerCall
     }
 
     /**
-     * A #[MapForm] parameter gets the form of the event, and a #[MapDetail] parameter gets its
-     * detail: an argument of the call can't give them.
+     * A mapped parameter (see Phem\Attribute\MappedArgument) gets the input of the event: an argument
+     * of the call can't give it.
      */
     private static function checkMapped(\Closure $target, int $count): void
     {
@@ -82,10 +81,9 @@ final class HandlerCall
                 return;
             }
 
-            foreach ($sources as $class => [$attribute, $source]) {
-                if ([] !== $parameter->getAttributes($class)) {
-                    throw new \LogicException(\sprintf('The parameter $%s of the handler "%s()" has #[%s]: %s gives its value, so the call in the markup can\'t give it an argument.', $parameter->getName(), $function->getName(), $attribute, $source));
-                }
+            $attribute = $parameter->getAttributes(MappedArgument::class, \ReflectionAttribute::IS_INSTANCEOF)[0] ?? null;
+            if (null !== $attribute) {
+                throw new \LogicException(\sprintf('The parameter $%s of the handler "%s()" has #[%s]: the event gives its value, so the call in the markup can\'t give it an argument.', $parameter->getName(), $function->getName(), new \ReflectionClass($attribute->getName())->getShortName()));
             }
         }
     }

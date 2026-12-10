@@ -96,7 +96,7 @@ final class TodoList
 }
 ```
 
-When the handler has no parameter with that name, the subject is the component property with that name (private ones too). Services, `#[MapForm]` and `#[MapDetail]` objects are resolved after the access check, so a subject can't name one of them; that's an error.
+When the handler has no parameter with that name, the subject is the component property with that name (private ones too). Services, `#[MapForm]` and `#[MapDetail]` objects and `#[MapUploadedFile]` files are resolved after the access check, so a subject can't name one of them; that's an error.
 
 | `subject` | What the voter gets |
 |---|---|
@@ -104,6 +104,8 @@ When the handler has no parameter with that name, the subject is the component p
 | `['todo', 'list' => 'owner']` | An array: `todo`, and `list` from the `owner` argument or property |
 | `new Expression('args["todo"].list')` | The expression's value. It has `args` (the call's arguments), `request` and `this` (the component) |
 | A closure | The return value of `fn (array $args, Request $request, object $component)` |
+
+To test a protected handler as a given user, pass `user:` to `mount()` or `visit()` (see [Sign a User In](testing.md#sign-a-user-in)).
 
 ### The Subject of a Page
 

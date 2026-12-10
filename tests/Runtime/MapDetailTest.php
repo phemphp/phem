@@ -14,7 +14,7 @@ declare(strict_types=1);
 namespace Phem\Tests\Runtime;
 
 use Phem\Argument\CallableArguments;
-use Phem\Argument\MapDetailValueResolver;
+use Phem\Argument\MappedArgumentValueResolver;
 use Phem\Attribute\MapDetail;
 use Phem\Attribute\State;
 use Phem\Attribute\Transactional;
@@ -24,7 +24,7 @@ use Phem\Event;
 use Phem\Handler\HandlerCall;
 use Phem\Handler\HandlerInvoker;
 use Phem\Handler\HandlerMiddleware;
-use Phem\Handler\MapDetailMiddleware;
+use Phem\Handler\MappedArgumentsMiddleware;
 use Phem\Handler\TransactionalMiddleware;
 use Phem\Tests\Fixtures\MoveCard;
 use Phem\Tests\Fixtures\Replies;
@@ -48,7 +48,7 @@ final class MapDetailTest extends TestCase
 {
     public function testTheDetailGetsTheTypesOfTheProperties(): void
     {
-        $move = self::mapper()->map(self::call(['id' => 'b', 'index' => 0, 'list' => 'done']), 'move', MoveCard::class, new MapDetail());
+        $move = self::mapper()->map(self::call(['id' => 'b', 'index' => 0, 'list' => 'done']), self::argument());
 
         self::assertEquals(new MoveCard('b', 0, 'done'), $move);
     }
@@ -56,7 +56,7 @@ final class MapDetailTest extends TestCase
     public function testAValueOfTheWrongTypeIsAnError(): void
     {
         try {
-            self::mapper()->map(self::call(['id' => 'b', 'index' => '0', 'list' => 'done']), 'move', MoveCard::class, new MapDetail());
+            self::mapper()->map(self::call(['id' => 'b', 'index' => '0', 'list' => 'done']), self::argument());
             self::fail('The detail is valid.');
         } catch (InvalidDetail $e) {
             // The JSON types: no cast of "0" to 0.
@@ -67,7 +67,7 @@ final class MapDetailTest extends TestCase
     public function testTheViolationsAreTheErrors(): void
     {
         try {
-            self::mapper()->map(self::call(['id' => 'b', 'index' => -1, 'list' => 'done']), 'move', MoveCard::class, new MapDetail());
+            self::mapper()->map(self::call(['id' => 'b', 'index' => -1, 'list' => 'done']), self::argument());
             self::fail('The detail is valid.');
         } catch (InvalidDetail $e) {
             self::assertSame(['index' => 'This value should be either positive or zero.'], $e->errors);
@@ -80,7 +80,7 @@ final class MapDetailTest extends TestCase
     {
         foreach ([null, 'text', 3, ['b', 0]] as $detail) {
             try {
-                self::mapper()->map(self::call($detail), 'move', MoveCard::class, new MapDetail());
+                self::mapper()->map(self::call($detail), self::argument());
                 self::fail(\sprintf('The detail %s is valid.', json_encode($detail)));
             } catch (InvalidDetail $e) {
                 self::assertSame(['' => 'The detail is not an object.'], $e->errors);
@@ -92,7 +92,7 @@ final class MapDetailTest extends TestCase
     public function testAnEmptyObjectIsAnObject(): void
     {
         try {
-            self::mapper()->map(self::call([]), 'move', MoveCard::class, new MapDetail());
+            self::mapper()->map(self::call([]), self::argument());
             self::fail('The empty detail is valid.');
         } catch (InvalidDetail $e) {
             self::assertSame(['id', 'index'], array_keys($e->errors));
@@ -102,7 +102,7 @@ final class MapDetailTest extends TestCase
     public function testAMissingKeyIsAnError(): void
     {
         try {
-            self::mapper()->map(self::call(['index' => 0]), 'move', MoveCard::class, new MapDetail());
+            self::mapper()->map(self::call(['index' => 0]), self::argument());
             self::fail('The detail without "id" is valid.');
         } catch (InvalidDetail $e) {
             self::assertSame(['id'], array_keys($e->errors));
@@ -115,16 +115,16 @@ final class MapDetailTest extends TestCase
         $this->expectException(\LogicException::class);
         $this->expectExceptionMessage('The #[MapDetail] parameter $move maps the detail of a `phem:call` event, but the event is "click": use it in an onCall handler.');
 
-        self::mapper()->map(new Event('click'), 'move', MoveCard::class, new MapDetail());
+        self::mapper()->map(new Event('click'), self::argument());
     }
 
     public function testTheValidationGroups(): void
     {
         $mapper = self::mapper();
-        self::assertInstanceOf(MoveCard::class, $mapper->map(self::call(['id' => 'b', 'index' => 0]), 'move', MoveCard::class, new MapDetail()));
+        self::assertInstanceOf(MoveCard::class, $mapper->map(self::call(['id' => 'b', 'index' => 0]), self::argument()));
 
         try {
-            $mapper->map(self::call(['id' => 'b', 'index' => -1]), 'move', MoveCard::class, new MapDetail(validationGroups: ['strict']));
+            $mapper->map(self::call(['id' => 'b', 'index' => -1]), self::argument(new MapDetail(validationGroups: ['strict'])));
             self::fail('The detail is valid.');
         } catch (InvalidDetail $e) {
             // Only the constraints of the group.
@@ -136,10 +136,10 @@ final class MapDetailTest extends TestCase
     {
         $mapper = self::mapper();
         $detail = ['id' => 'b', 'index' => 0, 'admin' => true];
-        self::assertInstanceOf(MoveCard::class, $mapper->map(self::call($detail), 'move', MoveCard::class, new MapDetail()));
+        self::assertInstanceOf(MoveCard::class, $mapper->map(self::call($detail), self::argument()));
 
         try {
-            $mapper->map(self::call($detail), 'move', MoveCard::class, new MapDetail(serializationContext: ['allow_extra_attributes' => false]));
+            $mapper->map(self::call($detail), self::argument(new MapDetail(serializationContext: ['allow_extra_attributes' => false])));
             self::fail('The detail is valid.');
         } catch (InvalidDetail $e) {
             self::assertSame(['admin' => 'This value is not valid.'], $e->errors);
@@ -147,7 +147,7 @@ final class MapDetailTest extends TestCase
 
         try {
             // The context can't turn off the errors.
-            $mapper->map(self::call(['id' => 'b', 'index' => 'first']), 'move', MoveCard::class, new MapDetail(serializationContext: ['collect_denormalization_errors' => false]));
+            $mapper->map(self::call(['id' => 'b', 'index' => 'first']), self::argument(new MapDetail(serializationContext: ['collect_denormalization_errors' => false])));
             self::fail('The detail is valid.');
         } catch (InvalidDetail $e) {
             self::assertSame(['index' => 'This value is not valid.'], $e->errors);
@@ -159,41 +159,40 @@ final class MapDetailTest extends TestCase
         $this->expectException(InvalidDetail::class);
         $this->expectExceptionMessage('The detail of the call is not valid: "id": This value should not be blank. "index": This value should be either positive or zero.');
 
-        self::mapper()->map(self::call(['id' => '', 'index' => -1]), 'move', MoveCard::class, new MapDetail());
+        self::mapper()->map(self::call(['id' => '', 'index' => -1]), self::argument());
     }
 
     public function testTheResolverGivesTheObjectThatTheMiddlewareMapped(): void
     {
         $mapper = self::mapper();
         $event = self::call(['id' => 'b', 'index' => 0]);
-        $mapped = $mapper->map($event, 'move', MoveCard::class, new MapDetail());
+        $mapped = $mapper->map($event, self::argument());
 
         $request = new Request(attributes: [CallableArguments::EVENT => $event]);
-        $argument = new ArgumentMetadata('move', MoveCard::class, false, false, null, attributes: [new MapDetail()]);
 
-        self::assertSame([$mapped], [...new MapDetailValueResolver($mapper)->resolve($request, $argument)]);
-        self::assertSame([], [...new MapDetailValueResolver($mapper)->resolve($request, new ArgumentMetadata('move', MoveCard::class, false, false, null))]);
+        self::assertSame([$mapped], [...new MappedArgumentValueResolver([$mapper])->resolve($request, self::argument())]);
+        self::assertSame([], [...new MappedArgumentValueResolver([$mapper])->resolve($request, new ArgumentMetadata('move', MoveCard::class, false, false, null))]);
     }
 
     public function testTheResolverNeedsAnEvent(): void
     {
-        $this->expectExceptionMessage('The #[MapDetail] parameter $move maps the detail of an event: use it in an onCall handler.');
+        $this->expectExceptionMessage('The #[MapDetail] parameter $move maps the input of an event: use it in an event handler.');
 
-        [...new MapDetailValueResolver(self::mapper())->resolve(new Request(), new ArgumentMetadata('move', MoveCard::class, false, false, null, attributes: [new MapDetail()]))];
+        [...new MappedArgumentValueResolver([self::mapper()])->resolve(new Request(), self::argument())];
     }
 
     public function testAMapNeedsTheSerializer(): void
     {
         $this->expectExceptionMessage('#[MapDetail] needs the Symfony Serializer: install symfony/serializer.');
 
-        new DetailMapper()->map(self::call([]), 'move', MoveCard::class, new MapDetail());
+        new DetailMapper()->map(self::call([]), self::argument());
     }
 
     public function testAMapNeedsAClass(): void
     {
         $this->expectExceptionMessage('The #[MapDetail] parameter $move needs the type of a class, "array" given.');
 
-        self::mapper()->map(self::call([]), 'move', 'array', new MapDetail());
+        self::mapper()->map(self::call([]), self::argument(new MapDetail(), 'array'));
     }
 
     public function testAValidDetailRunsTheHandlerWithTheObject(): void
@@ -228,9 +227,14 @@ final class MapDetailTest extends TestCase
         // A call of the other parameters is fine.
         self::assertInstanceOf(\Closure::class, HandlerCall::bind($component->moveTo(...), ['done']));
 
-        $this->expectExceptionMessage('The parameter $move of the handler "move()" has #[MapDetail]: the detail gives its value, so the call in the markup can\'t give it an argument.');
+        $this->expectExceptionMessage('The parameter $move of the handler "move()" has #[MapDetail]: the event gives its value, so the call in the markup can\'t give it an argument.');
 
         HandlerCall::bind($component->move(...), [new MoveCard('b', 0)]);
+    }
+
+    private static function argument(MapDetail $attribute = new MapDetail(), string $type = MoveCard::class): ArgumentMetadata
+    {
+        return new ArgumentMetadata('move', $type, false, false, null, attributes: [$attribute]);
     }
 
     private static function call(mixed $detail): Event
@@ -246,13 +250,13 @@ final class MapDetailTest extends TestCase
         return new DetailMapper($serializer, SymfonyValidation::createValidatorBuilder()->enableAttributeMapping()->getValidator());
     }
 
-    /** The map_detail middleware and the resolver with the same mapper, as the services. */
+    /** The mapped_arguments middleware and the resolver with the same mapper, as the services. */
     private static function invoker(?HandlerMiddleware $inner = null): HandlerInvoker
     {
         $mapper = self::mapper();
-        $resolver = new ArgumentResolver(null, [new MapDetailValueResolver($mapper), ...ArgumentResolver::getDefaultArgumentValueResolvers()]);
+        $resolver = new ArgumentResolver(null, [new MappedArgumentValueResolver([$mapper]), ...ArgumentResolver::getDefaultArgumentValueResolvers()]);
 
-        return new HandlerInvoker(array_filter([new MapDetailMiddleware($mapper), $inner]), new CallableArguments($resolver));
+        return new HandlerInvoker(array_filter([new MappedArgumentsMiddleware([$mapper]), $inner]), new CallableArguments($resolver));
     }
 }
 

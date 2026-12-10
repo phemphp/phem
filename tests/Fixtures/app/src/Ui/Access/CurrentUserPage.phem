@@ -4,8 +4,11 @@ namespace App\Ui\Access;
 
 use Phem\Attribute\{Component, Page, Prop, State};
 use Phem\Node;
+use Symfony\Bundle\SecurityBundle\Security;
+use Symfony\Component\Security\Core\User\InMemoryUser;
 use Symfony\Component\Security\Core\User\UserInterface;
 use Symfony\Component\Security\Http\Attribute\CurrentUser;
+use Symfony\Component\Security\Http\Attribute\IsGranted;
 
 use function App\Ui\Layout\Document;
 
@@ -54,6 +57,52 @@ final class CurrentUserPage
                 <button onClick={{ tick }}>Tick</button>
                 <CurrentUserGreeting ticks={{ ticks }} />
             </Document>
+        );
+    }
+}
+
+// A handler that signs the user in or out, and a handler that needs a role: the token of a mounted
+// component stays for its next events, and for no other component (see SignInTest). No #[State]:
+// its mount() runs again with the user of each event.
+#[Component]
+final class UserSwitch
+{
+    public string $name = '';
+
+    public function mount(#[CurrentUser] ?UserInterface $user): void
+    {
+        $this->name = $user?->getUserIdentifier() ?? 'anonymous';
+    }
+
+    public function signIn(Security $security): void
+    {
+        $security->login(new InMemoryUser('Marie', 'marie'));
+    }
+
+    public function signOut(Security $security): void
+    {
+        $security->logout(false);
+    }
+
+    public function tick(): void
+    {
+    }
+
+    #[IsGranted('ROLE_EDITOR')]
+    public function edit(): void
+    {
+    }
+
+    public function render(): Node
+    {
+        return (
+            <div>
+                <span id="user">{{ name }}</span>
+                <button id="sign-in" onClick={{ signIn }}>Sign in</button>
+                <button id="sign-out" onClick={{ signOut }}>Sign out</button>
+                <button id="tick" onClick={{ tick }}>Tick</button>
+                <button id="edit" onClick={{ edit }}>Edit</button>
+            </div>
         );
     }
 }

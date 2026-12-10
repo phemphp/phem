@@ -77,7 +77,7 @@ final class StateValidator
     {
         $property = $this->metadata->validationProperty($component::class) ?? throw new \LogicException(\sprintf('A #[Validated] handler needs a #[State] property of the type Phem\Validation in <%s>.', ComponentName::short($component::class)));
 
-        // The errors of a form do not stop the handler: its map runs after (see MapFormMiddleware).
+        // The errors of a form do not stop the handler: its map runs after (see MappedArgumentsMiddleware).
         return $this->validate($component, $property, self::of($property, $component)->touchAll($groups))->fieldsValid();
     }
 
@@ -96,8 +96,8 @@ final class StateValidator
     }
 
     /**
-     * Keeps the errors of a map of the form in the Validation of the component (see
-     * Phem\Attribute\MapForm). They replace the errors of the last map: no error removes them.
+     * Keeps the errors of the mapped parameters (#[MapForm], #[MapUploadedFile]) in the Validation
+     * of the component. They replace the errors of the last map: no error removes them.
      *
      * @param array<string, string> $errors the first error of each field
      *

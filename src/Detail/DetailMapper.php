@@ -15,7 +15,9 @@ namespace Phem\Detail;
 
 use Phem\Attribute\MapDetail;
 use Phem\Event;
+use Phem\Form\ArgumentMapper;
 use Phem\State\Violations;
+use Symfony\Component\HttpKernel\ControllerMetadata\ArgumentMetadata;
 use Symfony\Component\Serializer\Exception\ExtraAttributesException;
 use Symfony\Component\Serializer\Exception\PartialDenormalizationException;
 use Symfony\Component\Serializer\Normalizer\DenormalizerInterface;
@@ -23,9 +25,10 @@ use Symfony\Component\Validator\Validator\ValidatorInterface;
 
 /**
  * Maps the detail of an event to the object of a #[MapDetail] parameter, and validates it (see
- * Phem\Attribute\MapDetail).
+ * Phem\Attribute\MapDetail). Its InvalidDetail is a 400, not an InvalidInput: no field shows the
+ * errors of a detail, so Phem\Handler\MappedArgumentsMiddleware does not catch it.
  */
-final class DetailMapper
+final class DetailMapper implements ArgumentMapper
 {
     /**
      * The error of a detail that is not a JSON object.
@@ -44,14 +47,20 @@ final class DetailMapper
         $this->mapped = new \WeakMap();
     }
 
+    public function attribute(): string
+    {
+        return MapDetail::class;
+    }
+
     /**
-     * @param string $parameter the name of the parameter of the handler
-     * @param string $class     the type of the parameter
-     *
      * @throws InvalidDetail when the object is not valid
      */
-    public function map(Event $event, string $parameter, string $class, MapDetail $attribute): object
+    public function map(Event $event, ArgumentMetadata $argument): object
     {
+        $attribute = $argument->getAttributesOfType(MapDetail::class)[0] ?? new MapDetail();
+        $parameter = $argument->getName();
+        $class = (string) $argument->getType();
+
         $key = $parameter.'@'.$class;
         if (isset($this->mapped[$event][$key])) {
             return $this->mapped[$event][$key];
