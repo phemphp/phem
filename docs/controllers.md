@@ -2689,7 +2689,7 @@ $this->toasts->success('Saved', 8000);
 
 An empty message, or a duration below 0 or above `Toast::MAX_DURATION` (2147483647 ms), throws an `InvalidArgumentException`.
 
-Toasts arrive with an event's response, on the next page after a redirect (see [Show a Toast After a Redirect](#show-a-toast-after-a-redirect)), or in other browsers through a push: `$streams->toPage(BoardPage::class)->toast('Ana moved PHEM-12')` (see [Show a Toast in Other Browsers](real-time.md#show-a-toast-in-other-browsers)). A handler that fails shows none, and neither does a page load that renders. A toast is a `phem:toast` [browser event](events.md#send-events-to-your-javascript) with a detail like `{"message": "Saved", "type": "success"}`, and the `show` action turns any other browser event's detail into a toast: `data-action="phem:saved@window->phem-toast#show"`.
+Toasts arrive with an event's response, on the next page after a redirect (see [Show a Toast After a Redirect](#show-a-toast-after-a-redirect)), or in other browsers through a push: `$streams->toPage(BoardPage::class)->toast('Ana moved PHEM-12')` (see [Show a Toast in Other Browsers](real-time.md#show-a-toast-in-other-browsers)). A handler that fails shows none. A page's `mount()` can show toasts too, when the page loads (see [Show a Toast When the Page Loads](pages.md#show-a-toast-when-the-page-loads)), and any Symfony code can show one with `addFlash()` (see [Show Symfony Flashes as Toasts](#show-symfony-flashes-as-toasts)). A toast is a `phem:toast` [browser event](events.md#send-events-to-your-javascript) with a detail like `{"message": "Saved", "type": "success"}`, and the `show` action turns any other browser event's detail into a toast: `data-action="phem:saved@window->phem-toast#show"`.
 
 The same type, title and message as a toast already on screen doesn't stack a second one: it restarts the existing toast's timer. So two quick `$reply->toast('Saved')` calls show one toast.
 
@@ -2732,12 +2732,64 @@ public function delete(Reply $reply): RedirectTo
 
 The event's response carries the toast next to the URL, the browser keeps it in `sessionStorage` for the visit, and `/scientists` shows it once after it renders. The next page needs its own `phem-toast` element. This works for a Turbo visit and for a full page load, and the page itself doesn't change, so a `#[Cache]` page still gets the toast. Going back, reloading, or a copy in the Turbo or PWA cache never shows it again. The same goes for announcements and any other [browser event](events.md#redirect-after-a-handler) of the handler.
 
-A page's `mount()` can show toasts too, when it [redirects before the page renders](pages.md#redirect-before-a-page-renders). That redirect is a plain `302` with no JavaScript in between, so the toasts wait in the session and need `framework.session` on. Without a session, they're dropped. They don't go in your `app.flashes`, and a short-lived `phem_flash` cookie tells Phem when to look, so your other pages never touch the session for this. A chain of redirects keeps the toasts of each one, and toasts that no page shows within 60 seconds are dropped. A page with `#[Cache]` never reads the session, so it stays public, and a redirect to it drops the toasts. So does a stateless route.
+A page's `mount()` can show toasts too, when it [redirects before the page renders](pages.md#redirect-before-a-page-renders). That redirect is a plain `302` with no JavaScript in between, so the toasts wait in Symfony's flash bag, and they need `framework.session` on. Without a session, they're dropped. A short-lived `phem_flash` cookie tells Phem when to look, so your other pages never touch the session for this. A chain of redirects keeps the toasts of each one. A page with `#[Cache]` never reads the session, so it stays public, and a redirect to it drops the toasts. So does a stateless route.
 
 > [!NOTE]
 > Turbo prefetches a link when the user hovers it. A prefetch of a page whose `mount()` redirects drops the toasts, and the click then shows the prefetched page without them. Add `phem:prefetch={{ false }}` to links to such a page (see [Prefetch the linked page](pages.md#prefetch-the-linked-page)).
 
-A redirect to another site drops the toasts. So does a redirect that never renders a page (a download, a visit that a `turbo:before-visit` listener cancels): the next Turbo visit to another URL drops them, so they don't pop up later on an unrelated page.
+A redirect to another site drops the toasts. So does a redirect that never renders a page (a download, a visit that a `turbo:before-visit` listener cancels): the next Turbo visit to another URL drops them, so they don't pop up later on an unrelated page. A handler that redirects to a URL of your app that isn't a Phem page, like a Symfony controller with a Twig template, puts its toasts in the flash bag instead, so that page can show them (see below). Its other browser events are dropped. A relative URL with no leading slash (`?tab=2`) counts as a Phem page, since the browser resolves it against the current page.
+
+### Show Symfony Flashes as Toasts
+
+Phem keeps its toasts in Symfony's flash bag, so the flashes of your Symfony code and the toasts of Phem are the same thing. A controller, an authenticator or an event listener that calls `addFlash()` and redirects to a Phem page gets its message shown as a toast:
+
+```php
+// src/Controller/ProfileController.php
+$this->addFlash('success', 'Your profile is saved.');
+
+return $this->redirectToRoute('dashboard'); // a Phem page
+```
+
+The root element of the dashboard gets the toast, and the browser shows it once:
+
+```html
+<div id="phem-root" data-controller="phem" … data-phem-flash="[{&quot;name&quot;:&quot;toast&quot;,&quot;detail&quot;:{&quot;message&quot;:&quot;Your profile is saved.&quot;,&quot;type&quot;:&quot;success&quot;}}]">
+```
+
+Phem shows the flashes of the `info`, `success`, `warning` and `error` types, with that toast type. A flash can be the message, or an array with the other options of a toast:
+
+```php
+$this->addFlash('success', ['message' => 'Import done', 'title' => 'CSV', 'duration' => 0]);
+```
+
+If your app uses other names, like `notice` or `danger`, map them in [`toast.flashes`](configuration.md#toasts):
+
+```yaml
+# config/packages/phem.yaml
+phem:
+    toast:
+        flashes:
+            notice: info
+            danger: error
+```
+
+Phem leaves flashes of any other type in the bag for Twig. It takes its flashes after the page renders, so a layout that shows `app.flashes` itself keeps them, and no message shows twice.
+
+The other direction works too. A Twig page that you haven't moved to Phem yet shows the toasts of a Phem `mount()` redirect, or of a handler that redirects to it, with the usual loop. A toast prints as its message:
+
+```twig
+{% for type, messages in app.flashes(['info', 'success', 'warning', 'error']) %}
+    {% for message in messages %}
+        <div class="alert alert-{{ type }}">{{ message }}</div>
+    {% endfor %}
+{% endfor %}
+```
+
+Only toasts go in the flash bag. The other browser events of a `mount()` redirect, like an announcement, wait in the session for the next Phem page, so a Twig page never lists them.
+
+A service that a handler calls can use `addFlash()` as well. The toast then shows in the event's response, like a `$reply->toast()`, and it doesn't wait for a later page. Only an event of the user takes it: a poll, a refresh or a `<Suspense>` load leaves it for the next page, so a background event in one tab can't take a flash that another tab is about to show.
+
+Phem reads the flash bag only when the `phem_flash` cookie says a toast is waiting, or when the request already used the session (a logged-in user, say). Every response that leaves a toast in the bag sets that cookie for 60 seconds. After that, the toast waits in the bag like any flash, and the next page that reads the bag shows it. The other browser events of a `mount()` redirect don't wait: Phem drops them after 60 seconds, so they never fire on an unrelated page. A `phem:prefetch="mount"` preload never takes toasts or events, since the user may never see that response.
 
 ### Keyboard and Accessibility
 

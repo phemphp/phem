@@ -21,6 +21,7 @@ use Phem\Http\EventPayload;
 use Phem\Http\EventRequest;
 use Phem\Http\FeedStreams;
 use Phem\Http\FileTree;
+use Phem\Http\FlashedEvents;
 use Phem\Http\HeaderValues;
 use Phem\Http\RouteValues;
 use Phem\Http\SameOrigin;
@@ -30,6 +31,7 @@ use Phem\Path\PathResolver;
 use Phem\Rendering\EventRenderer;
 use Phem\Rendering\Fiber;
 use Phem\Rendering\Tree;
+use Phem\Routing\PageMatcher;
 use Phem\State\PageState;
 use Phem\State\PersistedState;
 use Phem\State\StateAccessor;
@@ -76,6 +78,12 @@ final class EventController
      */
     private const REDIRECT_HEADERS = ['location', 'content-type', 'date'];
 
+    /**
+     * The types of the events that the browser starts itself: the same list as BROWSER_EVENTS in
+     * assets/dist/phem_controller.js.
+     */
+    private const BROWSER_EVENTS = ['load', 'poll', 'visible'];
+
     public function __construct(
         private readonly EventRenderer $events,
         private readonly StateCodec $codec,
@@ -97,6 +105,8 @@ final class EventController
         private readonly ?UploadResolver $resolver = null,
         private readonly ?PersistedState $persisted = null,
         private readonly HeaderValues $headers = new HeaderValues(),
+        private readonly ?FlashedEvents $flash = null,
+        private readonly ?PageMatcher $pageMatcher = null,
     ) {
     }
 
@@ -201,9 +211,7 @@ final class EventController
         }
 
         if (null !== $outcome->redirect) {
-            // The browser visits the URL: the page does not render, and the next page shows its
-            // browser events.
-            return self::redirect($outcome->redirect, $this->dispatcher->dispatched(), $this->sender->issued());
+            return $this->redirect($request, $outcome->redirect, self::byUser($payload));
         }
 
         // A new access token for the hub, before the old one expires (see Subscription).
@@ -221,7 +229,7 @@ final class EventController
         // Only the entries of the state that changed: the browser has the state of this event.
         $changes = (object) StateJson::changes($json, $next);
         // The morphs go first: a feed stream can change an element of a morph (see FeedStreams).
-        $data = ['streams' => $this->streams->updates($tree->changedFibers(), $tree->shape).$this->feeds->of($tree), 'changes' => $changes, 'signature' => $signature, 'query' => ['values' => (object) $query['values'], 'push' => $query['push']], 'events' => $this->dispatcher->dispatched()];
+        $data = ['streams' => $this->streams->updates($tree->changedFibers(), $tree->shape).$this->feeds->of($tree), 'changes' => $changes, 'signature' => $signature, 'query' => ['values' => (object) $query['values'], 'push' => $query['push']], 'events' => $this->browserEvents($request, self::byUser($payload))];
 
         // The refreshes of this event skip the fibers that it rendered, in this browser, and its
         // toasts do not show (see Phem\Stream\PageStreams::toast()). With no refresh, there is no
@@ -250,7 +258,55 @@ final class EventController
             $data['warnings'] = $outcome->warnings;
         }
 
-        return self::json($data);
+        $response = self::json($data);
+        $this->flash?->forget($request, $response);
+
+        return $response;
+    }
+
+    /**
+     * The browser events of the handlers, then the toasts that they added to the flash bag with
+     * `addFlash()`: they show now, and not on a later page (see FlashedEvents). Only an event of
+     * the user takes them (see byUser()): a refresh or a poll would take the toasts that a page
+     * of another tab loads now.
+     *
+     * @return list<array{name: string, detail: mixed}>
+     */
+    private function browserEvents(Request $request, bool $byUser): array
+    {
+        return [...$this->dispatcher->dispatched(), ...($byUser ? $this->flash?->take($request) ?? [] : [])];
+    }
+
+    /**
+     * Whether the user started the event: it has a handler, and it is not a refresh nor an event
+     * of the browser (the load of a <Suspense>, a poll, an element that becomes visible).
+     */
+    private static function byUser(EventPayload $payload): bool
+    {
+        return [] !== $payload->handlers && true !== ($payload->event['refresh'] ?? false) && !\in_array($payload->event['type'] ?? null, self::BROWSER_EVENTS, true);
+    }
+
+    /**
+     * The answer of a redirect: the browser visits the URL, and the page does not render. The
+     * next page shows the browser events, which the browser keeps for it. A URL of the
+     * application that is not a page (a Symfony controller with a Twig page) has no Phem root
+     * to show them: its toasts go in the flash bag, for `app.flashes`, and the other events are
+     * dropped.
+     */
+    private function redirect(Request $request, RedirectResponse $redirect, bool $byUser): JsonResponse
+    {
+        $url = self::redirectUrl($redirect);
+
+        if (null === $this->flash || null === $this->pageMatcher || !$this->pageMatcher->leavesPages($url, $request)) {
+            $response = self::redirectAnswer($redirect, $this->browserEvents($request, $byUser), $this->sender->issued());
+            $this->flash?->forget($request, $response);
+
+            return $response;
+        }
+
+        $this->flash->keep($request, array_values(array_filter($this->dispatcher->dispatched(), static fn (array $event): bool => 'toast' === $event['name'])));
+
+        return self::redirectAnswer($redirect, [], $this->sender->issued());
     }
 
     /**
@@ -284,7 +340,7 @@ final class EventController
      *
      * @param list<array{name: string, detail: mixed}> $events
      */
-    private static function redirect(RedirectResponse $response, array $events, ?string $sender): JsonResponse
+    private static function redirectAnswer(RedirectResponse $response, array $events, ?string $sender): JsonResponse
     {
         $data = ['redirect' => self::redirectUrl($response)];
         if ([] !== $events) {

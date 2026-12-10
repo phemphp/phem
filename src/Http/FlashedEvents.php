@@ -13,61 +13,82 @@ declare(strict_types=1);
 
 namespace Phem\Http;
 
+use Phem\EventListener\PreloadListener;
 use Symfony\Component\HttpFoundation\Cookie;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpFoundation\Session\FlashBagAwareSessionInterface;
 
 /**
- * The browser events of a page-load redirect, in the session: the `mount()` of a page that
- * redirects keeps them, and the next page render takes them (see PageRenderer).
+ * The browser events for a later request: the events of the `mount()` of a page that redirects,
+ * and the toasts that the application adds with `addFlash()`. The toasts are in the flash bag of
+ * the session (see FlashTypes), so a Twig page shows them with `app.flashes`. The other browser
+ * events (an announcement, a custom event) are in a session attribute: a Twig page cannot show
+ * them, and `app.flashes` with no types would list them. The next page render takes them (see
+ * PageRenderer), and so does the answer of an event with handlers (see
+ * Phem\Controller\EventController).
  *
- * A short-lived cookie marks the browser that has events waiting, so a page reads the session
- * only then: the other pages of a visitor with a session cookie do not use the session, and
- * they stay public. The events are in their own session attribute, not in the flash bag of the
- * application (`app.flashes`).
+ * A short-lived cookie marks the browser that has toasts waiting (see
+ * Phem\EventListener\FlashMarkListener), so a page reads the flash bag only then, or when the
+ * request already started the session: the other pages of a visitor with a session cookie do
+ * not use the session, and they stay public.
  *
  * @internal
  */
 final class FlashedEvents
 {
     /**
-     * The session attribute of the events.
-     */
-    public const KEY = '_phem_flash';
-
-    /**
-     * The cookie that marks a browser with events in the session.
+     * The cookie that marks a browser with toasts in the flash bag.
      */
     public const COOKIE = 'phem_flash';
 
     /**
-     * The request attribute of a request that took events (see PwaPageCacheListener).
+     * The session attribute of the browser events that are not toasts.
+     */
+    public const EVENTS = '_phem_events';
+
+    /**
+     * The request attribute of a page that shows browser events (see PwaPageCacheListener).
      */
     public const ATTRIBUTE = '_phem_flashed';
 
     /**
-     * The longest time in seconds between the redirect and the next page: older events are
-     * dropped, so they never show on an unrelated page later.
+     * The life of the cookie in seconds, and of the browser events that are not toasts: older
+     * events are dropped, so they never fire on an unrelated page later. After it, the toasts
+     * stay in the flash bag, as all the flashes do, and the next page that reads the flash bag
+     * shows them.
      */
     public const MAX_AGE = 60;
 
     /**
-     * The request attribute of a request that read the session: its response clears the cookie.
+     * The request attribute of a request with the cookie that read the flash bag: its response
+     * clears the cookie.
      */
     private const READ = '_phem_flash_read';
 
+    public function __construct(
+        private readonly FlashTypes $types = new FlashTypes(),
+    ) {
+    }
+
     /**
-     * Keeps the events for the next page, after the events of an earlier redirect that no page
-     * took yet (a chain of redirects). With no events, the session does not start. With no
-     * session, the events are dropped, and so are the events of a prefetch (the browser can
-     * keep its response and never show the next page), of a Turbo Frame request (the next
-     * page renders in the frame, with no root element) and of a stateless route.
+     * Keeps the events for the next request: the toasts in the flash bag, after the toasts of an
+     * earlier redirect, and the other events in the session. With no events, the session does
+     * not start. With no session, the events are dropped, and so are the events of a prefetch
+     * (the browser can keep its response and never show the next page), of a Turbo Frame
+     * request (the next page renders in the frame, with no root element) and of a stateless
+     * route.
      *
      * @param list<array{name: string, detail: mixed}> $events
      */
-    public function keep(Request $request, Response $response, array $events): void
+    public function keep(Request $request, array $events): void
     {
         if ([] === $events || !$request->hasSession() || self::skips($request)) {
+            return;
+        }
+
+        $session = $request->getSession();
+        if (!$session instanceof FlashBagAwareSessionInterface) {
             return;
         }
 
@@ -75,8 +96,70 @@ final class FlashedEvents
         /** @var list<array{name: string, detail: mixed}> $events */
         $events = json_decode(json_encode($events, \JSON_THROW_ON_ERROR), true, flags: \JSON_THROW_ON_ERROR);
 
+        $others = [];
+        foreach ($events as $event) {
+            if ('toast' !== $event['name']) {
+                $others[] = $event;
+            } elseif (null !== $flash = $this->types->flash($event['detail'])) {
+                $session->getFlashBag()->add(...$flash);
+            }
+        }
+
+        if ([] !== $others) {
+            $session->set(self::EVENTS, ['at' => time(), 'events' => [...self::events($session->get(self::EVENTS)), ...$others]]);
+        }
+    }
+
+    /**
+     * Takes the browser events, one time: the events of the session, then the toasts of the flash
+     * bag, in the order of their types. A request reads the session only when it has the cookie
+     * or when it already used the session. A prefetch, a preload, a Turbo Frame request and a
+     * stateless route do not read it.
+     *
+     * @return list<array{name: string, detail: mixed}>
+     */
+    public function take(Request $request): array
+    {
+        $session = $this->session($request);
+        if (null === $session) {
+            return [];
+        }
+
+        if ($request->cookies->has(self::COOKIE)) {
+            $request->attributes->set(self::READ, true);
+        }
+
+        $events = $session->has(self::EVENTS) ? self::events($session->remove(self::EVENTS)) : [];
+        $bag = $session->getFlashBag();
+        foreach (array_keys($bag->peekAll()) as $type) {
+            if (!$this->types->owns($type)) {
+                continue;
+            }
+
+            foreach ($bag->get($type) as $value) {
+                if (null !== $event = $this->types->event($type, $value)) {
+                    $events[] = $event;
+                }
+            }
+        }
+
+        return $events;
+    }
+
+    /**
+     * Sets the cookie when the session has browser events, so the next page reads it. A session
+     * that this request did not use got no events.
+     */
+    public function mark(Request $request, Response $response): void
+    {
+        if (!SessionUse::used($request) || $request->attributes->getBoolean('_stateless')) {
+            return;
+        }
+
         $session = $request->getSession();
-        $session->set(self::KEY, ['at' => time(), 'events' => [...self::fresh($session->get(self::KEY)), ...$events]]);
+        if (!$session instanceof FlashBagAwareSessionInterface || !$this->waits($session)) {
+            return;
+        }
 
         $response->headers->setCookie(Cookie::create(self::COOKIE)
             ->withValue('1')
@@ -88,29 +171,7 @@ final class FlashedEvents
     }
 
     /**
-     * Takes the events of the previous page, one time. Only a request with the cookie reads the
-     * session. A prefetch, a Turbo Frame request and a stateless route do not read it.
-     *
-     * @return list<array{name: string, detail: mixed}>
-     */
-    public function take(Request $request): array
-    {
-        if (!$request->cookies->has(self::COOKIE) || !$request->hasPreviousSession() || self::skips($request)) {
-            return [];
-        }
-
-        $request->attributes->set(self::READ, true);
-
-        $events = self::fresh($request->getSession()->remove(self::KEY));
-        if ([] !== $events) {
-            $request->attributes->set(self::ATTRIBUTE, true);
-        }
-
-        return $events;
-    }
-
-    /**
-     * Clears the cookie when the request took the events.
+     * Clears the cookie when the request read the flash bag.
      */
     public function forget(Request $request, Response $response): void
     {
@@ -122,18 +183,64 @@ final class FlashedEvents
     }
 
     /**
-     * The events of a session value, or none when they are older than MAX_AGE.
+     * The session, when the request can read it with no cost: the request already used the
+     * session (its response is private), or the cookie says that browser events wait.
+     */
+    private function session(Request $request): ?FlashBagAwareSessionInterface
+    {
+        if (!$request->hasSession() || self::skips($request)) {
+            return null;
+        }
+
+        $session = $request->getSession();
+        if (!$session instanceof FlashBagAwareSessionInterface) {
+            return null;
+        }
+
+        if (!SessionUse::used($request) && !($request->cookies->has(self::COOKIE) && $request->hasPreviousSession())) {
+            return null;
+        }
+
+        return $session;
+    }
+
+    /**
+     * Whether the session has a browser event: an event, or a toast in the flash bag.
+     */
+    private function waits(FlashBagAwareSessionInterface $session): bool
+    {
+        if ($session->has(self::EVENTS)) {
+            return true;
+        }
+
+        foreach ($session->getFlashBag()->peekAll() as $type => $values) {
+            if ([] !== $values && $this->types->owns($type)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * The browser events of the session value, or none when they are older than MAX_AGE.
      *
      * @return list<array{name: string, detail: mixed}>
      */
-    private static function fresh(mixed $value): array
+    private static function events(mixed $value): array
     {
         if (!\is_array($value) || !\is_int($value['at'] ?? null) || !\is_array($value['events'] ?? null) || time() - $value['at'] > self::MAX_AGE) {
             return [];
         }
 
-        /** @var list<array{name: string, detail: mixed}> */
-        return array_values($value['events']);
+        $events = [];
+        foreach ($value['events'] as $event) {
+            if (\is_array($event) && \is_string($event['name'] ?? null)) {
+                $events[] = ['name' => $event['name'], 'detail' => $event['detail'] ?? null];
+            }
+        }
+
+        return $events;
     }
 
     /**
@@ -145,14 +252,15 @@ final class FlashedEvents
     }
 
     /**
-     * A request that does not use the events: a prefetch of a link (the browser can keep the
-     * response and never show it), a Turbo Frame request, and a stateless route (it must not use
-     * the session).
+     * A request that does not use the events: a prefetch of a link and a preload of a
+     * `phem:prefetch="mount"` link (the browser can keep the response and never show it), a
+     * Turbo Frame request, and a stateless route (it must not use the session).
      */
     private static function skips(Request $request): bool
     {
         return 'prefetch' === $request->headers->get('X-Sec-Purpose')
             || 'prefetch' === $request->headers->get('Purpose')
+            || $request->headers->has(PreloadListener::HEADER)
             || $request->headers->has('Turbo-Frame')
             || $request->attributes->getBoolean('_stateless');
     }

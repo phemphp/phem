@@ -106,3 +106,28 @@ function FlashOtherPage(): Node
         </Document>
     );
 }
+
+// A page whose mount() shows a toast and renders: the toast shows when the page loads.
+#[Page('/flash/welcome')]
+final class FlashWelcomePage
+{
+    public function __construct(private readonly Toasts $toasts)
+    {
+    }
+
+    public function mount(): void
+    {
+        $this->toasts->info('Welcome back.');
+    }
+
+    public function render(): Node
+    {
+        return (
+            <Document>
+                <Head><title>Welcome</title></Head>
+                <h1>Welcome</h1>
+                <div id="toasts" data-controller="phem-toast"></div>
+            </Document>
+        );
+    }
+}

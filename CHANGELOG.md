@@ -8,6 +8,33 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- **Breaking** The toasts of a page-load redirect (a `mount()` that returns a `RedirectTo`) wait
+  in the flash bag of Symfony, not in a session attribute of Phem (`_phem_flash`). The other
+  browser events of the redirect (an announcement, a custom event) stay in a session attribute
+  (`_phem_events`), so `app.flashes` never lists them, and they are dropped after 60 seconds,
+  as before. A preload of a `phem:prefetch="mount"` link does not take them. So the toasts and the flashes meet in
+  both directions:
+  - A Phem page shows the flashes of the `info`, `success`, `warning` and `error` types as
+    toasts: an `addFlash()` of a controller, an authenticator or a listener before a redirect to
+    the page. A flash is a message, or an array with the options of a toast. The new
+    `toast.flashes` option maps other flash types to a toast type (`notice: info`). Phem leaves
+    the other types for Twig, and it takes its flashes after the render. Fixes #20.
+  - A Twig page shows the toasts of a Phem `mount()` redirect with `app.flashes`.
+    `Phem\Toast` is a string of its message (`{{ message }}`). Before, the string had the type
+    and the title.
+  - A handler that redirects to a URL of the app that is not a page (`RedirectResponse`) puts
+    its toasts in the flash bag, so the Twig page shows them, and drops its other events.
+    Before, they were lost. A relative URL with no leading slash counts as a page.
+  - A toast that a service adds with `addFlash()` during an event of the user shows in the
+    answer of the event. A poll, a refresh and a `<Suspense>` load leave the flashes for the
+    next page.
+  - A new response listener sets the `phem_flash` cookie when the flash bag has a toast, so a
+    page still reads the session only when a toast waits, or when the request started the
+    session. A toast no longer expires after 60 seconds: after the cookie expires, it waits in
+    the flash bag as any flash does.
+- The toasts of a `mount()` that renders (no redirect) show on the page when it loads, in
+  `data-phem-flash`, and `ComponentTester` sees them after `visit()`. Before, they were lost. A
+  page with `#[Cache]` shows none.
 - An image submit button (`<input type="image" name="go">`) sends `go.x` and `go.y` in the
   fields of the form, as `new FormData(form, submitter)` does in the browser, in the events of
   `ComponentTester` too. Before, the tester sent `go` with the value of the button.

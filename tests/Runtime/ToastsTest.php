@@ -81,7 +81,6 @@ final class ToastsTest extends TestCase
         ], $dispatcher->dispatched());
     }
 
-
     public function testShowRejectsAnEmptyOption(): void
     {
         $this->expectException(\InvalidArgumentException::class);
@@ -113,7 +112,6 @@ final class ToastsTest extends TestCase
 
         new Toasts(new BrowserEventDispatcher())->info('Saved', title: ' ');
     }
-
 
     public function testShowRejectsAnEmptyMessage(): void
     {
@@ -186,19 +184,19 @@ final class ToastsTest extends TestCase
 
         self::assertSame(['message' => 'Saved', 'type' => 'success', 'duration' => 8000], $toast->detail());
         self::assertEquals($toast, Toast::fromDetail($toast->detail()));
-        self::assertSame('success "Saved"', (string) $toast);
+        self::assertSame('Saved', (string) $toast, 'the message, for {{ message }} in Twig');
 
         $titled = new Toast('Saved', ToastType::Success, title: 'Profile');
 
         self::assertSame(['message' => 'Saved', 'type' => 'success', 'title' => 'Profile'], $titled->detail());
         self::assertEquals($titled, Toast::fromDetail($titled->detail()));
-        self::assertSame('success "Profile: Saved"', (string) $titled);
+        self::assertSame('Saved', (string) $titled);
 
         // A toast with no type has no type in its detail.
         $plain = new Toast('Saved', null);
 
         self::assertSame(['message' => 'Saved'], $plain->detail());
         self::assertEquals($plain, Toast::fromDetail($plain->detail()));
-        self::assertSame('"Saved"', (string) $plain);
+        self::assertSame('Saved', (string) $plain);
     }
 }

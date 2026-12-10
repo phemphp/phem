@@ -192,10 +192,12 @@ final class Toast
         return $detail;
     }
 
+    /**
+     * The message: a Twig page shows a toast of the flash bag with `{{ message }}` (see
+     * Phem\Http\FlashedEvents).
+     */
     public function __toString(): string
     {
-        $text = null !== $this->title ? \sprintf('"%s: %s"', $this->title, $this->message) : \sprintf('"%s"', $this->message);
-
-        return null !== $this->type ? $this->type->value.' '.$text : $text;
+        return $this->message;
     }
 }

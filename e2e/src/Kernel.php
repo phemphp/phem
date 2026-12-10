@@ -100,6 +100,10 @@ final class Kernel extends TestKernel implements CompilerPassInterface
             ->set(ClearSiteDataLogout::class)
                 ->args([service('phem.browser_history')])
                 ->public()
+                ->tag('controller.service_arguments')
+            // The plain Symfony controller of FlashTest: it adds a flash and redirects.
+            ->set(FlashSave::class)
+                ->public()
                 ->tag('controller.service_arguments');
     }
 
@@ -109,6 +113,7 @@ final class Kernel extends TestKernel implements CompilerPassInterface
 
         $routes->add('fake_storage', '/storage/{key}')->controller(FakeStorage::class)->methods(['PUT']);
         $routes->add('history_logout_clear_site_data', '/history/logout-clear-site-data')->controller(ClearSiteDataLogout::class)->methods(['GET']);
+        $routes->add('flash_save', '/flash/save')->controller(FlashSave::class)->methods(['GET']);
     }
 
     /**

@@ -99,8 +99,11 @@ final class TestKernel extends PhemTestKernel
         }
 
         if ('flash' === $this->environment) {
-            // The browser events of a page-load redirect go in the session (see FlashTest).
+            // The browser events of a page-load redirect go in the flash bag of the session, and
+            // the plain controllers of FlashController add flashes (see FlashTest).
             $container->extension('framework', ['session' => ['storage_factory_id' => 'session.storage.factory.mock_file']]);
+            $container->extension('phem', ['toast' => ['flashes' => ['notice' => 'info']]]);
+            $container->services()->set(FlashController::class)->autowire()->public()->tag('controller.service_arguments');
         }
 
         if ('cache' === $this->environment || 'cache_nodebug' === $this->environment) {
@@ -210,6 +213,13 @@ final class TestKernel extends PhemTestKernel
         // The logout path of the firewall: the firewall answers it before the controller.
         if ('security' === $this->environment) {
             $routes->add('logout', '/logout')->controller(RedirectController::class)->defaults(['path' => '/', 'permanent' => false]);
+        }
+
+        // The plain Symfony controllers of an app that moves to Phem (see FlashTest).
+        if ('flash' === $this->environment) {
+            $routes->add('flash_save', '/flash/save')->controller([FlashController::class, 'save']);
+            $routes->add('flash_legacy', '/flash/legacy')->controller([FlashController::class, 'legacy']);
+            $routes->add('flash_all', '/flash/all')->controller([FlashController::class, 'all']);
         }
 
         // The check path of the form login: the firewall answers it before a controller.

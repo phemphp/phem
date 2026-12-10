@@ -463,7 +463,7 @@ The handler's browser events go with the redirect: its toasts, announcements and
 }
 ```
 
-The browser keeps them in `sessionStorage` until the next page connects, so they also survive a full page load. A redirect to another site drops them. See [Show a Toast After a Redirect](controllers.md#show-a-toast-after-a-redirect).
+The browser keeps them in `sessionStorage` until the next page connects, so they also survive a full page load. A redirect to another site drops them. A redirect to a URL of your app that isn't a Phem page, like a Symfony controller with a Twig template, puts the toasts in the flash bag for `app.flashes` and drops the other events (see [Show Symfony Flashes as Toasts](controllers.md#show-symfony-flashes-as-toasts)). See [Show a Toast After a Redirect](controllers.md#show-a-toast-after-a-redirect).
 
 A redirect from a page in a modal to the page under it closes the modal instead, and the events fire on the page under it right away (see [Open a Page in a Modal](pages.md#open-a-page-in-a-modal)).
 

@@ -23,8 +23,10 @@ use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
- * The browser events of a page-load redirect: the session keeps them, and the next page renders
- * them in `data-phem-flash` (see Phem\Http\FlashedEvents).
+ * The browser events of a page-load redirect: the flash bag of the session keeps them, and the
+ * next page renders them in `data-phem-flash` (see Phem\Http\FlashedEvents). The toasts that a
+ * Symfony controller adds with `addFlash()` show on a Phem page, and a Twig page shows the toasts
+ * of Phem with `app.flashes` (see Phem\Tests\Fixtures\FlashController).
  */
 final class FlashTest extends TestCase
 {
@@ -124,6 +126,58 @@ final class FlashTest extends TestCase
 
         self::assertSame(1, preg_match('/<div id="phem-root"[^>]*>/', StreamedContent::of($response), $root));
         self::assertStringContainsString('data-phem-streaming '.self::FLASH, $root[0]);
+    }
+
+    public function testAFlashOfASymfonyControllerShowsOnAPhemPage(): void
+    {
+        $save = $this->visit('/flash/save');
+
+        self::assertSame(302, $save->getStatusCode());
+        self::assertContains(FlashedEvents::COOKIE, array_map(static fn (Cookie $cookie): string => $cookie->getName(), $save->headers->getCookies()));
+
+        $shop = (string) $this->visit('/flash/shop')->getContent();
+
+        self::assertStringContainsString('data-phem-flash="[{&quot;name&quot;:&quot;toast&quot;,&quot;detail&quot;:{&quot;message&quot;:&quot;Your profile is saved.&quot;,&quot;type&quot;:&quot;success&quot;}}]"', $shop);
+        self::assertStringNotContainsString('For Twig only.', $shop, 'a flash of another type stays for Twig');
+        self::assertStringNotContainsString('data-phem-flash', (string) $this->visit('/flash/shop')->getContent());
+    }
+
+    public function testATwigPageShowsTheToastsOfAMountRedirect(): void
+    {
+        $this->visit('/flash/chain');
+        $this->visit('/flash/guard');
+
+        $legacy = (string) $this->visit('/flash/legacy')->getContent();
+
+        self::assertStringContainsString('<p class="alert alert-info">Welcome back.</p>', $legacy);
+        self::assertStringContainsString('<p class="alert alert-warning">Your cart is empty.</p>', $legacy);
+        self::assertStringNotContainsString('data-phem-flash', (string) $this->visit('/flash/shop')->getContent(), 'the Twig page took them');
+    }
+
+    public function testATwigPageThatListsAllTheFlashesShowsOnlyTheToasts(): void
+    {
+        $this->visit('/flash/announce');
+
+        $all = $this->visit('/flash/all');
+
+        self::assertSame(200, $all->getStatusCode());
+        self::assertStringContainsString('<p class="alert alert-success">Saved.</p>', (string) $all->getContent());
+        self::assertStringNotContainsString('3 results', (string) $all->getContent());
+        self::assertStringContainsString('data-phem-flash="[{&quot;name&quot;:&quot;announce&quot;,&quot;detail&quot;:{&quot;message&quot;:&quot;3 results&quot;}}]"', (string) $this->visit('/flash/shop')->getContent(), 'the next Phem page announces it');
+    }
+
+    public function testAMountThatRendersShowsItsToasts(): void
+    {
+        $response = $this->visit('/flash/welcome');
+
+        self::assertStringContainsString('data-phem-flash="[{&quot;name&quot;:&quot;toast&quot;,&quot;detail&quot;:{&quot;message&quot;:&quot;Welcome back.&quot;,&quot;type&quot;:&quot;info&quot;}}]"', (string) $response->getContent());
+        self::assertSame([], $response->headers->getCookies(), 'no session');
+        self::assertSame('no-cache, private', $response->headers->get('Cache-Control'), 'the default of Symfony, not the headers of a used session');
+    }
+
+    public function testACachedPageDoesNotShowTheToastsOfItsMount(): void
+    {
+        self::assertStringNotContainsString('data-phem-flash', (string) $this->visit('/flash/cached-welcome')->getContent());
     }
 
     /**

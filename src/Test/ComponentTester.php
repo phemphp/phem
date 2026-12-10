@@ -141,6 +141,10 @@ final class ComponentTester
 
         $this->status = $driver->status();
         $this->redirect = $driver->redirect();
+
+        // The browser events that the page shows when it loads: the toasts of a redirect to it,
+        // and of its render (see Phem\Http\PageRenderer).
+        $this->dispatched = self::flashedEvents($this->document);
     }
 
     // --- Actions ---------------------------------------------------------------------------
@@ -772,7 +776,7 @@ final class ComponentTester
         // The toasts that the `phem-toast` controller shows.
         $toasts = array_values(array_filter(array_map(Toast::fromDetail(...), $this->detailsOf('toast'))));
         $found = array_filter($toasts, static fn (Toast $toast): bool => $message === $toast->message && (null === $type || $type === $toast->type) && (null === $title || $title === $toast->title));
-        $showed = implode(', ', array_map(strval(...), $toasts));
+        $showed = implode(', ', array_map(self::describeToast(...), $toasts));
 
         $expected = null === $title ? $message : $title.': '.$message;
 
@@ -1929,6 +1933,40 @@ final class ComponentTester
         }
 
         return (string) $value;
+    }
+
+    /**
+     * The browser events of the `data-phem-flash` attribute of the root element.
+     *
+     * @return list<array{name: string, detail: mixed}>
+     */
+    private static function flashedEvents(HTMLDocument $document): array
+    {
+        $json = $document->getElementById('phem-root')?->getAttribute('data-phem-flash');
+        $events = null === $json ? [] : json_decode($json, true);
+
+        if (!\is_array($events)) {
+            return [];
+        }
+
+        $flashed = [];
+        foreach ($events as $event) {
+            if (\is_array($event) && \is_string($event['name'] ?? null)) {
+                $flashed[] = ['name' => $event['name'], 'detail' => $event['detail'] ?? null];
+            }
+        }
+
+        return $flashed;
+    }
+
+    /**
+     * A toast in the message of a failed assertion: `success "Saved"`, with its title.
+     */
+    private static function describeToast(Toast $toast): string
+    {
+        $text = null !== $toast->title ? \sprintf('"%s: %s"', $toast->title, $toast->message) : \sprintf('"%s"', $toast->message);
+
+        return null !== $toast->type ? $toast->type->value.' '.$text : $text;
     }
 
     /**

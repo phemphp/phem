@@ -40,6 +40,8 @@ phem:
             css: null
             theme: {}
         service: null
+    toast:
+        flashes: {}
     cache:
         purger: phem.cache.souin_purger
         tags_header: Surrogate-Key
@@ -123,6 +125,22 @@ The `class_merger` options control how `classes()` merges a caller's classes. Th
 | `class_merger.service` | `null` | The id of your own `Phem\Dom\ClassMerger` service, replacing the Tailwind merger. Don't combine it with `tailwind` options |
 
 The valid `theme` keys are `animate`, `aspect`, `blur`, `breakpoint`, `color`, `container`, `drop-shadow`, `ease`, `font`, `font-weight`, `inset-shadow`, `leading`, `perspective`, `radius`, `shadow`, `spacing`, `text`, `text-shadow` and `tracking`. Any other key fails the container build.
+
+## Toasts
+
+```yaml
+phem:
+    toast:
+        flashes:
+            notice: info
+            danger: error
+```
+
+A Phem page shows the flashes of the `info`, `success`, `warning` and `error` types as toasts, whoever added them (see [Show a Toast After a Redirect](controllers.md#show-a-toast-after-a-redirect)). Use `toast.flashes` when your app uses other names for them.
+
+| Option | Default | What it does |
+|---|---|---|
+| `toast.flashes` | `{}` | More flash types to show as toasts: the flash type, and the type of its toasts (`info`, `success`, `warning` or `error`). Phem leaves flashes of any other type for Twig |
 
 ## Cache
 

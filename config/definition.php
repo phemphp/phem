@@ -15,6 +15,7 @@ namespace Symfony\Component\Config\Definition\Configurator;
 
 use Phem\DependencyInjection\TailwindTheme;
 use Phem\Pwa\WebAppManifest;
+use Phem\ToastType;
 use Symfony\Component\HttpClient\HttpClient;
 
 return static function (DefinitionConfigurator $definition): void {
@@ -215,6 +216,24 @@ return static function (DefinitionConfigurator $definition): void {
                                 ->info('The URL of the `souin` endpoint of the Souin API (`api { souin }` in the Caddyfile). Caddy serves it on its admin endpoint (`localhost:2019` by default), not on the site')
                                 ->defaultValue('http://localhost:2019/souin-api/souin')
                                 ->cannotBeEmpty()
+                            ->end()
+                        ->end()
+                    ->end()
+                ->end()
+            ->end()
+            ->arrayNode('toast')
+                ->info('The toasts of the phem-toast controller (see Phem\\Toasts)')
+                ->addDefaultsIfNotSet()
+                ->children()
+                    ->arrayNode('flashes')
+                        ->info('More flash types of the flash bag that are toasts: the flash type, and the type of its toasts (info, success, warning or error). A Phem page shows them as toasts, as the flashes of the info, success, warning and error types. Phem leaves the flashes of the other types for Twig (`app.flashes`).')
+                        ->example(['notice' => 'info', 'danger' => 'error'])
+                        ->normalizeKeys(false)
+                        ->useAttributeAsKey('type')
+                        ->scalarPrototype()
+                            ->validate()
+                                ->ifNotInArray(array_column(ToastType::cases(), 'value'))
+                                ->thenInvalid('The type of a toast is "info", "success", "warning" or "error", %s given.')
                             ->end()
                         ->end()
                     ->end()

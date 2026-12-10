@@ -69,9 +69,11 @@ final class PageRenderer
      * tags of its `<Head>` tags (see PreloadLinks). A page with #[Cache] renders its
      * boundaries in the page, and the request gets its cache tags (see PageCacheTags). A 302 when
      * the `mount()` of the page, or the function page, returns a Phem\RedirectTo: its browser
-     * events go to the next page in the session (see FlashedEvents), unless the next page has
-     * #[Cache]. The root element of the next page has them in `data-phem-flash`. The #[Header]
-     * props of the page come from the request, and the response varies on their headers.
+     * events go to the next page in the flash bag (see FlashedEvents), unless the next page has
+     * #[Cache]. The root element of a page has its browser events in `data-phem-flash`: the
+     * events of the flash bag, and the events of its own render (a toast of its `mount()`). The
+     * #[Header] props of the page come from the request, and the response varies on their
+     * headers.
      *
      * @throws NotFoundHttpException when a #[Path] prop gets no value (for example no entity)
      */
@@ -97,7 +99,7 @@ final class PageRenderer
 
             // A page with #[Cache] does not read the session: its events would show on a later page.
             if (null === $this->metadata->cache(PageName::of($e->redirect->page))) {
-                $this->flash?->keep($request, $response, $this->dispatcher->dispatched());
+                $this->flash?->keep($request, $this->dispatcher->dispatched());
             }
 
             return $response;
@@ -110,7 +112,7 @@ final class PageRenderer
         $this->cacheTags?->tag($tree, $request);
         PreloadLinks::keep($request, $tree->head->links());
 
-        $flash = RootElement::flash($this->flashedEvents($page, $request));
+        $flash = RootElement::flash($this->browserEvents($page, $request));
 
         if (null === $this->stream || !$tree->hasDeferred()) {
             $response = new Response("<!DOCTYPE html>\n".str_replace($tree->rootToken(), $this->stateAttributes($tree, $request).$flash, $html));
@@ -151,18 +153,26 @@ final class PageRenderer
     }
 
     /**
-     * The browser events of the redirect to this page (see FlashedEvents). A page with #[Cache]
-     * is public: it does not read the session.
+     * The browser events that the page shows when it loads: the events of the flash bag (a
+     * redirect to this page, see FlashedEvents), then the events of its render. A page with
+     * #[Cache] shows none: it does not read the session, and a shared cache would keep the
+     * events of one visitor. The service worker does not keep a page with events (see
+     * Phem\EventListener\PwaPageCacheListener).
      *
      * @return list<array{name: string, detail: mixed}>
      */
-    private function flashedEvents(string $page, Request $request): array
+    private function browserEvents(string $page, Request $request): array
     {
-        if (null === $this->flash || null !== $this->metadata->cache($page)) {
+        if (null !== $this->metadata->cache($page)) {
             return [];
         }
 
-        return $this->flash->take($request);
+        $events = [...$this->flash?->take($request) ?? [], ...$this->dispatcher->dispatched()];
+        if ([] !== $events) {
+            $request->attributes->set(FlashedEvents::ATTRIBUTE, true);
+        }
+
+        return $events;
     }
 
     /**

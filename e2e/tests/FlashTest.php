@@ -112,6 +112,28 @@ final class FlashTest extends E2eTestCase
         expect($page->locator(self::TOASTS))->toHaveCount(0);
     }
 
+    public function testAFlashOfASymfonyControllerShowsAsAToast(): void
+    {
+        $page = $this->visit('/flash/save');
+
+        expect($page->locator('h1'))->toHaveExactText('Items');
+        expect($page->locator(self::TOASTS))->toHaveCount(1);
+        expect($page->locator(self::TOASTS))->toContainText('Your profile is saved.');
+        expect($page->locator(self::TOASTS))->toHaveAttribute('data-type', 'success');
+        self::assertSame('/flash', parse_url($page->url(), \PHP_URL_PATH));
+    }
+
+    public function testAToastOfAMountThatRendersShowsOnThePage(): void
+    {
+        $page = $this->visit('/flash/welcome');
+
+        expect($page->locator('h1'))->toHaveExactText('Welcome');
+        expect($page->locator(self::TOASTS))->toHaveCount(1);
+        expect($page->locator(self::TOASTS))->toContainText('Welcome back.');
+        expect($page->locator(self::TOASTS))->toHaveAttribute('data-type', 'info');
+        self::assertFalse($page->evaluate('document.getElementById("phem-root").hasAttribute("data-phem-flash")'), 'the Turbo snapshot does not keep the attribute');
+    }
+
     private function wait(PageInterface $page, int $ms): void
     {
         $page->evaluate('(ms) => new Promise((resolve) => setTimeout(resolve, ms))', $ms);

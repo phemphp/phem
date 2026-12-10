@@ -3,8 +3,9 @@
 // - A redirect of an event: the answer has the events. keepFlash() keeps them in
 //   `sessionStorage` before the visit. The storage is per tab, and it is not in the DOM: a Turbo
 //   snapshot and a copy of the PWA do not have the events. It stays after a full page load.
-// - A redirect of a page load: the server renders the events in the `data-phem-flash` attribute
-//   of the root element of the next page (see Phem\Http\FlashedEvents).
+// - A redirect of a page load, and the toasts of the flash bag of Symfony or of the render of the
+//   page: the server renders the events in the `data-phem-flash` attribute of the root element
+//   of the page (see Phem\Http\FlashedEvents and Phem\Http\PageRenderer).
 //
 // takeFlash() gives the events of the two, one time. A Turbo visit to another URL drops the
 // kept events: the visit of the redirect did not render a phem root (it was canceled, it was a

@@ -871,10 +871,46 @@ final class CheckoutPage
 }
 ```
 
-`GET /checkout` answers `302 Location: /shop`, and the session keeps the toast. The next render of `/shop` puts it on the root element, and the browser removes the attribute and shows the toast once:
+`GET /checkout` answers `302 Location: /shop`, and Symfony's flash bag keeps the toast. The next render of `/shop` puts it on the root element, and the browser removes the attribute and shows the toast once:
 
 ```html
 <div id="phem-root" data-controller="phem" … data-phem-flash="[{&quot;name&quot;:&quot;toast&quot;,&quot;detail&quot;:{&quot;message&quot;:&quot;Your cart is empty.&quot;,&quot;type&quot;:&quot;warning&quot;}}]">
 ```
 
-This needs `framework.session`. Without it, the toast is dropped. A visitor with no session cookie doesn't get a session started for this, a page reads the session only right after such a redirect, and a redirect to a page with `#[Cache]` drops the toast, since that page never reads the session. See [Show a Toast After a Redirect](controllers.md#show-a-toast-after-a-redirect).
+This needs `framework.session`. Without it, the toast is dropped. A visitor with no session cookie doesn't get a session started for this, a page reads the session only right after such a redirect, and a redirect to a page with `#[Cache]` drops the toast, since that page never reads the session. If `/shop` is still a Twig page, it shows the toast with `app.flashes`. See [Show a Toast After a Redirect](controllers.md#show-a-toast-after-a-redirect) and [Show Symfony Flashes as Toasts](controllers.md#show-symfony-flashes-as-toasts).
+
+### Show a Toast When the Page Loads
+
+A `mount()` that doesn't redirect can show toasts too. They show on the page itself, once, after it loads:
+
+```php
+use Phem\Attribute\Page;
+use Phem\Toasts;
+
+#[Page('/dashboard')]
+final class DashboardPage
+{
+    public function __construct(
+        private readonly Trial $trial,
+        private readonly Toasts $toasts,
+    ) {
+    }
+
+    public function mount(): void
+    {
+        if ($this->trial->endsSoon()) {
+            $this->toasts->warning('Your trial ends in 3 days.');
+        }
+    }
+
+    // render() …
+}
+```
+
+The toast goes in the same response, so it needs no session:
+
+```html
+<div id="phem-root" data-controller="phem" … data-phem-flash="[{&quot;name&quot;:&quot;toast&quot;,&quot;detail&quot;:{&quot;message&quot;:&quot;Your trial ends in 3 days.&quot;,&quot;type&quot;:&quot;warning&quot;}}]">
+```
+
+A page with `#[Cache]` shows none, because a shared cache would keep one visitor's toast for everyone. Neither does a `<Suspense>` boundary that streams after the page. A flash that your code adds with `addFlash()` while the page renders shows the same way. In a test, `$this->visit('/dashboard')->assertToast('Your trial ends in 3 days.')` sees it.

@@ -37,6 +37,7 @@ use Phem\Event;
 use Phem\EventListener\CachedPageListener;
 use Phem\EventListener\ClearHistoryListener;
 use Phem\EventListener\EarlyHintsListener;
+use Phem\EventListener\FlashMarkListener;
 use Phem\EventListener\PageAttributesListener;
 use Phem\EventListener\PageStreamListener;
 use Phem\EventListener\PreloadListener;
@@ -61,6 +62,7 @@ use Phem\Http\ErrorPagesWarmer;
 use Phem\Http\EventBody;
 use Phem\Http\FeedStreams;
 use Phem\Http\FlashedEvents;
+use Phem\Http\FlashTypes;
 use Phem\Http\HeaderValues;
 use Phem\Http\PageRenderer;
 use Phem\Http\PageStream;
@@ -97,8 +99,9 @@ use Phem\Rendering\SuspenseStream;
 use Phem\Rendering\TemplateComponentRenderer;
 use Phem\Reply;
 use Phem\Routing\ControllersLoader;
-use Phem\Routing\PageLoader;
 use Phem\Routing\LoginCheckPaths;
+use Phem\Routing\PageLoader;
+use Phem\Routing\PageMatcher;
 use Phem\Routing\PageRoutes;
 use Phem\Routing\PageRoutesLoader;
 use Phem\Routing\PageRouteValues;
@@ -716,7 +719,17 @@ return static function (ContainerConfigurator $container): void {
         ]);
     $services->alias(PageRenderer::class, 'phem.page_renderer');
 
-    $services->set('phem.flashed_events', FlashedEvents::class);
+    $services->set('phem.flash_types', FlashTypes::class)
+        ->args([[]]);
+    $services->set('phem.flashed_events', FlashedEvents::class)
+        ->args([service('phem.flash_types')]);
+    // The cookie of the toasts in the flash bag: before the session listener of Symfony (-1000),
+    // which saves the session.
+    $services->set('phem.listener.flash_mark', FlashMarkListener::class)
+        ->args([service('phem.flashed_events')])
+        ->tag('kernel.event_listener', ['event' => 'kernel.response', 'method' => 'onKernelResponse', 'priority' => -900]);
+    $services->set('phem.page_matcher', PageMatcher::class)
+        ->args([service('router')]);
 
     $services->set('phem.header_values', HeaderValues::class)
         ->args([service('phem.metadata')]);
@@ -830,6 +843,8 @@ return static function (ContainerConfigurator $container): void {
             service('phem.upload_resolver'),
             service('phem.persisted_state'),
             service('phem.header_values'),
+            service('phem.flashed_events'),
+            service('phem.page_matcher'),
         ]);
 
     /*
