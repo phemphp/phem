@@ -47,9 +47,12 @@ Use `mount()` to unit-test one component. Use `visit()` to test a whole page, in
 | Page access rules (firewall, `access_control`, `#[IsGranted]` and `#[RateLimit]` on the page) | Don't apply | Apply |
 | `#[IsGranted]` on a handler or a component class | Applies | Applies |
 | Session | A new one for the test | The browser's cookies, sent with each request |
+| Signed-in user | `mount(..., user: $user)` signs them in for the first render and every event | `visit(..., user: $user)` starts the browser with the user's session |
 | Redirect from a handler | `assertRedirect()` | `assertRedirect()`, then `followRedirect()` |
 
 In both cases the state is signed and checked, as in the browser. A server error during `visit()` or one of its events throws its exception in the test.
+
+Under `mount()`, each component keeps its own signed-in user for all its events, the way its own browser's session would. See [Sign a User In](#sign-a-user-in).
 
 `mount()` takes the component's props. Pass a slot like `children` as a `Phem\Html` value:
 
@@ -200,22 +203,103 @@ $this->visit('/projects/PHEM/board')->click('#move-12')->assertToast('PHEM-12 mo
 $other->receive()->assertToast('Ana moved PHEM-12 to Review', title: 'Board');
 ```
 
+## Sign a User In
+
+Pass `user:` to `mount()` or `visit()` to run the test as that user. It works like `KernelBrowser::loginUser()`: the user can be any `UserInterface`, and `firewall:` (default `main`) names the firewall of their token.
+
+Take a component whose handler checks a voter:
+
+```php
+#[Component]
+final class QuickAdd
+{
+    #[Prop] public Project $project;
+    #[State] public int $added = 0;
+
+    #[IsGranted('PROJECT_EDIT', subject: 'project')]
+    public function add(): void
+    {
+        ++$this->added;
+    }
+
+    public function render(): Node
+    {
+        return (
+            <form onSubmit={{ add }}>
+                <input name="title" />
+                <button>Add ({{ added }})</button>
+            </form>
+        );
+    }
+}
+```
+
+A member can add a task, and a viewer gets an `AccessDeniedException`:
+
+```php
+use Symfony\Component\Security\Core\Exception\AccessDeniedException;
+
+public function testAMemberAddsATask(): void
+{
+    $this->mount(QuickAdd::class, ['project' => $project], user: $member)
+        ->submit('form', ['title' => 'A task'])
+        ->assertSee('Add (1)');
+}
+
+public function testAViewerCannotAddATask(): void
+{
+    $this->expectException(AccessDeniedException::class);
+
+    $this->mount(QuickAdd::class, ['project' => $project], user: $viewer)
+        ->submit('form', ['title' => 'A task']);
+}
+```
+
+The user is signed in before the first render, so `#[CurrentUser]` in a `mount()` method, `Security::getUser()`, `app.user` in Twig and your voters all see them, in the first render and in every event.
+
+Each mounted component keeps its own user, as if it had its own browser. Mounting a component without `user:` gives an anonymous one, even when another component of the same test has a user, so you can compare two users side by side:
+
+```php
+$asMember = $this->mount(QuickAdd::class, ['project' => $project], user: $member);
+$asGuest = $this->mount(QuickAdd::class, ['project' => $project]);
+
+$asMember->submit('form', ['title' => 'A task'])->assertSee('Add (1)');
+$asGuest->submit('form', ['title' => 'A task']); // AccessDeniedException
+```
+
+A handler that calls `Security::login()` or `Security::logout()` changes the user of that component's next events, and of no other component. To run the same component as another user, mount it again with that user.
+
+With `visit()`, the token goes into a new session, and the browser starts with that session's cookie. The firewall reads it on every request, and pages you open from the same browser with `$page->visit()` have the same user:
+
+```php
+$this->visit('/projects/PHEM/board', user: $member)
+    ->submit('form.quick-add', ['title' => 'A task'])
+    ->assertSee('Add (1)');
+```
+
+This needs `framework.session` with a storage the test can write, like the `session.storage.factory.mock_file` that the `test` environment uses, and only a stateful firewall reads the session. If your firewall isn't `main`, pass its name, or its `context` option if it has one, as `firewall:`. The user is serialized into the session, so a user that can't be serialized (with Doctrine relations, for example) fails, as it does with `loginUser()`.
+
 ## Open Pages in the Same Browser
 
 Each `$this->visit()` starts a new browser. To open another page in the same browser, with its session (a signed-in user, for example), call `visit()` on the page instead. Pages of one browser share cookies, like tabs, and each gets its own pushes. A relative URL resolves against the page's URL, like a link.
 
 ### Sign In Users and Watch Their Pages
 
-Here the login page is a Phem page whose `onSubmit` handler calls `Security::login()` and redirects. A Symfony `form_login` has no Phem handler, so `submit()` can't send it.
+Give each browser its user with `user:`, then open their pages:
+
+```php
+$bag = $this->visit('/bag', user: $customer);
+$this->visit('/admin/products/5', user: $staff)->click('#hide');
+
+$bag->receive()->assertSee('The bag changed');
+```
+
+To test the login itself, submit the login page. Here it's a Phem page whose `onSubmit` handler calls `Security::login()` and redirects. A Symfony `form_login` has no Phem handler, so `submit()` can't send it: use `user:` there.
 
 ```php
 $customer = $this->visit('/login')->submit('form', ['email' => 'ada@example.com'])->followRedirect();
-$staff = $this->visit('/login')->submit('form', ['email' => 'staff@example.com'])->followRedirect();
 
-$bag = $customer->visit('/bag');
-$staff->visit('/admin/products/5')->click('#hide');
-
-$bag->receive()->assertSee('The bag changed');
+$customer->visit('/bag')->assertSee('Your bag');
 ```
 
 ### Send Cookies
@@ -318,7 +402,7 @@ self::getContainer()->get(Limits::class)->max = 1;
 $counter->click('button')->click('button')->assertState('count', 1);
 ```
 
-Services reset (`kernel.reset`) before each event, as they do between two requests.
+Services reset (`kernel.reset`) before each event, as they do between two requests. The component's signed-in user is the exception: it stays, as the session keeps it.
 
 ## Test With a Real Browser
 

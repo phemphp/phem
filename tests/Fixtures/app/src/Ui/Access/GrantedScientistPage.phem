@@ -2,7 +2,7 @@
 
 namespace App\Ui\Access;
 
-use Phem\Attribute\{Page, Path, State};
+use Phem\Attribute\{Component, Page, Path, Prop, State};
 use Phem\Node;
 use Phem\Tests\Fixtures\Scientist;
 use Symfony\Component\Security\Http\Attribute\IsGranted;
@@ -43,4 +43,23 @@ function GrantedScientistCardPage(Scientist $scientist): Node
             <p id="card">{{ scientist.name }}</p>
         </Document>
     );
+}
+
+// The #[IsGranted] of a handler of a mounted component: the test signs a user in (see SignInTest).
+#[Component]
+final class GrantedScientistLikes
+{
+    #[Prop] public Scientist $scientist;
+    #[State] public int $likes = 0;
+
+    #[IsGranted('SCIENTIST_VIEW', subject: 'scientist')]
+    public function like(): void
+    {
+        ++$this->likes;
+    }
+
+    public function render(): Node
+    {
+        return <button id="likes" onClick={{ like }}>{{ scientist.name }}: {{ likes }}</button>;
+    }
 }

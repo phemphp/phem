@@ -105,6 +105,8 @@ When the handler has no parameter with that name, the subject is the component p
 | `new Expression('args["todo"].list')` | The expression's value. It has `args` (the call's arguments), `request` and `this` (the component) |
 | A closure | The return value of `fn (array $args, Request $request, object $component)` |
 
+To test a protected handler as a given user, pass `user:` to `mount()` or `visit()` (see [Sign a User In](testing.md#sign-a-user-in)).
+
 ### The Subject of a Page
 
 A page's `#[IsGranted]` runs before the page is created, for the page itself and for every one of its events. So its subject names a `#[Path]` property (or a [`#[Header]`](pages.md#read-request-headers) property), and the voter gets the value the page gets, after the route value is converted:
