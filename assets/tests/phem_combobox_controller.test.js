@@ -16,10 +16,16 @@ beforeEach(() => {
   vi.stubGlobal("fetch", vi.fn())
 })
 
-afterEach(() => {
+afterEach(async () => {
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
   document.body.innerHTML = ""
+
+  // A test can end while a search waits for its debounce. On a slow run, the search goes before
+  // the end, and Turbo renders its stream in the next frame: the stream would find the component
+  // (`c1`) of the next test. The stream renders in this frame, with no component. phem drops an
+  // answer after the root leaves, and an event after its element leaves.
+  await new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0)))
 })
 
 // A city field: the server gives the `cities` that match. Each city sends a "choose" event.
