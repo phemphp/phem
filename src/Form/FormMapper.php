@@ -17,6 +17,7 @@ use Phem\Attribute\MapForm;
 use Phem\Event;
 use Phem\Http\FormFields;
 use Phem\State\Violations;
+use Symfony\Component\HttpKernel\ControllerMetadata\ArgumentMetadata;
 use Symfony\Component\Serializer\Exception\ExtraAttributesException;
 use Symfony\Component\Serializer\Exception\PartialDenormalizationException;
 use Symfony\Component\Serializer\Normalizer\DenormalizerInterface;
@@ -26,7 +27,7 @@ use Symfony\Component\Validator\Validator\ValidatorInterface;
  * Maps the form fields of an event to the object of a #[MapForm] parameter, and validates it
  * (see Phem\Attribute\MapForm).
  */
-final class FormMapper
+final class FormMapper implements ArgumentMapper
 {
     /**
      * @var \WeakMap<Event, array<string, object>>
@@ -40,13 +41,28 @@ final class FormMapper
         $this->mapped = new \WeakMap();
     }
 
+    public function attribute(): string
+    {
+        return MapForm::class;
+    }
+
+    /**
+     * @throws InvalidInput when the object is not valid
+     */
+    public function map(Event $event, ArgumentMetadata $argument): object
+    {
+        $attribute = $argument->getAttributesOfType(MapForm::class)[0] ?? new MapForm();
+
+        return $this->object($event, $argument->getName(), (string) $argument->getType(), $attribute);
+    }
+
     /**
      * @param string $parameter the name of the parameter of the handler
      * @param string $class     the type of the parameter
      *
-     * @throws InvalidForm when the object is not valid
+     * @throws InvalidInput when the object is not valid
      */
-    public function map(Event $event, string $parameter, string $class, MapForm $attribute): object
+    private function object(Event $event, string $parameter, string $class, MapForm $attribute): object
     {
         $key = $parameter.'@'.$class;
         if (isset($this->mapped[$event][$key])) {
@@ -84,7 +100,7 @@ final class FormMapper
                 $errors[$this->field($attribute->name, (string) $extra)] = $rejected;
             }
 
-            throw [] !== $errors ? new InvalidForm($errors) : $e;
+            throw [] !== $errors ? new InvalidInput($errors) : $e;
         }
 
         if (!$object instanceof $class) {
@@ -97,7 +113,7 @@ final class FormMapper
         }
 
         if ([] !== $errors) {
-            throw new InvalidForm($errors);
+            throw new InvalidInput($errors);
         }
 
         $this->mapped[$event] = [$key => $object] + ($this->mapped[$event] ?? []);

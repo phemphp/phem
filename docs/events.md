@@ -119,7 +119,7 @@ final class PhotoDrop
 }
 ```
 
-The same [upload size limits](forms.md#limit-the-upload-size) as a form apply. A drop or paste of plain text sends an empty `$e->files`, and the text is in `$e->text`. A paste fires before the text lands in the field, so `$e->value` still holds the old value.
+To validate the files first, give the handler a [`#[MapUploadedFile]` parameter](forms.md#map-the-files-to-a-parameter): it gets all the dropped or pasted files. The same [upload size limits](forms.md#limit-the-upload-size) as a form apply. A drop or paste of plain text sends an empty `$e->files`, and the text is in `$e->text`. A paste fires before the text lands in the field, so `$e->value` still holds the old value.
 
 `onDrop` cancels the browser's default (opening the file), except for a text drop into a text field. `onContextMenu` cancels the browser's menu, so you can render your own. `onPaste` keeps the default, so the text still goes in the field.
 
@@ -765,7 +765,7 @@ The tag priority sets the order: a higher priority runs first, around the others
 | 10 | `RedirectTo` |
 | 0 | The pushes of `Streams` |
 | -50 | `#[Validated]` |
-| -60 | `#[MapForm]` |
+| -60 | `#[MapForm]`, `#[MapUploadedFile]` |
 | -100 | `#[Transactional]` |
 | -1000 | `#[Broadcast]` |
 
