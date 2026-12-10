@@ -8,6 +8,12 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- `agent.subscribe()` gives a person's click on a controller with a bound input (a switch, a
+  radio group, a select…) the person's source, such as `mouse`. Before, the `input` and `change`
+  events that the controller sends on its bound input turned the source into `programmatic`. A
+  component whose controller joins the bridge after `subscribe()` (a lazy controller that connects
+  after the page loaded) now reports its first change too: before, the bridge only learned its
+  state in that change, and the change was lost.
 - Add the `#[MapDetail]` attribute: it maps the detail of a `phem:call` event (`onCall`) to a
   typed object with the Serializer, and checks it with the Validator, as `#[MapForm]` does for a
   form. A detail that is not valid stops the handler with a 400, and the log and the profiler
@@ -18,7 +24,6 @@ that break the code of an application start with **Breaking**.
   browsers that support the `focusVisible` option of `focus()`). The element matched
   `:focus-visible` when the page had no focus before the click. A click with no pointer (a key, a
   screen reader or a script) keeps the ring, as for `phem-toggle` (#27).
-
 - A handler parameter with `#[MapUploadedFile]` (`Phem\Attribute\MapUploadedFile`) gets the
   files of the event, validated against the constraints of the attribute: a flat list for an
   `array` parameter, one `UploadedFile` for an `UploadedFile` parameter. The `name` option takes

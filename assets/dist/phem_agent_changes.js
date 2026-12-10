@@ -31,14 +31,19 @@ export class PageChanges {
   // The source of the next check, and its timer.
   source = null
   timer = null
+  // A read of the components that joined waits in a microtask.
+  learning = false
 
   // `read()` gives the components now, as a Map by a key that stays the same for a component (its
   // ref). `acting()` tells whether the agent runs a step, and `agentEvent(ids)` whether the phem
-  // events of `ids` come from its steps.
-  constructor({ read, acting, agentEvent = () => false }) {
+  // events of `ids` come from its steps. `joined(listener)` calls `listener` when a component
+  // joins the bridge after the start (see onJoin() of phem_agent_members.js), and returns the
+  // function that removes it.
+  constructor({ read, acting, agentEvent = () => false, joined = () => () => {} }) {
     this.read = read
     this.acting = acting
     this.agentEvent = agentEvent
+    this.joined = joined
   }
 
   // Adds a listener: `listener(changes)`. With `agent`, it also gets the changes of the agent's
@@ -70,6 +75,11 @@ export class PageChanges {
     this.listening = new AbortController()
     const options = { capture: true, signal: this.listening.signal }
 
+    // A component that joins later (a lazy controller) gets its first state as its baseline, so
+    // its first change shows.
+    const leave = this.joined(() => this.#learn())
+    this.listening.signal.addEventListener("abort", leave)
+
     for (const type of INPUT_EVENTS) {
       document.addEventListener(type, (event) => {
         if (!typed(event)) this.#schedule(changeSource(), event.target)
@@ -94,6 +104,23 @@ export class PageChanges {
     }, options)
   }
 
+  // Adds the components that joined to the baseline, in a microtask: a controller joins in its
+  // `connect()`, and the controllers of one render connect together. The other components keep
+  // their baseline, so a waiting check still reports their changes.
+  #learn() {
+    if (this.learning) return
+
+    this.learning = true
+    queueMicrotask(() => {
+      this.learning = false
+      if (!this.listening || this.listening.signal.aborted) return
+
+      for (const [key, component] of this.read()) {
+        if (!this.baseline.has(key)) this.baseline.set(key, component)
+      }
+    })
+  }
+
   #stop() {
     this.listening?.abort()
     this.#cancel()
@@ -102,13 +129,13 @@ export class PageChanges {
 
   // A check in the next task: the controllers and the morph end their renders first. The first
   // source of the task wins, but the agent wins over the server and a script: the render of the
-  // answer to a step comes before its `phem:done`. While the agent runs a step, a script's event
-  // is the agent's (a controller that sends an event after a step), and a person's input first
+  // answer to a step comes before its `phem:done`. A script's event takes the source of a waiting
+  // person's check, or the agent's while it runs a step (see #sourceOf()), and a person's input first
   // checks the changes before it. The listeners run in the capture phase, before the controllers
   // take the input, but a field has its new value before its `input` event: that check skips the
   // component of `target`.
   #schedule(source, target = null) {
-    const next = this.acting() && source === "programmatic" ? "agent" : source
+    const next = this.#sourceOf(source)
     if (this.timer !== null && this.source !== next && (PERSON.has(next) || PERSON.has(this.source))) this.#checkNow(target)
     else if (this.timer === null && this.acting() && PERSON.has(next)) this.#check("agent", target)
 
@@ -117,6 +144,17 @@ export class PageChanges {
     if (this.timer !== null) return
 
     this.timer = setTimeout(() => this.#checkNow())
+  }
+
+  // The source of a script's event (`programmatic`). While a person's check waits, it comes from
+  // that person's input: a controller sends the `input` and `change` events of its bound input in
+  // the handler of the person's click or key. While the agent runs a step, it is the agent's.
+  #sourceOf(source) {
+    if (source !== "programmatic") return source
+
+    if (this.timer !== null && PERSON.has(this.source)) return this.source
+
+    return this.acting() ? "agent" : source
   }
 
   // Runs the waiting check now, with its source. The component of `skip` waits for the next check.

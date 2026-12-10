@@ -1,4 +1,5 @@
 import { PageChanges, changedKeys } from "./phem_agent_changes.js"
+import { onJoin } from "./phem_agent_members.js"
 import { readComponents } from "./phem_agent_page.js"
 import { textMatcher } from "./phem_match.js"
 import { withSource } from "./phem_source.js"
@@ -72,7 +73,7 @@ class Agent {
     this.allow = allow
     this.timeout = timeout
     this.root = root
-    this.changes = new PageChanges({ read: () => this.#states(), acting: () => this.acting > 0, agentEvent: (ids) => this.#agentEvent(ids) })
+    this.changes = new PageChanges({ read: () => this.#states(), acting: () => this.acting > 0, agentEvent: (ids) => this.#agentEvent(ids), joined: onJoin })
   }
 
   // The components of the page, with their state and the actions that they take now.
