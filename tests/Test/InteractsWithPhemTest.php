@@ -998,6 +998,11 @@ final class InteractsWithPhemTest extends KernelTestCase
 
         // Also on the ancestor whose handler gets the click.
         self::assertSame('/plain', $this->visit('/plain')->click('#wrapped button')->url());
+
+        // The form goes as it was at the click: the answer of the click renders it again.
+        $this->visit('/plain')
+            ->click('#tracked button')
+            ->assertSelectorTextContains('#body', '{"_token":"secret","clicks":"0"}');
     }
 
     public function testClickOnTheSubmitButtonOfAPlainPostFormSendsItWithItsOverrides(): void

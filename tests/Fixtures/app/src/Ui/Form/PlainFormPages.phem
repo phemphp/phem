@@ -2,7 +2,7 @@
 
 namespace App\Ui\Form;
 
-use Phem\Attribute\{Component, Page};
+use Phem\Attribute\{Component, Page, State};
 use Phem\Node;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
@@ -56,6 +56,7 @@ function PlainFormPage(): Node
             </div>
             <dialog open><form id="close" method="dialog"><button>Close</button></form></dialog>
             <PlainSearch />
+            <PlainTracked />
         </Document>
     );
 }
@@ -99,4 +100,28 @@ function PlainSearch(): Node
             <button>Search</button>
         </form>
     );
+}
+
+// A plain form whose submit button renders it again: the browser sends the form as it was when
+// the user clicked, not as the answer of the click renders it.
+#[Component]
+final class PlainTracked
+{
+    #[State] public int $clicks = 0;
+
+    public function track(): void
+    {
+        ++$this->clicks;
+    }
+
+    public function render(): Node
+    {
+        return (
+            <form id="tracked" method="POST" action="/plain/results">
+                <input type="hidden" name="_token" value="secret" />
+                <input type="hidden" name="clicks" value={{ clicks }} />
+                <button onClick={{ track }}>Track and save {{ clicks }}</button>
+            </form>
+        );
+    }
 }
