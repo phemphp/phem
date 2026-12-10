@@ -8,6 +8,13 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- `mount()` in the tests finds each entity prop again by its identifier before each event (also
+  the entities of an array or a `Collection` prop), and loads the signed-in user again with the
+  user provider of their firewall, as a request does. The reset of the services before each event
+  clears the Doctrine entity managers, so a handler that saved an entity related to a prop failed
+  with an `ORMInvalidArgumentException` (cascade persist), and a voter that compares users with
+  `===` denied the access. A `firewall:` that the app does not have now fails at the first event.
+
 ## 0.23.0 (2026-12-10)
 
 - **Breaking** The toasts of a page-load redirect (a `mount()` that returns a `RedirectTo`) wait

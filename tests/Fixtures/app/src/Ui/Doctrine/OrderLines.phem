@@ -1,0 +1,131 @@
+<?phem
+
+namespace App\Ui\Doctrine;
+
+use Doctrine\Persistence\ManagerRegistry;
+use Phem\Attribute\{Component, Prop, State};
+use Phem\Node;
+use Phem\Tests\Fixtures\Shop\{ShopCustomer, ShopOrder, ShopOrderLine, ShopTag};
+use Symfony\Bundle\SecurityBundle\Security;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
+
+// A handler that saves a new entity related to an entity prop, and a handler that checks that the
+// entity prop is managed (see DoctrinePropsTest).
+#[Component]
+final class AddOrderLine
+{
+    #[Prop] public ShopOrder $order;
+    #[State] public int $added = 0;
+    #[State] public bool $managed = false;
+
+    // The `doctrine` service is only in the `doctrine` environment of the TestKernel.
+    public function __construct(#[Autowire(service: 'doctrine')] private readonly ?ManagerRegistry $doctrine = null)
+    {
+    }
+
+    public function add(): void
+    {
+        $manager = $this->doctrine?->getManagerForClass(ShopOrderLine::class) ?? throw new \LogicException('No entity manager.');
+        $manager->persist(new ShopOrderLine($this->order, 2));
+        $manager->flush();
+
+        ++$this->added;
+    }
+
+    // No flush: the test reads the note of its own object.
+    public function check(): void
+    {
+        $manager = $this->doctrine?->getManagerForClass(ShopOrder::class) ?? throw new \LogicException('No entity manager.');
+        $this->managed = $manager->contains($this->order);
+        $this->order->note = 'checked';
+    }
+
+    public function render(): Node
+    {
+        return (
+            <div>
+                <button id="add" onClick={{ add }}>Order {{ order.id }}: {{ added }}</button>
+                <button id="check" onClick={{ check }}>Check</button>
+            </div>
+        );
+    }
+}
+
+// A handler that saves a new entity related to the entities of a list prop (see DoctrinePropsTest).
+#[Component]
+final class AddOrderTags
+{
+    /** @var list<ShopTag> */
+    #[Prop] public array $tags = [];
+    #[State] public int $saved = 0;
+
+    // The `doctrine` service is only in the `doctrine` environment of the TestKernel.
+    public function __construct(#[Autowire(service: 'doctrine')] private readonly ?ManagerRegistry $doctrine = null)
+    {
+    }
+
+    public function save(): void
+    {
+        $manager = $this->doctrine?->getManagerForClass(ShopOrder::class) ?? throw new \LogicException('No entity manager.');
+
+        $order = new ShopOrder();
+        foreach ($this->tags as $tag) {
+            $order->tags->add($tag);
+        }
+
+        $manager->persist($order);
+        $manager->flush();
+
+        ++$this->saved;
+    }
+
+    public function render(): Node
+    {
+        return <button id="save" onClick={{ save }}>Saved {{ saved }}</button>;
+    }
+}
+
+// A handler that saves a new entity related to the signed-in user, and a handler that compares the
+// owner of an entity prop with the user, as a voter does (see DoctrinePropsTest).
+#[Component]
+final class CustomerOrders
+{
+    #[Prop] public ShopOrder $order;
+    #[State] public int $placed = 0;
+    #[State] public bool $managed = false;
+    #[State] public bool $owner = false;
+
+    // The `doctrine` service is only in the `doctrine` environment of the TestKernel.
+    public function __construct(#[Autowire(service: 'doctrine')] private readonly ?ManagerRegistry $doctrine = null)
+    {
+    }
+
+    public function place(Security $security): void
+    {
+        $manager = $this->doctrine?->getManagerForClass(ShopOrder::class) ?? throw new \LogicException('No entity manager.');
+        $user = $security->getUser();
+        $this->managed = null !== $user && $manager->contains($user);
+
+        $order = new ShopOrder();
+        $order->owner = $user instanceof ShopCustomer ? $user : null;
+        $manager->persist($order);
+        $manager->flush();
+
+        ++$this->placed;
+    }
+
+    public function check(Security $security): void
+    {
+        $this->owner = null !== $this->order->owner && $this->order->owner === $security->getUser();
+    }
+
+    public function render(): Node
+    {
+        return (
+            <div>
+                <button id="place" onClick={{ place }}>Placed: {{ placed }}</button>
+                <button id="check" onClick={{ check }}>Check</button>
+            </div>
+        );
+    }
+}

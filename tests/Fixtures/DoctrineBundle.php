@@ -23,7 +23,8 @@ use Symfony\Component\HttpKernel\Bundle\Bundle;
 /**
  * A stand-in for DoctrineBundle: Phem loads its Doctrine services when the kernel has a bundle
  * with this name. The test sets the `doctrine` service, and adds the listeners of the
- * `doctrine.event_listener` tag to its entity manager (see CachePurgeContainerTest).
+ * `doctrine.event_listener` tag to its entity manager (see CachePurgeContainerTest). As in
+ * DoctrineBundle, the services resetter resets the `doctrine` service (see ShopRegistry).
  */
 final class DoctrineBundle extends Bundle
 {
@@ -31,7 +32,8 @@ final class DoctrineBundle extends Bundle
     {
         $container->setDefinition('doctrine', new Definition(ManagerRegistry::class))
             ->setSynthetic(true)
-            ->setPublic(true);
+            ->setPublic(true)
+            ->addTag('kernel.reset', ['method' => 'reset', 'on_invalid' => 'ignore']);
 
         $container->addCompilerPass(new class implements CompilerPassInterface {
             public function process(ContainerBuilder $container): void
