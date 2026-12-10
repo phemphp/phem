@@ -1,0 +1,59 @@
+<?phem
+
+namespace App\Ui\Access;
+
+use Phem\Attribute\{Component, Page, Prop, State};
+use Phem\Node;
+use Symfony\Component\Security\Core\User\UserInterface;
+use Symfony\Component\Security\Http\Attribute\CurrentUser;
+
+use function App\Ui\Layout\Document;
+
+// No #[State]: its mount() runs again during the events of the page, with the user of the event
+// request.
+#[Component]
+final class CurrentUserGreeting
+{
+    #[Prop] public int $ticks = 0;
+
+    public string $name = '';
+
+    public function mount(#[CurrentUser] UserInterface $user): void
+    {
+        $this->name = $user->getUserIdentifier();
+    }
+
+    public function render(): Node
+    {
+        return <span id="greeting">{{ name }} {{ ticks }}</span>;
+    }
+}
+
+// The mount() of a class page gets the user of the request (see PageIsGrantedTest).
+#[Page('/granted/me')]
+final class CurrentUserPage
+{
+    #[State] public string $name = '';
+    #[State] public int $ticks = 0;
+
+    public function mount(#[CurrentUser] UserInterface $user): void
+    {
+        $this->name = $user->getUserIdentifier();
+    }
+
+    public function tick(): void
+    {
+        ++$this->ticks;
+    }
+
+    public function render(): Node
+    {
+        return (
+            <Document>
+                <p id="me">Hello {{ name }}</p>
+                <button onClick={{ tick }}>Tick</button>
+                <CurrentUserGreeting ticks={{ ticks }} />
+            </Document>
+        );
+    }
+}

@@ -49,6 +49,8 @@ To let a shared HTTP cache keep a page's response, add `#[Cache]` (see [Cache pa
 
 A function page's parameters get the same arguments as a Symfony controller: route values, the `Request`, services, `#[CurrentUser]` and the other value resolvers. It returns its markup, or a `RedirectTo` (see [Redirect before a page renders](#redirect-before-a-page-renders)).
 
+A class page's `mount()` gets the same arguments, except route values: those go to [`#[Path]` properties](#read-route-values), and a `mount()` parameter with the name of a route value doesn't get it. For example, `public function mount(#[CurrentUser] User $user): void` gets the logged-in user without a `Security` service in the constructor.
+
 ## Wrap the Pages in a Document
 
 Your app owns the HTML document. It's a regular component that returns the `<html>` element and prints the page in a `<Root>`. Phem adds the `<!DOCTYPE html>`:

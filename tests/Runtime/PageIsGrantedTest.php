@@ -104,6 +104,31 @@ final class PageIsGrantedTest extends TestCase
         self::assertSame(403, $this->request('GET', '/granted/scientist-cards/Ada')->getStatusCode());
     }
 
+    public function testTheMountOfAClassPageGetsTheCurrentUser(): void
+    {
+        $this->login('Ada');
+        $response = $this->request('GET', '/granted/me');
+        self::assertSame(200, $response->getStatusCode());
+        self::assertStringContainsString('<p id="me">Hello Ada</p>', (string) $response->getContent());
+        self::assertMatchesRegularExpression('#<span id="greeting" data-phem-c="phem[0-9a-f]{12}">Ada 0</span>#', (string) $response->getContent());
+
+        $this->login(null);
+        $response = $this->request('GET', '/granted/me');
+        self::assertSame(401, $response->getStatusCode(), 'no user for #[CurrentUser]: the entry point of the firewall');
+        self::assertTrue($response->headers->has('WWW-Authenticate'));
+    }
+
+    public function testTheMountOfAComponentGetsTheCurrentUserDuringAnEvent(): void
+    {
+        $this->login('Ada');
+        $payload = $this->clickPayload('/granted/me', 'App\\Ui\\Access\\CurrentUserPage', 'tick');
+        $response = $this->event('/granted/me', $payload);
+        $data = json_decode((string) $response->getContent(), true);
+
+        self::assertSame(200, $response->getStatusCode(), (string) $response->getContent());
+        self::assertMatchesRegularExpression('#<span id="greeting" data-phem-c="phem[0-9a-f]{12}">Ada 1</span>#', $data['streams'], 'the child mounts again with the user of the event request');
+    }
+
     /**
      * Starts a session of a user with HTTP Basic (the password is the name in lowercase), or of
      * no user. The next requests send its cookie, as a browser does after a login.

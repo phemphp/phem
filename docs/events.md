@@ -266,6 +266,8 @@ public function save(Event $e, Reply $reply, NoteRepository $notes, #[CurrentUse
 
 A closure in `render()` gets the same parameters except services: type them, as in `fn (Reply $reply) => $reply->toast('Copied')`, and inject services through the constructor.
 
+A class component's `mount()` gets the same parameters, except the event and the reply (see [Use services in a component](components.md#use-services-in-a-component)). A handler or a `mount()` that the component inherits from a parent class gets its services too.
+
 ## Show a Loading State
 
 While an event runs, the element that sent it and its component get `aria-busy="true"` and the `phem-loading` class after 200 ms. Style them with CSS.

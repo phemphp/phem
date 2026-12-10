@@ -6,6 +6,7 @@ use Phem\Attribute\{Component, Page, State};
 use Phem\Node;
 use Phem\Suspense;
 use Phem\Tests\Fixtures\Renders;
+use Symfony\Component\HttpFoundation\Request;
 
 use function App\Ui\Layout\Document;
 
@@ -31,6 +32,23 @@ final class Report
     public function render(): Node
     {
         return <button id="more" onClick={{ more }}>Rows {{ rows }}</button>;
+    }
+}
+
+// The request in a boundary: the page request, also when the boundary streams after the page.
+#[Component]
+final class Viewer
+{
+    public string $who = '';
+
+    public function mount(Request $request): void
+    {
+        $this->who = $request->query->get('who', '-');
+    }
+
+    public function render(): Node
+    {
+        return <p id="viewer">Viewer {{ who }}</p>;
     }
 }
 
@@ -109,6 +127,7 @@ final class SuspensePage
                             </Suspense>
                         </Suspense.fallback>
                         <Report />
+                        <Viewer />
                         <Suspense>
                             <Suspense.fallback><p id="notes-fallback">Loading the notes…</p></Suspense.fallback>
                             <Notes />

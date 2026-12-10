@@ -222,6 +222,20 @@ final class TodoList
 
 `mount()` runs after Phem sets the props, so it can use `$this->limit`. It runs on the first render only. On later events, Phem restores `$todos` from the browser, so the repository isn't called again unless a handler like `refresh()` calls it.
 
+`mount()` resolves its parameters the way a [handler](events.md#get-services-and-the-user-in-a-handler) or a Symfony controller action does: it can take the `Request`, services, `#[Autowire]`, `#[CurrentUser]` and any other value resolver. A service that only `mount()` needs can be a parameter instead of a constructor argument:
+
+```php
+public function mount(#[CurrentUser] User $user, ProjectRepository $projects, Request $request): void
+{
+    $this->name = $user->getName();
+    $this->projects = $projects->findForMember($user, $request->query->getInt('limit', 10));
+}
+```
+
+The `Request` is the request that renders the component. On a page load, that's the page request. When `mount()` runs during an event (a component that appears for the first time, or one with no `#[State]` and no feed, see the table below), it's the event request, a `POST` to the page URL.
+
+Route values don't go to `mount()` parameters, even when a parameter has the same name: read them from [`#[Path]` properties](pages.md#read-route-values), which convert them. A `mount()` that a component inherits from a parent class gets its services too. A `mount()` with no parameters is a plain method call.
+
 Phem creates a new object for each component in each request. Here's what runs when:
 
 | Step | First render | Event |
@@ -560,6 +574,6 @@ Write the parts of a class component in this order. Only `render()` is required.
 | Inputs | `#[Prop]` properties that the parent sets, `#[Context]` properties that a component above provides, and the `#[Id]` property |
 | State | `#[State]` properties that the browser keeps between events |
 | Services | Constructor arguments that the container autowires. They're never props |
-| `mount()` | Optional. Loads the data when there's no state yet, or before each render when the component has no `#[State]` |
+| `mount()` | Optional. Loads the data when there's no state yet, or before each render when the component has no `#[State]`. Its parameters get the arguments of a Symfony controller, as a handler's do |
 | Handlers | Public methods that change the state. A handler can't be named `mount` or `render` (E046) |
 | `render()` | Required. Reads only the props, the state and the contexts |

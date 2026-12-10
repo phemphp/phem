@@ -1,0 +1,33 @@
+<?phem
+
+namespace App\Ui\Arguments;
+
+use Phem\Attribute\{Page, Path};
+use Phem\Node;
+use Phem\Tests\Fixtures\MountsFromAParent;
+
+use function App\Ui\Layout\Document;
+
+// A mount() from a parent class gets the services of the page (see MountArgumentsTest). The
+// route value goes to the #[Path] property only.
+#[Page('/arguments/inherited/{slug}', name: 'arguments_inherited')]
+final class InheritedMountPage extends MountsFromAParent
+{
+    #[Path] public string $slug;
+
+    public string $log = '';
+
+    public function render(): Node
+    {
+        return (
+            <Document>
+                <p id="inherited-log">{{ slug }}: {{ log }}</p>
+            </Document>
+        );
+    }
+
+    protected function mounted(string $log): void
+    {
+        $this->log = $log;
+    }
+}

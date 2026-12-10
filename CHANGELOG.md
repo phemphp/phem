@@ -8,6 +8,15 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- The `mount()` of a class component gets its parameters as a handler or a function page: the
+  `Request`, services, `#[Autowire]`, `#[CurrentUser]` and the other value resolvers of Symfony.
+  A page that needs the user in `mount()` no longer injects `Security` or `RequestStack` in its
+  constructor: `public function mount(#[CurrentUser] User $user): void`. During an event, the
+  `Request` is the event request. Route values stay in `#[Path]` properties: a `mount()` parameter
+  with the name of a route value does not get it. A `mount()` with no parameters is called as
+  before. Fixes #16.
+- A handler that a class component inherits from a parent class gets its services. Phem looked
+  for the services of the parent class, so the event failed with "requires the argument".
 - A `Select` (`phem-select`) or a `RadioGroup` (`phem-radio-group`) bound with `phem:bind` sends
   a choice of the value that it had in the first render of the page. The controller kept the
   `value` attribute of its input, so after another choice the browser saw the first value as

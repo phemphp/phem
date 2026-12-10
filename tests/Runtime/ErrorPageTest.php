@@ -120,6 +120,13 @@ final class ErrorPageTest extends TestCase
         self::assertStringNotContainsString('data-phem-streaming', $html);
     }
 
+    public function testAClassComponentInAnErrorPageGetsTheRequestThatFailed(): void
+    {
+        $html = (string) $this->errors()->request('GET', '/errors/mount/throw/404')->getContent();
+
+        self::assertMatchesRegularExpression('#<p id="failed-path" data-phem-c="phem[0-9a-f]{12}">/errors/mount/throw/404</p>#', $html);
+    }
+
     public function testAnErrorWithNoErrorPageGetsTheErrorOfSymfony(): void
     {
         $response = $this->errors()->request('GET', '/nothing');

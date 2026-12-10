@@ -1,0 +1,41 @@
+<?phem
+
+namespace App\Ui\Arguments;
+
+use Phem\Attribute\{Page, State};
+use Phem\Node;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
+use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
+
+use function App\Ui\Layout\Document;
+
+// The arguments of mount(), as for the actions of a Symfony controller: the request, the
+// services and #[Autowire] (see MountArgumentsTest).
+#[Page('/arguments/mount', name: 'arguments_mount')]
+final class MountArgumentsPage
+{
+    #[State] public string $log = '';
+    #[State] public int $ticks = 0;
+
+    public function mount(Request $request, UrlGeneratorInterface $urls, #[Autowire('%kernel.environment%')] string $env): void
+    {
+        $this->log = $request->query->get('q', '-').' '.$urls->generate('arguments_mount').' '.$env;
+    }
+
+    public function tick(): void
+    {
+        ++$this->ticks;
+    }
+
+    public function render(): Node
+    {
+        return (
+            <Document>
+                <p id="mount-log">{{ log }}</p>
+                <button onClick={{ tick }}>Tick {{ ticks }}</button>
+                <MountedMethod ticks={{ ticks }} />
+            </Document>
+        );
+    }
+}

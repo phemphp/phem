@@ -59,6 +59,8 @@ $this->mount(Card::class, ['title' => 'Hello', 'children' => new Html('<p>Body</
 
 For a function component, pass the function's name, for example `'App\Ui\Common\Badge'`.
 
+When a component's own `mount()` takes the `Request`, it gets a `GET` request for `/` on the first render of `$this->mount()`, and a `POST` request during the events of the test.
+
 ## Simulate User Actions
 
 Each action finds an element by CSS selector and sends its event the way the browser would. The element's handler (or its closest ancestor's) runs, and the components that changed are morphed:

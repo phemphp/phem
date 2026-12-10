@@ -144,6 +144,11 @@ final class ComponentMetadata
     private array $urls = [];
 
     /**
+     * @var array<string, bool>
+     */
+    private array $mountArguments = [];
+
+    /**
      * The parameters of a function component: its props.
      *
      * @return array<string, Parameter>
@@ -597,6 +602,15 @@ final class ComponentMetadata
     public function mountsEachRender(string $class): bool
     {
         return class_exists($class) && method_exists($class, 'mount') && [] === $this->stateProperties($class) && [] === $this->feedProperties($class);
+    }
+
+    /**
+     * Whether mount() of a class component has parameters: the renderer resolves them as the
+     * arguments of a Symfony controller. A mount() with no parameters is a direct call.
+     */
+    public function mountTakesArguments(string $class): bool
+    {
+        return $this->mountArguments[$class] ??= class_exists($class) && method_exists($class, 'mount') && new \ReflectionMethod($class, 'mount')->getNumberOfParameters() > 0;
     }
 
     /**

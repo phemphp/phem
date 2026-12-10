@@ -25,6 +25,7 @@ use function App\Ui\Layout\Document;
 #[Page('/errors/broken/throw/{status}', name: 'errors_broken_throw')]
 #[Page('/errors/suspense/throw/{status}', name: 'errors_suspense_throw')]
 #[Page('/errors/redirect/throw/{status}', name: 'errors_redirect_throw')]
+#[Page('/errors/mount/throw/{status}', name: 'errors_mount_throw')]
 function ThrowPage(int $status): Node
 {
     if (429 === $status) {
@@ -117,6 +118,29 @@ function SuspenseErrorPage(): Node
             </Suspense>
         </Document>
     );
+}
+
+// A class component in an error page: its mount() gets the request that failed.
+#[Component]
+final class FailedPath
+{
+    public string $path = '';
+
+    public function mount(Request $request): void
+    {
+        $this->path = $request->getPathInfo();
+    }
+
+    public function render(): Node
+    {
+        return <p id="failed-path">{{ path }}</p>;
+    }
+}
+
+#[ErrorPage(path: '/errors/mount')]
+function MountErrorPage(): Node
+{
+    return <Document><FailedPath /></Document>;
 }
 
 // The page of a 503 in the whole app, also with no request (`error:dump`).

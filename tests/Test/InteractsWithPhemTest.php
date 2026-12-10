@@ -81,6 +81,18 @@ final class InteractsWithPhemTest extends KernelTestCase
         $this->mount('App\\Ui\\Access\\GrantedCounter')->click('button');
     }
 
+    public function testTheMountOfAComponentGetsTheRequestOfTheTest(): void
+    {
+        $this->mount('App\\Ui\\Arguments\\MountedMethod')->assertSee('GET 0');
+
+        $this->mount('App\\Ui\\Arguments\\MountArgumentsPage')
+            ->assertSee('- /arguments/mount test')
+            ->assertSee('GET 0')
+            ->click('button')
+            ->assertSee('POST 1')
+            ->assertSee('- /arguments/mount test');
+    }
+
     public function testLoadingElementHasTheScopeOfItsHandler(): void
     {
         $html = $this->mount(self::COUNTER)->assertSelectorExists('span.spinner[hidden]')->html();

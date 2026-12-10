@@ -20,7 +20,8 @@ use Symfony\Component\HttpKernel\Controller\ArgumentResolver;
 use Symfony\Component\HttpKernel\Controller\ArgumentResolverInterface;
 
 /**
- * The arguments of a function page or of an event handler, as for a Symfony controller.
+ * The arguments of a function page, of an event handler or of the mount() of a class component,
+ * as for a Symfony controller.
  */
 final class CallableArguments
 {
@@ -61,7 +62,7 @@ final class CallableArguments
     }
 
     /**
-     * @param \Closure|callable-string $callable a handler, or the name of a function page
+     * @param \Closure|callable-string $callable a handler, the mount() of a class component, or the name of a function page
      * @param Request|null             $request  the request of the page or of the event, or null outside a request
      * @param array<string, mixed>     $path     the converted route values of a function page
      * @param list<mixed>              $bound    the arguments of a handler call in the markup
@@ -78,8 +79,10 @@ final class CallableArguments
             return [];
         }
 
-        // The Symfony ServiceValueResolver finds the services of a method by `_controller`.
-        $class = $function->getClosureScopeClass();
+        // The Symfony ServiceValueResolver finds the services of a method by `_controller`: the
+        // class of the object, not the class that declares the method (an inherited method).
+        $object = $function->getClosureThis();
+        $class = null !== $object ? new \ReflectionObject($object) : $function->getClosureScopeClass();
         $method = null !== $class && $class->hasMethod($function->getName()) ? $class->name.'::'.$function->getName() : null;
 
         $attributes = [

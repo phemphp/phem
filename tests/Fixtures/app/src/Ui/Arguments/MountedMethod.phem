@@ -1,0 +1,30 @@
+<?phem
+
+namespace App\Ui\Arguments;
+
+use Phem\Attribute\{Component, Prop};
+use Phem\Node;
+use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
+
+// No #[State]: mount() runs in each render. During an event, the request is the event request. A
+// component that is not a page gets its services too.
+#[Component]
+final class MountedMethod
+{
+    #[Prop] public int $ticks = 0;
+
+    public string $method = '';
+    public string $url = '';
+
+    public function mount(Request $request, UrlGeneratorInterface $urls): void
+    {
+        $this->method = $request->getMethod();
+        $this->url = $urls->generate('arguments_mount');
+    }
+
+    public function render(): Node
+    {
+        return <span id="mount-method" data-url={{ url }}>{{ method }} {{ ticks }}</span>;
+    }
+}

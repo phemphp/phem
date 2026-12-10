@@ -60,6 +60,11 @@ final class SuspenseTest extends KernelTestCase
         self::assertStringNotContainsString('chart-error', $page->html());
     }
 
+    public function testAComponentInAStreamedBoundaryGetsThePageRequest(): void
+    {
+        $this->visit('/suspense?who=ada')->assertSee('Viewer ada');
+    }
+
     public function testTheResponseSendsThePageThenEachBoundaryThenTheState(): void
     {
         $kernel = self::bootKernel();

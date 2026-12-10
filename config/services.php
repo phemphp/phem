@@ -231,7 +231,8 @@ return static function (ContainerConfigurator $container): void {
         ->tag('phem.path_converter', ['priority' => -100]);
 
     /*
-     * Arguments: the function pages and the event handlers get them as a Symfony controller
+     * Arguments: the function pages, the event handlers and the mount() of the class components
+     * get them as a Symfony controller
      */
 
     $services->set('phem.callable_arguments', CallableArguments::class)
@@ -376,6 +377,8 @@ return static function (ContainerConfigurator $container): void {
             service('phem.metadata'),
             service('phem.context_resolver'),
             service('phem.feed_binder'),
+            '$arguments' => service('phem.callable_arguments'),
+            '$requests' => service('request_stack'),
         ])
         ->tag('phem.component_renderer');
 

@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace Phem\Rendering;
 
+use Phem\Argument\CallableArguments;
 use Phem\Attribute\Page;
 use Phem\Binding\PropBinder;
 use Phem\Html;
@@ -22,6 +23,8 @@ use Phem\Metadata\ComponentMetadata;
 use Phem\RedirectTo;
 use Phem\State\StateAccessor;
 use Phem\State\UrlQuery;
+use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\RequestStack;
 
 /**
  * Renders a class component. The first time a fiber renders in a request, the factory makes its
@@ -39,6 +42,8 @@ final class ClassComponentRenderer implements ComponentRenderer
         private readonly ContextResolver $contexts = new ContextResolver(),
         private readonly FeedBinder $feeds = new FeedBinder(),
         private readonly StableIds $ids = new StableIds(),
+        private readonly CallableArguments $arguments = new CallableArguments(),
+        private readonly ?RequestStack $requests = null,
     ) {
     }
 
@@ -141,9 +146,12 @@ final class ClassComponentRenderer implements ComponentRenderer
     }
 
     /**
-     * Calls `mount()`.
+     * Calls `mount()` with the arguments of a Symfony controller (see CallableArguments): the
+     * request of the page or of the event, the services, #[Autowire] and #[CurrentUser]. The
+     * route values go to the #[Path] properties, not to the parameters.
      *
-     * @throws PageRedirect when the `mount()` of the page returns a RedirectTo
+     * @throws PageRedirect      when the `mount()` of the page returns a RedirectTo
+     * @throws \RuntimeException when no value resolver gives a value to a parameter of `mount()`
      */
     private function mount(object $component, Fiber $fiber): void
     {
@@ -151,7 +159,9 @@ final class ClassComponentRenderer implements ComponentRenderer
             return;
         }
 
-        $result = $component->mount();
+        $result = $this->metadata->mountTakesArguments($fiber->fqcn)
+            ? $component->mount(...$this->arguments->of($component->mount(...), $this->mountRequest()))
+            : $component->mount();
         if (!$result instanceof RedirectTo) {
             return;
         }
@@ -161,5 +171,25 @@ final class ClassComponentRenderer implements ComponentRenderer
         }
 
         throw new PageRedirect($result, $fiber->fqcn);
+    }
+
+    /**
+     * The current request without its route values: a parameter of `mount()` with the name of
+     * a route value does not get the raw string. The #[Path] properties have the values.
+     */
+    private function mountRequest(): ?Request
+    {
+        $request = $this->requests?->getCurrentRequest();
+        $routeValues = $request?->attributes->get('_route_params');
+        if (null === $request || !\is_array($routeValues)) {
+            return $request;
+        }
+
+        $routeValues = array_filter($routeValues, static fn (string|int $name): bool => !str_starts_with((string) $name, '_'), \ARRAY_FILTER_USE_KEY);
+        if ([] === $routeValues) {
+            return $request;
+        }
+
+        return $request->duplicate(attributes: array_diff_key($request->attributes->all(), $routeValues));
     }
 }
