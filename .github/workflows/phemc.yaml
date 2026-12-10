@@ -35,7 +35,10 @@ jobs:
           # musl gives static Linux binaries: they also run on Alpine images.
           - { runner: ubuntu-24.04, target: x86_64-unknown-linux-musl, asset: phemc-linux-x86_64 }
           - { runner: ubuntu-24.04-arm, target: aarch64-unknown-linux-musl, asset: phemc-linux-aarch64 }
-          - { runner: macos-15, target: aarch64-apple-darwin, asset: phemc-mac-arm64 }
+          # The macOS arm64 runners often have no capacity: their jobs wait 15 minutes, then
+          # GitHub cancels them. The Intel runner builds the arm64 binary too (phemc has no C
+          # code, so the cross build needs only the Rust target). It cannot run that binary.
+          - { runner: macos-15-intel, target: aarch64-apple-darwin, asset: phemc-mac-arm64, arch: arm64 }
           - { runner: macos-15-intel, target: x86_64-apple-darwin, asset: phemc-mac-x86_64 }
           - { runner: windows-2025, target: x86_64-pc-windows-msvc, asset: phemc-windows-x86_64.exe }
     defaults:
@@ -66,8 +69,23 @@ jobs:
           fi
           cp "${binary}" "${ASSET}"
       - name: Run sanity checks
+        env:
+          ARCH: ${{ matrix.arch }}
         run: |
           set -euo pipefail
+
+          # A cross build: check the CPU type. The build of the runner's own CPU checks the version.
+          if [[ -n "${ARCH}" ]]; then
+            archs=$(lipo -archs "./${{ matrix.asset }}")
+            echo "${archs}"
+            if [[ "${archs}" != "${ARCH}" ]]; then
+              echo "::error::Expected a ${ARCH} binary, got \"${archs}\""
+              exit 1
+            fi
+
+            exit 0
+          fi
+
           output=$("./${{ matrix.asset }}" --version)
           echo "${output}"
           if [[ -n "${VERSION}" && "${output}" != "phemc ${VERSION}" ]]; then
