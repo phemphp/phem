@@ -1,0 +1,82 @@
+<?phem
+
+namespace App\Ui\Form;
+
+use Phem\Attribute\{Component, Page};
+use Phem\Node;
+use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\File\UploadedFile;
+
+use function App\Ui\Layout\Document;
+
+// The forms with no onSubmit handler: the browser sends them to their action, and the answer is
+// the next page (see Phem\Test\ComponentTester::submit()).
+#[Page('/plain')]
+function PlainFormPage(): Node
+{
+    $track = static fn (): null => null;
+
+    return (
+        <Document>
+            <form id="search" action="plain/results#top">
+                <input name="q" />
+                <input type="hidden" name="from" value="plain" />
+                <button name="sort" value="new">Go</button>
+                <button name="sort" value="old" formaction="/plain/results?page=2">Old</button>
+            </form>
+            <form id="save" method="POST" action="/plain/results" enctype="multipart/form-data">
+                <input name="user[name]" />
+                <input type="checkbox" name="tags[]" value="a" checked />
+                <input type="checkbox" name="tags[]" value="b" checked />
+                <input type="hidden" name="_token" value="secret" />
+                <input type="file" name="photo" />
+                <button type="submit">Save</button>
+                <button type="submit" formenctype="application/x-www-form-urlencoded">Save without files</button>
+            </form>
+            <form id="track" method="POST" action="/plain/results">
+                <input type="hidden" name="_token" value="secret" />
+                <button onClick={{ track }}>Track and save</button>
+                <button onClick={{ track }} phem:prevent>Track only</button>
+            </form>
+            <dialog open><form id="close" method="dialog"><button>Close</button></form></dialog>
+            <PlainSearch />
+        </Document>
+    );
+}
+
+// The page of the answer: GET and POST render it, as a page route with no methods.
+#[Page('/plain/results')]
+function PlainResultsPage(Request $request): Node
+{
+    $method = $request->getMethod();
+    $query = http_build_query($request->query->all());
+    $body = json_encode($request->request->all(), \JSON_THROW_ON_ERROR);
+    $files = implode(' ', array_map(static fn (UploadedFile $f): string => $f->getClientOriginalName(), array_filter($request->files->all(), static fn (mixed $f): bool => $f instanceof UploadedFile)));
+    $cookies = http_build_query($request->cookies->all(), '', ' ');
+    $origin = $request->headers->get('Origin', '').' '.$request->headers->get('Sec-Fetch-Site', '');
+    $again = static fn (): null => null;
+
+    return (
+        <Document>
+            <p id="method">{{ method }}</p>
+            <p id="query">{{ query }}</p>
+            <p id="body">{{ body }}</p>
+            <p id="files">{{ files }}</p>
+            <p id="cookies">{{ cookies }}</p>
+            <p id="origin">{{ origin }}</p>
+            <button id="again" onClick={{ again }}>Again</button>
+        </Document>
+    );
+}
+
+// A component with a plain form: mount() has no browser to send it.
+#[Component]
+function PlainSearch(): Node
+{
+    return (
+        <form id="component" action="/plain/results">
+            <input name="q" />
+            <button>Search</button>
+        </form>
+    );
+}

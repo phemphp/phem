@@ -1,0 +1,59 @@
+<?phem
+
+namespace App\Ui\Login;
+
+use Phem\Attribute\{Page, State};
+use Phem\Node;
+use Symfony\Component\Security\Core\User\UserInterface;
+use Symfony\Component\Security\Http\Attribute\CurrentUser;
+use Symfony\Component\Security\Http\Authentication\AuthenticationUtils;
+
+use function App\Ui\Layout\Document;
+
+// The login of a Symfony `form_login` firewall: the page is UI only, and the firewall checks the
+// password at `login_check` (see FormLoginTest, env `form_login`).
+#[Page('/login')]
+final class LoginPage
+{
+    public ?string $error = null;
+    public string $lastUsername = '';
+    #[State] public int $clicks = 0;
+
+    public function mount(AuthenticationUtils $auth): void
+    {
+        $this->error = $auth->getLastAuthenticationError()?->getMessageKey();
+        $this->lastUsername = $auth->getLastUsername();
+    }
+
+    public function click(): void
+    {
+        ++$this->clicks;
+    }
+
+    public function render(): Node
+    {
+        return (
+            <Document>
+                <form method="post" action={{ path('login_check') }}>
+                    <input type="text" name="_username" value={{ lastUsername }} />
+                    <input type="password" name="_password" />
+                    <input type="hidden" name="_csrf_token" value={{ csrf_token('authenticate') }} />
+                    {% if error %}
+                        <p role="alert">{{ error }}</p>
+                    {% endif %}
+                    <button type="submit">Sign in</button>
+                </form>
+                <button id="clicks" onClick={{ click }}>Clicked {{ clicks }}</button>
+            </Document>
+        );
+    }
+}
+
+// The target path of the firewall: only a signed-in user sees it.
+#[Page('/login/account')]
+function AccountPage(#[CurrentUser] UserInterface $user): Node
+{
+    $name = $user->getUserIdentifier();
+
+    return <Document><p id="account">Hello {{ name }}</p></Document>;
+}

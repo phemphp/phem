@@ -23,7 +23,7 @@ use Phem\Test\ComponentTester;
 final class Browser
 {
     /**
-     * @param \Closure(self, string): ComponentTester $load loads a URL as a page of the browser
+     * @param \Closure(self, string, ?FormSubmission): ComponentTester $load loads a URL as a page of the browser, or sends a form to it
      */
     public function __construct(
         private readonly \Closure $load,
@@ -39,10 +39,18 @@ final class Browser
      */
     public function open(string $from, string $uri, array $cookies = []): ComponentTester
     {
-        $url = self::resolve($from, $uri);
+        $url = RelativeUrl::resolve($from, $uri);
         $this->cookies->add($url, $cookies);
 
-        return ($this->load)($this, $url);
+        return ($this->load)($this, $url, null);
+    }
+
+    /**
+     * Sends a form as the browser does, in this tab of the browser: the response is the next page.
+     */
+    public function submit(FormSubmission $submission): ComponentTester
+    {
+        return ($this->load)($this, $submission->url, $submission);
     }
 
     /**
@@ -64,30 +72,5 @@ final class Browser
     public function jar(): CookieJar
     {
         return $this->cookies;
-    }
-
-    /**
-     * A URL as a link of a page opens it: an absolute URL as it is, and a relative URL on the
-     * scheme, the host and the path of the page.
-     */
-    private static function resolve(string $from, string $uri): string
-    {
-        if ('' === $from || 1 === preg_match('#^[a-z][a-z0-9+.-]*:#i', $uri)) {
-            return $uri;
-        }
-
-        $base = parse_url($from);
-        $base = false !== $base ? $base : [];
-        $origin = isset($base['scheme'], $base['host']) ? $base['scheme'].'://'.$base['host'].(isset($base['port']) ? ':'.$base['port'] : '') : '';
-        $path = $base['path'] ?? '/';
-        $query = isset($base['query']) ? '?'.$base['query'] : '';
-
-        return match (true) {
-            str_starts_with($uri, '//') => (isset($base['scheme']) ? $base['scheme'].':' : '').$uri,
-            str_starts_with($uri, '/') => $origin.$uri,
-            '' === $uri, str_starts_with($uri, '#') => $origin.$path.$query,
-            str_starts_with($uri, '?') => $origin.$path.$uri,
-            default => $origin.substr($path, 0, (int) strrpos($path, '/') + 1).$uri,
-        };
     }
 }

@@ -28,6 +28,7 @@ use Phem\Stream\MemoryPublisher;
 use Phem\Test\Internal\Browser;
 use Phem\Test\Internal\ComponentDriver;
 use Phem\Test\Internal\ErrorPageDriver;
+use Phem\Test\Internal\FormSubmission;
 use Phem\Test\Internal\PageDriver;
 use Phem\Test\Internal\ServerErrors;
 use Phem\Upload\UploadController;
@@ -119,7 +120,7 @@ trait InteractsWithPhem
             $this->phemRuntimeModeSet = true;
         }
 
-        $browser = new Browser(fn (Browser $browser, string $url): ComponentTester => $this->visitIn($browser, $url, $server));
+        $browser = new Browser(fn (Browser $browser, string $url, ?FormSubmission $submission = null): ComponentTester => $this->visitIn($browser, $url, $server, $submission));
 
         return $browser->open('', $uri, $cookies);
     }
@@ -184,10 +185,11 @@ trait InteractsWithPhem
 
     /**
      * Loads a page in a browser: the pages of one browser share its cookies and its server values.
+     * A form submission sends the form to the URL in place of a GET.
      *
      * @param array<string, string> $server
      */
-    private function visitIn(Browser $browser, string $uri, array $server): ComponentTester
+    private function visitIn(Browser $browser, string $uri, array $server, ?FormSubmission $submission = null): ComponentTester
     {
         $errors = static::getContainer()->get(TestServerErrorsPass::ID);
         \assert($errors instanceof ServerErrors && null !== static::$kernel);
@@ -195,7 +197,7 @@ trait InteractsWithPhem
         $publisher = static::getContainer()->get(TestPublisherPass::ID);
         $updates = $publisher instanceof MemoryPublisher ? $publisher->updates(...) : null;
 
-        $driver = new PageDriver(static::$kernel, $errors, $uri, $server, $browser->jar());
+        $driver = new PageDriver(static::$kernel, $errors, $uri, $server, $browser->jar(), submission: $submission);
 
         return new ComponentTester($driver, $browser, $updates);
     }

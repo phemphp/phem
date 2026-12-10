@@ -25,6 +25,7 @@ use Phem\Test\Internal\AnnounceTexts;
 use Phem\Test\Internal\Browser;
 use Phem\Test\Internal\Driver;
 use Phem\Test\Internal\EventResult;
+use Phem\Test\Internal\FormSubmission;
 use Phem\Test\Internal\StreamTopics;
 use Phem\Test\Internal\Text;
 use Phem\Toast;
@@ -37,8 +38,8 @@ use PHPUnit\Framework\Assert;
  *     $this->mount(Counter::class)->click('button')->assertState('count', 1);
  *
  * An action finds the element with a CSS selector. It fails when no handler gets the event, or
- * when the element is disabled. Get one from InteractsWithPhem: mount() for a component,
- * visit() for a page.
+ * when the element is disabled. A form with no onSubmit handler goes to its action, as in a
+ * browser. Get one from InteractsWithPhem: mount() for a component, visit() for a page.
  */
 final class ComponentTester
 {
@@ -145,7 +146,8 @@ final class ComponentTester
 
     /**
      * Clicks an element (`onClick`). A submit button also submits its form (`onSubmit`), with
-     * the button as a field.
+     * the button as a field. A submit button of a form with no `onSubmit` handler sends the form
+     * to its action, as submit() does, and returns the next page.
      */
     public function click(string $selector): self
     {
@@ -264,6 +266,11 @@ final class ComponentTester
      * Submits a form (`onSubmit`). The selector is the form, or the button that submits it.
      * The fields get the values first, as change() does: field name => value.
      *
+     * A form with no `onSubmit` handler goes to its `action` with its `method`, as in a browser
+     * (a page only). The result is the next page, a new tester, as followRedirect() gives it:
+     *
+     *     $this->visit('/login')->submit('form', ['_username' => 'ada'])->followRedirect();
+     *
      * @param array<string, string|int|float|bool|list<string>> $fields
      */
     public function submit(string $selector = 'form', array $fields = []): self
@@ -279,7 +286,11 @@ final class ComponentTester
             $this->fillField($form, $name, $value);
         }
 
-        $event = $this->event($form, 'submit', $submitter) ?? Assert::fail(\sprintf('The form "%s" has no onSubmit handler.', $selector));
+        $event = $this->event($form, 'submit', $submitter);
+        if (null === $event) {
+            // As the browser: a form with no handler goes to its action.
+            return $this->navigate($form, $submitter, \sprintf('The element "%s"', $selector));
+        }
 
         return $this->send($event);
     }
@@ -1317,12 +1328,48 @@ final class ComponentTester
         $form = self::formOf($element);
 
         // The browser makes both events before the answer of the first one.
-        $events = array_filter([$this->event($element, 'click'), null !== $form ? $this->event($form, 'submit', $element) : null]);
+        $click = $this->event($element, 'click');
+        $submit = null !== $form ? $this->event($form, 'submit', $element) : null;
+
+        // As the browser: a form with no handler goes to its action, after the click event
+        // unless `phem:prevent` cancels the click.
+        if (null !== $form && null === $submit) {
+            if (null === $click) {
+                return $this->navigate($form, $element, $label);
+            }
+
+            if (!$element->hasAttribute('data-phem-prevent')) {
+                $this->send($click);
+
+                return $this->navigate($form, $element, $label);
+            }
+        }
+
+        $events = array_filter([$click, $submit]);
         if ([] === $events) {
-            Assert::fail(\sprintf('%s has no onClick handler, and it does not submit a form with an onSubmit handler.', $label));
+            Assert::fail(\sprintf('%s has no onClick handler, and it does not submit a form.', $label));
         }
 
         return $this->send(...$events);
+    }
+
+    /**
+     * Sends a form with no onSubmit handler as the browser does: a new request to its action,
+     * whose response is the next page (a page only).
+     */
+    private function navigate(Element $form, ?Element $submitter, string $label): self
+    {
+        if (null === $this->browser) {
+            Assert::fail(\sprintf('%s submits a form with no onSubmit handler. The browser sends it to its action, but a mounted component has no browser: use InteractsWithPhem::visit().', $label));
+        }
+
+        try {
+            $submission = FormSubmission::of($form, $submitter, self::fields($form, $submitter), $this->files($this->fileInputs($form)), $this->driver->url());
+        } catch (\LogicException $e) {
+            Assert::fail(\sprintf('%s submits a form with no onSubmit handler. %s', $label, $e->getMessage()));
+        }
+
+        return $this->browser->submit($submission);
     }
 
     /**

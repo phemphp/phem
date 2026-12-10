@@ -8,6 +8,18 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- **Breaking** A `form_login` or `json_login` whose `check_path` is a page (its path, its route
+  name or its class) now fails when the routes load. The firewall took each event of the page
+  as a login attempt, and the event failed with a 400. The error names the firewall, the page and
+  the fixes: give `check_path` a route of its own, or set `form_only: true` on a `form_login`.
+  Fixes #14.
+- `ComponentTester::submit()` sends a form with no `onSubmit` handler to its `action` with its
+  `method`, as a browser does: the fields, the submitter and the hidden inputs (`_csrf_token`) go
+  in the query of a `GET` or the body of a `POST`, and the files only with
+  `multipart/form-data`. It returns the next page, so `->submit('form', [...])->followRedirect()`
+  tests a Symfony `form_login`. A `click()` on the submit button of such a form does the same.
+  Before, the test failed with "The form has no onSubmit handler". The security docs show
+  `form_login` as the login of a Phem app. Fixes #15.
 - The `mount()` of a class component gets its parameters as a handler or a function page: the
   `Request`, services, `#[Autowire]`, `#[CurrentUser]` and the other value resolvers of Symfony.
   A page that needs the user in `mount()` no longer injects `Security` or `RequestStack` in its

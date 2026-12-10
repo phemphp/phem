@@ -67,11 +67,11 @@ Each action finds an element by CSS selector and sends its event the way the bro
 
 | Action | Event | Example |
 |---|---|---|
-| `click($selector)` | `onClick`. A submit button also submits its form (`onSubmit`) | `->click('button.add')` |
+| `click($selector)` | `onClick`. A submit button also submits its form (`onSubmit`), or sends a form with no handler to its `action` | `->click('button.add')` |
 | `doubleClick($selector)` | `onDoubleClick` | `->doubleClick('li')` |
 | `change($selector, $value)` | `onChange`, `onInput`, or `phem:live` | `->change('[name=q]', 'Curie')` |
 | `fill($selector, $value)` | None: the next event sends the bound field (`phem:bind`) | `->fill('[name=q]', 'Curie')->click('button')` |
-| `submit($selector, $fields)` | `onSubmit` | `->submit('form', ['name' => 'Ada'])` |
+| `submit($selector, $fields)` | `onSubmit`, or, for a form with no handler, the form's request to its `action` (returns the next page) | `->submit('form', ['name' => 'Ada'])` |
 | `upload($selector, $paths)` | None: the next submit of its form sends the files | `->upload('[name=photo]', __DIR__.'/ada.jpg')->submit()` |
 | `visible($selector)` | `onVisible` | `->visible('#more')->assertSee('Item 40')` |
 | `poll($selector)` | One `onPoll`. Fails when the element has no `phem:poll` interval | `->poll('#status')->assertSee('Done')` |
@@ -86,7 +86,7 @@ Each action finds an element by CSS selector and sends its event the way the bro
 | `visit($uri, $cookies)` | None: opens a page in the same browser | `$customer->visit('/bag')` |
 | `receive()` | Pushes from other requests | `$other->receive()->assertSee('Hi')` |
 
-An action fails the test when it couldn't work in a browser either: no element matches, the element is disabled, no handler gets the event, the form has no such field or the select no such option, or there's nothing to `load()` or `receive()`.
+An action fails the test when it couldn't work in a browser either: no element matches, the element is disabled, no handler gets the event (a form with no `onSubmit` handler is fine: it goes to its `action`), the form has no such field or the select no such option, or there's nothing to `load()` or `receive()`.
 
 ### Fill Fields and Submit Forms
 
@@ -98,6 +98,16 @@ An action fails the test when it couldn't work in a browser either: no element m
 - **`<select>`**: an option's value, or a list of values for `<select multiple>`
 
 `submit()` takes a form, or the button that submits it, and sets the field values first. For a group of checkboxes (`tags[]`), pass the list of values to check.
+
+A form with no `onSubmit` handler, such as a Symfony `form_login`, goes to its `action` with its `method`, the way a browser sends it. The fields, the submit button and the hidden inputs (a `_csrf_token`, say) go in the query string of a `GET` or the body of a `POST`. A `POST` sends the selected files only with `enctype="multipart/form-data"`. The submit button's `formaction`, `formmethod` and `formenctype` win over the form's. The response is the next page, so `submit()` returns a new tester for it, and you chain `assertRedirect()` or `followRedirect()` on that:
+
+```php
+$this->visit('/search')
+    ->submit('form', ['q' => 'Curie'])
+    ->assertSee('Results for Curie');
+```
+
+A `click()` on the submit button of such a form does the same. If the button has an `onClick` handler, the click event goes first and then the form, as in the browser, unless `phem:prevent` cancels the click. It only works on a page from `visit()`: a mounted component has no browser to send the form, so the test fails. A form with `method="dialog"` sends no request, so `submit()` fails on it too.
 
 ### Upload Files
 
@@ -206,11 +216,15 @@ Each `$this->visit()` starts a new browser. To open another page in the same bro
 
 ### Sign In Users and Watch Their Pages
 
-Here the login page is a Phem page whose `onSubmit` handler calls `Security::login()` and redirects. A Symfony `form_login` has no Phem handler, so `submit()` can't send it.
+Here the login page is the `form_login` page from [Sign In With a Login Form](security.md#sign-in-with-a-login-form). Its form has no `onSubmit` handler, so `submit()` sends it to the firewall's `check_path`, just like the browser, and the firewall answers with a redirect to the target path:
 
 ```php
-$customer = $this->visit('/login')->submit('form', ['email' => 'ada@example.com'])->followRedirect();
-$staff = $this->visit('/login')->submit('form', ['email' => 'staff@example.com'])->followRedirect();
+$customer = $this->visit('/login')
+    ->submit('form', ['_username' => 'ada@example.com', '_password' => 'secret'])
+    ->followRedirect();
+$staff = $this->visit('/login')
+    ->submit('form', ['_username' => 'staff@example.com', '_password' => 'secret'])
+    ->followRedirect();
 
 $bag = $customer->visit('/bag');
 $staff->visit('/admin/products/5')->click('#hide');

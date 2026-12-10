@@ -95,6 +95,7 @@ use Phem\Rendering\TemplateComponentRenderer;
 use Phem\Reply;
 use Phem\Routing\ControllersLoader;
 use Phem\Routing\PageLoader;
+use Phem\Routing\LoginCheckPaths;
 use Phem\Routing\PageRoutes;
 use Phem\Routing\PageRoutesLoader;
 use Phem\Routing\PageRouteValues;
@@ -600,8 +601,12 @@ return static function (ContainerConfigurator $container): void {
         ->args([service('.inner'), service('phem.route_loader')]);
 
     // The event routes, and the pages of the route files, after all the imports.
+    // The check_path of each form_login and json_login (see LoginCheckPathPass).
+    $services->set('phem.login_check_paths', LoginCheckPaths::class)
+        ->args([[]]);
+
     $services->set('phem.page_routes', PageRoutes::class)
-        ->args([service('phem.manifest'), service('phem.metadata'), service('parameter_bag')->nullOnInvalid()]);
+        ->args([service('phem.manifest'), service('phem.metadata'), service('parameter_bag')->nullOnInvalid(), service('phem.login_check_paths')]);
 
     $services->set('phem.route_loader.pages', PageRoutesLoader::class)
         ->decorate('routing.loader')
