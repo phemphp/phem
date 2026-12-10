@@ -16,8 +16,10 @@ namespace Phem\Test;
 use Phem\BrowserEventDispatcher;
 use Phem\DependencyInjection\TestPublisherPass;
 use Phem\DependencyInjection\TestServerErrorsPass;
+use Phem\Handler\ObjectIdentifier;
 use Phem\Http\FeedStreams;
 use Phem\Metadata\ComponentMetadata;
+use Phem\Path\EntityFinder;
 use Phem\Rendering\EventRenderer;
 use Phem\Rendering\FeedIdentity;
 use Phem\Rendering\Renderer;
@@ -28,11 +30,14 @@ use Phem\Stream\MemoryPublisher;
 use Phem\Test\Internal\Browser;
 use Phem\Test\Internal\ComponentDriver;
 use Phem\Test\Internal\ComponentToken;
+use Phem\Test\Internal\EntityProps;
 use Phem\Test\Internal\ErrorPageDriver;
+use Phem\Test\Internal\FirewallUserProviders;
 use Phem\Test\Internal\FormSubmission;
 use Phem\Test\Internal\PageDriver;
 use Phem\Test\Internal\ServerErrors;
 use Phem\Test\Internal\TestLogin;
+use Phem\Test\Internal\UserRefresher;
 use Phem\Upload\UploadController;
 use Phem\Upload\UploadResolver;
 use PHPUnit\Framework\Attributes\After;
@@ -75,6 +80,11 @@ trait InteractsWithPhem
      * that signs the user in or out changes the user of the next events of this component only.
      * With no user, the component starts with no token.
      *
+     * The services reset before each event, as between two requests. Then each entity prop (also
+     * the entities of an array or a Collection prop) is found again by its identifier, and the
+     * user is loaded again with the user provider of its firewall: the handler gets managed
+     * objects, as in a request. A firewall that the app does not have fails at the first event.
+     *
      * @param class-string|string  $component the class of a class component, or the name of a function component
      * @param array<string, mixed> $props
      * @param UserInterface|null   $user      the user to sign in, or null for an anonymous user
@@ -96,6 +106,8 @@ trait InteractsWithPhem
         $identity = $container->get('phem.feed_identity');
         $uploads = $container->get('phem.controller.upload');
         $resolver = $container->get('phem.upload_resolver');
+        $identifier = $container->has('phem.object_identifier') ? $container->get('phem.object_identifier') : null;
+        $finder = $container->has('phem.entity_finder') ? $container->get('phem.entity_finder') : null;
         \assert($renderer instanceof Renderer && $accessor instanceof StateAccessor && $codec instanceof StateCodec && $dispatcher instanceof BrowserEventDispatcher && $metadata instanceof ComponentMetadata && $events instanceof EventRenderer && $identity instanceof FeedIdentity);
 
         $token = null !== $user ? $this->phemLogin()->token($user, $firewall) : null;
@@ -115,7 +127,8 @@ trait InteractsWithPhem
             new FeedStreams($identity),
             $uploads instanceof UploadController ? $uploads : null,
             $resolver instanceof UploadResolver ? $resolver : null,
-            $tokens instanceof TokenStorageInterface ? new ComponentToken($tokens, $token) : null,
+            $tokens instanceof TokenStorageInterface ? new ComponentToken($tokens, $token, new UserRefresher(new FirewallUserProviders($container), $identifier instanceof ObjectIdentifier ? $identifier : null)) : null,
+            new EntityProps($identifier instanceof ObjectIdentifier ? $identifier : null, $finder instanceof EntityFinder ? $finder : null),
         ));
     }
 

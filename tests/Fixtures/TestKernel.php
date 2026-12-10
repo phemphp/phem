@@ -14,6 +14,7 @@ declare(strict_types=1);
 namespace Phem\Tests\Fixtures;
 
 use Phem\Test\TestKernel as PhemTestKernel;
+use Phem\Tests\Fixtures\Shop\ShopCustomers;
 use Symfony\Bundle\FrameworkBundle\Controller\RedirectController;
 use Symfony\Bundle\SecurityBundle\SecurityBundle;
 use Symfony\Bundle\TwigBundle\TwigBundle;
@@ -41,8 +42,9 @@ final class TestKernel extends PhemTestKernel
             $bundles[] = new DoctrineBundle();
         }
 
-        // A firewall with a logout (see LogoutHistoryTest), and a firewall with a form login (see FormLoginTest).
-        if ('security' === $this->environment || 'form_login' === $this->environment) {
+        // A firewall with a logout (see LogoutHistoryTest), a firewall with a form login (see
+        // FormLoginTest), and a firewall with a provider of user entities (see DoctrinePropsTest).
+        if (\in_array($this->environment, ['security', 'form_login', 'doctrine'], true)) {
             $bundles[] = new SecurityBundle();
         }
 
@@ -132,18 +134,35 @@ final class TestKernel extends PhemTestKernel
             $container->extension('framework', ['session' => ['storage_factory_id' => 'session.storage.factory.mock_file']]);
             $container->extension('security', [
                 'password_hashers' => [InMemoryUser::class => 'plaintext'],
-                'providers' => ['users' => ['memory' => ['users' => [
-                    'Ada' => ['password' => 'ada'],
-                    'Marie' => ['password' => 'marie'],
-                ]]]],
-                'firewalls' => ['main' => [
-                    'lazy' => true,
-                    'provider' => 'users',
-                    'http_basic' => null,
-                    'logout' => ['path' => '/logout', 'target' => '/flash/shop', 'clear_site_data' => ['cookies']],
-                ]],
+                // The `admin` firewall has its own provider: a mounted component loads its user
+                // again with the provider of its firewall only (see SignInTest).
+                'providers' => [
+                    'users' => ['memory' => ['users' => [
+                        'Ada' => ['password' => 'ada'],
+                        'Marie' => ['password' => 'marie'],
+                    ]]],
+                    'admins' => ['memory' => ['users' => ['Root' => ['password' => 'root']]]],
+                ],
+                'firewalls' => [
+                    'admin' => ['pattern' => '^/admin', 'lazy' => true, 'provider' => 'admins', 'http_basic' => null],
+                    'main' => [
+                        'lazy' => true,
+                        'provider' => 'users',
+                        'http_basic' => null,
+                        'logout' => ['path' => '/logout', 'target' => '/flash/shop', 'clear_site_data' => ['cookies']],
+                    ],
+                ],
             ]);
             $container->services()->set(ScientistVoter::class)->tag('security.voter');
+        }
+
+        if ('doctrine' === $this->environment) {
+            // The users are ShopCustomer entities of the entity manager of the test.
+            $container->services()->set(ShopCustomers::class)->autowire();
+            $container->extension('security', [
+                'providers' => ['customers' => ['id' => ShopCustomers::class]],
+                'firewalls' => ['main' => ['lazy' => true, 'provider' => 'customers']],
+            ]);
         }
 
         if ('form_login' === $this->environment) {
@@ -194,12 +213,17 @@ final class TestKernel extends PhemTestKernel
             ->set(ScientistFinder::class)
             ->set(Chat::class)
             ->set(FixtureFinder::class)->autowire()
-            // The #[Path] entity props of the fixture pages get their entities from ScientistFinder,
-            // and the feeds of chat.phem get their messages from Chat.
-            ->alias('phem.entity_finder', FixtureFinder::class)
-            ->alias('phem.object_identifier', Chat::class)
             ->set('logger', RecordingLogger::class)
                 ->public();
+
+        // The #[Path] entity props of the fixture pages get their entities from ScientistFinder,
+        // and the feeds of chat.phem get their messages from Chat. The `doctrine` environment
+        // keeps the Doctrine services of Phem (see DoctrinePropsTest).
+        if ('doctrine' !== $this->environment) {
+            $container->services()
+                ->alias('phem.entity_finder', FixtureFinder::class)
+                ->alias('phem.object_identifier', Chat::class);
+        }
     }
 
     protected function configureRoutes(RoutingConfigurator $routes): void

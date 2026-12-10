@@ -139,6 +139,58 @@ final class SignInTest extends KernelTestCase
         $this->mount(self::USER_SWITCH, user: self::ada())->click('#edit');
     }
 
+    public function testEachEventGetsTheUserOfTheUserProvider(): void
+    {
+        $this->mount(self::USER_SWITCH, user: new InMemoryUser('Ada', null))
+            ->assertSee('Ada')
+            ->assertSee('given')
+            ->click('#tick')
+            ->assertSee('Ada')
+            ->assertSee('provider');
+    }
+
+    public function testAUserThatNoProviderKnowsStaysForTheEvents(): void
+    {
+        $this->mount(self::USER_SWITCH, user: new InMemoryUser('Grace', null))
+            ->click('#tick')
+            ->assertSee('Grace')
+            ->assertSee('given');
+    }
+
+    public function testEachEventGetsTheUserOfTheProviderOfTheFirewall(): void
+    {
+        $this->mount(self::USER_SWITCH, user: new InMemoryUser('Root', null), firewall: 'admin')
+            ->click('#tick')
+            ->assertSee('Root')
+            ->assertSee('provider');
+
+        // The provider of the `main` firewall knows Ada, the provider of `admin` does not.
+        $this->mount(self::USER_SWITCH, user: new InMemoryUser('Ada', null), firewall: 'admin')
+            ->click('#tick')
+            ->assertSee('Ada')
+            ->assertSee('given');
+    }
+
+    public function testAUserThatAHandlerSignsInIsLoadedWithTheProviderOfTheirFirewall(): void
+    {
+        // Mounted with the `main` firewall, whose provider does not know Root.
+        $this->mount(self::USER_SWITCH)
+            ->click('#sign-in-admin')
+            ->click('#tick')
+            ->assertSee('Root')
+            ->assertSee('provider');
+    }
+
+    public function testMountWithAnUnknownFirewallFailsAtTheFirstEvent(): void
+    {
+        $switch = $this->mount(self::USER_SWITCH, user: self::ada(), firewall: 'admn');
+
+        $this->expectException(\LogicException::class);
+        $this->expectExceptionMessage('The app has no firewall "admn"');
+
+        $switch->click('#tick');
+    }
+
     public function testVisitWithAUserSendsTheSessionOfTheUser(): void
     {
         $this->visit('/granted/scientists/Ada', user: self::ada())

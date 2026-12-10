@@ -279,6 +279,8 @@ public function testAViewerCannotAddATask(): void
 
 The user is signed in before the first render, so `#[CurrentUser]` in a `mount()` method, `Security::getUser()`, `app.user` in Twig and your voters all see them, in the first render and in every event.
 
+Before each event, the tester loads the user again, as a request does. See [Replace a Service in a Test](#replace-a-service-in-a-test) for the details.
+
 Each mounted component keeps its own user, as if it had its own browser. Mounting a component without `user:` gives an anonymous one, even when another component of the same test has a user, so you can compare two users side by side:
 
 ```php
@@ -426,7 +428,24 @@ self::getContainer()->get(Limits::class)->max = 1;
 $counter->click('button')->click('button')->assertState('count', 1);
 ```
 
-Services reset (`kernel.reset`) before each event, as they do between two requests. The component's signed-in user is the exception: it stays, as the session keeps it.
+Services reset (`kernel.reset`) before each event, as they do between two requests. The component's signed-in user is the exception: they stay signed in, as the session keeps them.
+
+The reset clears the Doctrine entity managers, so the entities you passed as props would be detached. To keep your handler working as it does on a real request, the tester finds each entity prop again by its identifier before each event, including the entities in an array prop or a Doctrine `Collection` prop. The handler gets a managed entity, and it can save a new entity related to it:
+
+```php
+$order = new Order();
+$entityManager->persist($order);
+$entityManager->flush();
+
+$this->mount(AddOrderLine::class, ['order' => $order])
+    ->click('#add')
+    ->click('#add')
+    ->assertState('added', 2);
+```
+
+A new entity that has no identifier yet, a value that isn't an entity, and an entity that your test removed stay the same object.
+
+The signed-in user gets the same treatment: before each event, the tester loads them again with the user provider of their firewall (or all your providers when that firewall names none), as at the start of a request. That's the `firewall:` you passed to `mount()`, or the firewall of a user that a handler signed in. So a voter that compares users with `===` sees the same object as the entities your handler loads. A user that no provider knows (a test user that isn't in the database) and a new user entity you didn't save stay as you gave them, and the roles of `user:` stay too. A `firewall:` that your app doesn't have fails at the first event.
 
 ## Test With a Real Browser
 

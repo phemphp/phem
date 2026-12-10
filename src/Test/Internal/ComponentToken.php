@@ -29,12 +29,14 @@ final class ComponentToken
     public function __construct(
         private readonly TokenStorageInterface $tokens,
         private ?TokenInterface $token = null,
+        private readonly UserRefresher $users = new UserRefresher(),
     ) {
     }
 
     /**
      * Runs the callback with the token of the component in the storage. The reset of the
-     * services before the callback does not remove it, and a token that the callback sets (a
+     * services before the callback does not remove it, and its user is loaded again with the user
+     * provider of the firewall after the reset, as at the start of a request. A token that the callback sets (a
      * handler that calls Security::login() or Security::logout()) stays for the next events.
      *
      * @template T
@@ -49,7 +51,11 @@ final class ComponentToken
         $started = false;
 
         try {
-            $resetter?->reset();
+            if (null !== $resetter) {
+                $resetter->reset();
+                $this->users->refresh($this->token);
+            }
+
             $this->tokens->setToken($this->token);
             $started = true;
 

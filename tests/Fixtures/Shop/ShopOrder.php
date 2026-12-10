@@ -24,6 +24,10 @@ class ShopOrder
     #[ORM\Id, ORM\GeneratedValue, ORM\Column]
     public ?int $id = null;
 
+    /** The customer of the order (see DoctrinePropsTest). */
+    #[ORM\ManyToOne(targetEntity: ShopCustomer::class)]
+    public ?ShopCustomer $owner = null;
+
     /** @var Collection<int, ShopTag> */
     #[ORM\ManyToMany(targetEntity: ShopTag::class)]
     public Collection $tags;

@@ -75,6 +75,7 @@ final class ComponentDriver implements Driver
         private readonly ?UploadController $uploads = null,
         private readonly ?UploadResolver $resolver = null,
         private readonly ?ComponentToken $token = null,
+        private readonly EntityProps $entities = new EntityProps(),
     ) {
         $this->state = new PageState();
         // As the end of the stream of a page: the `<Suspense>` boundaries that are not lazy show
@@ -105,7 +106,8 @@ final class ComponentDriver implements Driver
     }
 
     /**
-     * Sends the event, after the reset of the services.
+     * Sends the event, after the reset of the services. The entities of the props are found again
+     * and the user is loaded again (see EntityProps and UserRefresher), as in a request.
      *
      * @param list<string>                                         $handlers
      * @param array<string, mixed>                                 $event
@@ -165,7 +167,8 @@ final class ComponentDriver implements Driver
     private function run(Request $request, array $handlers, array $event, array $bound, array $stale, array $items, ResolvedUploads $uploads): EventResult
     {
         return $this->within($request, function (Request $request) use ($handlers, $event, $bound, $stale, $items, $uploads): EventResult {
-            $tree = new Tree($this->component, $this->state->fibers, $this->props, shape: $this->state->shape, feedItems: $items);
+            // After the reset of the services: the handler gets managed entities.
+            $tree = new Tree($this->component, $this->state->fibers, $this->entities->reload($this->props), shape: $this->state->shape, feedItems: $items);
 
             // As the browser sends them: JSON values.
             $bound = json_decode(json_encode((object) $bound, \JSON_THROW_ON_ERROR), true, 512, \JSON_THROW_ON_ERROR);
@@ -257,7 +260,7 @@ final class ComponentDriver implements Driver
 
     /**
      * Runs the callback with the user of this component signed in (see ComponentToken), after
-     * the reset of the services.
+     * the reset of the services. The user is loaded again after the reset.
      *
      * @template T
      *

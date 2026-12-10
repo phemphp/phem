@@ -63,20 +63,30 @@ final class CurrentUserPage
 
 // A handler that signs the user in or out, and a handler that needs a role: the token of a mounted
 // component stays for its next events, and for no other component (see SignInTest). No #[State]:
-// its mount() runs again with the user of each event.
+// its mount() runs again with the user of each event. `source` shows whether the user is the
+// object of the test (no password) or the user of the user provider.
 #[Component]
 final class UserSwitch
 {
     public string $name = '';
+    public string $source = '';
 
     public function mount(#[CurrentUser] ?UserInterface $user): void
     {
         $this->name = $user?->getUserIdentifier() ?? 'anonymous';
+        $this->source = $user instanceof InMemoryUser && null !== $user->getPassword() ? 'provider' : 'given';
     }
 
     public function signIn(Security $security): void
     {
         $security->login(new InMemoryUser('Marie', 'marie'));
+    }
+
+    // A user of the `admin` firewall, with no password: the next events load them again with the
+    // provider of that firewall.
+    public function signInAdmin(Security $security): void
+    {
+        $security->login(new InMemoryUser('Root', null), 'http_basic', 'admin');
     }
 
     public function signOut(Security $security): void
@@ -98,7 +108,9 @@ final class UserSwitch
         return (
             <div>
                 <span id="user">{{ name }}</span>
+                <span id="source">{{ source }}</span>
                 <button id="sign-in" onClick={{ signIn }}>Sign in</button>
+                <button id="sign-in-admin" onClick={{ signInAdmin }}>Sign in as admin</button>
                 <button id="sign-out" onClick={{ signOut }}>Sign out</button>
                 <button id="tick" onClick={{ tick }}>Tick</button>
                 <button id="edit" onClick={{ edit }}>Edit</button>
