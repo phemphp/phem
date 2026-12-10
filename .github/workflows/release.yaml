@@ -1,5 +1,6 @@
 name: Release
-# Sets the version of the compiler, commits it to main as github-actions[bot], tags v<version>,
+# Sets the version of the compiler, puts the version heading over the unreleased entries of
+# CHANGELOG.md, commits them to main as github-actions[bot], tags v<version>,
 # drafts the GitHub release, and dispatches the build of the phemc binaries (phemc.yaml).
 # Run it with ./release.sh <version>. A dispatch again after a partial failure resumes from the tag.
 on:
@@ -73,6 +74,26 @@ jobs:
           sed -i -E "0,/^version = \".*\"$/s//version = \"${VERSION}\"/" compiler/Cargo.toml
           grep -q "^version = \"${VERSION}\"$" compiler/Cargo.toml
           cargo update --workspace --manifest-path compiler/Cargo.toml
+      - name: Date the changelog entries
+        if: steps.state.outputs.resume != 'true' && steps.classify.outputs.prerelease != 'true'
+        # Puts "## <version> (<date>)" over the entries of "## Unreleased". With no entries, the
+        # version gets no heading. A pre-release leaves them for its final release.
+        run: |
+          set -euo pipefail
+          heading="## ${VERSION} ($(date -u +%F))"
+          awk -v heading="${heading}" '
+            state == 1 && NF {
+              if ($0 !~ /^## /) { print heading; print ""; moved = 1 }
+              state = 2
+            }
+            { print }
+            state == 0 && $0 == "## Unreleased" { state = 1 }
+            END {
+              if (state == 0) { print "CHANGELOG.md has no \"## Unreleased\" heading" > "/dev/stderr"; exit 1 }
+              print (moved ? "Added: " heading : "No unreleased entries") > "/dev/stderr"
+            }
+          ' CHANGELOG.md > CHANGELOG.md.new
+          mv CHANGELOG.md.new CHANGELOG.md
       - name: Commit and tag
         if: steps.state.outputs.resume != 'true'
         run: |
@@ -80,7 +101,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           if [[ -n "$(git status --porcelain)" ]]; then
-            git commit --quiet -m "Prepare release ${VERSION} [skip ci]" -- compiler/Cargo.toml compiler/Cargo.lock
+            git commit --quiet -m "Prepare release ${VERSION} [skip ci]" -- compiler/Cargo.toml compiler/Cargo.lock CHANGELOG.md
             git push origin HEAD:main
           fi
           git tag -a "v${VERSION}" -m "Version ${VERSION}"

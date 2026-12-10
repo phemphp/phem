@@ -26,7 +26,7 @@ Pick a version with the arrow keys (or `j` and `k`) and press **Enter**. Pick `o
 The script then runs each step and shows the progress of each workflow:
 
 1. It asks you to confirm the version.
-2. It dispatches the `Release` workflow and watches it. The workflow sets the compiler version, commits it to `main`, creates the tag, drafts the GitHub release, and starts `phemc.yaml`.
+2. It dispatches the `Release` workflow and watches it. The workflow sets the compiler version, puts a `## <version> (<date>)` heading over the entries under `## Unreleased` in `CHANGELOG.md`, commits both to `main`, creates the tag, drafts the GitHub release, and starts `phemc.yaml`. A release with no unreleased entries gets no heading, and a pre-release leaves the entries for its final release.
 3. It watches `phemc.yaml`, which builds the `phemc` binaries (Linux x86_64 and aarch64, macOS arm64 and x86_64, Windows x86_64), attests them, and uploads them with `phemc-checksums.txt` to the release.
 4. It checks that the release has all the binaries and `phemc-checksums.txt`.
 5. It asks you to publish the draft release. `vendor/bin/phemc` only downloads from a published release. If you answer `No`, the script prints the command to publish it later.

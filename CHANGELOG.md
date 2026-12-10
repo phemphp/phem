@@ -8,6 +8,8 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+## 0.23.0 (2026-12-10)
+
 - **Breaking** The toasts of a page-load redirect (a `mount()` that returns a `RedirectTo`) wait
   in the flash bag of Symfony, not in a session attribute of Phem (`_phem_flash`). The other
   browser events of the redirect (an announcement, a custom event) stay in a session attribute
@@ -96,6 +98,9 @@ that break the code of an application start with **Breaking**.
   before. Fixes #16.
 - A handler that a class component inherits from a parent class gets its services. Phem looked
   for the services of the parent class, so the event failed with "requires the argument".
+
+## 0.22.1 (2026-12-09)
+
 - A `Select` (`phem-select`) or a `RadioGroup` (`phem-radio-group`) bound with `phem:bind` sends
   a choice of the value that it had in the first render of the page. The controller kept the
   `value` attribute of its input, so after another choice the browser saw the first value as
@@ -113,6 +118,8 @@ that break the code of an application start with **Breaking**.
   the pointer leaves it. The focus goes to the body, as in Base UI, so the trigger shows no
   focus ring after a mouse-only use. Escape, the keys and a submenu still return the focus to
   the trigger (#26).
+
+## 0.22.0 (2026-12-08)
 
 - A page gets a request header in a `#[Header]` property: `#[Header('Save-Data')] public bool
   $saveData = false;`. A `bool` property is true when the request has the header, and a `string`
@@ -135,6 +142,8 @@ that break the code of an application start with **Breaking**.
   submenus in its popup when it connects. When a menu loses its controller and stays in the page
   (a morph removes its `data-controller`), its submenus render again as root menus.
 
+## 0.21.2 (2026-12-08)
+
 - Go to definition of the language server works on the built-in Twig filters, functions and
   tests: it opens their `new TwigFilter()` declaration in `vendor/` (`{{ s|upper }}` opens
   Twig's `CoreExtension`, `path()` opens Symfony's `RoutingExtension`). The language server also
@@ -142,10 +151,14 @@ that break the code of an application start with **Breaking**.
   complete, show their signature (also with a method of a runtime class or of a parent class), and
   go to their declaration. See [Editors](docs/editors.md#what-the-language-server-does).
 
+## 0.21.1 (2026-12-07)
+
 - The default of `phem.cache.souin.url` is `http://localhost:2019/souin-api/souin`, the Caddy
   admin endpoint. Caddy's cache-handler serves the Souin API there, not on the site, so the old
   default `http://localhost/souin-api/souin` reached PHP, and each purge failed with a 404. Remove
   the old URL from the config of an app, or set the URL of the admin endpoint.
+
+## 0.21.0 (2026-12-07)
 
 - A redirect of a handler of a page in a `phem:modal` to the page under the modal (the same path,
   with no query or the same query) closes the modal, as Back does. The page under keeps its state
@@ -182,6 +195,8 @@ that break the code of an application start with **Breaking**.
   `<FieldControl type="date" phem:bind={{ dueAt }} />`, renders the date in the format of its
   type (`2027-03-15`). Before, it rendered the full date and time, and the browser showed an
   empty field after each update of the server.
+
+## 0.20.0 (2026-12-07)
 
 - **Breaking** The `phem` controller keeps the state of the page and its signature in memory: it
   reads the `data-phem-state-value` and `data-phem-signature-value` attributes of the root when
@@ -246,6 +261,8 @@ that break the code of an application start with **Breaking**.
   resets the margins (the preflight of Tailwind CSS sets `margin: 0`): the default rule of
   `phem.css` sets `margin: auto` on the dialog. Before, the modal showed at the top left.
 
+## 0.19.0 (2026-12-07)
+
 - The events of a page in a `phem:modal` send the `X-Phem-Modal: 1` header too, as the request
   that opens it. A page that renders less in a modal (it checks the header) renders the same
   tree in its events, so its components keep their state: before, a bound field got its old
@@ -271,6 +288,9 @@ that break the code of an application start with **Breaking**.
   a bound value with no chip is not lost. A bound multiple `Combobox` keeps the choices in the
   browser: its choices show no pending chip. An `<input>` `hiddenInput` keeps only the first value
   of a range, and `phem-slider` warns in the console.
+
+## 0.18.0 (2026-12-07)
+
 - `data-phem-guard-unsaved={{ expr }}` on a `data-phem-guard` element makes the guard ask while
   the value is true, even when no field is dirty: with `phem:live`, or after another event of the
   page, the server has every bound value, but the changes are not saved. All the questions of the
@@ -305,6 +325,9 @@ that break the code of an application start with **Breaking**.
   says to set `PHEM_XDEBUG=1`. The new `--no-xdebug`
   option of `phemc build` leaves the map as it is. The test kernel (`Phem\Test\TestKernel`)
   uses it, so a test build does not replace the map of the app.
+
+## 0.17.0 (2026-12-06)
+
 - A push can show a toast in the other browsers: `$streams->toPage(BoardPage::class,
   ['project' => $project])->toast('Ana moved PHEM-12 to Review', title: 'Board')`. It takes the
   arguments of `Reply::toast()` and shows in the `phem-toast` element of each page, with no
@@ -316,6 +339,8 @@ that break the code of an application start with **Breaking**.
   refresh show it. `ComponentTester::receive()` collects the pushed toasts for `assertToast()`.
 - **Breaking** `Toasts::MAX_DURATION` moved to `Toast::MAX_DURATION`, and the checks of a toast
   to `Toast::create()`.
+
+## 0.16.3 (2026-12-06)
 
 - The subject of an `#[IsGranted]` on a page can name a `#[Path]` property:
   `#[IsGranted('PROJECT_VIEW', subject: 'project')]` on `#[Page('/p/{key:project}')]` with
@@ -336,11 +361,15 @@ that break the code of an application start with **Breaking**.
   status, as Symfony does (`HttpException::fromStatusCode()`): a `NotFoundHttpException` for a
   404, not a plain `HttpException`.
 
+## 0.16.2 (2026-12-06)
+
 - A `phem-toggle` switch (a `Phem\Ui\SwitchRoot`) can be the `switch` target of `phem-theme`:
   `<label data-controller="phem-theme"><SwitchRoot data-phem-theme-target="switch"><SwitchThumb /></SwitchRoot> Dark mode</label>`.
   It is on when the current theme is dark (also with `system`), after a change in another switch
   or tab and after a morph. Turning it on stores `dark`, and turning it off stores `light`. The
   Switch examples of `Phem\Ui` have a dark mode switch.
+
+## 0.16.0 (2026-12-06)
 
 - A `<title>` written directly in the `<head>` of a document is its default title, as in a
   `<Head>`: `phemc` no longer reports W005 for it, and the `<Head>` of a page replaces it. When
@@ -370,6 +399,9 @@ that break the code of an application start with **Breaking**.
 - A Turbo preview (a page from the Turbo cache, shown until the new page renders) sends no event:
   its phem root starts only on the rendered page. Before, a preview could load its `<Suspense>`
   boundaries and send its `onVisible` and `onPoll` events, and the new page sent them again.
+
+## 0.15.0 (2026-12-06)
+
 - A component gets a stable id with `#[Id]`, on a string property or on a parameter of a function
   component (`#[Id] public string $id;`). The id comes from the position of the instance in the
   tree (or its `key`), so it is the same in each request and after each event, and two instances
@@ -400,6 +432,8 @@ that break the code of an application start with **Breaking**.
   this event is never cached. The content of a boundary is no longer in the cached HTML, so put
   the content that search engines must see outside the boundaries. A PWA copy of the page
   holds the fallbacks.
+
+## 0.14.0 (2026-12-04)
 
 - The Back button no longer shows a private page after a logout. A logout of a Symfony firewall
   (`LogoutEvent`), `$reply->clearHistory()` in a handler, or `Phem\BrowserHistory::clear()`
