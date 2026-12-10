@@ -21,10 +21,14 @@ test-js: ## Run the tests of the phem Stimulus controller (Vitest, jsdom)
 # the tests parse all its .phem files. node_modules stays in a volume: the host and the container
 # need different tree-sitter binaries. The tree-sitter binary needs glibc 2.39 (Debian trixie), and
 # the image has the C compiler of `tree-sitter test`. The binary stays in the volume, so the recipe
-# downloads it only for a new version of tree-sitter-cli.
+# downloads it only for a new version of tree-sitter-cli. In a git worktree, .git is a file that
+# points into the .git directory of the main checkout, so the recipe also mounts that directory at
+# the same path (docs-build does the same).
+GIT_COMMON_DIR = $(shell git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)
+
 test-grammar: ## Run the tests of the Tree-sitter grammar: the parser in src/ is up to date, the corpus tests, and all the valid .phem files parse
 	docker run --rm -e NPM_CONFIG_UPDATE_NOTIFIER=false -e NPM_CONFIG_LOGLEVEL=warn \
-		-v "$(CURDIR):/repo" -v phem-tree-sitter-node-modules:/repo/editors/tree-sitter-phem/node_modules -w /repo/editors/tree-sitter-phem node:22-trixie sh -c ' \
+		-v "$(CURDIR):/repo" $(if $(GIT_COMMON_DIR),-v "$(GIT_COMMON_DIR):$(GIT_COMMON_DIR)") -v phem-tree-sitter-node-modules:/repo/editors/tree-sitter-phem/node_modules -w /repo/editors/tree-sitter-phem node:22-trixie sh -c ' \
 		git config --global --add safe.directory /repo && \
 		npm install --ignore-scripts --no-fund --no-audit && \
 		cd node_modules/tree-sitter-cli && \
@@ -102,7 +106,7 @@ phpstorm-publish: lsp ## Build, verify and publish a new version of the PhpStorm
 # gets the repository. git gives the "Last updated" date of each page. node_modules stays in a
 # volume: the host and the container need different native binaries.
 DOCS_NODE = docker run --rm $(DOCS_FLAGS) -e NPM_CONFIG_UPDATE_NOTIFIER=false -e NPM_CONFIG_LOGLEVEL=warn \
-	-v "$(CURDIR):/repo" -v phem-website-node-modules:/repo/website/node_modules -w /repo/website node:22-alpine sh -c ' \
+	-v "$(CURDIR):/repo" $(if $(GIT_COMMON_DIR),-v "$(GIT_COMMON_DIR):$(GIT_COMMON_DIR)") -v phem-website-node-modules:/repo/website/node_modules -w /repo/website node:22-alpine sh -c ' \
 		apk add --no-cache git > /dev/null && git config --global --add safe.directory /repo && \
 		npm ci --no-fund --no-audit &&
 

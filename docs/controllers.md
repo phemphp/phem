@@ -1331,7 +1331,40 @@ Pressing an item and moving it 5 px starts a drag. A line marks where the item w
 `id` is the item's `data-phem-sortable-id`, `index` is its new position (from 0), and `list` is the list's `list` value. Dropping an item where it was sends nothing, and Escape cancels the drag. After the update, the list shows the server's order, so an item your handler didn't move goes back.
 
 > [!WARNING]
-> The browser builds the detail, so validate it in your handler, as the example does.
+> The browser builds the detail, so validate it in your handler, as the example does, or map it with `#[MapDetail]`.
+
+Instead of checking each key, map the detail to a class with `#[MapDetail]`. The Serializer keeps the JSON types and the Validator checks the constraints. A detail that isn't valid fails the event with a 400, and the handler doesn't run (see [Map the Detail to an Object](events.md#map-the-detail-to-an-object)):
+
+```php
+use Symfony\Component\Validator\Constraints as Assert;
+
+final class MoveCard
+{
+    public function __construct(
+        #[Assert\NotBlank] public readonly string $id,
+        #[Assert\PositiveOrZero] public readonly int $index,
+        #[Assert\NotBlank] public readonly string $list,
+    ) {
+    }
+}
+```
+
+```php
+use Phem\Attribute\MapDetail;
+
+public function move(#[MapDetail] MoveCard $move): void
+{
+    if (!isset($this->columns[$move->list])) {
+        return;
+    }
+
+    foreach ($this->columns as $name => $cards) {
+        $this->columns[$name] = array_values(array_diff($cards, [$move->id]));
+    }
+
+    array_splice($this->columns[$move->list], min($move->index, \count($this->columns[$move->list])), 0, [$move->id]);
+}
+```
 
 ### Handles and Touch
 
@@ -2846,7 +2879,7 @@ public function undo(Event $e, Reply $reply): void
 ```
 
 > [!WARNING]
-> The browser builds the detail (`{"action": "Undo", "id": "delete-7", "data": {"item": 7}}`), so validate it in your handler as you would `$e->value`.
+> The browser builds the detail (`{"action": "Undo", "id": "delete-7", "data": {"item": 7}}`), so validate it in your handler as you would `$e->value`, or map it to a class with `#[MapDetail]` (see [Map the Detail to an Object](events.md#map-the-detail-to-an-object)).
 
 ### Show Data in a Toast
 
