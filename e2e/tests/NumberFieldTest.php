@@ -25,11 +25,9 @@ final class NumberFieldTest extends E2eTestCase
 {
     public function testTheUserTypesANumberInTheFormatOfTheLocale(): void
     {
-        $page = $this->visit('/number-field');
-        self::assertResponseIsSuccessful();
+        $page = $this->visitTheField();
 
         $input = $page->locator('#amount');
-        expect($input)->toHaveValue('10');
         expect($input)->toHaveAttribute('aria-roledescription', 'Number field');
         expect($input)->toHaveAttribute('inputmode', 'numeric');
 
@@ -50,8 +48,7 @@ final class NumberFieldTest extends E2eTestCase
 
     public function testAButtonRepeatsTheStepWhileTheUserHoldsIt(): void
     {
-        $page = $this->visit('/number-field');
-        self::assertResponseIsSuccessful();
+        $page = $this->visitTheField();
 
         $input = $page->locator('#amount');
         $input->focus();
@@ -71,8 +68,7 @@ final class NumberFieldTest extends E2eTestCase
 
     public function testTheWheelChangesTheValueWhenTheInputHasTheFocus(): void
     {
-        $page = $this->visit('/number-field');
-        self::assertResponseIsSuccessful();
+        $page = $this->visitTheField();
 
         $input = $page->locator('#amount');
         $box = $input->boundingBox();
@@ -87,8 +83,7 @@ final class NumberFieldTest extends E2eTestCase
 
     public function testAPressInTheScrubAreaLocksThePointer(): void
     {
-        $page = $this->visit('/number-field');
-        self::assertResponseIsSuccessful();
+        $page = $this->visitTheField();
 
         $box = $page->locator('#area')->boundingBox();
         $mouse = $page->mouse();
@@ -109,8 +104,7 @@ final class NumberFieldTest extends E2eTestCase
     public function testAPressInTheScrubAreaWithNoMovementFocusesTheInput(): void
     {
         // With no pointer lock, the browser sends the click: the controller sends no second one.
-        $page = $this->visit('/number-field');
-        self::assertResponseIsSuccessful();
+        $page = $this->visitTheField();
 
         $page->evaluate('Element.prototype.requestPointerLock = undefined');
         $this->countClicks($page);
@@ -127,8 +121,7 @@ final class NumberFieldTest extends E2eTestCase
         // The movements of a locked pointer in a headless browser come with the moves back to the
         // center, so the script gives a lock with no movement, and the click of the browser does
         // not go to the label.
-        $page = $this->visit('/number-field');
-        self::assertResponseIsSuccessful();
+        $page = $this->visitTheField();
 
         $page->evaluate(<<<'JS'
             window.lockedOn ?? (() => {
@@ -160,8 +153,7 @@ final class NumberFieldTest extends E2eTestCase
 
     public function testEnterDoesNotFormatTheText(): void
     {
-        $page = $this->visit('/number-field');
-        self::assertResponseIsSuccessful();
+        $page = $this->visitTheField();
 
         $input = $page->locator('#amount');
         $input->fill('1234');
@@ -181,8 +173,7 @@ final class NumberFieldTest extends E2eTestCase
 
     public function testADragInTheScrubAreaChangesTheValue(): void
     {
-        $page = $this->visit('/number-field');
-        self::assertResponseIsSuccessful();
+        $page = $this->visitTheField();
 
         // The movements of a locked pointer in a headless browser come with the moves back to the
         // center. With no pointer lock, the controller reads the position of the pointer.
@@ -204,8 +195,7 @@ final class NumberFieldTest extends E2eTestCase
 
     public function testTheValueStaysAfterAnEvent(): void
     {
-        $page = $this->visit('/number-field');
-        self::assertResponseIsSuccessful();
+        $page = $this->visitTheField();
 
         $input = $page->locator('#amount');
         $input->focus();
@@ -217,6 +207,17 @@ final class NumberFieldTest extends E2eTestCase
         expect($page->locator('#raw'))->toHaveValue('20');
         expect($page->locator('#inc'))->toHaveAttribute('aria-label', 'Increase');
         self::assertSame('amount', $page->evaluate("document.getElementById('inc').getAttribute('aria-controls')"));
+    }
+
+    // Opens the page, and waits for the controller: it writes the value on connect, and it gets no
+    // event before. A fill before the connect gives "101234".
+    private function visitTheField(): PageInterface
+    {
+        $page = $this->visit('/number-field');
+        self::assertResponseIsSuccessful();
+        expect($page->locator('#amount'))->toHaveValue('10');
+
+        return $page;
     }
 
     // Counts the clicks on the label of the scrub area in `window.clicks` (the PHP client can run
