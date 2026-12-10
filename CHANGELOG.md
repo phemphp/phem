@@ -8,6 +8,10 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- Add the `#[MapDetail]` attribute: it maps the detail of a `phem:call` event (`onCall`) to a
+  typed object with the Serializer, and checks it with the Validator, as `#[MapForm]` does for a
+  form. A detail that is not valid stops the handler with a 400, and the log and the profiler
+  show the violations.
 - The `mount()` of a class component gets its parameters as a handler or a function page: the
   `Request`, services, `#[Autowire]`, `#[CurrentUser]` and the other value resolvers of Symfony.
   A page that needs the user in `mount()` no longer injects `Security` or `RequestStack` in its

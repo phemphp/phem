@@ -16,6 +16,7 @@ namespace Symfony\Component\DependencyInjection\Loader\Configurator;
 use Phem\Announcements;
 use Phem\Argument\CallableArguments;
 use Phem\Argument\CallValueResolver;
+use Phem\Argument\MapDetailValueResolver;
 use Phem\Argument\MapFormValueResolver;
 use Phem\Argument\PathValueResolver;
 use Phem\Argument\RequestAttributeValueResolver;
@@ -29,6 +30,7 @@ use Phem\Command\RenderCommand;
 use Phem\Command\WarmupCommand;
 use Phem\Controller\EventController;
 use Phem\Controller\PageController;
+use Phem\Detail\DetailMapper;
 use Phem\Dom\ClassAttribute;
 use Phem\Dom\ClassMerger;
 use Phem\Dom\UniqueClassMerger;
@@ -46,6 +48,7 @@ use Phem\Form\FormMapper;
 use Phem\Handler\BroadcastMiddleware;
 use Phem\Handler\HandlerFingerprint;
 use Phem\Handler\HandlerInvoker;
+use Phem\Handler\MapDetailMiddleware;
 use Phem\Handler\MapFormMiddleware;
 use Phem\Handler\RedirectMiddleware;
 use Phem\Handler\StreamsMiddleware;
@@ -258,6 +261,14 @@ return static function (ContainerConfigurator $container): void {
     $services->set('phem.form_mapper', FormMapper::class)
         ->args([service('serializer')->nullOnInvalid(), service('validator')->nullOnInvalid()]);
 
+    // The object of the detail that the map_detail middleware mapped and validated.
+    $services->set('phem.argument_resolver.map_detail', MapDetailValueResolver::class)
+        ->args([service('phem.detail_mapper')])
+        ->tag('controller.argument_value_resolver', ['priority' => 150, 'name' => MapDetailValueResolver::class]);
+
+    $services->set('phem.detail_mapper', DetailMapper::class)
+        ->args([service('serializer')->nullOnInvalid(), service('validator')->nullOnInvalid()]);
+
     // Before the EntityValueResolver of Doctrine (110): the entity is already in the value.
     $services->set('phem.argument_resolver.path', PathValueResolver::class)
         ->tag('controller.argument_value_resolver', ['priority' => 150, 'name' => PathValueResolver::class]);
@@ -297,6 +308,11 @@ return static function (ContainerConfigurator $container): void {
     $services->set('phem.handler_middleware.map_form', MapFormMiddleware::class)
         ->args([service('phem.form_mapper'), service('phem.state_validator')])
         ->tag('phem.handler_middleware', ['priority' => -60]);
+
+    // Before the transaction: a detail that is not valid opens no transaction.
+    $services->set('phem.handler_middleware.map_detail', MapDetailMiddleware::class)
+        ->args([service('phem.detail_mapper')])
+        ->tag('phem.handler_middleware', ['priority' => -65]);
 
     $services->set('phem.handler_middleware.transactional', TransactionalMiddleware::class)
         ->args([service('phem.transaction_runner')->nullOnInvalid()])

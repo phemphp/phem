@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace Phem\Handler;
 
+use Phem\Attribute\MapDetail;
 use Phem\Attribute\MapForm;
 
 /**
@@ -39,7 +40,7 @@ final class HandlerCall
 
         [$target, $bound] = self::unwrap($handler);
         $arguments = [...$bound, ...$arguments];
-        self::checkMapForm($target, \count($arguments));
+        self::checkMapped($target, \count($arguments));
 
         $call = function (mixed ...$rest) use ($target, $arguments): mixed {
             return $target(...$arguments, ...$rest);
@@ -68,18 +69,23 @@ final class HandlerCall
     }
 
     /**
-     * A #[MapForm] parameter gets the form of the event: an argument of the call can't give it.
+     * A #[MapForm] parameter gets the form of the event, and a #[MapDetail] parameter gets its
+     * detail: an argument of the call can't give them.
      */
-    private static function checkMapForm(\Closure $target, int $count): void
+    private static function checkMapped(\Closure $target, int $count): void
     {
+        $sources = [MapForm::class => ['MapForm', 'the form'], MapDetail::class => ['MapDetail', 'the detail']];
+
         $function = new \ReflectionFunction($target);
         foreach ($function->getParameters() as $i => $parameter) {
             if ($i >= $count) {
                 return;
             }
 
-            if ([] !== $parameter->getAttributes(MapForm::class)) {
-                throw new \LogicException(\sprintf('The parameter $%s of the handler "%s()" has #[MapForm]: the form gives its value, so the call in the markup can\'t give it an argument.', $parameter->getName(), $function->getName()));
+            foreach ($sources as $class => [$attribute, $source]) {
+                if ([] !== $parameter->getAttributes($class)) {
+                    throw new \LogicException(\sprintf('The parameter $%s of the handler "%s()" has #[%s]: %s gives its value, so the call in the markup can\'t give it an argument.', $parameter->getName(), $function->getName(), $attribute, $source));
+                }
             }
         }
     }

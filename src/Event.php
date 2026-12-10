@@ -41,7 +41,8 @@ final class Event
      * @param string|null             $text   the text of a `drop` or a `paste` (`text/plain`), or
      *                                        an empty string
      * @param mixed                   $detail the detail of a `call` (`onCall`). The browser makes
-     *                                        it, so the handler must check it, as `$value`
+     *                                        it, so the handler must check it, as `$value`, or map
+     *                                        it with #[MapDetail]
      */
     public function __construct(
         public readonly string $type,

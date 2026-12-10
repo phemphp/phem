@@ -1,0 +1,23 @@
+<?phem
+
+namespace App\Ui\Call;
+
+use Phem\Attribute\Page;
+use Phem\{Head, Node};
+
+use function App\Ui\Layout\Document;
+
+// The board in a page: the events of visit() go through the kernel, so a bad detail is a 400.
+#[Page('/board')]
+final class BoardPage
+{
+    public function render(): Node
+    {
+        return (
+            <Document>
+                <Head><title>Board</title></Head>
+                <Board />
+            </Document>
+        );
+    }
+}

@@ -198,7 +198,7 @@ Phem's browser client doesn't send these. Look for a proxy, a script or a test t
 
 | Status | Cause |
 | --- | --- |
-| `400` | The body isn't valid: not JSON, nested deeper than 8 levels, no handler, broken gzip, or files with no state. Also more than 100 stale components, 100 boundaries in one load or 100 feed items, or a feed item longer than 1024 bytes |
+| `400` | The body isn't valid: not JSON, nested deeper than 8 levels, no handler, broken gzip, or files with no state. Also more than 100 stale components, 100 boundaries in one load or 100 feed items, or a feed item longer than 1024 bytes. Also a `#[MapDetail]` detail that isn't valid (see [Map the Detail to an Object](events.md#map-the-detail-to-an-object)) |
 | `403` | The event comes from another origin |
 | `405` | A `POST` to the page has no `X-Phem-Event` header, and the page's route doesn't accept `POST` |
 | `415` | The `Content-Type` isn't JSON or `multipart/form-data`, or the `Content-Encoding` isn't `gzip`. A body with files can't use `gzip` |
