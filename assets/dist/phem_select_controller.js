@@ -2,6 +2,7 @@ import { Controller } from "@hotwired/stimulus"
 import { accessibleName } from "./phem_accname.js"
 import { joinAgent } from "./phem_agent_members.js"
 import { ClientState, OPEN_ATTRIBUTES } from "./phem_client_state.js"
+import { focusAfterClick } from "./phem_focus.js"
 import { modal } from "./phem_modal.js"
 import { Popup } from "./phem_popup.js"
 import { position, positionOptions, positionValues } from "./phem_position.js"
@@ -309,7 +310,8 @@ export default class PhemSelectController extends Controller {
     // A native `<label for>` would also click the trigger: the default is off.
     if (this.labelTargets.some((el) => el.contains(event.target))) {
       event.preventDefault()
-      if (!this.#disabled) this.triggerTargets[0]?.focus()
+      const trigger = this.triggerTargets[0]
+      if (trigger && !this.#disabled) focusAfterClick(trigger, event)
 
       return
     }

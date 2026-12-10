@@ -26,6 +26,13 @@ that break the code of an application start with **Breaking**.
   multipart sends the name of each file, and the line breaks go as CRLF. Before, the test failed
   with "The form has no onSubmit handler". The security docs show `form_login` as the login of a
   Phem app. Fixes #15.
+- A pointer click on the `<label>` of a `phem-radio-group` radio, on the `label` part of a
+  `phem-select`, or on the `<label>` of the parent checkbox of a `phem-checkbox-group` focuses the
+  radio, the trigger or the parent without the focus ring, as a click on the element itself (in
+  browsers that support the `focusVisible` option of `focus()`). The element matched
+  `:focus-visible` when the page had no focus before the click. A click with no pointer (a key, a
+  screen reader or a script) keeps the ring, as for `phem-toggle` (#27).
+
 - A handler parameter with `#[MapUploadedFile]` (`Phem\Attribute\MapUploadedFile`) gets the
   files of the event, validated against the constraints of the attribute: a flat list for an
   `array` parameter, one `UploadedFile` for an `UploadedFile` parameter. The `name` option takes
