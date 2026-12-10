@@ -8,6 +8,12 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- `agent.subscribe()` gives a person's click on a controller with a bound input (a switch, a
+  radio group, a select…) the person's source, such as `mouse`. Before, the `input` and `change`
+  events that the controller sends on its bound input turned the source into `programmatic`. A
+  component whose controller joins the bridge after `subscribe()` (a lazy controller that connects
+  after the page loaded) now reports its first change too: before, the bridge only learned its
+  state in that change, and the change was lost.
 - A handler parameter with `#[MapUploadedFile]` (`Phem\Attribute\MapUploadedFile`) gets the
   files of the event, validated against the constraints of the attribute: a flat list for an
   `array` parameter, one `UploadedFile` for an `UploadedFile` parameter. The `name` option takes

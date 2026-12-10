@@ -122,6 +122,32 @@ describe("subscribe()", () => {
     expect(person.map(({ label }) => label)).toEqual(["Name"])
   })
 
+  it("keeps the source of a person's click when the controller sends the events of its bound input", async () => {
+    await mount(form())
+    const agent = newAgent()
+    const seen = []
+    agent.subscribe((changes) => seen.push(...changes))
+
+    // The browser's trusted pointerup, then the click: the controller checks the switch and sends
+    // `input` and `change` on its hidden input, events of a script.
+    withSource("mouse", () => el("news").dispatchEvent(new Event("pointerup", { bubbles: true })))
+    el("news").click()
+
+    await vi.waitFor(() => expect(seen).toEqual([{ ref: "c3", component: "switch", label: "News", before: { checked: false }, changed: { checked: true }, source: "mouse" }]))
+  })
+
+  it("reports the first change of a controller that joins after subscribe()", async () => {
+    const agent = newAgent()
+    const seen = []
+    agent.subscribe((changes) => seen.push(...changes))
+
+    // A lazy controller connects after the page subscribed.
+    await mount(form())
+    withSource("mouse", () => el("news").click())
+
+    await vi.waitFor(() => expect(seen.map(({ label, changed, source }) => [label, changed, source])).toEqual([["News", { checked: true }, "mouse"]]))
+  })
+
   it("reports a key of the state that went away with null", async () => {
     await mount(`<input id="email" aria-label="Email" aria-invalid="true" aria-errormessage="email-error"><p id="email-error">Required</p>`)
     const agent = newAgent()
