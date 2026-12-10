@@ -7,5 +7,7 @@ export default defineConfig({
     environment: "jsdom",
     environmentOptions: { jsdom: { pretendToBeVisual: true } },
     include: ["tests/**/*.test.js"],
+    // Stops the timers that a test file leaves before Vitest removes its jsdom globals.
+    setupFiles: ["tests/setup.js"],
   },
 })
