@@ -20,7 +20,7 @@ namespace Phem\Attribute;
  * send any field, not only the fields of the form.
  */
 #[\Attribute(\Attribute::TARGET_PARAMETER)]
-final class MapForm
+final class MapForm implements MappedArgument
 {
     /**
      * @param string|null          $name                 the prefix of the fields: `dates` maps the

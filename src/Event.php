@@ -56,6 +56,14 @@ final class Event
     }
 
     /**
+     * Whether the files of the event are a list: the dropped or pasted files have no form field.
+     */
+    public function isDataTransfer(): bool
+    {
+        return \in_array($this->type, self::DATA_TRANSFERS, true);
+    }
+
+    /**
      * @param array<string, mixed> $data
      * @param array<string, mixed> $files the files of a multipart event (`$request->files->all()`)
      */

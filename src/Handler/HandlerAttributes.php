@@ -13,6 +13,10 @@ declare(strict_types=1);
 
 namespace Phem\Handler;
 
+use Symfony\Component\HttpKernel\ControllerMetadata\ArgumentMetadata;
+use Symfony\Component\HttpKernel\ControllerMetadata\ArgumentMetadataFactory;
+use Symfony\Component\HttpKernel\ControllerMetadata\ArgumentMetadataFactoryInterface;
+
 /**
  * The attributes of an event handler, for the middleware: the attributes of its method or of
  * its closure, and of its parameters.
@@ -25,9 +29,14 @@ final class HandlerAttributes
     private array $methods = [];
 
     /**
-     * @var array<string, array<string, array{object, string}>>
+     * @var array<string, list<ArgumentMetadata>>
      */
-    private array $parameters = [];
+    private array $arguments = [];
+
+    public function __construct(
+        private readonly ArgumentMetadataFactoryInterface $metadata = new ArgumentMetadataFactory(),
+    ) {
+    }
 
     /**
      * @template T of object
@@ -61,42 +70,24 @@ final class HandlerAttributes
     }
 
     /**
-     * The parameters of a handler with an attribute: name => the attribute and the type of the
-     * parameter.
+     * The metadata of the parameters of a handler: their names, types and attributes.
      *
-     * @template T of object
-     *
-     * @param class-string<T> $class
-     *
-     * @return array<string, array{T, string}>
+     * @return list<ArgumentMetadata>
      */
-    public function ofParameters(\Closure $handler, string $class): array
+    public function arguments(\Closure $handler): array
     {
         $function = new \ReflectionFunction($handler);
-        $key = self::keyOf($function, $class);
-        if (null !== $key && isset($this->parameters[$key])) {
-            /**
-             * @var array<string, array{T, string}> $cached
-             */
-            $cached = $this->parameters[$key];
-
-            return $cached;
+        $key = self::keyOf($function, ArgumentMetadata::class);
+        if (null !== $key && isset($this->arguments[$key])) {
+            return $this->arguments[$key];
         }
 
-        $parameters = [];
-        foreach ($function->getParameters() as $parameter) {
-            $attribute = $parameter->getAttributes($class)[0] ?? null;
-            if (null !== $attribute) {
-                $type = $parameter->getType();
-                $parameters[$parameter->getName()] = [$attribute->newInstance(), $type instanceof \ReflectionNamedType ? $type->getName() : (string) $type];
-            }
-        }
-
+        $arguments = array_values($this->metadata->createArgumentMetadata($handler, $function));
         if (null !== $key) {
-            $this->parameters[$key] = $parameters;
+            $this->arguments[$key] = $arguments;
         }
 
-        return $parameters;
+        return $arguments;
     }
 
     /**

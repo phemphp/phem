@@ -13,7 +13,7 @@ declare(strict_types=1);
 
 namespace Phem\Handler;
 
-use Phem\Attribute\MapForm;
+use Phem\Attribute\MappedArgument;
 
 /**
  * A handler call with arguments in the markup: `onClick={{ pickReason(r) }}`. The call does not
@@ -39,7 +39,7 @@ final class HandlerCall
 
         [$target, $bound] = self::unwrap($handler);
         $arguments = [...$bound, ...$arguments];
-        self::checkMapForm($target, \count($arguments));
+        self::checkMapped($target, \count($arguments));
 
         $call = function (mixed ...$rest) use ($target, $arguments): mixed {
             return $target(...$arguments, ...$rest);
@@ -68,9 +68,10 @@ final class HandlerCall
     }
 
     /**
-     * A #[MapForm] parameter gets the form of the event: an argument of the call can't give it.
+     * A mapped parameter (see Phem\Attribute\MappedArgument) gets the input of the event: an argument
+     * of the call can't give it.
      */
-    private static function checkMapForm(\Closure $target, int $count): void
+    private static function checkMapped(\Closure $target, int $count): void
     {
         $function = new \ReflectionFunction($target);
         foreach ($function->getParameters() as $i => $parameter) {
@@ -78,8 +79,9 @@ final class HandlerCall
                 return;
             }
 
-            if ([] !== $parameter->getAttributes(MapForm::class)) {
-                throw new \LogicException(\sprintf('The parameter $%s of the handler "%s()" has #[MapForm]: the form gives its value, so the call in the markup can\'t give it an argument.', $parameter->getName(), $function->getName()));
+            $attribute = $parameter->getAttributes(MappedArgument::class, \ReflectionAttribute::IS_INSTANCEOF)[0] ?? null;
+            if (null !== $attribute) {
+                throw new \LogicException(\sprintf('The parameter $%s of the handler "%s()" has #[%s]: the event gives its value, so the call in the markup can\'t give it an argument.', $parameter->getName(), $function->getName(), new \ReflectionClass($attribute->getName())->getShortName()));
             }
         }
     }
