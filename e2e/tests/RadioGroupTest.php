@@ -40,6 +40,46 @@ final class RadioGroupTest extends E2eTestCase
         expect($page->locator('#input'))->toHaveValue('gala');
     }
 
+    public function testAClickOnTheTextOfALabelFocusesTheRadioWithNoFocusRing(): void
+    {
+        $page = $this->visit('/radio-group');
+        self::assertResponseIsSuccessful();
+        $this->waitForControllers($page);
+
+        // The first click of the page, on the text of the label (not on the radio): the radio gets
+        // the focus and shows no ring, as after a click on the radio itself.
+        $point = $page->locator('#label-gala')->evaluate(<<<'JS'
+            label => {
+                const text = [...label.childNodes].find((node) => node.nodeType === Node.TEXT_NODE && node.textContent.trim() !== '')
+                const range = document.createRange()
+                range.selectNodeContents(text)
+                const rect = range.getBoundingClientRect()
+
+                return [rect.x + rect.width / 2, rect.y + rect.height / 2]
+            }
+            JS);
+        $page->mouse()->click($point[0], $point[1]);
+        expect($page->locator('#gala'))->toHaveAttribute('aria-checked', 'true');
+        expect($page->locator('#gala'))->toBeFocused();
+        self::assertFalse($page->evaluate("document.getElementById('gala').matches(':focus-visible')"));
+    }
+
+    public function testALabelClickWithNoPointerKeepsTheFocusRing(): void
+    {
+        $page = $this->visit('/radio-group');
+        self::assertResponseIsSuccessful();
+        $this->waitForControllers($page);
+
+        // A key moves the focus first, then a script clicks the label: the click has no pointer, so
+        // the radio shows the ring.
+        $page->keyboard()->press('Tab');
+        expect($page->locator('#fuji'))->toBeFocused();
+        $page->evaluate("() => { document.getElementById('label-gala').click() }");
+        expect($page->locator('#gala'))->toHaveAttribute('aria-checked', 'true');
+        expect($page->locator('#gala'))->toBeFocused();
+        self::assertTrue($page->evaluate("document.getElementById('gala').matches(':focus-visible')"));
+    }
+
     public function testTheArrowKeysCheckTheNextRadioAndSkipADisabledRadio(): void
     {
         $page = $this->visit('/radio-group');

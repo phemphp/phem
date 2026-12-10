@@ -134,6 +134,23 @@ describe("phem-select", () => {
     expect(isOpen()).toBe(false)
   })
 
+  it("focuses the trigger with no focus ring after a pointer click on the label target", async () => {
+    await mount(select().replace(`<button id="trigger"`, `<div id="name" data-phem-select-target="label">Apple</div><button id="trigger"`))
+    const focus = vi.spyOn(HTMLElement.prototype, "focus")
+    const labelClick = (detail) => document.getElementById("name").dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, detail }))
+
+    labelClick(1)
+    expect(focus).toHaveBeenLastCalledWith({ focusVisible: false })
+    expect(document.activeElement.id).toBe("trigger")
+
+    // A click with no pointer keeps the ring.
+    document.activeElement.blur()
+    labelClick(0)
+    expect(focus).toHaveBeenLastCalledWith()
+    expect(document.activeElement.id).toBe("trigger")
+    expect(isOpen()).toBe(false)
+  })
+
   it("does not open on a click on a native label of the trigger, and keeps the aria-labelledby of the markup", async () => {
     await mount(select().replace(`<button id="trigger"`, `<label id="name" for="trigger" data-phem-select-target="label">Apple</label><button id="trigger" aria-labelledby="name value"`))
     document.getElementById("name").click()

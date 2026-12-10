@@ -1,5 +1,5 @@
-import { afterEach, describe, expect, it } from "vitest"
-import { edgeTabbable, nextTabbable } from "../dist/phem_focus.js"
+import { afterEach, describe, expect, it, vi } from "vitest"
+import { edgeTabbable, focusAfterClick, nextTabbable } from "../dist/phem_focus.js"
 
 afterEach(() => {
   document.body.innerHTML = ""
@@ -51,5 +51,26 @@ describe("edgeTabbable", () => {
     expect(edgeTabbable($("root"))).toBe($("a"))
     expect(edgeTabbable($("root"), { backward: true })).toBe($("small"))
     expect(edgeTabbable(document.createElement("div"))).toBe(null)
+  })
+})
+
+describe("focusAfterClick", () => {
+  it("focuses with no focus ring after a pointer click, and with the ring after another click", () => {
+    document.body.innerHTML = `<span id="radio" tabindex="0"></span>`
+    const focus = vi.spyOn($("radio"), "focus")
+
+    focusAfterClick($("radio"), new MouseEvent("click", { detail: 1 }))
+    expect(focus).toHaveBeenLastCalledWith({ focusVisible: false })
+    expect(document.activeElement).toBe($("radio"))
+
+    // A key, an assistive technology or a script: the click has no detail.
+    focusAfterClick($("radio"), new MouseEvent("click"))
+    expect(focus).toHaveBeenLastCalledWith()
+
+    // A key that toggles, or a change with no click.
+    focusAfterClick($("radio"), new KeyboardEvent("keydown", { key: " " }))
+    expect(focus).toHaveBeenLastCalledWith()
+    focusAfterClick($("radio"), null)
+    expect(focus).toHaveBeenLastCalledWith()
   })
 })
