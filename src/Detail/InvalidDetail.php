@@ -25,9 +25,10 @@ final class InvalidDetail extends BadRequestHttpException
     /**
      * @param non-empty-array<string, string> $errors the first error of each field. The field
      *                                                `''` is the detail itself
+     * @param \Throwable|null                 $previous the error of the Serializer, for the log
      */
-    public function __construct(public readonly array $errors)
+    public function __construct(public readonly array $errors, ?\Throwable $previous = null)
     {
-        parent::__construct(\sprintf('The detail of the call is not valid: %s', implode(' ', array_map(static fn (string $f, string $e): string => '' === $f ? $e : \sprintf('"%s": %s', $f, $e), array_keys($errors), $errors))));
+        parent::__construct(\sprintf('The detail of the call is not valid: %s', implode(' ', array_map(static fn (string $f, string $e): string => '' === $f ? $e : \sprintf('"%s": %s', $f, $e), array_keys($errors), $errors))), $previous);
     }
 }

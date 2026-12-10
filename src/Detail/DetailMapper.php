@@ -19,6 +19,7 @@ use Phem\Form\ArgumentMapper;
 use Phem\State\Violations;
 use Symfony\Component\HttpKernel\ControllerMetadata\ArgumentMetadata;
 use Symfony\Component\Serializer\Exception\ExtraAttributesException;
+use Symfony\Component\Serializer\Exception\NotNormalizableValueException;
 use Symfony\Component\Serializer\Exception\PartialDenormalizationException;
 use Symfony\Component\Serializer\Normalizer\DenormalizerInterface;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
@@ -115,6 +116,10 @@ final class DetailMapper implements ArgumentMapper
             }
 
             throw [] !== $errors ? new InvalidDetail($errors) : $e;
+        } catch (NotNormalizableValueException $e) {
+            // An error that the Serializer does not collect: the missing or unknown type of a
+            // #[DiscriminatorMap], for example.
+            throw new InvalidDetail([Violations::field((string) $e->getPath()) => Violations::rejected($this->validator)], $e);
         }
 
         if (!$object instanceof $class) {

@@ -34,6 +34,9 @@ use Symfony\Component\HttpKernel\Controller\ArgumentResolver;
 use Symfony\Component\HttpKernel\ControllerMetadata\ArgumentMetadata;
 use Symfony\Component\PropertyInfo\Extractor\ReflectionExtractor;
 use Symfony\Component\PropertyInfo\PropertyInfoExtractor;
+use Symfony\Component\Serializer\Attribute\DiscriminatorMap;
+use Symfony\Component\Serializer\Exception\NotNormalizableValueException;
+use Symfony\Component\Serializer\Mapping\ClassDiscriminatorFromClassMetadata;
 use Symfony\Component\Serializer\Mapping\Factory\ClassMetadataFactory;
 use Symfony\Component\Serializer\Mapping\Loader\AttributeLoader;
 use Symfony\Component\Serializer\Normalizer\ArrayDenormalizer;
@@ -116,6 +119,21 @@ final class MapDetailTest extends TestCase
         $this->expectExceptionMessage('The #[MapDetail] parameter $move maps the detail of a `phem:call` event, but the event is "click": use it in an onCall handler.');
 
         self::mapper()->map(new Event('click'), self::argument());
+    }
+
+    public function testAMissingOrUnknownTypeOfADiscriminatorMapIsAnError(): void
+    {
+        foreach ([['radius' => 2], ['type' => 'square', 'radius' => 2]] as $detail) {
+            try {
+                self::mapper()->map(self::call($detail), self::argument(type: DetailShape::class));
+                self::fail(\sprintf('The detail %s is valid.', json_encode($detail)));
+            } catch (InvalidDetail $e) {
+                self::assertSame(400, $e->getStatusCode());
+                self::assertInstanceOf(NotNormalizableValueException::class, $e->getPrevious());
+            }
+        }
+
+        self::assertInstanceOf(DetailCircle::class, self::mapper()->map(self::call(['type' => 'circle', 'radius' => 2]), self::argument(type: DetailShape::class)));
     }
 
     public function testTheValidationGroups(): void
@@ -245,7 +263,8 @@ final class MapDetailTest extends TestCase
     private static function mapper(): DetailMapper
     {
         $types = new PropertyInfoExtractor([], [new ReflectionExtractor()]);
-        $serializer = new Serializer([new BackedEnumNormalizer(), new DateTimeNormalizer(), new ArrayDenormalizer(), new ObjectNormalizer(new ClassMetadataFactory(new AttributeLoader()), propertyTypeExtractor: $types)]);
+        $metadata = new ClassMetadataFactory(new AttributeLoader());
+        $serializer = new Serializer([new BackedEnumNormalizer(), new DateTimeNormalizer(), new ArrayDenormalizer(), new ObjectNormalizer($metadata, propertyTypeExtractor: $types, classDiscriminatorResolver: new ClassDiscriminatorFromClassMetadata($metadata))]);
 
         return new DetailMapper($serializer, SymfonyValidation::createValidatorBuilder()->enableAttributeMapping()->getValidator());
     }
@@ -273,4 +292,14 @@ final class DetailComponent
     {
         $this->moved = \sprintf('%s to %s at %d', $move->id, $list, $move->index);
     }
+}
+
+#[DiscriminatorMap(typeProperty: 'type', mapping: ['circle' => DetailCircle::class])]
+abstract class DetailShape
+{
+}
+
+final class DetailCircle extends DetailShape
+{
+    public int $radius = 0;
 }
