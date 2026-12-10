@@ -8,6 +8,9 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- An image submit button (`<input type="image" name="go">`) sends `go.x` and `go.y` in the
+  fields of the form, as `new FormData(form, submitter)` does in the browser, in the events of
+  `ComponentTester` too. Before, the tester sent `go` with the value of the button.
 - **Breaking** A `form_login` or `json_login` whose `check_path` is a page (its path, its route
   name or its class) now fails when the routes load. The firewall took each event of the page
   as a login attempt, and the event failed with a 400. The error names the firewall, the page and
@@ -18,8 +21,11 @@ that break the code of an application start with **Breaking**.
   in the query of a `GET` or the body of a `POST`, and the files only with
   `multipart/form-data`. It returns the next page, so `->submit('form', [...])->followRedirect()`
   tests a Symfony `form_login`. A `click()` on the submit button of such a form does the same.
-  Before, the test failed with "The form has no onSubmit handler". The security docs show
-  `form_login` as the login of a Phem app. Fixes #15.
+  As in the browser, a required field with no value fails the test (unless `novalidate` or
+  `formnovalidate`), `enctype="text/plain"` sends one line per field, a form that is not
+  multipart sends the name of each file, and the line breaks go as CRLF. Before, the test failed
+  with "The form has no onSubmit handler". The security docs show `form_login` as the login of a
+  Phem app. Fixes #15.
 - A handler parameter with `#[MapUploadedFile]` (`Phem\Attribute\MapUploadedFile`) gets the
   files of the event, validated against the constraints of the attribute: a flat list for an
   `array` parameter, one `UploadedFile` for an `UploadedFile` parameter. The `name` option takes

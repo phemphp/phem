@@ -102,12 +102,12 @@ final class PageDriver implements Driver
         $origin = $this->submission->origin ?: 'http://localhost';
         $target = RelativeUrl::origin($this->uri) ?: 'http://localhost';
         $server = [
-            'CONTENT_TYPE' => $this->submission->multipart ? 'multipart/form-data; boundary=phem' : 'application/x-www-form-urlencoded',
+            'CONTENT_TYPE' => FormSubmission::MULTIPART === $this->submission->enctype ? FormSubmission::MULTIPART.'; boundary=phem' : $this->submission->enctype,
             'HTTP_SEC_FETCH_SITE' => $origin === $target ? 'same-origin' : 'cross-site',
             'HTTP_ORIGIN' => $origin,
         ] + $this->server;
 
-        return Request::create($this->uri, 'POST', $this->submission->parameters, $cookies, TestFiles::of($this->submission->files), $server);
+        return Request::create($this->uri, 'POST', $this->submission->parameters, $cookies, TestFiles::of($this->submission->files), $server, $this->submission->content);
     }
 
     public function isDocument(): bool

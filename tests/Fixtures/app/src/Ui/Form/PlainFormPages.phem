@@ -23,6 +23,7 @@ function PlainFormPage(): Node
                 <input type="hidden" name="from" value="plain" />
                 <button name="sort" value="new">Go</button>
                 <button name="sort" value="old" formaction="/plain/results?page=2">Old</button>
+                <input type="image" name="go" alt="Go" />
             </form>
             <form id="save" method="POST" action="/plain/results" enctype="multipart/form-data">
                 <input name="user[name]" />
@@ -37,7 +38,17 @@ function PlainFormPage(): Node
                 <input type="hidden" name="_token" value="secret" />
                 <button onClick={{ track }}>Track and save</button>
                 <button onClick={{ track }} phem:prevent>Track only</button>
+                <button name="mode" value="plain" formenctype="text/plain">Save as text</button>
             </form>
+            <form id="signup" method="POST" action="/plain/results">
+                <input type="email" name="email" required />
+                <input type="checkbox" name="terms" required />
+                <input type="hidden" name="plan" required />
+                <button>Sign up</button>
+                <button name="later" value="1" formnovalidate>Later</button>
+            </form>
+            <form id="missing" method="POST" action="/plain/missing"><button>Missing</button></form>
+            <button id="nothing" type="button">Nothing</button>
             <div onClick={{ track }} phem:prevent>
                 <form id="wrapped" method="POST" action="/plain/results">
                     <button>Save in a prevented area</button>
@@ -59,6 +70,8 @@ function PlainResultsPage(Request $request): Node
     $files = implode(' ', array_map(static fn (UploadedFile $f): string => $f->getClientOriginalName(), array_filter($request->files->all(), static fn (mixed $f): bool => $f instanceof UploadedFile)));
     $cookies = http_build_query($request->cookies->all(), '', ' ');
     $origin = $request->headers->get('Origin', '').' '.$request->headers->get('Sec-Fetch-Site', '');
+    $content = json_encode($request->getContent(), \JSON_THROW_ON_ERROR);
+    $language = $request->headers->get('Accept-Language', '');
     $again = static fn (): null => null;
 
     return (
@@ -69,6 +82,8 @@ function PlainResultsPage(Request $request): Node
             <p id="files">{{ files }}</p>
             <p id="cookies">{{ cookies }}</p>
             <p id="origin">{{ origin }}</p>
+            <p id="content">{{ content }}</p>
+            <p id="language">{{ language }}</p>
             <button id="again" onClick={{ again }}>Again</button>
         </Document>
     );

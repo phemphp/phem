@@ -26,6 +26,7 @@ use Phem\Test\Internal\Browser;
 use Phem\Test\Internal\Driver;
 use Phem\Test\Internal\EventResult;
 use Phem\Test\Internal\FormSubmission;
+use Phem\Test\Internal\RequiredFields;
 use Phem\Test\Internal\StreamTopics;
 use Phem\Test\Internal\Text;
 use Phem\Toast;
@@ -1363,6 +1364,12 @@ final class ComponentTester
             Assert::fail(\sprintf('%s submits a form with no onSubmit handler. The browser sends it to its action, but a mounted component has no browser: use InteractsWithPhem::visit().', $label));
         }
 
+        // As the browser: a required field with no value blocks the submit.
+        $missing = RequiredFields::firstMissing($form, $submitter, self::controls($form, 'input, select, textarea'), static fn (Element $e): string => (string) self::valueOf($e), fn (Element $e): bool => [] !== ($this->selected[$e] ?? []));
+        if (null !== $missing) {
+            Assert::fail(\sprintf('%s submits a form with no onSubmit handler, but its field "%s" is required and has no value: the browser does not send the form. Give the field a value, or add "novalidate" to the form.', $label, $missing->getAttribute('name') ?? $missing->id));
+        }
+
         try {
             $submission = FormSubmission::of($form, $submitter, self::fields($form, $submitter), $this->files($this->fileInputs($form)), $this->driver->url());
         } catch (\LogicException $e) {
@@ -1672,6 +1679,15 @@ final class ComponentTester
         $fields = [];
         foreach (self::controls($form, 'input, select, textarea, button') as $field) {
             $name = $field->getAttribute('name');
+
+            // An image submitter sends the point of the click, also with no name: `go.x`, `go.y`.
+            if ($field === $submitter && 'image' === strtolower($field->getAttribute('type') ?? '')) {
+                $prefix = null !== $name && '' !== $name ? $name.'.' : '';
+                array_push($fields, [$prefix.'x', '0'], [$prefix.'y', '0']);
+
+                continue;
+            }
+
             if (null === $name || '' === $name || $field->hasAttribute('disabled') || null !== $field->closest('fieldset[disabled]')) {
                 continue;
             }

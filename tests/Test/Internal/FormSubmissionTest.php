@@ -33,7 +33,7 @@ final class FormSubmissionTest extends TestCase
     {
         $submission = FormSubmission::of(self::form('<form action="/results?page=2#top">'), null, [['q', 'Marie Curie'], ['tags[]', 'a&b']], [['photo', __FILE__]], 'https://shop.example/');
 
-        self::assertSame('https://shop.example/results?q=Marie+Curie&tags%5B%5D=a%26b#top', $submission->url);
+        self::assertSame('https://shop.example/results?q=Marie+Curie&tags%5B%5D=a%26b&photo=FormSubmissionTest.php#top', $submission->url, 'a GET sends the name of a file');
         self::assertSame([], $submission->files, 'a GET sends no files');
     }
 
@@ -44,7 +44,7 @@ final class FormSubmissionTest extends TestCase
         self::assertSame('POST', $submission->method);
         self::assertSame('/save', $submission->url);
         self::assertSame(['tags' => ['a', 'b'], 'user' => ['name' => 'Ada Lovelace'], '_token' => 'x=1&y'], $submission->parameters);
-        self::assertFalse($submission->multipart);
+        self::assertSame(FormSubmission::URLENCODED, $submission->enctype);
     }
 
     public function testAPostKeepsTheQueryOfTheActionAndTheOriginOfThePage(): void
@@ -71,7 +71,7 @@ final class FormSubmissionTest extends TestCase
 
         self::assertSame('POST', $submission->method);
         self::assertSame('https://shop.example/b', $submission->url);
-        self::assertTrue($submission->multipart);
+        self::assertSame(FormSubmission::MULTIPART, $submission->enctype);
         self::assertSame([['photo', __FILE__]], $submission->files);
     }
 
@@ -85,7 +85,7 @@ final class FormSubmissionTest extends TestCase
     {
         $submission = FormSubmission::of(self::form('<form method="post" enctype="Multipart/Form-Data">'), null, [], [['photo', __FILE__]], '/');
 
-        self::assertTrue($submission->multipart);
+        self::assertSame(FormSubmission::MULTIPART, $submission->enctype);
         self::assertSame([['photo', __FILE__]], $submission->files);
     }
 
@@ -93,8 +93,31 @@ final class FormSubmissionTest extends TestCase
     {
         $submission = FormSubmission::of(self::form('<form method="post">'), null, [], [['photo', __FILE__]], '/');
 
-        self::assertFalse($submission->multipart);
+        self::assertSame(FormSubmission::URLENCODED, $submission->enctype);
         self::assertSame([], $submission->files);
+        self::assertSame(['photo' => 'FormSubmissionTest.php'], $submission->parameters, 'the name of the file goes as the value');
+    }
+
+    public function testATextPlainPostSendsEachFieldOnALine(): void
+    {
+        $submission = FormSubmission::of(self::form('<form method="post" enctype="TEXT/plain">'), null, [['note', "a\nb"], ['tags[]', 'x=y']], [], '/');
+
+        self::assertSame(FormSubmission::TEXT_PLAIN, $submission->enctype);
+        self::assertSame("note=a\r\nb\r\ntags[]=x=y\r\n", $submission->content);
+        self::assertSame([], $submission->parameters);
+    }
+
+    public function testTheLineBreaksGoAsCrlf(): void
+    {
+        $submission = FormSubmission::of(self::form('<form method="post">'), null, [['note', "a\nb\rc\r\nd"]], [], '/');
+
+        self::assertSame(['note' => "a\r\nb\r\nc\r\nd"], $submission->parameters);
+        self::assertSame('/?note=a%0D%0Ab', FormSubmission::of(self::form('<form>'), null, [['note', "a\nb"]], [], '/')->url);
+    }
+
+    public function testAnUnknownEnctypeIsUrlencoded(): void
+    {
+        self::assertSame(FormSubmission::URLENCODED, FormSubmission::of(self::form('<form method="post" enctype="application/json">'), null, [], [], '/')->enctype);
     }
 
     public function testADialogMethodThrows(): void

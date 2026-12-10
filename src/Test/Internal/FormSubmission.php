@@ -23,11 +23,19 @@ use Dom\Element;
  */
 final readonly class FormSubmission
 {
+    public const URLENCODED = 'application/x-www-form-urlencoded';
+
+    public const MULTIPART = 'multipart/form-data';
+
+    public const TEXT_PLAIN = 'text/plain';
+
     /**
      * @param 'GET'|'POST'                      $method
-     * @param array<mixed>                      $parameters the body of a POST, in the shape that PHP gives it ($_POST)
-     * @param list<array{0: string, 1: string}> $files      [field name, path] pairs (multipart only)
      * @param string                            $origin     the origin of the page that sends the form, or "" when its URL has no host
+     * @param array<mixed>                      $parameters the body of a urlencoded or multipart POST, in the shape that PHP gives it ($_POST)
+     * @param list<array{0: string, 1: string}> $files      [field name, path] pairs (multipart only)
+     * @param string                            $enctype    the encoding of the body of a POST: URLENCODED, MULTIPART or TEXT_PLAIN
+     * @param string|null                       $content    the body of a text/plain POST
      */
     private function __construct(
         public string $method,
@@ -35,7 +43,8 @@ final readonly class FormSubmission
         public string $origin,
         public array $parameters = [],
         public array $files = [],
-        public bool $multipart = false,
+        public string $enctype = self::URLENCODED,
+        public ?string $content = null,
     ) {
     }
 
@@ -55,19 +64,49 @@ final readonly class FormSubmission
 
         $action = trim(self::attribute($form, $submitter, 'action') ?? '');
         $url = RelativeUrl::resolve($from, $action);
+        $origin = RelativeUrl::origin($from);
+        $enctype = 'post' === $method ? self::enctype($form, $submitter) : self::URLENCODED;
+
+        // As the browser: a form that is not multipart sends the name of each file as its value.
+        if (self::MULTIPART !== $enctype) {
+            foreach ($files as $file) {
+                $fields[] = [$file[0], basename($file[1])];
+            }
+        }
+
+        // As the browser: the line breaks of the names and the values go as CRLF.
+        $fields = array_map(static fn (array $f): array => [self::crlf($f[0]), self::crlf($f[1])], $fields);
 
         if ('post' !== $method) {
-            return new self('GET', self::withQuery($url, self::encode($fields)), RelativeUrl::origin($from));
+            return new self('GET', self::withQuery($url, self::encode($fields)), $origin);
+        }
+
+        if (self::TEXT_PLAIN === $enctype) {
+            return new self('POST', $url, $origin, enctype: $enctype, content: implode('', array_map(static fn (array $f): string => $f[0].'='.$f[1]."\r\n", $fields)));
         }
 
         $parameters = [];
         parse_str(implode('&', array_map(static fn (array $f): string => rawurlencode($f[0]).'='.rawurlencode($f[1]), $fields)), $parameters);
 
         // As the browser: only a multipart form sends the content of its files.
-        $multipart = 'multipart/form-data' === strtolower(trim(self::attribute($form, $submitter, 'enctype') ?? ''));
-        $pairs = $multipart ? array_map(static fn (array $f): array => [$f[0], $f[1]], $files) : [];
+        $pairs = self::MULTIPART === $enctype ? array_map(static fn (array $f): array => [$f[0], $f[1]], $files) : [];
 
-        return new self('POST', $url, RelativeUrl::origin($from), $parameters, $pairs, $multipart);
+        return new self('POST', $url, $origin, $parameters, $pairs, $enctype);
+    }
+
+    /**
+     * The encoding of a POST: an unknown `enctype` is urlencoded, as in the browser.
+     */
+    private static function enctype(Element $form, ?Element $submitter): string
+    {
+        $enctype = strtolower(trim(self::attribute($form, $submitter, 'enctype') ?? ''));
+
+        return \in_array($enctype, [self::MULTIPART, self::TEXT_PLAIN], true) ? $enctype : self::URLENCODED;
+    }
+
+    private static function crlf(string $value): string
+    {
+        return (string) preg_replace('/\r\n|\r|\n/', "\r\n", $value);
     }
 
     /**

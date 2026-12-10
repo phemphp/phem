@@ -102,7 +102,7 @@ An action fails the test when it couldn't work in a browser either: no element m
 
 `submit()` takes a form, or the button that submits it, and sets the field values first. For a group of checkboxes (`tags[]`), pass the list of values to check.
 
-A form with no `onSubmit` handler, such as a Symfony `form_login`, goes to its `action` with its `method`, the way a browser sends it. The fields, the submit button and the hidden inputs (a `_csrf_token`, say) go in the query string of a `GET` or the body of a `POST`. A `POST` sends the selected files only with `enctype="multipart/form-data"`. The submit button's `formaction`, `formmethod` and `formenctype` win over the form's. The response is the next page, so `submit()` returns a new tester for it, and you chain `assertRedirect()` or `followRedirect()` on that:
+A form with no `onSubmit` handler, such as a Symfony `form_login`, goes to its `action` with its `method`, the way a browser sends it. The fields, the submit button and the hidden inputs (a `_csrf_token`, say) go in the query string of a `GET` or the body of a `POST`. A `POST` sends the selected files only with `enctype="multipart/form-data"`; any other form sends just each file's name, as the browser does. `enctype="text/plain"` sends one `name=value` line per field, line breaks in values go as CRLF, and an image button sends `name.x` and `name.y`. The submit button's `formaction`, `formmethod` and `formenctype` win over the form's. The response is the next page, so `submit()` returns a new tester for it, and you chain `assertRedirect()` or `followRedirect()` on that:
 
 ```php
 $this->visit('/search')
@@ -111,6 +111,10 @@ $this->visit('/search')
 ```
 
 A `click()` on the submit button of such a form does the same. If the button has an `onClick` handler, the click event goes first and then the form, as in the browser, unless `phem:prevent` cancels the click. It only works on a page from `visit()`: a mounted component has no browser to send the form, so the test fails. A form with `method="dialog"` sends no request, so `submit()` fails on it too.
+
+A required field with no value fails the test, because the browser blocks that submit too. Fill the field, or test the form as sent with `novalidate` on the form or `formnovalidate` on the button. Only `required` is checked, not `pattern`, `minlength` or the input type.
+
+Since a form with no handler is a normal browser submit, a forgotten `onSubmit` no longer fails the test: the form goes to its `action`, often the same page, and comes back with a 200. Check the result of the submit (`assertState()`, `assertSee()`, `url()`), not only its status.
 
 ### Upload Files
 
