@@ -103,6 +103,22 @@ final class AgentTest extends E2eTestCase
         expect($page->getByRole('combobox', ['name' => 'Region']))->toContainText('Asia');
     }
 
+    public function testSubscribeReportsTheClickOfAPersonFromTheLoadOfThePage(): void
+    {
+        $page = $this->visitAgent();
+
+        // A real click: the switch sends the input events of its bound input, events of a script.
+        // The page subscribed before the lazy controller of the switch joined.
+        $page->getByText('Notifications')->click();
+
+        expect($page->getByRole('switch', ['name' => 'Notifications']))->toHaveAttribute('aria-checked', 'true');
+        $page->waitForFunction('() => window.pageChanges.length > 0');
+        self::assertSame(
+            [['Notifications', ['checked' => true], 'mouse']],
+            array_map(static fn (array $change): array => [$change['label'], $change['changed'], $change['source']], $page->evaluate('() => window.pageChanges')),
+        );
+    }
+
     private function visitAgent(): PageInterface
     {
         $page = $this->visit('/agent');

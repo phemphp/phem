@@ -49,11 +49,23 @@
 // The controllers that joined.
 const members = new Set()
 
+// The functions that `onJoin()` added: each gets a controller that joins.
+const joinListeners = new Set()
+
 // Adds a controller to the bridge. Returns the function that removes it.
 export function joinAgent(controller) {
   members.add(controller)
+  for (const listener of [...joinListeners]) listener(controller)
 
   return () => members.delete(controller)
+}
+
+// Calls `listener(controller)` when a controller joins: a lazy controller joins after the page
+// loaded. Returns the function that removes it.
+export function onJoin(listener) {
+  joinListeners.add(listener)
+
+  return () => joinListeners.delete(listener)
 }
 
 // The controllers of the bridge, in the order of their join.
