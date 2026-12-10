@@ -1332,13 +1332,13 @@ final class ComponentTester
         $submit = null !== $form ? $this->event($form, 'submit', $element) : null;
 
         // As the browser: a form with no handler goes to its action, after the click event
-        // unless `phem:prevent` cancels the click.
+        // unless `phem:prevent` on the element of the click handler cancels the click.
         if (null !== $form && null === $submit) {
             if (null === $click) {
                 return $this->navigate($form, $element, $label);
             }
 
-            if (!$element->hasAttribute('data-phem-prevent')) {
+            if (!(bool) $this->handlerElement($element, 'click')?->hasAttribute('data-phem-prevent')) {
                 $this->send($click);
 
                 return $this->navigate($form, $element, $label);

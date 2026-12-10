@@ -995,6 +995,9 @@ final class InteractsWithPhemTest extends KernelTestCase
 
         // `phem:prevent` cancels the click, so the form stays.
         self::assertSame('/plain', $this->visit('/plain')->click('#track button[data-phem-prevent]')->url());
+
+        // Also on the ancestor whose handler gets the click.
+        self::assertSame('/plain', $this->visit('/plain')->click('#wrapped button')->url());
     }
 
     public function testAPlainFormPostSendsTheOriginOfThePage(): void

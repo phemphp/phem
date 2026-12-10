@@ -38,6 +38,11 @@ function PlainFormPage(): Node
                 <button onClick={{ track }}>Track and save</button>
                 <button onClick={{ track }} phem:prevent>Track only</button>
             </form>
+            <div onClick={{ track }} phem:prevent>
+                <form id="wrapped" method="POST" action="/plain/results">
+                    <button>Save in a prevented area</button>
+                </form>
+            </div>
             <dialog open><form id="close" method="dialog"><button>Close</button></form></dialog>
             <PlainSearch />
         </Document>

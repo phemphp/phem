@@ -13,6 +13,9 @@ declare(strict_types=1);
 
 namespace Phem\Routing;
 
+use Symfony\Component\Routing\Exception\ExceptionInterface;
+use Symfony\Component\Routing\Matcher\UrlMatcher;
+use Symfony\Component\Routing\RequestContext;
 use Symfony\Component\Routing\RouteCollection;
 
 /**
@@ -58,17 +61,19 @@ final class LoginCheckPaths
     }
 
     /**
-     * The page whose route matches a path, or null.
+     * The page that a `POST` to a path gets, or null: the first route that matches it, as the
+     * router finds it. A route of its own before a page route with a value (`/{slug}`) wins.
      */
     private static function pageOfPath(RouteCollection $routes, string $path): ?string
     {
-        foreach ($routes->all() as $route) {
-            $page = $route->getDefault('_phem_page');
-            if ('phem.controller.page' === $route->getDefault('_controller') && \is_string($page) && 1 === preg_match($route->compile()->getRegex(), $path)) {
-                return $page;
-            }
+        try {
+            $match = new UrlMatcher($routes, new RequestContext(method: 'POST'))->match($path);
+        } catch (ExceptionInterface|\LogicException) {
+            return null;
         }
 
-        return null;
+        $page = $match['_phem_page'] ?? null;
+
+        return \is_string($page) ? $page : null;
     }
 }
