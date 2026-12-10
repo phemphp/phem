@@ -1067,6 +1067,20 @@ final class PickersTest extends BaseUiTestCase
         expect($trigger)->toContainText('Granny Smith');
     }
 
+    public function testAClickOnTheLabelOfASelectShowsNoFocusRing(): void
+    {
+        $page = $this->visitComponent('select', newBrowser: true);
+        $region = $page->getByRole('region', ['name' => 'Labeling a select']);
+        $trigger = $region->getByRole('combobox', ['name' => 'Theme']);
+
+        // The first click of the page, on the label: the trigger gets the focus and shows no ring,
+        // and the popup stays closed.
+        $region->getByText('Theme', ['exact' => true])->click();
+        expect($trigger)->toBeFocused();
+        expect($trigger)->toHaveAttribute('aria-expanded', 'false');
+        self::assertFalse($trigger->evaluate("el => el.matches(':focus-visible')"));
+    }
+
     public function testSelectTypeaheadAndScrollArrows(): void
     {
         $page = $this->visitComponent('select');
