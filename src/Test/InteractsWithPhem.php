@@ -27,10 +27,12 @@ use Phem\State\UrlQuery;
 use Phem\Stream\MemoryPublisher;
 use Phem\Test\Internal\Browser;
 use Phem\Test\Internal\ComponentDriver;
+use Phem\Test\Internal\ComponentToken;
 use Phem\Test\Internal\ErrorPageDriver;
 use Phem\Test\Internal\FormSubmission;
 use Phem\Test\Internal\PageDriver;
 use Phem\Test\Internal\ServerErrors;
+use Phem\Test\Internal\TestLogin;
 use Phem\Upload\UploadController;
 use Phem\Upload\UploadResolver;
 use PHPUnit\Framework\Attributes\After;
@@ -40,6 +42,8 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\HttpFoundation\Session\SessionFactoryInterface;
 use Symfony\Component\HttpKernel\Exception\HttpException;
+use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInterface;
+use Symfony\Component\Security\Core\User\UserInterface;
 use Symfony\Contracts\Service\ResetInterface;
 
 /**
@@ -63,14 +67,25 @@ trait InteractsWithPhem
      * EventController, with no HTTP request: the access rules of a page do not apply. Give a
      * slot (`children`) as a Phem\Html value.
      *
+     * A user signs in for the first render and for each event, as KernelBrowser::loginUser():
+     *
+     *     $this->mount(QuickAdd::class, ['project' => $project], user: $member)->submit('form');
+     *
+     * Each mounted component keeps its own token, as the session of its own browser: a handler
+     * that signs the user in or out changes the user of the next events of this component only.
+     * With no user, the component starts with no token.
+     *
      * @param class-string|string  $component the class of a class component, or the name of a function component
      * @param array<string, mixed> $props
+     * @param UserInterface|null   $user      the user to sign in, or null for an anonymous user
+     * @param string               $firewall  the firewall of the token of the user
      */
-    protected function mount(string $component, array $props = []): ComponentTester
+    protected function mount(string $component, array $props = [], ?UserInterface $user = null, string $firewall = 'main'): ComponentTester
     {
         $container = static::getContainer();
         $requests = $container->has('request_stack') ? $container->get('request_stack') : null;
         $resetter = $container->has('services_resetter') ? $container->get('services_resetter') : null;
+        $tokens = $container->has('security.token_storage') ? $container->get('security.token_storage') : null;
         $sessions = $container->has('session.factory') ? $container->get('session.factory') : null;
         $renderer = $container->get('phem.renderer');
         $accessor = $container->get('phem.state_accessor');
@@ -82,6 +97,8 @@ trait InteractsWithPhem
         $uploads = $container->get('phem.controller.upload');
         $resolver = $container->get('phem.upload_resolver');
         \assert($renderer instanceof Renderer && $accessor instanceof StateAccessor && $codec instanceof StateCodec && $dispatcher instanceof BrowserEventDispatcher && $metadata instanceof ComponentMetadata && $events instanceof EventRenderer && $identity instanceof FeedIdentity);
+
+        $token = null !== $user ? $this->phemLogin()->token($user, $firewall) : null;
 
         return new ComponentTester(new ComponentDriver(
             $renderer,
@@ -98,6 +115,7 @@ trait InteractsWithPhem
             new FeedStreams($identity),
             $uploads instanceof UploadController ? $uploads : null,
             $resolver instanceof UploadResolver ? $resolver : null,
+            $tokens instanceof TokenStorageInterface ? new ComponentToken($tokens, $token) : null,
         ));
     }
 
@@ -108,16 +126,28 @@ trait InteractsWithPhem
      *
      *     $this->visit('/bag', cookies: ['currency' => 'EUR'])->assertSee('0,00 €');
      *
-     * @param array<string, string> $server  more server values and headers for each request (`HTTP_ACCEPT_LANGUAGE`)
-     * @param array<string, string> $cookies name => value: cookies of the browser for the host of the URL
+     * A user signs in with a session, as KernelBrowser::loginUser(): the browser starts with the
+     * session cookie of the user. Only a stateful firewall reads the session:
+     *
+     *     $this->visit('/projects/PHEM/board', user: $member)->assertSee('Add a task');
+     *
+     * @param array<string, string> $server   more server values and headers for each request (`HTTP_ACCEPT_LANGUAGE`)
+     * @param array<string, string> $cookies  name => value: cookies of the browser for the host of the URL
+     * @param UserInterface|null    $user     the user to sign in, or null for an anonymous user
+     * @param string                $firewall the firewall context of the session: the name of the firewall, or its `context` option
      */
-    protected function visit(string $uri, array $server = [], array $cookies = []): ComponentTester
+    protected function visit(string $uri, array $server = [], array $cookies = [], ?UserInterface $user = null, string $firewall = 'main'): ComponentTester
     {
         // As WebTestCase: in the CLI mode, Symfony renders an HTTP error with CliErrorRenderer,
         // not with the error page of the application.
         if (!isset($_SERVER['APP_RUNTIME_MODE'])) {
             $_SERVER['APP_RUNTIME_MODE'] = 'web=1';
             $this->phemRuntimeModeSet = true;
+        }
+
+        // A cookie that the test gives with the same name wins.
+        if (null !== $user) {
+            $cookies = [...$this->phemLogin()->sessionCookie($user, $firewall), ...$cookies];
         }
 
         $browser = new Browser(fn (Browser $browser, string $url, ?FormSubmission $submission = null): ComponentTester => $this->visitIn($browser, $url, $server, $submission));
@@ -181,6 +211,21 @@ trait InteractsWithPhem
         \assert($publisher instanceof MemoryPublisher);
 
         return new BrowserHub($publisher);
+    }
+
+    /**
+     * The sign-in of a user with the token storage and the session factory of the container.
+     */
+    private function phemLogin(): TestLogin
+    {
+        $container = static::getContainer();
+        $tokens = $container->has('security.token_storage') ? $container->get('security.token_storage') : null;
+        $sessions = $container->has('session.factory') ? $container->get('session.factory') : null;
+
+        return new TestLogin(
+            $tokens instanceof TokenStorageInterface ? $tokens : null,
+            $sessions instanceof SessionFactoryInterface ? $sessions : null,
+        );
     }
 
     /**

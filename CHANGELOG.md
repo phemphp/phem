@@ -20,6 +20,13 @@ that break the code of an application start with **Breaking**.
   tests a Symfony `form_login`. A `click()` on the submit button of such a form does the same.
   Before, the test failed with "The form has no onSubmit handler". The security docs show
   `form_login` as the login of a Phem app. Fixes #15.
+- `mount()` and `visit()` take a `user:` argument (and `firewall:`, default `main`) to sign a
+  user in, as `KernelBrowser::loginUser()`. `#[IsGranted]` on a handler, `#[CurrentUser]` and
+  the voters see the user in the first render and in each event. Each mounted component keeps its
+  own user, as its own browser would: a handler that calls `Security::login()` or
+  `Security::logout()` changes the user of that component only, and a component mounted without
+  `user:` is anonymous. Before, the reset of the services before each event removed the token, so
+  each protected handler was denied for every user. Fixes #24.
 - The `mount()` of a class component gets its parameters as a handler or a function page: the
   `Request`, services, `#[Autowire]`, `#[CurrentUser]` and the other value resolvers of Symfony.
   A page that needs the user in `mount()` no longer injects `Security` or `RequestStack` in its

@@ -24,6 +24,7 @@ use PHPUnit\Framework\AssertionFailedError;
 use Psr\Cache\CacheItemPoolInterface;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Component\HttpKernel\Attribute\RateLimit;
+use Symfony\Component\Security\Core\User\InMemoryUser;
 
 final class InteractsWithPhemTest extends KernelTestCase
 {
@@ -79,6 +80,23 @@ final class InteractsWithPhemTest extends KernelTestCase
         $this->expectExceptionMessage('The #[IsGranted] attribute of an event handler needs the security of Symfony.');
 
         $this->mount('App\\Ui\\Access\\GrantedCounter')->click('button');
+    }
+
+    public function testMountWithAUserNeedsTheSecurityBundle(): void
+    {
+        // The fixture app has no security (see SignInTest for the security environment).
+        $this->expectException(\LogicException::class);
+        $this->expectExceptionMessage('A test with a user needs the security of Symfony: install symfony/security-bundle.');
+
+        $this->mount(self::COUNTER, user: new InMemoryUser('Ada', null));
+    }
+
+    public function testVisitWithAUserNeedsTheSecurityBundle(): void
+    {
+        $this->expectException(\LogicException::class);
+        $this->expectExceptionMessage('A test with a user needs the security of Symfony: install symfony/security-bundle.');
+
+        $this->visit('/', user: new InMemoryUser('Ada', null));
     }
 
     public function testTheMountOfAComponentGetsTheRequestOfTheTest(): void
