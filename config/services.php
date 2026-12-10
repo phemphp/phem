@@ -16,7 +16,7 @@ namespace Symfony\Component\DependencyInjection\Loader\Configurator;
 use Phem\Announcements;
 use Phem\Argument\CallableArguments;
 use Phem\Argument\CallValueResolver;
-use Phem\Argument\MapFormValueResolver;
+use Phem\Argument\MappedArgumentValueResolver;
 use Phem\Argument\PathValueResolver;
 use Phem\Argument\RequestAttributeValueResolver;
 use Phem\Argument\ServiceValueResolver;
@@ -43,10 +43,12 @@ use Phem\EventListener\PrivatePageCacheListener;
 use Phem\EventListener\SourceMapListener;
 use Phem\EventListener\StreamListener;
 use Phem\Form\FormMapper;
+use Phem\Form\UploadedFileMapper;
 use Phem\Handler\BroadcastMiddleware;
 use Phem\Handler\HandlerFingerprint;
 use Phem\Handler\HandlerInvoker;
-use Phem\Handler\MapFormMiddleware;
+use Phem\Handler\MappedArgumentsMiddleware;
+use Phem\Handler\PayloadAttributeMiddleware;
 use Phem\Handler\RedirectMiddleware;
 use Phem\Handler\StreamsMiddleware;
 use Phem\Handler\TransactionalMiddleware;
@@ -251,13 +253,18 @@ return static function (ContainerConfigurator $container): void {
         ->args([Reply::class, CallableArguments::REPLY])
         ->tag('controller.argument_value_resolver', ['priority' => 150, 'name' => 'phem.argument_resolver.reply']);
 
-    // The object of the form that the map_form middleware mapped and validated.
-    $services->set('phem.argument_resolver.map_form', MapFormValueResolver::class)
-        ->args([service('phem.form_mapper')])
-        ->tag('controller.argument_value_resolver', ['priority' => 150, 'name' => MapFormValueResolver::class]);
+    // The values of the mapped parameters that the mapped_arguments middleware mapped and validated.
+    $services->set('phem.argument_resolver.mapped', MappedArgumentValueResolver::class)
+        ->args([tagged_iterator('phem.argument_mapper')])
+        ->tag('controller.argument_value_resolver', ['priority' => 150, 'name' => MappedArgumentValueResolver::class]);
 
     $services->set('phem.form_mapper', FormMapper::class)
-        ->args([service('serializer')->nullOnInvalid(), service('validator')->nullOnInvalid()]);
+        ->args([service('serializer')->nullOnInvalid(), service('validator')->nullOnInvalid()])
+        ->tag('phem.argument_mapper');
+
+    $services->set('phem.uploaded_file_mapper', UploadedFileMapper::class)
+        ->args([service('validator')->nullOnInvalid()])
+        ->tag('phem.argument_mapper');
 
     // Before the EntityValueResolver of Doctrine (110): the entity is already in the value.
     $services->set('phem.argument_resolver.path', PathValueResolver::class)
@@ -294,9 +301,13 @@ return static function (ContainerConfigurator $container): void {
         ->args([service('phem.state_validator')])
         ->tag('phem.handler_middleware', ['priority' => -50]);
 
-    // Before the transaction: a form with errors opens no transaction.
-    $services->set('phem.handler_middleware.map_form', MapFormMiddleware::class)
-        ->args([service('phem.form_mapper'), service('phem.state_validator')])
+    // Before the map: a Symfony payload attribute on a handler parameter is an error.
+    $services->set('phem.handler_middleware.payload_attribute', PayloadAttributeMiddleware::class)
+        ->tag('phem.handler_middleware', ['priority' => -60]);
+
+    // Before the transaction: a mapped parameter with errors opens no transaction.
+    $services->set('phem.handler_middleware.mapped_arguments', MappedArgumentsMiddleware::class)
+        ->args([tagged_iterator('phem.argument_mapper'), service('phem.state_validator')])
         ->tag('phem.handler_middleware', ['priority' => -60]);
 
     $services->set('phem.handler_middleware.transactional', TransactionalMiddleware::class)

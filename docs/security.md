@@ -96,7 +96,7 @@ final class TodoList
 }
 ```
 
-When the handler has no parameter with that name, the subject is the component property with that name (private ones too). Services and `#[MapForm]` objects are resolved after the access check, so a subject can't name one of them; that's an error.
+When the handler has no parameter with that name, the subject is the component property with that name (private ones too). Services, `#[MapForm]` objects and `#[MapUploadedFile]` files are resolved after the access check, so a subject can't name one of them; that's an error.
 
 | `subject` | What the voter gets |
 |---|---|

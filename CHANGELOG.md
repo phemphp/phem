@@ -20,6 +20,17 @@ that break the code of an application start with **Breaking**.
   tests a Symfony `form_login`. A `click()` on the submit button of such a form does the same.
   Before, the test failed with "The form has no onSubmit handler". The security docs show
   `form_login` as the login of a Phem app. Fixes #15.
+- A handler parameter with `#[MapUploadedFile]` (`Phem\Attribute\MapUploadedFile`) gets the
+  files of the event, validated against the constraints of the attribute: a flat list for an
+  `array` parameter, one `UploadedFile` for an `UploadedFile` parameter. The `name` option takes
+  the name of the input (`doc[file]`); a drop or a paste gives all its files. When a file is not
+  valid, the handler does not run, and the error goes to the `Validation` of the component with
+  the `#[MapForm]` errors, or to an error toast. Fixes #19.
+- **Breaking** (internal names): `MapFormMiddleware` is now `MappedArgumentsMiddleware` and
+  `MapFormValueResolver` is now `MappedArgumentValueResolver`; their service ids changed
+  (`phem.handler_middleware.mapped_arguments`, `phem.argument_resolver.mapped`). A Symfony
+  `#[MapRequestPayload]`, `#[MapQueryString]` or `#[MapUploadedFile]` on a handler parameter now
+  throws a `LogicException` that names the Phem attribute.
 - `mount()` and `visit()` take a `user:` argument (and `firewall:`, default `main`) to sign a
   user in, as `KernelBrowser::loginUser()`. `#[IsGranted]` on a handler, `#[CurrentUser]` and
   the voters see the user in the first render and in each event. Each mounted component keeps its

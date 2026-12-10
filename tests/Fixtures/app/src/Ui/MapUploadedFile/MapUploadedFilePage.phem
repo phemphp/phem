@@ -1,0 +1,134 @@
+<?phem
+
+namespace App\Ui\MapUploadedFile;
+
+use Phem\Attribute\{Component, MapUploadedFile, Page, State};
+use Phem\{Head, Node};
+use Phem\Reply;
+use Phem\Validation;
+use Symfony\Component\HttpFoundation\File\UploadedFile;
+use Symfony\Component\Validator\Constraints as Assert;
+
+use function App\Ui\Layout\Document;
+
+// A #[MapUploadedFile] handler: its errors go to the Validation property (see
+// Phem\Attribute\MapUploadedFile).
+#[Component]
+final class GalleryUpload
+{
+    #[State] public Validation $validation;
+
+    #[State] public array $stored = [];
+
+    /**
+     * @param list<UploadedFile> $files
+     */
+    public function upload(#[MapUploadedFile([new Assert\File(maxSize: 8)])] array $files, Reply $reply): void
+    {
+        $this->stored = array_map(static fn (UploadedFile $file): string => $file->getClientOriginalName(), $files);
+        $reply->clearFiles();
+    }
+
+    public function render(): Node
+    {
+        return (
+            <form id="gallery" onSubmit={{ upload }}>
+                <input type="file" name="files[]" multiple />
+                {% if validation.hasError('files') %}<p id="files-error">{{ validation.error('files') }}</p>{% endif %}
+                <button type="submit">Upload</button>
+                <p id="stored">{{ stored|length }} files stored</p>
+            </form>
+        );
+    }
+}
+
+// No Validation property: the first error goes to an error toast.
+#[Component]
+final class QuickUpload
+{
+    #[State] public string $stored = '';
+
+    public function upload(#[MapUploadedFile(new Assert\File(maxSize: 8), name: 'doc[file]')] UploadedFile $file): void
+    {
+        $this->stored = $file->getClientOriginalName();
+    }
+
+    public function render(): Node
+    {
+        return (
+            <form id="quick" onSubmit={{ upload }}>
+                <input type="file" name="doc[file]" />
+                <button type="submit">Upload</button>
+                <p id="quick-stored">{{ stored }}</p>
+            </form>
+        );
+    }
+}
+
+// A nullable file: no file gives null.
+#[Component]
+final class AvatarUpload
+{
+    #[State] public string $avatar = '';
+
+    public function save(#[MapUploadedFile(name: 'avatar')] ?UploadedFile $photo): void
+    {
+        $this->avatar = $photo?->getClientOriginalName() ?? 'none';
+    }
+
+    public function render(): Node
+    {
+        return (
+            <form id="avatar" onSubmit={{ save }}>
+                <input type="file" name="avatar" />
+                <button type="submit">Save</button>
+                <p id="avatar-name">{{ avatar }}</p>
+            </form>
+        );
+    }
+}
+
+// A drop: the parameter gets all the dropped files.
+#[Component]
+final class DropUpload
+{
+    #[State] public Validation $validation;
+
+    #[State] public array $dropped = [];
+
+    /**
+     * @param list<UploadedFile> $images
+     */
+    public function receive(#[MapUploadedFile(new Assert\File(maxSize: 8))] array $images): void
+    {
+        $this->dropped = array_map(static fn (UploadedFile $file): string => $file->getClientOriginalName(), $images);
+    }
+
+    public function render(): Node
+    {
+        return (
+            <div id="drop">
+                <div id="zone" onDrop={{ receive }}>Drop the photos here</div>
+                {% if validation.hasError('images') %}<p id="images-error">{{ validation.error('images') }}</p>{% endif %}
+                <p id="dropped">{{ dropped|join(', ') }}</p>
+            </div>
+        );
+    }
+}
+
+#[Page('/map-uploaded-file')]
+final class MapUploadedFilePage
+{
+    public function render(): Node
+    {
+        return (
+            <Document>
+                <Head><title>Map the uploaded files</title></Head>
+                <GalleryUpload />
+                <QuickUpload />
+                <AvatarUpload />
+                <DropUpload />
+            </Document>
+        );
+    }
+}

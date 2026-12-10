@@ -88,7 +88,7 @@ A few more things to know:
 - A markup call can't pass a value to a `#[MapForm]` parameter. Put the call's parameters first: `addClosedFor(string $side, #[MapForm] ClosedDates $dates)` with `onSubmit={{ addClosedFor('front') }}`.
 - These errors don't stop a `#[Validated]` handler, since they aren't errors of `#[State]` properties.
 
-`#[MapForm]` needs `symfony/serializer` with PropertyInfo, and `symfony/validator` for constraints. Don't use `#[MapRequestPayload]` in a handler: the request body is the event, not the form, and an error returns an HTTP 422.
+`#[MapForm]` needs `symfony/serializer` with PropertyInfo, and `symfony/validator` for constraints. The Symfony payload attributes (`#[MapRequestPayload]`, `#[MapQueryString]` and `#[MapUploadedFile]`) only work in a controller: on a handler parameter, Phem throws an exception that names the Phem attribute to use. For files, see [Map the Files to a Parameter](#map-the-files-to-a-parameter).
 
 ## Bind a Field to State Without a Handler
 
@@ -253,6 +253,100 @@ public function add(Request $request): void
 PHP deletes the uploaded file at the end of the request, so move it in the handler. Check its size and type with `#[Assert\File]`.
 
 The files stay in the input after the submit, so a form with a validation error keeps them. Once you've stored them, call `$reply->clearFiles()` to empty the input (see [Reply to the browser](events.md#reply-to-the-browser)).
+
+### Map the Files to a Parameter
+
+Add `#[MapUploadedFile]` to a handler parameter, and the handler gets the files of the input with the parameter's name, already validated:
+
+```php
+<?phem
+
+namespace App\Ui\Gallery;
+
+use App\Gallery\Photos;
+use Phem\Attribute\{Component, MapUploadedFile, State};
+use Phem\{Node, Reply, Validation};
+use Symfony\Component\HttpFoundation\File\UploadedFile;
+use Symfony\Component\Validator\Constraints as Assert;
+
+#[Component]
+final class GalleryUpload
+{
+    #[State] public Validation $validation;
+
+    #[State] public int $stored = 0;
+
+    public function __construct(private readonly Photos $photos)
+    {
+    }
+
+    /**
+     * @param list<UploadedFile> $files
+     */
+    public function upload(
+        #[MapUploadedFile([new Assert\File(maxSize: '5M', mimeTypes: ['image/png', 'application/pdf'])])]
+        array $files,
+        Reply $reply,
+    ): void {
+        foreach ($files as $file) {
+            $this->photos->store($file);
+        }
+
+        $this->stored += \count($files);
+        $reply->clearFiles();
+    }
+
+    public function render(): Node
+    {
+        return (
+            <form onSubmit={{ upload }}>
+                <input type="file" name="files[]" multiple />
+                {% if validation.hasError('files') %}
+                    <p id="files-error">{{ validation.error('files') }}</p>
+                {% endif %}
+                <button type="submit">Upload</button>
+                <p>{{ stored }} files stored</p>
+            </form>
+        );
+    }
+}
+```
+
+The constraints run on each file. When the user submits a 6 MB file, the handler doesn't run, the error goes to the `Validation` property, and the file stays in the input:
+
+```html
+<form>
+    <input type="file" name="files[]" multiple>
+    <p id="files-error">The file is too large (6 MB). Allowed maximum size is 5 MB.</p>
+    <button type="submit">Upload</button>
+    <p>0 files stored</p>
+</form>
+```
+
+The next valid submit removes the error. Without a `Validation` property, the first error shows as an error toast. A handler with `#[MapForm]` and `#[MapUploadedFile]` shows the errors of both after one submit.
+
+The parameter's type decides what it gets:
+
+- An `array` gets the list of files, flattened. It's empty when the user picked no file.
+- An `UploadedFile` (or a parent class, like `File`) gets one file. With no file, a nullable parameter or one with a default value gets that value, and a required one gets the error "This value should not be blank.". More than one file is an error too.
+
+Any other type throws an exception: `iterable`, `mixed`, a union, or no type at all. So does a variadic parameter; use `array $images` instead of `UploadedFile ...$images`.
+
+Pass `name` when the input's name isn't the parameter's name. Brackets follow the nested name, and the error goes on the field with dots:
+
+```php
+// <input type="file" name="avatar" />
+public function save(#[MapUploadedFile(new Assert\Image(maxSize: '2M'), name: 'avatar')] ?UploadedFile $photo): void
+
+// <input type="file" name="doc[file]" />, with its error on `doc.file`
+public function attach(#[MapUploadedFile(name: 'doc[file]')] UploadedFile $file): void
+```
+
+For `onDrop` and `onPaste`, the parameter gets all the dropped or pasted files, since they don't come from an input. A `name` there only names the field of the error.
+
+With no constraints, Phem doesn't validate the files. Add `new Assert\File()` to reject an upload that failed, such as a file over PHP's `upload_max_filesize`. Constraints need `symfony/validator`.
+
+Use `Phem\Attribute\MapUploadedFile`, not the Symfony `#[MapUploadedFile]`: the Symfony one only works in a controller, and Phem throws an exception when a handler uses it. Like `#[MapForm]`, the mapping runs before a `#[Transactional]` handler opens its transaction, and a markup call can't pass a value to the parameter.
 
 ### Accept Dropped and Pasted Files
 
@@ -669,7 +763,7 @@ The dialog only handles link clicks. A visit started by a script or a Turbo form
 
 | Method | Result |
 |---|---|
-| `error($field)` | The handler's error, the first error of a touched field, the error of the last `#[MapForm]` form, or `null` |
+| `error($field)` | The handler's error, the first error of a touched field, the error of the last `#[MapForm]` form or `#[MapUploadedFile]` files, or `null` |
 | `hasError($field)` | `true` when the field has an error |
 | `errors()` | All the errors |
 | `touched($field)` | `true` when the user touched the field |

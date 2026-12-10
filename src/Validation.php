@@ -29,7 +29,8 @@ final readonly class Validation implements StateValue
      *                                              null before it
      * @param array<string, string>       $errors   the first error of each touched field
      * @param array<string, string>       $form     the first error of each field of the last
-     *                                              #[MapForm] form
+     *                                              mapped parameters (#[MapForm],
+     *                                              #[MapUploadedFile])
      * @param array<string, string>       $added    the error of each field that a handler added
      * @param list<string>                $rejected the fields whose value of the browser did not
      *                                              fit the type, in this request
@@ -183,8 +184,8 @@ final readonly class Validation implements StateValue
     }
 
     /**
-     * The errors of a map of the form (see Phem\Attribute\MapForm): they replace the errors of the
-     * last map.
+     * The errors of the mapped parameters (#[MapForm], #[MapUploadedFile]): they replace the
+     * errors of the last map.
      *
      * @param array<string, string> $errors the first error of each field
      *
