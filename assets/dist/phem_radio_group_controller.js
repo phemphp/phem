@@ -2,6 +2,7 @@ import { Controller } from "@hotwired/stimulus"
 import { accessibleName } from "./phem_accname.js"
 import { joinAgent } from "./phem_agent_members.js"
 import { ClientState, OPEN_ATTRIBUTES } from "./phem_client_state.js"
+import { focusAfterClick } from "./phem_focus.js"
 import { nextItem } from "./phem_roving.js"
 import { changeSource } from "./phem_source.js"
 import { hide, render, show } from "./phem_transition.js"
@@ -189,7 +190,7 @@ export default class PhemRadioGroupController extends Controller {
     event.preventDefault()
     if (this.#disabled(radio)) return
 
-    if (document.activeElement !== radio) radio.focus()
+    if (document.activeElement !== radio) focusAfterClick(radio, event)
     if (!this.readOnlyValue) this.#check(radio)
   }
 

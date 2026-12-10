@@ -225,6 +225,33 @@ final class ControlsTest extends BaseUiTestCase
         expect($fuji)->toHaveAttribute('aria-checked', 'true');
     }
 
+    public function testAClickOnTheLabelOfAParentCheckboxShowsNoFocusRing(): void
+    {
+        $page = $this->visitComponent('checkbox-group', newBrowser: true);
+        $region = $page->getByRole('region', ['name' => 'Parent checkbox']);
+        $parent = $region->locator('#parent-apples [role="checkbox"]');
+        $label = $region->locator('#parent-apples');
+        $label->scrollIntoViewIfNeeded();
+
+        // The first click of the page, on the middle of the text of the label (not on the
+        // checkbox): the parent checks all the items, gets the focus and shows no ring.
+        $point = $label->evaluate(<<<'JS'
+            label => {
+                const text = [...label.childNodes].find((node) => node.nodeType === Node.TEXT_NODE && node.textContent.trim() !== '')
+                const range = document.createRange()
+                range.selectNodeContents(text)
+                const rect = range.getBoundingClientRect()
+
+                return [rect.x + rect.width / 2, rect.y + rect.height / 2]
+            }
+            JS);
+        $page->mouse()->click($point[0], $point[1]);
+        expect($parent)->toHaveAttribute('aria-checked', 'true');
+        expect($region->getByRole('checkbox', ['name' => 'Gala']))->toHaveAttribute('aria-checked', 'true');
+        expect($parent)->toBeFocused();
+        self::assertFalse($parent->evaluate("el => el.matches(':focus-visible')"));
+    }
+
     public function testCheckboxGroupNestedParentCheckbox(): void
     {
         $page = $this->visitComponent('checkbox-group');
@@ -303,6 +330,43 @@ final class ControlsTest extends BaseUiTestCase
         $form = $page->getByRole('region', ['name' => 'Form integration']);
         $form->getByRole('radio', ['name' => 'HDD'])->click();
         expect($form->locator('input[name="storageType"]'))->toHaveValue('hdd');
+    }
+
+    public function testAClickOnTheLabelOfARadioShowsNoFocusRing(): void
+    {
+        $page = $this->visitComponent('radio-group', newBrowser: true);
+        $region = $page->getByRole('region', ['name' => 'Labeling a radio group']);
+        $hdd = $region->getByRole('radio', ['name' => 'HDD']);
+
+        // The first click of the page, on the middle of the text of the label (not on the radio):
+        // the radio gets the focus and shows no ring, as after a click on the radio itself.
+        $point = $region->getByText('HDD', ['exact' => true])->evaluate(<<<'JS'
+            label => {
+                const text = [...label.childNodes].find((node) => node.nodeType === Node.TEXT_NODE && node.textContent.trim() !== '')
+                const range = document.createRange()
+                range.selectNodeContents(text)
+                const rect = range.getBoundingClientRect()
+
+                return [rect.x + rect.width / 2, rect.y + rect.height / 2]
+            }
+            JS);
+        $page->mouse()->click($point[0], $point[1]);
+        expect($hdd)->toHaveAttribute('aria-checked', 'true');
+        expect($hdd)->toBeFocused();
+        self::assertFalse($hdd->evaluate("el => el.matches(':focus-visible')"));
+    }
+
+    public function testAClickOnTheSiblingLabelOfANativeButtonRadioShowsNoFocusRing(): void
+    {
+        $page = $this->visitComponent('radio-group', newBrowser: true);
+        $native = $page->getByRole('region', ['name' => 'Rendering as a native button']);
+        $hdd = $native->getByRole('radio', ['name' => 'HDD']);
+
+        // The first click of the page, on a `<label for>` the button.
+        $native->locator('label[for="storage-type-hdd"]')->click();
+        expect($hdd)->toHaveAttribute('aria-checked', 'true');
+        expect($hdd)->toBeFocused();
+        self::assertFalse($hdd->evaluate("el => el.matches(':focus-visible')"));
     }
 
     public function testToggleGroupPressesOneItem(): void

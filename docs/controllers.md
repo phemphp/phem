@@ -1837,7 +1837,7 @@ The toolbar gets `role="toolbar"` and `aria-orientation`, a group gets `role="gr
 </div>
 ```
 
-Clicking a radio, or its `<label>`, checks it. The `value` value holds the checked radio's value (its `data-value`, its `key`, or its position). Without it, nothing is checked. A radio and its indicator get `data-checked` or `data-unchecked`, and the indicator shows only while checked, with the usual [animation](#animations) attributes.
+Clicking a radio, or its `<label>`, checks it. A mouse click on the `<label>` also focuses the radio without a focus ring, just like a click on the radio itself, while a label click from the keyboard, a screen reader or a script keeps the ring. The `value` value holds the checked radio's value (its `data-value`, its `key`, or its position). Without it, nothing is checked. A radio and its indicator get `data-checked` or `data-unchecked`, and the indicator shows only while checked, with the usual [animation](#animations) attributes.
 
 | Value | Default | Description |
 |---|---|---|
@@ -2372,7 +2372,7 @@ The `value` part shows the selected label: the item's `data-label`, its `itemTex
 - `data-phem-select-template`: the text for two values or more. `{first}` is the first label, `{others}` the number of other values, `{count}` the number of values and `{labels}` all the labels. `{first} (+{others} more)` shows `Gala (+2 more)`.
 - `data-phem-select-markup`: shows a copy of the selected item's `itemText` markup, for items with more than text, like a name and a price.
 
-A `label` part names the trigger, and clicking it focuses the trigger without opening the popup.
+A `label` part names the trigger, and clicking it focuses the trigger without opening the popup. A mouse click shows no focus ring on the trigger, and a click from the keyboard, a screen reader or a script keeps it.
 
 | Value | Default | Description |
 | :-- | :-- | :-- |
@@ -2984,7 +2984,7 @@ Clicking the trigger switches the field to `type="text"`, and clicking again hid
 </table>
 ```
 
-Clicking the parent checks every item, or unchecks them all when they're all checked. When only some are checked, the parent remembers them: the next clicks cycle through all, none, and the original selection. Disabled and read-only items keep their state. Each item that changes fires `input` and `change`, so `phem:bind`, `phem:live` and `phem-count` see it.
+Clicking the parent, or its `<label>`, checks every item, or unchecks them all when they're all checked. The parent gets the focus, without a focus ring after a mouse click. When only some are checked, the parent remembers them: the next clicks cycle through all, none, and the original selection. Disabled and read-only items keep their state. Each item that changes fires `input` and `change`, so `phem:bind`, `phem:live` and `phem-count` see it.
 
 The parent reflects its items: checked when all are, and indeterminate when some are. It gets `data-checked`, `data-unchecked` or `data-indeterminate`, and `aria-controls` for items with an `id`. Each user change dispatches `phem-checkbox-group:change` with `{ value }`.
 

@@ -1,8 +1,9 @@
 // The elements of a part that Tab goes to, for the focus of a popup that opens (`phem-popover`)
-// and for the focus trap of `phem-dialog`.
+// and for the focus trap of `phem-dialog`, and the focus of a control after a click on its label.
 //
 //     nextTabbable(dialog, document.activeElement)     // null: Tab goes out of the dialog
 //     edgeTabbable(dialog, { backward: true })          // the last element of the dialog
+//     focusAfterClick(radio, event)                    // no focus ring after a pointer click
 
 const FOCUSABLE = "a[href], button, input, select, textarea, [tabindex], [contenteditable]"
 
@@ -76,4 +77,15 @@ export function isFocusVisible(el) {
   } catch {
     return true
   }
+}
+
+// Focuses a control after a click that the browser does not let focus it: a click on its label
+// (`phem-toggle`, `phem-radio-group`, `phem-select`) or on a control that changes another one (the
+// parent checkbox of `phem-checkbox-group`). A pointer click (`detail` > 0) shows no focus ring, as
+// a click on the control itself. A click with no pointer (a key, an assistive technology or a
+// script) and a change with no click keep the ring. The browser keeps `detail` on the click that it
+// forwards to the control of a label.
+export function focusAfterClick(el, event) {
+  if (event?.detail > 0) el.focus({ focusVisible: false })
+  else el.focus()
 }
