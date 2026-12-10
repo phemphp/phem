@@ -104,6 +104,24 @@ describe("phem-radio-group", () => {
     expect(new FormData(document.getElementById("form")).get("apple")).toBe("honeycrisp")
   })
 
+  it("focuses the radio with no focus ring after a pointer click on its label", async () => {
+    await mount(group())
+    const focus = vi.spyOn(HTMLElement.prototype, "focus")
+    const labelClick = (id, detail) => document.getElementById(id).dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, detail }))
+
+    labelClick("label-gala", 1)
+    expect(checked()).toBe("gala")
+    expect(focus).toHaveBeenLastCalledWith({ focusVisible: false })
+    expect(document.activeElement.id).toBe("gala")
+
+    // A key, an assistive technology or a script clicks the label: the click has no detail, and
+    // the radio keeps the ring.
+    labelClick("label-honeycrisp", 0)
+    expect(checked()).toBe("honeycrisp")
+    expect(focus).toHaveBeenLastCalledWith()
+    expect(document.activeElement.id).toBe("honeycrisp")
+  })
+
   it("moves the focus and checks with the arrow keys", async () => {
     await mount(group('data-phem-radio-group-value-value="fuji"'))
     document.getElementById("fuji").focus()

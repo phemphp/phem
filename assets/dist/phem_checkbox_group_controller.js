@@ -2,6 +2,7 @@ import { Controller } from "@hotwired/stimulus"
 import { accessibleName } from "./phem_accname.js"
 import { joinAgent } from "./phem_agent_members.js"
 import { ClientState } from "./phem_client_state.js"
+import { focusAfterClick } from "./phem_focus.js"
 import { changeSource } from "./phem_source.js"
 import { isChecked, isFixed, isToggle, itemValue, setChecked, syncChecked } from "./phem_toggle_items.js"
 
@@ -136,7 +137,7 @@ export default class PhemCheckboxGroupController extends Controller {
   onToggleChange = (event) => {
     if (this.applying) return
 
-    if (this.parentTargets.includes(event.target)) this.#toggle(event.target)
+    if (this.parentTargets.includes(event.target)) this.#toggle(event.target, event.detail.event)
     else if (this.itemTargets.includes(event.target)) this.#changed()
   }
 
@@ -201,8 +202,9 @@ export default class PhemCheckboxGroupController extends Controller {
     this.dispatch("change", { detail: { value: this.valueValue, source: changeSource() } })
   }
 
-  // Checks all the items, unchecks all of them, or gives back the mixed state.
-  #toggle(parent) {
+  // Checks all the items, unchecks all of them, or gives back the mixed state. `event` is the click
+  // (or the key) that changed a `phem-toggle` parent, for its focus.
+  #toggle(parent, event = null) {
     const editable = this.#children().filter((item) => !this.#isFixed(item))
     const checked = this.#checkedValues(editable)
     const values = editable.map((item) => this.#valueOf(item))
@@ -229,7 +231,7 @@ export default class PhemCheckboxGroupController extends Controller {
     }
 
     this.render()
-    parent.focus()
+    focusAfterClick(parent, event)
     this.dispatch("change", { detail: { value: this.valueValue, source: changeSource() } })
   }
 

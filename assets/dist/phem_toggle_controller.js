@@ -3,6 +3,7 @@ import { joinAgent } from "./phem_agent_members.js"
 import { ClientState, OPEN_ATTRIBUTES } from "./phem_client_state.js"
 import { link } from "./phem_aria.js"
 import { hide, render, show } from "./phem_transition.js"
+import { focusAfterClick } from "./phem_focus.js"
 import { changeSource } from "./phem_source.js"
 import { linkInput, requiredMessage, unlinkInput } from "./phem_validation.js"
 
@@ -246,7 +247,7 @@ export default class PhemToggleController extends Controller {
     if (!ours) return
 
     this.toggle(event)
-    this.#focusAfter(event)
+    focusAfterClick(this.element, event)
   }
 
   // The browser toggled the checkbox input: the state follows it.
@@ -262,14 +263,7 @@ export default class PhemToggleController extends Controller {
     if (input.type === "checkbox") this.#set(input.checked, false, { event, inputEvents: false })
     else this.toggle(event)
 
-    this.#focusAfter(event)
-  }
-
-  // The focus of a label click. A pointer click shows no focus ring, as a click on the element
-  // itself. A click with no pointer (a key, an assistive technology or a script) keeps the ring.
-  #focusAfter(event) {
-    if (event.detail > 0) this.element.focus({ focusVisible: false })
-    else this.element.focus()
+    focusAfterClick(this.element, event)
   }
 
   #set(checked, indeterminate, { notify = true, event = null, inputEvents = true } = {}) {

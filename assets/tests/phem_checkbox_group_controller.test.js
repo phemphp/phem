@@ -248,6 +248,28 @@ function boxes() {
 }
 
 describe("phem-checkbox-group with phem-toggle checkboxes", () => {
+  it("focuses the parent with no focus ring after a pointer click on its label", async () => {
+    await mount(toggles().replace(/(<span id="parent"[\s\S]*?<\/span>\s*<\/span>)/, '<label id="parent-label">$1 All</label>'))
+    const parentBox = document.getElementById("parent")
+    const focus = vi.spyOn(parentBox, "focus")
+    const labelClick = (detail) => document.getElementById("parent-label").dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, detail }))
+
+    labelClick(1)
+    expect(boxes()).toEqual(["apple", "pear", "plum"])
+    expect(focus).toHaveBeenCalled()
+    expect(focus.mock.calls.every((args) => args[0]?.focusVisible === false)).toBe(true)
+    expect(document.activeElement).toBe(parentBox)
+
+    // A click with no pointer keeps the ring.
+    parentBox.blur()
+    focus.mockClear()
+    labelClick(0)
+    expect(boxes()).toEqual([])
+    expect(focus).toHaveBeenCalled()
+    expect(focus.mock.calls.every((args) => args.length === 0)).toBe(true)
+    expect(document.activeElement).toBe(parentBox)
+  })
+
   it("checks the items and shows the mixed state on the parent", async () => {
     await mount(toggles("", ["pear"]))
     const box = document.getElementById("parent")
