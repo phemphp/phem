@@ -88,7 +88,7 @@ A few more things to know:
 - A markup call can't pass a value to a `#[MapForm]` parameter. Put the call's parameters first: `addClosedFor(string $side, #[MapForm] ClosedDates $dates)` with `onSubmit={{ addClosedFor('front') }}`.
 - These errors don't stop a `#[Validated]` handler, since they aren't errors of `#[State]` properties.
 
-`#[MapForm]` needs `symfony/serializer` with PropertyInfo, and `symfony/validator` for constraints. The Symfony payload attributes (`#[MapRequestPayload]`, `#[MapQueryString]` and `#[MapUploadedFile]`) only work in a controller: on a handler parameter, Phem throws an exception that names the Phem attribute to use. For files, see [Map the Files to a Parameter](#map-the-files-to-a-parameter).
+`#[MapForm]` needs `symfony/serializer` with PropertyInfo, and `symfony/validator` for constraints. The Symfony payload attributes (`#[MapRequestPayload]`, `#[MapQueryString]` and `#[MapUploadedFile]`) only work in a controller: on a handler parameter, Phem throws an exception that names the Phem attribute to use. For files, see [Map the Files to a Parameter](#map-the-files-to-a-parameter). For the detail of an `onCall` event, use `#[MapDetail]` (see [Map the Detail to an Object](events.md#map-the-detail-to-an-object)).
 
 ## Bind a Field to State Without a Handler
 

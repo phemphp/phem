@@ -619,11 +619,83 @@ this.element.dispatchEvent(new CustomEvent("phem:call", { detail: { card: "c", i
 ```
 
 > [!WARNING]
-> The browser builds the detail, so a user can change it. Validate it in the handler, as you would `$e->value`.
+> The browser builds the detail, so a user can change it. Validate it in the handler, as you would `$e->value`, or map it to an object with `#[MapDetail]` (see [Map the Detail to an Object](#map-the-detail-to-an-object)).
 
 The event doesn't need `bubbles: true`, and the closest `onCall` handler gets it. The detail must be JSON-encodable, or no event is sent and the console shows an error. Without a detail, `$e->detail` is `null`. A `phem:call` with no `onCall` handler around it logs a warning. The event's type is `call`, and it goes through the same queue as other events, so `phem:debounce`, `phem:throttle` and `phem:loading` work. In a test, send it with `call()`.
 
 For sortable lists, the built-in `phem-sortable` controller dispatches this event for you (see [Sort a list with drag and drop](controllers.md#sort-a-list-with-drag-and-drop)).
+
+### Map the Detail to an Object
+
+Checking each key by hand gets long. Put `#[MapDetail]` on a handler parameter instead, and Phem maps the detail to that class with the Symfony Serializer, then checks it with the Validator:
+
+```php
+use Symfony\Component\Validator\Constraints as Assert;
+
+final class MoveCard
+{
+    public function __construct(
+        #[Assert\NotBlank] public readonly string $id,
+        #[Assert\PositiveOrZero] public readonly int $index,
+        #[Assert\NotBlank] public readonly string $list,
+    ) {
+    }
+}
+```
+
+```php
+use Phem\Attribute\MapDetail;
+
+#[Component]
+final class Board
+{
+    #[State] public array $columns = ['todo' => ['a', 'b', 'c'], 'done' => ['d']];
+
+    public function move(#[MapDetail] MoveCard $move): void
+    {
+        if (!isset($this->columns[$move->list])) {
+            return;
+        }
+
+        foreach ($this->columns as $name => $cards) {
+            $this->columns[$name] = array_values(array_diff($cards, [$move->id]));
+        }
+
+        array_splice($this->columns[$move->list], min($move->index, \count($this->columns[$move->list])), 0, [$move->id]);
+    }
+
+    // render() puts onCall={{ move }} on each list
+}
+```
+
+A drop that sends `{"id": "b", "index": 0, "list": "done"}` gives the handler `MoveCard(id: 'b', index: 0, list: 'done')`. The Serializer keeps the JSON types, so `"index": "0"` is an error, not a cast to `0`.
+
+When the detail isn't valid, the handler doesn't run, no transaction starts, and the event fails with a 400. A detail that isn't a JSON object (a string, a number, a list or no detail at all) is a 400 too. No field shows an error and no toast appears, because a script built the detail, not the user. The exception is `Phem\Detail\InvalidDetail`, and its message lists the violations, so the log and the Symfony profiler show what went wrong:
+
+```text
+The detail of the call is not valid: "index": This value should be either positive or zero.
+```
+
+When a value has the wrong type, the message lists only the type errors, and the constraints don't run. Map to a class made for the detail (a DTO), not to an entity, because the browser can send any key.
+
+`#[MapDetail]` takes two options:
+
+- `validationGroups`: the Validator groups. No group means the default group.
+- `serializationContext`: the Serializer context, like `['allow_extra_attributes' => false]` to reject unknown keys.
+
+`#[MapDetail]` works only in an `onCall` handler, and it always needs a detail: a nullable parameter doesn't get `null`, the event is a 400. On another event, like `onClick`, it throws a `LogicException`. `$e->detail` still holds the raw detail. A markup call can't pass a `#[MapDetail]` parameter (`onCall={{ move(card) }}` throws a `LogicException`), because the detail gives its value.
+
+In a `visit()` test, the event's response is a 400:
+
+```php
+$this->visit('/board')
+    ->call('ul', ['id' => 'b', 'index' => -1, 'list' => 'done'])
+    ->assertStatus(400);
+```
+
+A `mount()` test runs the events in the test process, so the same call throws the `InvalidDetail` exception.
+
+`#[MapDetail]` needs `symfony/serializer` with PropertyInfo, and `symfony/validator` for the constraints. Without the Validator, a type error is still a 400, but the constraints don't run.
 
 ## Load More When an Element Comes Into View
 
@@ -765,7 +837,7 @@ The tag priority sets the order: a higher priority runs first, around the others
 | 10 | `RedirectTo` |
 | 0 | The pushes of `Streams` |
 | -50 | `#[Validated]` |
-| -60 | `#[MapForm]`, `#[MapUploadedFile]` |
+| -60 | `#[MapForm]`, `#[MapUploadedFile]`, `#[MapDetail]` |
 | -100 | `#[Transactional]` |
 | -1000 | `#[Broadcast]` |
 
@@ -784,7 +856,7 @@ The default is 0, outside the transaction. To run inside it, set a priority betw
 | `$e->form` | The form's fields by name, sent by a submit, a change or a click (see [Map a form to an object](forms.md#map-a-form-to-an-object)) |
 | `$e->files` | The form's files, or the list of dropped or pasted files (see [Accept file uploads](forms.md#accept-file-uploads)) |
 | `$e->text` | The text of a drop or a paste, or `null` for other events |
-| `$e->detail` | The detail of a `phem:call` event (`onCall`), or `null`. The browser builds it, so validate it |
+| `$e->detail` | The detail of a `phem:call` event (`onCall`), or `null`. The browser builds it, so validate it, or map it with `#[MapDetail]` (see [Map the Detail to an Object](#map-the-detail-to-an-object)) |
 
 ### `Phem\Reply`
 

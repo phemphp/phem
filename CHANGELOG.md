@@ -8,6 +8,10 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- Add the `#[MapDetail]` attribute: it maps the detail of a `phem:call` event (`onCall`) to a
+  typed object with the Serializer, and checks it with the Validator, as `#[MapForm]` does for a
+  form. A detail that is not valid stops the handler with a 400, and the log and the profiler
+  show the violations.
 - A pointer click on the `<label>` of a `phem-radio-group` radio, on the `label` part of a
   `phem-select`, or on the `<label>` of the parent checkbox of a `phem-checkbox-group` focuses the
   radio, the trigger or the parent without the focus ring, as a click on the element itself (in
