@@ -8,6 +8,8 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+## 0.23.3 (2026-12-10)
+
 - `mount()` in the tests finds each entity prop again by its identifier before each event (also
   the entities of an array or a `Collection` prop), and loads the signed-in user again with the
   user provider of their firewall, as a request does. The reset of the services before each event
