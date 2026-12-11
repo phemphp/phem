@@ -123,7 +123,7 @@ export default class PhemPopoverController extends Controller {
     this.state = new ClientState(this, {
       value: ["open", "triggerId"],
       owns: (el, name) => this.#owns(el, name),
-      outside: (el) => this.triggers.detached(el),
+      triggers: this.triggers,
       morphed: () => {
         this.viewport.capture()
         if (this.rendered) this.viewport.render(this.#trigger)

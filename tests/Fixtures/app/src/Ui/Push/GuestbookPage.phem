@@ -345,6 +345,108 @@ function GuestbookLikesPage(): Node
     );
 }
 
+// The entries of a room in a child that the event keeps: its parent gives it the same props. It
+// reads the entries in render(), so the tests see when it renders again.
+#[Component]
+final class ShelfCount
+{
+    #[Prop] public string $room;
+
+    public function __construct(private readonly Guestbook $guestbook)
+    {
+    }
+
+    public function render(): Node
+    {
+        $count = \count($this->guestbook->entries($this->room));
+
+        return <span id="shelf-count-{{ room }}">{{ count }} entries</span>;
+    }
+}
+
+// A component with #[Broadcast] and a kept child: its handler refreshes the instances of its
+// room. The event renders the instance of its browser with the child, as the refresh would. Its
+// nudge refreshes the instances of another room, which the event does not render.
+#[Component, Broadcast]
+final class Shelf
+{
+    #[Prop, BroadcastKey] public string $room;
+    #[State] public int $likes = 0;
+
+    public function __construct(private readonly Streams $streams)
+    {
+    }
+
+    public function like(): void
+    {
+        ++$this->likes;
+    }
+
+    public function nudge(string $room): void
+    {
+        $this->streams->toComponent(Shelf::class, ['room' => $room])->refresh();
+    }
+
+    public function render(): Node
+    {
+        return (
+            <p id="shelf-{{ room }}">
+                {{ likes }} likes <ShelfCount room={{ room }} />
+                <button id="shelf-like-{{ room }}" type="button" onClick={{ like }}>Like</button>
+                <button id="shelf-nudge-{{ room }}" type="button" onClick={{ nudge('hall') }}>Nudge the hall</button>
+            </p>
+        );
+    }
+}
+
+#[Page('/like-shelves')]
+function ShelvesPage(): Node
+{
+    return (
+        <Document>
+            <Shelf room="lobby" />
+            <Shelf room="hall" />
+        </Document>
+    );
+}
+
+// A page with #[Broadcast] and a kept child: its handler refreshes the page, as a Doctrine
+// listener does. The event renders the page with the child, as the refresh would.
+#[Page('/shelf-rooms/{room}'), Broadcast]
+final class ShelfRoomPage
+{
+    #[Path] public string $room;
+    #[State] public int $posts = 0;
+
+    public function __construct(private readonly Streams $streams)
+    {
+    }
+
+    public function post(): void
+    {
+        ++$this->posts;
+        $this->streams->toPage(ShelfRoomPage::class, ['room' => $this->room])->refresh();
+    }
+
+    public function postEverywhere(): void
+    {
+        ++$this->posts;
+        $this->streams->everywhere()->refresh();
+    }
+
+    public function render(): Node
+    {
+        return (
+            <Document>
+                <p id="posts">{{ posts }} posts</p>
+                <ShelfCount room={{ room }} />
+                <button id="shelf-post" type="button" onClick={{ post }}>Post</button>
+                <button id="shelf-post-everywhere" type="button" onClick={{ postEverywhere }}>Post everywhere</button>
+            </Document>
+        );
+    }
+}
+
 // A component with #[Broadcast(handlers: false)]: it gets the streams of other requests, and its
 // handlers do not refresh it in the other browsers. Its #[BroadcastKey] prop still identifies an
 // instance for the streams.

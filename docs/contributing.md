@@ -13,6 +13,7 @@ make test-e2e  # only the e2e tests: Chromium and the e2e app (e2e/)
 make test-grammar  # only the tests of the Tree-sitter grammar (editors/tree-sitter-phem/)
 make test-ui   # only the phemc check of the Base UI components and their examples, and the retrieval eval
 make bench     # the benchmark of the client/server flow (bench/run.php)
+make bench-browser # the browser benchmarks in Chromium (e2e/tests/Bench/)
 make shell     # a shell in the dev image: phemc (built from compiler/), cargo, composer, PHPUnit
 make vscode    # the VS Code extension for .phem files (editors/vscode/phem-<version>.vsix)
 make phpstorm  # the PhpStorm plugin for .phem files (needs Java 21 and Gradle)
@@ -125,6 +126,8 @@ To see the components in a browser while you work, run `make docs`. It builds th
 `make bench` runs the pages of `tests/Fixtures/app` (and its bench pages in `src/Ui/Bench/`) the way a browser sends their events. It prints the median server time, the bytes of each request and response, the requests per step, and the writes to the state cache.
 
 The time includes no network, so one extra request means one extra round trip in a real browser. Run the benchmark before and after a change to the client/server flow, and put both tables in the pull request.
+
+`make bench-browser` measures what the user waits for in a real browser: it runs the benchmarks in `e2e/tests/Bench/` in Chromium, with the e2e app and its Mercure hub. `BoardBench` moves a card on a board of 10, 34 and 68 cards, each with an actions menu, a context menu and an alert dialog. It prints the median of the event requests (the event and any refresh of its own push), the morph events, the long animation frames, and the time from the click until the page is done with the event and its push. Run it before and after a change to the client, the morph or the pushes. The benchmarks aren't part of `make test-e2e`.
 
 ## Try a Change in a Browser
 

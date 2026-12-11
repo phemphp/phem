@@ -1,0 +1,119 @@
+<?phem
+
+namespace App\Ui\Bench;
+
+use Phem\Attribute\{Broadcast, BroadcastKey, Component, Page, Path, Prop, State};
+use Phem\Node;
+use Phem\Ui\{ContextMenu, Menu};
+
+use function App\Ui\Layout\BaseUiPage;
+use function Phem\Ui\{AlertDialog, AlertDialogClose, AlertDialogPopup, AlertDialogTitle, ContextMenuTrigger, MenuItem, MenuPopup, MenuSeparator, MenuTrigger};
+
+// The board of the browser benchmark (tests/Bench/BoardBench.php, `make bench-browser`): the
+// board of the demo app in issue #39. Each card has an actions menu, a context menu and an alert
+// dialog with a detached trigger in the actions menu. A move renders the board, and the cards
+// that keep their column are kept. The handler refreshes the other browsers of the board.
+#[Component, Broadcast]
+final class BenchBoard
+{
+    public const array COLUMNS = ['Todo', 'Doing', 'Done'];
+
+    #[Prop, BroadcastKey] public string $board;
+    #[Prop] public int $size;
+    /** @var array<string, list<int>> the cards of each column */
+    #[State] public array $columns = [];
+
+    public function mount(): void
+    {
+        $this->columns = array_fill_keys(self::COLUMNS, []);
+
+        for ($card = 0; $card < $this->size; ++$card) {
+            $this->columns[self::COLUMNS[$card % \count(self::COLUMNS)]][] = $card;
+        }
+    }
+
+    public function move(int $card, string $to): void
+    {
+        foreach ($this->columns as $column => $cards) {
+            $this->columns[$column] = array_values(array_filter($cards, static fn (int $c): bool => $c !== $card));
+        }
+
+        $this->columns[$to][] = $card;
+    }
+
+    public function render(): Node
+    {
+        return (
+            <div id="board" className="grid grid-cols-3 gap-4">
+                {% for column, cards in columns %}
+                    <section key={{ column }} aria-label={{ column }}>
+                        <h2 className="font-bold">{{ column }}</h2>
+                        <ol className="flex flex-col gap-2">
+                            {% for card in cards %}
+                                <BenchCard key={{ card }} id={{ card }} column={{ column }} onMove={{ move(card) }} />
+                            {% endfor %}
+                        </ol>
+                    </section>
+                {% endfor %}
+            </div>
+        );
+    }
+}
+
+#[Component]
+final class BenchCard
+{
+    #[Prop] public int $id;
+    #[Prop] public string $column;
+    #[Prop] public \Closure $onMove;
+
+    public function render(): Node
+    {
+        $others = array_values(array_diff(BenchBoard::COLUMNS, [$this->column]));
+
+        return (
+            <li id={{ 'card-' ~ id }} className="flex items-center justify-between rounded border border-neutral-200 p-2">
+                <ContextMenu>
+                    <ContextMenuTrigger className="grow">Card {{ id }}</ContextMenuTrigger>
+                    <MenuPopup>
+                        {% for to in others %}
+                            <MenuItem key={{ to }} onClick={{ onMove(to) }}>Move to {{ to }}</MenuItem>
+                        {% endfor %}
+                    </MenuPopup>
+                </ContextMenu>
+                <Menu>
+                    <MenuTrigger aria-label={{ 'Actions of card ' ~ id }}>…</MenuTrigger>
+                    <MenuPopup>
+                        {% for to in others %}
+                            <MenuItem key={{ to }} onClick={{ onMove(to) }}>Move to {{ to }}</MenuItem>
+                        {% endfor %}
+                        <MenuSeparator />
+                        <MenuItem data-phem-dialog-for={{ 'delete-card-' ~ id }}>Delete…</MenuItem>
+                    </MenuPopup>
+                </Menu>
+                <AlertDialog handle={{ 'delete-card-' ~ id }}>
+                    <AlertDialogPopup>
+                        <AlertDialogTitle>Delete card {{ id }}?</AlertDialogTitle>
+                        <AlertDialogClose>Cancel</AlertDialogClose>
+                    </AlertDialogPopup>
+                </AlertDialog>
+            </li>
+        );
+    }
+}
+
+#[Page('/bench/board/{board}/{size}')]
+final class BenchBoardPage
+{
+    #[Path] public string $board;
+    #[Path] public int $size;
+
+    public function render(): Node
+    {
+        return (
+            <BaseUiPage title="Board">
+                <BenchBoard key={{ board }} board={{ board }} size={{ size }} />
+            </BaseUiPage>
+        );
+    }
+}

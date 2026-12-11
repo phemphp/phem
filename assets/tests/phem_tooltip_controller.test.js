@@ -567,3 +567,43 @@ describe("phem-tooltip with several triggers", () => {
     expect($("t2").hasAttribute("data-popup-open")).toBe(true)
   })
 })
+
+describe("phem-tooltip detached triggers in a morph", () => {
+  // The event of the morph of one attribute of the element, as Turbo dispatches it.
+  function morphAttribute(el, attributeName) {
+    const event = new CustomEvent("turbo:before-morph-attribute", { bubbles: true, cancelable: true, detail: { attributeName } })
+    el.dispatchEvent(event)
+
+    return event.defaultPrevented
+  }
+
+  it("keeps an owned attribute of a detached trigger for its controller only", async () => {
+    await mount(detached())
+
+    expect(morphAttribute($("t1"), "data-popup-open")).toBe(true)
+    // A trigger of an element with no controller, and an element out of the triggers.
+    expect(morphAttribute($("t3"), "data-popup-open")).toBe(false)
+    expect(morphAttribute($("outside"), "data-popup-open")).toBe(false)
+    // An attribute that the controller does not own.
+    expect(morphAttribute($("t1"), "class")).toBe(false)
+  })
+
+  it("finds the owner with one closest() for each attribute of triggers, not for each controller", async () => {
+    const tooltips = Array.from({ length: 20 }, (_, i) => `<span id="tip-${i}" data-controller="phem-tooltip"><span data-phem-tooltip-target="popup" hidden>Tip ${i}</span></span>`).join("")
+    await mount(`${detached()}${tooltips}`)
+    const closest = vi.spyOn(Element.prototype, "closest")
+
+    morphAttribute($("outside"), "class")
+
+    expect(closest.mock.calls.filter(([selector]) => selector.includes("-for]"))).toHaveLength(1)
+  })
+
+  it("does not keep the attributes of the triggers of a controller that left the page", async () => {
+    await mount(detached())
+
+    $("shared").remove()
+    await new Promise((resolve) => setTimeout(resolve, 0))
+
+    expect(morphAttribute($("t1"), "data-popup-open")).toBe(false)
+  })
+})

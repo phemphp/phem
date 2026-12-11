@@ -23,6 +23,7 @@ use Phem\State\BoundValues;
 use Phem\State\StateAccessor;
 use Phem\State\StateCopies;
 use Phem\State\StateValidator;
+use Phem\Stream\SenderRefreshes;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
@@ -45,6 +46,7 @@ final class EventRenderer
         private readonly StateCopies $copies = new StateCopies(),
         private readonly BrowserHistory $history = new BrowserHistory(),
         private readonly ?LoggerInterface $logger = null,
+        private readonly ?SenderRefreshes $refreshes = null,
     ) {
     }
 
@@ -58,6 +60,9 @@ final class EventRenderer
      */
     public function run(Tree $tree, array $handlers, array $bound, BrowserEventDispatcher $dispatcher, \Closure $event, array $stale = [], ?Request $request = null): EventOutcome
     {
+        // The refreshes of an event that ended before its second pass are not of this event.
+        $this->refreshes?->reset();
+
         try {
             return $this->runPasses($tree, $handlers, $bound, $dispatcher, $event, $stale, $request);
         } catch (PageRedirect $e) {
@@ -132,6 +137,10 @@ final class EventRenderer
         $this->settle($tree, $before, $touched);
         // The second pass sees an object that changed in place as another object.
         $this->copies->renew($tree, $objects, $before);
+
+        // The targets of the refreshes of the handlers render now with all the components in
+        // them: the browser of the event gets them in the answer, and does not refresh again.
+        $tree->markStale(...$this->refreshes?->takeStale($tree) ?? []);
 
         if ($refresh) {
             $this->renderer->render($tree);

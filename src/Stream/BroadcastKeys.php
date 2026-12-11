@@ -146,6 +146,14 @@ final class BroadcastKeys
     }
 
     /**
+     * The CSS selector of the elements with a key: the `targets` of a refresh of the instances.
+     */
+    public static function selector(string $key): string
+    {
+        return '['.self::ATTRIBUTE.'~="'.$key.'"]';
+    }
+
+    /**
      * The key of all the instances of a component.
      */
     public function ofComponent(string $component): string
