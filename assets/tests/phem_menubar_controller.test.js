@@ -177,6 +177,26 @@ describe("phem-menubar", () => {
     expect($("edit-popup").hidden).toBe(false)
   })
 
+  // With no other menu open, the hover of the menu opens it (phem-menu), not the bar.
+  it("keeps a menu with openOnHover that the pointer opened open on the first click of its trigger", async () => {
+    await mount(bar().replace('<div id="edit" data-controller="phem-menu">', '<div id="edit" data-controller="phem-menu" data-phem-menu-open-on-hover-value="true">'))
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] })
+
+    try {
+      hover($("edit-trigger"))
+      vi.advanceTimersByTime(100)
+      expect($("edit-popup").hidden).toBe(false)
+
+      $("edit-trigger").dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, detail: 1 }))
+      expect($("edit-popup").hidden).toBe(false)
+
+      $("edit-trigger").dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, detail: 1 }))
+      expect($("edit-popup").hidden).toBe(true)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it("opens another menu at once on hover while a menu is open, and keeps it open on its click", async () => {
     await mount(bar())
 

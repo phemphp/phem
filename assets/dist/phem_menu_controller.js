@@ -1,6 +1,6 @@
 import { Controller } from "@hotwired/stimulus"
 import { ClientState } from "./phem_client_state.js"
-import { Hover } from "./phem_hover.js"
+import { Hover, StickIfOpen } from "./phem_hover.js"
 import { modal } from "./phem_modal.js"
 import { Popup } from "./phem_popup.js"
 import { PopupSize } from "./phem_popup_size.js"
@@ -221,9 +221,12 @@ export default class PhemMenuController extends Controller {
       close: () => this.#close({ focus: false, release: !this.isSubmenu && this.hovered }),
       delay: () => this.delayValue,
       closeDelay: () => this.closeDelayValue,
+      // A root menu that a click on its trigger opened stays open, as in Base UI.
+      stays: () => this.clicked,
       // A submenu that the pointer entered stays open in empty space (see onPointerMove).
       stayAfterLanding: () => this.isSubmenu,
     })
+    this.stick = new StickIfOpen()
     // Only a popup with a viewport changes its size between triggers.
     this.size = new PopupSize({ popup: () => (this.hasPopupTarget && this.hasViewportTarget ? this.popupTarget : null) })
     this.viewport = new PopupViewport({
@@ -293,6 +296,7 @@ export default class PhemMenuController extends Controller {
     this.listening.abort()
     this.release.disarm()
     this.hover.cancel()
+    this.stick.stop()
     this.#cancelHighlight()
     this.typeahead.reset()
     this.popup.destroy()
@@ -404,7 +408,8 @@ export default class PhemMenuController extends Controller {
   // A press of the primary mouse button on a trigger opens and closes the menu, as in Base UI. The
   // click after the press does nothing. A touch uses the click. A submenu opens on hover and on
   // click, and a menu of a menubar on click (phem_menubar_controller.js keeps the menu that the
-  // pointer opened).
+  // pointer opened). The first press on the trigger soon after the hover opened the menu keeps it
+  // open (StickIfOpen).
   triggerPressed(event) {
     this.pressed = false
     if (event.pointerType === "touch" || event.button !== 0 || event.isPrimary === false) return
@@ -422,12 +427,13 @@ export default class PhemMenuController extends Controller {
     }
 
     if (this.openValue) {
-      this.#close({ focus: false })
+      if (this.stick.take()) this.#clickOpen()
+      else this.#close({ focus: false })
 
       return
     }
 
-    this.#open(null, { focus: false, trigger })
+    this.#open(null, { click: true, focus: false, trigger })
     this.#focusPopupAfterPress()
 
     this.release.arm({ delay: RELEASE_DELAY, accepts: (e) => e.button === 0 })
@@ -448,7 +454,8 @@ export default class PhemMenuController extends Controller {
   // A click on a trigger: it opens and closes the menu. The click after a press of the mouse does
   // nothing: the press opened or closed the menu (see triggerPressed()). A click of the keyboard
   // (Enter or Space) has no pointer: the focus goes to the first item. A click opens a submenu,
-  // and does not close it: the pointer on its trigger opened it.
+  // and does not close it: the pointer on its trigger opened it. The first click on the trigger
+  // soon after the hover opened the menu keeps it open (StickIfOpen).
   triggerClicked(event) {
     if (event.detail > 0 && this.pressed) {
       this.pressed = false
@@ -462,8 +469,10 @@ export default class PhemMenuController extends Controller {
 
     if (this.isSubmenu) this.#open(event.detail === 0 ? "first" : null, { focus: event.detail === 0, instant })
     else if (this.openValue && trigger && trigger !== this.#trigger) this.#switch(trigger)
-    else if (this.openValue) this.#close({ focus: false, instant })
-    else this.#open(event.detail === 0 ? "first" : null, { instant, touch, trigger })
+    else if (this.openValue) {
+      if (this.stick.take()) this.#clickOpen()
+      else this.#close({ focus: false, instant })
+    } else this.#open(event.detail === 0 ? "first" : null, { click: true, instant, touch, trigger })
   }
 
   // A key on a trigger: ArrowDown opens the menu (ArrowUp does nothing, as in Base UI). Enter,
@@ -1042,7 +1051,9 @@ export default class PhemMenuController extends Controller {
 
   // Opens the menu. `to` is the item that gets the focus: "first", "last", or none (the popup).
   // A submenu that the pointer opens keeps the focus on its trigger (`focus: false`).
-  #open(to, { focus = true, hover = false, instant = null, touch = false, trigger = null } = {}) {
+  // A press or a click on the trigger of a root menu (`click`) opens a menu that stays open when the
+  // pointer leaves it.
+  #open(to, { click = false, focus = true, hover = false, instant = null, touch = false, trigger = null } = {}) {
     this.hover.cancel()
 
     if (this.openValue && trigger && trigger !== this.#trigger) this.#switch(trigger)
@@ -1052,6 +1063,8 @@ export default class PhemMenuController extends Controller {
       this.cause = instant
       // A menu that the pointer opened does not lock the page (see #renderModal()).
       this.hovered = hover
+      this.clicked = click
+      if (hover) this.stick.start()
       this.openValue = true
       this.#apply()
     }
@@ -1076,6 +1089,17 @@ export default class PhemMenuController extends Controller {
 
     const popup = this.popupTargets[0]
     popup?.focus({ preventScroll: true })
+  }
+
+  // The click on the trigger of a menu that the hover opened makes it a menu that the click opened,
+  // as in Base UI: it stays open when the pointer leaves it, its close gives the focus back to the
+  // trigger, and a modal menu locks the page. A close that the pointer started before the click
+  // stops.
+  #clickOpen() {
+    this.hover.cancel()
+    this.clicked = true
+    this.hovered = false
+    this.#renderModal()
   }
 
   // A focus in the popup goes back to the trigger (restoreFocus()), or to the body with `release`.
@@ -1135,7 +1159,11 @@ export default class PhemMenuController extends Controller {
     }
 
     // Also for a close by a server render: the next open is not an open by the pointer.
-    if (!this.openValue) this.hovered = false
+    if (!this.openValue) {
+      this.hovered = false
+      this.clicked = false
+      this.stick.stop()
+    }
 
     this.#renderModal()
     this.dispatch(this.openValue ? "open" : "close")

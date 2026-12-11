@@ -879,6 +879,134 @@ describe("phem-menu: the behavior of Base UI", () => {
     expect(isOpen()).toBe(false)
   })
 
+  // Base UI `stickIfOpen`: the user who clicks a trigger wants the menu, also when the delay of the
+  // hover opened it just before the click.
+  it("keeps a menu that the hover opened open at the first press on its trigger, and closes it at the next one", async () => {
+    await mount(actions('data-phem-menu-open-on-hover-value="true"'))
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] })
+    hover($("trigger"))
+    vi.advanceTimersByTime(100)
+    expect(isOpen()).toBe(true)
+
+    pointer("pointerdown", $("trigger"))
+    pointer("pointerup", $("trigger"))
+    mouseClick($("trigger"))
+    expect(isOpen()).toBe(true)
+
+    pointer("pointerdown", $("trigger"))
+    pointer("pointerup", $("trigger"))
+    mouseClick($("trigger"))
+    expect(isOpen()).toBe(false)
+  })
+
+  it("keeps a menu that the hover opened open at the first click of the keyboard on its trigger", async () => {
+    await mount(actions('data-phem-menu-open-on-hover-value="true"'))
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] })
+    hover($("trigger"))
+    vi.advanceTimersByTime(100)
+    expect(isOpen()).toBe(true)
+
+    $("trigger").click()
+    expect(isOpen()).toBe(true)
+
+    $("trigger").click()
+    expect(isOpen()).toBe(false)
+  })
+
+  // Base UI `PATIENT_CLICK_THRESHOLD`: a click 500 ms after the hover open is a patient click.
+  it("closes a menu that the hover opened at a press 500 ms after the open", async () => {
+    await mount(actions('data-phem-menu-open-on-hover-value="true"'))
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] })
+    hover($("trigger"))
+    vi.advanceTimersByTime(100)
+    expect(isOpen()).toBe(true)
+
+    vi.advanceTimersByTime(499)
+    pointer("pointerdown", $("trigger"))
+    expect(isOpen()).toBe(true)
+
+    // The press made it a menu that a click opened: the next press closes it at once.
+    pointer("pointerdown", $("trigger"))
+    expect(isOpen()).toBe(false)
+
+    hover($("trigger"))
+    vi.advanceTimersByTime(100)
+    expect(isOpen()).toBe(true)
+
+    vi.advanceTimersByTime(500)
+    pointer("pointerdown", $("trigger"))
+    expect(isOpen()).toBe(false)
+  })
+
+  it("keeps a menu with openOnHover that a press opened open when the pointer leaves", async () => {
+    await mount(actions('data-phem-menu-open-on-hover-value="true"'))
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] })
+    pointer("pointerdown", $("trigger"))
+    pointer("pointerup", $("trigger"))
+    mouseClick($("trigger"))
+    expect(isOpen()).toBe(true)
+
+    out($("trigger"), document.body)
+    vi.advanceTimersByTime(1000)
+    expect(isOpen()).toBe(true)
+  })
+
+  it("keeps a menu that the hover opened open when the pointer leaves after the press that kept it", async () => {
+    await mount(actions('data-phem-menu-open-on-hover-value="true"'))
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] })
+    hover($("trigger"))
+    vi.advanceTimersByTime(100)
+    pointer("pointerdown", $("trigger"))
+    expect(isOpen()).toBe(true)
+
+    out($("trigger"), document.body)
+    vi.advanceTimersByTime(1000)
+    expect(isOpen()).toBe(true)
+
+    // Its close gives the focus back to the trigger: a click opened it.
+    press("Escape")
+    expect(isOpen()).toBe(false)
+    expect(document.activeElement.id).toBe("trigger")
+  })
+
+  it("stops the close that the pointer started when a click keeps a menu that the hover opened", async () => {
+    await mount(actions('data-phem-menu-open-on-hover-value="true" data-phem-menu-close-delay-value="300"'))
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] })
+    hover($("trigger"))
+    vi.advanceTimersByTime(100)
+    out($("trigger"), document.body)
+    vi.advanceTimersByTime(100)
+    expect(isOpen()).toBe(true)
+
+    // Enter on the trigger: a click with no pointer.
+    $("trigger").click()
+    vi.advanceTimersByTime(1000)
+    expect(isOpen()).toBe(true)
+  })
+
+  it("closes a menu with openOnHover that the hover opened when the pointer leaves", async () => {
+    await mount(actions('data-phem-menu-open-on-hover-value="true"'))
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] })
+    hover($("trigger"))
+    vi.advanceTimersByTime(100)
+    expect(isOpen()).toBe(true)
+
+    out($("trigger"), document.body)
+    vi.advanceTimersByTime(10)
+    expect(isOpen()).toBe(false)
+  })
+
+  it("closes a menu that a press opened at the next press, also with openOnHover", async () => {
+    await mount(actions('data-phem-menu-open-on-hover-value="true"'))
+    pointer("pointerdown", $("trigger"))
+    pointer("pointerup", $("trigger"))
+    mouseClick($("trigger"))
+    expect(isOpen()).toBe(true)
+
+    pointer("pointerdown", $("trigger"))
+    expect(isOpen()).toBe(false)
+  })
+
   it("keeps the focus on a field that a press outside focuses", async () => {
     await mount(`${actions()}<input id="field">`)
     const frame = () => new Promise((resolve) => requestAnimationFrame(resolve))

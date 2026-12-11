@@ -116,6 +116,26 @@ final class MenusTest extends BaseUiTestCase
         self::assertTrue($page->evaluate('() => document.activeElement === document.body'));
     }
 
+    // As in Base UI, a menu with `openOnHover` that a click opened stays open when the pointer
+    // leaves. The unit tests check the click soon after a hover open (StickIfOpen): it depends
+    // on the time.
+    public function testMenuOpenOnHoverThatAClickOpenedStaysOpenWhenThePointerLeaves(): void
+    {
+        $page = $this->visitComponent('menu');
+
+        $trigger = $page->getByRole('region', ['name' => 'Open on hover', 'exact' => true])->getByRole('button', ['name' => 'Add to playlist']);
+        $trigger->focus();
+        $page->keyboard()->press('Enter');
+        expect($page->getByRole('menu'))->toBeVisible();
+
+        // The pointer crosses the trigger and leaves it.
+        $trigger->hover();
+        $page->mouse()->move(5, 5);
+        $page->getByRole('menuitem', ['name' => 'Night Beats'])->hover();
+        expect($page->getByRole('menu'))->toBeVisible();
+        expect($trigger)->toHaveAttribute('aria-expanded', 'true');
+    }
+
     public function testMenuExamples(): void
     {
         $page = $this->visitComponent('menu');

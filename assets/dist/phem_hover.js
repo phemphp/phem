@@ -10,6 +10,9 @@
 // the popup, for example down to the next item of a menu when the submenu opens on the right,
 // closes it at once. A touch does nothing: a tap opens the popup with its click.
 //
+// With `stays` (`() => false`), an open popup stays open when the pointer leaves it: a popup that
+// a click on its trigger opened, as in Base UI.
+//
 // With `stayAfterLanding` (`() => false`), a popup that the pointer entered (`landed`) stays open
 // when the pointer goes out of it to a node that is not a trigger or a popup, or out of the page,
 // as the `safePolygon` of Base UI. The pointer back on a trigger and reset() (at the close of the
@@ -25,6 +28,7 @@
 //       close: () => this.close(),
 //       delay: () => this.delayValue,
 //       closeDelay: () => this.closeDelayValue,
+//       stays: () => this.clicked,
 //       stayAfterLanding: () => false,
 //     })
 //     element.addEventListener("pointerover", (event) => this.hover.over(event))
@@ -37,7 +41,7 @@ export class Hover {
   #leave = null
 
   constructor(options) {
-    this.#options = { stayAfterLanding: () => false, ...options }
+    this.#options = { stays: () => false, stayAfterLanding: () => false, ...options }
   }
 
   // Whether the pointer entered the open popup after it was on a trigger.
@@ -58,14 +62,14 @@ export class Hover {
   }
 
   out(event) {
-    const { enabled, triggers, popups, isOpen, stayAfterLanding } = this.#options
+    const { enabled, triggers, popups, isOpen, stays, stayAfterLanding } = this.#options
     if (!enabled() || event.pointerType === "touch") return
 
     const to = event.relatedTarget
     if (to instanceof Node && (within(triggers(), to) || within(popups(), to))) return
 
     this.cancel()
-    if (!isOpen()) return
+    if (!isOpen() || stays()) return
 
     // The point where the pointer left a trigger or a popup: the apex of the triangle.
     this.#leave = [event.clientX, event.clientY]
@@ -184,6 +188,43 @@ function inHull(points, x, y) {
 
   // The point is on the same side of each edge.
   return hull.every((point, i) => cross(point, hull[(i + 1) % hull.length], [x, y]) >= 0)
+}
+
+// The time after an open on hover in which a click on the trigger keeps the popup open: the
+// `PATIENT_CLICK_THRESHOLD` of Base UI.
+const STICK_TIME = 500
+
+// The first click on the trigger of a popup that the hover opened keeps it open, when it comes
+// within 500 ms of the open: the user who clicks wants the popup, also when the delay of the hover
+// opened it just before. A later click closes it. This is the `stickIfOpen` of Base UI.
+//
+//     this.stick = new StickIfOpen()
+//     this.stick.start()               // the hover opened the popup
+//     if (!this.stick.take()) close()  // a click on the trigger
+//     this.stick.stop()                // the popup closed
+export class StickIfOpen {
+  #timer = null
+  #sticks = false
+
+  start() {
+    this.stop()
+    this.#sticks = true
+    this.#timer = setTimeout(() => this.stop(), STICK_TIME)
+  }
+
+  stop() {
+    clearTimeout(this.#timer)
+    this.#timer = null
+    this.#sticks = false
+  }
+
+  // Whether the click keeps the popup open. Only the first click does.
+  take() {
+    const sticks = this.#sticks
+    this.stop()
+
+    return sticks
+  }
 }
 
 function within(elements, node) {

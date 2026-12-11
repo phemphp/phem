@@ -321,6 +321,27 @@ final class OverlaysTest extends BaseUiTestCase
         expect($trigger)->toHaveAttribute('aria-expanded', 'false');
     }
 
+    // As in Base UI, a popover with `openOnHover` that a click opened stays open when the pointer
+    // leaves. The unit tests check the click soon after a hover open (StickIfOpen): it depends
+    // on the time.
+    public function testPopoverOpenOnHoverThatAClickOpenedStaysOpenWhenThePointerLeaves(): void
+    {
+        $page = $this->visitComponent('popover');
+
+        $trigger = $page->getByRole('region', ['name' => 'Opening on hover', 'exact' => true])->getByRole('button', ['name' => 'Notifications']);
+        $trigger->focus();
+        $page->keyboard()->press('Enter');
+        $popup = $page->getByRole('dialog', ['name' => 'Notifications']);
+        expect($popup)->toBeVisible();
+
+        // The pointer crosses the trigger and leaves it.
+        $trigger->hover();
+        $page->mouse()->move(5, 5);
+        $page->getByRole('region', ['name' => 'Opening on hover', 'exact' => true])->hover(['position' => ['x' => 2, 'y' => 2]]);
+        expect($popup)->toBeVisible();
+        expect($trigger)->toHaveAttribute('aria-expanded', 'true');
+    }
+
     public function testPopoverClosesOnEscape(): void
     {
         $page = $this->visitComponent('popover');
