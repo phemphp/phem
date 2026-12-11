@@ -8,6 +8,8 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+## 0.24.1 (2026-12-11)
+
 - A morph no longer slows down with the number of menus, dialogs, popovers and tooltips on the
   page. Each of these controllers added its own listeners of the morph events on `document`, and
   each listener ran for each morphed element and attribute of the page. Now one listener of the
