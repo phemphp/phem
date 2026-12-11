@@ -8,6 +8,8 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+## 0.24.0 (2026-12-11)
+
 - A click on the trigger of `phem-select` in an iframe (the previews of the docs website) does
   not select the item under the pointer. After the popup opens in the top layer, Chromium gives
   the release in the iframe the client position of the top page, so the click looked like a
