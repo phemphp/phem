@@ -8,6 +8,8 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+## 0.24.2 (2026-12-11)
+
 - A click on the trigger of a menu or a popover that just opened on hover (`openOnHover`) no
   longer closes it. When the pointer rested on the trigger for the `delay`, the menu opened, and
   the click right after closed it again, also in a menubar with no other menu open. Now a press
