@@ -177,45 +177,47 @@ describe("place()", () => {
     expect(arrow.hasAttribute("data-uncentered")).toBe(true)
   })
 
-  it("grows an aligned popup with no arrow from its aligned edge", () => {
+  it("grows an aligned popup from the center of the anchor, with an arrow or not, as in Base UI", () => {
     const origin = () => popup.style.getPropertyValue("--transform-origin")
 
     place(anchor, popup, { side: "bottom", align: "start" })
-    expect(origin()).toBe("0% 0px")
-
-    place(anchor, popup, { side: "bottom", align: "end" })
-    expect(origin()).toBe("100% 0px")
-
-    place(anchor, popup, { side: "top", align: "start" })
-    expect(origin()).toBe("0% 100px")
-
-    place(anchor, popup, { side: "right", align: "start" })
-    expect(origin()).toBe("0px 0%")
-  })
-
-  it("uses the direction of the page for the aligned edge of the origin", () => {
-    document.documentElement.setAttribute("dir", "rtl")
-    const origin = () => popup.style.getPropertyValue("--transform-origin")
-
-    place(anchor, popup, { side: "bottom", align: "start" })
-    expect(origin()).toBe("100% 0px")
-
-    place(anchor, popup, { side: "right", align: "start" })
-    expect(origin()).toBe("0px 0%")
-  })
-
-  it("keeps the point of the anchor in the origin with an arrow, a shift, or the center align", () => {
-    const origin = () => popup.style.getPropertyValue("--transform-origin")
+    expect(origin()).toBe("50px 0px")
 
     place(anchor, popup, { side: "bottom", align: "start", arrow })
     expect(origin()).toBe("50px 0px")
 
+    place(anchor, popup, { side: "bottom", align: "end" })
+    expect(origin()).toBe("150px 0px")
+
+    place(anchor, popup, { side: "top", align: "start" })
+    expect(origin()).toBe("50px 100px")
+
+    place(anchor, popup, { side: "right", align: "start" })
+    expect(origin()).toBe("0px 20px")
+
     place(anchor, popup, { side: "bottom", align: "center" })
     expect(origin()).toBe("100px 0px")
 
+    document.documentElement.setAttribute("dir", "rtl")
+    place(anchor, popup, { side: "bottom", align: "start" })
+    expect(origin()).toBe("150px 0px")
+  })
+
+  it("keeps the origin of a shifted popup on the anchor", () => {
     box(anchor, { left: 950, top: 300, width: 40, height: 40 })
     place(anchor, popup, { side: "bottom", align: "start" })
-    expect(origin()).toBe("175px 0px")
+
+    expect(popup.style.getPropertyValue("--transform-origin")).toBe("175px 0px")
+  })
+
+  it("keeps the origin the arrow padding from the corners of the popup", () => {
+    box(anchor, { left: 0, top: 300, width: 4, height: 40 })
+    place(anchor, popup, { side: "bottom", align: "start", collisionPadding: 20 })
+
+    expect(popup.style.getPropertyValue("--transform-origin")).toBe("5px 0px")
+
+    place(anchor, popup, { side: "bottom", align: "start", collisionPadding: 20, arrowPadding: 12 })
+    expect(popup.style.getPropertyValue("--transform-origin")).toBe("12px 0px")
   })
 
   it("keeps the side and shifts on both axes with the context collision", () => {
@@ -236,36 +238,20 @@ describe("place()", () => {
 
     expect(at().left).toBe("750px")
     expect(popup.getAttribute("data-align")).toBe("end")
-    expect(popup.style.getPropertyValue("--transform-origin")).toBe("100% 0px")
+    expect(popup.style.getPropertyValue("--transform-origin")).toBe("195px 0px")
 
     place(anchor, popup, { side: "bottom", align: "center", collision: "context" })
     expect(popup.getAttribute("data-align")).toBe("center")
   })
 
-  it("uses the end edge on a left or a right side, and flips a bottom end in a right-to-left page", () => {
+  it("puts the origin at the center of the anchor on a left or a right side", () => {
     const origin = () => popup.style.getPropertyValue("--transform-origin")
 
     place(anchor, popup, { side: "right", align: "end" })
-    expect(origin()).toBe("0px 100%")
+    expect(origin()).toBe("0px 80px")
 
     place(anchor, popup, { side: "left", align: "end" })
-    expect(origin()).toBe("200px 100%")
-
-    document.documentElement.setAttribute("dir", "rtl")
-    place(anchor, popup, { side: "bottom", align: "end" })
-    expect(origin()).toBe("0% 0px")
-  })
-
-  it("keeps the aligned edge after a shift of 1 px, and not after a shift of 2 px", () => {
-    const origin = () => popup.style.getPropertyValue("--transform-origin")
-
-    box(anchor, { left: 4, top: 300, width: 100, height: 40 })
-    place(anchor, popup, { side: "bottom", align: "start" })
-    expect(origin()).toBe("0% 0px")
-
-    box(anchor, { left: 3, top: 300, width: 100, height: 40 })
-    place(anchor, popup, { side: "bottom", align: "start" })
-    expect(origin()).toBe("48px 0px")
+    expect(origin()).toBe("200px 80px")
   })
 
   it("puts the origin on the anchor after a shift on the side axis of a context popup", () => {
@@ -273,7 +259,7 @@ describe("place()", () => {
     place(anchor, popup, { side: "bottom", align: "start", collision: "context" })
 
     expect(at().top).toBe("695px")
-    expect(popup.style.getPropertyValue("--transform-origin")).toBe("0% 95px")
+    expect(popup.style.getPropertyValue("--transform-origin")).toBe("5px 95px")
   })
 
   it("flips the align on the y axis for a context popup on the right side", () => {

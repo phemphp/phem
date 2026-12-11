@@ -64,7 +64,8 @@ function press(key, init = {}) {
 }
 
 function pointer(type, target, init = {}) {
-  const event = new MouseEvent(type, { bubbles: true, cancelable: true, button: 0, ...init })
+  // The screen position follows the client position, as in a page with no iframe.
+  const event = new MouseEvent(type, { bubbles: true, cancelable: true, button: 0, screenX: init.clientX, screenY: init.clientY, ...init })
   Object.defineProperty(event, "pointerType", { value: init.pointerType ?? "mouse" })
   target.dispatchEvent(event)
 
@@ -351,6 +352,17 @@ describe("phem-select", () => {
 
     expect(isOpen()).toBe(false)
     expect(el("value").textContent).toBe("Fuji")
+  })
+
+  it("does not select on a click in an iframe, where the release has the client position of the top page", async () => {
+    await mount(select())
+    pointer("pointerdown", el("trigger"), { clientX: 10, clientY: 10, screenX: 400, screenY: 300 })
+    // The popup opens over the trigger: the release of the click is on an item.
+    pointer("pointerup", el("item-fuji"), { clientX: 315, clientY: 352, screenX: 400, screenY: 300 })
+    click("#select")
+
+    expect(isOpen()).toBe(true)
+    expect(el("value").textContent).toBe("Select apple")
   })
 
   it("does not select on a release with no drag", async () => {

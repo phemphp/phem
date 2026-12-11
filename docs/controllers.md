@@ -107,7 +107,7 @@ For example, `data-phem-popover-side-value="top"`. When the popup doesn't fit, i
 
 - `--anchor-width` and `--anchor-height`: the anchor's size, for a list as wide as its input.
 - `--available-width` and `--available-height`: the space up to the viewport edge, for a `max-height`.
-- `--transform-origin`: the point a scale animation should grow from.
+- `--transform-origin`: the point a scale animation should grow from. It's the anchor's center, on the popup's edge next to the anchor, and stays `arrow-padding` px away from the popup's corners, as in Base UI. A popup aligned to `start` or `end` grows from the anchor's center too, not from its own corner.
 
 The `arrow` part gets its `left` or `top` so it points at the anchor's center. Give it `position: absolute`, and put it on the popup's edge with `[data-side]`:
 

@@ -23,9 +23,9 @@
 // - `--anchor-width`, `--anchor-height`: the size of the anchor;
 // - `--available-width`, `--available-height`: the space from the anchor to the edge of the
 //   viewport, for a `max-height` of a long list;
-// - `--transform-origin`: the point of the anchor, for a scale animation from the anchor. A popup
-//   with `align` `start` or `end` and no arrow grows from its aligned edge (`0%` or `100%` on the
-//   other axis, as in Base UI), until a shift of more than 1 px moves it from its align.
+// - `--transform-origin`: the point of the anchor, for a scale animation from the anchor: the center
+//   of the anchor on the edge of the popup next to it, at least `arrowPadding` px from the corners
+//   of the popup, with an arrow or not, as in Base UI (it measures a hidden arrow).
 //
 // The arrow gets its `left` (on a top or bottom side) or its `top` (on a left or right side), so
 // that it points at the center of the anchor. The value is from the padding box of the popup (the
@@ -191,9 +191,7 @@ export function place(anchor, popup, { side = "bottom", align = "center", sideOf
   if (isVertical(finalPhysical) || context) x = clamp(x, pad.inline, view.width - pad.inline - size.width)
   if (!isVertical(finalPhysical) || context) y = clamp(y, pad.block, view.height - pad.block - size.height)
 
-  // The shift on each axis, before the round: a shift on the other axis breaks the align of the
-  // origin, and a shift on the side axis moves the popup from the anchor.
-  const shift = isVertical(finalPhysical) ? x - placed.x : y - placed.y
+  // The shift on the side axis, before the round: it moves the popup from the anchor.
   const sideShift = isVertical(finalPhysical) ? y - placed.y : x - placed.x
 
   x = Math.round(x)
@@ -224,7 +222,7 @@ export function place(anchor, popup, { side = "bottom", align = "center", sideOf
   style.setProperty("--anchor-height", `${a.height}px`)
   style.setProperty("--available-width", `${Math.max(0, Math.round(available.width))}px`)
   style.setProperty("--available-height", `${Math.max(0, Math.round(available.height))}px`)
-  style.setProperty("--transform-origin", origin(a, size, x, y, finalPhysical, sideOffset, { align, rtl, arrow, shift, sideShift }))
+  style.setProperty("--transform-origin", origin(a, size, x, y, finalPhysical, sideOffset, { arrowPadding, sideShift }))
 
   setAttribute(popup, "data-side", finalSide)
   setAttribute(popup, "data-align", align)
@@ -373,17 +371,13 @@ function flipAlign(a, size, view, pad, physical, align, sideOffset, alignOffset,
   return here > 0 && overflow(other) < here ? other : align
 }
 
-// The point of the anchor in the box of the popup. An aligned popup with no arrow grows from its
-// aligned edge, until a shift breaks the align (Base UI). After a shift on the side axis (a context
+// The point of the anchor in the box of the popup. After a shift on the side axis (a context
 // popup), the origin is on the edge of the anchor, not at `sideOffset` from the popup.
-function origin(a, size, x, y, physical, sideOffset, { align, rtl, arrow, shift, sideShift }) {
-  const vertical = isVertical(physical)
-  const aligned = !arrow && align !== "center" && Math.abs(shift) <= 1
-
-  // On a top or a bottom side, `start` is the right edge in a right-to-left page.
-  const edge = (align === "start") === (vertical && rtl) ? "100%" : "0%"
-  const cx = aligned && vertical ? edge : `${Math.round(a.left + a.width / 2 - x)}px`
-  const cy = aligned && !vertical ? edge : `${Math.round(a.top + a.height / 2 - y)}px`
+function origin(a, size, x, y, physical, sideOffset, { arrowPadding, sideShift }) {
+  // The center of the anchor, in the popup: an arrow there would not leave the popup.
+  const keep = (at, length) => Math.round(Math.min(Math.max(at, arrowPadding), Math.max(arrowPadding, length - arrowPadding)))
+  const cx = `${keep(a.left + a.width / 2 - x, size.width)}px`
+  const cy = `${keep(a.top + a.height / 2 - y, size.height)}px`
 
   if (sideShift !== 0) {
     return {

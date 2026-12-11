@@ -342,7 +342,9 @@ export default class PhemSelectController extends Controller {
     if (this.openValue) this.#close({ focus: true })
     else {
       this.#open({ pointer: true })
-      this.press = { x: event.clientX, y: event.clientY, time: Date.now() }
+      // The screen position: in an iframe, Chromium gives the release the client position of the
+      // top page after the popup opens in the top layer, so a click looks like a drag.
+      this.press = { x: event.screenX, y: event.screenY, time: Date.now() }
     }
   }
 
@@ -370,7 +372,7 @@ export default class PhemSelectController extends Controller {
     if (!press || !this.openValue || event.type !== "pointerup") return
 
     const item = this.#itemOf(event.target)
-    const moved = Math.hypot(event.clientX - press.x, event.clientY - press.y) > DRAG_DISTANCE
+    const moved = Math.hypot(event.screenX - press.x, event.screenY - press.y) > DRAG_DISTANCE
     if (item && (moved || Date.now() - press.time > DRAG_TIME)) this.#choose(item)
   }
 

@@ -8,6 +8,16 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- A click on the trigger of `phem-select` in an iframe (the previews of the docs website) does
+  not select the item under the pointer. After the popup opens in the top layer, Chromium gives
+  the release in the iframe the client position of the top page, so the click looked like a
+  drag from the trigger. The controller now measures the drag with the screen position.
+- The `--transform-origin` of a positioned popup (`phem-combobox`, `phem-menu`,
+  `phem-popover`, `phem-tooltip` and the others of `phem_position.js`) is the center of the
+  anchor, also for a popup with `align` `start` or `end` and no arrow, as in Base UI. It stays
+  `arrowPadding` px from the corners of the popup. Before, such a popup grew from its aligned
+  corner: the popup of `phem-combobox` came from its left corner.
+
 ## 0.23.3 (2026-12-10)
 
 - `mount()` in the tests finds each entity prop again by its identifier before each event (also
