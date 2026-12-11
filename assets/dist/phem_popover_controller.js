@@ -2,7 +2,7 @@ import { Controller } from "@hotwired/stimulus"
 import { link } from "./phem_aria.js"
 import { ClientState } from "./phem_client_state.js"
 import { firstTabbable } from "./phem_focus.js"
-import { Hover } from "./phem_hover.js"
+import { Hover, StickIfOpen } from "./phem_hover.js"
 import { Popup } from "./phem_popup.js"
 import { PopupSize } from "./phem_popup_size.js"
 import { PopupViewport } from "./phem_popup_viewport.js"
@@ -110,7 +110,10 @@ export default class PhemPopoverController extends Controller {
       close: () => this.#close({ focus: false }),
       delay: () => this.delayValue,
       closeDelay: () => this.closeDelayValue,
+      // A popup that a click on its trigger opened stays open, as in Base UI.
+      stays: () => this.clicked,
     })
+    this.stick = new StickIfOpen()
     // Only a popup with a viewport changes its size between triggers.
     this.size = new PopupSize({ popup: () => (this.hasPopupTarget && this.hasViewportTarget ? this.popupTarget : null) })
     this.viewport = new PopupViewport({
@@ -156,6 +159,7 @@ export default class PhemPopoverController extends Controller {
     this.state.disconnect()
     this.listening.abort()
     this.hover.cancel()
+    this.stick.stop()
     clearTimeout(this.focusTimer)
     this.popup.destroy()
     this.rendered = undefined
@@ -240,8 +244,14 @@ export default class PhemPopoverController extends Controller {
     if (this.closeTargets.some((el) => el.contains(event.target))) this.#close({ focus: true })
     else if (trigger && !this.#preview) {
       if (this.openValue && trigger !== this.#trigger) this.#switch(trigger)
-      else if (this.openValue) this.close()
-      else this.#open({ focus: true, touch: isTouchClick(event), trigger })
+      else if (this.openValue) {
+        // The first click soon after the hover opened the popup keeps it open (StickIfOpen), and
+        // makes it a popup that the click opened.
+        if (this.stick.take()) {
+          this.clicked = true
+          this.hoverOpened = false
+        } else this.close()
+      } else this.#open({ click: true, focus: true, touch: isTouchClick(event), trigger })
     }
   }
 
@@ -286,7 +296,8 @@ export default class PhemPopoverController extends Controller {
 
   onPointerOut = (event) => this.hover.out(event)
 
-  #open({ focus, touch = false, instant = false, hover = false, trigger = null }) {
+  // A click on a trigger (`click`) opens a popup that stays open when the pointer leaves it.
+  #open({ click = false, focus, touch = false, instant = false, hover = false, trigger = null }) {
     this.hover.cancel()
     if (this.openValue) {
       this.#switch(trigger)
@@ -297,6 +308,8 @@ export default class PhemPopoverController extends Controller {
     this.#activate(trigger)
     this.focusOpened = instant === "focus"
     this.hoverOpened = hover
+    this.clicked = click
+    if (hover) this.stick.start()
     this.openValue = true
     this.#apply({ focus, touch, instant })
   }
@@ -344,6 +357,9 @@ export default class PhemPopoverController extends Controller {
     this.#renderAria()
 
     if (!this.openValue) {
+      // Also for a close by a server render: the next open is not an open by the hover or a click.
+      this.clicked = false
+      this.stick.stop()
       this.popup.hide({ instant })
 
       return

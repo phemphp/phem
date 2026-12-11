@@ -286,6 +286,8 @@ The panel gets `role="dialog"`. Screen readers announce it by its `title` part a
 
 The panel opens after the pointer rests on the trigger for the `delay` value (300 ms), and closes after the `close-delay` value (0 ms) once the pointer leaves both. The user can move the pointer diagonally into the panel without closing it. Touch and keyboard users can still click to open it.
 
+A panel opened by a click stays open when the pointer leaves. A click within 500 ms of the hover opening the panel keeps it open too, so a click that lands just after the delay doesn't close what the user asked for. A later click closes it.
+
 ### Open One Popover From Several Triggers
 
 One popover can serve several triggers. Each `trigger` part is one, and so is any element in the page with `data-phem-popover-for` set to the root's `id` (a detached trigger). The popover opens next to the trigger you click. Clicking another trigger moves it there, and clicking the same one closes it.
@@ -442,7 +444,7 @@ The menu opens when the user presses the trigger. Clicking an item runs its hand
 
 The user can also press the trigger, drag to an item and release to pick it, like in a desktop menu.
 
-With `data-phem-menu-open-on-hover-value="true"`, the menu opens when the pointer rests on the trigger for the `delay` value (100 ms).
+With `data-phem-menu-open-on-hover-value="true"`, the menu opens when the pointer rests on the trigger for the `delay` value (100 ms). A menu opened by a press or a click stays open when the pointer leaves. A press within 500 ms of the hover opening the menu keeps it open too, and a later press closes it.
 
 When the pointer leaves a menu that opened on hover, the menu closes and focus goes to the page, not back to the trigger, so a mouse user doesn't see a focus ring on it. Escape and the keyboard still return focus to the trigger.
 
