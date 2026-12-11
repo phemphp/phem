@@ -47,6 +47,7 @@ final class Streams implements ResetInterface
         private readonly SenderToken $sender = new SenderToken(),
         private readonly ?FeedItemToken $feedTokens = null,
         private readonly FeedIdentity $feedIdentity = new FeedIdentity(),
+        private readonly SenderRefreshes $refreshes = new SenderRefreshes(),
     ) {
     }
 
@@ -130,7 +131,8 @@ final class Streams implements ResetInterface
 
     /**
      * A refresh and an item of a feed of an event request get the token of the event (see
-     * SenderToken).
+     * SenderToken). The event renders the targets of its refreshes in its own page (see
+     * SenderRefreshes).
      *
      * @internal see PageStreams
      */
@@ -138,6 +140,7 @@ final class Streams implements ResetInterface
     {
         if (\in_array($stream->action, [TurboStream::REFRESH, TurboStream::FEED], true) && null !== $token = $this->sender->forRefresh()) {
             $stream = $stream->withSender($token);
+            $this->refreshes->add($topic, $stream);
         }
 
         $this->queue[] = [$topic, $stream];

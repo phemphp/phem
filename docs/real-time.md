@@ -154,7 +154,7 @@ The same rules purge pages with `#[Cache]` from a shared HTTP cache (see [Purge 
 
 ## Skip the Refresh in the Browser That Sent the Event
 
-The browser that sent an event already has the result, so it doesn't render the same thing twice. Every refresh published during an event request carries that event's token, whether it comes from an entity change, a stream or a service such as a Doctrine listener. When that browser gets the refresh, it skips the components its event already rendered, along with all their children, and renders the rest:
+The browser that sent an event already has the result, so it doesn't render the same thing twice or send a second request for it. When a handler refreshes its own page, or a component that the event rendered on the way to the handler (the component that owns the handler, or one around it), the event renders it right away, with all its children, the same way the refresh would. That browser gets it in the event's answer, while every other viewer renders it from the push:
 
 ```php
 #[Page('/orders/{id:order}'), Broadcast(on: Order::class)]
@@ -171,7 +171,9 @@ final class OrderPage
 }
 ```
 
-Other viewers re-render the page. The browser that clicked "Ship" skips the refresh, except for components its event didn't render, such as a count in the layout.
+Other viewers re-render the page. The browser that clicked "Ship" gets the whole page, layout count included, in the answer to its click, and doesn't refresh it again. The same goes for `Streams::toComponent()`: the event renders the instances of the refreshed key that are on its page.
+
+This covers refreshes published while the handlers run, from the handler itself, its flush, or a service such as a Doctrine listener. Every refresh of an event request also carries that event's token. For any other refresh, such as one of a component elsewhere on the page, of an element id (`refresh('stats')`), or one published after the handlers, the browser that sent the event skips the components its event rendered, along with all their children, and sends a refresh for the rest.
 
 ## Show a Toast in Other Browsers
 

@@ -589,6 +589,64 @@ final class StreamTest extends KernelTestCase
         $other->receive()->assertSee('2 entries');
     }
 
+    public function testTheEventRendersTheComponentThatItRefreshesWithTheComponentsThatItKeeps(): void
+    {
+        $other = $this->visit('/like-shelves');
+        $page = $this->visit('/like-shelves')->click('#shelf-like-lobby')->assertSelectorTextContains('#shelf-lobby', '1 likes');
+
+        // A change after the event, with no push: only a refresh shows it.
+        $guestbook = static::getContainer()->get(Guestbook::class);
+        \assert($guestbook instanceof Guestbook);
+        $guestbook->add('lobby', 'Later');
+
+        // The event rendered the shelf with its count, as the refresh would: its tab does not
+        // refresh it. The other tab does, and keeps its own state.
+        $page->receive()->assertSelectorTextContains('#shelf-count-lobby', '0 entries');
+        $other->receive()
+            ->assertSelectorTextContains('#shelf-count-lobby', '1 entries')
+            ->assertSelectorTextContains('#shelf-lobby', '0 likes');
+    }
+
+    public function testTheEventRendersThePageThatItRefreshesWithTheComponentsThatItKeeps(): void
+    {
+        $other = $this->visit('/shelf-rooms/lobby');
+        $page = $this->visit('/shelf-rooms/lobby')->click('#shelf-post')->assertSee('1 posts');
+
+        $guestbook = static::getContainer()->get(Guestbook::class);
+        \assert($guestbook instanceof Guestbook);
+        $guestbook->add('lobby', 'Later');
+
+        $page->receive()->assertSee('0 entries');
+        $other->receive()->assertSee('1 entries');
+    }
+
+    public function testTheEventRendersThePageOfARefreshOfAllThePages(): void
+    {
+        $page = $this->visit('/shelf-rooms/lobby')->click('#shelf-post-everywhere')->assertSee('1 posts');
+
+        $guestbook = static::getContainer()->get(Guestbook::class);
+        \assert($guestbook instanceof Guestbook);
+        $guestbook->add('lobby', 'Later');
+
+        $page->receive()->assertSee('0 entries');
+    }
+
+    public function testTheTabThatSentTheEventRefreshesAComponentThatTheEventDidNotRender(): void
+    {
+        $page = $this->visit('/like-shelves')->click('#shelf-nudge-lobby');
+
+        $guestbook = static::getContainer()->get(Guestbook::class);
+        \assert($guestbook instanceof Guestbook);
+        $guestbook->add('lobby', 'Later');
+        $guestbook->add('hall', 'Later');
+
+        // The event rendered the shelf of the lobby (its handler refreshes it too), not the shelf
+        // of the hall: its tab refreshes the hall only.
+        $page->receive()
+            ->assertSelectorTextContains('#shelf-count-lobby', '0 entries')
+            ->assertSelectorTextContains('#shelf-count-hall', '1 entries');
+    }
+
     public function testTheTabThatSentTheEventRefreshesWhatTheEventDidNotRender(): void
     {
         // The form signs: the stats are another component, which the event did not render.

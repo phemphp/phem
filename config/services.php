@@ -124,6 +124,7 @@ use Phem\State\UrlQuery;
 use Phem\Stream\BroadcastKeys;
 use Phem\Stream\FrankenPhpPublisher;
 use Phem\Stream\PathTopicValues;
+use Phem\Stream\SenderRefreshes;
 use Phem\Stream\SenderToken;
 use Phem\Stream\Streams;
 use Phem\Stream\Subscription;
@@ -535,6 +536,10 @@ return static function (ContainerConfigurator $container): void {
         ->args([service('logger')->nullOnInvalid()]);
     $services->alias('phem.stream_publisher', 'phem.stream_publisher.frankenphp');
 
+    $services->set('phem.sender_refreshes', SenderRefreshes::class)
+        ->args([service('phem.topics'), service('phem.broadcast_keys')])
+        ->tag('kernel.reset', ['method' => 'reset']);
+
     $services->set('phem.streams', Streams::class)
         ->args([
             service('phem.renderer'),
@@ -545,6 +550,7 @@ return static function (ContainerConfigurator $container): void {
             service('phem.sender_token'),
             service('phem.feed_item_token'),
             service('phem.feed_identity'),
+            service('phem.sender_refreshes'),
         ])
         ->tag('kernel.reset', ['method' => 'reset']);
     $services->alias(Streams::class, 'phem.streams');
@@ -797,6 +803,7 @@ return static function (ContainerConfigurator $container): void {
             service('phem.state_copies'),
             service('phem.browser_history'),
             service('logger')->nullOnInvalid(),
+            service('phem.sender_refreshes'),
         ]);
     $services->alias(EventRenderer::class, 'phem.event_renderer');
 

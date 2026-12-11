@@ -1,4 +1,4 @@
-.PHONY: test test-js test-e2e test-ui test-claude-code test-grammar eval-agents bench shell lsp lsp-stubs vscode vscode-install phpstorm phpstorm-install phpstorm-verify phpstorm-publish docs docs-build docs-test sandbox
+.PHONY: test test-js test-e2e test-ui test-claude-code test-grammar eval-agents bench bench-browser shell lsp lsp-stubs vscode vscode-install phpstorm phpstorm-install phpstorm-verify phpstorm-publish docs docs-build docs-test sandbox
 
 # The build context of the dev image is the repository.
 COMPOSE = docker compose -f docker/compose.yaml
@@ -44,6 +44,9 @@ test-ui: ## Check the Phem\Ui components and their examples with phemc, and run 
 
 bench:  ## Run the benchmark of the client/server flow (bench/run.php): server time, bytes, requests
 	$(COMPOSE) run --rm --build dev php bench/run.php
+
+bench-browser: ## Run the browser benchmarks in Chromium (e2e/tests/Bench/): requests, morphs and long frames of a move on a board
+	$(COMPOSE) run --rm --build e2e /app/e2e/bin/test --testsuite bench $(ARGS)
 
 lsp:    ## Build the language server for the editors: editors/server/phem-lsp.wasm
 	$(COMPOSE) run --rm --build --no-deps dev sh -c ' \

@@ -178,7 +178,7 @@ final class PageStreams
         bool $toSender = false,
     ): self {
         $toast = Toast::create($message, $type, $duration, $title, $id, $action, $data, $anchor, $viewport);
-        $targets = null !== $this->key ? $this->instances() : null;
+        $targets = null !== $this->key ? BroadcastKeys::selector($this->key) : null;
 
         $this->streams->toast($this->topic, $targets, $toast, $toSender);
 
@@ -194,15 +194,7 @@ final class PageStreams
             return new TurboStream(TurboStream::REFRESH, null);
         }
 
-        return new TurboStream(TurboStream::REFRESH, $this->instances(), many: true);
-    }
-
-    /**
-     * The CSS selector of the instances of the key of Streams::toComponent().
-     */
-    private function instances(): string
-    {
-        return '['.BroadcastKeys::ATTRIBUTE.'~="'.$this->key.'"]';
+        return new TurboStream(TurboStream::REFRESH, BroadcastKeys::selector($this->key), many: true);
     }
 
     private function add(string $action, string $target, Node $markup, bool $morph = false): self

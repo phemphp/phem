@@ -8,6 +8,18 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- The browser that sent an event sends no refresh for its own push of the components on the
+  way to the handler. When a handler refreshes its page, or a component that the event rendered
+  on the way to the handler (`Streams::toPage()->refresh()`, `Streams::toComponent()->refresh()`,
+  `#[Broadcast]` on a handler, or `#[Broadcast(on: ...)]` after a flush in the handler), the
+  event renders it with all the components in it, as the refresh would. Before, the browser sent
+  the refresh when the event kept a child component, so it waited for a second request and a
+  second morph. Another refreshed component of the page, a refresh of an element id, and a
+  refresh after the handlers still go through the browser.
+- `make bench-browser` runs the browser benchmarks (`e2e/tests/Bench/`) in Chromium. `BoardBench`
+  measures the move of a card on a board with many menus and dialogs: the event requests, the
+  morph events, the long animation frames and the time until the page is done.
+
 ## 0.24.0 (2026-12-11)
 
 - A click on the trigger of `phem-select` in an iframe (the previews of the docs website) does

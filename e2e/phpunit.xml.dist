@@ -4,7 +4,8 @@
          bootstrap="vendor/autoload.php"
          colors="true"
          failOnWarning="true"
-         failOnRisky="true">
+         failOnRisky="true"
+         defaultTestSuite="e2e">
     <php>
         <ini name="error_reporting" value="-1"/>
         <!-- The kernel handles the requests of all the pages in the PHPUnit process. -->
@@ -16,6 +17,11 @@
     <testsuites>
         <testsuite name="e2e">
             <directory>tests</directory>
+            <exclude>tests/Bench</exclude>
+        </testsuite>
+        <!-- The browser benchmarks: `make bench-browser`. -->
+        <testsuite name="bench">
+            <directory suffix="Bench.php">tests/Bench</directory>
         </testsuite>
     </testsuites>
 </phpunit>
