@@ -28,7 +28,7 @@ import { fieldsValue, textValue } from "./phem_fields.js"
 import { syncHead } from "./phem_head.js"
 import { activateScripts } from "./phem_scripts.js"
 import { elementById, rootOf } from "./phem_find.js"
-import { matchesKey } from "./phem_keys.js"
+import { isComposing, matchesKey } from "./phem_keys.js"
 import { OfflineQueue } from "./phem_offline_queue.js"
 import { TabSync } from "./phem_tab_sync.js"
 import { keepFlash, takeFlash } from "./phem_flash.js"
@@ -102,6 +102,10 @@ function eventType(event) {
 
 // The uploads of `data-phem-upload` that run at the same time, for an event with many files.
 const UPLOAD_CONCURRENCY = 3
+
+// The longest wait in ms of a `Retry-After` header before a new try of an event: the queue of the
+// page waits, so a longer wait (a maintenance of an hour) fails the event at once.
+const MAX_RETRY_AFTER = 30000
 
 // The longest wait in ms of the browser events of a redirect for a lazy `phem-toast` controller
 // (see showFlash()).
@@ -972,6 +976,9 @@ export default class PhemController extends Controller {
     errorMessage: { type: String, default: "Something went wrong. Please try again." },
     retries: { type: Number, default: 3 },
     retryDelay: { type: Number, default: 500 },
+    // The ms that a try of an event waits for the answer: a server that never answers does not
+    // keep the queue of the page. 0 waits with no end. An event with files has no timeout.
+    timeout: { type: Number, default: 30000 },
     debounce: { type: Number, default: 150 },
     guardMessage: { type: String, default: "You have unsaved changes. Leave the page?" },
     query: Object,
@@ -1419,11 +1426,21 @@ export default class PhemController extends Controller {
     this.element.addEventListener("change", this.showDirty)
     this.showDirty()
 
-    // True when the controller itself leaves the page (a redirect or a reload): no question.
+    // True when the controller itself leaves the page (a redirect or a reload): no question, and
+    // no event (see dispatch()). `leavingTo` is the URL of the visit, when it is known.
     this.leaving = false
+    this.leavingTo = null
     // The browser asks before it unloads the page: a page cannot show its own question.
     this.guardUnload = (event) => {
-      if (this.leaving || !this.unsavedGuard()) return
+      if (this.leaving) {
+        // A redirect to a file of the app (a download) does not unload the page: the page stays,
+        // so its events and its guard work again. A page of another site (a payment) unloads the
+        // page: the page sends no event while it loads.
+        if (this.leavingTo?.origin === window.location.origin) setTimeout(() => (this.leaving = false))
+        return
+      }
+
+      if (!this.unsavedGuard()) return
 
       event.preventDefault()
       event.returnValue = ""
@@ -1478,7 +1495,15 @@ export default class PhemController extends Controller {
       else event.preventDefault()
     }
     this.guardStart = (event) => {
-      if (null !== this.confirmed && event.detail?.url === this.confirmed) this.leaving = true
+      if (null === this.confirmed || event.detail?.url !== this.confirmed) return
+
+      this.leaving = true
+      this.leavingTo = new URL(this.confirmed, window.location.href)
+    }
+    // A visit that ends with this root in the page did not leave it: a morph refresh of Turbo (a
+    // redirect to the same page, a reload) or a visit of an anchor of the page keeps the root.
+    this.stayed = () => {
+      if (this.element.isConnected) this.leaving = false
     }
     // A modal route asks before the page in it leaves (see mayLeave() in phem_modal_route.js):
     // the message of the guard of a dirty field, or of an unsaved guard.
@@ -1486,6 +1511,7 @@ export default class PhemController extends Controller {
       // The user confirmed: no other question until the page leaves.
       if (event.detail.confirmed) {
         this.leaving = true
+        this.leavingTo = null
         return
       }
 
@@ -1498,6 +1524,7 @@ export default class PhemController extends Controller {
     document.addEventListener("turbo:click", this.guardClick)
     document.addEventListener("turbo:before-visit", this.guardVisit)
     document.addEventListener("turbo:visit", this.guardStart)
+    document.addEventListener("turbo:load", this.stayed)
 
     // The handlers of the `<Suspense>` boundaries that loaded, or that load now: one load each.
     this.loads = new Set()
@@ -1627,6 +1654,7 @@ export default class PhemController extends Controller {
     document.removeEventListener("turbo:click", this.guardClick)
     document.removeEventListener("turbo:before-visit", this.guardVisit)
     document.removeEventListener("turbo:visit", this.guardStart)
+    document.removeEventListener("turbo:load", this.stayed)
     this.guardQuestion?.abort()
     this.boundaryObserver?.disconnect()
     this.visibleTriggers.disconnect()
@@ -2047,9 +2075,14 @@ export default class PhemController extends Controller {
       return
     }
 
+    const key = event.type === "keydown" || event.type === "keyup"
+    // The Enter that chooses a word of an input method (Japanese, Chinese, Korean) is not a key
+    // of the user for the page.
+    if (key && isComposing(event)) return
+
     // `phem:key="Enter"`: the other keys do not send the event, and keep their default action.
     const filter = el.getAttribute("data-phem-key-filter")
-    if (filter !== null && (event.type === "keydown" || event.type === "keyup") && !matchesKey(filter, event)) return
+    if (filter !== null && key && !matchesKey(filter, event)) return
 
     if (event.type === "submit") {
       event.preventDefault()
@@ -2061,6 +2094,10 @@ export default class PhemController extends Controller {
     if (el.hasAttribute("data-phem-lock") && this.locked.has(el)) return
 
     if ((CANCELLED_EVENTS.has(event.type) && !keepsDefault(event)) || el.hasAttribute("data-phem-prevent")) event.preventDefault()
+
+    // The answer of an event redirected, and the page leaves: an event now would run on the
+    // server again (a second click on "Save" while the next page loads makes a second order).
+    if (this.leaving) return
 
     // The detail of a call as it is at the time of the call, as the request sends it: JSON.
     let detail = null
@@ -2149,12 +2186,25 @@ export default class PhemController extends Controller {
   // cancelled, when it dropped, or when the page has no events. In the dispatch, it undoes the
   // cancel: the event goes as if no listener cancelled it. `detail.signal` aborts when the event
   // drops (see HeldEvents): then resume() does nothing.
+  //
+  // `detail.drop()` drops the event that the listener cancelled: the user said no. The event
+  // drops, as after a morph of its element: `detail.signal` aborts, and the element gets
+  // `phem:drop`, so a `phem-optimistic` change of the DOM event goes back.
   allowed(el, handler, event, type, read, send) {
     const hold = new AbortController()
     let dispatching = true
     let resumed = false
     let release = () => {}
+    hold.signal.addEventListener("abort", () => {
+      release()
+      this.notify(el, handler, "drop")
+    }, { once: true })
+    const drop = () => {
+      if (!resumed && before.defaultPrevented) hold.abort()
+    }
     const resume = () => {
+      // The page leaves after a redirect: the held event does not go (see dispatch()).
+      if (this.leaving && !resumed && before.defaultPrevented) hold.abort()
       if (resumed || !before.defaultPrevented || hold.signal.aborted || this.inactive || !el.isConnected) return
       // The first submit of this form, or the first event of a `phem:lock` element, still runs.
       if ((event.type === "submit" || el.hasAttribute("data-phem-lock")) && this.locked.has(el)) return
@@ -2164,14 +2214,15 @@ export default class PhemController extends Controller {
       if (!dispatching) send()
     }
 
-    const before = new CustomEvent("phem:before-queue", { detail: { handler, type, resume, signal: hold.signal }, bubbles: true, cancelable: true })
+    const before = new CustomEvent("phem:before-queue", { detail: { handler, type, resume, drop, signal: hold.signal }, bubbles: true, cancelable: true })
     const allowed = el.dispatchEvent(before) || resumed
     dispatching = false
     if (allowed) return true
 
     // resume() sends the values of the DOM event, from before the reset of the field.
     read()
-    release = this.heldEvents.add(el, hold)
+    // A listener that dropped the event in the dispatch (`window.confirm()` said no).
+    if (!hold.signal.aborted) release = this.heldEvents.add(el, hold)
 
     event.preventDefault()
     if (event.type === "input" || event.type === "change") {
@@ -2199,7 +2250,7 @@ export default class PhemController extends Controller {
     this.notify(el, handler, "queue", { id })
 
     if (wait) {
-      this.defer(el, attr, wait, id, send)
+      this.defer(el, attr, wait, id, send, handler)
     } else {
       // The waiting events first, so the server gets all the input before this event.
       this.flush()
@@ -2266,6 +2317,14 @@ export default class PhemController extends Controller {
         // The page left with the event in the offline queue (see disconnect()), a visit kept the
         // layout (another run), or the server did not take an earlier event of the same replay.
         if (job.left || run !== this.run || job.replay?.segment.dropped) return
+
+        // An event that waited for an event that redirected: the page leaves, and the event would
+        // run on the server again (a second click on "Pay" while the first one runs).
+        if (this.leaving) {
+          this.notify(el, job.handler, "drop", { ids: [...job.ids] })
+          return
+        }
+
         if (job.replay?.first) this.startReplay(job.replay.segment)
 
         this.runningJob = job
@@ -2432,7 +2491,7 @@ export default class PhemController extends Controller {
 
   // Makes an event wait for its debounce or its throttle. A new event of the same handler and
   // element replaces the event that waits, and the event carries the ids of both DOM events.
-  defer(el, attr, wait, id, send) {
+  defer(el, attr, wait, id, send, handler) {
     const pending = this.pending.get(el) ?? new Map()
     this.pending.set(el, pending)
     const entry = pending.get(attr)
@@ -2446,14 +2505,14 @@ export default class PhemController extends Controller {
       }
 
       const left = (this.sentAt.get(el)?.get(attr) ?? -Infinity) + wait.throttle - performance.now()
-      pending.set(attr, { send, ids: new Set([id]), timer: left > 0 ? setTimeout(() => this.release(el, attr), left) : null })
+      pending.set(attr, { send, handler, ids: new Set([id]), timer: left > 0 ? setTimeout(() => this.release(el, attr), left) : null })
       if (left <= 0) this.release(el, attr)
       return
     }
 
     clearTimeout(entry?.timer)
     const timer = wait.debounce === "blur" ? null : setTimeout(() => this.release(el, attr), wait.debounce)
-    pending.set(attr, { send, ids: (entry?.ids ?? new Set()).add(id), timer })
+    pending.set(attr, { send, handler, ids: (entry?.ids ?? new Set()).add(id), timer })
   }
 
   // Sends the waiting event of a handler of an element.
@@ -2465,6 +2524,13 @@ export default class PhemController extends Controller {
     clearTimeout(entry.timer)
     pending.delete(attr)
     if (!pending.size) this.pending.delete(el)
+
+    // A morph or a push removed the element while its event waited: the fiber id of a component
+    // comes from its index, so the handler can belong to another component now (see HeldEvents).
+    if (!el.isConnected || !this.element.contains(el)) {
+      this.notify(el, entry.handler, "drop", { ids: [...entry.ids] })
+      return
+    }
 
     const sent = this.sentAt.get(el) ?? new Map()
     sent.set(attr, performance.now())
@@ -2865,7 +2931,7 @@ export default class PhemController extends Controller {
       // The next page dispatches the browser events of the handler (see showFlash()). A page of
       // another site does not have a phem root: the events are dropped.
       if (url.origin === window.location.origin) keepFlash(data.events, url.href)
-      Turbo.visit(url.href)
+      this.leave(url.href)
       return
     }
 
@@ -3046,9 +3112,27 @@ export default class PhemController extends Controller {
   // Loads the page again, with no question of a `data-phem-guard`. The page under a modal (its
   // URL is not the URL of the browser) loads in a new history entry: the entry of the modal stays.
   reload() {
-    this.leaving = true
     const shown = !this.urlValue || withoutHash(this.urlValue) === withoutHash(window.location.href)
-    Turbo.visit(this.pageUrl(), shown ? { action: "replace" } : {})
+    this.leave(this.pageUrl(), shown ? { action: "replace" } : {})
+  }
+
+  // Visits a URL, and sends no event until the page leaves (see dispatch()). A listener of
+  // `turbo:before-visit` that cancels the visit keeps the page: its events work again.
+  leave(url, options) {
+    this.leaving = true
+    this.leavingTo = new URL(url, window.location.href)
+    let before = null
+    const listen = (event) => (before = event)
+    document.addEventListener("turbo:before-visit", listen, { once: true })
+
+    try {
+      if (options) Turbo.visit(url, options)
+      else Turbo.visit(url)
+    } finally {
+      document.removeEventListener("turbo:before-visit", listen)
+    }
+
+    if (before?.defaultPrevented) this.leaving = false
   }
 
   // The streams of this root, with its scope while the page has a second root (see scopeTargets).
@@ -3205,20 +3289,23 @@ export default class PhemController extends Controller {
       try {
         // The URL of the page of this root: always the same origin (the URL of the browser, or the
         // URL of a same-origin link, see phem_modal_route.js).
-        response = files.length && onProgress ? await sendXhr("POST", url, headers, body, onProgress) : await fetch(url, { method: "POST", headers, body })
+        const signal = !files.length && this.timeoutValue > 0 ? AbortSignal.timeout(this.timeoutValue) : undefined
+        response = files.length && onProgress ? await sendXhr("POST", url, headers, body, onProgress) : await fetch(url, { method: "POST", headers, body, signal })
       } catch (e) {
         error = e
       }
 
-      const temporary = error !== null || response.status === 502 || response.status === 503
-      if (!temporary || attempt >= this.retriesValue) {
+      const retryAfter = Number.parseInt(response?.headers.get("Retry-After") ?? "", 10) * 1000
+      // A try with no answer in time is not tried again: the server can still run the handler.
+      const timeout = error?.name === "TimeoutError"
+      const temporary = (error !== null && !timeout) || response.status === 502 || response.status === 503
+      if (!temporary || attempt >= this.retriesValue || retryAfter > MAX_RETRY_AFTER) {
         if (error) throw error
         return response
       }
 
       let delay = this.retryDelayValue * 2 ** attempt
-      const retryAfter = Number.parseInt(response?.headers.get("Retry-After") ?? "", 10)
-      if (!Number.isNaN(retryAfter)) delay = Math.max(delay, retryAfter * 1000)
+      if (!Number.isNaN(retryAfter)) delay = Math.max(delay, retryAfter)
       console.warn(`[phem] event failed (${error ? "network error" : response.status}), new try in ${delay} ms`)
       await new Promise((resolve) => setTimeout(resolve, delay))
       // The page left during the wait: the last try is the result (see left() in sendNow()).

@@ -99,7 +99,7 @@ export default class PhemTabsController extends Controller {
   }
 
   disconnect() {
-    this.leaveAgent()
+    this.leaveAgent?.()
     this.state.disconnect()
     this.listening.abort()
     this.rendered = undefined

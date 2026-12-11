@@ -417,6 +417,8 @@ phem:
 
 With a subscriber key, updates are private: each page gets a cookie that grants access to its own topics only. Without one, updates are public, and the hub needs the `anonymous` directive.
 
+The cookie also keeps the topics of the other pages the browser loaded, up to the 30 most recent topics, so several open tabs all keep their updates. A prefetched link's topics always fit, because Turbo can show that page without a new request. They take the place of the oldest topics, and the next prefetch replaces them, so hovering over many links cuts off at most one prefetch's worth of topics from the open tabs.
+
 The cookie is `Secure`, so it works over HTTPS and on `localhost`. Browsers reject `__Secure-` and `__Host-` cookies on other plain-HTTP hosts, so Phem doesn't send it there and logs a warning; on such a host, set `phem.mercure.cookie_name` and the hub's `cookie_name` to the same name without the prefix. The cookie's path is the hub's (`/.well-known/mercure`), except for a `__Host-` cookie, which browsers only accept with the path `/`.
 
 > [!WARNING]
@@ -478,6 +480,8 @@ phem:
         publisher_key: '%env(MERCURE_PUBLISHER_JWT_KEY)%'
         publish_url: 'http://mercure/.well-known/mercure'
 ```
+
+Each push waits up to 2 seconds for the hub. If the hub is down or slow, Phem logs an error and the push is lost, but the request that made it still gets its response.
 
 For private updates, serve the hub on the app's host (`/.well-known/mercure`) so the browser sends the cookie, and turn off proxy buffering:
 

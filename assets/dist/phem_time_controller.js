@@ -1,5 +1,6 @@
 import { Controller } from "@hotwired/stimulus"
 import { ClientState } from "./phem_client_state.js"
+import { languageTag } from "./phem_locale.js"
 
 // The units of a relative time, from the largest, with their length in milliseconds.
 const UNITS = [
@@ -140,7 +141,7 @@ export default class PhemTimeController extends Controller {
 // A formatter of `kind` ("date" or "relative") for a language. A Symfony locale (`fr_FR`) is a
 // language tag (`fr-FR`), and a tag that Intl refuses gives the language of the browser.
 function formatter(kind, lang, options) {
-  const tag = lang?.replaceAll("_", "-") || undefined
+  const tag = languageTag(lang)
   const key = `${kind}|${tag}|${JSON.stringify(options)}`
   if (!formatters.has(key)) formatters.set(key, make(kind, tag, options))
 

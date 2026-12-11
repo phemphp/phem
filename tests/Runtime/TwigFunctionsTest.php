@@ -419,10 +419,22 @@ final class TwigFunctionsTest extends TestCase
             'width' => 'calc(1px',
             'margin' => '0) ; top: 0; (',
             'x: 1; top' => '0',
+            'top' => 'red\\" ; position: fixed; content: "',
+            'left' => 'x\\( ; position: fixed; a: \\)',
+            'right' => '/* " */ ; position: fixed; x: /* " */',
+            'bottom' => "'a\n; position: fixed; b: '",
+            'outline' => 'red\\a" ; position: fixed; a: ',
             'fontFamily' => 'serif',
         ]);
 
         self::assertSame('style="background: url(&quot;data:image/png;base64,AA==&quot;); content: &#039;a;b&#039;; font-family: serif"', (string) $style);
+    }
+
+    public function testStyleKeepsTheHexEscapesOfCss(): void
+    {
+        $style = Attributes::style(['--icon' => '"\\f101"', 'fontFamily' => '"\\5B8B\\4F53", serif']);
+
+        self::assertSame('style="--icon: &quot;\\f101&quot;; font-family: &quot;\\5B8B\\4F53&quot;, serif"', (string) $style);
     }
 
     public function testKey(): void

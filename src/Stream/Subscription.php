@@ -14,6 +14,7 @@ declare(strict_types=1);
 namespace Phem\Stream;
 
 use Phem\Dom\Attributes;
+use Phem\Http\Prefetch;
 use Phem\Rendering\Fiber;
 use Phem\Rendering\Tree;
 use Psr\Log\LoggerInterface;
@@ -32,6 +33,9 @@ final class Subscription
      */
     public const ATTRIBUTE = '_phem_topics';
 
+    /**
+     * The topics of a cookie: a browser keeps a cookie of 4 KB at most. The newest topics stay.
+     */
     private const MAX_TOPICS = 30;
 
     public function __construct(
@@ -142,7 +146,20 @@ final class Subscription
             return null;
         }
 
-        $grants = $this->tokens->grant($topics) + array_filter($kept, $this->tokens->isFreshExpiry(...));
+        $kept = array_filter($kept, $this->tokens->isFreshExpiry(...));
+        $granted = $this->tokens->grant($topics);
+        $all = \count($granted + $kept);
+        if ($all > self::MAX_TOPICS) {
+            $this->logger?->debug('The cookie of the Mercure hub keeps {max} topics: the browser gets no update of the {dropped} oldest ones.', ['max' => self::MAX_TOPICS, 'dropped' => $all - self::MAX_TOPICS]);
+        }
+
+        // A visit: its topics go first. A prefetch: Turbo keeps one prefetched page, and shows it
+        // with no new request, so its topics must fit. They go last, in the place of the oldest
+        // topics: the next prefetch takes their place, and the prefetches of many links push out
+        // the topics of one prefetch at most, not the topics of the open pages.
+        $grants = Prefetch::is($request)
+            ? \array_slice(array_diff_key($kept, $granted), 0, max(0, self::MAX_TOPICS - \count($granted)), true) + $granted
+            : $granted + $kept;
 
         // A browser keeps a Secure cookie only from a secure origin: HTTPS, or localhost.
         $secure = $request->isSecure() || \in_array($request->getHost(), ['localhost', '127.0.0.1', '[::1]', '::1'], true) || str_ends_with($request->getHost(), '.localhost');

@@ -25,6 +25,7 @@ use Phem\State\StateAccessor;
 use Phem\State\UrlQuery;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
+use Symfony\Component\Serializer\Exception\ExceptionInterface as SerializerException;
 
 /**
  * Renders a class component. The first time a fiber renders in a request, the factory makes its
@@ -126,12 +127,19 @@ final class ClassComponentRenderer implements ComponentRenderer
     /**
      * Puts the state that the browser sent into a new instance. Returns false when a persisted
      * state does not fit the class (see Fiber::$persisted): an enum case or an entity that is
-     * gone, or a #[State] object of another shape. A page state that does not fit is an error.
+     * gone, or a #[State] object of another shape. A page state that does not fit (the class
+     * changed in a deploy) loads the page again.
+     *
+     * @throws StaleState when a page state does not fit the class
      */
     private function restore(object $component, Fiber $fiber): bool
     {
         if (!$fiber->persisted) {
-            $this->state->restore($component, $fiber->restored ?? []);
+            try {
+                $this->state->restore($component, $fiber->restored ?? []);
+            } catch (\ValueError|\TypeError|\UnexpectedValueException|SerializerException $e) {
+                throw new StaleState($component::class, $e);
+            }
 
             return true;
         }

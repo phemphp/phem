@@ -397,11 +397,16 @@ impl<'a> Lexer<'a> {
         }
 
         let id = self.src[id_start..self.pos].to_string();
-        if quote.is_some() {
+        let err = || Diagnostic::error(codes::UNCLOSED, format!("unclosed heredoc `{id}`"), Span::new(start, start + 3));
+        if let Some(q) = quote {
+            // `<<<"EOT` at the end of the file has no closing quote.
+            if self.peek_at(0) != Some(q) {
+                return Err(err());
+            }
+
             self.pos += 1;
         }
 
-        let err = || Diagnostic::error(codes::UNCLOSED, format!("unclosed heredoc `{id}`"), Span::new(start, start + 3));
         if id.is_empty() {
             return Err(err());
         }
@@ -488,6 +493,14 @@ mod tests {
     fn strings_and_heredoc_hide_markup() {
         let l = lex("<?phem $s = '<div>'; $t = \"<b>\"; $h = <<<EOT\n  <div>\n  EOT;\n $n = <<<'X'\n<p>\nX;\n").unwrap();
         assert!(l.markups.is_empty());
+    }
+
+    #[test]
+    fn heredoc_with_a_quote_at_the_end_of_the_file_is_unclosed() {
+        for src in ["<?phem $x = <<<\"EOT", "<?phem $x = <<<'EOT", "<?phem $x = <<<\"EOT\n"] {
+            let e = lex(src).unwrap_err();
+            assert_eq!(e.code, codes::UNCLOSED, "{src}");
+        }
     }
 
     #[test]

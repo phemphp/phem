@@ -136,7 +136,7 @@ export default class PhemOtpFieldController extends Controller {
   }
 
   disconnect() {
-    this.leaveAgent()
+    this.leaveAgent?.()
     this.state.disconnect()
     this.listening.abort()
     this.code?.disconnect()

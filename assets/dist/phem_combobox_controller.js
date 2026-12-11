@@ -393,7 +393,7 @@ export default class PhemComboboxController extends Controller {
   }
 
   disconnect() {
-    this.leaveAgent()
+    this.leaveAgent?.()
     this.state.disconnect()
     this.choices.disconnect()
     this.listening.abort()

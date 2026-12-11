@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.19.1
+
+- The language server does not stop on a type with letters that are not ASCII (`Größe $size`)
+  in a component, or on a variable with such letters in a conditional return type of a
+  docblock (`($café is int ? A : B)`). The editor restarted it, and it stopped again on the
+  same file.
+- The bundled compiler reports an unclosed heredoc for `<<<"EOT` or `<<<'EOT` at the end of a
+  file. Before, the language server stopped.
+
 ## 0.19.0
 
 - A `#[Header]` property of a page is a prop, like a `#[Path]` property: the diagnostics report a

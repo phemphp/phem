@@ -63,7 +63,7 @@ export default class PhemCollapsibleController extends Controller {
   }
 
   disconnect() {
-    this.leaveAgent()
+    this.leaveAgent?.()
     this.listening?.abort()
     this.state.disconnect()
     this.element.removeEventListener("click", this.onClick)

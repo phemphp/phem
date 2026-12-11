@@ -7,6 +7,8 @@
 //
 //     textMatcher({ mode: "fuzzy" })("New York", "nwy") // true
 
+import { languageTag } from "./phem_locale.js"
+
 // The collators, by locale.
 const collators = new Map()
 
@@ -78,7 +80,7 @@ export function textParts(text, query, { locale = "" } = {}) {
 
 function collatorOf(locale) {
   const lang = locale || document.documentElement.lang || ""
-  if (!collators.has(lang)) collators.set(lang, new Intl.Collator(lang || undefined, { usage: "search", sensitivity: "base" }))
+  if (!collators.has(lang)) collators.set(lang, new Intl.Collator(languageTag(lang), { usage: "search", sensitivity: "base" }))
 
   return collators.get(lang)
 }

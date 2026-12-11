@@ -796,6 +796,7 @@ return static function (ContainerConfigurator $container): void {
             service('phem.state_validator'),
             service('phem.state_copies'),
             service('phem.browser_history'),
+            service('logger')->nullOnInvalid(),
         ]);
     $services->alias(EventRenderer::class, 'phem.event_renderer');
 

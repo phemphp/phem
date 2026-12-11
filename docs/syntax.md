@@ -111,7 +111,7 @@ function Profile(): Node
 | `{{ expr }}` in text | The value, escaped. Markup prints as HTML |
 | `attr="text {{ expr }}"` | A string with the value in it |
 | `attr={{ expr }}` | The value. `null` and `false` remove the attribute, and `true` renders a boolean attribute |
-| `style={{ {...} }}` | A style built from a hash. camelCase keys become kebab-case. Numbers get `px`, except for unitless properties (`opacity`, `zIndex`, …) |
+| `style={{ {...} }}` | A style built from a hash. camelCase keys become kebab-case. Numbers get `px`, except for unitless properties (`opacity`, `zIndex`, …). A value that could add another declaration, like one with a `;`, a comment or a backslash that isn't a hex escape (`"\f101"` is fine), is left out |
 | `{{ ...attrs }}` in a tag | Every attribute in the hash. A later attribute replaces an earlier one |
 
 A few attributes print booleans as text instead: `data-*`, `aria-*`, `value`, `contenteditable`, `draggable`, `spellcheck`, `focusable`, `autoreverse`, `externalResourcesRequired` and `preserveAlpha`. So `data-open={{ false }}` renders `data-open="false"`. Use `null` to remove them.

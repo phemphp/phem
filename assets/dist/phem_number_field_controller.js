@@ -135,7 +135,7 @@ export default class PhemNumberFieldController extends Controller {
   }
 
   disconnect() {
-    this.leaveAgent()
+    this.leaveAgent?.()
     this.state.disconnect()
     this.listening.abort()
     this.#stopRepeat()
@@ -246,7 +246,8 @@ export default class PhemNumberFieldController extends Controller {
     }
 
     const area = this.scrubAreaTargets.find((el) => el.contains(event.target))
-    if (area && !this.#locked) this.#startScrub(area, event)
+    // One scrub at a time: a second finger or pen does not start another scrub.
+    if (area && !this.#locked && !this.scrub && event.isPrimary !== false) this.#startScrub(area, event)
   }
 
   // A click in the scrub area that the browser sends: the controller sends no click.
@@ -378,8 +379,11 @@ export default class PhemNumberFieldController extends Controller {
 
     this.scrub = new AbortController()
     const options = { signal: this.scrub.signal }
+    const pointer = event.pointerId
 
     document.addEventListener("pointermove", (move) => {
+      if (move.pointerId !== pointer) return
+
       const locked = document.pointerLockElement === document.body
       const dx = locked ? move.movementX : move.clientX - last.x
       const dy = locked ? move.movementY : move.clientY - last.y
@@ -399,6 +403,8 @@ export default class PhemNumberFieldController extends Controller {
     }, options)
 
     const end = (up) => {
+      if (up.pointerId !== pointer) return
+
       this.scrub.abort()
       this.scrub = null
       this.scrubbing = false

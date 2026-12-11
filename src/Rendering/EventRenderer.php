@@ -23,6 +23,7 @@ use Phem\State\BoundValues;
 use Phem\State\StateAccessor;
 use Phem\State\StateCopies;
 use Phem\State\StateValidator;
+use Psr\Log\LoggerInterface;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
 
@@ -43,6 +44,7 @@ final class EventRenderer
         private readonly StateValidator $validator = new StateValidator(),
         private readonly StateCopies $copies = new StateCopies(),
         private readonly BrowserHistory $history = new BrowserHistory(),
+        private readonly ?LoggerInterface $logger = null,
     ) {
     }
 
@@ -61,6 +63,17 @@ final class EventRenderer
         } catch (PageRedirect $e) {
             // The mount() of the page, or the function page, returned a RedirectTo.
             return EventOutcome::redirect($this->urls->redirect($e->redirect));
+        } catch (\Throwable $e) {
+            // The class of a component changed since the browser rendered the page (a deploy).
+            $stale = StaleState::in($e);
+            if (null === $stale) {
+                throw $e;
+            }
+
+            // A bug in the state of a class gives the same reload at each event: the log tells why.
+            $this->logger?->warning('Phem loads the page again: {message}', ['message' => $stale->getMessage(), 'exception' => $stale->getPrevious()]);
+
+            return EventOutcome::reload();
         }
     }
 

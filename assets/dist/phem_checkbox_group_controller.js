@@ -88,7 +88,7 @@ export default class PhemCheckboxGroupController extends Controller {
   }
 
   disconnect() {
-    this.leaveAgent()
+    this.leaveAgent?.()
     this.state.disconnect()
     this.listening.abort()
     this.connected = false

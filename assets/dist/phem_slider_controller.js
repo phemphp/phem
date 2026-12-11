@@ -119,7 +119,7 @@ export default class PhemSliderController extends Controller {
   }
 
   disconnect() {
-    this.leaveAgent()
+    this.leaveAgent?.()
     this.state.disconnect()
     this.listening.abort()
     this.drag?.abort()
@@ -184,7 +184,8 @@ export default class PhemSliderController extends Controller {
   // A press on the control moves the nearest thumb to the point, and starts a drag.
   onPointerdown = (event) => {
     const control = this.controlTargets.find((el) => el.contains(event.target))
-    if (event.button !== 0 || !control || this.disabledValue) return
+    // One drag at a time: a second finger or pen does not start another drag.
+    if (event.button !== 0 || !control || this.disabledValue || this.drag || event.isPrimary === false) return
 
     event.preventDefault()
     const thumb = this.thumbTargets.find((el) => el.contains(event.target))
@@ -213,11 +214,16 @@ export default class PhemSliderController extends Controller {
 
     this.drag = new AbortController()
     const options = { signal: this.drag.signal }
+    const pointer = event.pointerId
     document.addEventListener("pointermove", (move) => {
+      if (move.pointerId !== pointer) return
+
       this.#move(this.lastUsed, this.#valueAt(control, move, offset), "drag", this.thumbCollisionBehaviorValue)
     }, options)
 
-    const end = () => {
+    const end = (up) => {
+      if (up.pointerId !== pointer) return
+
       this.drag.abort()
       this.drag = null
       this.dragging = false

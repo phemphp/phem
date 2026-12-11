@@ -37,7 +37,7 @@ final class FeedTest extends KernelTestCase
         $first = $feed?->firstElementChild;
         self::assertNotNull($first);
         self::assertMatchesRegularExpression('/\Aphem[0-9a-f]{12}-messages\z/', (string) $feed?->id);
-        self::assertSame($feed?->id.'-3', $first->id);
+        self::assertSame($feed?->id.'-ChatMessage-625348-3', $first->id);
         self::assertMatchesRegularExpression('/\A[\w-]+\.[\w-]{22}\z/', (string) $first->getAttribute('data-phem-item'));
         self::assertStringNotContainsString('phem-feed:', $page->html());
     }

@@ -125,6 +125,16 @@ describe("phem-select", () => {
     expect(el("value").querySelector("[id]")).toBe(null)
   })
 
+  it("shows no markup for a value with no item, and works", async () => {
+    await mount(select('data-phem-select-value-value="pear"').replace('<span id="value" ', '<span id="value" data-phem-select-markup '))
+
+    expect(el("value").textContent).toBe("")
+
+    el("select").setAttribute("data-phem-select-value-value", "fuji")
+    await settle()
+    expect(el("value").textContent).toBe("Fuji")
+  })
+
   it("names the trigger with the label target, and focuses the trigger on a click on the label", async () => {
     await mount(select().replace(`<button id="trigger"`, `<div id="name" data-phem-select-target="label">Apple</div><button id="trigger"`))
 

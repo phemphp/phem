@@ -21,6 +21,7 @@ use Phem\Tests\Fixtures\FakeDirectUploader;
 use Phem\Upload\ChunkedUploadMode;
 use Phem\Upload\ChunkStore;
 use Phem\Upload\DirectUploader;
+use Phem\Upload\UploadController;
 use Phem\Upload\UploadResolver;
 use Phem\Upload\UploadToken;
 use PHPUnit\Framework\TestCase;
@@ -30,6 +31,9 @@ use Symfony\Component\HttpFoundation\File\UploadedFile;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\HttpException;
+use Symfony\Component\HttpKernel\Exception\TooManyRequestsHttpException;
+use Symfony\Component\RateLimiter\RateLimiterFactory;
+use Symfony\Component\RateLimiter\Storage\InMemoryStorage;
 
 /**
  * The files of an input with `data-phem-upload` go up before their event (see
@@ -274,10 +278,65 @@ final class UploadTest extends TestCase
     public function testUploadsOfTheStoreHaveAMaximumSizeTogether(): void
     {
         $store = new ChunkStore(sys_get_temp_dir().'/phem-uploads-'.bin2hex(random_bytes(4)), 10);
-        $store->start(['name' => 'a', 'type' => '', 'size' => 6, 'fingerprint' => null]);
+        [$id] = $store->start(['name' => 'a', 'type' => '', 'size' => 6, 'fingerprint' => null]);
+        $chunk = fopen('php://memory', 'r+');
+        self::assertNotFalse($chunk);
+        fwrite($chunk, 'abcdef');
+        rewind($chunk);
+        $store->append($id, 0, $chunk);
 
         $this->expectException(\OverflowException::class);
         $store->start(['name' => 'b', 'type' => '', 'size' => 5, 'fingerprint' => null]);
+    }
+
+    public function testTheRateLimiterLimitsTheStartsOfAClient(): void
+    {
+        $store = new ChunkStore(sys_get_temp_dir().'/phem-uploads-'.bin2hex(random_bytes(4)));
+        $modes = new ServiceLocator(['chunked' => static fn (): ChunkedUploadMode => new ChunkedUploadMode($store, new UploadToken('s'))]);
+        $limiter = new RateLimiterFactory(['id' => 'uploads', 'policy' => 'fixed_window', 'limit' => 1, 'interval' => '1 minute'], new InMemoryStorage());
+        $controller = new UploadController($modes, limiter: $limiter);
+        $start = static fn (): Request => Request::create('/page', 'POST', server: ['HTTP_X_PHEM_UPLOAD' => 'start', 'REMOTE_ADDR' => '203.0.113.7'], content: '{"mode":"chunked","name":"a","type":"","size":4}');
+
+        self::assertSame(200, $controller($start())->getStatusCode());
+
+        $this->expectException(TooManyRequestsHttpException::class);
+        $controller($start());
+    }
+
+    public function testStartsWithNoBytesDoNotFillTheStore(): void
+    {
+        // The bytes on the disk count, not the declared sizes: a client cannot fill the store
+        // with starts and no chunk.
+        $store = new ChunkStore(sys_get_temp_dir().'/phem-uploads-'.bin2hex(random_bytes(4)), 10);
+        for ($i = 0; $i < 5; ++$i) {
+            $store->start(['name' => 'a'.$i, 'type' => '', 'size' => 10, 'fingerprint' => null]);
+        }
+
+        [$id] = $store->start(['name' => 'b', 'type' => '', 'size' => 10, 'fingerprint' => null]);
+
+        self::assertMatchesRegularExpression('/^[0-9a-f]{32}$/', $id);
+    }
+
+    public function testUploadsThatStartTogetherDoNotFillTheStoreOverItsMaximumSize(): void
+    {
+        // Both starts pass: the store has no bytes yet. The chunks count their bytes.
+        $mode = new ChunkedUploadMode(new ChunkStore(sys_get_temp_dir().'/phem-uploads-'.bin2hex(random_bytes(4)), 10), new UploadToken('s'));
+        $first = $mode->start('a', '', 8, [])['id'];
+        $second = $mode->start('b', '', 8, [])['id'];
+        $chunk = static fn (): Request => Request::create('/page', 'POST', server: ['HTTP_X_PHEM_UPLOAD_OFFSET' => '0'], content: 'abcdefgh');
+
+        self::assertSame(200, $mode->chunk($first, $chunk())->getStatusCode());
+
+        try {
+            $mode->chunk($second, $chunk());
+            self::fail('A chunk over the maximum size of the store is not taken.');
+        } catch (HttpException $e) {
+            self::assertSame(507, $e->getStatusCode());
+            self::assertSame('60', $e->getHeaders()['Retry-After']);
+        }
+
+        // The refused chunk left no byte.
+        self::assertSame(409, $mode->chunk($second, Request::create('/page', 'POST', server: ['HTTP_X_PHEM_UPLOAD_OFFSET' => '8'], content: 'abcdefgh'))->getStatusCode());
     }
 
     public function testFullStoreAnswers507(): void

@@ -151,6 +151,27 @@ describe("phem-slider", () => {
     pointer(document, "pointerup")
   })
 
+  it("follows one pointer: a second finger starts no drag, and its moves do nothing", async () => {
+    await mount(slider())
+    layout()
+    const touch = (target, type, init) => target.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, button: 0, pointerType: "touch", ...init }))
+
+    touch(el("thumb-0"), "pointerdown", { clientX: 50, pointerId: 1, isPrimary: true })
+    touch(el("track"), "pointerdown", { clientX: 150, pointerId: 2, isPrimary: false })
+    touch(document, "pointermove", { clientX: 180, pointerId: 2 })
+    expect(state()).toBe("25")
+
+    touch(document, "pointermove", { clientX: 60, pointerId: 1 })
+    expect(state()).toBe("30")
+    touch(document, "pointerup", { pointerId: 2 })
+    touch(document, "pointermove", { clientX: 80, pointerId: 1 })
+    expect(state()).toBe("40")
+
+    touch(document, "pointerup", { pointerId: 1 })
+    touch(document, "pointermove", { clientX: 120, pointerId: 1 })
+    expect(state()).toBe("40")
+  })
+
   it("moves the thumbs of a range, and they do not cross", async () => {
     await mount(range('data-phem-slider-value-value="[20, 60]" data-phem-slider-min-steps-between-values-value="5"'))
     layout()

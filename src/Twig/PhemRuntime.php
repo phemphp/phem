@@ -154,7 +154,7 @@ final class PhemRuntime implements RuntimeExtensionInterface, ResetInterface
         }
 
         [$element, $end] = $root;
-        if (1 === preg_match('/\sid\s*=/i', substr($element, 0, $end))) {
+        if (1 === preg_match('/\sid\s*=/i', RootTag::withoutValues(substr($element, 0, $end)))) {
             throw new \LogicException(\sprintf('An item of the feed "%s" has its own `id`: Phem gives the element of an item the id of the item. Remove the `id`.', $feed->name));
         }
         [$class, $identifier] = $this->identity->of($feed->name, $item);

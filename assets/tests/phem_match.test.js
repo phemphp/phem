@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, vi } from "vitest"
 import { textMatcher, textParts } from "../dist/phem_match.js"
 
 describe("textMatcher", () => {
@@ -8,6 +8,14 @@ describe("textMatcher", () => {
     expect(matches("Évreux", "EVR")).toBe(true)
     expect(matches("Pineapple", "apple")).toBe(true)
     expect(matches("Pineapple", "pa")).toBe(false)
+  })
+
+  it("takes a Symfony locale, and the language of the browser for a bad locale", () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {})
+
+    expect(textMatcher({ locale: "fr_FR" })("Évreux", "evr")).toBe(true)
+    expect(textMatcher({ locale: "not a locale!" })("Évreux", "evr")).toBe(true)
+    error.mockRestore()
   })
 
   it("matches the start of the text with starts-with", () => {

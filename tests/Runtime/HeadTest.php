@@ -147,4 +147,32 @@ final class HeadTest extends TestCase
 
         self::assertMatchesRegularExpression('#^<p><template data-phem-head="\d+"><title>Pushed</title></template>New message</p>$#', $html);
     }
+
+    public function testAPushCanHaveTheWordsOfAMarkerInItsText(): void
+    {
+        $renderer = $this->service('phem.renderer', Renderer::class);
+
+        // The text and the values of a user: only an attribute name is a marker of the page.
+        $html = '<p title="see data-phem-bind=x">see data-phem-bind for the details</p>';
+
+        self::assertSame($html, $renderer->detached(new \Phem\Html($html)));
+    }
+
+    public function testAPushCannotHaveAHandlerOfThePage(): void
+    {
+        $renderer = $this->service('phem.renderer', Renderer::class);
+
+        $this->expectException(\LogicException::class);
+
+        $renderer->detached(new \Phem\Html('<button data-phem-on-click="phem1.save">Save</button>'));
+    }
+
+    public function testAPushCannotHideAHandlerOfThePageAfterAQuotedGreaterThanSign(): void
+    {
+        $renderer = $this->service('phem.renderer', Renderer::class);
+
+        $this->expectException(\LogicException::class);
+
+        $renderer->detached(new \Phem\Html('<a title="a>b" data-phem-on-click="phem1.save">x</a>'));
+    }
 }

@@ -331,15 +331,15 @@ final class BoundValues
     private static function to(string $type, mixed $value, bool $exact, mixed &$out): bool
     {
         $ok = match ($type) {
-            'mixed' => true,
+            'mixed' => self::isJson($value),
             'null' => null === $value,
-            'string' => \is_string($value) || (!$exact && (\is_int($value) || \is_float($value))),
+            'string' => (\is_string($value) && mb_check_encoding($value, 'UTF-8')) || (!$exact && (\is_int($value) || \is_float($value))),
             'bool' => \is_bool($value),
             'true' => true === $value,
             'false' => false === $value,
             'int' => \is_int($value) || (!$exact && \is_string($value) && 1 === preg_match('/\A-?\d{1,18}\z/', $value)),
-            'float' => \is_float($value) || (!$exact && (\is_int($value) || (\is_string($value) && 1 === preg_match('/\A-?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?\z/', $value)))),
-            'array', 'iterable' => \is_array($value),
+            'float' => (\is_float($value) && is_finite($value)) || (!$exact && (\is_int($value) || (\is_string($value) && 1 === preg_match('/\A-?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?\z/', $value) && is_finite((float) $value)))),
+            'array', 'iterable' => \is_array($value) && self::isJson($value),
             default => false,
         };
 
@@ -361,6 +361,33 @@ final class BoundValues
         $out = EnumCase::from($type, $value);
 
         return null !== $out;
+    }
+
+    /**
+     * A value that the state can keep: text in UTF-8 and finite numbers, also in the keys and the
+     * values of an array. The JSON of the state has no other (`?q=%FF`, `1e999`).
+     */
+    private static function isJson(mixed $value): bool
+    {
+        if (\is_string($value)) {
+            return mb_check_encoding($value, 'UTF-8');
+        }
+
+        if (\is_float($value)) {
+            return is_finite($value);
+        }
+
+        if (!\is_array($value)) {
+            return true;
+        }
+
+        foreach ($value as $key => $item) {
+            if (!self::isJson($key) || !self::isJson($item)) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /**

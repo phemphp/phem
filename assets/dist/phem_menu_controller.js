@@ -288,7 +288,7 @@ export default class PhemMenuController extends Controller {
   }
 
   disconnect() {
-    this.leaveAgent()
+    this.leaveAgent?.()
     this.state.disconnect()
     this.listening.abort()
     this.release.disarm()

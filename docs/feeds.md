@@ -60,7 +60,7 @@ The feed element holds one `{% for %}` loop over the feed, and the loop renders 
 
 ```html
 <ul id="phem12c0dd1e70d1-messages" data-phem-feed>
-    <li id="phem12c0dd1e70d1-messages-3" data-phem-item="WyJBcHBcXEVudGl0eVxcTWVzc2FnZSIseyJpZCI6M31d.k9Xq…">
+    <li id="phem12c0dd1e70d1-messages-Message-da6187-3" data-phem-item="WyJBcHBcXEVudGl0eVxcTWVzc2FnZSIseyJpZCI6M31d.k9Xq…">
         <span>Three</span> <button data-phem-on-click="phem12c0dd1e70d1.1a46ffd3e34e">Delete</button>
     </li>
     …
@@ -227,7 +227,7 @@ To replace the items in the same instance, call `reset()`.
 
 ## Know the Limits
 
-- **Items are entities.** Phem identifies an item by its class and identifier, and loads it again for an event. An object it can't identify throws when it renders. The identifier must be made of scalars or Stringable objects (like a UUID), not an association.
+- **Items are entities.** Phem identifies an item by its class and identifier, and loads it again for an event. A feed can hold items of several classes, even when two of them share an identifier or a short name: the element id contains the class's short name and a hash of its full name (`…-messages-Message-da6187-3`). A Doctrine proxy of an entity gets the same id as the entity. An object it can't identify throws when it renders. The identifier must be made of scalars or Stringable objects (like a UUID), not an association.
 - **Items hold plain markup.** An item can use the component's handlers and template components (functions that only return markup), but not a component with its own state or render (E066).
 - **The loop only names the item.** An event renders only new and changed items, so a loop key (`{% for key, message in messages %}`) and `loop.index` wouldn't match the item's position (E066). Read the value from the item, or use CSS (`:nth-child()`, `counter()`).
 - **One element per feed, always rendered.** Don't put the feed element in a loop, inside another feed's item, or twice (E065). Render it even when the list is empty, because `mount()` adds the first items only once. Hide it with CSS or `hidden`, not `{% if %}`.

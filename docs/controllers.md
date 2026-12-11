@@ -1179,7 +1179,7 @@ final class FruitField
 }
 ```
 
-Items that don't match get `hidden`. Matching ignores case and accents, so "ecl" finds "Éclair", using the page's language or `data-phem-combobox-locale-value`. With `fuzzy`, the typed characters must appear in order, so "nwy" finds "New York". `data-phem-combobox-limit-value="10"` shows only the first 10 matches.
+Items that don't match get `hidden`. Matching ignores case and accents, so "ecl" finds "Éclair", using the page's language or `data-phem-combobox-locale-value` (a Symfony locale like `fr_FR` works). With `fuzzy`, the typed characters must appear in order, so "nwy" finds "New York". `data-phem-combobox-limit-value="10"` shows only the first 10 matches.
 
 Choosing an item writes its label into the input and fires its `input` and `change` events, so `phem:bind` or `onChange` gets the value. Items can still have an `onClick` handler.
 
@@ -2126,7 +2126,7 @@ Pressing and holding a button repeats the step. The buttons get `disabled` at th
 | `snap-on-step` | `false` | Steps snap to a multiple of the step, from `min` (or 0) |
 | `allow-wheel-scrub` | `false` | The mouse wheel changes the value while the input has focus |
 | `format` | none | `Intl.NumberFormat` options as JSON: `{"style":"currency","currency":"EUR"}` |
-| `locale` | the browser's | The locale of the format and the typed text |
+| `locale` | the browser's | The locale of the format and the typed text. A Symfony locale like `pt_BR` works |
 | `disabled`, `read-only`, `required` | `false` | The state of the inputs |
 | `pixel-sensitivity` | `2` | How many pixels the scrub area needs per step |
 | `direction` | `horizontal` | The scrub direction: `horizontal` or `vertical` |
@@ -2273,7 +2273,7 @@ Pressing the `control` moves the nearest thumb there and starts a drag. Thumbs s
 | `thumb-alignment` | `center` | `center`: the thumb's center reaches the control's edge. `edge`: the thumb stays inside |
 | `disabled` | `false` | Ignores the user |
 | `format` | none | `Intl.NumberFormat` options as JSON, for the `value` part and `aria-valuetext` |
-| `locale` | the browser's | The locale of the format |
+| `locale` | the browser's | The locale of the format. A Symfony locale like `pt_BR` works |
 
 ### Bind a Slider to State
 
@@ -3204,7 +3204,7 @@ During the tap, a hidden field takes the focus so the keyboard opens, and the ke
         data-phem-confirm-message-value="Delete this item?">Delete</button>
 ```
 
-Without a `message` value, the question is "Are you sure?". If the user cancels, no event is sent.
+Without a `message` value, the question is "Are you sure?". If the user cancels, no event is sent, and the element gets `phem:drop`, so a [`phem-optimistic`](client-side.md#update-the-page-before-the-server-answers) change on the same button is reverted.
 
 ### Ask in a Dialog of the Page
 

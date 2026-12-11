@@ -60,7 +60,7 @@ final class RootTag
             [$tagName, $close, $end, $selfClosing] = $tag;
 
             if (0 === $offset) {
-                if (1 === preg_match('/\sdata-phem-(?:c|keep)[\s=>\/]/', substr($element, 0, $end))) {
+                if (1 === preg_match('/\sdata-phem-(?:c|keep)[\s=>\/]/', self::withoutValues(substr($element, 0, $end)))) {
                     return null;
                 }
 
@@ -97,6 +97,15 @@ final class RootTag
                 return null;
             }
         }
+    }
+
+    /**
+     * An open tag with an empty value for each quoted attribute value, for a check of the names
+     * of its attributes: a value is text of the user (`title="my id=5"`).
+     */
+    public static function withoutValues(string $tag): string
+    {
+        return preg_replace('/"[^"]*"|\'[^\']*\'/', '""', $tag) ?? $tag;
     }
 
     /**

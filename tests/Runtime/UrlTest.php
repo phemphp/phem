@@ -16,8 +16,10 @@ namespace Phem\Tests\Runtime;
 use Phem\Attribute\State;
 use Phem\Attribute\Url;
 use Phem\Metadata\ComponentMetadata;
+use Phem\State\StateCodec;
 use Phem\State\StateJson;
 use Phem\State\UrlQuery;
+use Phem\Tests\Fixtures\RecordingLogger;
 use Phem\Tests\Fixtures\Size;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -32,6 +34,11 @@ final class UrlTest extends TestCase
     public bool $bool = false;
     public ?bool $nullableBool = null;
     public int $int = 0;
+    public string $string = '';
+    public float $float = 0.0;
+    /** @var array<array-key, mixed> */
+    public array $list = [];
+    public mixed $mixed = null;
 
     public function testTheFirstRenderReadsTheQueryString(): void
     {
@@ -48,6 +55,34 @@ final class UrlTest extends TestCase
 
         self::assertStringContainsString('q=, page=1, stock=no, tags=, size=none, min=0, sort=name', $html);
         self::assertSame(['tab' => null, 'q' => null, 'page' => null, 'stock' => null, 'tags' => null, 'size' => null, 'min' => null, 'sort' => null, 'filters' => null], self::query($html)['values'], 'the browser removes the keys');
+    }
+
+    public function testAValueThatTheStateCannotKeepIsIgnored(): void
+    {
+        $response = $this->request('GET', '/url?q=%FF&min=1e999&tags[]=%FF');
+        $html = (string) $response->getContent();
+
+        self::assertSame(200, $response->getStatusCode(), 'text that is not UTF-8 and an infinite number are not JSON');
+        self::assertStringContainsString('q=, page=1, stock=no, tags=, size=none, min=0, sort=name', $html);
+    }
+
+    public function testAStateThatDoesNotFitTheClassLoadsThePageAgain(): void
+    {
+        [$html, $state] = $this->open('/url?size=l');
+        self::assertStringContainsString('"size":"l"', $state);
+
+        // The case of the enum is gone, as after a deploy: the signature is valid.
+        $codec = $this->service('phem.state_codec', StateCodec::class);
+        [$forged, $signature] = $codec->encode(json_decode(str_replace('"size":"l"', '"size":"xl"', $state), true, 512, \JSON_THROW_ON_ERROR), 'App\Ui\Url\UrlPage');
+
+        $response = $this->event('/url?size=l', ['state' => $forged, 'signature' => $signature, 'handler' => self::handler($html, 'next'), 'event' => ['type' => 'click']]);
+
+        self::assertSame(409, $response->getStatusCode(), (string) $response->getContent());
+        self::assertSame(['reload' => true], json_decode((string) $response->getContent(), true, 512, \JSON_THROW_ON_ERROR));
+        // A bug in the class gives the same reload: the log tells why.
+        $logs = array_filter($this->service('logger', RecordingLogger::class)->logs, static fn (string $log): bool => str_starts_with($log, 'warning: Phem loads the page again: The state of <App\Ui\Url\Catalog> that the browser sent does not fit the class: '));
+        self::assertCount(1, $logs);
+        self::assertStringContainsString('"xl"', implode("\n", $logs));
     }
 
     public function testAnEventAnswersWithTheQuery(): void
@@ -176,6 +211,11 @@ final class UrlTest extends TestCase
         self::assertFalse(UrlQuery::convert((new \ReflectionProperty(self::class, 'bool'))->getType(), 'yes'));
         self::assertFalse(UrlQuery::convert((new \ReflectionProperty(self::class, 'bool'))->getType(), ['1']));
         self::assertFalse(UrlQuery::convert((new \ReflectionProperty(self::class, 'int'))->getType(), ['k' => '1']));
+        self::assertFalse(UrlQuery::convert((new \ReflectionProperty(self::class, 'string'))->getType(), "\xFF"));
+        self::assertFalse(UrlQuery::convert((new \ReflectionProperty(self::class, 'float'))->getType(), '1e999'));
+        self::assertFalse(UrlQuery::convert((new \ReflectionProperty(self::class, 'float'))->getType(), \INF));
+        self::assertFalse(UrlQuery::convert((new \ReflectionProperty(self::class, 'list'))->getType(), ["\xFF" => 'a']));
+        self::assertFalse(UrlQuery::convert((new \ReflectionProperty(self::class, 'mixed'))->getType(), ['a' => \NAN]));
     }
 
     /**

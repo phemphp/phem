@@ -55,7 +55,9 @@ final class FeedIdentity
     }
 
     /**
-     * The key of an item in the id of its element: the value of its identifier, or a hash.
+     * The key of an item in the id of its element: the short name of its class, a hash of its
+     * class, and the value of its identifier or a hash. Two classes of a feed can have the same
+     * identifier and the same short name (`Message-1a2b3c-5` and `Message-4d5e6f-5`).
      *
      * @param array<string, int|float|string|bool>|null $identifier the identifier of the item, when the feed knows it
      */
@@ -68,7 +70,21 @@ final class FeedIdentity
             $key = substr(hash('xxh128', json_encode($values, \JSON_THROW_ON_ERROR)), 0, 16);
         }
 
-        return $key;
+        // The class of the entity, not of its Doctrine proxy (`Proxies\__CG__\App\Message`): an
+        // item has the same key when Doctrine gives a proxy of it.
+        $class = $item::class;
+        $proxy = strrpos($class, '\\__CG__\\');
+        if (false !== $proxy) {
+            $class = substr($class, $proxy + 8);
+        }
+
+        // An anonymous class has no short name to show.
+        $name = substr((string) strrchr('\\'.$class, '\\'), 1);
+        if (1 !== preg_match('/\A[A-Za-z0-9_]+\z/', $name)) {
+            $name = 'Item';
+        }
+
+        return $name.'-'.substr(hash('xxh128', $class), 0, 6).'-'.$key;
     }
 
     /**

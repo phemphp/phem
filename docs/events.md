@@ -343,6 +343,8 @@ final class Composer
 
 Separate keys with spaces. A key is the browser event's `key`: a character like `s` or `?`, or a name like `Enter`, `Escape`, `Tab`, `ArrowUp` or `Space` (case doesn't matter). Prefix modifiers with `ctrl+`, `shift+`, `alt+`, `meta+` (Command on a Mac) or `mod+` (Command on Apple devices, Ctrl elsewhere). Modifiers must match exactly, so `Enter` doesn't fire on Shift+Enter and the user can still add a new line. Shift doesn't count for a character that isn't a letter, such as `?`, because some keyboards need Shift to type it: write `phem:key="?"`, not `shift+?`. A value from an expression works too: `phem:key={{ shortcut }}`.
 
+Keys pressed while an input method composes a word, as for Japanese, Chinese or Korean, never send `onKeyDown` or `onKeyUp`. The Enter that picks a word stays in the field and doesn't send the message.
+
 A click goes to the closest element with an `onClick`, so clicking anywhere in a row with `onClick` runs the row's handler. Add `phem:stop` to keep an element's events, and those of its content, from the handlers around it:
 
 ```html
@@ -464,6 +466,8 @@ The handler's browser events go with the redirect: its toasts, announcements and
 ```
 
 The browser keeps them in `sessionStorage` until the next page connects, so they also survive a full page load. A redirect to another site drops them. A redirect to a URL of your app that isn't a Phem page, like a Symfony controller with a Twig template, puts the toasts in the flash bag for `app.flashes` and drops the other events (see [Show Symfony Flashes as Toasts](controllers.md#show-symfony-flashes-as-toasts)). See [Show a Toast After a Redirect](controllers.md#show-a-toast-after-a-redirect).
+
+While the next page loads, the current page sends no more events. A second click on **Delete** in that moment does nothing, instead of deleting another row, and so does a click that was already waiting for the first one to finish. A redirect to another site, like a payment page, keeps the events off until the browser leaves. If the page stays, because the redirect ends in a file download, a `turbo:before-visit` listener cancels the visit, or Turbo morphs the same page in place, its events work again.
 
 A redirect from a page in a modal to the page under it closes the modal instead, and the events fire on the page under it right away (see [Open a Page in a Modal](pages.md#open-a-page-in-a-modal)).
 

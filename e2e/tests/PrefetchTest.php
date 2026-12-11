@@ -130,6 +130,34 @@ final class PrefetchTest extends E2eTestCase
         self::assertSame('/prefetch/basket', parse_url($page->url(), \PHP_URL_PATH));
     }
 
+    public function testAPageWithTheMorphRefreshSendsEventsAfterItLoadsAgain(): void
+    {
+        $page = $this->visit('/prefetch/basket');
+        $page->locator('#bump')->click();
+        expect($page->locator('#bumps'))->toHaveExactText('1');
+
+        // A state that the server refuses (a deploy changed the secret): the server answers 409,
+        // and the page loads again with a morph refresh of Turbo, which keeps the root element.
+        $page->evaluate(<<<'JS'
+            () => {
+                const root = document.getElementById('phem-root')
+                root.marked = true
+                window.Stimulus.getControllerForElementAndIdentifier(root, 'phem').signature = 'refused'
+                window.loaded = false
+                document.addEventListener('turbo:load', () => (window.loaded = true), { once: true })
+            }
+            JS);
+        $page->locator('#bump')->click();
+        $page->waitForFunction('() => window.loaded');
+        expect($page->locator('#bumps'))->toHaveExactText('0');
+        self::assertTrue($page->evaluate("() => document.getElementById('phem-root').marked === true"), 'the morph keeps the root');
+
+        // The page did not leave: its events go again.
+        $page->locator('#bump')->click();
+
+        expect($page->locator('#bumps'))->toHaveExactText('1');
+    }
+
     public function testALinkPrefetchesOnHoverUnlessItTurnsThePrefetchOff(): void
     {
         $page = $this->visit('/prefetch');

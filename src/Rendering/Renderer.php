@@ -173,8 +173,9 @@ final class Renderer implements ResetInterface
         }
 
         // Markup that rendered in the page before (a slot) has the fibers and the handlers of
-        // this page.
-        if (1 === preg_match('/\sdata-phem-(?:c|on-[\w-]+|bind|load|loading|progress|feed|item)[\s=>\/]/', $html)) {
+        // this page. Only the names of the attributes count: a text or a value of the user can
+        // have the same words.
+        if (self::hasPageMarker($html)) {
             $this->notDetached('a component or a handler of this page (markup that rendered in the page before, such as a slot)', true);
         }
 
@@ -373,6 +374,11 @@ final class Renderer implements ResetInterface
         try {
             return (string) $markup;
         } catch (\Throwable $e) {
+            // A state that does not fit loads the page again: it is not an error of the boundary.
+            if (null !== StaleState::in($e)) {
+                throw $e;
+            }
+
             if (null !== $tree && null !== $fiber) {
                 foreach (array_splice($fiber->children, $count) as $child) {
                     $tree->drop($child);
@@ -455,6 +461,22 @@ final class Renderer implements ResetInterface
     }
 
     // -------------------------------------------------------------------------------------
+
+    /**
+     * Whether an open tag of the HTML has an attribute of a fiber or a handler of the page.
+     */
+    private static function hasPageMarker(string $html): bool
+    {
+        // A quoted value can have a `>` (raw markup): the tag ends at a `>` out of the quotes.
+        preg_match_all('/<[a-zA-Z](?:"[^"]*+"|\'[^\']*+\'|[^>"\']++)*+>/', $html, $tags);
+        foreach ($tags[0] as $tag) {
+            if (1 === preg_match('/\sdata-phem-(?:c|on-[\w-]+|bind|load|loading|progress|feed|item)[\s=>\/]/', RootTag::withoutValues($tag))) {
+                return true;
+            }
+        }
+
+        return false;
+    }
 
     /**
      * The property and the keys of a bound target: `'email'` or `['address', 'city']`.

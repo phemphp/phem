@@ -14,7 +14,7 @@ import { onBackdropTap } from "./phem_backdrop.js"
 //
 // It puts the message and the accept label in the dialog, and opens it with `showModal()`. When
 // the dialog closes with the return value "confirm", it calls `confirm`. Any other close (a
-// button, Escape, or a tap on the backdrop: see phem_backdrop.js) calls nothing.
+// button, Escape, or a tap on the backdrop: see phem_backdrop.js) calls `cancel`.
 //
 // While it asks, the morph does not change the dialog. When the `signal` of the question aborts
 // (the event dropped, or Turbo caches the page), the question ends and the dialog closes. When the
@@ -54,7 +54,7 @@ export class DialogQuestion {
   // label, they keep the label of the page. False when it cannot ask: the dialog is open with no
   // question (a server render or `show()`), or `showModal()` fails. Then the caller asks in
   // another way.
-  ask(message, accept, { confirm, signal }) {
+  ask(message, accept, { confirm, cancel = () => {}, signal }) {
     const dialog = this.dialog
     const open = questions.get(dialog)
     if (dialog.open && !open) {
@@ -78,13 +78,14 @@ export class DialogQuestion {
       }
     }
 
-    this.#wait(confirm, signal, restore)
+    this.#wait(confirm, cancel, signal, restore)
 
     return true
   }
 
-  // Calls `confirm` when the dialog closes with "confirm".
-  #wait(confirm, signal, restore) {
+  // Calls `confirm` when the dialog closes with "confirm", and `cancel` when it closes with
+  // another value. An abort of `signal` calls none.
+  #wait(confirm, cancel, signal, restore) {
     const dialog = this.dialog
     const question = new AbortController()
     const options = { signal: question.signal }
@@ -96,8 +97,10 @@ export class DialogQuestion {
     })
     dialog.addEventListener("close", () => {
       const confirmed = "confirm" === dialog.returnValue
+      const aborted = signal.aborted
       question.abort()
       if (confirmed) confirm()
+      else if (!aborted) cancel()
     }, options)
 
     // A tap on the backdrop closes the dialog with no return value.

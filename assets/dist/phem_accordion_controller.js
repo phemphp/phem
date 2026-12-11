@@ -73,7 +73,7 @@ export default class PhemAccordionController extends Controller {
   }
 
   disconnect() {
-    this.leaveAgent()
+    this.leaveAgent?.()
     this.state.disconnect()
     this.element.removeEventListener("click", this.onClick)
     this.element.removeEventListener("keydown", this.onKeyDown)

@@ -37,6 +37,7 @@ final class RootTagTest extends TestCase
         yield 'a < in the text' => ['<p>1 < 2</p>', '<p data-phem-c="phem1">1 < 2</p>'];
         yield 'an option' => ['<option value="1">One</option>', '<option value="1" data-phem-c="phem1">One</option>'];
         yield 'a child component inside' => ['<ul><li data-phem-c="phem2">a</li></ul>', '<ul data-phem-c="phem1"><li data-phem-c="phem2">a</li></ul>'];
+        yield 'a marker in a value' => ['<li title="see data-phem-c=x">a</li>', '<li title="see data-phem-c=x" data-phem-c="phem1">a</li>'];
     }
 
     #[DataProvider('oneElement')]
@@ -58,6 +59,13 @@ final class RootTagTest extends TestCase
         yield 'a kept component' => ['<template data-phem-keep="phem2"></template>'];
         yield 'an element that does not close' => ['<div><p>a</p>'];
         yield 'a comment' => ['<!-- a --><p>a</p>'];
+    }
+
+    public function testTheValuesOfAnOpenTagAreEmptyForACheckOfItsNames(): void
+    {
+        // A feed item refuses its own `id` (see PhemRuntime::feedItem()), not the text of a user.
+        self::assertSame('<li title="" data-x="" id="">', RootTag::withoutValues('<li title="what is my id=5?" data-x=\'a " b\' id="x">'));
+        self::assertSame(0, preg_match('/\sid\s*=/i', RootTag::withoutValues('<li title="what is my id=5?">')));
     }
 
     #[DataProvider('notOneElement')]

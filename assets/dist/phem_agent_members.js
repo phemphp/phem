@@ -6,7 +6,7 @@
 //     }
 //
 //     disconnect() {
-//       this.leaveAgent()
+//       this.leaveAgent?.()
 //     }
 //
 //     get agent() {

@@ -2192,6 +2192,20 @@ describe("the key filters and the event modifiers", () => {
     expect(handlers()).toEqual(["c1.send Enter", "c1.send Escape", "c1.send ?"])
   })
 
+  it("sends no key of an input method that composes a word", async () => {
+    await mountKeys()
+    respond(markup)
+
+    // The Enter that chooses a word: Safari sends no isComposing, only the key code 229.
+    press("Enter", { ctrlKey: true, isComposing: true })
+    press("Enter", { ctrlKey: true, keyCode: 229 })
+    const done = nextDone()
+    press("Escape")
+    await done
+
+    expect(handlers()).toEqual(["c1.send Escape"])
+  })
+
   it("keeps the click of a phem:stop element from the handlers around it", async () => {
     await mountKeys()
     respond(markup)
@@ -2528,6 +2542,37 @@ describe("phem:queue, phem:send, phem:receive and phem:done", () => {
     expect(fetch).toHaveBeenCalledTimes(1)
   })
 
+  it("drops a debounced event when its element leaves the page while it waits", async () => {
+    await mount(`<div id="item"><button id="star" data-phem-on-click="c1.star" data-phem-debounce="20">Star</button></div>`)
+    const dropped = new Promise((resolve) => document.addEventListener("phem:drop", resolve, { once: true }))
+    click("#star")
+    // A push removes the item (another user deleted it): the handler id can belong to another
+    // component now.
+    document.getElementById("item").remove()
+
+    expect((await dropped).detail).toEqual({ handler: "c1.star", ids: [1] })
+    expect(fetch).not.toHaveBeenCalled()
+  })
+
+  it("drops a held event that the listener of phem:before-queue drops", async () => {
+    await mount(`<button id="star" data-phem-on-click="c1.star">Star</button>`)
+    const button = document.getElementById("star")
+    let signal = null
+    button.addEventListener("phem:before-queue", (e) => {
+      e.preventDefault()
+      signal = e.detail.signal
+      e.detail.drop()
+      e.detail.resume()
+    }, { once: true })
+    const dropped = new Promise((resolve) => button.addEventListener("phem:drop", resolve, { once: true }))
+    click("#star")
+
+    expect((await dropped).detail).toEqual({ handler: "c1.star" })
+    expect(signal.aborted).toBe(true)
+    await new Promise((resolve) => setTimeout(resolve, 10))
+    expect(fetch).not.toHaveBeenCalled()
+  })
+
   it("dispatches phem:done with no status for a live field with nothing to send", async () => {
     await mount(`<input id="on" type="checkbox" data-phem-bind="c1.on" data-phem-live>`)
     const done = nextDone()
@@ -2629,6 +2674,35 @@ describe("phem:queue, phem:send, phem:receive and phem:done", () => {
     expect((await done).detail).toEqual({ handler: "c1.star", ids: [1], ok: false, status: null })
   })
 
+  it("stops the wait for an answer that does not come, tries no more, and the queue goes on", async () => {
+    await mount(`<button data-phem-on-click="c1.star">Star</button>`, 'data-phem-timeout-value="20" data-phem-retry-delay-value="0"')
+    vi.spyOn(console, "error").mockImplementation(() => {})
+    window.addEventListener("phem:error", (e) => e.preventDefault(), { once: true })
+    // A server that never answers: only the signal of the timeout ends the request.
+    fetch.mockImplementationOnce((url, { signal }) => new Promise((resolve, reject) => signal.addEventListener("abort", () => reject(signal.reason))))
+    const done = nextDone()
+    click("button")
+
+    expect((await done).detail).toEqual({ handler: "c1.star", ids: [1], ok: false, status: null })
+    expect(fetch).toHaveBeenCalledOnce()
+    respond(`<button data-phem-on-click="c1.star">Starred</button>`)
+    const next = nextDone()
+    click("button")
+    expect((await next).detail.ok).toBe(true)
+  })
+
+  it("fails at once for a Retry-After that is too long, with no new try", async () => {
+    await mount(`<button data-phem-on-click="c1.star">Star</button>`)
+    vi.spyOn(console, "error").mockImplementation(() => {})
+    window.addEventListener("phem:error", (e) => e.preventDefault(), { once: true })
+    fetch.mockResolvedValueOnce(new Response("Maintenance", { status: 503, headers: { "Retry-After": "3600" } }))
+    const done = nextDone()
+    click("button")
+
+    expect((await done).detail).toEqual({ handler: "c1.star", ids: [1], ok: false, status: 503 })
+    expect(fetch).toHaveBeenCalledOnce()
+  })
+
   it("dispatches phem:done with the URL for a redirect, before the visit", async () => {
     await mount(`<button data-phem-on-click="c1.add">Add</button>`)
     const events = []
@@ -2643,6 +2717,139 @@ describe("phem:queue, phem:send, phem:receive and phem:done", () => {
       ["done", { handler: "c1.add", ids: [1], ok: true, status: 200, redirect: "http://localhost:3000/bag" }, 0],
     ])
     expect(Turbo.visit).toHaveBeenCalledExactlyOnceWith("http://localhost:3000/bag")
+  })
+
+  it("sends no event while the page leaves for the URL of a redirect", async () => {
+    await mount(`<button data-phem-on-click="c1.add">Add</button>`)
+    fetch.mockResolvedValueOnce(new Response(JSON.stringify({ redirect: "/bag" }), { status: 200 }))
+    const done = nextDone()
+    click("button")
+    await done
+
+    // The next page loads: a second click would add a second item. An event that goes joins the
+    // queue in the dispatch of the click.
+    const queued = vi.fn()
+    window.addEventListener("phem:queue", queued)
+    onTestFinished(() => window.removeEventListener("phem:queue", queued))
+    click("button")
+
+    expect(queued).not.toHaveBeenCalled()
+    expect(fetch).toHaveBeenCalledTimes(1)
+  })
+
+  it("drops the click that waited in the queue for an event that redirected", async () => {
+    await mount(`<button data-phem-on-click="c1.pay">Pay</button>`)
+    let answer
+    fetch.mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)))
+    click("button")
+    await vi.waitFor(() => expect(answer).toBeDefined())
+    // The double click: the second click waits for the first one.
+    click("button")
+
+    const dropped = new Promise((resolve) => window.addEventListener("phem:drop", resolve, { once: true }))
+    answer(new Response(JSON.stringify({ redirect: "/thanks" }), { status: 200 }))
+
+    expect((await dropped).detail).toEqual({ handler: "c1.pay", ids: [2] })
+    expect(fetch).toHaveBeenCalledOnce()
+  })
+
+  it("drops a held event that resumes while the page leaves", async () => {
+    await mount(`<button id="save" data-phem-on-click="c1.save">Save</button><button id="pay" data-phem-on-click="c1.pay">Pay</button>`)
+    let held
+    document.getElementById("save").addEventListener("phem:before-queue", (event) => {
+      event.preventDefault()
+      held = event.detail
+    }, { once: true })
+    click("#save")
+    fetch.mockResolvedValueOnce(new Response(JSON.stringify({ redirect: "/thanks" }), { status: 200 }))
+    const done = nextDone()
+    click("#pay")
+    await done
+
+    const dropped = vi.fn()
+    document.getElementById("save").addEventListener("phem:drop", dropped)
+    held.resume()
+
+    expect(dropped).toHaveBeenCalledOnce()
+    expect(held.signal.aborted).toBe(true)
+    expect(fetch).toHaveBeenCalledOnce()
+  })
+
+  it("works again when the visit of the redirect keeps the root (a morph refresh of Turbo)", async () => {
+    await mount(`<button data-phem-on-click="c1.again">Again</button>`)
+    fetch.mockResolvedValueOnce(new Response(JSON.stringify({ redirect: "/" }), { status: 200 }))
+    const done = nextDone()
+    click("button")
+    await done
+
+    // Turbo morphs the page of the same URL: the root stays, and the visit ends.
+    document.dispatchEvent(new CustomEvent("turbo:load"))
+    respond(`<button data-phem-on-click="c1.again">Again</button>`)
+    const next = nextDone()
+    click("button")
+
+    expect((await next).detail.ok).toBe(true)
+    expect(fetch).toHaveBeenCalledTimes(2)
+  })
+
+  it("sends no event while a page of another site loads after a redirect", async () => {
+    await mount(`<button data-phem-on-click="c1.pay">Pay</button>`)
+    fetch.mockResolvedValueOnce(new Response(JSON.stringify({ redirect: "https://pay.example.com/checkout" }), { status: 200 }))
+    const done = nextDone()
+    click("button")
+    await done
+
+    // The browser unloads the page for the other site, and the page shows until it loads.
+    window.dispatchEvent(new Event("beforeunload", { cancelable: true }))
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    const queued = vi.fn()
+    window.addEventListener("phem:queue", queued)
+    onTestFinished(() => window.removeEventListener("phem:queue", queued))
+    click("button")
+
+    expect(queued).not.toHaveBeenCalled()
+  })
+
+  it("works again when a listener of turbo:before-visit cancels the visit of the redirect", async () => {
+    await mount(`<button data-phem-on-click="c1.add">Add</button>`)
+    Turbo.visit.mockImplementationOnce((url) => document.dispatchEvent(new CustomEvent("turbo:before-visit", { cancelable: true, detail: { url } })))
+    const cancel = (event) => event.preventDefault()
+    document.addEventListener("turbo:before-visit", cancel)
+    onTestFinished(() => document.removeEventListener("turbo:before-visit", cancel))
+    fetch.mockResolvedValueOnce(new Response(JSON.stringify({ redirect: "/bag" }), { status: 200 }))
+    const done = nextDone()
+    click("button")
+    await done
+
+    respond(`<button data-phem-on-click="c1.add">Added</button>`)
+    const next = nextDone()
+    click("button")
+    expect((await next).detail.ok).toBe(true)
+    expect(fetch).toHaveBeenCalledTimes(2)
+  })
+
+  it("works again when the redirect is a download and the page stays", async () => {
+    await mount(`<input data-phem-bind="c1.note" data-phem-guard value="a"><button data-phem-on-click="c1.export">Export</button>`)
+    fetch.mockResolvedValueOnce(new Response(JSON.stringify({ redirect: "/export.csv" }), { status: 200 }))
+    const done = nextDone()
+    click("button")
+    await done
+
+    // The browser loads the file in place of the page: the page gets `beforeunload`, and stays.
+    window.dispatchEvent(new Event("beforeunload", { cancelable: true }))
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    const input = document.querySelector("input")
+    input.value = "b"
+    input.dispatchEvent(new Event("input", { bubbles: true }))
+    const unload = new Event("beforeunload", { cancelable: true })
+    window.dispatchEvent(unload)
+    respond(`<input data-phem-bind="c1.note" data-phem-guard value="b"><button data-phem-on-click="c1.export">Export</button>`)
+    const next = nextDone()
+    click("button")
+    await next
+
+    expect(unload.defaultPrevented).toBe(true)
+    expect(fetch).toHaveBeenCalledTimes(2)
   })
 
   it("dispatches phem:done with ok false for a redirect that is not http(s)", async () => {
@@ -2683,7 +2890,7 @@ describe("phem:before-queue", () => {
     await new Promise((resolve) => setTimeout(resolve, 0))
 
     // The default action of the click does not run: the box stays unchecked.
-    expect(before).toEqual([{ handler: "c1.star", type: "click", resume: expect.any(Function), signal: expect.any(AbortSignal) }])
+    expect(before).toEqual([{ handler: "c1.star", type: "click", resume: expect.any(Function), drop: expect.any(Function), signal: expect.any(AbortSignal) }])
     expect(box.checked).toBe(false)
     expect(queued).not.toHaveBeenCalled()
     expect(fetch).not.toHaveBeenCalled()

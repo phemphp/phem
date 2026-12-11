@@ -60,6 +60,7 @@ The element that sent an event receives these browser events. Each one has the `
 | `phem:send` | The request starts |
 | `phem:receive` | The server accepted the event, before the morph |
 | `phem:done` | The event ended. `detail.ok` is `false` if it failed. For a redirect, `detail.redirect` is the URL, and this event fires before the visit |
+| `phem:drop` | The event won't be sent: a held event was dropped (see [Hold an event](#hold-an-event-and-send-it-later)), the element left the page while the event waited, or the page is leaving after a redirect (see [Redirect After a Handler](events.md#redirect-after-a-handler)). If the element is gone, its component's root gets this event. For an event that had joined the queue, `detail.ids` lists its DOM event ids |
 
 A visit that keeps a persistent layout dispatches `phem:layout-kept` on `document` after its morph (see [Keep controllers across visits](#keep-controllers-across-visits)).
 
@@ -82,7 +83,7 @@ The `phem-optimistic` controller changes the page right away, so the user doesn'
 </li>
 ```
 
-Clicking **Delete** hides the item at once. When the server answers, the morph shows the real render: it confirms the change, or reverts it if the event failed. Put the action on the same element as the event handler.
+Clicking **Delete** hides the item at once. When the server answers, the morph shows the real render: it confirms the change, or reverts it if the event failed. If the event is never sent, for example because the user answers no to a [`phem-confirm`](controllers.md) question, the change is reverted right away. Put the action on the same element as the event handler.
 
 Actions take params as `data-phem-optimistic-*-param` attributes. A `target` param applies the action to the named targets instead of the controller element:
 
@@ -109,14 +110,16 @@ To build your own confirmation, cancel the event in `phem:before-queue`, and cal
 ```js
 element.addEventListener("phem:before-queue", (event) => {
     event.preventDefault()
-    askTheUser().then((yes) => yes && event.detail.resume())
+    askTheUser().then((yes) => (yes ? event.detail.resume() : event.detail.drop()))
     event.detail.signal.addEventListener("abort", closeTheQuestion)
 })
 ```
 
 `resume()` sends the held event once, with the original DOM event's values. Phem reads those values after all `phem:before-queue` listeners run, so a listener can still change a field.
 
-A morph or removal of the element drops the held event and aborts `event.detail.signal`, and so does a Turbo visit, before Turbo caches the page. Close your question on `abort` so the cached page doesn't show it. After that, `resume()` does nothing.
+When the user says no, call `drop()`. It aborts `event.detail.signal` and dispatches `phem:drop` on the element, so a `phem-optimistic` change made by the same click is reverted. If you never call either one, the held event waits until the element goes away.
+
+A morph or removal of the element drops the held event too, and so does a Turbo visit, before Turbo caches the page. Close your question on `abort` so the cached page doesn't show it. After a drop, `resume()` does nothing.
 
 ## Animate Changes With View Transitions
 

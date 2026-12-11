@@ -1,16 +1,29 @@
 // The number helpers that `phem-number-field` and `phem-slider` share: the format of a value with
 // `Intl.NumberFormat`, the digits of other scripts, the steps, and the events of a native input.
 
+import { languageTag } from "./phem_locale.js"
+
 // The formats, by their locale and their options: a new `Intl.NumberFormat` is slow.
 const formats = new Map()
 
 // The `Intl.NumberFormat` of a locale (an empty locale is the locale of the browser) and of its
-// options.
+// options. Options that Intl refuses (a currency style with no currency) give the format with
+// no options: the widget works, and the console tells why.
 export function numberFormat(locale = "", options = {}) {
   const key = `${locale}|${JSON.stringify(options)}`
-  if (!formats.has(key)) formats.set(key, new Intl.NumberFormat(locale || undefined, options))
+  if (!formats.has(key)) formats.set(key, make(languageTag(locale), options))
 
   return formats.get(key)
+}
+
+function make(tag, options) {
+  try {
+    return new Intl.NumberFormat(tag, options)
+  } catch (e) {
+    console.error("[phem] the format options of the number are not valid", options, e)
+
+    return new Intl.NumberFormat(tag)
+  }
 }
 
 // A value with no error of the floating point: 0.1 + 0.2 is 0.3.

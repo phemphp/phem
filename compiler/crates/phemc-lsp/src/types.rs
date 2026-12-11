@@ -235,7 +235,8 @@ pub fn generic_ref(ty: &str, ctx: &TypeCtx) -> Option<(String, Vec<Option<Type>>
 fn is_conditional(inner: &str) -> bool {
     let inner = inner.trim_start();
     let Some(rest) = inner.strip_prefix('$') else { return false };
-    let name_len = rest.chars().take_while(|c| c.is_alphanumeric() || *c == '_').count();
+    // A length in bytes: a name can have letters that are not ASCII (`$café`).
+    let name_len: usize = rest.chars().take_while(|c| c.is_alphanumeric() || *c == '_').map(char::len_utf8).sum();
     let rest = &rest[name_len..];
     name_len > 0 && rest.starts_with(char::is_whitespace) && rest.trim_start().starts_with("is") && rest.trim_start()[2..].starts_with(char::is_whitespace)
 }
@@ -257,6 +258,8 @@ mod tests {
         assert_eq!(to_type("($id is int ? Bar : list<Bar>)", &ctx), Some(Type::list(Some(Type::class("Foo\\Bar")))));
         assert_eq!(to_type("int", &ctx), None);
         assert_eq!(to_type("array{a: int}", &ctx), None);
+        // A name with letters that are not ASCII: the length of the name is in bytes.
+        assert_eq!(to_type("($café is int ? Bar : list<Bar>)", &ctx), Some(Type::list(Some(Type::class("Foo\\Bar")))));
     }
 
     #[test]

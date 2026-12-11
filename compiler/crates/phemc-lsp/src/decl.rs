@@ -1198,9 +1198,10 @@ pub fn is_html_type(ty: &str) -> bool {
 }
 
 fn strip_null(t: &str) -> &str {
-    if t.len() > 5 && t[..5].eq_ignore_ascii_case("null|") {
+    // `get()`: a type with other letters than ASCII has no char boundary at a fixed byte count.
+    if t.len() > 5 && t.get(..5).is_some_and(|head| head.eq_ignore_ascii_case("null|")) {
         &t[5..]
-    } else if t.len() > 5 && t[t.len() - 5..].eq_ignore_ascii_case("|null") {
+    } else if t.len() > 5 && t.get(t.len() - 5..).is_some_and(|tail| tail.eq_ignore_ascii_case("|null")) {
         &t[..t.len() - 5]
     } else {
         t
@@ -1451,6 +1452,17 @@ pub fn builtin_components() -> Vec<Component> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_type_with_letters_that_are_not_ascii_is_not_html() {
+        // A fixed byte count is not a char boundary in `Größe` or `Cañón`.
+        for ty in ["Größe", "Cañón", "?Größe|null", "null|Cañón", "Größe|null"] {
+            assert!(!is_html_type(ty), "{ty}");
+        }
+
+        assert!(is_html_type("null|Html"));
+        assert!(is_html_type("Phem\\Html|null"));
+    }
 
     #[test]
     fn keeps_the_attributes_of_a_method() {

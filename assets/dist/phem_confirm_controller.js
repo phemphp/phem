@@ -4,7 +4,10 @@ import { DialogQuestion } from "./phem_dialog_question.js"
 // Asks with `window.confirm()`, in the dispatch of `phem:before-queue`.
 class NativeQuestion {
   ask(event, message) {
-    if (!window.confirm(message)) event.preventDefault()
+    if (!window.confirm(message)) {
+      event.preventDefault()
+      event.detail.drop()
+    }
 
     return true
   }
@@ -56,8 +59,8 @@ export default class PhemConfirmController extends Controller {
     this.ask = (event) => {
       event.stopPropagation()
 
-      const { resume, signal } = event.detail
-      const asked = DialogQuestion.find(this.dialogValue, "phem-confirm")?.ask(this.messageValue, this.acceptValue, { confirm: resume, signal })
+      const { resume, drop, signal } = event.detail
+      const asked = DialogQuestion.find(this.dialogValue, "phem-confirm")?.ask(this.messageValue, this.acceptValue, { confirm: resume, cancel: drop, signal })
       if (asked) event.preventDefault()
       else new NativeQuestion().ask(event, this.messageValue)
     }

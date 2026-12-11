@@ -37,7 +37,15 @@ The built-in [toasts](controllers.md#show-toast-messages) listen to `phem:error`
 
 ## An Event Fails on an Unstable Network
 
-A network error, a `502` or a `503` can be temporary, so the browser retries the event before it reports a failure. It tries up to 3 more times, waiting 500 ms, 1 s, then 2 s, or longer if the response has a `Retry-After` header. While the browser is offline, it waits for the connection to come back, and that wait doesn't count as a try. When the last try fails, you get `phem:error`.
+A network error, a `502` or a `503` can be temporary, so the browser retries the event before it reports a failure. It tries up to 3 more times, waiting 500 ms, 1 s, then 2 s, or longer if the response has a `Retry-After` header. A `Retry-After` of more than 30 seconds, like a maintenance page, fails the event right away instead. While the browser is offline, it waits for the connection to come back, and that wait doesn't count as a try. When the last try fails, you get `phem:error`.
+
+Events run one at a time, so a server that never answers would hold up every event after it. The browser stops waiting after 30 seconds and the event fails with `phem:error`. It doesn't retry it, because the server may still be running the handler. If a handler needs longer, raise the limit on `<Root>`, or set it to `0` to wait as long as it takes:
+
+```html
+<Root data-phem-timeout-value={{ 120000 }}>
+```
+
+An event that sends files has no time limit, since a large upload on a slow connection can take minutes.
 
 To change the number of retries or the first wait, set these values on `<Root>`:
 
@@ -134,6 +142,7 @@ When the server can't use the state the browser sent, it answers `409` and the b
 - **The state belongs to another URL** of the same page, like `/items/3` instead of `/items/4`.
 - **An entity of the route was deleted**, so the reload shows the 404 page.
 - **The page's component tree changed**, for example after a deploy.
+- **A component's properties changed** in a deploy, and the old state doesn't fit them any more, for example a value whose enum case you removed. Phem logs a warning with the cause. If every event of a page reloads it, check that log: a state that your own code can't restore (a `#[State]` object the serializer can't rebuild) gives the same reload.
 - **The handler isn't on the page any more**, for example a row that another user removed, or a feed item that's gone.
 
 A reload loses anything the user typed and didn't save. If users leave pages open for a long time, raise `phem.state_max_age`, or set it to `0` for no limit:
@@ -229,6 +238,8 @@ Set the `phem.*` options in `config/packages/phem.yaml`, and the `data-phem-*` v
 | Smallest event body that the browser compresses | 1 KB | Not configurable |
 | Retries after a network error, `502` or `503` | 3 | `data-phem-retries-value` |
 | First wait before a retry, doubled each time | 500 ms | `data-phem-retry-delay-value` |
+| Longest `Retry-After` the browser waits for | 30 seconds | Not configurable |
+| Wait for the server's answer, for an event without files | 30 seconds (`30000` ms) | `data-phem-timeout-value` (`0` for no limit) |
 | Keep waiting events after a reload | Off | `data-phem-offline-queue-value` |
 | Age of a stored offline event | `3600` seconds (one hour) | `data-phem-offline-queue-max-age-value` (`0` for no limit) |
 | Default error message | "Something went wrong. Please try again." | `data-phem-error-message-value` |

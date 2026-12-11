@@ -17,6 +17,71 @@ that break the code of an application start with **Breaking**.
   anchor, also for a popup with `align` `start` or `end` and no arrow, as in Base UI. It stays
   `arrowPadding` px from the corners of the popup. Before, such a popup grew from its aligned
   corner: the popup of `phem-combobox` came from its left corner.
+- **Breaking** The element id of a feed item has the short name of the item class and a hash of
+  its full name: `phem12c0dd1e70d1-messages-Message-da6187-3`, not
+  `phem12c0dd1e70d1-messages-3`. Two items of different classes with the same identifier had
+  the same id, so one item replaced the other. A Doctrine proxy of an entity gets the id of the
+  entity. Change the selectors and the tests that use the old id.
+- A `#[Url]` value or a bound value that the state cannot keep is ignored, as a value that does
+  not fit the type: a text that is not valid UTF-8 (`?q=%FF`), an infinite float
+  (`?min=1e999`), and an array with such a value. Before, the request failed with a 500 error.
+- A value of a style object (`style={{ {top: value} }}`) with a CSS comment, a control
+  character or a backslash that is not a hex escape is left out. The browser reads
+  `red\" ; position: fixed` as two declarations, so a value of the user could add a
+  declaration. A hex escape stays (`{'--icon': '"\f101"'}`).
+- Phem finds its markers (`data-phem-c`, `data-phem-on-*`, `id`) only in the attribute names of
+  a tag, not in the text or the attribute values. Before, a push with the text
+  `data-phem-bind` (a chat message) failed, and an `id=` text in an attribute value of a feed
+  item failed as an item with its own id.
+- A state that does not fit the class of its component after a deploy (for example a value of
+  an enum case that you removed) loads the page again with a 409, as a state with an old
+  signature. Phem logs a warning with the cause. Before, the event failed with a 500 error, or
+  an error boundary showed its fallback.
+- The quota of the chunked uploads (`upload_dir_max_size`) counts the bytes that the uploads in
+  progress wrote, not their declared size. Each upload still counts at least one chunk. So
+  uploads that start and send no bytes do not fill the quota for a long time. Each chunk checks
+  the quota too: a chunk that goes over it gets a 507, so uploads that start at the same time
+  cannot fill the disk over the quota.
+- The new `upload_rate_limiter` option gives the name of a `framework.rate_limiter` limiter. It
+  limits the chunked uploads that each client IP starts. A start over the limit gets a 429.
+  Only the start counts, not each chunk.
+- A push to a standalone Mercure hub waits 2 seconds at most. Before, a hub that did not answer
+  kept the request of the user (and its worker) for the timeout of the HTTP client. Phem logs
+  the error, and the push is lost.
+- The topics of a prefetched link go last in the Mercure cookie, in the place of the oldest
+  topics, and the next prefetch takes their place. Turbo can show the prefetched page with no
+  new request, so its topics always fit. Before, the prefetches of many links pushed the topics
+  of the open tabs out of the cookie, and these tabs got no more updates after a reconnection.
+- The browser sends no event while the page leaves after a redirect of an event, also an event
+  that waited in the queue for the event that redirected. Before, a second click on the button
+  during the load of the next page ran the handler again (a second order). A redirect to
+  another site keeps the events off until the browser leaves. When the page stays (the redirect
+  is a file download, a `turbo:before-visit` listener cancels the visit, or a morph refresh of
+  Turbo keeps the page), its events and its `data-phem-guard` work again.
+- An event waits 30 seconds at most for the answer of the server. After this time, the event
+  fails with `phem:error`, and the next events of the page run. The browser does not try it
+  again, because the server can still run the handler. The new `data-phem-timeout-value` of
+  `<Root>` changes the time in milliseconds (`0` for no limit). An event with files has no
+  limit.
+- A `Retry-After` of more than 30 seconds (a maintenance page) fails the event at once. Before,
+  the queue of the page waited for the full time.
+- `onKeyDown` and `onKeyUp` send no key while an input method composes a word (Japanese,
+  Chinese, Korean). Before, the Enter that chose a word sent the message.
+- The new `phem:drop` browser event tells that an event is not sent: a listener dropped a held
+  event, or the element left the page while its event waited (a debounce). The
+  `phem:before-queue` detail has the new `drop()` function: call it when the user says no.
+  `phem-confirm` calls it, so `phem-optimistic` reverts its change at once when the user says
+  no. Before, the change stayed until the next render.
+- `phem-select` with `data-phem-select-markup` does not fail for a value with no item.
+- `phem-slider` and `phem-number-field` follow one pointer. A second finger does not start a
+  second drag, and its moves do not change the value.
+- The number format of `phem-slider` and `phem-number-field`, the client filter of
+  `phem-combobox` and `phem-menu`, and `phem-time` accept a Symfony locale (`pt_BR`). A locale
+  or a number format option that `Intl` refuses gives the language of the browser and an error
+  in the console. Before, the controller failed.
+- A built-in controller that did not connect completely does not fail in its `disconnect()`.
+- `phemc` reports an unclosed heredoc for `<<<"EOT` or `<<<'EOT` with no closing quote at the
+  end of a file. Before, the compiler stopped with a panic.
 
 ## 0.23.3 (2026-12-10)
 

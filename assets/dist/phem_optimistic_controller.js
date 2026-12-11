@@ -81,34 +81,13 @@ export default class PhemOptimisticController extends Controller {
 
     // On the document: when the morph removed the trigger, `phem:done` starts on the root of its
     // component.
-    this.onDone = (event) => {
-      const ended = this.batchesOf(event)
-      if (!ended.length) return
-
-      this.batches = this.batches.filter((b) => !ended.includes(b))
-
-      // The last event ended: the DOM events that made no event end too.
-      if (!this.batches.some((b) => b.id !== null)) ended.push(...this.batches.splice(0))
-
-      // Show the server values of the elements of the ended changes, with the changes of the
-      // events that wait. After a failed event this reverts its changes. An element that the
-      // morph of the event wrote shows them already.
-      const changed = new Set()
-      for (const batch of ended) {
-        remove(batch)
-        for (const { el } of batch.ops) if (!batch.morphed?.has(el)) changed.add(el)
-      }
-
-      for (const el of changed) {
-        for (const { kind, name, value } of this.server.get(el)?.values() ?? []) KINDS[kind].write(el, name, value)
-        this.replay(el)
-      }
-
-      for (const batch of ended) {
-        for (const { el } of batch.ops) if (!this.batches.some((b) => b.ops.some((op) => op.el === el))) this.server.delete(el)
-      }
-    }
+    this.onDone = (event) => this.end(this.batchesOf(event))
     document.addEventListener("phem:done", this.onDone)
+
+    // The event of a DOM event will not go: a `phem:before-queue` listener dropped it (the user
+    // said no to a `phem-confirm` question), or a morph removed its element. Its changes go back.
+    this.onDrop = (event) => this.end(this.batches.filter((b) => (b.id === null && b.trigger === event.target) || this.batchesOf(event).includes(b)))
+    document.addEventListener("phem:drop", this.onDrop)
   }
 
   disconnect() {
@@ -117,6 +96,35 @@ export default class PhemOptimisticController extends Controller {
     this.element.removeEventListener("turbo:morph-element", this.onMorph)
     document.removeEventListener("turbo:before-stream-render", this.onStream)
     document.removeEventListener("phem:done", this.onDone)
+    document.removeEventListener("phem:drop", this.onDrop)
+  }
+
+  // The batches of events that ended: their changes stop.
+  end(ended) {
+    if (!ended.length) return
+
+    this.batches = this.batches.filter((b) => !ended.includes(b))
+
+    // The last event ended: the DOM events that made no event end too.
+    if (!this.batches.some((b) => b.id !== null)) ended.push(...this.batches.splice(0))
+
+    // Show the server values of the elements of the ended changes, with the changes of the
+    // events that wait. After a failed event this reverts its changes. An element that the
+    // morph of the event wrote shows them already.
+    const changed = new Set()
+    for (const batch of ended) {
+      remove(batch)
+      for (const { el } of batch.ops) if (!batch.morphed?.has(el)) changed.add(el)
+    }
+
+    for (const el of changed) {
+      for (const { kind, name, value } of this.server.get(el)?.values() ?? []) KINDS[kind].write(el, name, value)
+      this.replay(el)
+    }
+
+    for (const batch of ended) {
+      for (const { el } of batch.ops) if (!this.batches.some((b) => b.ops.some((op) => op.el === el))) this.server.delete(el)
+    }
   }
 
   hide(event) {

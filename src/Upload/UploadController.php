@@ -21,6 +21,8 @@ use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
+use Symfony\Component\HttpKernel\Exception\TooManyRequestsHttpException;
+use Symfony\Component\RateLimiter\RateLimiterFactoryInterface;
 
 /**
  * Takes the uploads of the files of an input with `data-phem-upload`, before the event of the
@@ -45,6 +47,7 @@ final class UploadController
     public function __construct(
         private readonly ContainerInterface $modes,
         private readonly int $maxUploadSize = 8388608,
+        private readonly ?RateLimiterFactoryInterface $limiter = null,
     ) {
     }
 
@@ -56,6 +59,8 @@ final class UploadController
 
         $step = (string) $request->headers->get(self::HEADER);
         if ('start' === $step) {
+            $this->consume($request);
+
             return self::json($this->start($request));
         }
 
@@ -78,6 +83,22 @@ final class UploadController
         $response->headers->set('Cache-Control', 'no-store');
 
         return $response;
+    }
+
+    /**
+     * Takes a start of the client from the rate limiter (the phem.upload_rate_limiter option):
+     * each start reserves a place in the store until its first chunk.
+     */
+    private function consume(Request $request): void
+    {
+        if (null === $this->limiter) {
+            return;
+        }
+
+        $limit = $this->limiter->create($request->getClientIp() ?? 'unknown')->consume();
+        if (!$limit->isAccepted()) {
+            throw new TooManyRequestsHttpException(max(0, $limit->getRetryAfter()->getTimestamp() - time()), 'Too many uploads. Try again later.');
+        }
     }
 
     /**

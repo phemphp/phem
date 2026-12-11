@@ -56,7 +56,7 @@ final class FeedEventTest extends TestCase
         $streams = $this->streams('/chat/append', ['state' => $state, 'signature' => $signature, 'handler' => $submit[1], 'event' => ['type' => 'submit'], 'bound' => [$bind[1] => 'Six']]);
 
         // The HTML of the component is the same (the draft is empty again): only the new item.
-        self::assertMatchesRegularExpression('#\A<turbo-stream action="append" target="'.$feed[1].'"><template><li id="'.$feed[1].'-\d+" data-phem-item="[^"]+"><span>Six</span>.*</li></template></turbo-stream>\z#', $streams);
+        self::assertMatchesRegularExpression('#\A<turbo-stream action="append" target="'.$feed[1].'"><template><li id="'.$feed[1].'-ChatMessage-[0-9a-f]{6}-\d+" data-phem-item="[^"]+"><span>Six</span>.*</li></template></turbo-stream>\z#', $streams);
     }
 
     public function testAMorphOfTheComponentHasAnEmptyFeedElementAndTheItemsComeAfterIt(): void
@@ -71,7 +71,7 @@ final class FeedEventTest extends TestCase
         self::assertStringStartsWith('<turbo-stream action="replace" method="morph" targets="[data-phem-c=', $streams);
         self::assertStringContainsString('<ul id="'.$feed[1].'" data-phem-feed></ul>', $streams);
         self::assertStringNotContainsString('id="older"', $streams);
-        self::assertMatchesRegularExpression('#</turbo-stream><turbo-stream action="update" target="'.$feed[1].'"><template><li id="'.$feed[1].'-5" data-phem-item="[^"]+"><span>Five</span>.*</li></template></turbo-stream>\z#', $streams);
+        self::assertMatchesRegularExpression('#</turbo-stream><turbo-stream action="update" target="'.$feed[1].'"><template><li id="'.$feed[1].'-ChatMessage-[0-9a-f]{6}-5" data-phem-item="[^"]+"><span>Five</span>.*</li></template></turbo-stream>\z#', $streams);
     }
 
     public function testARefreshTakesAPushedItemForTheKeyOfTheInstanceOnly(): void

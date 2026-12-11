@@ -70,7 +70,7 @@ final class FeedTest extends TestCase
 
         self::assertSame(['id' => $loaded->id], $feed->identifierOf($loaded));
         self::assertSame(['id' => $other->id], $feed->identifierOf($other));
-        self::assertSame('phem0123456789ab-messages-'.$other->id, $identity->elementId('phem0123456789ab-messages', 'messages', $other, $feed->identifierOf($other)));
+        self::assertSame('phem0123456789ab-messages-ChatMessage-625348-'.$other->id, $identity->elementId('phem0123456789ab-messages', 'messages', $other, $feed->identifierOf($other)));
     }
 
     public function testAnEmptyAppendIsNoChange(): void
@@ -125,7 +125,7 @@ final class FeedTest extends TestCase
     {
         $identity = new FeedIdentity(new Chat());
 
-        self::assertSame('phem0123456789ab-messages-41', $identity->elementId('phem0123456789ab-messages', 'messages', new ChatMessage(41, 'r', 'A')));
+        self::assertSame('phem0123456789ab-messages-ChatMessage-625348-41', $identity->elementId('phem0123456789ab-messages', 'messages', new ChatMessage(41, 'r', 'A')));
     }
 
     public function testACompositeOrAnUnsafeIdentifierGivesAHashedKey(): void
@@ -139,10 +139,38 @@ final class FeedTest extends TestCase
 
         $a = $identity->key('messages', (object) ['a' => '1_2', 'b' => '3']);
         $b = $identity->key('messages', (object) ['a' => '1', 'b' => '2_3']);
-        self::assertMatchesRegularExpression('/\A[0-9a-f]{16}\z/', $a);
+        self::assertMatchesRegularExpression('/\AstdClass-8fe5e5-[0-9a-f]{16}\z/', $a);
         self::assertNotSame($a, $b);
-        self::assertMatchesRegularExpression('/\A[0-9a-f]{16}\z/', $identity->key('messages', (object) ['id' => 'a b']));
-        self::assertSame('41', $identity->key('messages', (object) ['id' => 41]));
+        self::assertMatchesRegularExpression('/\AstdClass-8fe5e5-[0-9a-f]{16}\z/', $identity->key('messages', (object) ['id' => 'a b']));
+        self::assertSame('stdClass-8fe5e5-41', $identity->key('messages', (object) ['id' => 41]));
+    }
+
+    public function testItemsOfTwoClassesWithTheSameIdentifierHaveTwoKeys(): void
+    {
+        $identity = new FeedIdentity(new Chat());
+        $notice = new class(41, 'r', 'A') {
+            public function __construct(public int $id, public string $room, public string $text)
+            {
+            }
+        };
+
+        self::assertSame('ChatMessage-625348-41', $identity->key('messages', new ChatMessage(41, 'r', 'A'), ['id' => 41]));
+        self::assertMatchesRegularExpression('/\AItem-[0-9a-f]{6}-41\z/', $identity->key('messages', $notice, ['id' => 41]), 'an anonymous class has no short name');
+    }
+
+    public function testItemsOfTwoClassesWithTheSameShortNameHaveTwoKeys(): void
+    {
+        require_once \dirname(__DIR__).'/Fixtures/Feed/MessageProxy.php';
+        $identity = new FeedIdentity();
+
+        $chat = $identity->key('messages', new \Phem\Tests\Fixtures\Feed\Chat\Message(5), ['id' => 5]);
+        $mail = $identity->key('messages', new \Phem\Tests\Fixtures\Feed\Mail\Message(5), ['id' => 5]);
+
+        self::assertMatchesRegularExpression('/\AMessage-[0-9a-f]{6}-5\z/', $chat);
+        self::assertMatchesRegularExpression('/\AMessage-[0-9a-f]{6}-5\z/', $mail);
+        self::assertNotSame($chat, $mail);
+        // Doctrine can give a proxy of the entity: the item keeps its key.
+        self::assertSame($chat, $identity->key('messages', new \Proxies\__CG__\Phem\Tests\Fixtures\Feed\Chat\Message(5), ['id' => 5]));
     }
 
     public function testAnIdentifierWithAnObjectThrows(): void

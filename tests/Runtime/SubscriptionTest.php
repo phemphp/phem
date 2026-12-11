@@ -105,6 +105,63 @@ final class SubscriptionTest extends TestCase
         self::assertSame([...new Topics()->ofPage(Broadcasting::class, []), 'phem:App\Other'], $tokens->topics((string) $cookie->getValue(), self::HUB, self::subject('s1')));
     }
 
+    public function testAPrefetchedPageHasItsTopicsInAFullCookie(): void
+    {
+        $tokens = new SubscriberToken(self::KEY);
+        $subscription = new Subscription(new Topics(), $tokens);
+        $grants = $tokens->grant(array_map(static fn (int $i): string => 'phem:App\\Open'.$i, range(0, 29)));
+        $prefetched = new Topics()->ofPage(Broadcasting::class, []);
+
+        $old = $tokens->create($grants, self::HUB, self::subject('s1'));
+        $request = self::withSession('s1', ['__Secure-mercure_access_token' => $old]);
+        $request->headers->set('X-Sec-Purpose', 'prefetch');
+        $subscription->renew(Broadcasting::class, [], $request);
+
+        $cookie = $subscription->cookie($request);
+        self::assertNotNull($cookie);
+        // Turbo shows the prefetched page with no new request: its topics go last, in the place
+        // of the oldest topics.
+        $open = \array_slice(array_keys($grants), 0, 30 - \count($prefetched));
+        self::assertSame([...$open, ...$prefetched], $tokens->topics((string) $cookie->getValue(), self::HUB, self::subject('s1')));
+    }
+
+    public function testThePrefetchesOfManyLinksPushOutTheTopicsOfOnePrefetchAtMost(): void
+    {
+        $tokens = new SubscriberToken(self::KEY);
+        $subscription = new Subscription(new Topics(), $tokens);
+        $grants = $tokens->grant(array_map(static fn (int $i): string => 'phem:App\\Open'.$i, range(0, 29)));
+        $cookie = $tokens->create($grants, self::HUB, self::subject('s1'));
+
+        // Each prefetch goes to another page (another value of the topic).
+        foreach (['1', '2', '3', '4'] as $id) {
+            $request = self::withSession('s1', ['__Secure-mercure_access_token' => $cookie]);
+            $request->headers->set('X-Sec-Purpose', 'prefetch');
+            $subscription->renew(Broadcasting::class, ['id' => $id, 'size' => 'l'], $request);
+            $cookie = (string) $subscription->cookie($request)?->getValue();
+        }
+
+        $topics = $tokens->topics($cookie, self::HUB, self::subject('s1'));
+        $last = new Topics()->ofPage(Broadcasting::class, ['id' => '4', 'size' => 'l']);
+        self::assertSame([...\array_slice(array_keys($grants), 0, 30 - \count($last)), ...$last], $topics);
+    }
+
+    public function testTheTopicsOfAVisitGoBeforeTheOldTopics(): void
+    {
+        $tokens = new SubscriberToken(self::KEY);
+        $subscription = new Subscription(new Topics(), $tokens);
+        $grants = $tokens->grant(array_map(static fn (int $i): string => 'phem:App\\Open'.$i, range(0, 29)));
+
+        $old = $tokens->create($grants, self::HUB, self::subject('s1'));
+        $request = self::withSession('s1', ['__Secure-mercure_access_token' => $old]);
+        $subscription->renew(Broadcasting::class, [], $request);
+
+        $cookie = $subscription->cookie($request);
+        self::assertNotNull($cookie);
+        $topics = $tokens->topics((string) $cookie->getValue(), self::HUB, self::subject('s1'));
+        self::assertSame(new Topics()->ofPage(Broadcasting::class, []), \array_slice($topics, 0, \count(new Topics()->ofPage(Broadcasting::class, []))));
+        self::assertCount(30, $topics);
+    }
+
     /**
      * A topic of the old cookie did not pass the access rules of this request: the viewer can
      * have lost access to its page since (another role, another owner). It keeps its expiry, so

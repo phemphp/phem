@@ -84,7 +84,7 @@ final class PhemBundle extends AbstractBundle
     }
 
     /**
-     * @param array{build_dir: string, secret: string, state_max_age: int, state_bind_session: bool, state_cache: bool, state_cache_min_size: int, max_event_size: int, max_upload_size: int, upload_chunk_size: int, upload_dir: string, upload_dir_max_size: int, upload_dir_max_files: int, suspense_stream: bool, private_pages_no_store: bool, early_hints: bool, toast: array{flashes: array<string, string>}, cache: array{purger: string|null, tags_header: string, tags_separator: string, souin: array{url: string}}, show_exceptions: bool|null, class_merger: array{tailwind: array{enabled: bool, prefix: string|null, cache: string|null, css: string|null, theme: array<string, list<string>>}, service: string|null}, mercure: array{hub_url: string, subscriber_key: string|null, issuer: string, cookie_name: string, publisher_key: string|null, publish_url: string|null}, pwa: array{enabled: bool, name: string|null, short_name: string|null, description: string|null, lang: string|null, start_url: string, scope: string, display: string, theme_color: string|null, background_color: string|null, icons: list<array{src: string, sizes: string, type: string|null, purpose: string|null}>, offline_page: string|null, manifest_path: string, service_worker_path: string, cache: array{pages: bool, max_pages: int, assets: bool, assets_prefix: string, precache: list<string>}}} $config
+     * @param array{build_dir: string, secret: string, state_max_age: int, state_bind_session: bool, state_cache: bool, state_cache_min_size: int, max_event_size: int, max_upload_size: int, upload_chunk_size: int, upload_dir: string, upload_dir_max_size: int, upload_dir_max_files: int, upload_rate_limiter: string|null, suspense_stream: bool, private_pages_no_store: bool, early_hints: bool, toast: array{flashes: array<string, string>}, cache: array{purger: string|null, tags_header: string, tags_separator: string, souin: array{url: string}}, show_exceptions: bool|null, class_merger: array{tailwind: array{enabled: bool, prefix: string|null, cache: string|null, css: string|null, theme: array<string, list<string>>}, service: string|null}, mercure: array{hub_url: string, subscriber_key: string|null, issuer: string, cookie_name: string, publisher_key: string|null, publish_url: string|null}, pwa: array{enabled: bool, name: string|null, short_name: string|null, description: string|null, lang: string|null, start_url: string, scope: string, display: string, theme_color: string|null, background_color: string|null, icons: list<array{src: string, sizes: string, type: string|null, purpose: string|null}>, offline_page: string|null, manifest_path: string, service_worker_path: string, cache: array{pages: bool, max_pages: int, assets: bool, assets_prefix: string, precache: list<string>}}} $config
      */
     public function loadExtension(array $config, ContainerConfigurator $container, ContainerBuilder $builder): void
     {
@@ -174,7 +174,8 @@ final class PhemBundle extends AbstractBundle
         $container->services()->get('phem.controller.event')
             ->arg(10, $config['max_upload_size']);
         $container->services()->get('phem.controller.upload')
-            ->arg(1, $config['max_upload_size']);
+            ->arg(1, $config['max_upload_size'])
+            ->arg(2, null !== $config['upload_rate_limiter'] ? service('limiter.'.$config['upload_rate_limiter']) : null);
         $container->services()->get('phem.upload_resolver')
             ->arg(2, $config['max_upload_size']);
         $container->services()->get('phem.upload_mode.chunked')

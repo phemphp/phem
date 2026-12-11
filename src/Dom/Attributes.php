@@ -353,18 +353,23 @@ final class Attributes
 
     /**
      * Whether a CSS value is one value: no `;`, `{` or `}` outside of quotes and parentheses, and
-     * the quotes and parentheses are closed.
+     * the quotes and parentheses are closed. A backslash that is not a hex escape (`\f101`), a
+     * comment and a control character are refused: the browser reads them in a way that this
+     * check does not (`red\" ; position: fixed` is two declarations for the browser). A hex escape
+     * is a character of a name or a string, as this check reads it.
      */
     private static function isCssValue(string $value): bool
     {
+        if (1 === preg_match('~\\\\(?![0-9a-fA-F])|[\x00-\x1F\x7F]|/\*~', $value)) {
+            return false;
+        }
+
         $quote = null;
         $depth = 0;
         for ($i = 0, $n = \strlen($value); $i < $n; ++$i) {
             $c = $value[$i];
             if (null !== $quote) {
-                if ('\\' === $c) {
-                    ++$i;
-                } elseif ($c === $quote) {
+                if ($c === $quote) {
                     $quote = null;
                 }
             } elseif ('"' === $c || "'" === $c) {

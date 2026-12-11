@@ -122,7 +122,7 @@ export default class PhemToggleController extends Controller {
   }
 
   disconnect() {
-    this.leaveAgent()
+    this.leaveAgent?.()
     this.checkedState.disconnect()
     this.indeterminateState.disconnect()
     this.listening.abort()

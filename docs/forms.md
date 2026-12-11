@@ -470,7 +470,27 @@ phem:
     upload_dir_max_files: 5000       # default 1000
 ```
 
-A new upload over a limit gets a `507` with `Retry-After: 60`, and its event fails.
+A new upload over a limit gets a `507` with `Retry-After: 60`, and its event fails. The size limit counts the bytes already on the disk, so several large uploads can start at the same time. Each chunk checks the limit again: a chunk that would go over it gets a `507` too, and its event fails.
+
+These limits are shared by every visitor, so one client that starts many uploads can fill them for everyone. On a public page, also limit how many uploads each client IP can start. Configure a limiter (it needs `symfony/rate-limiter`) and give its name to `upload_rate_limiter`:
+
+```yaml
+# config/packages/rate_limiter.yaml
+framework:
+    rate_limiter:
+        phem_uploads:
+            policy: sliding_window
+            limit: 20
+            interval: '10 minutes'
+```
+
+```yaml
+# config/packages/phem.yaml
+phem:
+    upload_rate_limiter: phem_uploads
+```
+
+Only the start of an upload counts, not each chunk, so a large file doesn't use up the limit. A start over the limit gets a `429`, and its event fails.
 
 ### Upload a File to a Storage, Such as S3
 

@@ -25,9 +25,10 @@ final class HubPublisher implements StreamPublisher
     private const DETAIL = 'https://mercure.rocks/authorization-detail';
 
     /**
-     * @param string $url    the URL of the hub for the server (`http://localhost:8080/.well-known/mercure`)
-     * @param string $key    the publisher key of the hub
-     * @param string $issuer the issuer of the hub configuration
+     * @param string $url     the URL of the hub for the server (`http://localhost:8080/.well-known/mercure`)
+     * @param string $key     the publisher key of the hub
+     * @param string $issuer  the issuer of the hub configuration
+     * @param float  $timeout the seconds to wait for the hub: the publish runs before the response
      */
     public function __construct(
         private readonly HttpClientInterface $client,
@@ -35,6 +36,7 @@ final class HubPublisher implements StreamPublisher
         private readonly string $key,
         private readonly string $issuer = 'phem',
         private readonly ?LoggerInterface $logger = null,
+        private readonly float $timeout = 2.0,
     ) {
     }
 
@@ -53,6 +55,9 @@ final class HubPublisher implements StreamPublisher
             $this->client->request('POST', $this->url, [
                 'headers' => ['Authorization' => 'Bearer '.$this->token(), 'Content-Type' => 'application/x-www-form-urlencoded'],
                 'body' => $body,
+                // A hub that does not answer does not keep the request of the user (and a worker).
+                'timeout' => $this->timeout,
+                'max_duration' => $this->timeout,
             ])->getContent();
         } catch (\Throwable $e) {
             $this->logger?->error('Phem could not publish the streams to {topics} with the hub at {url}: {message}', ['topics' => implode(', ', $topics), 'url' => $this->url, 'message' => $e->getMessage(), 'exception' => $e]);

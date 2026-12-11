@@ -95,6 +95,8 @@ final class ChunkedUploadMode implements UploadMode
             return UploadController::json(['offset' => $e->offset], 409);
         } catch (\InvalidArgumentException $e) {
             throw new BadRequestHttpException($e->getMessage(), $e);
+        } catch (\OverflowException $e) {
+            throw new HttpException(507, $e->getMessage(), $e, ['Retry-After' => '60']);
         }
 
         return UploadController::json($this->progress($id, $offset, $info['size']));

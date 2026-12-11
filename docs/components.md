@@ -514,7 +514,7 @@ The first render reads the query string after `mount()`. After each event, the b
 
 The property can be a string, int, float, bool, backed enum, or an array of them. A bool is `1` or `0` (`true` and `false` work too). An array with keys goes into the URL as `filters[status]=open`, with only the keys that differ from the default.
 
-The query string comes from the user, so don't trust it. A value that doesn't fit the type is ignored, and the property keeps its value. Phem throws a `LogicException` for a `#[Url]` property that isn't `#[State]`, for an invalid key or type, for an `except` value that doesn't fit the type, and for two properties with the same key.
+The query string comes from the user, so don't trust it. A value that doesn't fit the type is ignored, and the property keeps its value. That includes text that isn't valid UTF-8 and a number too large for a float, like `?min=1e999`. Phem throws a `LogicException` for a `#[Url]` property that isn't `#[State]`, for an invalid key or type, for an `except` value that doesn't fit the type, and for two properties with the same key.
 
 ## Give a Component Variants
 

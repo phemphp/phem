@@ -28,6 +28,7 @@ phem:
     upload_dir: '%kernel.project_dir%/var/phem_uploads'
     upload_dir_max_size: 1073741824
     upload_dir_max_files: 1000
+    upload_rate_limiter: null
     suspense_stream: true
     private_pages_no_store: true
     early_hints: true
@@ -97,8 +98,9 @@ phem:
 | `max_upload_size` | `8388608` | The maximum total size in bytes of one event's files. `0` means no limit. Files sent with `data-phem-upload` count too. See [Accept file uploads](forms.md#accept-file-uploads) |
 | `upload_chunk_size` | `2097152` | The chunk size in bytes for files with `data-phem-upload="chunked"`. Keep it below PHP's `post_max_size`. See [Upload a large file in chunks](forms.md#upload-a-large-file-in-chunks) |
 | `upload_dir` | `'%kernel.project_dir%/var/phem_uploads'` | Where chunked uploads wait for their event. Every server of the app must share it |
-| `upload_dir_max_size` | `1073741824` | The maximum total size in bytes of the chunked uploads in `upload_dir`. Each upload counts as at least one chunk. `0` means no limit. A new upload over the limit gets a `507` |
+| `upload_dir_max_size` | `1073741824` | The maximum total size in bytes of the chunked uploads in `upload_dir`. Uploads in progress count the bytes they've written so far, and each one counts as at least one chunk. `0` means no limit. A new upload or a chunk that would go over the limit gets a `507` |
 | `upload_dir_max_files` | `1000` | The maximum number of chunked uploads in `upload_dir`. `0` means no limit. A new upload over the limit gets a `507`. An upload that receives no chunk is removed after 15 minutes |
+| `upload_rate_limiter` | `null` | The name of a `framework.rate_limiter` limiter that counts the chunked uploads each client IP starts. A start over the limit gets a `429`. See [Upload a large file in chunks](forms.md#upload-a-large-file-in-chunks) |
 | `suspense_stream` | `true` | Streams non-lazy `<Suspense>` boundaries in the page response. With `false`, the browser loads them with an event after the page. See [Load slow content after the page](resilience.md#load-slow-content-after-the-page) |
 | `private_pages_no_store` | `true` | Adds `no-store` to the `Cache-Control` of a page that used the session, so the Back button doesn't show the browser's copy after a logout. See [Clear the History at Logout](security.md#clear-the-history-at-logout) |
 | `early_hints` | `true` | Sends the `preload`, `modulepreload` and `preconnect` links of a page's `<Head>` tags in a `Link` header, and in a `103 Early Hints` before the next renders of its route (FrankenPHP, over HTTP/2 and HTTP/3, with `framework.trusted_hosts`). See [Preload resources](pages.md#preload-resources) |

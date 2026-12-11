@@ -93,6 +93,9 @@ final class BindTest extends TestCase
         yield 'a space in a number' => ['float', ' 1'];
         yield 'a final newline in an int' => ['int', "1\n"];
         yield 'a final newline in a float' => ['float', "1.5\n"];
+        yield 'an infinite float' => ['float', \INF];
+        yield 'a float string that is too large' => ['float', '1e999'];
+        yield 'text that is not UTF-8' => ['string', "\xFF"];
         yield 'a string for a bool' => ['bool', '1'];
         yield 'a string for an array' => ['array', 'a'];
         yield 'a hash for an array' => ['array', ['k' => 'a']];

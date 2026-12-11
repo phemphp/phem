@@ -2,6 +2,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import { Application } from "@hotwired/stimulus"
 import PhemController from "../dist/phem_controller.js"
 import PhemOptimisticController from "../dist/phem_optimistic_controller.js"
+import PhemConfirmController from "../dist/phem_confirm_controller.js"
 import { click, mount, nextDone, respond } from "./support.js"
 
 let application
@@ -325,6 +326,20 @@ describe("phem-optimistic", () => {
     expect(button.classList.contains("liked")).toBe(true)
     await nextDone()
     expect(button.classList.contains("liked")).toBe(true)
+  })
+
+  it("reverts the change when the user says no to the question of phem-confirm", async () => {
+    application.register("phem-confirm", PhemConfirmController)
+    vi.spyOn(window, "confirm").mockReturnValue(false)
+    await mount(`<ul><li id="row-1" data-controller="phem-optimistic">
+      <button id="delete" data-phem-on-click="c1.remove" data-controller="phem-confirm" data-action="phem-optimistic#hide">Delete</button>
+    </li></ul>`)
+    const dropped = new Promise((resolve) => listen("phem:drop", resolve))
+    click("#delete")
+
+    await dropped
+    expect(document.getElementById("row-1").hidden).toBe(false)
+    expect(fetch).not.toHaveBeenCalled()
   })
 
   it("ends the changes of all the DOM events that one debounced event carries", async () => {

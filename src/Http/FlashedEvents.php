@@ -13,7 +13,6 @@ declare(strict_types=1);
 
 namespace Phem\Http;
 
-use Phem\EventListener\PreloadListener;
 use Symfony\Component\HttpFoundation\Cookie;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -258,9 +257,7 @@ final class FlashedEvents
      */
     private static function skips(Request $request): bool
     {
-        return 'prefetch' === $request->headers->get('X-Sec-Purpose')
-            || 'prefetch' === $request->headers->get('Purpose')
-            || $request->headers->has(PreloadListener::HEADER)
+        return Prefetch::is($request)
             || $request->headers->has('Turbo-Frame')
             || $request->attributes->getBoolean('_stateless');
     }

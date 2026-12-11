@@ -34,7 +34,7 @@ final class ChunkStore
     private const ID = '/^[0-9a-f]{32}$/';
 
     /**
-     * @param int $maxSize  the maximum of the sizes of the uploads in the store together, in bytes (0 for no limit)
+     * @param int $maxSize  the maximum of the bytes of the uploads in the store together (0 for no limit): a start checks it with the declared size, and each chunk with its bytes
      * @param int $minSize  the size that an upload counts at least, in bytes (the chunk size): many small uploads also fill the limit
      * @param int $maxCount the maximum number of uploads in the store (0 for no limit)
      */
@@ -95,6 +95,7 @@ final class ChunkStore
      *
      * @throws UploadOffsetException     when the chunk does not start at the end of the upload
      * @throws \InvalidArgumentException for an upload that is not there, or a chunk over the declared size
+     * @throws \OverflowException        when the uploads in the store would be larger than its maximum size
      */
     public function append(string $id, int $offset, $chunk): int
     {
@@ -124,6 +125,14 @@ final class ChunkStore
                 ftruncate($handle, $size);
 
                 throw new \InvalidArgumentException(\sprintf('The upload has a size of %d bytes: the chunk is too large.', $info['size']));
+            }
+
+            // The bytes on the disk, not the declared sizes: uploads that start at the same time
+            // all pass the check of start(), and their chunks fill the store.
+            if (0 !== $this->maxSize && $this->others($id) + $size + $copied > $this->maxSize) {
+                ftruncate($handle, $size);
+
+                throw new \OverflowException(\sprintf('The uploads of the server have a maximum of %d bytes together (the phem.upload_dir_max_size option). Try again later.', $this->maxSize));
             }
 
             return $size + $copied;
@@ -217,11 +226,33 @@ final class ChunkStore
                 continue;
             }
 
-            $pending += $this->cost($this->info($id)['size'] ?? 0);
+            // The bytes on the disk, not the declared size: a start with no chunk reserves no
+            // more than one chunk (many starts with no bytes do not fill the store).
+            $pending += $this->cost($empty ? 0 : (int) filesize($part));
             ++$count;
         }
 
         return [$pending, $count];
+    }
+
+    /**
+     * The bytes of the uploads in the store other than `$id` (see cost()).
+     */
+    private function others(string $id): int
+    {
+        $bytes = 0;
+        foreach (glob($this->dir.'/*.json') ?: [] as $meta) {
+            $other = basename($meta, '.json');
+            if ($other === $id) {
+                continue;
+            }
+
+            $part = $this->path($other);
+            clearstatcache(true, $part);
+            $bytes += $this->cost(is_file($part) ? (int) filesize($part) : 0);
+        }
+
+        return $bytes;
     }
 
     /**

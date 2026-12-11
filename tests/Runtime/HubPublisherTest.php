@@ -32,6 +32,8 @@ final class HubPublisherTest extends TestCase
         self::assertSame('POST', $response->getRequestMethod());
         self::assertSame('http://hub/.well-known/mercure', $response->getRequestUrl());
         self::assertSame('topic=phem%3Aa&topic=phem%3A%2A&data=%3Cturbo-stream%3E&private=on', $response->getRequestOptions()['body']);
+        self::assertSame(2.0, $response->getRequestOptions()['timeout'], 'a hub that does not answer does not keep the request');
+        self::assertSame(2.0, $response->getRequestOptions()['max_duration']);
 
         $authorization = array_values(preg_grep('/^Authorization: Bearer /', $response->getRequestOptions()['headers']) ?: [''])[0];
         [$header, $payload, $signature] = explode('.', substr($authorization, \strlen('Authorization: Bearer '))) + ['', '', ''];

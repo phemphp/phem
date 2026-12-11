@@ -189,7 +189,7 @@ export default class PhemSelectController extends Controller {
   }
 
   disconnect() {
-    this.leaveAgent()
+    this.leaveAgent?.()
     this.state.disconnect()
     this.listening.abort()
     this.listening = null
@@ -823,7 +823,8 @@ export default class PhemSelectController extends Controller {
     for (const el of this.valueTargets) {
       el.toggleAttribute("data-placeholder", placeholder)
 
-      if (!placeholder && el.hasAttribute("data-phem-select-markup")) {
+      // A value with no item (the server render removed it, or the URL is old) has no markup.
+      if (!placeholder && selected.length && el.hasAttribute("data-phem-select-markup")) {
         const markup = markupOf(selected[0])
         if (el.innerHTML !== markup) el.innerHTML = markup
 
