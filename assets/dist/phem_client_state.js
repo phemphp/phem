@@ -17,9 +17,11 @@
 //   value after the morph (`phem:reset`, a value that the server did not take).
 //
 // `value` can be a list of state values (`["open", "triggerId"]`): each one follows these rules.
-// `outside(el)` gives true for an element out of the controller element whose attributes the
-// controller owns, for example a detached trigger (phem_triggers.js): the morph keeps its owned
-// attributes, and its morph runs `morphed()` too.
+// `triggers` is the Triggers of a controller with detached triggers (phem_triggers.js): elements
+// out of the controller element whose attributes the controller owns. The morph keeps their owned
+// attributes, and their morph runs `morphed()` too. One listener of the document for each morph
+// event finds the owner of a target, so the cost of a morph does not grow with the number of
+// controllers.
 //
 //     this.state = new ClientState(this, { value: "open", owns: (el, name) => …, morphed: () => … })
 //     this.state.connect()   // in connect()
@@ -35,6 +37,11 @@ export function flushClientChanges() {
 }
 
 export class ClientState {
+  // The connected states with detached triggers, by the attribute of their triggers
+  // (`data-<identifier>-for`).
+  static #detached = new Map()
+  static #listeningToTriggers = false
+
   #controller
   #value
   #owns
@@ -42,7 +49,7 @@ export class ClientState {
   #listening = null
   #pending = false
 
-  #outside
+  #triggers
   // attribute => the last server value of the state value, and whether the server render of the
   // morph changed it.
   #servers = new Map()
@@ -51,17 +58,18 @@ export class ClientState {
   #changedAt = new Map()
   #observer = null
 
-  constructor(controller, { value = null, owns = () => false, morphed = () => {}, outside = () => false } = {}) {
+  constructor(controller, { value = null, owns = () => false, morphed = () => {}, triggers = null } = {}) {
     this.#controller = controller
     this.#value = value
     this.#owns = owns
     this.#morphed = morphed
-    this.#outside = outside
+    this.#triggers = triggers
   }
 
   connect() {
     this.#listening?.abort()
     this.#observer?.disconnect()
+    this.#forget()
     this.#listening = new AbortController()
 
     const element = this.#controller.element
@@ -108,13 +116,12 @@ export class ClientState {
     element.addEventListener("phem:reset", () => this.#later(), options)
 
     // The elements out of the controller element that it owns (the detached triggers).
-    const outside = (target) => target instanceof Element && !element.contains(target) && this.#outside(target)
-    document.addEventListener("turbo:before-morph-attribute", (event) => {
-      if (outside(event.target) && this.#owns(event.target, event.detail.attributeName)) event.preventDefault()
-    }, options)
-    document.addEventListener("turbo:morph-element", (event) => {
-      if (outside(event.target)) this.#later()
-    }, options)
+    if (this.#triggers) {
+      const attribute = this.#triggers.attribute
+      if (!ClientState.#detached.has(attribute)) ClientState.#detached.set(attribute, new Set())
+      ClientState.#detached.get(attribute).add(this)
+      ClientState.#listen()
+    }
   }
 
   disconnect() {
@@ -123,6 +130,7 @@ export class ClientState {
     this.#observer?.disconnect()
     this.#observer = null
     states.delete(this)
+    this.#forget()
   }
 
   flush() {
@@ -133,6 +141,52 @@ export class ClientState {
   #record(records) {
     const now = performance.now()
     for (const record of records) this.#changedAt.set(record.attributeName, now)
+  }
+
+  // Out of the states with detached triggers.
+  #forget() {
+    if (!this.#triggers) return
+
+    const attribute = this.#triggers.attribute
+    const owners = ClientState.#detached.get(attribute)
+    owners?.delete(this)
+    if (owners?.size === 0) ClientState.#detached.delete(attribute)
+  }
+
+  // The listeners of the document for the morph of the detached triggers, one time for all the
+  // states. They stay: with no state, a morph event costs one empty loop.
+  static #listen() {
+    if (ClientState.#listeningToTriggers) return
+
+    ClientState.#listeningToTriggers = true
+    document.addEventListener("turbo:before-morph-attribute", (event) => {
+      for (const state of ClientState.#ownersOf(event.target)) {
+        if (state.#owns(event.target, event.detail.attributeName)) event.preventDefault()
+      }
+    })
+    document.addEventListener("turbo:morph-element", (event) => {
+      for (const state of ClientState.#ownersOf(event.target)) state.#later()
+    })
+  }
+
+  // The states that own the element as a node of a detached trigger: the trigger around it with
+  // the `id` of their controller element, when the element is out of it. One `closest()` for each
+  // attribute of triggers, not for each state.
+  static #ownersOf(target) {
+    if (!(target instanceof Element)) return []
+
+    const owners = []
+    for (const [attribute, states] of ClientState.#detached) {
+      const id = target.closest(`[${attribute}]`)?.getAttribute(attribute)
+      if (!id) continue
+
+      for (const state of states) {
+        const element = state.#controller.element
+        if (element.id === id && !element.contains(target)) owners.push(state)
+      }
+    }
+
+    return owners
   }
 
   #later() {

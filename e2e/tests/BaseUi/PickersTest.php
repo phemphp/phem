@@ -1095,7 +1095,15 @@ final class PickersTest extends BaseUiTestCase
         $page->mouse()->move(0, 0);
         $page->keyboard()->press('g');
         expect($page->getByRole('option', ['name' => 'Gala']))->toHaveAttribute('data-highlighted', '');
-        $page->keyboard()->press('g');
+        $page->keyboard()->press('Escape');
+
+        // The same letter again moves to the next item with it. The text clears 750 ms after the
+        // last letter, and a new text starts from the selected item: the two letters go together,
+        // with no wait between them.
+        $trigger->click();
+        expect($page->getByRole('listbox'))->toBeVisible();
+        $page->mouse()->move(0, 0);
+        $page->keyboard()->type('gg');
         expect($page->getByRole('option', ['name' => 'Granny Smith']))->toHaveAttribute('data-highlighted', '');
         $page->keyboard()->press('Escape');
 

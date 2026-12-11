@@ -152,7 +152,7 @@ export default class PhemDialogController extends Controller {
     this.state = new ClientState(this, {
       value: ["open", "triggerId"],
       owns: (el, name) => this.#owns(el, name),
-      outside: (el) => this.triggers.detached(el),
+      triggers: this.triggers,
       morphed: () => {
         // A dialog that the morph moved is out of the top layer: show it again.
         for (const el of this.#dialogs) this.#render(el)
