@@ -1093,8 +1093,10 @@ export default class PhemMenuController extends Controller {
 
   // The click on the trigger of a menu that the hover opened makes it a menu that the click opened,
   // as in Base UI: it stays open when the pointer leaves it, its close gives the focus back to the
-  // trigger, and a modal menu locks the page.
+  // trigger, and a modal menu locks the page. A close that the pointer started before the click
+  // stops.
   #clickOpen() {
+    this.hover.cancel()
     this.clicked = true
     this.hovered = false
     this.#renderModal()

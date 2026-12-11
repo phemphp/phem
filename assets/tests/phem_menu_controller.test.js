@@ -969,6 +969,21 @@ describe("phem-menu: the behavior of Base UI", () => {
     expect(document.activeElement.id).toBe("trigger")
   })
 
+  it("stops the close that the pointer started when a click keeps a menu that the hover opened", async () => {
+    await mount(actions('data-phem-menu-open-on-hover-value="true" data-phem-menu-close-delay-value="300"'))
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] })
+    hover($("trigger"))
+    vi.advanceTimersByTime(100)
+    out($("trigger"), document.body)
+    vi.advanceTimersByTime(100)
+    expect(isOpen()).toBe(true)
+
+    // Enter on the trigger: a click with no pointer.
+    $("trigger").click()
+    vi.advanceTimersByTime(1000)
+    expect(isOpen()).toBe(true)
+  })
+
   it("closes a menu with openOnHover that the hover opened when the pointer leaves", async () => {
     await mount(actions('data-phem-menu-open-on-hover-value="true"'))
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] })

@@ -12,7 +12,8 @@ that break the code of an application start with **Breaking**.
   longer closes it. When the pointer rested on the trigger for the `delay`, the menu opened, and
   the click right after closed it again, also in a menubar with no other menu open. Now a press
   or a click within 500 ms of the hover open keeps the menu or the popover open, as the
-  `stickIfOpen` of Base UI. A later one closes it.
+  `stickIfOpen` of Base UI. A later one closes it. The click also stops a close that the
+  pointer started when it left before the click (with a `closeDelay`).
 - A menu or a popover with `openOnHover` that a press or a click on its trigger opened (or kept
   open) stays open when the pointer leaves it, as in Base UI. Before, it closed after the
   `closeDelay`, as if the hover had opened it. A menu that the hover or a key opened still

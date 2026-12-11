@@ -246,8 +246,10 @@ export default class PhemPopoverController extends Controller {
       if (this.openValue && trigger !== this.#trigger) this.#switch(trigger)
       else if (this.openValue) {
         // The first click soon after the hover opened the popup keeps it open (StickIfOpen), and
-        // makes it a popup that the click opened.
+        // makes it a popup that the click opened. A close that the pointer started before the
+        // click stops.
         if (this.stick.take()) {
+          this.hover.cancel()
           this.clicked = true
           this.hoverOpened = false
         } else this.close()

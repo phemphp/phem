@@ -470,6 +470,22 @@ describe("phem-popover", () => {
     expect(isOpen()).toBe(false)
   })
 
+  it("stops the close that the pointer started when a click keeps a popup that the hover opened", async () => {
+    await mount(share('data-phem-popover-open-on-hover-value="true" data-phem-popover-delay-value="300" data-phem-popover-close-delay-value="300"'))
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] })
+    const trigger = document.getElementById("trigger")
+    trigger.dispatchEvent(new PointerEvent("pointerover", { bubbles: true, pointerType: "mouse" }))
+    vi.advanceTimersByTime(300)
+    trigger.dispatchEvent(new PointerEvent("pointerout", { bubbles: true, pointerType: "mouse", relatedTarget: document.body }))
+    vi.advanceTimersByTime(100)
+    expect(isOpen()).toBe(true)
+
+    // Enter on the trigger: a click with no pointer.
+    trigger.click()
+    vi.advanceTimersByTime(1000)
+    expect(isOpen()).toBe(true)
+  })
+
   it("closes a popup that the hover opened at a click 500 ms after the open", async () => {
     await mount(share('data-phem-popover-open-on-hover-value="true" data-phem-popover-delay-value="300"'))
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] })
