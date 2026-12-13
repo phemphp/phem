@@ -8,6 +8,8 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+## 0.25.0 (2026-12-13)
+
 - **Breaking** A draft object of `#[State]` that keeps objects in an array
   (`/** @var list<LineDraft> */ public array $lines`) now fails with a `LogicException` when the
   next event would not get the same objects back: no `@var` tag or no docblock parser (the items
