@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.20.0
+
+- The language server reports E070: Symfony's `#[Cache]` with `public: true`, `smaxage` or
+  `target` on a page.
+- The language server reports E071: Phem's `#[Cache]` and Symfony's `#[Cache]` on one page.
+- The compiled Twig uses `{% phem_component %}`, not `{% component %}`.
+
 ## 0.19.1
 
 - The language server does not stop on a type with letters that are not ASCII (`Größe $size`)

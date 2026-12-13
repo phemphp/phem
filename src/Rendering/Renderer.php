@@ -200,7 +200,7 @@ final class Renderer implements ResetInterface
     // --- Called by the compiled templates (through the Twig runtime) ---------------------
 
     /**
-     * Renders a function or class component (`{% component %}`).
+     * Renders a function or class component (`{% phem_component %}`).
      *
      * @param array<string, mixed> $props
      * @param array<string, mixed> $caller the Twig context of the caller (for slots)

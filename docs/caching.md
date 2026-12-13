@@ -48,8 +48,52 @@ The second header holds the response's cache tags. They're HMACs of the page's M
 
 Only `200` responses to `GET` and `HEAD` get these headers. Redirects, error pages and event responses don't.
 
-> [!WARNING]
-> Phem's `#[Cache]` isn't Symfony's `Symfony\Component\HttpKernel\Attribute\Cache`. Don't put both on one page.
+### Symfony's `#[Cache]` on a Page
+
+Phem's `#[Cache]` isn't Symfony's `Symfony\Component\HttpKernel\Attribute\Cache`. Symfony's attribute skips the checks in [Know the Limits](#know-the-limits), and the page's state stays bound to the visitor's session cookie, so a shared cache would keep one visitor's state and serve it to the next one. That's why Symfony's `#[Cache]` on a page is an error when it lets a shared cache keep the page: with `public: true`, `smaxage` or `target` (which sends `CDN-Cache-Control`). `phemc` reports E070:
+
+```php
+use Phem\Attribute\Page;
+use Symfony\Component\HttpKernel\Attribute\Cache;
+
+// E070: Symfony's `#[Cache]` lets a shared cache keep the page `App\Ui\HomePage`
+#[Page('/'), Cache(maxage: 30, public: true)]
+function HomePage(): Node
+{
+    // ...
+}
+```
+
+A page that `phemc` doesn't check, such as one whose `public` comes from a constant, is caught when it runs, the same way as the limits below: in debug mode it throws a `LogicException`, and in production Phem logs an error and drops the attribute, so the response stays private.
+
+For a shared cache, use Phem's `#[Cache(maxAge: 30)]` instead. Symfony's private directives (`maxage`, `etag`, `lastModified`, `vary`, `public: false`) still work. They only reach the visitor's browser, and they apply to the page and to its events. `noStore: true` is fine too, since no cache keeps the response:
+
+```php
+#[Page('/'), Cache(maxage: 60)]
+function HomePage(): Node
+{
+    // ...
+}
+```
+
+```http
+HTTP/1.1 200 OK
+Cache-Control: max-age=60, private
+```
+
+Don't put both attributes on one page. Phem's `#[Cache]` sets the whole `Cache-Control` header, so Symfony's directives would be lost. `phemc` reports E071, and the page refuses Symfony's attribute the same way when it runs:
+
+```php
+use Phem\Attribute\{Cache, Page};
+use Symfony\Component\HttpKernel\Attribute\Cache as HttpCache;
+
+// E071: the page `App\Ui\HomePage` has Phem's `#[Cache]` and Symfony's `#[Cache]`
+#[Page('/'), Cache(maxAge: 30), HttpCache(maxage: 60)]
+function HomePage(): Node
+{
+    // ...
+}
+```
 
 ## Purge the Cache When the Data Changes
 

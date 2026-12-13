@@ -1,0 +1,5 @@
+<?phem // expect: E071
+use Phem\Attribute\{Cache, Page};
+use Symfony\Component\HttpKernel\Attribute\Cache as HttpCache;
+#[Page('/'), Cache(maxAge: 60), HttpCache(maxage: 30)]
+function Home() { return <p>Hello</p>; }

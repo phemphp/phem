@@ -2,4 +2,4 @@
 source: crates/phemc-codegen/tests/compile.rs
 expression: t.content
 ---
-{% component 'App\\Ui\\Common\\TextField' with {'label': (label), 'value': (value)} only %}
+{% phem_component 'App\\Ui\\Common\\TextField' with {'label': (label), 'value': (value)} only %}

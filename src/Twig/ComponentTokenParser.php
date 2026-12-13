@@ -21,7 +21,10 @@ use Twig\Token;
 use Twig\TokenParser\AbstractTokenParser;
 
 /**
- * `{% component %}`: renders a component. phemc emits it for each component tag.
+ * `{% phem_component %}`: renders a component. phemc emits it for each component tag.
+ *
+ * The tag has a prefix because Symfony UX TwigComponent has a `component` tag, and Twig keeps
+ * only the last parser of a tag.
  */
 final class ComponentTokenParser extends AbstractTokenParser
 {
@@ -64,7 +67,7 @@ final class ComponentTokenParser extends AbstractTokenParser
             ]);
         }
 
-        $module = $this->parser->parse($stream, static fn (Token $t): bool => $t->test('endcomponent'), true);
+        $module = $this->parser->parse($stream, static fn (Token $t): bool => $t->test('endphem_component'), true);
         $this->parser->embedTemplate($module);
         $stream->expect(Token::BLOCK_END_TYPE);
 
@@ -76,6 +79,6 @@ final class ComponentTokenParser extends AbstractTokenParser
 
     public function getTag(): string
     {
-        return 'component';
+        return 'phem_component';
     }
 }

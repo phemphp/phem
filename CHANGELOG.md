@@ -8,6 +8,21 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- **Breaking** phemc compiles a component tag to `{% phem_component %}` /
+  `{% endphem_component %}`, not `{% component %}`. Symfony UX TwigComponent has a `component`
+  tag too, and Twig keeps only the last one, so an app with both packages broke. Change
+  `{% component ... %}` to `{% phem_component ... %}` in your plain Twig templates, and run
+  `phemc build` again: Twig can't parse the templates of an older build.
+- **Breaking** Symfony's `#[Cache]` with `public: true`, `smaxage` or `target` on a page is now an
+  error (E070). A shared cache kept the state of one visitor, bound to their session, and served
+  it to the next one, with none of the checks of Phem's `#[Cache]`. A page that phemc doesn't
+  check throws a `LogicException` in debug mode, and in production Phem logs an error and drops
+  the attribute. Use Phem's `#[Cache(maxAge: ...)]`, or keep the private directives (`maxage`,
+  `etag`, `lastModified`, `vary`).
+- **Breaking** Phem's `#[Cache]` and Symfony's `#[Cache]` on one page is now an error (E071), and
+  the page refuses Symfony's attribute when it runs, as for E070. Phem's `#[Cache]` sets the whole
+  `Cache-Control` header, so Symfony's directives were lost with no message. Keep one of them.
+
 ## 0.25.0 (2026-12-13)
 
 - **Breaking** A draft object of `#[State]` that keeps objects in an array

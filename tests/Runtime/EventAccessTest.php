@@ -53,7 +53,21 @@ final class EventAccessTest extends TestCase
 
         $response = $this->request('GET', '/cached');
         self::assertSame(200, $response->getStatusCode());
-        self::assertSame('max-age=60, public', $response->headers->get('Cache-Control'), '#[Cache] on a page');
+        self::assertSame('max-age=60, private', $response->headers->get('Cache-Control'), '#[Cache] on a page');
+    }
+
+    /**
+     * Symfony's #[Cache] for a shared cache would let a shared cache serve the state of one
+     * visitor to the next one: the page and its events refuse it (a LogicException in debug mode).
+     */
+    public function testThePageAndItsEventsRefuseTheCacheOfSymfonyForASharedCache(): void
+    {
+        $page = $this->request('GET', '/shared-cache');
+        $event = $this->click('/shared-cache', 'App\\Ui\\Access\\SharedCachePage', 'increment');
+
+        self::assertSame(500, $page->getStatusCode());
+        self::assertStringNotContainsString('public', (string) $page->headers->get('Cache-Control'));
+        self::assertSame(500, $event->getStatusCode());
     }
 
     public function testRateLimitOfThePageAppliesToItsEvents(): void

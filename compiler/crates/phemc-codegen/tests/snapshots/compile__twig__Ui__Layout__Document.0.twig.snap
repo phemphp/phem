@@ -10,5 +10,5 @@ expression: t.content
                 {% endapply %}
                 {{ head() }}
             </head>
-            <body class="fixture">{% component embed 'Phem\\Root' only %}{% block children %}{% with _phem_caller only %}{{ children }}{% endwith %}{% endblock %}{% endcomponent %}</body>
+            <body class="fixture">{% phem_component embed 'Phem\\Root' only %}{% block children %}{% with _phem_caller only %}{{ children }}{% endwith %}{% endblock %}{% endphem_component %}</body>
         </html>

@@ -20,7 +20,7 @@ use Twig\Node\Expression\ConstantExpression;
 use Twig\Node\IncludeNode;
 
 /**
- * The include form of `{% component %}`.
+ * The include form of `{% phem_component %}`.
  */
 #[YieldReady]
 class ComponentIncludeNode extends IncludeNode

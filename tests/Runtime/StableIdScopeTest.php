@@ -31,7 +31,7 @@ final class StableIdScopeTest extends TestCase
     public function testTwoComponentsInATwigTemplateGetDifferentIds(): void
     {
         $twig = $this->service('twig', Environment::class);
-        $html = $twig->createTemplate("{% component 'App\\\\Ui\\\\Ids\\\\Hint' with {text: 'a'} %}{% component 'App\\\\Ui\\\\Ids\\\\Hint' with {text: 'b'} %}")->render();
+        $html = $twig->createTemplate("{% phem_component 'App\\\\Ui\\\\Ids\\\\Hint' with {text: 'a'} %}{% phem_component 'App\\\\Ui\\\\Ids\\\\Hint' with {text: 'b'} %}")->render();
 
         self::assertSame(2, preg_match_all(self::ID, $html, $m));
         self::assertNotSame($m[1][0], $m[1][1]);

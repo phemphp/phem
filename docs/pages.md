@@ -305,6 +305,9 @@ What to expect:
 - **Only FrankenPHP sends the `103`, and only over HTTP/2 and HTTP/3.** Browsers ignore a `103` over HTTP/1.1, and some HTTP/1.1 clients would take it for the final response. FrankenPHP serves HTTP/2 and HTTP/3 over HTTPS. The `103` goes after the page's controller attributes such as `#[IsGranted]`, so a denied request gets no hints. PHP-FPM doesn't send it, and the `Link` header still lets a CDN such as Cloudflare send its own Early Hints.
 - **Only the links of a `<Head>` count.** A `<link>` written directly in the document's `<head>` isn't a hint.
 
+> [!NOTE]
+> Use a `<link>` in a `<Head>`, not the `preload()` Twig function of `symfony/web-link`. That function adds the link to the request while the component renders. An event renders only the components that changed, so a skipped component doesn't add its link again, and Phem never puts that link in the `103`.
+
 Set `early_hints: false` in `config/packages/phem.yaml` to turn off the `Link` header and the `103` (see [Configuration](configuration.md)).
 
 ## Render the Root Element

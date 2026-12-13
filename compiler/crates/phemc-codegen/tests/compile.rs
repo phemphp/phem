@@ -471,7 +471,7 @@ fn root_is_a_built_in_component() {
     let out = out.expect("output");
     assert_eq!(
         out.files[0].templates[0].content,
-        "<html><head><noscript>{% block name %}{{ name ?? 'App' }}{% endblock %}</noscript></head><body>{% component embed 'Phem\\\\Root' with {'tag': 'main', 'className': 'app', 'data-controller': 'extra'} only %}{% block children %}{% with _phem_caller only %}{{ children }}{% endwith %}{% endblock %}{% endcomponent %}</body></html>"
+        "<html><head><noscript>{% block name %}{{ name ?? 'App' }}{% endblock %}</noscript></head><body>{% phem_component embed 'Phem\\\\Root' with {'tag': 'main', 'className': 'app', 'data-controller': 'extra'} only %}{% block children %}{% with _phem_caller only %}{{ children }}{% endwith %}{% endblock %}{% endphem_component %}</body></html>"
     );
     assert!(!out.manifest.components.contains_key("Phem\\Root"), "the runtime knows the built-in components");
 
@@ -557,7 +557,7 @@ fn suspense_is_a_built_in_component() {
     let msgs: Vec<String> = diags.iter().flat_map(|f| f.diags.iter().map(|d| format!("{} {}", d.code, d.message))).collect();
     assert!(msgs.is_empty(), "{msgs:?}");
     let out = out.expect("output");
-    assert!(out.files[0].templates.iter().any(|t| t.content.contains("{% component embed 'Phem\\\\Suspense' with {'lazy': true} only %}")), "{:?}", out.files[0].templates);
+    assert!(out.files[0].templates.iter().any(|t| t.content.contains("{% phem_component embed 'Phem\\\\Suspense' with {'lazy': true} only %}")), "{:?}", out.files[0].templates);
     assert!(!out.manifest.components.contains_key("Phem\\Suspense"), "the runtime knows the built-in components");
 
     let wrong = "<Suspense><Suspense.loading>Loading</Suspense.loading><Report /></Suspense>";
@@ -577,7 +577,7 @@ fn error_boundary_is_a_built_in_component() {
     let msgs: Vec<String> = diags.iter().flat_map(|f| f.diags.iter().map(|d| format!("{} {}", d.code, d.message))).collect();
     assert!(msgs.is_empty(), "{msgs:?}");
     let out = out.expect("output");
-    assert!(out.files[0].templates.iter().any(|t| t.content.contains("{% component embed 'Phem\\\\ErrorBoundary' only %}")), "{:?}", out.files[0].templates);
+    assert!(out.files[0].templates.iter().any(|t| t.content.contains("{% phem_component embed 'Phem\\\\ErrorBoundary' only %}")), "{:?}", out.files[0].templates);
     assert!(!out.manifest.components.contains_key("Phem\\ErrorBoundary"), "the runtime knows the built-in components");
 
     let (_, diags) = compile(vec![SourceInput::app("Home.phem", src("use Phem\\ErrorBoundary;", "<ErrorBoundary><Quote /></ErrorBoundary>"))]);
@@ -605,12 +605,12 @@ fn a_page_gives_its_title_in_a_head() {
     let document = out.files.iter().find(|f| f.rel == "Document.phem").expect("Document.phem");
     assert_eq!(
         document.templates[0].content,
-        "<html><head>{% apply phem_head %}<title>App</title>{% endapply %}{{ head() }}</head><body>{% component embed 'Phem\\\\Root' only %}{% block children %}{% with _phem_caller only %}{{ children }}{% endwith %}{% endblock %}{% endcomponent %}</body></html>"
+        "<html><head>{% apply phem_head %}<title>App</title>{% endapply %}{{ head() }}</head><body>{% phem_component embed 'Phem\\\\Root' only %}{% block children %}{% with _phem_caller only %}{{ children }}{% endwith %}{% endblock %}{% endphem_component %}</body></html>"
     );
     let home = out.files.iter().find(|f| f.rel == "Home.phem").expect("Home.phem");
     assert_eq!(
         home.templates[0].content,
-        "{% component embed 'App\\\\Document' only %}{% block children %}{% with _phem_caller only %}{% apply phem_head %}<title>Hi {{ name }}</title>{% endapply %}<p>Home</p>{% endwith %}{% endblock %}{% endcomponent %}"
+        "{% phem_component embed 'App\\\\Document' only %}{% block children %}{% with _phem_caller only %}{% apply phem_head %}<title>Hi {{ name }}</title>{% endapply %}<p>Home</p>{% endwith %}{% endblock %}{% endphem_component %}"
     );
     assert_eq!(out.manifest.components["App\\Document"].slots, ["children"]);
 }
@@ -646,7 +646,7 @@ fn a_slot_prop_with_markup_is_a_slot() {
     assert_eq!(prop, tag);
     assert_eq!(
         prop.unwrap(),
-        "{% component embed 'App\\\\Card' with {'title': 'Hi'} only %}{% block children %}{% with _phem_caller only %}<p>Body</p>{% endwith %}{% endblock %}{% block footer %}{% with _phem_caller only %}<em>Saved</em>{% endwith %}{% endblock %}{% endcomponent %}"
+        "{% phem_component embed 'App\\\\Card' with {'title': 'Hi'} only %}{% block children %}{% with _phem_caller only %}<p>Body</p>{% endwith %}{% endblock %}{% block footer %}{% with _phem_caller only %}<em>Saved</em>{% endwith %}{% endblock %}{% endphem_component %}"
     );
 
     // A condition: the rules of markup in output.
@@ -767,7 +767,7 @@ fn head_compiles_to_the_phem_head_filter() {
     let twig = &out.files[0].templates[0].content;
     assert!(twig.contains("{% apply phem_head %}<title>"), "{twig}");
     assert!(twig.contains("{% endapply %}<p>Hi</p>"), "{twig}");
-    assert!(!twig.contains("{% component"), "{twig}");
+    assert!(!twig.contains("{% phem_component"), "{twig}");
     assert!(!out.manifest.components.contains_key("Phem\\Head"), "phemc compiles the built-in tag");
 }
 
@@ -825,6 +825,87 @@ fn a_header_property_of_a_page_is_a_prop() {
     assert_eq!(codes("#[Header(Header::MODAL)] public static bool $modal = false;"), ["E042"]);
     assert_eq!(codes_with("", "#[Header('Save-Data')] public bool $saveData = false;"), ["W004"], "no import");
     assert_eq!(codes_with("use OpenApi\\Attributes\\Header;", "#[Header('X-Rate')] private string $rate = '';"), Vec::<&str>::new(), "another Header attribute");
+}
+
+#[test]
+fn a_component_tag_compiles_to_the_phem_component_twig_tag() {
+    // Symfony UX TwigComponent registers the `component` tag too, and Twig keeps the last parser
+    // of a tag: the tag of phemc has its own name.
+    let src = "<?phem\nnamespace App;\n#[\\Phem\\Attribute\\Component]\nfunction Badge(string $label = '', ?Phem\\Html $children = null) { return <b>{{ label }}{{ children }}</b>; }\n#[\\Phem\\Attribute\\Component]\nfunction Home() {\n    return <p><Badge label=\"New\" /><Badge><i>Sale</i></Badge></p>;\n}\n";
+    let (out, diags) = compile(vec![SourceInput::app("Home.phem", src)]);
+
+    let msgs: Vec<String> = diags.iter().flat_map(|f| f.diags.iter().map(|d| format!("{} {}", d.code, d.message))).collect();
+    assert!(msgs.is_empty(), "{msgs:?}");
+    let twig: String = out.expect("output").files[0].templates.iter().map(|t| t.content.clone()).collect();
+    assert!(twig.contains("{% phem_component 'App\\\\Badge' with {'label': 'New'} only %}"), "{twig}");
+    assert!(twig.contains("{% phem_component embed 'App\\\\Badge' only %}"), "{twig}");
+    assert!(twig.contains("{% endphem_component %}"), "{twig}");
+    assert!(!twig.contains("{% component ") && !twig.contains("{% endcomponent %}"), "{twig}");
+}
+
+#[test]
+fn a_page_refuses_the_symfony_cache_for_a_shared_cache() {
+    // Symfony's #[Cache] skips the checks of Phem's #[Cache], and the state of the page stays
+    // bound to the session cookie: a shared cache would serve the state of one visitor to the next.
+    let codes = |attrs: &str, page: &str| {
+        let src = format!("<?phem\nnamespace App;\nuse Phem\\Attribute\\{{Component, Page}};\nuse Symfony\\Component\\HttpKernel\\Attribute\\Cache;\nuse Symfony\\Component\\Routing\\Attribute\\Route;\n{attrs}\n{page}\n");
+        compile(vec![SourceInput::app("Home.phem", src)]).1.iter().flat_map(|f| f.diags.iter().map(|d| d.code)).collect::<Vec<_>>()
+    };
+    let function = "function Home() { return <p />; }";
+    let class = "#[Component]\nfinal class Home { public function render() { return <p />; } }";
+    let shared = codes("#[Page('/')]\n#[Cache(public: true)]", function);
+
+    assert_eq!(shared, ["E070"]);
+
+    let shared_attrs = [
+        "#[Page('/')]\n#[Cache(public: true)]",
+        "#[Page('/')]\n#[Cache(maxage: 30, public: true)]",
+        "#[Page('/')]\n#[Cache(smaxage: 60)]",
+        "#[Page('/')]\n#[Cache(maxage: 30, smaxage: 60, public: false)]",
+        "#[Page('/')]\n#[Cache(maxage: 30, target: 'CDN')]",
+        "#[Page('/')]\n#[Cache(maxage: 30, target: ['CDN', 'Fastly'])]",
+        "#[Page('/')]\n#[\\Symfony\\Component\\HttpKernel\\Attribute\\Cache(public: true)]",
+        // The cache before the page, and a private cache before a shared one.
+        "#[Cache(public: true)]\n#[Page('/')]",
+        "#[Page('/'), Cache(maxage: 30), Cache(public: true)]",
+        "#[Page('/')]\n#[Cache(maxage: 30)]\n#[Cache(smaxage: 60)]",
+    ];
+    for page in [function, class] {
+        for attrs in shared_attrs {
+            assert_eq!(codes(attrs, page), shared, "{attrs} on {page}");
+        }
+    }
+
+    // A class that Symfony's #[Route] exposes is a page too.
+    assert_eq!(codes("#[Route('/')]\n#[Cache(smaxage: 60)]", class), shared);
+
+    // The private directives stay allowed, and `noStore: true` supersedes the shared ones.
+    let private_attrs = [
+        "#[Page('/')]\n#[Cache(maxage: 30)]",
+        "#[Page('/')]\n#[Cache(maxage: 30, public: false)]",
+        "#[Page('/')]\n#[Cache(etag: \"'v1'\", vary: ['Accept'])]",
+        "#[Page('/')]\n#[Cache(lastModified: \"'2026-01-01'\")]",
+        "#[Page('/')]\n#[Cache(maxage: 30, target: [])]",
+        "#[Page('/')]\n#[Cache(public: true, noStore: true)]",
+    ];
+    for page in [function, class] {
+        for attrs in private_attrs {
+            assert_eq!(codes(attrs, page), Vec::<&str>::new(), "{attrs} on {page}");
+        }
+    }
+}
+
+#[test]
+fn a_page_refuses_both_cache_attributes() {
+    // Phem's #[Cache] sets the whole `Cache-Control` header: Symfony's directives would be lost.
+    let codes = |attrs: &str| {
+        let src = format!("<?phem\nnamespace App;\nuse Phem\\Attribute\\{{Cache, Page}};\nuse Symfony\\Component\\HttpKernel\\Attribute\\Cache as HttpCache;\n{attrs}\nfunction Home() {{ return <p />; }}\n");
+        compile(vec![SourceInput::app("Home.phem", src)]).1.iter().flat_map(|f| f.diags.iter().map(|d| d.code)).collect::<Vec<_>>()
+    };
+
+    assert_eq!(codes("#[Page('/'), Cache(maxAge: 30), HttpCache(maxage: 60)]"), ["E071"]);
+    assert_eq!(codes("#[Page('/'), Cache(maxAge: 30), HttpCache(public: true)]"), ["E071"], "one error, not E070 too");
+    assert_eq!(codes("#[Page('/'), Cache(maxAge: 30)]"), Vec::<&str>::new());
 }
 
 #[test]
@@ -1257,11 +1338,11 @@ fn a_replacement_renders_in_each_tag_of_the_original() {
     let twig = |name: &str| out.files.iter().flat_map(|f| &f.templates).find(|t| t.name == name).unwrap().content.clone();
 
     // In the package: the tag of the original renders the replacement of the app.
-    assert!(twig("vendor/acme/ui/Ui.1.twig").contains("{% component 'App\\\\Button' with {'label': 'Close'} only %}"), "{}", twig("vendor/acme/ui/Ui.1.twig"));
+    assert!(twig("vendor/acme/ui/Ui.1.twig").contains("{% phem_component 'App\\\\Button' with {'label': 'Close'} only %}"), "{}", twig("vendor/acme/ui/Ui.1.twig"));
     // In the replacement: the tag stays the original, so the replacement wraps it.
-    assert!(twig("Button.0.twig").contains("{% component embed 'Acme\\\\Ui\\\\Button' with phem_props("), "{}", twig("Button.0.twig"));
+    assert!(twig("Button.0.twig").contains("{% phem_component embed 'Acme\\\\Ui\\\\Button' with phem_props("), "{}", twig("Button.0.twig"));
     // In another function of the app: the replacement, also for a tag of the replacement itself.
-    assert!(twig("Button.1.twig").contains("{% component 'App\\\\Button' with {'label': 'Go'} only %}{% component 'App\\\\Button' with {'label': 'Me'} only %}"), "{}", twig("Button.1.twig"));
+    assert!(twig("Button.1.twig").contains("{% phem_component 'App\\\\Button' with {'label': 'Go'} only %}{% phem_component 'App\\\\Button' with {'label': 'Me'} only %}"), "{}", twig("Button.1.twig"));
 
     let manifest = out.manifest.to_json();
     assert!(manifest.contains(r#""replaces": "Acme\\Ui\\Button""#), "{manifest}");
@@ -1368,12 +1449,12 @@ fn a_class_replacement_keeps_the_original_in_its_render_and_in_its_parent_classe
         let out = out.unwrap_or_else(|| panic!("{:?}", shown(&diags)));
         let templates: Vec<&str> = out.files.iter().flat_map(|f| &f.templates).map(|t| t.content.as_str()).collect();
         for label in labels {
-            let original = format!("{{% component 'Acme\\\\Ui\\\\Button' with {{'label': '{label}'}} only %}}");
+            let original = format!("{{% phem_component 'Acme\\\\Ui\\\\Button' with {{'label': '{label}'}} only %}}");
             assert!(templates.iter().any(|t| t.contains(&original)), "{label}: {templates:?}");
         }
 
         // The Dialog of the package renders the replacement.
-        assert!(templates.iter().any(|t| t.contains("{% component 'App\\\\Button' with {'label': 'Close'} only %}")), "{templates:?}");
+        assert!(templates.iter().any(|t| t.contains("{% phem_component 'App\\\\Button' with {'label': 'Close'} only %}")), "{templates:?}");
     }
 }
 
@@ -1471,11 +1552,11 @@ fn a_class_replacement_can_extend_the_original_class() {
     let twig = |name: &str| out.files.iter().flat_map(|f| &f.templates).find(|t| t.name == name).unwrap().content.clone();
 
     // In the replacement: the original.
-    assert!(twig("Button.0.twig").contains("{% component 'Acme\\\\Ui\\\\Card' with {'title': (title)} only %}"), "{}", twig("Button.0.twig"));
+    assert!(twig("Button.0.twig").contains("{% phem_component 'Acme\\\\Ui\\\\Card' with {'title': (title)} only %}"), "{}", twig("Button.0.twig"));
     // In the original and in the other components of the package: the replacement. The keep of
     // the original stops at the original class.
-    assert!(twig("vendor/acme/ui/Card.0.twig").contains("{% component 'App\\\\Card' with {'title': 'Inner'} only %}"), "{}", twig("vendor/acme/ui/Card.0.twig"));
-    assert!(twig("vendor/acme/ui/Card.1.twig").contains("{% component 'App\\\\Card' with {'title': 'Panel'} only %}"), "{}", twig("vendor/acme/ui/Card.1.twig"));
+    assert!(twig("vendor/acme/ui/Card.0.twig").contains("{% phem_component 'App\\\\Card' with {'title': 'Inner'} only %}"), "{}", twig("vendor/acme/ui/Card.0.twig"));
+    assert!(twig("vendor/acme/ui/Card.1.twig").contains("{% phem_component 'App\\\\Card' with {'title': 'Panel'} only %}"), "{}", twig("vendor/acme/ui/Card.1.twig"));
 }
 
 #[test]
@@ -1495,8 +1576,8 @@ fn a_parent_class_of_a_replacement_keeps_the_original_for_the_other_components_t
     let templates: Vec<&str> = out.files.iter().flat_map(|f| &f.templates).map(|t| t.content.as_str()).collect();
 
     // One template for the render of Base: Other renders the original too.
-    assert!(templates.iter().any(|t| t.contains("{% component 'Acme\\\\Ui\\\\Button' with {'label': 'Base'} only %}")), "{templates:?}");
-    assert!(!templates.iter().any(|t| t.contains("{% component 'App\\\\Button' with {'label': 'Base'} only %}")), "{templates:?}");
+    assert!(templates.iter().any(|t| t.contains("{% phem_component 'Acme\\\\Ui\\\\Button' with {'label': 'Base'} only %}")), "{templates:?}");
+    assert!(!templates.iter().any(|t| t.contains("{% phem_component 'App\\\\Button' with {'label': 'Base'} only %}")), "{templates:?}");
 }
 
 #[test]

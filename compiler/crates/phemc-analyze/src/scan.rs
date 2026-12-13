@@ -2,7 +2,7 @@
 //! function that contains each markup literal. It is not a PHP parser; it reads only the
 //! declarations that the compiler needs.
 
-use crate::{Kind, ATTR_BROADCAST, ATTR_BROADCAST_KEY, ATTR_COMPONENT, ATTR_CONTEXT, ATTR_ERROR_PAGE, ATTR_HEADER, ATTR_ID, ATTR_PAGE, ATTR_PATH, ATTR_PROP, ATTR_PROVIDE, ATTR_ROUTE, ATTR_STATE, ATTR_VALIDATED};
+use crate::{Kind, ATTR_BROADCAST, ATTR_CACHE, ATTR_BROADCAST_KEY, ATTR_COMPONENT, ATTR_CONTEXT, ATTR_ERROR_PAGE, ATTR_HEADER, ATTR_ID, ATTR_PAGE, ATTR_PATH, ATTR_PROP, ATTR_PROVIDE, ATTR_ROUTE, ATTR_STATE, ATTR_SYMFONY_CACHE, ATTR_VALIDATED};
 use phemc_syntax::php::{Lexed, TokKind, Token};
 use phemc_syntax::Span;
 use std::collections::HashMap;
@@ -31,6 +31,13 @@ pub struct FileInfo {
     /// The declarations with `#[Broadcast]` that are not pages or components (the compiler
     /// reports them).
     pub broadcasts: Vec<(String, Span)>,
+    /// The pages with the `#[Cache]` of Symfony for a shared cache (`public: true`, `smaxage`,
+    /// `target`): the FQN of the page and the span of the attribute name (the compiler reports
+    /// them).
+    pub shared_caches: Vec<(String, Span)>,
+    /// The pages with the `#[Cache]` of Phem and the `#[Cache]` of Symfony: the FQN of the page and
+    /// the span of the name of the attribute of Symfony (the compiler reports them).
+    pub mixed_caches: Vec<(String, Span)>,
     /// `export default` keywords (not PHP; the compiler reports them).
     pub export_defaults: Vec<Span>,
     /// Attributes with a known short name (`Page`, `Route`, `Component`, `State`, `Prop`, `Path`,
@@ -402,6 +409,8 @@ pub fn scan(rel: &str, src: &str, lexed: &Lexed) -> FileInfo {
     let mut receive_only: Vec<String> = Vec::new();
     let mut replaces: Option<Replaces> = None;
     let mut persistent = false;
+    // The span of a `#[Cache]` of Symfony for a shared cache (see `shared_cache_arg()`).
+    let mut shared_cache: Option<Span> = None;
     let mut i = 0;
     let n = toks.t.len();
     while i < n {
@@ -413,6 +422,7 @@ pub fn scan(rel: &str, src: &str, lexed: &Lexed) -> FileInfo {
                 receive_only.extend(receive_only_attrs(&toks, i + 1, end));
                 replaces = replaces.or_else(|| replaces_arg(&toks, i + 1, end, &info));
                 persistent = persistent || persistent_arg(&toks, i + 1, end, &info);
+                shared_cache = shared_cache.or_else(|| shared_cache_arg(&toks, i + 1, end, &info));
                 i = end + 1;
                 continue;
             }
@@ -460,6 +470,12 @@ pub fn scan(rel: &str, src: &str, lexed: &Lexed) -> FileInfo {
                             info.routes.push(RouteDecl { fqn: f.fqn.clone(), attr, span, is_component: attr == "Page", is_function: true });
                         }
 
+                        let function_shared_cache = shared_cache.take();
+                        let mixed_cache = mixed_cache_attr(&info, &attrs);
+                        if route.is_some() {
+                            page_cache(&mut info, &f.fqn, mixed_cache, function_shared_cache);
+                        }
+
                         f.broadcast_attr = broadcast_attr(&info, &attrs);
                         f.receive_only = is_receive_only(&info, &std::mem::take(&mut receive_only));
                         if let Some(span) = f.broadcast_attr.filter(|_| f.component_kind.is_none()) {
@@ -483,11 +499,13 @@ pub fn scan(rel: &str, src: &str, lexed: &Lexed) -> FileInfo {
                             check_attrs(&mut info, &attrs);
                             let route = route_attr(&info, &attrs);
                             let error_page = error_page_attr(&info, &attrs);
+                            let mixed_cache = mixed_cache_attr(&info, &attrs);
                             let broadcast = broadcast_attr(&info, &attrs);
                             let receive_only = is_receive_only(&info, &std::mem::take(&mut receive_only));
                             let (mut c, end) = parse_class(&toks, i, &mut info, attrs.into_iter().map(|(a, _)| a).collect());
                             c.replaces = replaces.take();
                             persistent = false;
+                            let class_shared_cache = shared_cache.take();
                             c.receive_only = broadcast.filter(|_| receive_only);
                             if let Some(span) = broadcast.filter(|_| !c.is_component && !c.abstract_component) {
                                 info.broadcasts.push((c.fqn.clone(), span));
@@ -496,6 +514,8 @@ pub fn scan(rel: &str, src: &str, lexed: &Lexed) -> FileInfo {
                             // An abstract page has no route: E045 reports it.
                             if let Some((attr, span)) = route.filter(|_| !c.abstract_component) {
                                 info.routes.push(RouteDecl { fqn: c.fqn.clone(), attr, span, is_component: c.is_component, is_function: false });
+
+                                page_cache(&mut info, &c.fqn, mixed_cache, class_shared_cache);
                             }
 
                             if let Some(span) = error_page {
@@ -524,6 +544,7 @@ pub fn scan(rel: &str, src: &str, lexed: &Lexed) -> FileInfo {
                         receive_only.clear();
                         replaces = None;
                         persistent = false;
+                        shared_cache = None;
                         let (mut c, end) = parse_class(&toks, i, &mut info, vec![]);
                         c.is_trait = true;
                         info.classes.push(c);
@@ -535,6 +556,7 @@ pub fn scan(rel: &str, src: &str, lexed: &Lexed) -> FileInfo {
                         receive_only.clear();
                         replaces = None;
                         persistent = false;
+                        shared_cache = None;
                         let (e, end) = parse_enum(&toks, i, &info.namespace);
                         info.enums.push(e);
                         i = end + 1;
@@ -551,6 +573,7 @@ pub fn scan(rel: &str, src: &str, lexed: &Lexed) -> FileInfo {
                         receive_only.clear();
                         replaces = None;
                         persistent = false;
+                        shared_cache = None;
                         i = toks.matching(j) + 1;
                         continue;
                     }
@@ -736,6 +759,92 @@ fn component_persistent(toks: &Toks, from: usize, to: usize) -> bool {
     }
 
     false
+}
+
+/// Records the `#[Cache]` of Symfony that a page must not have: next to the `#[Cache]` of Phem
+/// (E071), else for a shared cache (E070). One error is enough: the fix of E071 removes the
+/// attribute of E070.
+fn page_cache(info: &mut FileInfo, fqn: &str, mixed: Option<Span>, shared: Option<Span>) {
+    if let Some(span) = mixed {
+        info.mixed_caches.push((fqn.to_string(), span));
+    } else if let Some(span) = shared {
+        info.shared_caches.push((fqn.to_string(), span));
+    }
+}
+
+/// The span of the name of the `#[Cache]` of Symfony in the attributes of a declaration that has
+/// the `#[Cache]` of Phem too.
+fn mixed_cache_attr(info: &FileInfo, attrs: &[(String, Span)]) -> Option<Span> {
+    if !attrs.iter().any(|(a, _)| info.resolve_class(a) == ATTR_CACHE) {
+        return None;
+    }
+
+    attrs.iter().find(|(a, _)| info.resolve_class(a) == ATTR_SYMFONY_CACHE).map(|(_, s)| *s)
+}
+
+/// The span of the name of a `#[Cache]` of Symfony for a shared cache in a list of attributes (see
+/// `cache_is_shared()`). A constant (`public: self::SHARED`) is not read: the runtime refuses it
+/// (`PageAttributesListener`).
+fn shared_cache_arg(toks: &Toks, from: usize, to: usize, info: &FileInfo) -> Option<Span> {
+    let mut i = from;
+    while i < to {
+        if toks.t[i].kind == TokKind::Ident && toks.is_op(i + 1, "(") {
+            let end = toks.matching(i + 1);
+            if info.resolve_class(toks.text(i)) == ATTR_SYMFONY_CACHE && cache_is_shared(toks, i + 2, end) {
+                return Some(toks.t[i].span);
+            }
+
+            i = end;
+        } else if toks.is_op(i, "(") || toks.is_op(i, "[") {
+            i = toks.matching(i);
+        }
+
+        i += 1;
+    }
+
+    None
+}
+
+/// The arguments of a `#[Cache(...)]` of Symfony let a shared cache keep the response: `public:
+/// true`, an `smaxage` that is not `null`, or a `target` that is not empty (`CDN-Cache-Control`).
+/// `noStore: true` supersedes them. An argument is read by its name (PHP names are case-sensitive)
+/// or by its position in the constructor of Symfony.
+fn cache_is_shared(toks: &Toks, from: usize, to: usize) -> bool {
+    const SMAXAGE: usize = 2;
+    const PUBLIC: usize = 3;
+    const NO_STORE: usize = 11;
+    const TARGET: usize = 13;
+
+    let mut shared = false;
+    let mut no_store = false;
+    let mut start = from;
+    let mut position = 0;
+    while start < to {
+        let mut end = start;
+        while end < to && !toks.is_op(end, ",") {
+            if toks.is_op(end, "(") || toks.is_op(end, "[") {
+                end = toks.matching(end);
+            }
+
+            end += 1;
+        }
+
+        let named = toks.t[start].kind == TokKind::Ident && toks.is_op(start + 1, ":");
+        let (name, value) = if named { (toks.text(start), start + 2) } else { ("", start) };
+        let is = |argument: &str, index: usize| if named { name == argument } else { position == index };
+        let single = |word: &str| end - value == 1 && toks.is_word(value, word);
+        let empty_list = end - value == 2 && toks.is_op(value, "[") && toks.is_op(value + 1, "]");
+
+        if value < end {
+            shared = shared || (is("public", PUBLIC) && single("true")) || (is("smaxage", SMAXAGE) && !single("null")) || (is("target", TARGET) && !empty_list);
+            no_store = no_store || (is("noStore", NO_STORE) && single("true"));
+        }
+
+        position += 1;
+        start = end + 1;
+    }
+
+    shared && !no_store
 }
 
 /// The `replaces` value in the arguments of `#[Component(...)]`: `Name::class` (resolved with the
@@ -1608,6 +1717,88 @@ function Other() { return <p />; }
         assert_eq!(f.functions[0].component_kind, Some(Kind::Function), "the stable id needs a fiber: not a template component");
         assert_eq!(f.functions[0].params.iter().map(|p| p.is_id).collect::<Vec<_>>(), [false, true]);
         assert_eq!(crate::components(&f)[0].props, ["text"], "the instance gives the id, not the parent");
+    }
+
+    #[test]
+    fn a_page_with_the_symfony_cache_for_a_shared_cache_is_recorded() {
+        let f = scan_src(
+            r#"<?phem
+namespace App;
+use Phem\Attribute\{Component, Page};
+use Symfony\Component\HttpKernel\Attribute\Cache;
+#[Page('/a'), Cache(maxage: 30, public: true)]
+function Named() { return <p />; }
+#[Page('/b')]
+#[Cache(smaxage: 60)]
+function NamedSmaxage() { return <p />; }
+#[Page('/c')]
+#[Cache(null, 30, null, TRUE)]
+function ByPosition() { return <p />; }
+#[Page('/d')]
+#[Cache(null, 30, 60)]
+function SmaxageByPosition() { return <p />; }
+#[Page('/e')]
+#[Cache(maxage: 30, public: false, smaxage: null)]
+function Private() { return <p />; }
+#[Page('/f')]
+#[Cache(null, 30, null, false)]
+function PrivateByPosition() { return <p />; }
+#[Component]
+#[Cache(public: true)]
+function NotAPage() { return <p />; }
+#[Page('/g')]
+function After() { return <p />; }
+#[Page('/h')]
+#[\Phem\Attribute\Cache(maxAge: 60)]
+function PhemCache() { return <p />; }
+#[Page('/i')]
+#[Cache(public: self::SHARED)]
+function ByConstant() { return <p />; }
+#[Page('/k')]
+#[Cache(SMaxAge: 60)]
+function WrongCase() { return <p />; }
+#[Page('/l')]
+#[Cache(maxage: 30, target: 'CDN')]
+function Target() { return <p />; }
+#[Page('/m')]
+#[Cache(public: true, noStore: true)]
+function NoStore() { return <p />; }
+#[Page('/j')]
+#[Cache(smaxage: 60)]
+final class Shared { public function render() { return <p />; } }
+#[Cache(public: true)]
+abstract class Base { public function render() { return <p />; } }
+"#,
+        );
+
+        let fqns: Vec<_> = f.shared_caches.iter().map(|(fqn, _)| fqn.as_str()).collect();
+        assert_eq!(fqns, ["App\\Named", "App\\NamedSmaxage", "App\\ByPosition", "App\\SmaxageByPosition", "App\\Target", "App\\Shared"]);
+    }
+
+    #[test]
+    fn a_page_with_both_cache_attributes_is_recorded_once() {
+        let f = scan_src(
+            r#"<?phem
+namespace App;
+use Phem\Attribute\{Cache, Component, Page};
+use Symfony\Component\HttpKernel\Attribute\Cache as HttpCache;
+#[Page('/a'), Cache(maxAge: 30), HttpCache(maxage: 60)]
+function Private() { return <p />; }
+#[HttpCache(public: true)]
+#[Page('/b')]
+#[Cache(maxAge: 30)]
+final class Shared { public function render() { return <p />; } }
+#[Component]
+#[Cache(maxAge: 30), HttpCache(maxage: 60)]
+function NotAPage() { return <p />; }
+#[Page('/c'), Cache(maxAge: 30)]
+function PhemOnly() { return <p />; }
+"#,
+        );
+
+        let mixed: Vec<_> = f.mixed_caches.iter().map(|(fqn, _)| fqn.as_str()).collect();
+        assert_eq!(mixed, ["App\\Private", "App\\Shared"]);
+        assert!(f.shared_caches.is_empty(), "E071 replaces E070: {:?}", f.shared_caches);
     }
 
     #[test]

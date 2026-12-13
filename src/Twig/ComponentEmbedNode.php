@@ -18,7 +18,7 @@ use Twig\Compiler;
 use Twig\Node\Expression\AbstractExpression;
 
 /**
- * The embed form of `{% component %}`. The body is an embedded template whose blocks are the
+ * The embed form of `{% phem_component %}`. The body is an embedded template whose blocks are the
  * children and the named slots.
  */
 #[YieldReady]

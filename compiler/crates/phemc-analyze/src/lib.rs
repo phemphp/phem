@@ -69,6 +69,13 @@ pub const VALIDATION: &str = "Phem\\Validation";
 /// The Symfony route attribute: it exposes a class component as a page too. It cannot mark a
 /// function.
 pub const ATTR_ROUTE: &str = "Symfony\\Component\\Routing\\Attribute\\Route";
+/// The controller attribute of Symfony that sets the HTTP cache headers. On a page, Phem refuses
+/// its shared directives (`public: true`, `smaxage`, `target`): the state of the page belongs to
+/// one visitor.
+pub const ATTR_SYMFONY_CACHE: &str = "Symfony\\Component\\HttpKernel\\Attribute\\Cache";
+/// The attribute of a page that a shared HTTP cache keeps. It sets the whole `Cache-Control` header,
+/// so Phem refuses the `#[Cache]` of Symfony next to it.
+pub const ATTR_CACHE: &str = "Phem\\Attribute\\Cache";
 /// The built-in root element of a page: `<Root tag="main">{{ children }}</Root>` in the document
 /// component. The runtime renders it (the `phem` controller, the state and the event boundary).
 pub const ROOT: &str = "Phem\\Root";
@@ -612,6 +619,22 @@ pub fn check(file: &FileInfo, src: &str, lexed: &Lexed) -> Vec<Diagnostic> {
         };
 
         diags.push(diag);
+    }
+
+    for (fqn, span) in &file.mixed_caches {
+        diags.push(
+            Diagnostic::error(codes::MIXED_PAGE_CACHE, format!("the page `{fqn}` has Phem's `#[Cache]` and Symfony's `#[Cache]`, and Phem's sets the whole `Cache-Control` header"), *span)
+                .with_label("Symfony's directives would be lost")
+                .with_help("keep one of them: Phem's `#[Cache]` for a shared cache, or Symfony's `#[Cache]` for the browser cache"),
+        );
+    }
+
+    for (fqn, span) in &file.shared_caches {
+        diags.push(
+            Diagnostic::error(codes::SHARED_PAGE_CACHE, format!("Symfony's `#[Cache]` lets a shared cache keep the page `{fqn}`, and its state belongs to one visitor"), *span)
+                .with_label("`public: true`, `smaxage` or `target`")
+                .with_help("use Phem's `#[Cache(maxAge: 60)]` with `use Phem\\Attribute\\Cache;`: it checks that the page shows no data of one visitor. Or keep the private directives only: `maxage`, `etag`, `lastModified`, `vary`"),
+        );
     }
 
     for e in file.error_pages.iter().filter(|e| !e.is_function) {
