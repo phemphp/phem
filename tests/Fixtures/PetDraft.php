@@ -30,6 +30,10 @@ final class PetDraft
     #[Assert\Valid]
     public PetHome $home;
 
+    /** @var list<PetToy> */
+    #[Assert\Valid]
+    public array $toys = [];
+
     public readonly string $kind;
 
     public function __construct()

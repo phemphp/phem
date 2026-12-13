@@ -21,7 +21,8 @@ use Symfony\Component\Serializer\Normalizer\NormalizerInterface;
 /**
  * Encodes and decodes the objects of the #[State] properties: a draft of a form, a date, or any
  * other class that is not a StateValue or a backed enum. The state keeps only the public
- * properties of the objects, and a Doctrine entity, at any depth, is an error.
+ * properties of the objects. A Doctrine entity, at any depth, is an error, and so is an object in
+ * an array that the Serializer does not give back (see StateRoundTrip).
  */
 final class StateObjects
 {
@@ -33,6 +34,7 @@ final class StateObjects
     public function __construct(
         private readonly (NormalizerInterface&DenormalizerInterface)|null $serializer = null,
         private readonly ?ObjectIdentifier $entities = null,
+        private readonly StateRoundTrip $roundTrip = new StateRoundTrip(),
     ) {
     }
 
@@ -61,13 +63,17 @@ final class StateObjects
      *
      * @param class-string $component the class of the component, for the errors
      *
-     * @throws \LogicException when the object, or an object in it, is a Doctrine entity
+     * @throws \LogicException when the object, or an object in it, is a Doctrine entity, or when
+     *                         the next event would not get an object of an array
      */
     public function toState(object $value, string $component, string $property): mixed
     {
         $attributes = $this->attributes($value, $component, $property, new \SplObjectStorage());
+        $state = $this->serializer()->normalize($value, null, ['attributes' => $attributes]);
 
-        return $this->serializer()->normalize($value, null, ['attributes' => $attributes]);
+        $this->roundTrip->check($value, $state, fn (mixed $state): object => $this->fromState($value::class, $state), $component, $property);
+
+        return $state;
     }
 
     /**

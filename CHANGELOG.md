@@ -8,6 +8,19 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- **Breaking** A draft object of `#[State]` that keeps objects in an array
+  (`/** @var list<LineDraft> */ public array $lines`) now fails with a `LogicException` when the
+  next event would not get the same objects back: no `@var` tag or no docblock parser (the items
+  came back as arrays), another class or a subclass in the list, an interface with no
+  `#[DiscriminatorMap]`, or an object in an array shape. Before, this lost the objects with no
+  error: `#[Assert\Valid]` found no object, so the items were not validated, and a bound date
+  stayed a string. Phem restores the state once for each layout of the objects to check it. Add
+  the `@var list<...>` tag and install `symfony/property-info`, `phpstan/phpdoc-parser` and
+  `phpdocumentor/type-resolver` (or `phpdocumentor/reflection-docblock`) with `composer require`.
+  The docs now show the bound path of an item (`draft.lines[i].qty`) and its error.
+- `Validation::without($path)` drops the touched fields and the errors of a field and of all the
+  fields under it (`draft.lines` or `draft.lines[0]`), for a handler that removes an item of a list:
+  `$this->validation = $this->validation->without('draft.lines');`.
 - **Breaking** `Reply::toast()` is replaced by the `Reply::$toast` property, with a method for
   each toast type, as `Phem\Toasts` has. `$reply->toast('Saved', ToastType::Success)` becomes
   `$reply->toast->success('Saved')`, and `$reply->toast('Saved')` (no type) becomes

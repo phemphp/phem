@@ -14,6 +14,7 @@ declare(strict_types=1);
 namespace Phem;
 
 use Phem\State\StateValue;
+use Phem\State\Violations;
 
 /**
  * The live validation of a class component: the fields that the user touched, and the first
@@ -116,6 +117,34 @@ final readonly class Validation implements StateValue
     public function touch(string ...$fields): self
     {
         return new self(array_values(array_unique([...$this->touched, ...$fields])), $this->groups, $this->errors, $this->form, $this->added, $this->rejected);
+    }
+
+    /**
+     * Removes the touched fields and the errors of a field and of all the fields under it, for
+     * example after a handler removes an item of a list:
+     * `$this->validation = $this->validation->without('draft.lines');`. It removes `draft.lines`,
+     * `draft.lines.0.qty`, ..., and keeps `draft.customer`. The path can have the form of the
+     * template: `draft.lines[0]` is `draft.lines.0`. It does not move the fields of the other
+     * items. The groups of the last #[Validated] handler stay, and so does a touched parent of the
+     * path (`draft`): the fields under the path stay touched.
+     */
+    public function without(string $path): self
+    {
+        $path = Violations::field($path);
+        $keep = static fn (string $field): bool => !self::under($field, $path);
+
+        $touched = array_values(array_filter($this->touched, $keep));
+        $errors = array_filter($this->errors, $keep, \ARRAY_FILTER_USE_KEY);
+        $form = array_filter($this->form, $keep, \ARRAY_FILTER_USE_KEY);
+        $added = array_filter($this->added, $keep, \ARRAY_FILTER_USE_KEY);
+        $rejected = array_values(array_filter($this->rejected, $keep));
+
+        if ($touched === $this->touched && $errors === $this->errors && $form === $this->form && $added === $this->added && $rejected === $this->rejected) {
+            return $this;
+        }
+
+        // No values: the next settle validates the fields again.
+        return new self($touched, $this->groups, $errors, $form, $added, $rejected);
     }
 
     /**
@@ -298,5 +327,13 @@ final readonly class Validation implements StateValue
         }
 
         return false;
+    }
+
+    /**
+     * Whether a field is the path, or a field under it (`lines.0.qty` for `lines`).
+     */
+    private static function under(string $field, string $path): bool
+    {
+        return $field === $path || str_starts_with($field, $path.'.');
     }
 }

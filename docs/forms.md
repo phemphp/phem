@@ -161,7 +161,77 @@ Use a path to bind a property of an object in state (see [Keep a draft object in
 <input phem:bind={{ draft.address.city }} />
 ```
 
-The path sets a public, non-`readonly` property with its type. `phemc` can't see the draft's class, so a missing property is an error at render time. You can't bind a path into an enum (bind the enum itself) or into an object inside an `array` property.
+The path sets a public, non-`readonly` property with its type. `phemc` can't see the draft's class, so a missing property is an error at render time. You can't bind a path into an enum (bind the enum itself), or into an object in an `array` property of the component: keep the list in a draft instead.
+
+A path also goes into the items of a list in a draft (see [Keep a list of objects in a draft](components.md#keep-a-list-of-objects-in-a-draft)). Loop over the list and bind each item by its index:
+
+```php
+#[Component]
+final class OrderForm
+{
+    #[State, Assert\Valid] public OrderDraft $draft;
+
+    #[State] public Validation $validation;
+
+    public function mount(): void
+    {
+        $this->draft = new OrderDraft();
+    }
+
+    public function addLine(): void
+    {
+        $this->draft->lines[] = new LineDraft();
+    }
+
+    public function removeLine(int $i): void
+    {
+        array_splice($this->draft->lines, $i, 1);
+        $this->validation = $this->validation->without('draft.lines');
+    }
+
+    #[Validated]
+    public function save(): void
+    {
+        // $this->draft->lines is a list of LineDraft objects here.
+    }
+
+    public function render(): Node
+    {
+        return (
+            <form onSubmit={{ save }}>
+                <input phem:bind={{ draft.customer }} />
+                <p phem:error={{ draft.customer }} />
+                {% for i, line in draft.lines %}
+                    <fieldset key={{ i }}>
+                        <input phem:bind={{ draft.lines[i].product }} />
+                        <p phem:error={{ draft.lines[i].product }} />
+                        <input type="number" phem:bind={{ draft.lines[i].qty }} />
+                        <p phem:error={{ draft.lines[i].qty }} />
+                        <button type="button" onClick={{ removeLine(i) }}>Remove</button>
+                    </fieldset>
+                {% endfor %}
+                <button type="button" onClick={{ addLine }}>Add a line</button>
+                <button type="submit">Save</button>
+            </form>
+        );
+    }
+}
+```
+
+The field of an item is named by its path, like `draft.lines.0.qty`, and its error gets an id from that path. When the user sets the first quantity to `0`, the line renders as:
+
+```html
+<fieldset data-phem-key="0">
+    <input data-phem-bind="phem45a372830427.draft[&quot;lines&quot;][0][&quot;product&quot;]" value="">
+    <input type="number" data-phem-bind="phem45a372830427.draft[&quot;lines&quot;][0][&quot;qty&quot;]" value="0" aria-invalid="true" aria-describedby="phem45a372830427-draft-lines-0-qty-error">
+    <p id="phem45a372830427-draft-lines-0-qty-error">Give a quantity above 0.</p>
+    <button type="button" data-phem-on-click="phem45a372830427.9912d3d4516d">Remove</button>
+</fieldset>
+```
+
+The touched fields and the errors follow the index, not the item. When `removeLine(0)` removes the first line, the second line moves to index 0, and it would get the touched fields and the errors of the removed line. `without('draft.lines')` drops the touched fields and the errors of `draft.lines` and of every field under it, so the remaining lines show no error until the user changes them again. The other fields, like `draft.customer`, keep theirs. The path works in the dotted form and in the form of the template, so `without('draft.lines[0]')` is the same as `without('draft.lines.0')`.
+
+There are two exceptions, where the lines that remain are validated again right away and show their own errors. After a submit to a `#[Validated]` handler, every field counts as touched. And if a handler touched a parent of the path, like `touch('draft')`, that parent stays touched and covers every field under it.
 
 ### Bind a Parent Property From a Child Component
 
@@ -595,7 +665,7 @@ final class SignupForm
 
 When the user changes a field, Phem validates the component and shows errors only for the fields they've touched, so the rest of the form stays clean. `#[Validated]` on the submit handler touches every field: if there are errors, the handler doesn't run and the form shows all of them. After a save, set `new Validation()` to start over.
 
-A field's name is its `phem:bind` path, like `address.city`. For a draft object, put `#[Assert\Valid]` on the property, and its errors use the bound paths, like `draft.name`. A class constraint's error is `validation.error('')`. To validate other groups, use `#[Validated(groups: ['draft'])]`; live validation keeps those groups until you set a new `Validation`. `#[Validated]` also works on a closure in `render()`: `#[Validated] fn () => $this->save()`.
+A field's name is its `phem:bind` path, like `address.city`, or `draft.lines.0.qty` for an item of a list. For a draft object, put `#[Assert\Valid]` on the property, and its errors use the bound paths, like `draft.name`. A class constraint's error is `validation.error('')`. To validate other groups, use `#[Validated(groups: ['draft'])]`; live validation keeps those groups until you set a new `Validation`. `#[Validated]` also works on a closure in `render()`: `#[Validated] fn () => $this->save()`.
 
 Install `symfony/validator`. `phemc` reports E058 for `#[Validated]` in a component with no `Validation` property. The [Validation reference](#validation-reference) lists every method.
 
@@ -790,3 +860,4 @@ The dialog only handles link clicks. A visit started by a script or a Turbo form
 | `valid()` | `true` when there's no error |
 | `touch(...$fields)` | A new `Validation` with these fields touched |
 | `withError($field, $message)` | A new `Validation` with a handler error on this field (see [Add an error from a handler](#add-an-error-from-a-handler)) |
+| `without($path)` | A new `Validation` with no touched field and no error on this path or under it (see [Bind a property of a draft object](#bind-a-property-of-a-draft-object)) |
