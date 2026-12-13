@@ -5,7 +5,6 @@ namespace App\Ui\Toast;
 use Phem\Attribute\Page;
 use Phem\{Head, Node};
 use Phem\Reply;
-use Phem\ToastType;
 
 use function App\Ui\Layout\Document;
 
@@ -16,7 +15,7 @@ final class ToastPage
 {
     public function export(Reply $reply): void
     {
-        $reply->toast('The file is in your downloads.', ToastType::Success, title: 'Export complete');
+        $reply->toast->success('The file is in your downloads.', title: 'Export complete');
     }
 
     public function render(): Node

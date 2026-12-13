@@ -18,7 +18,7 @@ use Symfony\Contracts\Service\ResetInterface;
 /**
  * The token of the refreshes and the toasts of an event (see Streams): each refresh that an event
  * request sends has it. The browser that sent the event does not render again the fibers that the
- * event rendered, and does not show a toast with the token (see PageStreams::toast()).
+ * event rendered, and does not show a toast with the token (see PageToasts).
  */
 final class SenderToken implements ResetInterface
 {

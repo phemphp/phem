@@ -14,8 +14,8 @@ enum ToastPosition: string
 
 /**
  * The place of the toasts: Base UI Toast.Viewport, on the `phem-toast` controller. Put one in the
- * layout of the app. A handler shows a toast with `$reply->toast('Saved', ToastType::Success)`,
- * and a toast with a title with `$reply->toast('The file is ready.', title: 'Export complete')`.
+ * layout of the app. A handler shows a toast with `$reply->toast->success('Saved')`, and a toast
+ * with a title with `$reply->toast->show('The file is ready.', title: 'Export complete')`.
  *
  * Each toast is a copy of the template: a stack in the corner of the viewport that expands on hover,
  * and closes with a swipe. The template has the parts of Base UI: ToastRoot, ToastContent (its
@@ -27,7 +27,8 @@ enum ToastPosition: string
  * closes a toast). With `anchored`, each toast shows next to the element of its `anchor`, as Base
  * UI Toast.Positioner, on the `side` with the `sideOffset`. Its default template has no arrow, as
  * the Base UI demo: put a ToastArrow in your template to point to the anchor. A `name` takes only
- * the toasts with this `viewport`: `$reply->toast('Copied', anchor: 'copy', viewport: 'anchored')`.
+ * the toasts with this `viewport`:
+ * `$reply->toast->show('Copied', anchor: 'copy', viewport: 'anchored')`.
  *
  * @aliases toast, notification, snackbar, flash message
  */

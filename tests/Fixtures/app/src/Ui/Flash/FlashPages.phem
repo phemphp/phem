@@ -3,7 +3,7 @@
 namespace App\Ui\Flash;
 
 use Phem\Attribute\{Cache, Component, Page};
-use Phem\{Announcements, Node, RedirectTo, Reply, Suspense, Toasts, ToastType};
+use Phem\{Announcements, Node, RedirectTo, Reply, Suspense, Toasts};
 use Symfony\Component\HttpFoundation\{RedirectResponse, RequestStack};
 
 use function App\Ui\About\AboutPage;
@@ -153,7 +153,7 @@ final class FlashClosingPage
     public function close(Reply $reply): void
     {
         $this->closed = true;
-        $reply->toast('Closed');
+        $reply->toast->show('Closed');
     }
 
     public function render(): Node
@@ -222,7 +222,7 @@ final class FlashProfilePage
 
     public function leave(Reply $reply): RedirectResponse
     {
-        $reply->toast('You left.', ToastType::Success);
+        $reply->toast->success('You left.');
         $reply->dispatch('left');
 
         return new RedirectResponse('/flash/legacy');
@@ -236,7 +236,7 @@ final class FlashProfilePage
 
     public function stay(Reply $reply): RedirectResponse
     {
-        $reply->toast('You stay.');
+        $reply->toast->show('You stay.');
 
         return new RedirectResponse('/flash/shop');
     }

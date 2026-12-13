@@ -22,6 +22,7 @@ use Phem\Html;
 use Phem\Rendering\Renderer;
 use Phem\Stream\BroadcastKeys;
 use Phem\Stream\MemoryPublisher;
+use Phem\Stream\SenderToken;
 use Phem\Stream\Streams;
 use Phem\Stream\Topics;
 use Phem\Test\InteractsWithPhem;
@@ -30,6 +31,7 @@ use Phem\Tests\Fixtures\Replies;
 use Phem\Tests\Fixtures\TestKernel;
 use Phem\ToastType;
 use PHPUnit\Framework\AssertionFailedError;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Twig\Error\RuntimeError;
 
@@ -379,9 +381,9 @@ final class StreamTest extends KernelTestCase
             ->click('#shout')
             ->assertNotDispatched('toast')
             ->receive()
-            ->assertToast('Listen, everyone');
+            ->assertToast('Listen, everyone', ToastType::Warning);
 
-        $other->receive()->assertToast('Listen, everyone');
+        $other->receive()->assertToast('Listen, everyone', ToastType::Warning);
     }
 
     public function testAPushedToastGoesOnlyToTheUrlOfThePush(): void
@@ -398,7 +400,7 @@ final class StreamTest extends KernelTestCase
         $streams = static::getContainer()->get('phem.streams');
         \assert($streams instanceof Streams);
 
-        $streams->toPage('App\Ui\Push\GuestbookPage')->toast('Back in 5 minutes', ToastType::Warning, 0, data: ['until' => '12:05']);
+        $streams->toPage('App\Ui\Push\GuestbookPage')->toast->warning('Back in 5 minutes', 0, data: ['until' => '12:05']);
         $streams->flush();
 
         [$update] = $this->updates();
@@ -413,14 +415,33 @@ final class StreamTest extends KernelTestCase
         $streams = static::getContainer()->get('phem.streams');
         \assert($streams instanceof Streams);
 
-        $streams->toComponent('App\Ui\Push\GuestbookLikes', ['room' => 'attic'])->toast('A like in the attic');
+        $streams->toComponent('App\Ui\Push\GuestbookLikes', ['room' => 'attic'])->toast->show('A like in the attic');
         $streams->flush();
         $page->receive()->assertNotDispatched('toast');
 
-        $streams->toComponent('App\Ui\Push\GuestbookLikes', ['room' => 'hall'])->toast('A like in the hall');
-        $streams->toComponent('App\Ui\Push\GuestbookLikes')->toast('A like somewhere');
+        $streams->toComponent('App\Ui\Push\GuestbookLikes', ['room' => 'hall'])->toast->show('A like in the hall');
+        $streams->toComponent('App\Ui\Push\GuestbookLikes')->toast->show('A like somewhere');
         $streams->flush();
         $page->receive()->assertToast('A like in the hall')->assertToast('A like somewhere');
+    }
+
+    public function testAPushedToastOfAComponentHasTheKeyOfItsStreams(): void
+    {
+        $page = $this->visit('/likes');
+        $streams = static::getContainer()->get('phem.streams');
+        \assert($streams instanceof Streams);
+
+        // Two streams at the same time: each toast takes the key of its own streams.
+        $hall = $streams->toComponent('App\Ui\Push\GuestbookLikes', ['room' => 'hall']);
+        $attic = $streams->toComponent('App\Ui\Push\GuestbookLikes', ['room' => 'attic']);
+
+        $attic->toast->success('A like in the attic');
+        $streams->flush();
+        $page->receive()->assertNotDispatched('toast');
+
+        $hall->toast->success('A like in the hall');
+        $streams->flush();
+        $page->receive()->assertToast('A like in the hall', ToastType::Success);
     }
 
     public function testThePageThatAHandlerRedirectsFromDoesNotShowItsPushedToast(): void
@@ -444,8 +465,8 @@ final class StreamTest extends KernelTestCase
 
         // The toast to all the URLs comes first, and the refresh of one URL (as an entity change
         // at the commit) after it.
-        $streams->toPage('App\Ui\Push\GuestbookPage')->toast('Someone signed');
-        $streams->toPage('App\Ui\Push\GuestbookPage', ['room' => 'lobby'])->refresh('stats')->toast('In the lobby');
+        $streams->toPage('App\Ui\Push\GuestbookPage')->toast->show('Someone signed');
+        $streams->toPage('App\Ui\Push\GuestbookPage', ['room' => 'lobby'])->refresh('stats')->toast->show('In the lobby');
         $streams->flush();
 
         $updates = $this->updates();
@@ -458,6 +479,93 @@ final class StreamTest extends KernelTestCase
         self::assertCount(3, $updates);
     }
 
+    public function testEachTypeOfAPushedToastHasAMethodAndTheChainGoesOn(): void
+    {
+        $streams = static::getContainer()->get('phem.streams');
+        \assert($streams instanceof Streams);
+        $topics = static::getContainer()->get('phem.topics');
+        \assert($topics instanceof Topics);
+
+        $page = $streams->toPage('App\Ui\Push\GuestbookPage', ['room' => 'lobby']);
+        self::assertSame($page, $page->toast->info('a'));
+
+        $page->toast->success('b')->toast->warning('c')->toast->error('d', title: 'Guestbook', toSender: true)->refresh('stats');
+        $streams->flush();
+
+        // The refresh goes out first, and the toasts of the topic after it, in one update.
+        $updates = $this->updates();
+        $lobby = [$topics->toPage('App\Ui\Push\GuestbookPage', ['room' => 'lobby'])];
+        self::assertCount(2, $updates);
+        self::assertSame($lobby, $updates[0]['topics']);
+        self::assertSame('<turbo-stream action="phem-refresh" target="stats"></turbo-stream>', $updates[0]['data']);
+        self::assertSame($lobby, $updates[1]['topics']);
+
+        preg_match_all('/data-phem-toast="([^"]*)"/', $updates[1]['data'], $matches);
+        $toasts = array_map(static fn (string $detail): array => json_decode(html_entity_decode($detail), true, flags: \JSON_THROW_ON_ERROR), $matches[1]);
+        self::assertSame([
+            ['message' => 'a', 'type' => 'info'],
+            ['message' => 'b', 'type' => 'success'],
+            ['message' => 'c', 'type' => 'warning'],
+            ['message' => 'd', 'type' => 'error', 'title' => 'Guestbook'],
+        ], $toasts);
+    }
+
+    /**
+     * @param 'info'|'success'|'warning'|'error' $method
+     */
+    #[DataProvider('provideToastTypes')]
+    public function testEachTypeMethodOfAPushedToastGivesAllTheOptionsToShow(string $method, ToastType $type): void
+    {
+        $streams = static::getContainer()->get('phem.streams');
+        \assert($streams instanceof Streams);
+        $sender = static::getContainer()->get('phem.sender_token');
+        \assert($sender instanceof SenderToken);
+
+        // In an event: a toast with no `$toSender` gets the token of the event.
+        $sender->startEvent();
+        $page = $streams->toPage('App\Ui\Push\GuestbookPage', ['room' => 'lobby']);
+        $page->toast->{$method}('Moved', 4000, 'Board', 'move-7', 'Undo', ['card' => 7], 'card-7', 'board');
+        $page->toast->{$method}('Moved', toSender: true);
+        $streams->flush();
+        $sender->endEvent();
+
+        $updates = $this->updates();
+        self::assertCount(1, $updates);
+        preg_match_all('/<turbo-stream ([^>]*)>/', $updates[0]['data'], $matches);
+        self::assertCount(2, $matches[1]);
+        self::assertStringContainsString('data-phem-sender="'.$sender->issued().'"', $matches[1][0]);
+        self::assertStringNotContainsString('data-phem-sender', $matches[1][1]);
+
+        preg_match_all('/data-phem-toast="([^"]*)"/', $updates[0]['data'], $matches);
+        $toasts = array_map(static fn (string $detail): array => json_decode(html_entity_decode($detail), true, flags: \JSON_THROW_ON_ERROR), $matches[1]);
+        self::assertSame([
+            ['message' => 'Moved', 'type' => $type->value, 'duration' => 4000, 'title' => 'Board', 'id' => 'move-7', 'action' => 'Undo', 'anchor' => 'card-7', 'viewport' => 'board', 'data' => ['card' => 7]],
+            ['message' => 'Moved', 'type' => $type->value],
+        ], $toasts);
+    }
+
+    /**
+     * @return iterable<string, array{string, ToastType}>
+     */
+    public static function provideToastTypes(): iterable
+    {
+        yield 'info' => ['info', ToastType::Info];
+        yield 'success' => ['success', ToastType::Success];
+        yield 'warning' => ['warning', ToastType::Warning];
+        yield 'error' => ['error', ToastType::Error];
+    }
+
+    public function testTheStreamsOfAPageKeepNoReferenceToTheirToasts(): void
+    {
+        $streams = static::getContainer()->get('phem.streams');
+        \assert($streams instanceof Streams);
+
+        // A loose comparison throws on a reference cycle ("Nesting level too deep").
+        $page = $streams->toPage('App\Ui\Push\GuestbookPage', ['room' => 'lobby']);
+        self::assertTrue($page == $streams->toPage('App\Ui\Push\GuestbookPage', ['room' => 'lobby']));
+        self::assertSame($page, $page->toast->show('a'));
+    }
+
     public function testAPushedToastThatJsonCannotEncodeIsAnInvalidArgument(): void
     {
         $this->expectException(\InvalidArgumentException::class);
@@ -465,7 +573,7 @@ final class StreamTest extends KernelTestCase
 
         $streams = static::getContainer()->get('phem.streams');
         \assert($streams instanceof Streams);
-        $streams->toPage('App\Ui\Push\GuestbookPage')->toast('Done', data: ['ratio' => \NAN]);
+        $streams->toPage('App\Ui\Push\GuestbookPage')->toast->show('Done', data: ['ratio' => \NAN]);
     }
 
     public function testAPushedToastHasAMessage(): void
@@ -475,7 +583,7 @@ final class StreamTest extends KernelTestCase
 
         $streams = static::getContainer()->get('phem.streams');
         \assert($streams instanceof Streams);
-        $streams->toPage('App\Ui\Push\GuestbookPage')->toast(' ');
+        $streams->toPage('App\Ui\Push\GuestbookPage')->toast->show(' ');
     }
 
     public function testAnotherActionKeepsAnEmptyTarget(): void

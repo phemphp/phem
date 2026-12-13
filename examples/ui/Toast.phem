@@ -3,7 +3,7 @@
 namespace Phem\Ui\Examples;
 
 use Phem\Attribute\{Component, State};
-use Phem\{Event, Node, Reply, ToastType};
+use Phem\{Event, Node, Reply};
 use Phem\Ui\{Button, ToastViewport};
 
 use function Phem\Ui\{ToastClose, ToastContent, ToastData, ToastDescription, ToastRoot, ToastTitle};
@@ -21,7 +21,7 @@ final class ToastHeroDemo
     public function create(Reply $reply): void
     {
         ++$this->count;
-        $reply->toast(
+        $reply->toast->show(
             'This is a toast notification.',
             title: 'Toast '.$this->count.' created',
         );
@@ -102,7 +102,7 @@ final class ToastPositionDemo
     public function create(Reply $reply): void
     {
         ++$this->count;
-        $reply->toast(
+        $reply->toast->show(
             'This is a toast notification.',
             title: 'Toast '.$this->count.' created',
             viewport: 'top',
@@ -134,9 +134,8 @@ final class ToastUndoDemo
     /** A toast with an action button. */
     public function perform(Reply $reply): void
     {
-        $reply->toast(
+        $reply->toast->success(
             'You can undo this action.',
-            ToastType::Success,
             10000,
             'Action performed',
             action: 'Undo',
@@ -148,7 +147,7 @@ final class ToastUndoDemo
     public function undo(Event $e, Reply $reply): void
     {
         if ('Undo' === ($e->detail['action'] ?? null)) {
-            $reply->toast('Action undone', viewport: 'undo');
+            $reply->toast->show('Action undone', viewport: 'undo');
         }
     }
 
@@ -188,9 +187,9 @@ final class ToastPromiseDemo
         usleep(2_000_000);
 
         if (random_int(1, 10) <= 7) {
-            $reply->toast('Success: operation completed', ToastType::Success, id: $id, viewport: 'promise');
+            $reply->toast->success('Success: operation completed', id: $id, viewport: 'promise');
         } else {
-            $reply->toast('Error: operation failed', ToastType::Error, id: $id, viewport: 'promise');
+            $reply->toast->error('Error: operation failed', id: $id, viewport: 'promise');
         }
     }
 
@@ -225,7 +224,7 @@ final class ToastCustomDemo
     /** A toast with data for the template. */
     public function create(Reply $reply): void
     {
-        $reply->toast(
+        $reply->toast->show(
             'Toast with custom data',
             data: ['userId' => '123'],
             viewport: 'custom',
@@ -266,7 +265,7 @@ final class ToastDeduplicatedDemo
     /** The same id updates the toast on the screen. */
     public function save(Reply $reply): void
     {
-        $reply->toast(
+        $reply->toast->show(
             'Click again while it is visible to replay the pulse.',
             title: 'Draft saved',
             id: 'save-status',
@@ -320,7 +319,7 @@ final class ToastVaryingHeightsDemo
     public function create(Reply $reply): void
     {
         ++$this->count;
-        $reply->toast(
+        $reply->toast->show(
             self::TEXTS[random_int(0, \count(self::TEXTS) - 1)],
             title: 'Toast '.$this->count.' created',
             viewport: 'varying',

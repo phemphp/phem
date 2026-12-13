@@ -177,13 +177,12 @@ This covers refreshes published while the handlers run, from the handler itself,
 
 ## Show a Toast in Other Browsers
 
-A refresh shows other viewers the new data, but not who changed it. Push a toast with `toast()` to tell them. It takes the same arguments as [`$reply->toast()`](controllers.md#show-toast-messages):
+A refresh shows other viewers the new data, but not who changed it. Push a toast with the `toast` property to tell them. It has the same methods as [`$reply->toast`](controllers.md#show-toast-messages) (`info()`, `success()`, `warning()`, `error()` and `show()`), with one more argument, `toSender`. Each method returns the streams, so the chain goes on after the toast: `->toast->info('PHEM-12 is archived')->remove('task-12')`.
 
 ```php
 use Phem\Attribute\{Broadcast, Component, Page, Path, Prop, Transactional};
 use Phem\Reply;
 use Phem\Stream\Streams;
-use Phem\ToastType;
 use Symfony\Bundle\SecurityBundle\Security;
 
 #[Page('/projects/{key:project}/board'), Broadcast(on: [Task::class])]
@@ -209,10 +208,10 @@ final class TaskCard
     public function review(Reply $reply): void
     {
         $this->task->status = TaskStatus::Review;
-        $reply->toast($this->task->code.' moved to Review', ToastType::Success);
+        $reply->toast->success($this->task->code.' moved to Review');
 
         $this->streams->toPage(BoardPage::class, ['project' => $this->task->project])
-            ->toast($this->security->getUser()?->getUserIdentifier().' moved '.$this->task->code.' to Review', title: 'Board');
+            ->toast->show($this->security->getUser()?->getUserIdentifier().' moved '.$this->task->code.' to Review', title: 'Board');
     }
 }
 ```
@@ -223,10 +222,10 @@ The rules:
 
 - **The toast shows after the refresh.** Phem publishes a request's toasts after its other updates, on every topic, and the browser waits until the refreshes and stream actions it got before the toast are done. So the toast describes the page the user sees, and an `anchor` can point to an element the refresh added.
 - **The page that sent the event skips it.** Like a refresh, a toast pushed during an event request carries that event's token, and that page already has its own reply. This includes the page under a [modal](pages.md#open-a-page-in-a-modal), and a page the handler redirects away from. Pass `toSender: true` to show it there too. A toast pushed from a command or a Messenger handler has no sender, so every browser shows it.
-- **`toComponent()` shows it only where the component is.** `toComponent(TaskCard::class, ['task' => $task])->toast(...)` shows on the pages that render that task's card after the refresh, and `toComponent(TaskCard::class)` on the pages with any card.
+- **`toComponent()` shows it only where the component is.** `toComponent(TaskCard::class, ['task' => $task])->toast->show(...)` shows on the pages that render that task's card after the refresh, and `toComponent(TaskCard::class)` on the pages with any card.
 - **No `phem-toast` element, no toast.** The page needs the [toast element](controllers.md#show-toast-messages), and `action` buttons call the `onCall` handler around it, as for a reply's toast.
 
-An empty message or an invalid argument throws an `InvalidArgumentException` when you call `toast()`, not when the push goes out.
+An empty message or an invalid argument throws an `InvalidArgumentException` when you call `show()` or a type method, not when the push goes out.
 
 > [!WARNING]
 > Every viewer of the page gets the same toast. Don't put data in it that only some users may see.

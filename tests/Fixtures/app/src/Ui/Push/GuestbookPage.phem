@@ -4,7 +4,7 @@ namespace App\Ui\Push;
 
 use Phem\Attribute\{Component, Page, Path, Prop, State, Broadcast, BroadcastKey};
 use Phem\Event;
-use Phem\{Node, Reply, ToastType};
+use Phem\{Node, Reply};
 use Phem\Stream\Streams;
 use Phem\Tests\Fixtures\Guestbook;
 use Symfony\Component\HttpFoundation\RedirectResponse;
@@ -172,22 +172,22 @@ final class GuestbookForm
     // the event shows its own toast.
     public function wave(Reply $reply): void
     {
-        $reply->toast('You waved');
+        $reply->toast->show('You waved');
         $this->streams->toPage(GuestbookPage::class, ['room' => $this->room])
             ->refresh('stats')
-            ->toast('Someone waved', ToastType::Info, title: 'Guestbook', anchor: 'stats');
+            ->toast->info('Someone waved', title: 'Guestbook', anchor: 'stats');
     }
 
     // A toast that the browser of the event shows too.
     public function shout(): void
     {
-        $this->streams->toPage(GuestbookPage::class, ['room' => $this->room])->toast('Listen, everyone', toSender: true);
+        $this->streams->toPage(GuestbookPage::class, ['room' => $this->room])->toast->warning('Listen, everyone', toSender: true);
     }
 
     // A toast of a handler that redirects: the page that leaves does not show it.
     public function leave(): RedirectResponse
     {
-        $this->streams->toPage(GuestbookPage::class, ['room' => $this->room])->toast('Someone left');
+        $this->streams->toPage(GuestbookPage::class, ['room' => $this->room])->toast->show('Someone left');
 
         return new RedirectResponse('/guestbook/kitchen');
     }

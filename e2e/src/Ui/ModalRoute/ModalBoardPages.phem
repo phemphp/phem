@@ -3,7 +3,7 @@
 namespace App\Ui\ModalRoute;
 
 use Phem\Attribute\{Broadcast, Component, Header, Page, Path, Prop, State};
-use Phem\{Head, Html, Node, RedirectTo, Reply, ToastType};
+use Phem\{Head, Html, Node, RedirectTo, Reply};
 use Phem\Stream\Streams;
 
 use function App\Ui\Layout\Document;
@@ -23,7 +23,7 @@ final class ModalBoardPage
     public function ping(): void
     {
         ++$this->pings;
-        $this->streams->toPage(self::class, ['board' => $this->board])->toast('Ping', toSender: true);
+        $this->streams->toPage(self::class, ['board' => $this->board])->toast->show('Ping', toSender: true);
     }
 
     public function render(): Node
@@ -79,15 +79,15 @@ final class ModalTaskForm
 
     public function save(Reply $reply): void
     {
-        $reply->toast('Saved', ToastType::Success);
+        $reply->toast->success('Saved');
 
         $this->streams->toPage(ModalBoardPage::class, ['board' => $this->board])
-            ->toast('Mo edited PHEM-12: '.$this->title, title: 'Board');
+            ->toast->show('Mo edited PHEM-12: '.$this->title, title: 'Board');
     }
 
     public function saveAndClose(Reply $reply): RedirectTo
     {
-        $reply->toast('Saved and closed', ToastType::Success);
+        $reply->toast->success('Saved and closed');
 
         return new RedirectTo(ModalBoardPage::class, ['board' => $this->board]);
     }

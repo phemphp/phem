@@ -21,7 +21,12 @@ namespace Phem;
  */
 final class Reply
 {
-    private readonly Toasts $toasts;
+    /**
+     * Shows toast messages after the morph (see Phem\Toasts): `$reply->toast->error('No stock')`,
+     * with a method for each type, or `$reply->toast->show('Saved')` for a toast with no type.
+     */
+    public readonly Toasts $toast;
+
     private readonly Announcements $announcements;
     private bool $refresh = false;
     private bool $clearFiles = false;
@@ -34,44 +39,8 @@ final class Reply
         private readonly BrowserEventDispatcher $dispatcher,
         private readonly BrowserHistory $history = new BrowserHistory(),
     ) {
-        $this->toasts = new Toasts($dispatcher);
+        $this->toast = new Toasts($dispatcher);
         $this->announcements = new Announcements($dispatcher);
-    }
-
-    /**
-     * Shows a toast message after the morph (see Phem\Toasts):
-     * `$reply->toast('No stock', ToastType::Error)`.
-     *
-     * @param ToastType|null             $type     a type, or null for a toast with no type
-     * @param int|null                   $duration the time on the screen in ms, `0` to keep the
-     *                                             toast until its close button, or null for the
-     *                                             `duration` value of the controller
-     * @param string|null                $title    a short title above the message
-     * @param string|null                $id       a toast with the id of a toast on the screen
-     *                                             updates it
-     * @param string|null                $action   the label of an action button, for the `onCall`
-     *                                             handler around the toasts
-     * @param array<string, scalar|null> $data     the fields of the toast, and the data of its action
-     * @param string|null                $anchor   the `id` of an element: the toast shows next to it
-     * @param string|null                $viewport the `name` of the `phem-toast` element that
-     *                                             shows the toast
-     *
-     * @throws \InvalidArgumentException for an empty message, an empty title (id, action, anchor,
-     *                                   viewport), data that is not a map of scalars, or a
-     *                                   duration out of range
-     */
-    public function toast(
-        string $message,
-        ?ToastType $type = null,
-        ?int $duration = null,
-        ?string $title = null,
-        ?string $id = null,
-        ?string $action = null,
-        array $data = [],
-        ?string $anchor = null,
-        ?string $viewport = null,
-    ): void {
-        $this->toasts->show($message, $type, $duration, $title, $id, $action, $data, $anchor, $viewport);
     }
 
     /**

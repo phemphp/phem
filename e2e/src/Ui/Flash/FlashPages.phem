@@ -3,7 +3,7 @@
 namespace App\Ui\Flash;
 
 use Phem\Attribute\Page;
-use Phem\{Head, Node, RedirectTo, Reply, Toasts, ToastType};
+use Phem\{Head, Node, RedirectTo, Reply, Toasts};
 use Symfony\Component\HttpFoundation\RedirectResponse;
 
 use function App\Ui\Layout\Document;
@@ -32,7 +32,7 @@ final class FlashItemPage
 {
     public function delete(Reply $reply): RedirectTo
     {
-        $reply->toast('The item is deleted.', ToastType::Success);
+        $reply->toast->success('The item is deleted.');
         $reply->dispatch('item-deleted', ['id' => 7]);
 
         return new RedirectTo(FlashListPage(...));
@@ -40,7 +40,7 @@ final class FlashItemPage
 
     public function archive(Reply $reply): RedirectResponse
     {
-        $reply->toast('The item is archived.');
+        $reply->toast->show('The item is archived.');
 
         return new RedirectResponse('/flash/reload');
     }

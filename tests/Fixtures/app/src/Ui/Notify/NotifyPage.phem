@@ -9,7 +9,6 @@ use Phem\Event;
 use Phem\Node;
 use Phem\Reply;
 use Phem\Toasts;
-use Phem\ToastType;
 use Phem\Tests\Fixtures\Greeter;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 
@@ -55,7 +54,7 @@ final class Notifier
 
     public function toast(Reply $reply): void
     {
-        $reply->toast('Saved', ToastType::Success);
+        $reply->toast->success('Saved');
     }
 
     // No Reply parameter: the injected toasts service.
@@ -67,7 +66,7 @@ final class Notifier
     // A toast with a title.
     public function export(Reply $reply): void
     {
-        $reply->toast('The file is in your downloads.', ToastType::Success, title: 'Export complete');
+        $reply->toast->success('The file is in your downloads.', title: 'Export complete');
     }
 
     // Toast details that the phem-toast controller reads in its own way.

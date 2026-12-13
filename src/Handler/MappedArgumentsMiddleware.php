@@ -18,7 +18,6 @@ use Phem\Form\ArgumentMapper;
 use Phem\Form\InvalidInput;
 use Phem\Reply;
 use Phem\State\StateValidator;
-use Phem\ToastType;
 use Symfony\Component\HttpKernel\ControllerMetadata\ArgumentMetadata;
 
 /**
@@ -80,7 +79,7 @@ final class MappedArgumentsMiddleware implements HandlerMiddleware
         $message = array_find($errors, static fn (string $error): bool => '' !== trim($error));
 
         if (!$this->validator->mapped($component, $errors) && null !== $message) {
-            $reply->toast($message, ToastType::Error);
+            $reply->toast->error($message);
         }
 
         return null;

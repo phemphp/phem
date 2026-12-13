@@ -8,6 +8,19 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- **Breaking** `Reply::toast()` is replaced by the `Reply::$toast` property, with a method for
+  each toast type, as `Phem\Toasts` has. `$reply->toast('Saved', ToastType::Success)` becomes
+  `$reply->toast->success('Saved')`, and `$reply->toast('Saved')` (no type) becomes
+  `$reply->toast->show('Saved')`. `show()` still takes a `ToastType` for a type in a variable.
+- **Breaking** `PageStreams::toast()` is replaced by the `PageStreams::$toast` property
+  (`Phem\Stream\PageToasts`), with the same methods and `toSender`. Each method returns the
+  streams, so the chain goes on:
+  `$streams->toPage(BoardPage::class)->refresh()->toast('Task moved', ToastType::Success, title: 'Board')`
+  becomes `$streams->toPage(BoardPage::class)->refresh()->toast->success('Task moved', title: 'Board')`.
+- `Toasts::info()`, `success()`, `warning()` and `error()` take all the options of `show()`, in
+  the same order: the duration, the title, the `id`, the `action`, the `data`, the `anchor` and
+  the `viewport`. Before, they took only the duration and the title.
+
 ## 0.24.2 (2026-12-11)
 
 - A click on the trigger of a menu or a popover that just opened on hover (`openOnHover`) no
