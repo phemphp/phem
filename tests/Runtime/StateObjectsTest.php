@@ -232,6 +232,30 @@ final class StateObjectsTest extends TestCase
         self::objects()->toState($draft, TypedState::class, 'draft');
     }
 
+    public function testAListInALostObjectIsChecked(): void
+    {
+        $this->expectException(\LogicException::class);
+        $this->expectExceptionMessage('<TypedState> keeps a PetToy object in #[State] $draft.box.items.0, but the next event gets an array: the Serializer does not know its type. Give TypedBox::$items a "@var list<PetToy>" tag');
+
+        self::objects()->toState(new BoxHolder(new TypedBox()), TypedState::class, 'draft');
+    }
+
+    public function testANewClassOfAnObjectOutOfAnArrayIsCheckedAgain(): void
+    {
+        $roundTrip = new StateRoundTrip();
+        $typed = new BoxHolder(new TypedBox());
+        $roundTrip->check($typed, [], static fn (): object => $typed, TypedState::class, 'draft');
+
+        $untyped = new BoxHolder(new UntypedBox());
+        $lost = new BoxHolder(new UntypedBox());
+        $lost->box->items = [['name' => '']];
+
+        $this->expectException(\LogicException::class);
+        $this->expectExceptionMessage('<TypedState> keeps a PetToy object in #[State] $draft.box.items.0, but the next event gets an array');
+
+        $roundTrip->check($untyped, [], static fn (): object => $lost, TypedState::class, 'draft');
+    }
+
     public function testAValueWithNoObjectInAnArrayIsNotRestored(): void
     {
         $restores = new \ArrayObject();
@@ -538,5 +562,38 @@ final class Shapes
     public function __construct()
     {
         $this->shapes = [new Circle()];
+    }
+}
+
+/** A box with a list of objects. */
+final class TypedBox
+{
+    /** @var list<PetToy> */
+    public array $items;
+
+    public function __construct()
+    {
+        $this->items = [new PetToy()];
+    }
+}
+
+/** A box with a list of objects and no `@var` tag. */
+final class UntypedBox
+{
+    /** @phpstan-ignore missingType.iterableValue (no item type: the Serializer gives arrays) */
+    public array $items;
+
+    public function __construct()
+    {
+        $this->items = [new PetToy()];
+    }
+}
+
+/** A box in a property with no class type: the Serializer gives an array for it. */
+final class BoxHolder
+{
+    public function __construct(
+        public mixed $box,
+    ) {
     }
 }

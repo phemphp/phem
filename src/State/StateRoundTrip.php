@@ -22,8 +22,9 @@ use Phem\Binding\ComponentName;
  * it can't restore (no `@var` tag, an array shape, another class in the list) gives arrays or
  * other objects on the next event, with no error.
  *
- * A check runs once for each layout of the objects in the arrays: the class of the object, and
- * the path and the class of each object in an array (the numeric keys count as one).
+ * A check runs once for each layout of the objects: the path and the class of each object, when
+ * one of them is in an array (the numeric keys count as one). The class of an object out of an
+ * array counts too: it gives the types of the arrays in it.
  */
 final class StateRoundTrip
 {
@@ -49,7 +50,8 @@ final class StateRoundTrip
     {
         $layout = [];
         self::layout($value, '', false, $layout, new \SplObjectStorage());
-        if ([] === $layout) {
+        $inArrays = array_keys($layout, true, true);
+        if ([] === $inArrays) {
             return;
         }
 
@@ -61,7 +63,7 @@ final class StateRoundTrip
         try {
             $restored = $restore(json_decode(json_encode($state, self::FLAGS), true, 512, \JSON_THROW_ON_ERROR));
         } catch (\Throwable $e) {
-            $class = ComponentName::short(reset($layout));
+            $class = ComponentName::short(substr($inArrays[0], strrpos($inArrays[0], ':') + 1));
 
             throw new \LogicException(\sprintf('<%s> keeps %s objects in arrays of #[State] $%s, but the Serializer cannot restore them on the next event (%s). Keep the objects of an array in a list or a map of one class, like "@var list<%s>", or map the classes with #[DiscriminatorMap].', ComponentName::short($component), $class, $property, $e->getMessage(), $class), 0, $e);
         }
@@ -76,9 +78,9 @@ final class StateRoundTrip
     }
 
     /**
-     * The path and the class of each object in an array, at any depth.
+     * The path and the class of each object, at any depth: true for an object in an array.
      *
-     * @param array<string, class-string>     $layout
+     * @param array<string, bool>             $layout
      * @param \SplObjectStorage<object, null> $seen   the objects of the path, against a cycle
      */
     private static function layout(mixed $value, string $path, bool $inArray, array &$layout, \SplObjectStorage $seen): void
@@ -95,9 +97,7 @@ final class StateRoundTrip
             return;
         }
 
-        if ($inArray) {
-            $layout[$path.':'.$value::class] = $value::class;
-        }
+        $layout[$path.':'.$value::class] = $inArray;
 
         if ($value instanceof \UnitEnum) {
             return;
@@ -135,13 +135,18 @@ final class StateRoundTrip
             throw new \LogicException(self::lost($value, $restored, $path, $owner, $property, $component));
         }
 
-        if ($value instanceof \UnitEnum || !\is_object($restored)) {
+        if ($value instanceof \UnitEnum) {
             return;
         }
 
         $seen->offsetSet($value);
 
-        $restoredProperties = self::properties($restored);
+        // A lost object (an array or null) still has the objects of its arrays to check.
+        $restoredProperties = match (true) {
+            \is_object($restored) => self::properties($restored),
+            \is_array($restored) => $restored,
+            default => [],
+        };
         foreach (self::properties($value) as $name => $item) {
             self::compare($item, $restoredProperties[$name] ?? null, $path.'.'.$name, $value, $name, false, $component, $seen);
         }
