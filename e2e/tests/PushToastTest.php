@@ -18,8 +18,9 @@ use Playwright\Page\PageInterface;
 use function Playwright\Testing\expect;
 
 /**
- * A toast of a push (`$streams->toPage(...)->toast()`) in two browsers: the other browser shows it
- * after the refresh of the same push, and the browser of the event shows only its own reply.
+ * A toast of a push (`$streams->toPage(...)->toast->info()`) in two browsers: the other browser
+ * shows it after the refresh of the same push, and the browser of the event shows only its own
+ * reply.
  */
 final class PushToastTest extends E2eTestCase
 {

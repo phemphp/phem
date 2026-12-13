@@ -14,14 +14,12 @@ declare(strict_types=1);
 namespace Phem\Stream;
 
 use Phem\Node;
-use Phem\Toast;
-use Phem\ToastType;
 
 /**
  * The streams to one topic (see Streams::toPage() and Streams::toComponent()). Each method takes
  * the id of the target element in the page, and returns the same object for the next stream.
  * refresh() can also take no target: the component of Streams::toComponent(), or the page.
- * toast() takes no target: it shows in the `phem-toast` element of the page.
+ * `$toast` takes no target: it shows in the `phem-toast` element of the page.
  */
 final class PageStreams
 {
@@ -37,6 +35,15 @@ final class PageStreams
         public readonly ?string $key = null,
         public readonly ?string $component = null,
     ) {
+    }
+
+    /**
+     * The toasts of the push, in the `phem-toast` element of each page (see PageToasts):
+     * `->toast->success('Ana moved PHEM-12 to Review', title: 'Board')`. A new object at each
+     * read: the streams keep no reference to it.
+     */
+    public PageToasts $toast {
+        get => new PageToasts($this->streams, $this);
     }
 
     /**
@@ -130,57 +137,6 @@ final class PageStreams
         }
 
         $this->streams->add($this->topic, null !== $target ? new TurboStream(TurboStream::REFRESH, $target) : $this->own());
-
-        return $this;
-    }
-
-    /**
-     * Shows a toast in each browser, in its `phem-toast` element, as Phem\Reply::toast() does in
-     * the browser of an event: `->toast('Ana moved PHEM-12 to Review', title: 'Board')`. The
-     * toast shows after the refreshes of the same request, also on other topics. The streams of
-     * Streams::toComponent() show it only in the pages with an instance of the component (of its
-     * key) after these refreshes.
-     *
-     * The browser that sent the event of the request does not show it: it gets its own reply.
-     * With `$toSender`, it shows it too. The same toast goes to all the viewers: do not push data
-     * for one user only.
-     *
-     * @param ToastType|null             $type     a type, or null for a toast with no type
-     * @param int|null                   $duration the time on the screen in ms, `0` to keep the
-     *                                             toast until its close button, or null for the
-     *                                             `duration` value of the controller
-     * @param string|null                $title    a short title above the message
-     * @param string|null                $id       a toast with the id of a toast on the screen
-     *                                             updates it
-     * @param string|null                $action   the label of an action button, for the `onCall`
-     *                                             handler around the toasts of the page
-     * @param array<string, scalar|null> $data     the fields of the toast, and the data of its action
-     * @param string|null                $anchor   the `id` of an element of the page: the toast
-     *                                             shows next to it
-     * @param string|null                $viewport the `name` of the `phem-toast` element that
-     *                                             shows the toast
-     * @param bool                       $toSender the browser that sent the event shows it too
-     *
-     * @throws \InvalidArgumentException for an empty message, an empty title (id, action, anchor,
-     *                                   viewport), data that is not a map of scalars, a duration
-     *                                   out of range, or a toast that JSON cannot encode
-     */
-    public function toast(
-        string $message,
-        ?ToastType $type = null,
-        ?int $duration = null,
-        ?string $title = null,
-        ?string $id = null,
-        ?string $action = null,
-        array $data = [],
-        ?string $anchor = null,
-        ?string $viewport = null,
-        bool $toSender = false,
-    ): self {
-        $toast = Toast::create($message, $type, $duration, $title, $id, $action, $data, $anchor, $viewport);
-        $targets = null !== $this->key ? BroadcastKeys::selector($this->key) : null;
-
-        $this->streams->toast($this->topic, $targets, $toast, $toSender);
 
         return $this;
     }

@@ -4,7 +4,7 @@ namespace App\Ui\PushToast;
 
 use App\Guestbook;
 use Phem\Attribute\{Component, Page, Path, Prop, State, Broadcast};
-use Phem\{Head, Node, Reply, ToastType};
+use Phem\{Head, Node, Reply};
 use Phem\Stream\Streams;
 
 use function App\Ui\Layout\Document;
@@ -48,11 +48,11 @@ final class PushToastForm
     public function sign(Reply $reply): void
     {
         $this->guestbook->add($this->room, $this->text);
-        $reply->toast('You signed', ToastType::Success);
+        $reply->toast->success('You signed');
 
         $this->streams->toPage(PushToastPage::class, ['room' => $this->room])
             ->refresh('stats')
-            ->toast('Someone signed: '.$this->text, ToastType::Info, title: 'Guestbook');
+            ->toast->info('Someone signed: '.$this->text, title: 'Guestbook');
 
         $this->text = '';
     }

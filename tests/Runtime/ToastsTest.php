@@ -17,6 +17,7 @@ use Phem\BrowserEventDispatcher;
 use Phem\Toast;
 use Phem\Toasts;
 use Phem\ToastType;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 final class ToastsTest extends TestCase
@@ -79,6 +80,44 @@ final class ToastsTest extends TestCase
             ['name' => 'toast', 'detail' => ['message' => 'You can undo this action.', 'type' => 'success', 'duration' => 10000, 'title' => 'Action performed', 'id' => 'delete-7', 'action' => 'Undo', 'data' => ['item' => 7]]],
             ['name' => 'toast', 'detail' => ['message' => 'Copied', 'duration' => 1500, 'anchor' => 'copy-button', 'viewport' => 'anchored']],
         ], $dispatcher->dispatched());
+    }
+
+    public function testEachTypeMethodTakesTheOptionsOfShow(): void
+    {
+        $dispatcher = new BrowserEventDispatcher();
+        $toasts = new Toasts($dispatcher);
+        $toasts->success('You can undo this action.', 10000, 'Action performed', id: 'delete-7', action: 'Undo', data: ['item' => 7], anchor: 'row-7', viewport: 'undo');
+        $toasts->error('Copied', 1500, anchor: 'copy-button', viewport: 'anchored');
+
+        self::assertSame([
+            ['name' => 'toast', 'detail' => ['message' => 'You can undo this action.', 'type' => 'success', 'duration' => 10000, 'title' => 'Action performed', 'id' => 'delete-7', 'action' => 'Undo', 'anchor' => 'row-7', 'viewport' => 'undo', 'data' => ['item' => 7]]],
+            ['name' => 'toast', 'detail' => ['message' => 'Copied', 'type' => 'error', 'duration' => 1500, 'anchor' => 'copy-button', 'viewport' => 'anchored']],
+        ], $dispatcher->dispatched());
+    }
+
+    /**
+     * @param 'info'|'success'|'warning'|'error' $method
+     */
+    #[DataProvider('provideTypes')]
+    public function testEachTypeMethodGivesAllTheOptionsToShow(string $method, ToastType $type): void
+    {
+        $dispatcher = new BrowserEventDispatcher();
+        new Toasts($dispatcher)->{$method}('Moved', 4000, 'Board', 'move-7', 'Undo', ['card' => 7], 'card-7', 'board');
+
+        self::assertSame([
+            ['name' => 'toast', 'detail' => ['message' => 'Moved', 'type' => $type->value, 'duration' => 4000, 'title' => 'Board', 'id' => 'move-7', 'action' => 'Undo', 'anchor' => 'card-7', 'viewport' => 'board', 'data' => ['card' => 7]]],
+        ], $dispatcher->dispatched());
+    }
+
+    /**
+     * @return iterable<string, array{string, ToastType}>
+     */
+    public static function provideTypes(): iterable
+    {
+        yield 'info' => ['info', ToastType::Info];
+        yield 'success' => ['success', ToastType::Success];
+        yield 'warning' => ['warning', ToastType::Warning];
+        yield 'error' => ['error', ToastType::Error];
     }
 
     public function testShowRejectsAnEmptyOption(): void

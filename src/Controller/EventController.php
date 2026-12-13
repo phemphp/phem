@@ -232,7 +232,7 @@ final class EventController
         $data = ['streams' => $this->streams->updates($tree->changedFibers(), $tree->shape).$this->feeds->of($tree), 'changes' => $changes, 'signature' => $signature, 'query' => ['values' => (object) $query['values'], 'push' => $query['push']], 'events' => $this->browserEvents($request, self::byUser($payload))];
 
         // The refreshes of this event skip the fibers that it rendered, in this browser, and its
-        // toasts do not show (see Phem\Stream\PageStreams::toast()). With no refresh, there is no
+        // toasts do not show (see Phem\Stream\PageToasts). With no refresh, there is no
         // `rendered`: the browser syncs its other tabs itself (see TabSync).
         if (null !== $token = $this->sender->issued()) {
             $data['sender'] = $token;
@@ -336,7 +336,7 @@ final class EventController
     /**
      * The answer of a redirect: its URL and the browser events for the next page, with the
      * headers and the cookies of the redirect response. The token of the event (`sender`): the
-     * page that leaves does not show the toasts of the event (see Phem\Stream\PageStreams::toast()).
+     * page that leaves does not show the toasts of the event (see Phem\Stream\PageToasts).
      *
      * @param list<array{name: string, detail: mixed}> $events
      */

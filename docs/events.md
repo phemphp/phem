@@ -64,7 +64,7 @@ final class PhotoForm
         $this->photos->store($e->files['photo']);
 
         $reply->clearFiles();
-        $reply->toast('Saved');
+        $reply->toast->show('Saved');
     }
 
     public function render(): Node
@@ -260,11 +260,11 @@ A handler resolves its parameters the way a Symfony controller action does. Besi
 public function save(Event $e, Reply $reply, NoteRepository $notes, #[CurrentUser] User $user): void
 {
     $notes->add($user, $e->value);
-    $reply->toast('Saved');
+    $reply->toast->show('Saved');
 }
 ```
 
-A closure in `render()` gets the same parameters except services: type them, as in `fn (Reply $reply) => $reply->toast('Copied')`, and inject services through the constructor.
+A closure in `render()` gets the same parameters except services: type them, as in `fn (Reply $reply) => $reply->toast->show('Copied')`, and inject services through the constructor.
 
 A class component's `mount()` gets the same parameters, except the event and the reply (see [Use services in a component](components.md#use-services-in-a-component)). A handler or a `mount()` that the component inherits from a parent class gets its services too.
 
@@ -817,7 +817,7 @@ final class ReadOnlyMode implements HandlerMiddleware
     public function handle(\Closure $handler, Event $event, Reply $reply, \Closure $next): mixed
     {
         if ($this->maintenance->isOn()) {
-            $reply->toast('The site is read-only for a few minutes.', ToastType::Warning);
+            $reply->toast->warning('The site is read-only for a few minutes.');
 
             return null;
         }
@@ -866,7 +866,7 @@ The default is 0, outside the transaction. To run inside it, set a priority betw
 
 | Method | Effect |
 |---|---|
-| `$reply->toast('Saved')` | Shows a toast after the morph. It also takes a `ToastType`, a duration, a title and more (see [Show toast messages](controllers.md#show-toast-messages)) |
+| `$reply->toast->success('Saved')` | Shows a toast after the morph. It has `info()`, `success()`, `warning()`, `error()` and `show()` (no type), with a duration, a title and more (see [Show toast messages](controllers.md#show-toast-messages)) |
 | `$reply->announce('3 results')` | Tells a screen reader, with no toast (see [Announce a change to screen readers](#announce-a-change-to-screen-readers)) |
 | `$reply->dispatch('saved', ['id' => 1])` | Sends a browser event to your JavaScript (see [Send events to your JavaScript](#send-events-to-your-javascript)) |
 | `$reply->refresh()` | Renders the whole page after the handler |

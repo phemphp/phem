@@ -15,10 +15,11 @@ namespace Phem;
 
 /**
  * Shows toast messages after the response of an event: it sends a `phem:toast` browser event (see
- * Phem\BrowserEventDispatcher), and the `phem-toast` controller shows it. A handler calls
- * `$reply->toast()`. A component or a service that the handler calls gets this class with
- * autowiring: `$this->toasts->error('The schedule starts before it ends.')`. After a redirect,
- * the next page shows the toasts.
+ * Phem\BrowserEventDispatcher), and the `phem-toast` controller shows it. A component or a
+ * service that the handler calls gets this class with autowiring:
+ * `$this->toasts->error('The schedule starts before it ends.')`. A handler calls `$reply->toast`,
+ * the same methods: `$reply->toast->success('Saved')`. After a redirect, the next page shows the
+ * toasts.
  */
 final class Toasts
 {
@@ -63,23 +64,83 @@ final class Toasts
         $this->dispatcher->dispatch('toast', Toast::create($message, $type, $duration, $title, $id, $action, $data, $anchor, $viewport)->detail());
     }
 
-    public function info(string $message, ?int $duration = null, ?string $title = null): void
-    {
-        $this->show($message, ToastType::Info, $duration, $title);
+    /**
+     * A toast of the type info. The options are the options of show().
+     *
+     * @param array<string, scalar|null> $data
+     *
+     * @throws \InvalidArgumentException (see show())
+     */
+    public function info(
+        string $message,
+        ?int $duration = null,
+        ?string $title = null,
+        ?string $id = null,
+        ?string $action = null,
+        array $data = [],
+        ?string $anchor = null,
+        ?string $viewport = null,
+    ): void {
+        $this->show($message, ToastType::Info, $duration, $title, $id, $action, $data, $anchor, $viewport);
     }
 
-    public function success(string $message, ?int $duration = null, ?string $title = null): void
-    {
-        $this->show($message, ToastType::Success, $duration, $title);
+    /**
+     * A toast of the type success. The options are the options of show().
+     *
+     * @param array<string, scalar|null> $data
+     *
+     * @throws \InvalidArgumentException (see show())
+     */
+    public function success(
+        string $message,
+        ?int $duration = null,
+        ?string $title = null,
+        ?string $id = null,
+        ?string $action = null,
+        array $data = [],
+        ?string $anchor = null,
+        ?string $viewport = null,
+    ): void {
+        $this->show($message, ToastType::Success, $duration, $title, $id, $action, $data, $anchor, $viewport);
     }
 
-    public function warning(string $message, ?int $duration = null, ?string $title = null): void
-    {
-        $this->show($message, ToastType::Warning, $duration, $title);
+    /**
+     * A toast of the type warning. The options are the options of show().
+     *
+     * @param array<string, scalar|null> $data
+     *
+     * @throws \InvalidArgumentException (see show())
+     */
+    public function warning(
+        string $message,
+        ?int $duration = null,
+        ?string $title = null,
+        ?string $id = null,
+        ?string $action = null,
+        array $data = [],
+        ?string $anchor = null,
+        ?string $viewport = null,
+    ): void {
+        $this->show($message, ToastType::Warning, $duration, $title, $id, $action, $data, $anchor, $viewport);
     }
 
-    public function error(string $message, ?int $duration = null, ?string $title = null): void
-    {
-        $this->show($message, ToastType::Error, $duration, $title);
+    /**
+     * A toast of the type error. The options are the options of show().
+     *
+     * @param array<string, scalar|null> $data
+     *
+     * @throws \InvalidArgumentException (see show())
+     */
+    public function error(
+        string $message,
+        ?int $duration = null,
+        ?string $title = null,
+        ?string $id = null,
+        ?string $action = null,
+        array $data = [],
+        ?string $anchor = null,
+        ?string $viewport = null,
+    ): void {
+        $this->show($message, ToastType::Error, $duration, $title, $id, $action, $data, $anchor, $viewport);
     }
 }

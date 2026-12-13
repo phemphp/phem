@@ -25,7 +25,7 @@ use Symfony\Contracts\Service\ResetInterface;
  * Pushes Turbo Streams to the open pages with #[Broadcast], or with a component with
  * #[Broadcast], through the Mercure hub:
  * `$streams->toPage(GuestbookPage::class)->prepend('entries', <li>{{ entry.message }}</li>)`, or
- * a toast: `$streams->toPage(BoardPage::class)->toast('Ana moved PHEM-12')`.
+ * a toast: `$streams->toPage(BoardPage::class)->toast->show('Ana moved PHEM-12')`.
  *
  * The markup is plain markup: an event handler or a `phem:bind` in it throws, so use refresh()
  * for interactive content. The same markup goes to all the viewers of the page: do not push data
@@ -92,7 +92,7 @@ final class Streams implements ResetInterface
      * Publishes the streams that wait, one update for each topic, in their order. The toasts go
      * last, in their own updates: a browser gets the refreshes of all the topics before a toast,
      * also the refreshes of an entity change after the handler, so the toast waits for them (see
-     * PageStreams::toast()). Phem calls it at the end of a request, of a command, and of a message
+     * PageToasts). Phem calls it at the end of a request, of a command, and of a message
      * of a Messenger worker: call it in another long process.
      */
     public function flush(): void
@@ -134,7 +134,7 @@ final class Streams implements ResetInterface
      * SenderToken). The event renders the targets of its refreshes in its own page (see
      * SenderRefreshes).
      *
-     * @internal see PageStreams
+     * @internal see PageStreams and FeedPush
      */
     public function add(string $topic, TurboStream $stream): void
     {
@@ -154,7 +154,7 @@ final class Streams implements ResetInterface
      * @throws \InvalidArgumentException for a toast that JSON cannot encode (NAN, INF or text that
      *                                   is not UTF-8)
      *
-     * @internal see PageStreams
+     * @internal see PageToasts
      */
     public function toast(string $topic, ?string $targets, Toast $toast, bool $toSender): void
     {

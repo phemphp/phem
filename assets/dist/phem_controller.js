@@ -1798,7 +1798,7 @@ export default class PhemController extends Controller {
     this.showToasts()
   }
 
-  // Keeps the toast of a push (see Phem\Stream\PageStreams::toast()) in `toasts`, for
+  // Keeps the toast of a push (see Phem\Stream\PageToasts) in `toasts`, for
   // showToasts(). Not a toast of an event of this document (`data-phem-sender`, see `senders`):
   // the event showed its own toasts. Returns false: a toast makes no component stale.
   takeToast(stream, toasts) {

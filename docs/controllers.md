@@ -2656,26 +2656,27 @@ The root gets `data-palette`, and the chosen `option` is marked like a theme opt
 <div data-controller="phem-toast"></div>
 ```
 
-It shows the toasts from your handlers, failed events (`phem:error`) and rate limits (`phem:rate-limited`). A handler shows one with `$reply->toast()`:
+It shows the toasts from your handlers, failed events (`phem:error`) and rate limits (`phem:rate-limited`). A handler shows one with `$reply->toast`:
 
 ```php
 use Phem\Reply;
-use Phem\ToastType;
 
 public function save(Reply $reply): void
 {
     $this->orders->save($this->order);
-    $reply->toast('Saved', ToastType::Success);
+    $reply->toast->success('Saved');
 }
 ```
 
-The types are `ToastType::Info`, `Success`, `Warning` and `Error`. Without a type, the toast gets no `data-type`. The third argument sets the duration in milliseconds, and `0` keeps the toast until the user closes it:
+`$reply->toast` has a method per type: `info()`, `success()`, `warning()` and `error()`. For a toast with no type, call `show()`: the toast gets no `data-type`. `show()` also takes a `ToastType` as its second argument, for a type you have in a variable: `$reply->toast->show($message, $type)`.
+
+The second argument of a type method sets the duration in milliseconds, and `0` keeps the toast until the user closes it:
 
 ```php
-$reply->toast('The order has no stock.', ToastType::Error, 0);
+$reply->toast->error('The order has no stock.', 0);
 ```
 
-A component or service the handler calls can inject `Phem\Toasts`, which has a method per type:
+A component or service the handler calls can inject `Phem\Toasts`. It has the same methods as `$reply->toast`:
 
 ```php
 use Phem\Toasts;
@@ -2691,9 +2692,9 @@ $this->toasts->success('Saved', 8000);
 
 An empty message, or a duration below 0 or above `Toast::MAX_DURATION` (2147483647 ms), throws an `InvalidArgumentException`.
 
-Toasts arrive with an event's response, on the next page after a redirect (see [Show a Toast After a Redirect](#show-a-toast-after-a-redirect)), or in other browsers through a push: `$streams->toPage(BoardPage::class)->toast('Ana moved PHEM-12')` (see [Show a Toast in Other Browsers](real-time.md#show-a-toast-in-other-browsers)). A handler that fails shows none. A page's `mount()` can show toasts too, when the page loads (see [Show a Toast When the Page Loads](pages.md#show-a-toast-when-the-page-loads)), and any Symfony code can show one with `addFlash()` (see [Show Symfony Flashes as Toasts](#show-symfony-flashes-as-toasts)). A toast is a `phem:toast` [browser event](events.md#send-events-to-your-javascript) with a detail like `{"message": "Saved", "type": "success"}`, and the `show` action turns any other browser event's detail into a toast: `data-action="phem:saved@window->phem-toast#show"`.
+Toasts arrive with an event's response, on the next page after a redirect (see [Show a Toast After a Redirect](#show-a-toast-after-a-redirect)), or in other browsers through a push: `$streams->toPage(BoardPage::class)->toast->show('Ana moved PHEM-12')` (see [Show a Toast in Other Browsers](real-time.md#show-a-toast-in-other-browsers)). A handler that fails shows none. A page's `mount()` can show toasts too, when the page loads (see [Show a Toast When the Page Loads](pages.md#show-a-toast-when-the-page-loads)), and any Symfony code can show one with `addFlash()` (see [Show Symfony Flashes as Toasts](#show-symfony-flashes-as-toasts)). A toast is a `phem:toast` [browser event](events.md#send-events-to-your-javascript) with a detail like `{"message": "Saved", "type": "success"}`, and the `show` action turns any other browser event's detail into a toast: `data-action="phem:saved@window->phem-toast#show"`.
 
-The same type, title and message as a toast already on screen doesn't stack a second one: it restarts the existing toast's timer. So two quick `$reply->toast('Saved')` calls show one toast.
+The same type, title and message as a toast already on screen doesn't stack a second one: it restarts the existing toast's timer. So two quick `$reply->toast->success('Saved')` calls show one toast.
 
 Toasts always show on top of the page. A `phem-toast` element with a fixed position (as `phem.css` and the [Base UI Toast](ui.md) place it) becomes a manual popover in the browser's top layer, so no `z-index` of your layout covers it, and it goes back on top when a modal `<dialog>` opens after it. The popover's default styles set `inset: 0` and `margin: auto`, so give the element a value for each side (`top: auto; left: auto`) when you place it yourself. An element that those styles would move stays out of the top layer, and the console tells you why. `phem.css` also removes the popover's default border, padding and background, but only on an element with no `class`: with your own classes, remove them yourself (with Tailwind, `p-0 border-0 bg-transparent text-inherit overflow-visible`). The Base UI `ToastViewport` already does.
 
@@ -2720,13 +2721,12 @@ A handler that changes data often sends the user to another page. Its toasts go 
 use Phem\Attribute\Transactional;
 use Phem\RedirectTo;
 use Phem\Reply;
-use Phem\ToastType;
 
 #[Transactional]
 public function delete(Reply $reply): RedirectTo
 {
     $this->scientists->remove($this->scientist);
-    $reply->toast('The scientist is deleted.', ToastType::Success);
+    $reply->toast->success('The scientist is deleted.');
 
     return new RedirectTo(ScientistsPage::class);
 }
@@ -2789,7 +2789,7 @@ The other direction works too. A Twig page that you haven't moved to Phem yet sh
 
 Only toasts go in the flash bag. The other browser events of a `mount()` redirect, like an announcement, wait in the session for the next Phem page, so a Twig page never lists them.
 
-A service that a handler calls can use `addFlash()` as well. The toast then shows in the event's response, like a `$reply->toast()`, and it doesn't wait for a later page. Only an event of the user takes it: a poll, a refresh or a `<Suspense>` load leaves it for the next page, so a background event in one tab can't take a flash that another tab is about to show.
+A service that a handler calls can use `addFlash()` as well. The toast then shows in the event's response, like a `$reply->toast`, and it doesn't wait for a later page. Only an event of the user takes it: a poll, a refresh or a `<Suspense>` load leaves it for the next page, so a background event in one tab can't take a flash that another tab is about to show.
 
 Phem reads the flash bag only when the `phem_flash` cookie says a toast is waiting, or when the request already used the session (a logged-in user, say). Every response that leaves a toast in the bag sets that cookie for 60 seconds. After that, the toast waits in the bag like any flash, and the next page that reads the bag shows it. The other browser events of a `mount()` redirect don't wait: Phem drops them after 60 seconds, so they never fire on an unrelated page. A `phem:prefetch="mount"` preload never takes toasts or events, since the user may never see that response.
 
@@ -2832,7 +2832,7 @@ The default styles in `phem.css` use `:where()`, so your rules win. A part with 
 Pass a `title` for a short heading above the message:
 
 ```php
-$reply->toast('The file is in your downloads.', ToastType::Success, title: 'Export complete');
+$reply->toast->success('The file is in your downloads.', title: 'Export complete');
 $this->toasts->error('The card was declined.', title: 'Payment failed');
 ```
 
@@ -2873,7 +2873,7 @@ A shorter swipe snaps the toast back. Pressing its close button, a link or a fie
 Give a toast an `id`, and a later toast with the same id replaces its message, title, type, action and data, and restarts its timer:
 
 ```php
-$reply->toast('Click again while it is visible to replay the pulse.', title: 'Draft saved', id: 'save-status');
+$reply->toast->show('Click again while it is visible to replay the pulse.', title: 'Draft saved', id: 'save-status');
 ```
 
 The root gets `data-update-key` (`1`, `2`, … per update) and `data-updated`, which is re-added on each update so a CSS animation replays:
@@ -2893,7 +2893,7 @@ The browser-only `loading` type is for a toast that waits for the server. Show i
 public function run(Reply $reply): void
 {
     $this->jobs->run();
-    $reply->toast('Success: operation completed', ToastType::Success, id: 'job');
+    $reply->toast->success('Success: operation completed', id: 'job');
 }
 ```
 
@@ -2911,13 +2911,13 @@ The `action` option sets the label of an action button. Put a `[data-phem-toast-
 public function delete(Reply $reply): void
 {
     $this->items->delete($this->id);
-    $reply->toast('You can undo this action.', ToastType::Success, 10000, 'Action performed', id: 'delete-'.$this->id, action: 'Undo', data: ['item' => $this->id]);
+    $reply->toast->success('You can undo this action.', 10000, 'Action performed', id: 'delete-'.$this->id, action: 'Undo', data: ['item' => $this->id]);
 }
 
 public function undo(Event $e, Reply $reply): void
 {
     $this->items->restore($e->detail['data']['item']);
-    $reply->toast('Action undone');
+    $reply->toast->show('Action undone');
 }
 ```
 
@@ -2940,7 +2940,7 @@ public function undo(Event $e, Reply $reply): void
 The `data` option is an array of names and scalar values (text, number, boolean or `null`); nested arrays and objects throw an `InvalidArgumentException`. Each `[data-phem-toast-data="name"]` part of the template shows its value, and a part without a value is removed:
 
 ```php
-$reply->toast('Toast with custom data', data: ['userId' => '123']);
+$reply->toast->show('Toast with custom data', data: ['userId' => '123']);
 ```
 
 ```html
@@ -2955,7 +2955,7 @@ $reply->toast('Toast with custom data', data: ['userId' => '123']);
 The `anchor` option takes an element's `id` and shows the toast next to it, for feedback like "Copied" by a copy button. The toast gets `data-anchored` and is positioned like a popover (see [Position](#position)), using the element's `side` (`top` by default) and `side-offset` values. A `[data-phem-toast-arrow]` part points to the anchor:
 
 ```php
-$reply->toast('Copied', duration: 1500, anchor: 'copy-button', viewport: 'anchored');
+$reply->toast->show('Copied', duration: 1500, anchor: 'copy-button', viewport: 'anchored');
 ```
 
 ```html

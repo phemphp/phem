@@ -16,17 +16,24 @@ namespace Phem\Tests\Runtime;
 use Phem\BrowserEventDispatcher;
 use Phem\Reply;
 use Phem\Tests\Fixtures\Replies;
-use Phem\ToastType;
 use PHPUnit\Framework\TestCase;
 
 final class ReplyTest extends TestCase
 {
-    public function testToastDispatchesAToastWithTheOptions(): void
+    public function testTheToastsOfAReplyHaveAMethodForEachType(): void
     {
         $dispatcher = new BrowserEventDispatcher();
-        new Reply($dispatcher)->toast('The file is in your downloads.', ToastType::Success, title: 'Export complete', id: 'export');
+        new Reply($dispatcher)->toast->success('The file is in your downloads.', title: 'Export complete', id: 'export');
 
         self::assertSame([['name' => 'toast', 'detail' => ['message' => 'The file is in your downloads.', 'type' => 'success', 'title' => 'Export complete', 'id' => 'export']]], $dispatcher->dispatched());
+    }
+
+    public function testShowGivesAToastWithNoType(): void
+    {
+        $dispatcher = new BrowserEventDispatcher();
+        new Reply($dispatcher)->toast->show('Saved');
+
+        self::assertSame([['name' => 'toast', 'detail' => ['message' => 'Saved']]], $dispatcher->dispatched());
     }
 
     public function testAnnounceDispatchesTheMessageForScreenReaders(): void
@@ -85,7 +92,7 @@ final class ReplyTest extends TestCase
         $dispatcher->dispatch('first');
 
         // Two replies of one event send to the same dispatcher, in order.
-        new Reply($dispatcher)->toast('Saved');
+        new Reply($dispatcher)->toast->show('Saved');
         new Reply($dispatcher)->dispatch('saved');
 
         self::assertSame(['first', 'toast', 'saved'], array_column($dispatcher->dispatched(), 'name'));

@@ -110,7 +110,7 @@ final class ComponentTester
      */
     private array $sent = [];
     /**
-     * The toasts of the pushes of receive() (see Phem\Stream\PageStreams::toast()): they show
+     * The toasts of the pushes of receive() (see Phem\Stream\PageToasts): they show
      * after the refresh of the pushes.
      *
      * @var list<array{targets: string|null, detail: mixed}>
@@ -1002,7 +1002,7 @@ final class ComponentTester
     }
 
     /**
-     * A toast of a push (see Phem\Stream\PageStreams::toast()): not the toast of an event of
+     * A toast of a push (see Phem\Stream\PageToasts): not the toast of an event of
      * this page. receive() shows it after the refresh. Returns false: a toast makes no component
      * stale.
      */

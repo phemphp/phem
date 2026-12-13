@@ -31,7 +31,7 @@ final class TurboStream
      */
     public const FEED = 'phem-feed';
     /**
-     * The action of Phem for a toast (see PageStreams::toast()): the detail of the `phem:toast`
+     * The action of Phem for a toast (see PageToasts): the detail of the `phem:toast`
      * browser event is in `data-phem-toast`.
      */
     public const TOAST = 'phem-toast';

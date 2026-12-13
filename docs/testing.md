@@ -168,7 +168,7 @@ $this->visit('/checkout')
 | `assertReload()` | The last event got a `409`, so the browser reloads |
 | `assertQuery($key, $value)` | A query string key (`#[Url]`) after the last action: a string, a list, or `null` |
 | `assertDispatched($name)`, `assertDispatched($name, $detail)`, `assertNotDispatched($name)` | A browser event from `$reply->dispatch()` |
-| `assertToast($message)`, `assertToast($message, ToastType::Error)`, `assertToast($message, title: 'Export complete')` | A toast from `$reply->toast()`, `Phem\Toasts` or an `addFlash()` (or a pushed toast, after `receive()`), with its type and title. After `visit()`, the toasts that the page shows when it loads |
+| `assertToast($message)`, `assertToast($message, ToastType::Error)`, `assertToast($message, title: 'Export complete')` | A toast from `$reply->toast`, `Phem\Toasts` or an `addFlash()` (or a pushed toast, after `receive()`), with its type and title. After `visit()`, the toasts that the page shows when it loads |
 | `assertAnnounced($message)` | A screen reader message from `$reply->announce()`, `Phem\Announcements`, or a `phem:announce` element |
 
 To read values directly, use `html()`, `text()`, `state()`, `url()`, `cookies()` (pages only), and `document()` (a `Dom\HTMLDocument`). `url()` returns the URL the browser shows, with the `#[Url]` query string.
@@ -216,7 +216,7 @@ $this->visit('/guestbook')->fill('[name=message]', 'Hi')->click('button');
 $other->receive()->assertSee('Hi');
 ```
 
-Pushes behave as in the browser: a stream marks its component as stale for the next event, a `refresh()` renders the page again, and [feeds](feeds.md#test-a-feed) keep their items across a morph. A pushed `toast()` counts for `assertToast()` after `receive()`, except in the page whose event pushed it:
+Pushes behave as in the browser: a stream marks its component as stale for the next event, a `refresh()` renders the page again, and [feeds](feeds.md#test-a-feed) keep their items across a morph. A pushed toast (`->toast->success()`) counts for `assertToast()` after `receive()`, except in the page whose event pushed it:
 
 ```php
 $other = $this->visit('/projects/PHEM/board');
