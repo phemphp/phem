@@ -419,7 +419,7 @@ final class AppTest extends TestCase
     public function testComponentInAPlainTwigTemplate(): void
     {
         $twig = $this->service('twig', Environment::class);
-        $html = $twig->createTemplate("{% component 'App\\\\Ui\\\\Greeting' with {name: 'twig'} %}")->render();
+        $html = $twig->createTemplate("{% phem_component 'App\\\\Ui\\\\Greeting' with {name: 'twig'} %}")->render();
 
         self::assertMatchesRegularExpression('#^<p class="greeting" data-phem-c="phem[0-9a-f]+">Hello, TWIG!</p>$#', $html);
     }

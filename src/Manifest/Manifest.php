@@ -175,7 +175,7 @@ final class Manifest
     }
 
     /**
-     * A hash of what Twig reads from the manifest when it compiles `{% component %}`. It is empty
+     * A hash of what Twig reads from the manifest when it compiles `{% phem_component %}`. It is empty
      * without a build.
      */
     public function twigSignature(): string

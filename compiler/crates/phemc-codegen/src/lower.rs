@@ -2161,7 +2161,7 @@ impl<'a> Lowerer<'a> {
 
         // The tag renders the replacement of the component. The checks above use the original:
         // its props are the props that the caller knows.
-        let mut head = format!("component {}", php_str(self.replacements.resolve(&fqcn, self.owner)));
+        let mut head = format!("phem_component {}", php_str(self.replacements.resolve(&fqcn, self.owner)));
         if has_spread {
             // A later value replaces an earlier one, and two values of `className` merge when one
             // of them is a ClassList.
@@ -2190,13 +2190,13 @@ impl<'a> Lowerer<'a> {
         if blocks.is_empty() {
             out.push_str(&format!("{{% {head} %}}{pad}"));
         } else {
-            let head = head.replacen("component ", "component embed ", 1);
+            let head = head.replacen("phem_component ", "phem_component embed ", 1);
             out.push_str(&format!("{{% {head} %}}{pad}"));
             for (name, body) in blocks {
                 out.push_str(&format!("{{% block {name} %}}{{% with _phem_caller only %}}{body}{{% endwith %}}{{% endblock %}}"));
             }
 
-            out.push_str("{% endcomponent %}");
+            out.push_str("{% endphem_component %}");
         }
 
         if error.is_some() {

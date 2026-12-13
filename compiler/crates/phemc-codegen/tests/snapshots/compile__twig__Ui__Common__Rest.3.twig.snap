@@ -2,4 +2,4 @@
 source: crates/phemc-codegen/tests/compile.rs
 expression: t.content
 ---
-{% component 'App\\Ui\\Common\\RestLink' with {'label': 'Home', 'href': '/', 'aria-current': 'page'} only %}
+{% phem_component 'App\\Ui\\Common\\RestLink' with {'label': 'Home', 'href': '/', 'aria-current': 'page'} only %}

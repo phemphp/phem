@@ -21,7 +21,12 @@ use Phem\Tests\Fixtures\TestKernel;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Twig\Environment;
 use Twig\Error\RuntimeError;
+use Twig\Error\SyntaxError;
+use Twig\Extension\AbstractExtension;
+use Twig\Node\Node;
 use Twig\Source;
+use Twig\Token;
+use Twig\TokenParser\AbstractTokenParser;
 
 /**
  * The components of a Composer package (tests/Fixtures/app/vendor/acme/ui): phemc compiles them
@@ -82,9 +87,42 @@ final class PackageTest extends KernelTestCase
 
         /** @var Environment $twig */
         $twig = self::getContainer()->get('twig');
-        $html = $twig->createTemplate("{% component 'Acme\\\\Ui\\\\Badge' with {label: 'Twig'} %}")->render();
+        $html = $twig->createTemplate("{% phem_component 'Acme\\\\Ui\\\\Badge' with {label: 'Twig'} %}")->render();
 
         self::assertStringContainsString('<span class="badge">Twig</span>', $html);
+    }
+
+    public function testTheTagOfPhemKeepsWorkingNextToTheComponentTagOfSymfonyUx(): void
+    {
+        self::bootKernel();
+
+        /** @var Environment $twig */
+        $twig = self::getContainer()->get('twig');
+
+        // Symfony UX TwigComponent registers a `component` tag too, and Twig keeps the last
+        // parser of a tag.
+        $twig->addExtension(new class extends AbstractExtension {
+            public function getTokenParsers(): array
+            {
+                return [new class extends AbstractTokenParser {
+                    public function parse(Token $token): Node
+                    {
+                        throw new SyntaxError('The `component` tag of Symfony UX.', $token->getLine(), $this->parser->getStream()->getSourceContext());
+                    }
+
+                    public function getTag(): string
+                    {
+                        return 'component';
+                    }
+                }];
+            }
+        });
+
+        $html = $twig->createTemplate("{% phem_component 'Acme\\\\Ui\\\\Badge' with {label: 'Twig'} %}")->render();
+        $embed = $twig->createTemplate("{% phem_component embed 'Acme\\\\Ui\\\\Alert' %}{% block children %}Body{% endblock %}{% endphem_component %}")->render();
+
+        self::assertStringContainsString('<span class="badge">Twig</span>', $html);
+        self::assertStringContainsString('Body', $embed);
     }
 
     public function testAReplacementRendersInTheTagsOfTheAppAndOfThePackage(): void
@@ -108,7 +146,7 @@ final class PackageTest extends KernelTestCase
 
         /** @var Environment $twig */
         $twig = self::getContainer()->get('twig');
-        $html = $twig->createTemplate("{% component 'Acme\\\\Ui\\\\Alert' with {type: 'warning'} %}")->render();
+        $html = $twig->createTemplate("{% phem_component 'Acme\\\\Ui\\\\Alert' with {type: 'warning'} %}")->render();
 
         self::assertStringContainsString('<strong>Careful</strong>', $html);
         self::assertSame(1, substr_count($html, 'role="alert"'), 'the replacement renders the original once');
@@ -120,7 +158,7 @@ final class PackageTest extends KernelTestCase
 
         /** @var Environment $twig */
         $twig = self::getContainer()->get('twig');
-        $html = $twig->createTemplate("{% component embed 'Acme\\\\Ui\\\\Alert' %}{% block children %}Body{% endblock %}{% endcomponent %}")->render();
+        $html = $twig->createTemplate("{% phem_component embed 'Acme\\\\Ui\\\\Alert' %}{% block children %}Body{% endblock %}{% endphem_component %}")->render();
 
         self::assertStringContainsString('<strong>Note</strong> Body', $html);
         self::assertSame(1, substr_count($html, 'role="alert"'));
@@ -132,7 +170,7 @@ final class PackageTest extends KernelTestCase
 
         /** @var Environment $twig */
         $twig = self::getContainer()->get('twig');
-        $code = "{% component 'Acme\\\\Ui\\\\Alert' with {type: 'warning'} %}";
+        $code = "{% phem_component 'Acme\\\\Ui\\\\Alert' with {type: 'warning'} %}";
 
         // A plain Twig template of a package, in its own namespace.
         self::assertStringContainsString('<strong>Careful</strong>', $twig->createTemplate($code, '@AcmeUi/notice.html.twig')->render());

@@ -1376,8 +1376,8 @@ fn filters_tests_and_tags() {
     assert!(r.find("else").is_some());
 
     // A tag that is not in the table opens a block when its end tag follows.
-    let r = run(&twig_fn("", "{% component 'A' %}{% | %}{% endcomponent %}"));
-    assert_eq!(r.items[0].label, "endcomponent");
+    let r = run(&twig_fn("", "{% phem_component 'A' %}{% | %}{% endphem_component %}"));
+    assert_eq!(r.items[0].label, "endphem_component");
     assert!(run(&twig_fn("", "{% props a %}{% |")).find("endprops").is_none());
 
     // The item replaces the ` %}` after the cursor, or the `}` of an auto-closed `{`.
@@ -2084,7 +2084,7 @@ fn hover_for_twig_filters_functions_tests_tags_and_html() {
     assert!(h("<p>{% if s is emp‸ty %}{% endif %}</p>").contains("empty"));
     assert!(h("<p>{% fo‸r a in b %}{% endfor %}</p>").contains("Loop over"));
     assert!(h("<p>{% for a in b %}{% endf‸or %}</p>").contains("end of the {% for %} block"));
-    assert!(h("<p>{% component 'A' %}{% endcomp‸onent %}</p>").contains("end of the {% component %} block"));
+    assert!(h("<p>{% phem_component 'A' %}{% endphem_comp‸onent %}</p>").contains("end of the {% phem_component %} block"));
     assert!(h("<sec‸tion />").contains("A generic section"));
     assert!(h("<button onCl‸ick={{ x }} />").contains("Phem event"));
     assert!(h("<button onCl‸ick={{ x }} />").contains("`Phem\\Reply`"));

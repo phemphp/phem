@@ -745,6 +745,7 @@ return static function (ContainerConfigurator $container): void {
         ->args([service('phem.page_renderer')]);
 
     $services->set('phem.listener.page_attributes', PageAttributesListener::class)
+        ->args([param('kernel.debug'), service('logger')->nullOnInvalid()])
         ->tag('kernel.event_listener', ['event' => 'kernel.controller', 'method' => 'onKernelController']);
 
     /*

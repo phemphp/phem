@@ -32,7 +32,7 @@ use Twig\Markup;
 use Twig\Template;
 
 /**
- * The Twig runtime of the compiled templates: `{% component %}`, `phem_on()`, `phem_loading()`,
+ * The Twig runtime of the compiled templates: `{% phem_component %}`, `phem_on()`, `phem_loading()`,
  * `phem_progress()`, `phem_bind()`, `phem_error()`, `phem_class()`, `phem_attrs()`, `phem_head`
  * and `head()`.
  */

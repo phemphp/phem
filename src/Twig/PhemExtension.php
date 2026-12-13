@@ -27,7 +27,7 @@ use Twig\TwigFilter;
 use Twig\TwigFunction;
 
 /**
- * The `{% component %}` tag and the `phem_*` functions that compiled templates use.
+ * The `{% phem_component %}` tag and the `phem_*` functions that compiled templates use.
  */
 final class PhemExtension extends AbstractExtension
 {

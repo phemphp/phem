@@ -334,6 +334,8 @@ Codes starting with `E` are errors and stop the build. `W` codes are warnings an
 | E067 | A call to a private method in a class's markup. Twig only calls public methods |
 | E068 | A class or function named with a PHP reserved name that PHP can't declare: a reserved word (`Switch`, `List`, `Match`, `Default`, `Function`), or, for a class, a type name (`String`, `Int`, `Null`) |
 | E069 | A component tag inside `<Head>`, which accepts only `<title>`, `<meta>` and `<link>`. Put the tags in the `<Head>`, or the `<Head>` in the component |
+| E070 | Symfony's `#[Cache]` (`Symfony\Component\HttpKernel\Attribute\Cache`) with `public: true`, `smaxage` or `target` on a page (class or function), unless it has `noStore: true`. Use Phem's `#[Cache]` (see [Cache Pages in an HTTP Cache](caching.md)), or keep the private directives |
+| E071 | Phem's `#[Cache]` and Symfony's `#[Cache]` on one page. Phem's sets the whole `Cache-Control` header, so keep one of them |
 | W002–W003 | A list item without a `key`, or an event the browser doesn't send (`onMouseEnter`) |
 | W004 | `#[Page]`, `#[ErrorPage]`, `#[Route]`, `#[Component]`, `#[State]`, `#[Prop]`, `#[Path]`, `#[Header]` (only with no import of another `Header`), `#[Context]`, `#[Provide]`, `#[Broadcast]`, `#[BroadcastKey]` or `#[Validated]` without its `use` import (`Phem\Attribute\...`, `Symfony\Component\Routing\Attribute\Route`). Quick fix in editors |
 | W005 | A `<title>` outside `<Head>`, `<svg>` and a document's `<head>`. Put a page title in a `<Head>`: `<Head><title>Home</title></Head>`. A `<title>` directly in `<head>` is the document's default title |

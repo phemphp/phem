@@ -326,7 +326,7 @@ Both `<Card title="Hello" />` and `<Card title="Hello"><Card.footer></Card.foote
 
 Twig prints a `Phem\Html` value without escaping it. A filter that returns a string, like `|trim`, gives text, and Twig escapes that. The `in` operator doesn't read a slot's markup, so `'x' in footer` is always false; search `(footer ~ '')` instead.
 
-A regular Twig template in your app can render a component too, without state: `{% component 'App\\Ui\\Common\\Profile' with {person: person} %}`.
+A regular Twig template in your app can render a component too, without state: `{% phem_component 'App\\Ui\\Common\\Profile' with {person: person} %}`.
 
 ### Rest Props
 

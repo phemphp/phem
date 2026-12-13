@@ -136,7 +136,7 @@ Now `<Alert>Saved</Alert>` and `<Notice>Read this</Notice>` both render the repl
 - **The original's checks still apply.** An unknown prop on a tag of the original is E011, even if the replacement has a rest prop.
 - **Contexts.** Consumers find a provider by type, so a replacement of a provider should extend or wrap the original. If the replacement needs a context that isn't provided above a tag, `phemc` reports E015 at that tag.
 
-A few things follow the replacement automatically. It receives the original's streams (`$streams->toComponent(Counter::class)` refreshes replacements of `Counter` too). `{% component 'Acme\\Ui\\Alert' %}` in a plain Twig template renders the replacement. The profiler shows what each replacement replaces, and in the editor, go to definition on a tag of the original opens the replacement.
+A few things follow the replacement automatically. It receives the original's streams (`$streams->toComponent(Counter::class)` refreshes replacements of `Counter` too). `{% phem_component 'Acme\\Ui\\Alert' %}` in a plain Twig template renders the replacement. The profiler shows what each replacement replaces, and in the editor, go to definition on a tag of the original opens the replacement.
 
 ## Add a Package to Your Tailwind Build
 

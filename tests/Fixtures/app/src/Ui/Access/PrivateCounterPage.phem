@@ -76,8 +76,9 @@ final class RouteRulePage
     }
 }
 
-// A Symfony controller attribute on a page without state.
-#[Cache(maxage: 60, public: true)]
+// A Symfony controller attribute on a page without state. A private cache only: Phem refuses
+// `public: true` and `smaxage` (E070).
+#[Cache(maxage: 60)]
 #[Page('/cached')]
 final class CachedPage
 {
@@ -86,6 +87,31 @@ final class CachedPage
         return (
             <Document>
                 <p id="cached">Cached</p>
+            </Document>
+        );
+    }
+}
+
+// Symfony's #[Cache] for a shared cache, from a constant: phemc does not read the constant (no
+// E070), so the page refuses it when it runs.
+#[Cache(maxage: 60, public: self::SHARED)]
+#[Page('/shared-cache')]
+final class SharedCachePage
+{
+    public const SHARED = true;
+
+    #[State] public int $count = 0;
+
+    public function increment(): void
+    {
+        ++$this->count;
+    }
+
+    public function render(): Node
+    {
+        return (
+            <Document>
+                <button onClick={{ increment }}>{{ count }}</button>
             </Document>
         );
     }

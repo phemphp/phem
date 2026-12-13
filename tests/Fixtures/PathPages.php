@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace Phem\Tests\Fixtures\PathPages;
 
+use Phem\Attribute\Cache as PhemCache;
 use Phem\Attribute\Component;
 use Phem\Attribute\Page;
 use Phem\Attribute\Path;
@@ -50,7 +51,7 @@ final class UnknownDefault
 #[Component]
 #[Page('/paged', name: 'paged')]
 #[Page(['en' => '/en/paged', 'es' => '/es/paged'], name: 'paged_i18n')]
-#[Cache(maxage: 30, public: true)]
+#[Cache(maxage: 30)]
 final class Paged
 {
 }
@@ -58,8 +59,63 @@ final class Paged
 // A function page, with a controller attribute of Symfony.
 #[Page('/function')]
 #[Page('/function-too', name: 'function_too')]
-#[Cache(maxage: 60, public: true)]
+#[Cache(maxage: 60)]
 function FunctionPage(): void
+{
+}
+
+// Pages with the #[Cache] of Symfony for a shared cache: Phem refuses them, because a shared cache
+// keeps the state of one visitor and serves it to the next one.
+#[Component]
+#[Page('/shared-public')]
+#[Cache(maxage: 30, public: true)]
+final class SharedPublic
+{
+}
+
+#[Component]
+#[Page('/shared-smaxage')]
+#[Cache(smaxage: 30)]
+final class SharedMaxAge
+{
+}
+
+#[Page('/shared-function')]
+#[Cache(public: true)]
+function SharedFunction(): void
+{
+}
+
+#[Component]
+#[Page('/shared-target')]
+#[Cache(maxage: 30, target: 'CDN')]
+final class SharedTarget
+{
+}
+
+// The private directives of the #[Cache] of Symfony stay allowed.
+#[Component]
+#[Page('/private-cache')]
+#[Cache(maxage: 30, public: false, vary: ['Accept'], etag: "'v1'")]
+final class PrivateCache
+{
+}
+
+// `noStore: true` supersedes `public: true`: no cache keeps the response.
+#[Component]
+#[Page('/no-store-cache')]
+#[Cache(public: true, noStore: true)]
+final class NoStoreCache
+{
+}
+
+// The #[Cache] of Phem sets the whole Cache-Control header: the #[Cache] of Symfony next to it is
+// refused, even with private directives only.
+#[Component]
+#[Page('/mixed-cache')]
+#[PhemCache(maxAge: 30)]
+#[Cache(maxage: 60)]
+final class MixedCache
 {
 }
 

@@ -9,5 +9,5 @@ expression: t.content
                 {% apply phem_head %}<title>{{ title }}</title>{% endapply %}
                 {{ importmap('app') }}
             {{ head() }}</head>
-            <body>{% component embed 'Phem\\Root' only %}{% block children %}{% with _phem_caller only %}{{ children }}{% endwith %}{% endblock %}{% endcomponent %}</body>
+            <body>{% phem_component embed 'Phem\\Root' only %}{% block children %}{% with _phem_caller only %}{{ children }}{% endwith %}{% endblock %}{% endphem_component %}</body>
         </html>

@@ -28,7 +28,7 @@ The compiled templates use your app's Twig environment, so extensions like `path
 
 ## Component Tags Become Twig Tags
 
-A component tag in markup compiles to a `{% component %}` Twig tag, in one of two forms:
+A component tag in markup compiles to a `{% phem_component %}` Twig tag, in one of two forms. The prefix keeps it apart from the `component` tag of Symfony UX TwigComponent, so both packages work in one app.
 
 - **Include form** for a self-closing tag, like `<Badge label="New" />`.
 - **Embed form** for a tag with children. The children and named slots (`<Card.footer>`) become Twig blocks.
