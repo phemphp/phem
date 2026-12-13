@@ -28,6 +28,8 @@
     "require-dev": {
         "doctrine/orm": "^3.8",
         "friendsofphp/php-cs-fixer": "^3.95",
+        "phpdocumentor/type-resolver": "^2.1",
+        "phpstan/phpdoc-parser": "^2.6",
         "phpstan/phpstan": "^2.3.2",
         "phpstan/phpstan-phpunit": "^2.1",
         "phpunit/phpunit": "^13.4",
@@ -46,10 +48,13 @@
     "suggest": {
         "ext-intl": "For the `format` and `locale` props of the Phem\\Ui Meter and Progress components",
         "doctrine/doctrine-bundle": "To run the event handlers of #[Transactional] handlers in a Doctrine ORM transaction, and to give #[Path] props the entities of their route values",
+        "phpdocumentor/type-resolver": "To keep a list of objects in a draft object of #[State] (the @var list<LineDraft> tag), with symfony/property-info and phpstan/phpdoc-parser in require (not require-dev)",
+        "phpstan/phpdoc-parser": "To keep a list of objects in a draft object of #[State] (the @var list<LineDraft> tag), with symfony/property-info and phpdocumentor/type-resolver in require (not require-dev)",
         "phpunit/phpunit": "To test the components and the pages with Phem\\Test\\InteractsWithPhem",
         "symfony/asset-mapper": "To load the phem Stimulus controller and its CSS with an importmap (the phemjs assets)",
         "symfony/form": "To validate a Symfony form while the user types: the errors of the touched fields only",
         "symfony/http-client": "To publish the streams from a Messenger worker or a command, with the HTTP API of the Mercure hub (phem.mercure.publisher_key)",
+        "symfony/property-info": "To keep a list of objects in a draft object of #[State] (the @var list<LineDraft> tag), with phpstan/phpdoc-parser and phpdocumentor/type-resolver",
         "symfony/rate-limiter": "To limit the events of a page or of one handler with the #[RateLimit] attribute of Symfony 8.1",
         "symfony/security-bundle": "To protect a page, its events or one event handler with the #[IsGranted] attribute",
         "symfony/serializer": "To map the form of an event to the object of a #[MapForm] handler parameter, and to keep objects in #[State]",

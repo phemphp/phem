@@ -4,7 +4,7 @@ namespace App\Ui\Draft;
 
 use Phem\Attribute\{Component, Page, Prop, State};
 use Phem\{Head, Node};
-use Phem\Tests\Fixtures\{PetDraft, Renders, Size};
+use Phem\Tests\Fixtures\{PetDraft, PetToy, Renders, Size};
 use Phem\Validation;
 use Symfony\Component\Validator\Constraints as Assert;
 
@@ -48,6 +48,11 @@ final class PetForm
     {
         $this->draft = new PetDraft();
         $this->draft->born = new \DateTimeImmutable('2020-05-17T00:00:00+02:00');
+
+        // A list of objects in the draft (`@var list<PetToy>`).
+        $ball = new PetToy();
+        $ball->name = 'Ball';
+        $this->draft->toys = [$ball, new PetToy()];
     }
 
     public function rename(): void
@@ -58,6 +63,18 @@ final class PetForm
     public function save(): void
     {
         ++$this->saves;
+    }
+
+    public function addToy(): void
+    {
+        $this->draft->toys[] = new PetToy();
+    }
+
+    // The next toys move to the index of the removed toy: its touched fields and errors go.
+    public function removeToy(int $i): void
+    {
+        array_splice($this->draft->toys, $i, 1);
+        $this->validation = $this->validation->without('draft.toys');
     }
 
     public function render(): Node
@@ -72,6 +89,17 @@ final class PetForm
                 <input name="city" phem:bind={{ draft.home.city }} />
                 <em phem:error={{ draft.home.city }} />
                 <input name="kind" phem:bind={{ draft.kind }} />
+                {% for i, toy in draft.toys %}
+                    <fieldset key={{ i }}>
+                        <input name={{ 'toy' ~ i }} phem:bind={{ draft.toys[i].name }} />
+                        <em phem:error={{ draft.toys[i].name }} />
+                        <input type="number" name={{ 'count' ~ i }} phem:bind={{ draft.toys[i].count }} />
+                        <em phem:error={{ draft.toys[i].count }} />
+                        <input type="date" name={{ 'bought' ~ i }} phem:bind={{ draft.toys[i].bought }} />
+                        <button id={{ 'remove-toy-' ~ i }} type="button" onClick={{ removeToy(i) }}>Remove</button>
+                    </fieldset>
+                {% endfor %}
+                <button id="add-toy" type="button" onClick={{ addToy }}>Add a toy</button>
                 <button id="rename" type="button" onClick={{ rename }}>Rename</button>
                 <button id="save" type="button" onClick={{ save }}>Save {{ saves }}</button>
                 <PetCard pet={{ draft }} />

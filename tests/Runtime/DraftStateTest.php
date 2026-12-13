@@ -60,7 +60,7 @@ final class DraftStateTest extends TestCase
 
     public function testTheStateKeepsTheJsonValueOfTheDraft(): void
     {
-        self::assertSame(['name' => 'Rex', 'age' => null, 'size' => 's', 'born' => '2020-05-17T00:00:00+02:00', 'home' => ['city' => 'Oslo'], 'kind' => 'dog'], $this->formState()['draft']);
+        self::assertSame(['name' => 'Rex', 'age' => null, 'size' => 's', 'born' => '2020-05-17T00:00:00+02:00', 'home' => ['city' => 'Oslo'], 'toys' => [['name' => 'Ball', 'count' => 1, 'bought' => null], ['name' => '', 'count' => 1, 'bought' => null]], 'kind' => 'dog'], $this->formState()['draft']);
         self::assertStringContainsString('value="Rex"', $this->html);
         self::assertStringContainsString('value="2020-05-17"', $this->html, 'a date input shows the date in its format');
         self::assertMatchesRegularExpression('#<p id="card"[^>]*>Rex from Oslo</p>#', $this->html);
@@ -77,9 +77,64 @@ final class DraftStateTest extends TestCase
         ]);
 
         $draft = $this->formState()['draft'];
-        self::assertSame(['name' => 'Bella', 'age' => 4, 'size' => 'l', 'born' => '2022-01-31T00:00:00+02:00', 'home' => ['city' => 'Bergen'], 'kind' => 'dog'], $draft);
+        self::assertSame(['name' => 'Bella', 'age' => 4, 'size' => 'l', 'born' => '2022-01-31T00:00:00+02:00', 'home' => ['city' => 'Bergen'], 'toys' => [['name' => 'Ball', 'count' => 1, 'bought' => null], ['name' => '', 'count' => 1, 'bought' => null]], 'kind' => 'dog'], $draft);
         self::assertStringContainsString('Bella from Bergen', $data['streams'], 'the child gets the changed draft');
         self::assertSame(2, Renders::of('PetCard'), 'the first pass renders the subtree of the bound fields, and the second pass shows the change');
+    }
+
+    public function testABoundPathSetsAPropertyOfAnItem(): void
+    {
+        $this->send(null, [
+            $this->bindKey('toy0') => 'Bone',
+            $this->bindKey('count0') => '3',
+            $this->bindKey('bought0') => '2022-01-31',
+        ]);
+
+        // No current date: the date gets the default timezone.
+        $bought = new \DateTimeImmutable('2022-01-31')->format(\DATE_ATOM);
+        self::assertSame(['name' => 'Bone', 'count' => 3, 'bought' => $bought], $this->formState()['draft']['toys'][0], 'the date in the ISO format: the item is a PetToy object, not an array');
+    }
+
+    public function testABoundPathRejectsABadValueOfAnItem(): void
+    {
+        $this->send(null, [$this->bindKey('count0') => 'abc']);
+
+        self::assertSame(1, $this->formState()['draft']['toys'][0]['count']);
+    }
+
+    public function testTheErrorsOfAnItemHaveThePathOfTheBoundField(): void
+    {
+        $data = $this->send(null, [$this->bindKey('toy0') => '', $this->bindKey('count0') => '0']);
+
+        self::assertStringContainsString('Give a toy.', $data['streams'], '#[Assert\Valid] finds the PetToy objects');
+        self::assertStringContainsString('Give a count above 0.', $data['streams']);
+        self::assertStringContainsString('-draft-toys-0-name-error"', $data['streams']);
+        self::assertStringContainsString('-draft-toys-0-count-error"', $data['streams']);
+        self::assertStringNotContainsString('-draft-toys-1-name-error"', $data['streams'], 'the user did not touch the second toy');
+    }
+
+    public function testAHandlerAddsAnItem(): void
+    {
+        $data = $this->send('add-toy', []);
+
+        self::assertCount(3, $this->formState()['draft']['toys']);
+
+        $this->send(null, [$this->bindKey('bought2', $data['streams']) => '2022-01-31']);
+
+        $bought = new \DateTimeImmutable('2022-01-31')->format(\DATE_ATOM);
+        self::assertSame(['name' => '', 'count' => 1, 'bought' => $bought], $this->formState()['draft']['toys'][2], 'the new toy restores as a PetToy object');
+    }
+
+    public function testAHandlerRemovesAnItemAndItsErrors(): void
+    {
+        $data = $this->send(null, [$this->bindKey('toy0') => '']);
+        self::assertStringContainsString('Give a toy.', $data['streams']);
+
+        $data = $this->send('remove-toy-0', []);
+
+        self::assertSame([['name' => '', 'count' => 1, 'bought' => null]], $this->formState()['draft']['toys'], 'the toy with the empty name moves to the index 0');
+        self::assertStringNotContainsString('Give a toy.', $data['streams'], 'the toy at the index 0 does not get the error of the removed toy');
+        self::assertStringNotContainsString('draft.toys', json_encode($this->formState()['validation'], \JSON_THROW_ON_ERROR));
     }
 
     public function testABoundPathSetsOnlyAPropertyThatCanBeWritten(): void
@@ -207,10 +262,10 @@ final class DraftStateTest extends TestCase
         self::fail('No PetForm state.');
     }
 
-    /** The key of the bound field with this name. */
-    private function bindKey(string $name): string
+    /** The key of the bound field with this name, in the page or in the streams of an event. */
+    private function bindKey(string $name, ?string $html = null): string
     {
-        self::assertSame(1, preg_match('/<input[^>]*name="'.preg_quote($name, '/').'"[^>]*data-phem-bind="([^"]+)"/', $this->html, $m), $name);
+        self::assertSame(1, preg_match('/<input[^>]*name="'.preg_quote($name, '/').'"[^>]*data-phem-bind="([^"]+)"/', $html ?? $this->html, $m), $name);
 
         return html_entity_decode($m[1]);
     }

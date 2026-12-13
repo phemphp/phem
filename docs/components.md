@@ -132,10 +132,66 @@ To make this work:
 
 - Install `symfony/serializer`. Any `#[State]` property typed with a class (other than a backed enum or a `StateValue`) goes through the Serializer, dates included.
 - Use typed public properties. The state keeps only public properties, in nested objects too, and not getter values. `phem:bind` can set any public property that isn't `readonly` (see [Bind a property of a draft object](forms.md#bind-a-property-of-a-draft-object)).
-- Give the state property a class type. In an `array`, union or `object` property, the object comes back as an array.
+- Give the state property a class type. In an `array`, union or `object` property of the component, the object comes back as an array. To keep a list of objects, put it in a draft (see [Keep a list of objects in a draft](#keep-a-list-of-objects-in-a-draft)).
 - Don't keep a Doctrine entity in the state, not even inside a draft: Phem throws a `LogicException`. The copy would get stale, and the browser could read every field. Keep a draft plus the entity's id (a prop, or a `#[Path]` of the page).
 
 A handler can change the draft in place (`$this->draft->name = ''`), even a child's handler that got the draft as a prop. A changed draft becomes a new object after the handlers, so the children that get it render again.
+
+#### Keep a List of Objects in a Draft
+
+A draft can hold a list of objects, like the lines of an order. Type the property as `array` and add a `@var` tag with the item class:
+
+```php
+final class LineDraft
+{
+    #[Assert\NotBlank(message: 'Give a product.')]
+    public string $product = '';
+
+    #[Assert\Positive(message: 'Give a quantity above 0.')]
+    public int $qty = 1;
+}
+
+final class OrderDraft
+{
+    #[Assert\NotBlank(message: 'Give a customer.')]
+    public string $customer = '';
+
+    /** @var list<LineDraft> */
+    #[Assert\Valid, Assert\Count(min: 1, minMessage: 'Add a line.')]
+    public array $lines = [];
+}
+```
+
+The state keeps each line as JSON, and the Serializer turns it back into a `LineDraft` on the next event:
+
+```json
+{"draft":{"customer":"Ada","lines":[{"product":"","qty":1}]},"validation":[]}
+```
+
+The Serializer reads the item class from the `@var` tag through Symfony's PropertyInfo, and PropertyInfo needs a docblock parser for that:
+
+```bash
+composer require symfony/property-info phpstan/phpdoc-parser phpdocumentor/type-resolver
+```
+
+Install them with `composer require`, not `--dev`: PropertyInfo uses the PHPStan extractor only when both parsers are regular dependencies of your app. If your app already has `phpdocumentor/reflection-docblock`, for example from `symfony/serializer-pack`, it reads the tag too, and you don't need the two parsers. Without a parser, the lines would come back as arrays: `#[Assert\Valid]` would find no object to validate, and a bound date would stay a string.
+
+Phem catches this for you. When the state keeps objects in an array, Phem restores the state once, the same way the next event will, and checks that every object comes back as an object of the same class. It does this on the first render, or on the event that adds the first line, and then once for each new layout of the objects (a new key of a map, say), not on every event. When an object would come back wrong, you get a `LogicException`:
+
+```
+<OrderForm> keeps a LineDraft object in #[State] $draft.lines.0, but the next event gets an array: the Serializer does not know its type. Give OrderDraft::$lines a "@var list<LineDraft>" tag (or another list or map of LineDraft), and install symfony/property-info, phpstan/phpdoc-parser and phpdocumentor/type-resolver with composer require (not --dev).
+```
+
+The same check covers the other ways a list can lose its objects:
+
+- **Another class in the list.** The Serializer gives every item the class of the type, so a `ProductDraft`, or a subclass of `LineDraft`, in a `list<LineDraft>` would come back as a plain `LineDraft`. To keep several classes in one list, map them with Symfony's `#[DiscriminatorMap]` on the base class.
+- **An interface or an abstract class** as the item type, with no `#[DiscriminatorMap]`: the Serializer can't create the items at all.
+- **An array shape**, like `list<array{line: LineDraft, n: int}>`: the Serializer doesn't create the objects inside a shape. Use a small class for the row instead.
+- **An enum in an untyped list**: it would come back as its value, a string or an int.
+
+A list of a union, like `list<Status|LineDraft>`, works when the Serializer gives every item back as it was.
+
+To bind a field of a line and show its error, see [Bind a property of a draft object](forms.md#bind-a-property-of-a-draft-object).
 
 ### Keep UI-Only State in the Browser
 
