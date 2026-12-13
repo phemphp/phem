@@ -8,6 +8,8 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+## 0.26.0 (2026-12-13)
+
 - **Breaking** phemc compiles a component tag to `{% phem_component %}` /
   `{% endphem_component %}`, not `{% component %}`. Symfony UX TwigComponent has a `component`
   tag too, and Twig keeps only the last one, so an app with both packages broke. Change
