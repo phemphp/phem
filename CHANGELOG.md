@@ -8,6 +8,12 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- An HTTP exception from the `mount()` of a child component, such as a `NotFoundHttpException`,
+  now gives its status, as from the `mount()` of the page. Twig wrapped it in a `RuntimeError`, so
+  the response was a 500. This applies to the page request, to an event (a refresh that a child
+  can't render now loads the page again), and to `visit()` and `mount()` in the tests. A
+  `<Suspense>` boundary that streams renders after the response started, so it keeps the `200`.
+
 ## 0.26.0 (2026-12-13)
 
 - **Breaking** phemc compiles a component tag to `{% phem_component %}` /
