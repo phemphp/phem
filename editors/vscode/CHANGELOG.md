@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.27.0
+
+- With no `sourceDir`, the language server finds the source directories of the app in
+  `autoload.psr-4` of `composer.json`, and checks each one on its own, as `phemc build <dir>`
+  does. An app with one directory for each kernel (`apps/admin/src/` and `src/`) no longer gets
+  a false E010 for the components of a directory that is not `src`. The default of the source
+  directory setting is now empty: set it to use one directory only.
+- **Open Compiled Template** and **Open Compiled PHP** check that the build output comes from
+  the file. A file of another source directory with the same path gets an error, not the output
+  of the other file.
+
 ## 0.26.0
 
 - The language server reports E070: Symfony's `#[Cache]` with `public: true`, `smaxage` or

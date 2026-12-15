@@ -55,7 +55,10 @@ class PhemSettings : SimplePersistentStateComponent<PhemSettings.Options>(Option
 @State(name = "PhemProjectSettings", storages = [Storage("phem.xml")])
 class PhemProjectSettings : SimplePersistentStateComponent<PhemProjectSettings.Options>(Options()) {
     class Options : BaseState() {
-        /** The source directory of the `.phem` files, relative to the project root. */
+        /**
+         * The source directory of the `.phem` files, relative to the project root. Empty: the
+         * directories of `autoload.psr-4` in `composer.json`.
+         */
         var sourceDir by string(DEFAULT_SOURCE_DIR)
 
         /** The build directory of `phemc build`, relative to the project root. */
@@ -63,15 +66,15 @@ class PhemProjectSettings : SimplePersistentStateComponent<PhemProjectSettings.O
     }
 
     var sourceDir: String
-        get() = state.sourceDir?.trim()?.ifEmpty { null } ?: DEFAULT_SOURCE_DIR
-        set(value) { state.sourceDir = value.trim().ifEmpty { DEFAULT_SOURCE_DIR } }
+        get() = state.sourceDir?.trim() ?: DEFAULT_SOURCE_DIR
+        set(value) { state.sourceDir = value.trim() }
 
     var buildDir: String
         get() = state.buildDir?.trim()?.ifEmpty { null } ?: DEFAULT_BUILD_DIR
         set(value) { state.buildDir = value.trim().ifEmpty { DEFAULT_BUILD_DIR } }
 
     companion object {
-        const val DEFAULT_SOURCE_DIR = "src"
+        const val DEFAULT_SOURCE_DIR = ""
         const val DEFAULT_BUILD_DIR = "var/phem"
 
         fun getInstance(project: Project): PhemProjectSettings = project.service()

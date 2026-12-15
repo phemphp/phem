@@ -222,7 +222,7 @@ Open **Settings > Languages & Frameworks > Phem**.
 | Node.js path     | Application | Empty   | The `node` executable for the bundled server. When it is empty, the plugin uses `node` from `PATH`.                 |
 | Add the closing tag | Application | On   | Add the closing tag when you type the `>` of an open tag.                                                           |
 | Change the closing tag with the open tag | Application | On | Change the name of the closing tag when you change the name of the open tag, and the reverse.               |
-| Source directory | Project     | `src`   | The directory of the `.phem` files, relative to the project root (the nearest directory with `composer.json`).      |
+| Source directory | Project     | (empty) | The directory of the `.phem` files, relative to the project root (the nearest directory with `composer.json`). Empty: the directories of `autoload.psr-4` in `composer.json` (or `src` when there are none), each checked on its own. |
 | Build directory  | Project     | `var/phem` | The build directory of `phemc build` (`--out`), relative to the project root. The **Open Compiled** actions open its files. |
 
 The plugin keeps the paths of the executables in the application settings, not in the project.
@@ -261,8 +261,10 @@ The plugin starts one server for each project, when you open the first `.phem` f
 sends the language id `phem` and these `initializationOptions`:
 
 ```json
-{ "sourceDir": "src", "buildDir": "var/phem" }
+{ "sourceDir": "", "buildDir": "var/phem" }
 ```
+
+An empty `sourceDir` makes the server use the directories of `autoload.psr-4` in `composer.json`.
 
 The plugin starts the server in one of two modes. Both modes use stdio.
 
