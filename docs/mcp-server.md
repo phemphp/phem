@@ -23,7 +23,7 @@ When the agent connects, the server sends it the workflow in its `instructions`:
 
 The server needs `phem/phem` installed (`composer require phem/phem` gives you `vendor/bin/phemc`) and PHP on the agent's machine, because `vendor/bin/phemc` is a PHP script that starts the binary for your platform.
 
-It reads `composer.json`, `vendor/` and the source directory from its working directory. If the agent starts it somewhere else, pass the project root with `--project`. If your `.phem` files aren't in `src/`, pass `--src` (relative to the project root):
+It reads `composer.json`, `vendor/` and the source directories from its working directory. If the agent starts it somewhere else, pass the project root with `--project`. The server finds your source directories in `autoload.psr-4` of `composer.json`, so an app with one directory per kernel works as is: `phem_check` compiles a file with the components of its own directory, and `phem_components` and `phem_search` list the components of all of them (see [Find the Source Root](compiler.md#find-the-source-root)). To use one directory only, pass `--src` (relative to the project root):
 
 ```sh
 vendor/bin/phemc mcp                                  # in the project root
@@ -111,7 +111,7 @@ Codex reads a project's config file only when you trust the project. Start `code
 Any agent that supports stdio MCP servers takes a command and its arguments. Use absolute paths when you don't know the server's working directory:
 
 - **Command**: `/path/to/app/vendor/bin/phemc`
-- **Arguments**: `mcp`, `--project`, `/path/to/app`, and `--src <dir>` when the source directory isn't `src`
+- **Arguments**: `mcp`, `--project`, `/path/to/app`, and `--src <dir>` to use one source directory only
 
 ### PHP in a Container
 
@@ -150,7 +150,7 @@ The server answers one response per line. Here the first search result is an exa
 
 ## Troubleshoot
 
-- **A tool returns `source directory `src` does not exist`**: the server isn't running in the project root. Pass `--project <dir>`, or `--src <dir>` if your source directory has another name.
+- **A tool returns `source directory `src` does not exist`**: the server isn't running in the project root, or your `composer.json` has no `autoload.psr-4` directory. Pass `--project <dir>`, or `--src <dir>`.
 - **The agent shows no tools**: the agent can't start the command. Run the configured command in a terminal from the same directory. Check that `vendor/bin/phemc` exists (`composer install`) and that `php` is on the agent's `PATH`.
 - **A package's components are missing**: the server reads what Composer installed. Run `composer install` and call the tool again; no restart needed.
 - **The docs are for an old version**: the docs are built into the binary. Run `composer update phem/phem`, then restart the server.

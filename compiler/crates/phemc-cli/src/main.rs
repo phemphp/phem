@@ -55,9 +55,10 @@ enum Cmd {
         /// The project root (the directory of `composer.json`).
         #[arg(long, default_value = ".")]
         project: PathBuf,
-        /// The source directory of the app, from the project root.
-        #[arg(long, default_value = "src")]
-        src: PathBuf,
+        /// The source directory of the app, from the project root. With no `--src`: the dirs of
+        /// `autoload.psr-4` in `composer.json` (see `phemc_sources::AppDirs`).
+        #[arg(long)]
+        src: Option<PathBuf>,
     },
     /// Show the docs of phem (of this version), or the guide of a package.
     Docs {
@@ -119,9 +120,10 @@ enum TextFormat {
 
 #[derive(Args, Clone)]
 struct ProjectArgs {
-    /// The source directory of the app.
-    #[arg(long, default_value = "src")]
-    src: PathBuf,
+    /// The source directory of the app. With no `--src`: the dirs of `autoload.psr-4` in
+    /// `composer.json` that have `.phem` files.
+    #[arg(long)]
+    src: Option<PathBuf>,
     /// The output format: `md` (for the agents) or `json` (for the tools).
     #[arg(long, value_enum, default_value_t = TextFormat::Md)]
     format: TextFormat,
@@ -131,9 +133,10 @@ struct ProjectArgs {
 struct CheckArgs {
     /// The source directory, one `.phem` file, or `-` for a file on stdin.
     path: PathBuf,
-    /// The source directory of the app, when `path` is a file or `-`.
-    #[arg(long, default_value = "src")]
-    src: PathBuf,
+    /// The source directory of the app, when `path` is a file or `-`. With no `--src`: the dir of
+    /// `autoload.psr-4` in `composer.json` that has the file, else `src`.
+    #[arg(long)]
+    src: Option<PathBuf>,
     /// The path of the file on stdin: its text replaces this file. With no path, it is a new
     /// file of the app.
     #[arg(long)]
@@ -188,7 +191,7 @@ fn main() -> ExitCode {
         Cmd::Fmt(args) => fmt::run(&args.paths, args.check, &args.indent),
         Cmd::Watch { build, exec } => watch(&build, exec.as_deref()).map(|_| true),
         Cmd::Lsp => phemc_lsp::run().map(|_| true).map_err(Into::into),
-        Cmd::Mcp { project, src } => mcp::run(&project, &src).map(|_| true).map_err(Into::into),
+        Cmd::Mcp { project, src } => mcp::run(&project, src.as_deref()).map(|_| true).map_err(Into::into),
         Cmd::Docs { key, toc, project } => knowledge::docs(key.as_deref(), toc, &project),
         Cmd::Components { name, package, project } => knowledge::components(name.as_deref(), package.as_deref(), &project),
         Cmd::Examples { name, package, project } => knowledge::examples(name.as_deref(), package.as_deref(), &project),
@@ -303,9 +306,19 @@ fn files_summary(files: usize, packages: usize) -> String {
 }
 
 fn check(args: &CheckArgs) -> Result<bool> {
-    let one = args.path.as_os_str() == "-" || args.path.is_file();
-    let src = if one { &args.src } else { &args.path };
-    let roots = source_roots(src, &args.examples_of)?;
+    let stdin = args.path.as_os_str() == "-";
+    let one = stdin || args.path.is_file();
+    let src = match (one, &args.src) {
+        (false, _) => args.path.clone(),
+        (true, Some(src)) => src.clone(),
+        (true, None) => {
+            let file = if stdin { args.stdin_path.as_deref().unwrap_or(Path::new("stdin.phem")) } else { &args.path };
+
+            app_dir_of(Path::new("."), file)
+        }
+    };
+
+    let roots = source_roots(&src, &args.examples_of)?;
     let mut inputs = read_sources(&roots)?;
     let files = files_summary(inputs.len(), packages(&roots));
 
@@ -363,17 +376,23 @@ fn put_file(project: &Path, roots: &[SourceRoot], inputs: &mut Vec<SourceInput>,
     path
 }
 
+/// The source dir of the app that compiles a file (from the current dir, or absolute): the dir of
+/// `autoload.psr-4` that has it, else `src` (see `phemc_sources::AppDirs`).
+fn app_dir_of(project: &Path, file: &Path) -> PathBuf {
+    phemc_sources::AppDirs::read(project).of_file(project, file).to_path_buf()
+}
+
 /// The diagnostics of one file, compiled with the project: the file on disk, or a text in place
-/// of it (`phemc mcp`).
-fn check_one(project: &Path, src: &Path, path: &Path, text: Option<String>) -> Result<(String, Vec<FileDiagnostics>)> {
-    let roots = source_roots_in(project, src, &[])?;
+/// of it (`phemc mcp`). With no `src`, the source dir of the app is the one of the file (see
+/// [`app_dir_of`]).
+fn check_one(project: &Path, src: Option<&Path>, path: &Path, text: Option<String>) -> Result<(String, Vec<FileDiagnostics>)> {
+    let file = if path.is_absolute() { path.to_path_buf() } else { project.join(path) };
+    let src = src.map_or_else(|| app_dir_of(project, &file), Path::to_path_buf);
+    let roots = source_roots_in(project, &src, &[])?;
     let mut inputs = read_sources(&roots)?;
     let text = match text {
         Some(t) => t,
-        None => {
-            let file = if path.is_absolute() { path.to_path_buf() } else { project.join(path) };
-            std::fs::read_to_string(&file).with_context(|| format!("cannot read {}", path.display()))?
-        }
+        None => std::fs::read_to_string(&file).with_context(|| format!("cannot read {}", path.display()))?,
     };
 
     let path = put_file(project, &roots, &mut inputs, path, text);
@@ -814,6 +833,57 @@ mod tests {
         write("vendor/composer/installed.json", r#"{"packages": []}"#);
         watched.update(&mut watcher, &dir, Path::new("src")).unwrap();
         assert_eq!(watcher.paths, [dir.join("vendor/composer"), dir.join("src")]);
+
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    /// A project with two kernels: two PSR-4 dirs with `.phem` files. Each one has a `Layout`
+    /// component at the same path, and a page that uses it.
+    pub(crate) fn two_kernels(name: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("phemc-cli-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let write = |file: &str, text: &str| {
+            std::fs::create_dir_all(dir.join(file).parent().unwrap()).unwrap();
+            std::fs::write(dir.join(file), text).unwrap();
+        };
+
+        write("composer.json", r#"{"autoload": {"psr-4": {"Admin\\": "apps/admin/src/", "App\\": "src/", "App\\Ui\\": "src/Ui/"}}}"#);
+        for (root, namespace) in [("src", "App"), ("apps/admin/src", "Admin")] {
+            write(&format!("{root}/Layout/Layout.phem"), &format!("<?phem\nnamespace {namespace}\\Layout;\n\nuse Phem\\Attribute\\Component;\n\n#[Component]\nfunction Layout() {{ return <main />; }}\n"));
+        }
+
+        write("src/Ui/HomePage.phem", "<?phem\nnamespace App\\Ui;\n\nuse App\\Layout\\Layout;\n\nfunction HomePage() { return <Layout />; }\n");
+        write("apps/admin/src/Dashboard/DashboardPage.phem", "<?phem\nnamespace Admin\\Dashboard;\n\nuse Admin\\Layout\\Layout;\n\nfunction DashboardPage() { return <Layout />; }\n");
+
+        dir
+    }
+
+    /// The codes of the diagnostics of a checked file.
+    fn codes(diags: &[FileDiagnostics]) -> Vec<&'static str> {
+        diags.iter().flat_map(|f| f.printed()).map(|d| d.code).collect()
+    }
+
+    #[test]
+    fn a_file_compiles_with_the_psr4_dir_that_has_it() {
+        let dir = two_kernels("psr4-check");
+
+        // Each file compiles with the components of its own dir. `src/Ui` is a part of `src`.
+        for file in ["apps/admin/src/Dashboard/DashboardPage.phem", "src/Ui/HomePage.phem"] {
+            let (path, diags) = check_one(&dir, None, Path::new(file), None).unwrap();
+            assert_eq!((path.as_str(), codes(&diags)), (file, vec![]));
+        }
+
+        // An absolute path finds its dir too.
+        let (_, diags) = check_one(&dir, None, &dir.join("apps/admin/src/Dashboard/DashboardPage.phem"), None).unwrap();
+        assert_eq!(codes(&diags), Vec::<&str>::new());
+
+        // `--src` gives the dir: the components of the admin are not in `src`.
+        let (_, diags) = check_one(&dir, Some(Path::new("src")), Path::new("apps/admin/src/Dashboard/DashboardPage.phem"), None).unwrap();
+        assert_eq!(codes(&diags), ["E010"]);
+
+        // A file in no PSR-4 dir is a new file of `src`.
+        let (path, diags) = check_one(&dir, None, Path::new("draft.phem"), Some("<?phem\nnamespace App;\n\nuse App\\Layout\\Layout;\n\nfunction Draft() { return <Layout />; }\n".into())).unwrap();
+        assert_eq!((path.as_str(), codes(&diags)), ("draft.phem", vec![]));
 
         std::fs::remove_dir_all(dir).unwrap();
     }

@@ -5,9 +5,6 @@
         "extensionToLanguage": {
             ".phem": "phem"
         },
-        "initializationOptions": {
-            "sourceDir": "src"
-        },
         "startupTimeout": 10000
     }
 }

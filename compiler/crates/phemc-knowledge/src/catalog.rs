@@ -274,7 +274,12 @@ impl Catalog {
 
             let parts: Vec<String> = self.family_of(c).filter(|p| !p.is_root()).map(|p| p.name.clone()).collect();
             let parts = if parts.is_empty() { String::new() } else { format!(" Parts: {}.", parts.join(", ")) };
-            out.push_str(&format!("- `{}` {}{parts}\n", c.name, c.summary()));
+
+            // Two families of one package with the same name (in two source dirs of the app): the
+            // FQCN tells them apart.
+            let twins = self.components.iter().filter(|o| o.is_root() && o.package_name() == c.package_name() && o.name == c.name).count();
+            let name = if twins > 1 { &c.fqcn } else { &c.name };
+            out.push_str(&format!("- `{name}` {}{parts}\n", c.summary()));
         }
 
         out

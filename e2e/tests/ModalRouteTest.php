@@ -78,6 +78,34 @@ final class ModalRouteTest extends E2eTestCase
         expect($this->modal($page))->toHaveCount(0);
     }
 
+    public function testTheFadeOfTheModalGivesTheHeadOfTheDocumentBack(): void
+    {
+        $page = $this->visit('/modal-list');
+        self::assertResponseIsSuccessful();
+        self::assertSame('Phem e2e', $page->title());
+
+        $page->locator('#photo-1')->click();
+        expect($this->modal($page)->getByRole('heading', ['name' => 'Photo 1']))->toBeVisible();
+        self::assertSame('Photo 1', $page->title());
+        expect($page->locator('head meta[name=description]'))->toHaveAttribute('content', 'Photo 1');
+
+        // A long close: the test sees the dialog while it fades.
+        $page->evaluate('() => document.head.insertAdjacentHTML("beforeend", "<style>dialog[data-phem-modal-route] { transition-duration: 60s } dialog[data-phem-modal-route]::backdrop { transition-duration: 60s }</style>")');
+        $page->keyboard()->press('Escape');
+
+        // The `<Head>` tags of the fading dialog do not count: the title of the document wins.
+        expect($page->locator('dialog[data-phem-modal-route][data-phem-modal-closing]'))->toHaveCount(1);
+        $page->waitForURL('**/modal-list');
+        self::assertSame('Phem e2e', $page->title());
+        expect($page->locator('head meta[name=description]'))->toHaveCount(0);
+
+        // The end of the fade keeps the head of the document.
+        $this->modal($page)->evaluate('(dialog) => dialog.getAnimations({ subtree: true }).forEach((animation) => animation.finish())');
+        expect($this->modal($page))->toHaveCount(0);
+        self::assertSame('Phem e2e', $page->title());
+        expect($page->locator('head meta[name=description]'))->toHaveCount(0);
+    }
+
     public function testEachRootSendsItsEventsToItsPage(): void
     {
         $page = $this->openPhoto();

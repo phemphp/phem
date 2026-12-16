@@ -26,7 +26,10 @@ final class ModalPhotoPage
     {
         return (
             <Document>
-                <Head><title>Photo {{ id }}</title></Head>
+                <Head>
+                    <title>Photo {{ id }}</title>
+                    <meta name="description" content="Photo {{ id }}" />
+                </Head>
                 <h1 id="photo-title">Photo {{ id }}</h1>
                 <button id="like" type="button" onClick={{ like }}>Like</button>
                 <output id="likes">{{ likes }}</output>
