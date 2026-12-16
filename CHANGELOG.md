@@ -8,6 +8,8 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+## 0.27.0 (2026-12-16)
+
 - Fix: a click on an element under `phem-confirm` before its lazy controller loaded sent the event
   with no question. Now the event waits for the controller, and it asks when it connects. If the
   controller doesn't connect within 5 seconds (for example, `confirm` isn't enabled in
