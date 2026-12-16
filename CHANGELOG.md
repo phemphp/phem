@@ -8,6 +8,13 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- Fix: a click on an element under `phem-confirm` before its lazy controller loaded sent the event
+  with no question. Now the event waits for the controller, and it asks when it connects. If the
+  controller doesn't connect within 5 seconds (for example, `confirm` isn't enabled in
+  `assets/controllers.json`), the browser logs an error and `window.confirm()` asks with the
+  `message` value. An `onVisible` or `onPoll` event under a `phem-confirm` that didn't connect yet
+  is dropped, as if the user said no, and the browser logs an error when the controller doesn't
+  connect within 5 seconds.
 - An HTTP exception from the `mount()` of a child component, such as a `NotFoundHttpException`,
   now gives its status, as from the `mount()` of the page. Twig wrapped it in a `RuntimeError`, so
   the response was a 500. This applies to the page request, to an event (a refresh that a child

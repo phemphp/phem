@@ -1,0 +1,56 @@
+<?phem
+
+namespace App\Ui\Confirm;
+
+use Phem\Attribute\{Page, State};
+use Phem\{Head, Node};
+
+use function App\Ui\Layout\Document;
+
+// A list whose delete buttons ask with a lazy `phem-confirm` in a `<dialog>`, and whose "Delete
+// all" button asks with `window.confirm()` (ConfirmTest).
+#[Page('/confirm')]
+final class ConfirmPage
+{
+    /** @var array<int, string> */
+    #[State] public array $items = [1 => 'First', 2 => 'Second', 3 => 'Third'];
+
+    public function remove(int $id): void
+    {
+        unset($this->items[$id]);
+    }
+
+    public function clear(): void
+    {
+        $this->items = [];
+    }
+
+    public function render(): Node
+    {
+        return (
+            <Document>
+                <Head><title>Confirm</title></Head>
+                <ul id="items">
+                    {% for id, item in items %}
+                        <li key={{ id }} id="item-{{ id }}">{{ item }}
+                            <button id="remove-{{ id }}" onClick={{ remove(id) }} data-controller="phem-confirm"
+                                    data-phem-confirm-message-value={{ 'Delete ' ~ item ~ '?' }}
+                                    data-phem-confirm-accept-value="Delete"
+                                    data-phem-confirm-dialog-value="#confirm">Delete</button>
+                        </li>
+                    {% endfor %}
+                </ul>
+                <button id="clear" onClick={{ clear() }} data-controller="phem-confirm"
+                        data-phem-confirm-message-value="Delete all items?">Delete all</button>
+
+                <dialog id="confirm" aria-describedby="confirm-message">
+                    <form method="dialog">
+                        <p id="confirm-message" data-phem-confirm-message></p>
+                        <button id="confirm-back" value="cancel">Back</button>
+                        <button id="confirm-accept" value="confirm" data-phem-confirm-accept>Yes</button>
+                    </form>
+                </dialog>
+            </Document>
+        );
+    }
+}
