@@ -4,6 +4,8 @@ When a request fails with a 404 or a 500, Symfony renders an error page. Add `#[
 
 Error pages are for requests that fail. When one part of a page fails, use an [`<ErrorBoundary>`](resilience.md#show-a-fallback-when-part-of-the-page-fails). When an event fails, see [Failed events](failed-events.md#an-event-fails-and-the-page-doesnt-change).
 
+An HTTP exception that the page or any of its components throws in `mount()`, such as a `NotFoundHttpException`, fails the request with its status, so the error page of that status shows (see [Fail a page with an HTTP status](pages.md#fail-a-page-with-an-http-status)).
+
 ## Add One Page for Every Error
 
 Add `#[ErrorPage]` to a function in a `.phem` file. Like a `#[Page]` function, it doesn't need `#[Component]`:

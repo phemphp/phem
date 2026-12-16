@@ -8,6 +8,11 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- An HTTP exception from the `mount()` of a child component, such as a `NotFoundHttpException`,
+  now gives its status, as from the `mount()` of the page. Twig wrapped it in a `RuntimeError`, so
+  the response was a 500. This applies to the page request, to an event (a refresh that a child
+  can't render now loads the page again), and to `visit()` and `mount()` in the tests. A
+  `<Suspense>` boundary that streams renders after the response started, so it keeps the `200`.
 - With no `--src`, `phemc check <file>` and the `phem_check` tool of `phemc mcp` compile a file
   with the source root of `autoload.psr-4` in `composer.json` (or `src`) that has it (the outer
   one, when one dir is in another), else with `src`. An app with one source root for each kernel
