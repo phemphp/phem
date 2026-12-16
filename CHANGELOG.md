@@ -13,6 +13,11 @@ that break the code of an application start with **Breaking**.
   the response was a 500. This applies to the page request, to an event (a refresh that a child
   can't render now loads the page again), and to `visit()` and `mount()` in the tests. A
   `<Suspense>` boundary that streams renders after the response started, so it keeps the `200`.
+- The close of a `phem:modal` route gives the page under the modal its `<Head>` tags back, also
+  while the dialog fades out. Before, the `<Head>` tags of the page in the modal still counted
+  during the fade: its `<title>` and `<meta>` tags won over the same tags of the page with the same
+  depth or a larger one, and its other tags (a `<link>`, or a `<meta>` that only the modal page
+  had) stayed in `<head>`. So the tab kept the title of the modal. Fixes #48.
 
 ## 0.26.0 (2026-12-13)
 
