@@ -26,7 +26,7 @@ function serverOptions(context) {
 async function start(context) {
     const folder = vscode.workspace.workspaceFolders ? vscode.workspace.workspaceFolders[0].uri : undefined;
     const config = vscode.workspace.getConfiguration('phem', folder);
-    const sourceDir = config.get('phemc.sourceDir', 'src');
+    const sourceDir = config.get('phemc.sourceDir', '');
     const buildDir = config.get('phemc.buildDir', 'var/phem');
     client = new LanguageClient('phem', 'Phem', serverOptions(context), {
         documentSelector: [{ scheme: 'file', language: 'phem' }],

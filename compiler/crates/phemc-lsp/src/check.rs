@@ -1,12 +1,13 @@
 //! The compiler diagnostics of a project. The check compiles all the `.phem` files of the source
-//! roots of the project (see `crate::sources`): the source directory of the app and the Composer
-//! packages, because a file can use the components of the other files. The open documents replace
-//! the files on disk. Only the changed files lex and emit again (see `phemc_codegen::CheckCache`).
+//! roots of each build of the project (see `crate::sources`): a source directory of the app and
+//! the Composer packages, because a file can use the components of the other files. The open
+//! documents replace the files on disk. Only the changed files lex and emit again (see
+//! `phemc_codegen::CheckCache`).
 
-use crate::sources::Roots;
+use crate::sources::{Build, Roots};
 use phemc_sources::SourceRoot;
 use phemc_syntax::Diagnostic;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
 pub struct FileCheck {
@@ -24,13 +25,26 @@ pub struct Checked {
     pub error: Option<String>,
 }
 
-/// Checks the project in `root` with its source roots. `open` has the text of the open documents.
-/// The files of the installed packages come from the kept texts of the roots, and the check keeps
-/// the texts that it reads.
+/// Checks the project in `root` with the source roots of each build. `open` has the text of the
+/// open documents. The files of the installed packages come from the kept texts of the roots, and
+/// the check keeps the texts that it reads. Each build has the files of the packages: a file has
+/// the diagnostics of the first build.
 pub fn check(root: &Path, roots: &mut Roots, open: &HashMap<PathBuf, String>) -> Checked {
     let mut error = roots.error.clone();
-    let texts = &mut roots.texts;
-    let read = phemc_sources::read_with(&roots.roots, |source, file, inner| {
+    let mut seen = HashSet::new();
+    let mut files = Vec::new();
+
+    for build in &mut roots.builds {
+        let checked = check_build(root, build, &mut roots.texts, open, &mut error);
+        files.extend(checked.into_iter().filter(|f| seen.insert(f.file.clone())));
+    }
+
+    Checked { files, error }
+}
+
+/// Checks one build. A file that cannot be read is the error.
+fn check_build(root: &Path, build: &mut Build, texts: &mut HashMap<PathBuf, String>, open: &HashMap<PathBuf, String>, error: &mut Option<String>) -> Vec<FileCheck> {
+    let read = phemc_sources::read_with(&build.roots, |source, file, inner| {
         if let Some(text) = phemc_sources::open_text(open, source, file, inner).or_else(|| texts.get(file)) {
             return Ok(text.clone());
         }
@@ -44,19 +58,17 @@ pub fn check(root: &Path, roots: &mut Roots, open: &HashMap<PathBuf, String>) ->
     });
 
     let inputs = read.unwrap_or_else(|e| {
-        error = Some(e.to_string());
+        *error = Some(e.to_string());
         vec![]
     });
 
-    let files = phemc_codegen::check(inputs, &mut roots.checked)
+    phemc_codegen::check(inputs, &mut build.checked)
         .into_iter()
         .map(|f| {
-            let file = editor_path(root, &roots.roots, &f.path, f.package.as_deref(), open);
+            let file = editor_path(root, &build.roots, &f.path, f.package.as_deref(), open);
             FileCheck { file, diags: f.shown().cloned().collect(), text: f.text }
         })
-        .collect();
-
-    Checked { files, error }
+        .collect()
 }
 
 /// The path of a file as the editor opens it: the real path of a file of a linked package (see

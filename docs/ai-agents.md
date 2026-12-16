@@ -152,7 +152,7 @@ A doc's key is its file name (`events`); a section adds its heading's website an
 | Option | Default | Effect |
 |---|---|---|
 | `--format <format>` | `md` | `md` prints Markdown for the agents; `json` prints JSON for the tools |
-| `--src <dir>` | `src` | The source root of the application |
+| `--src <dir>` | from `composer.json` | The source root of the application. Without it, the commands read every directory of `autoload.psr-4` that has `.phem` files, or `src` (see [Find the Source Root](compiler.md#find-the-source-root)) |
 | `--package <name>` | none | `phemc components` and `phemc examples` show only this package (`app` for the application) |
 | `--limit <n>` | `20` | `phemc search` gives `n` results |
 | `--eval <file>` | none | `phemc search` runs a retrieval eval (see [Check What the Agent Finds](#check-what-the-agent-finds)) |

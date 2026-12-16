@@ -27,8 +27,8 @@ phem_component or phem_examples. Start from the closest example and use only the
 After you write a file, call phem_check with its path and correct all the errors.";
 
 /// Runs the server until stdin closes.
-pub fn run(project: &Path, src: &Path) -> std::io::Result<()> {
-    let mut server = Server { out: std::io::stdout(), project: project.to_path_buf(), src: src.to_path_buf() };
+pub fn run(project: &Path, src: Option<&Path>) -> std::io::Result<()> {
+    let mut server = Server { out: std::io::stdout(), project: project.to_path_buf(), src: src.map(Path::to_path_buf) };
 
     server.serve(std::io::stdin().lock())
 }
@@ -37,8 +37,10 @@ struct Server<W: Write> {
     out: W,
     /// The project root.
     project: PathBuf,
-    /// The source directory of the app (`--src`).
-    src: PathBuf,
+    /// The source directory of the app (`--src`). With none, the dirs of `autoload.psr-4` in
+    /// `composer.json` (see `phemc_sources::AppDirs`): the check uses the dir of the file, and
+    /// the lists read all the dirs.
+    src: Option<PathBuf>,
 }
 
 impl<W: Write> Server<W> {
@@ -141,7 +143,7 @@ impl<W: Write> Server<W> {
     }
 
     fn run_tool(&self, name: &str, args: &Map<String, Value>) -> Result<Reply, String> {
-        let knowledge = |required: bool| crate::knowledge::load(&self.project, &self.src, required).map_err(|e| format!("{e:#}"));
+        let knowledge = |required: bool| crate::knowledge::load(&self.project, self.src.as_deref(), required).map_err(|e| format!("{e:#}"));
 
         match name {
             "phem_search" => {
@@ -181,7 +183,7 @@ impl<W: Write> Server<W> {
             return Err("`path` must be a relative path in the project, with no `..`".into());
         }
 
-        let (path, diags) = check_one(&self.project, &self.src, &file, code.map(String::from)).map_err(|e| format!("{e:#}"))?;
+        let (path, diags) = check_one(&self.project, self.src.as_deref(), &file, code.map(String::from)).map_err(|e| format!("{e:#}"))?;
 
         Ok(Reply { text: check_text(&path, &diags), error: false })
     }
@@ -328,7 +330,7 @@ mod tests {
     fn server() -> Server<Vec<u8>> {
         let project = Path::new(env!("CARGO_MANIFEST_DIR")).join("../phemc-knowledge/tests/fixtures/project");
 
-        Server { out: Vec::new(), project, src: PathBuf::from("src") }
+        Server { out: Vec::new(), project, src: None }
     }
 
     /// The responses to the lines, one JSON value each.
@@ -474,14 +476,33 @@ mod tests {
     }
 
     #[test]
+    fn the_tools_read_each_psr4_dir_of_the_app() {
+        let project = crate::tests::two_kernels("psr4-mcp");
+        let server = Server { out: Vec::new(), project: project.clone(), src: None };
+        let call = |name: &str, arguments: Value| server.run_tool(name, arguments.as_object().unwrap()).unwrap().text;
+
+        // The check compiles a file with the components of its own dir.
+        assert_eq!(call("phem_check", json!({ "path": "apps/admin/src/Dashboard/DashboardPage.phem" })), "apps/admin/src/Dashboard/DashboardPage.phem: 0 error(s), 0 warning(s)\n");
+
+        // The lists have the components of the two dirs: their files have the same path in their dir.
+        let components = call("phem_components", json!({}));
+        assert!(components.contains("- `Admin\\Layout\\Layout`") && components.contains("- `App\\Layout\\Layout`"), "{components}");
+        let layout = server.run_tool("phem_component", json!({ "name": "Layout" }).as_object().unwrap()).unwrap();
+        assert!(layout.error && layout.text.contains("`Admin\\Layout\\Layout` (app), `App\\Layout\\Layout` (app)"), "{}", layout.text);
+        assert!(call("phem_search", json!({ "query": "Layout" })).contains("Admin\\Layout\\Layout"));
+
+        std::fs::remove_dir_all(project).unwrap();
+    }
+
+    #[test]
     fn the_command_line_runs_the_server() {
         use clap::Parser;
 
         let cli = crate::Cli::try_parse_from(["phemc", "mcp", "--src", "app/src"]).unwrap();
-        assert!(matches!(cli.cmd, crate::Cmd::Mcp { project, src } if project == Path::new(".") && src == Path::new("app/src")));
+        assert!(matches!(cli.cmd, crate::Cmd::Mcp { project, src } if project == Path::new(".") && src.as_deref() == Some(Path::new("app/src"))));
 
         let cli = crate::Cli::try_parse_from(["phemc", "mcp", "--project", "/work/app"]).unwrap();
-        assert!(matches!(cli.cmd, crate::Cmd::Mcp { project, src } if project == Path::new("/work/app") && src == Path::new("src")));
+        assert!(matches!(cli.cmd, crate::Cmd::Mcp { project, src } if project == Path::new("/work/app") && src.is_none()));
     }
 
     #[test]

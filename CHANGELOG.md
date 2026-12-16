@@ -8,6 +8,17 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- With no `--src`, `phemc check <file>` and the `phem_check` tool of `phemc mcp` compile a file
+  with the source root of `autoload.psr-4` in `composer.json` (or `src`) that has it (the outer
+  one, when one dir is in another), else with `src`. An app with one source root for each kernel
+  (`"Admin\\": "apps/admin/src/"`) got a false E010 for each component of a root that is not
+  `src`. `phemc components`, `phemc examples`, `phemc search`, `phemc docs` and the lists of
+  `phemc mcp` read all the PSR-4 dirs with `.phem` files. With no `sourceDir`, the language
+  server checks each of these dirs as a build of its own. `--src` and `sourceDir` still give one
+  source root. Open Compiled Template and Open Compiled PHP check the source path of the build
+  output, so a file of another source root with the same path gets an error, not the output of
+  the other file. The Claude Code plugin (0.3.0) no longer sends `sourceDir: src` to the language
+  server.
 - The close of a `phem:modal` route gives the page under the modal its `<Head>` tags back, also
   while the dialog fades out. Before, the `<Head>` tags of the page in the modal still counted
   during the fade: its `<title>` and `<meta>` tags won over the same tags of the page with the same
