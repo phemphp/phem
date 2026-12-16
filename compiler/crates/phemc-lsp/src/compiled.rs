@@ -2,6 +2,9 @@
 //! directory of `phemc build` (`var/phem`). The manifest of the build (`manifest.json`) maps each
 //! template to its `.phem` file. The template of a markup is `<key>.<index>.twig`, with the index
 //! of the markup in the file (see `phemc_analyze::template_name()`).
+//!
+//! Two source dirs of an app (one for each kernel) can have a file with the same key, and the
+//! build dir has the files of one of them: the output of a file must come from its source path.
 
 use serde_json::Value;
 use std::path::{Path, PathBuf};
@@ -27,9 +30,10 @@ pub struct Template {
 }
 
 /// The compiled files of the file with the build key `key` (`Ui/Counter.phem`, see
-/// `SourceInput::rel`). `text` is the text of the file, and `offset` is the cursor. `shown` is the
+/// `SourceInput::rel`) and the path `source` from the project root (`src/Ui/Counter.phem`, see
+/// `SourceInput::path`). `text` is the text of the file, and `offset` is the cursor. `shown` is the
 /// build directory as the message shows it.
-pub fn compiled(build: &Path, shown: &str, key: &str, text: &str, offset: usize) -> Result<Compiled, String> {
+pub fn compiled(build: &Path, shown: &str, key: &str, source: &str, text: &str, offset: usize) -> Result<Compiled, String> {
     let Ok(json) = std::fs::read_to_string(build.join("manifest.json")) else {
         return Err(format!("No build output in `{shown}`. Run `phemc build`."));
     };
@@ -38,12 +42,20 @@ pub fn compiled(build: &Path, shown: &str, key: &str, text: &str, offset: usize)
     let stem = key.strip_suffix(".phem").unwrap_or(key);
     let current = markup_at(text, offset).map(|index| phemc_analyze::template_name(key, index));
 
+    let mut others: Vec<String> = Vec::new();
     let mut templates: Vec<(usize, Template)> = manifest["templates"]
         .as_object()
         .into_iter()
         .flatten()
         .filter_map(|(name, entry)| {
             let index = name.strip_prefix(stem)?.strip_prefix('.')?.strip_suffix(".twig")?.parse::<usize>().ok()?;
+
+            // A file of another source dir, with the same key.
+            if let Some(other) = entry["source"].as_str().filter(|s| *s != source) {
+                others.push(other.to_string());
+                return None;
+            }
+
             let line = entry["line"].as_u64().unwrap_or(1).saturating_sub(1) as u32;
             let template = Template { name: name.clone(), path: build.join("templates").join(name), line, current: current.as_ref() == Some(name) };
 
@@ -53,12 +65,34 @@ pub fn compiled(build: &Path, shown: &str, key: &str, text: &str, offset: usize)
     templates.sort_by_key(|(index, _)| *index);
 
     let php = build.join("php").join(format!("{stem}.php"));
-    let php = php.is_file().then_some(php);
+    let php = match php_source(&php) {
+        Some(other) if other != source => {
+            others.push(other);
+            None
+        }
+        _ => php.is_file().then_some(php),
+    };
+
     if php.is_none() && templates.is_empty() {
+        if let Some(other) = others.first() {
+            return Err(format!("`{shown}` has the build of `{other}`, not of this file: it is the build of another source directory."));
+        }
+
         return Err(format!("No compiled output for this file in `{shown}`. Run `phemc build`."));
     }
 
     Ok(Compiled { php, templates: templates.into_iter().map(|(_, t)| t).collect() })
+}
+
+/// The source of a compiled PHP file, from its first line
+/// (`<?php /* compiled by phemc from src/Ui/Counter.phem; do not edit */`).
+fn php_source(php: &Path) -> Option<String> {
+    let mut first = String::new();
+    std::io::BufRead::read_line(&mut std::io::BufReader::new(std::fs::File::open(php).ok()?), &mut first).ok()?;
+
+    let (_, rest) = first.split_once("compiled by phemc from ")?;
+
+    rest.split_once(';').map(|(source, _)| source.to_string())
 }
 
 /// The index of the innermost markup at an offset, or `None` outside the markup (or when the file
@@ -96,7 +130,7 @@ mod tests {
     #[test]
     fn gives_the_php_file_and_the_templates_of_a_file() {
         let dir = build(MANIFEST, &["php/Ui/Counter.php"]);
-        let at = |needle: &str| compiled(&dir, "var/phem", "Ui/Counter.phem", COUNTER, COUNTER.find(needle).unwrap()).unwrap();
+        let at = |needle: &str| compiled(&dir, "var/phem", "Ui/Counter.phem", "src/Ui/Counter.phem", COUNTER, COUNTER.find(needle).unwrap()).unwrap();
 
         // In the markup of `Counter()`: its template is the current one.
         let output = at("count }}");
@@ -120,13 +154,33 @@ mod tests {
     fn a_file_without_build_output_gives_an_error() {
         let dir = build(MANIFEST, &[]);
 
-        assert_eq!(compiled(&dir, "var/phem", "Ui/Other.phem", COUNTER, 0), Err("No compiled output for this file in `var/phem`. Run `phemc build`.".into()));
-        assert_eq!(compiled(&dir.join("missing"), "var/phem", "Ui/Counter.phem", COUNTER, 0), Err("No build output in `var/phem`. Run `phemc build`.".into()));
+        assert_eq!(compiled(&dir, "var/phem", "Ui/Other.phem", "src/Ui/Other.phem", COUNTER, 0), Err("No compiled output for this file in `var/phem`. Run `phemc build`.".into()));
+        assert_eq!(compiled(&dir.join("missing"), "var/phem", "Ui/Counter.phem", "src/Ui/Counter.phem", COUNTER, 0), Err("No build output in `var/phem`. Run `phemc build`.".into()));
 
         // A file without markup has its PHP file only.
         std::fs::create_dir_all(dir.join("php")).unwrap();
         std::fs::write(dir.join("php/Plain.php"), "").unwrap();
-        assert_eq!(compiled(&dir, "var/phem", "Plain.phem", "<?phem\n", 0), Ok(Compiled { php: Some(dir.join("php/Plain.php")), templates: vec![] }));
+        assert_eq!(compiled(&dir, "var/phem", "Plain.phem", "src/Plain.phem", "<?phem\n", 0), Ok(Compiled { php: Some(dir.join("php/Plain.php")), templates: vec![] }));
+
+        std::fs::remove_dir_all(dir.parent().unwrap().parent().unwrap()).unwrap();
+    }
+
+    #[test]
+    fn a_file_of_another_source_dir_with_the_same_key_has_no_output() {
+        // `var/phem` is the build of `src`. The admin kernel has a file with the same key.
+        let dir = build(MANIFEST, &[]);
+        std::fs::create_dir_all(dir.join("php/Ui")).unwrap();
+        std::fs::write(dir.join("php/Ui/Counter.php"), "<?php /* compiled by phemc from src/Ui/Counter.phem; do not edit */\n").unwrap();
+
+        assert_eq!(
+            compiled(&dir, "var/phem", "Ui/Counter.phem", "apps/admin/src/Ui/Counter.phem", COUNTER, 0),
+            Err("`var/phem` has the build of `src/Ui/Counter.phem`, not of this file: it is the build of another source directory.".into())
+        );
+        assert_eq!(compiled(&dir, "var/phem", "Ui/Counter.phem", "src/Ui/Counter.phem", COUNTER, 0).unwrap().php, Some(dir.join("php/Ui/Counter.php")));
+
+        // A PHP file of another source, with no template.
+        std::fs::write(dir.join("php/Plain.php"), "<?php /* compiled by phemc from src/Plain.phem; do not edit */\n").unwrap();
+        assert!(compiled(&dir, "var/phem", "Plain.phem", "apps/admin/src/Plain.phem", "<?phem\n", 0).unwrap_err().contains("`src/Plain.phem`"));
 
         std::fs::remove_dir_all(dir.parent().unwrap().parent().unwrap()).unwrap();
     }

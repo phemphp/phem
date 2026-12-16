@@ -122,7 +122,7 @@ autoload files to find your classes, so run `composer install` first.
 
 | Setting                | Default | Description                                                                                  |
 |------------------------|---------|----------------------------------------------------------------------------------------------|
-| `phem.phemc.sourceDir` | `src`   | The directory of your `.phem` files, relative to the project root. Only these files get diagnostics. |
+| `phem.phemc.sourceDir` | (empty) | The directory of your `.phem` files, relative to the project root. Only these files get diagnostics. Empty means the directories of `autoload.psr-4` in `composer.json` (or `src` when there are none), each checked on its own. |
 | `phem.phemc.buildDir`  | `var/phem` | The build directory of `phemc build` (`--out`), relative to the project root. The **Open Compiled** commands open its files. |
 | `phem.phemc.path`      | empty   | The path of a native `phemc` binary. When empty, the extension uses its bundled server.     |
 | `phem.autoClosingTags` | `true`  | Add the closing tag after you type the `>` of an open tag.                                   |
@@ -189,7 +189,7 @@ A breakpoint in the markup or in the Twig code does not stop. Only the PHP code 
 ## Troubleshooting
 
 - **No PHP highlighting:** enable the built-in PHP extension.
-- **No diagnostics for a file:** make sure that the file is in `phem.phemc.sourceDir`.
+- **No diagnostics for a file:** make sure that the file is in `phem.phemc.sourceDir`, or, when it's empty, in a directory of `autoload.psr-4` in `composer.json`.
 - **Something looks wrong:** open the **Output** view and select **Phem** to see the server
   messages. Run **Phem: Restart Language Server** to start the server again.
 

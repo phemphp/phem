@@ -158,7 +158,7 @@ impl<W: Write> Server<W> {
     fn new(out: W) -> Self {
         Server {
             out,
-            sources: Sources::new("src"),
+            sources: Sources::new(None),
             build_dir: BUILD_DIR.to_string(),
             workspace: None,
             docs: HashMap::new(),
@@ -303,8 +303,9 @@ impl<W: Write> Server<W> {
     }
 
     fn initialize(&mut self, params: lsp::InitializeParams) -> Value {
-        if let Some(dir) = params.initialization_options.as_ref().and_then(|o| o.get("sourceDir")).and_then(Value::as_str) {
-            self.sources = Sources::new(dir);
+        // An empty `sourceDir` is the dirs of `autoload.psr-4` too.
+        if let Some(dir) = params.initialization_options.as_ref().and_then(|o| o.get("sourceDir")).and_then(Value::as_str).filter(|d| !d.trim().is_empty()) {
+            self.sources = Sources::new(Some(dir.trim().to_string()));
         }
 
         if let Some(dir) = params.initialization_options.as_ref().and_then(|o| o.get("buildDir")).and_then(Value::as_str).filter(|d| !d.trim().is_empty()) {
@@ -490,6 +491,9 @@ impl<W: Write> Server<W> {
         for project in &known {
             self.sources.of(project);
         }
+
+        // A new file in a source dir with no `.phem` file on disk.
+        self.sources.reach(&root, file);
 
         let compiling = self.sources.compiling(file);
         if compiling.is_empty() {
@@ -1266,12 +1270,12 @@ impl<W: Write> Server<W> {
         let mut compiling = self.sources.compiling(&file);
         compiling.sort();
         let project = if compiling.is_empty() || compiling.contains(&root) { root } else { compiling.remove(0) };
-        let Some(key) = self.sources.key(&project, &file) else {
+        let Some((key, source)) = self.sources.key(&project, &file) else {
             return Err(failed("This file is not in a source directory of the project."));
         };
 
         let build = project.join(&self.build_dir);
-        let output = compiled(&build, &self.build_dir, &key, &text, offset_of(&text, params.position)).map_err(|m| failed(&m))?;
+        let output = compiled(&build, &self.build_dir, &key, &source, &text, offset_of(&text, params.position)).map_err(|m| failed(&m))?;
         let uri = |path: &Path| lsp::Url::from_file_path(path).ok();
         let templates: Vec<Value> = output
             .templates
@@ -1735,6 +1739,60 @@ mod tests {
         let diagnostics = out.iter().find(|m| m["method"] == "textDocument/publishDiagnostics").unwrap();
         assert_eq!(diagnostics["params"]["diagnostics"][0]["code"], "E010");
         assert_eq!(diagnostics["params"]["diagnostics"][0]["range"]["start"], json!({"line": 5, "character": 12}));
+
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn checks_each_psr4_dir_of_the_app_as_a_build() {
+        // Two kernels: each one has a `Layout` component at the same path.
+        let dir = crate::tests::temp_dir();
+        let write = |file: &str, text: &str| {
+            std::fs::create_dir_all(dir.join(file).parent().unwrap()).unwrap();
+            std::fs::write(dir.join(file), text).unwrap();
+        };
+
+        write("composer.json", r#"{"autoload": {"psr-4": {"Admin\\": "apps/admin/src/", "App\\": "src/", "Shop\\": "apps/shop/src/"}}}"#);
+        write("apps/shop/src/Kernel.php", "<?php\n");
+        for (root, namespace) in [("src", "App"), ("apps/admin/src", "Admin")] {
+            write(&format!("{root}/Layout/Layout.phem"), &format!("<?phem\nnamespace {namespace}\\Layout;\n\nuse Phem\\Attribute\\Component;\n\n#[Component]\nfunction Layout() {{ return <main />; }}\n"));
+        }
+
+        // The page of the admin uses its layout. The page of the app uses the layout of the admin.
+        let dashboard = "<?phem\nnamespace Admin\\Dashboard;\n\nuse Admin\\Layout\\Layout;\n\nfunction DashboardPage() { return <Layout />; }\n";
+        let home = "<?phem\nnamespace App;\n\nuse Admin\\Layout\\Layout;\n\nfunction HomePage() { return <Layout />; }\n";
+        write("apps/admin/src/Dashboard/DashboardPage.phem", dashboard);
+        write("src/HomePage.phem", home);
+        let uri = |file: &str| lsp::Url::from_file_path(dir.join(file)).unwrap();
+        let open = |file: &str, text: &str| json!({"jsonrpc": "2.0", "method": "textDocument/didOpen", "params": {"textDocument": {"uri": uri(file), "languageId": "phem", "version": 1, "text": text}}});
+
+        let mut server = Server::new(Vec::new());
+        for m in [
+            json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"capabilities": {}, "initializationOptions": {"sourceDir": ""}}}),
+            open("apps/admin/src/Dashboard/DashboardPage.phem", dashboard),
+            open("src/HomePage.phem", home),
+        ] {
+            server.handle(m);
+        }
+
+        server.check_dirty();
+
+        // The first `.phem` file of the shop, after the server read the dirs, with no event of
+        // the file watcher: opening it adds the build of its dir.
+        let shop = "<?phem\nnamespace Shop;\n\nfunction CartPage() { return <Missing />; }\n";
+        write("apps/shop/src/CartPage.phem", shop);
+        server.handle(open("apps/shop/src/CartPage.phem", shop));
+        server.check_dirty();
+
+        // A file compiles with the components of its own dir only, as in `phemc build <dir>`.
+        let codes = |file: &str| -> Vec<String> {
+            let out = responses(&server.out);
+            let published = out.iter().rev().find(|m| m["method"] == "textDocument/publishDiagnostics" && m["params"]["uri"] == uri(file).as_str());
+            published.map_or_else(Vec::new, |p| p["params"]["diagnostics"].as_array().unwrap().iter().map(|d| d["code"].as_str().unwrap().to_string()).collect())
+        };
+        assert_eq!(codes("apps/admin/src/Dashboard/DashboardPage.phem"), Vec::<String>::new());
+        assert_eq!(codes("src/HomePage.phem"), ["E010"]);
+        assert_eq!(codes("apps/shop/src/CartPage.phem"), ["E010"]);
 
         std::fs::remove_dir_all(dir).unwrap();
     }

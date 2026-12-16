@@ -65,10 +65,12 @@ own `vendor/bin/phemc`, and the hook never runs it.
 
 ## Source directory
 
-The language server, the MCP server and the hook check the `src/` directory of the project. A
-project is the nearest directory with a `composer.json` file. To use another directory, change
-`sourceDir` in `initializationOptions` of `.lsp.json`, and add `--src <dir>` to the `phemc mcp`
-command of `bin/phem-mcp`.
+The language server, the MCP server and the hook find the source directories of the project in
+`autoload.psr-4` of its `composer.json` (or use `src/` when there are none). A project is the
+nearest directory with a `composer.json` file. An app with one directory for each kernel works
+with no change: each file compiles with the components of its own directory. To use one directory
+only, add `"initializationOptions": {"sourceDir": "<dir>"}` to `.lsp.json`, and add
+`--src <dir>` to the `phemc mcp` command of `bin/phem-mcp`.
 
 ## Work on the plugin
 
