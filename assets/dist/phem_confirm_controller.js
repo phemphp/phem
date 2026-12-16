@@ -1,5 +1,6 @@
 import { Controller } from "@hotwired/stimulus"
 import { DialogQuestion } from "./phem_dialog_question.js"
+import { CONFIRM_MESSAGE } from "./phem_pending_question.js"
 
 // Asks with `window.confirm()`, in the dispatch of `phem:before-queue`.
 class NativeQuestion {
@@ -24,6 +25,10 @@ class NativeQuestion {
 // element around it: only an event of a handler asks, with the event type that the handler uses.
 // On a cancel, the DOM event does not do its default action, and a field that changed gets the
 // value of the server render again. Only the closest `phem-confirm` controller asks.
+//
+// The controller can be lazy. Until it connects, the `phem` controller holds an event under it,
+// and dispatches `phem:before-queue` when it connects (`phem-confirm:connect`). If it does not
+// connect in 5 s, `window.confirm()` asks with the `message` value (see phem_pending_question.js).
 //
 // The `message` value is the text of the question. `window.confirm()` asks it.
 //
@@ -50,7 +55,7 @@ class NativeQuestion {
 //     </dialog>
 export default class PhemConfirmController extends Controller {
   static values = {
-    message: { type: String, default: "Are you sure?" },
+    message: { type: String, default: CONFIRM_MESSAGE },
     accept: String,
     dialog: String,
   }
@@ -65,6 +70,9 @@ export default class PhemConfirmController extends Controller {
       else new NativeQuestion().ask(event, this.messageValue)
     }
     this.element.addEventListener("phem:before-queue", this.ask)
+
+    // An event that waited for this controller asks now (see PendingQuestions).
+    this.dispatch("connect", { bubbles: false, cancelable: false })
   }
 
   disconnect() {
