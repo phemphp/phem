@@ -1,0 +1,22 @@
+<?phem
+
+namespace App\Ui\ModalRoute;
+
+use Phem\Attribute\Page;
+use Phem\Node;
+
+use function App\Ui\Layout\Document;
+
+// A page with no `<Head>` of its own: its title is the title of the `<Head>` of the document. A
+// photo opens in a modal over it (ModalRouteTest). The `<Head>` tags of the photo have a larger
+// depth, so only the close of the modal gives the title of the document back.
+#[Page('/modal-list')]
+function ModalListPage(): Node
+{
+    return (
+        <Document>
+            <h1>List</h1>
+            <a id="photo-1" href={{ path(ModalPhotoPage, {id: 1}) }} phem:modal>Photo 1</a>
+        </Document>
+    );
+}
