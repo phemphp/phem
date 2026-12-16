@@ -19,6 +19,11 @@ that break the code of an application start with **Breaking**.
   output, so a file of another source root with the same path gets an error, not the output of
   the other file. The Claude Code plugin (0.3.0) no longer sends `sourceDir: src` to the language
   server.
+- The close of a `phem:modal` route gives the page under the modal its `<Head>` tags back, also
+  while the dialog fades out. Before, the `<Head>` tags of the page in the modal still counted
+  during the fade: its `<title>` and `<meta>` tags won over the same tags of the page with the same
+  depth or a larger one, and its other tags (a `<link>`, or a `<meta>` that only the modal page
+  had) stayed in `<head>`. So the tab kept the title of the modal. Fixes #48.
 
 ## 0.26.0 (2026-12-13)
 
