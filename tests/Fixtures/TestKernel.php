@@ -86,6 +86,11 @@ final class TestKernel extends PhemTestKernel
             $container->extension('phem', ['suspense_stream' => false]);
         }
 
+        if ('images' === $this->environment) {
+            // The URLs of a CDN for the srcset of an <Image> (see ImageTest).
+            $container->extension('phem', ['images' => ['url' => '/cdn/w={width},q={quality}{src}', 'widths' => [640, 1080, 1920]]]);
+        }
+
         if ('nohot' === $this->environment) {
             // The hot reload is off (see HotReloadTest).
             $container->extension('phem', ['hot_reload' => false]);

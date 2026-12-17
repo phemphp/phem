@@ -72,6 +72,9 @@ use Phem\Http\SapiStreamConnection;
 use Phem\Http\StatelessAuthentication;
 use Phem\Http\StatelessPageRenderer;
 use Phem\Http\TurboStreams;
+use Phem\Image\ImageAssets;
+use Phem\Image\ImageTags;
+use Phem\Image\Srcset;
 use Phem\Manifest\Manifest;
 use Phem\Manifest\PreloadWarmer;
 use Phem\Manifest\SourceMap;
@@ -135,6 +138,7 @@ use Phem\Stream\Topics;
 use Phem\Toasts;
 use Phem\Twig\CacheKeyLoader;
 use Phem\Twig\EnvironmentConfigurator;
+use Phem\Twig\ImageRuntime;
 use Phem\Twig\PhemExtension;
 use Phem\Twig\PhemRuntime;
 use Phem\Twig\TemplateLoader;
@@ -145,6 +149,7 @@ use Phem\Upload\DirectUploadMode;
 use Phem\Upload\UploadController;
 use Phem\Upload\UploadResolver;
 use Phem\Upload\UploadToken;
+use Symfony\Component\AssetMapper\AssetMapperInterface;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\HttpClient\HttpClient;
 
@@ -593,6 +598,29 @@ return static function (ContainerConfigurator $container): void {
         ])
         ->tag('twig.runtime')
         ->tag('kernel.reset', ['method' => 'reset']);
+
+    // phem_image(): the <Image> tags. PhemBundle sets the widths, the URLs and the quality.
+    $services->set('phem.image_assets', ImageAssets::class)
+        ->args([
+            service(AssetMapperInterface::class)->nullOnInvalid(),
+            service(ImageAssets::POOL),
+            service('assets.packages')->nullOnInvalid(),
+        ]);
+
+    $services->set('phem.image_srcset', Srcset::class)
+        ->args([abstract_arg('the widths of the screens, set by PhemBundle')]);
+
+    $services->set('phem.image_tags', ImageTags::class)
+        ->args([
+            service('phem.image_assets'),
+            service('phem.image_srcset'),
+            null,
+            abstract_arg('the quality, set by PhemBundle'),
+        ]);
+
+    $services->set('phem.twig.image', ImageRuntime::class)
+        ->args([service('phem.renderer'), service('phem.image_tags')])
+        ->tag('twig.runtime');
 
     // pwa_head(): phem.pwa sets the web app manifest when it is enabled (see PhemBundle).
     $services->set('phem.twig.pwa_head', PwaHead::class)

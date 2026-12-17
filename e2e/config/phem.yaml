@@ -6,6 +6,10 @@ phem:
         subscriber_key: '%env(MERCURE_SUBSCRIBER_JWT_KEY)%'
         publisher_key: '%env(MERCURE_PUBLISHER_JWT_KEY)%'
         publish_url: 'http://localhost:3000/.well-known/mercure'
+    # The srcset of an <Image> (ImageTest): AssetMapper serves the file for each width, and the
+    # width in the query string shows which copy the browser picked.
+    images:
+        url: '{src}?w={width}'
     # Small chunks: the file of UploadTest goes in more than one chunk.
     upload_chunk_size: 1024
     # The service worker of PwaTest. Its scope is /pwa/: it controls only the pages of the test.

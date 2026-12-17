@@ -1981,6 +1981,15 @@ fn the_builtin_dynamic_tag_needs_its_tag() {
 }
 
 #[test]
+fn the_builtin_image_tag_is_completed_with_its_import() {
+    let r = run(&format!("{PAGE}function Hero()\n{{\n    return <Ima|;\n}}\n"));
+    let item = r.get("Image");
+    assert_eq!(item.detail, "Phem\\Image");
+    assert!(item.documentation.as_ref().unwrap().contains("Early Hints"));
+    assert!(apply(&r.text, item).contains("namespace App\\Ui;\n\nuse Phem\\Image;\n"));
+}
+
+#[test]
 fn the_builtin_root_tag_has_a_hover_and_no_location() {
     let src = DEF_USES.replace("use App\\Model", "use Phem\\{Html, Root};\nuse App\\Model")
         + "function Document(?Html $children = null)\n{\n    return <body><Ro‸ot tag=\"main\">{{ children }}</Root></body>;\n}\n";

@@ -42,6 +42,11 @@ phem:
             css: null
             theme: {}
         service: null
+    images:
+        url: null
+        urls: null
+        widths: [640, 750, 828, 1080, 1200, 1920, 2048, 3840]
+        quality: 75
     toast:
         flashes: {}
     cache:
@@ -129,6 +134,23 @@ The `class_merger` options control how `classes()` merges a caller's classes. Th
 | `class_merger.service` | `null` | The id of your own `Phem\Dom\ClassMerger` service, replacing the Tailwind merger. Don't combine it with `tailwind` options |
 
 The valid `theme` keys are `animate`, `aspect`, `blur`, `breakpoint`, `color`, `container`, `drop-shadow`, `ease`, `font`, `font-weight`, `inset-shadow`, `leading`, `perspective`, `radius`, `shadow`, `spacing`, `text`, `text-shadow` and `tracking`. Any other key fails the container build.
+
+## Images
+
+```yaml
+phem:
+    images:
+        url: '/cdn-cgi/image/width={width},quality={quality},format=auto{src}'
+```
+
+The `srcset` of an [`<Image>`](images.md) needs something that resizes images: a URL template of a CDN or an image server, or your own `Phem\Image\ImageUrls` service. Without one, an `<Image>` gets its file's URL and no `srcset`.
+
+| Option | Default | What it does |
+|---|---|---|
+| `images.url` | `null` | A URL template with `{src}` (the public URL of the asset), `{width}` and `{quality}`. It resizes only the images whose `src` starts with a single `/` |
+| `images.urls` | `null` | The id of your own `Phem\Image\ImageUrls` service. Don't combine it with `url` |
+| `images.widths` | `[640, 750, 828, 1080, 1200, 1920, 2048, 3840]` | The screen widths, in pixels: the `srcset` of a `full-width` image, and of a `constrained` image on a smaller screen |
+| `images.quality` | `75` | The quality of the copies, from 1 to 100, when an `<Image>` gives none |
 
 ## Toasts
 

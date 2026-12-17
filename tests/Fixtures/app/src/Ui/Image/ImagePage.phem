@@ -1,0 +1,47 @@
+<?phem
+
+namespace App\Ui\Image;
+
+use Phem\Attribute\{Component, Page, State};
+use Phem\{Image, Node};
+
+use function App\Ui\Layout\Document;
+
+// The tests of <Image> (see Phem\Image\ImageTags). The images are URLs: the fixture app has no
+// AssetMapper.
+
+#[Page('/image')]
+final class ImagePage
+{
+    #[State] public string $photo = '/images/team.jpg';
+
+    public function next(): void
+    {
+        $this->photo = '/images/office.jpg';
+    }
+
+    public function render(): Node
+    {
+        return (
+            <Document>
+                <Image src="/images/hero.jpg" alt="Our team at the summit" width={{ 1600 }} height={{ 900 }} priority />
+                <Image src={{ photo }} alt="The team" width={{ 400 }} height={{ 300 }} className="rounded" loading="eager" id="team" />
+                <Image src="https://example.com/avatar.jpg" alt="" width={{ 48 }} height={{ 48 }} layout="fixed" />
+                <Avatar />
+                <button id="next" type="button" onClick={{ next }}>Next</button>
+            </Document>
+        );
+    }
+}
+
+// A component whose root is an <Image>: the id of the component goes on the <img>.
+#[Component]
+final class Avatar
+{
+    #[State] public int $size = 32;
+
+    public function render(): Node
+    {
+        return <Image src="/images/avatar.png" alt="Me" width={{ size }} height={{ size }} />;
+    }
+}

@@ -1,0 +1,21 @@
+<?phem
+
+namespace App\Ui\Image;
+
+use Phem\Attribute\Page;
+use Phem\{Head, Image, Node};
+
+use function App\Ui\Layout\Document;
+
+// The <Image> of an asset (ImageTest): its size comes from assets/images/hero.png, and the
+// browser picks a copy of its srcset (phem.images.url in config/phem.yaml).
+#[Page('/image')]
+function ImagePage(): Node
+{
+    return (
+        <Document>
+            <Head><title>Image</title></Head>
+            <Image src="images/hero.png" alt="Hero" width={{ 800 }} priority id="hero" />
+        </Document>
+    );
+}

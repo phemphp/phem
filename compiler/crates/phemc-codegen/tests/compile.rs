@@ -528,6 +528,47 @@ fn dynamic_is_an_element_with_a_tag_from_a_value() {
 }
 
 #[test]
+fn image_is_an_img_with_the_tags_of_the_runtime() {
+    let src = |body: &str| format!("<?phem\nnamespace App;\nuse Phem\\Image;\n#[\\Phem\\Attribute\\Component]\nfunction Hero(string $alt = '', mixed ...$rest) {{\n    return {body};\n}}\n");
+    let (out, diags) = compile(vec![SourceInput::app("Hero.phem", src("<Image src=\"images/hero.jpg\" alt={{ alt }} width={{ 400 }} layout=\"fixed\" priority className=\"rounded\" loading=\"eager\" {{ ...rest }} />"))]);
+
+    let msgs: Vec<String> = diags.iter().flat_map(|f| f.diags.iter().map(|d| format!("{} {}", d.code, d.message))).collect();
+    assert!(msgs.is_empty(), "{msgs:?}");
+    let out = out.expect("output");
+    assert_eq!(
+        out.files[0].templates[0].content,
+        "{% set _phem_image_0 = phem_image({'src': 'images/hero.jpg', 'alt': (alt), 'width': (400), 'layout': 'fixed', 'priority': true}) %}{{ _phem_image_0.preload }}<img {{ phem_attrs(_phem_image_0.attributes, {'className': 'rounded', 'loading': 'eager'}, rest) }}>",
+        "the props go to phem_image(), and the other attributes come after the attributes of the runtime"
+    );
+    assert!(!out.manifest.components.contains_key("Phem\\Image"), "phemc compiles the built-in image");
+
+    // No other attributes.
+    let (out, _) = compile(vec![SourceInput::app("Hero.phem", src("<Image src=\"images/hero.jpg\" alt=\"\" />"))]);
+    assert_eq!(out.expect("output").files[0].templates[0].content, "{% set _phem_image_0 = phem_image({'src': 'images/hero.jpg', 'alt': ''}) %}{{ _phem_image_0.preload }}<img {{ phem_attrs(_phem_image_0.attributes) }}>");
+
+    let error = |body: &str| {
+        let (_, diags) = compile(vec![SourceInput::app("Hero.phem", src(body))]);
+        diags.iter().flat_map(|f| f.diags.iter().map(|d| format!("{} {} ({})", d.code, d.message, d.help.as_deref().unwrap_or("")))).collect::<Vec<_>>()
+    };
+    assert_eq!(error("<Image src=\"images/hero.jpg\" />"), ["E011 `<Image>` needs the prop `alt` (describe the image: `alt=\"Our team at the summit\"`, or `alt=\"\"` for a decorative image)"]);
+    assert_eq!(error("<Image alt=\"\" />"), ["E011 `<Image>` needs the prop `src` (give the logical path of an asset, or a URL: `src=\"images/hero.jpg\"`)"]);
+    assert_eq!(
+        error("<Image src=\"https://example.com/a.jpg\" alt=\"\" width={{ 40 }} />"),
+        ["E032 `<Image>` with a URL needs `width` and `height` (give the size of the image: `width={{ 48 }} height={{ 48 }}`, or use the logical path of an AssetMapper asset)"],
+        "the runtime reads the size of an asset only"
+    );
+    assert!(error("<Image src=\"/uploads/a.jpg\" alt=\"\" width={{ 40 }} height={{ 40 }} />").is_empty());
+    assert_eq!(error("<Image src=\"images/a.jpg\" alt=\"\" layout=\"fill\" />"), ["E018 `<Image>` has no layout `fill` (its values are: constrained, fixed, full-width)"]);
+    assert_eq!(error("<Image src=\"images/a.jpg\" alt=\"\" width=\"40px\" />"), ["E032 the `width` of `<Image>` is a positive integer, `40px` given (write `width={{ 400 }}`)"]);
+    assert_eq!(error("<Image src=\"images/a.jpg\" alt=\"\" quality=\"120\" />"), ["E032 the `quality` of `<Image>` is from 1 to 100, `120` given (write `quality={{ 75 }}`)"]);
+    assert_eq!(error("<Image src=\"images/a.jpg\" alt=\"\">x</Image>"), ["E032 `<Image>` is an `<img>`: it has no children (close it: `<Image ... />`)"]);
+    assert_eq!(error("<Image src=\"images/a.jpg\" src=\"images/b.jpg\" alt=\"\" />"), ["E032 `<Image>` has two `src` attributes (keep one `src`)"]);
+    assert_eq!(error("<Image src=\"images/a.jpg\" alt=\"\" priority=\"false\" />"), ["E032 the `priority` of `<Image>` takes no text (write `priority`, or `priority={{ isFirst }}`)"], "a flag");
+    assert_eq!(error("<Image src=\"images/a.jpg\" alt />"), ["E032 the `alt` of `<Image>` needs a value (write `alt=\"…\"` or `alt={{ … }}`)"]);
+    assert!(error("<Image src=\"images/a.jpg\" alt=\"\" priority={{ alt == '' }} />").is_empty());
+}
+
+#[test]
 fn a_set_in_a_dynamic_element_binds_in_its_parent() {
     let src = "<?phem\nnamespace App;\nuse Phem\\Dynamic;\n#[\\Phem\\Attribute\\Component]\nfunction Card() {\n    return <div><Dynamic tag=\"p\">{% set label = 'x' %}</Dynamic>{{ label }}</div>;\n}\n";
     let (out, diags) = compile(vec![SourceInput::app("Card.phem", src)]);
