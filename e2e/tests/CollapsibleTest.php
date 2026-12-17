@@ -48,7 +48,8 @@ final class CollapsibleTest extends E2eTestCase
 
         $page->locator('#grow-trigger')->click();
         expect($page->locator('#grow-panel'))->toBeVisible();
-        $page->waitForFunction('() => document.getElementById("grow-panel").getAnimations().length === 0');
+        // The end of the open animation: the panel gets the auto size (see settle() in phem_transition.js).
+        $page->waitForFunction('() => document.getElementById("grow-panel").style.getPropertyValue("--collapsible-panel-height") === "auto"');
 
         // New content in the open panel: the panel grows with it.
         $page->evaluate('() => document.getElementById("grow-panel").insertAdjacentHTML("beforeend", "<p>Second line</p><p>Third line</p><p>Fourth line</p>")');
@@ -63,7 +64,8 @@ final class CollapsibleTest extends E2eTestCase
 
         $page->locator('#grow-trigger')->click();
         expect($page->locator('#grow-panel'))->toBeVisible();
-        $page->waitForFunction('() => document.getElementById("grow-panel").getAnimations().length === 0');
+        // The end of the open animation: the panel gets the auto size (see settle() in phem_transition.js).
+        $page->waitForFunction('() => document.getElementById("grow-panel").style.getPropertyValue("--collapsible-panel-height") === "auto"');
 
         // New content in the open panel.
         $page->evaluate('() => document.getElementById("grow-panel").insertAdjacentHTML("beforeend", "<p>Second line</p><p>Third line</p><p>Fourth line</p>")');

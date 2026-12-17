@@ -42,7 +42,8 @@ final class AccordionTest extends E2eTestCase
 
         $page->locator('#shipping-trigger')->click();
         expect($page->locator('#shipping-panel'))->toBeVisible();
-        $page->waitForFunction('() => document.getElementById("shipping-panel").getAnimations().length === 0');
+        // The end of the open animation: the panel gets the auto size (see settle() in phem_transition.js).
+        $page->waitForFunction('() => document.getElementById("shipping-panel").style.getPropertyValue("--accordion-panel-height") === "auto"');
 
         // New content in the open panel: the panel grows with it.
         $page->evaluate('() => document.getElementById("shipping-panel").insertAdjacentHTML("beforeend", "<p>Or one day.</p><p>Or two hours.</p>")');
@@ -69,7 +70,8 @@ final class AccordionTest extends E2eTestCase
 
         $page->locator('#shipping-trigger')->click();
         expect($page->locator('#shipping-panel'))->toBeVisible();
-        $page->waitForFunction('() => document.getElementById("shipping-panel").getAnimations().length === 0');
+        // The end of the open animation: the panel gets the auto size (see settle() in phem_transition.js).
+        $page->waitForFunction('() => document.getElementById("shipping-panel").style.getPropertyValue("--accordion-panel-height") === "auto"');
 
         // New content in the open panel.
         $page->evaluate('() => document.getElementById("shipping-panel").insertAdjacentHTML("beforeend", "<p>Or one day.</p><p>Or two hours.</p>")');
