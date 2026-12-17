@@ -8,6 +8,8 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+## 0.28.0 (2026-12-17)
+
 - A handler with `#[Streamed]` sends its output to the browser while it runs (#56). Each
   `$reply->stream->append('answer', $text)` (or `replace()`, or a `Node` for markup) goes at once
   to the `phem:stream="answer"` element of the handler's component, and the event's answer morphs
