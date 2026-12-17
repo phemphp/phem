@@ -55,7 +55,8 @@ Besides serving the app, `symfony serve` runs `phemc`, the Phem compiler, in wat
 [phemc] phemc: compiled 2 file(s), 2 template(s), 1 page(s); 7 file(s) changed, 0 warning(s) in 7 ms
 [phemc] phem: compiled 2 template(s) into the Twig cache in 32 ms
 [phemc] phem: dumped the router cache in 9 ms
-[phemc] phemc: watching 1 source dir(s) for changes
+[phemc] phemc: hot reload at http://127.0.0.1:53817/5f0c9a3e2b7d41c8a6e0f1b2c3d4e5e1
+[phemc] phemc: watching 1 source dir(s), 1 code dir(s) and 1 asset dir(s) for changes
 ```
 
 Open the URL that `symfony serve` prints (`https://127.0.0.1:8000` by default). You'll see "Hello, World!". Leave the server running.
@@ -204,9 +205,10 @@ Save both files, and the watcher rebuilds:
 [phemc] phemc: compiled 3 file(s), 3 template(s), 1 page(s); 7 file(s) changed, 0 warning(s) in 8 ms
 [phemc] phem: compiled 3 template(s) into the Twig cache in 15 ms
 [phemc] phem: dumped the router cache in 4 ms
+[phemc] phemc: hot reload sent to 1 tab group(s)
 ```
 
-Reload the page and click the buttons. Each one keeps its own count, because each `<Counter />` has its own state.
+You don't need to reload: the page in your browser shows the two counters as soon as the build ends. Click the buttons. Each one keeps its own count, because each `<Counter />` has its own state. Change the button's text and save: the page updates again, and the counts stay. See [Hot Reload](hot-reload.md).
 
 If a file has an error, the watcher prints it with the line in your `.phem` file and keeps serving the previous build. To follow the watcher output from another terminal, run `symfony server:log`.
 

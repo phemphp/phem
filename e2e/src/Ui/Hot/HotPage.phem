@@ -1,0 +1,76 @@
+<?phem
+
+namespace App\Ui\Hot;
+
+use App\HotProbe;
+use Phem\Attribute\{Component, Page, Prop, State};
+use Phem\{Head, Html, Node, Root};
+
+// The page of HotReloadTest. HotProbe gives its label, as a change of the code would.
+
+// The document: its footer is outside the root element.
+#[Component]
+final class HotDocument
+{
+    #[Prop] public ?Html $children = null;
+
+    public function render(): Node
+    {
+        $label = HotProbe::label();
+        $stylesheet = HotProbe::stylesheet();
+        $script = HotProbe::script();
+
+        return (
+            <html lang="en">
+                <head>
+                    <meta charset="utf-8" />
+                    <Head><title>Hot</title></Head>
+                    {{ head() }}
+                    <link rel="icon" href="data:," />
+                    <link rel="stylesheet" href={{ stylesheet }} />
+                    {{ importmap('app') }}
+                    <script type="module" src={{ script }}></script>
+                </head>
+                <body>
+                    <Root>{{ children }}</Root>
+                    <footer id="footer">Footer {{ label }}</footer>
+                </body>
+            </html>
+        );
+    }
+}
+
+#[Page('/hot')]
+final class HotPage
+{
+    #[State] public bool $open = false;
+    #[State] public string $name = '';
+    #[State] public int $count = 0;
+
+    public function toggle(): void
+    {
+        $this->open = !$this->open;
+    }
+
+    public function increment(): void
+    {
+        ++$this->count;
+    }
+
+    public function render(): Node
+    {
+        $label = HotProbe::label();
+
+        return (
+            <HotDocument>
+                <button id="toggle" type="button" onClick={{ toggle }}>Toggle</button>
+                {% if open %}
+                    <section id="panel"><input id="name" name="name" phem:bind={{ name }} /></section>
+                {% endif %}
+                <button id="increment" type="button" onClick={{ increment }}>Increment</button>
+                <output id="count">{{ count }}</output>
+                <p id="label">{{ label }}</p>
+            </HotDocument>
+        );
+    }
+}

@@ -16,6 +16,7 @@ namespace Phem\Controller;
 use Phem\BrowserEventDispatcher;
 use Phem\Dom\UrlScheme;
 use Phem\Event;
+use Phem\HotReload\HotRefresh;
 use Phem\Http\EventBody;
 use Phem\Http\EventPayload;
 use Phem\Http\EventRequest;
@@ -107,6 +108,7 @@ final class EventController
         private readonly HeaderValues $headers = new HeaderValues(),
         private readonly ?FlashedEvents $flash = null,
         private readonly ?PageMatcher $pageMatcher = null,
+        private readonly ?HotRefresh $hot = null,
     ) {
     }
 
@@ -185,6 +187,10 @@ final class EventController
 
         $tree = new Tree($page, $state->fibers, $props, $state->values, shape: $state->shape, feedItems: $payload->feedItems());
 
+        // A hot refresh renders the full page with the code of now: only in debug mode.
+        $hot = $payload->hot && [] === $payload->handlers ? $this->hot : null;
+        $hot?->prepare();
+
         // After the checks of the state: a reload keeps the chunked uploads for the next try.
         $uploads = $multipart && null !== $this->resolver ? $this->resolver->resolve($request) : new ResolvedUploads($request->files->all());
 
@@ -192,7 +198,7 @@ final class EventController
         $this->sender->startEvent([] === $payload->handlers);
 
         try {
-            $outcome = $this->events->run($tree, $payload->handlers, $payload->bound, $this->dispatcher, static fn (): Event => Event::fromArray($payload->event, $uploads->files), $payload->stale, EventRequest::of($request, $payload->event));
+            $outcome = $this->events->run($tree, $payload->handlers, $payload->bound, $this->dispatcher, static fn (): Event => Event::fromArray($payload->event, $uploads->files), $payload->stale, EventRequest::of($request, $payload->event), null !== $hot);
         } catch (HttpExceptionInterface $e) {
             // A refresh of a page that this user cannot see now: the browser loads the page again.
             if ([] !== $payload->handlers || !\in_array($e->getStatusCode(), self::GONE, true)) {
@@ -206,8 +212,11 @@ final class EventController
         }
 
         if ($outcome->reload) {
-            // The page changed since the browser rendered it (for example after a deploy).
-            return self::reload();
+            // The page changed since the browser rendered it (for example after a deploy). A hot
+            // refresh tells the console of the browser why.
+            $reason = null !== $hot ? $outcome->stale?->getMessage() : null;
+
+            return null !== $reason ? self::json(['reload' => true, 'reason' => $reason], 409) : self::reload();
         }
 
         if (null !== $outcome->redirect) {
@@ -246,6 +255,11 @@ final class EventController
         // of the page (see PersistedState::renewed()).
         if ([] !== $renewed = $this->persisted?->renewed($request) ?? []) {
             $data['persist'] = $renewed;
+        }
+
+        if (null !== $hot) {
+            // The document around the root element, when it changed (see HotDocument).
+            $data += $hot->answer($outcome->html, $tree->rootToken(), $payload->document);
         }
 
         if ($outcome->clearFiles) {
@@ -383,7 +397,8 @@ final class EventController
     }
 
     /**
-     * The answer that loads the page again: the handlers do not run.
+     * The answer that loads the page again: the handlers do not run. A hot refresh in debug mode
+     * also gets the reason (see __invoke()).
      */
     public static function reload(): JsonResponse
     {
