@@ -18,6 +18,7 @@ declare(strict_types=1);
 
 use Phem\PhemBundle;
 use Phem\Ui\Examples\MovieRepository;
+use Phem\Ui\Examples\OrderRepository;
 use Phem\Ui\Examples\PersonRepository;
 use Symfony\Bundle\FrameworkBundle\Console\Application;
 use Symfony\Bundle\FrameworkBundle\FrameworkBundle;
@@ -63,11 +64,12 @@ final class Kernel extends BaseKernel
             'input_css' => ['%kernel.project_dir%/assets/styles/ui.css'],
         ]);
 
-        // The repositories of the async search examples of Phem\Ui: the components get them in
-        // their constructor.
+        // The repositories of the async search and the Table examples of Phem\Ui: the components
+        // get them in their constructor.
         $container->services()
             ->set(PersonRepository::class)->autowire()
-            ->set(MovieRepository::class)->autowire();
+            ->set(MovieRepository::class)->autowire()
+            ->set(OrderRepository::class)->autowire();
     }
 
     protected function configureRoutes(RoutingConfigurator $routes): void

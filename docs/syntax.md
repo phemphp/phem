@@ -238,6 +238,18 @@ return <ul>{{ items }}</ul>;
 
 After an event, the browser matches items by key. When an earlier item goes away, each remaining item keeps its element, along with its focus and any client-side changes.
 
+A component inside a keyed item belongs to that item, even without a `key` of its own. Its state stays with the item, and its element never moves into another item:
+
+```php
+{% for todo in todos %}
+    <li key={{ todo.id }}><TodoTimer todo={{ todo }} /></li>
+{% endfor %}
+```
+
+Delete the first todo, and each remaining `TodoTimer` keeps its own state. The same goes for a keyed component tag, like `<TodoRow key={{ todo.id }} todo={{ todo }} />`: the components in its markup and in its slot belong to its item. Two lists of one component can use the same keys, and their components stay apart.
+
+Write the `key` as an attribute of the element. A `key` inside a spread (`{{ ...attrs }}`) still keys the element for the browser, but its components don't belong to the item.
+
 ## Component Props
 
 Props are a component's inputs: a function component's parameters, or a class component's `#[Prop]` properties.

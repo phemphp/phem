@@ -1,0 +1,46 @@
+<?phem
+
+namespace App\Ui\Common;
+
+use Phem\Attribute\{Component, Prop, State};
+use Phem\{Dynamic, Html, Node};
+
+// A row with a key on its tag: the components in its slot get the key in their fiber id.
+#[Component]
+function KeyedRow(?Html $children = null): Node
+{
+    return <li>{{ children }}</li>;
+}
+
+#[Component]
+final class KeyedTally
+{
+    #[Prop] public string $label = '';
+    #[State] public int $hits = 0;
+
+    public function render(): Node
+    {
+        return <span>{{ label }}: {{ hits }}</span>;
+    }
+}
+
+// A keyed element that can render a component opens a key scope (with an output too); one with
+// only text does not. A keyed template tag opens its scope in the runtime.
+#[Component]
+function KeyedItems(array $items = [], array $rest = [], ?Html $children = null): Node
+{
+    return (
+        <ul>
+            {% for item in items %}
+                <li key={{ item.id }}>
+                    {% if item.done %}<KeyedTally label={{ item.name }} />{% endif %}
+                </li>
+                <li key={{ 'text-' ~ item.id }}>Item</li>
+                <li key={{ 'out-' ~ item.id }}>{{ children }}</li>
+                <li key={{ 'spread-' ~ item.id }} {{ ...rest }}><KeyedTally label={{ item.name }} /></li>
+                <Dynamic tag="li" key={{ 'dyn-' ~ item.id }}><KeyedTally label={{ item.name }} /></Dynamic>
+                <KeyedRow key={{ 'row-' ~ item.id }}><KeyedTally label={{ item.name }} /></KeyedRow>
+            {% endfor %}
+        </ul>
+    );
+}

@@ -2,11 +2,11 @@
 
 namespace Phem\Ui\Examples;
 
-use Phem\Attribute\Component;
+use Phem\Attribute\{Component, State};
 use Phem\Node;
 use Phem\Ui\{Checkbox, CheckboxGroup, Field, Fieldset};
 
-use function Phem\Ui\{CheckboxIndicator, FieldItem, FieldLabel, FieldsetLegend, Form};
+use function Phem\Ui\{Button, CheckboxIndicator, FieldItem, FieldLabel, FieldsetLegend, Form};
 
 /**
  * Provides shared state to a series of checkboxes.
@@ -118,6 +118,58 @@ function CheckboxGroupFormDemo(): Node
             </Field>
         </Form>
     );
+}
+
+/**
+ * Bind to state.
+ *
+ * Bind the group to an array state with `phem:bind`: the group checks the checkboxes of its
+ * values, and the next event sends the values of the checked checkboxes. A handler that changes
+ * the state checks the checkboxes again.
+ */
+#[Component]
+final class CheckboxGroupBoundDemo
+{
+    /** @var list<string> */
+    #[State] public array $apples = ['gala-apple'];
+    #[State] public string $saved = '';
+
+    public function save(): void
+    {
+        $this->saved = [] === $this->apples ? 'No apples' : implode(', ', $this->apples);
+    }
+
+    public function clear(): void
+    {
+        $this->apples = [];
+        $this->saved = '';
+    }
+
+    public function render(): Node
+    {
+        $names = ['fuji-apple' => 'Fuji', 'gala-apple' => 'Gala', 'granny-smith-apple' => 'Granny Smith'];
+
+        return (
+            <div className="flex flex-col items-start gap-4">
+                <CheckboxGroup phem:bind={{ apples }} aria-labelledby="bound-apples">
+                    <div className="text-sm font-bold" id="bound-apples">Apples</div>
+                    {% for value, name in names %}
+                        <label key={{ value }} className="flex items-center gap-2 text-sm">
+                            <Checkbox value={{ value }}>
+                                <CheckboxIndicator />
+                            </Checkbox>
+                            {{ name }}
+                        </label>
+                    {% endfor %}
+                </CheckboxGroup>
+                <div className="flex gap-2">
+                    <Button onClick={{ save }}>Save</Button>
+                    <Button onClick={{ clear }}>Clear</Button>
+                </div>
+                {% if saved %}<p role="status" className="text-sm">Saved: {{ saved }}</p>{% endif %}
+            </div>
+        );
+    }
 }
 
 /**

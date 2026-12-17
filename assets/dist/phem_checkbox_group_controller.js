@@ -3,6 +3,7 @@ import { accessibleName } from "./phem_accname.js"
 import { joinAgent } from "./phem_agent_members.js"
 import { ClientState } from "./phem_client_state.js"
 import { focusAfterClick } from "./phem_focus.js"
+import { fieldsValue, setListValue } from "./phem_fields.js"
 import { changeSource } from "./phem_source.js"
 import { isChecked, isFixed, isToggle, itemValue, setChecked, syncChecked } from "./phem_toggle_items.js"
 
@@ -45,6 +46,16 @@ const PARENT_ATTRIBUTES = new Set(["data-checked", "data-unchecked", "data-indet
 // Each change by the user dispatches `phem-checkbox-group:change` with `{ value, source }` (see
 // phem_source.js).
 //
+// To bind the checked values to a #[State] array, give the group a hidden `<select multiple>` with
+// `phem:bind` (the `input` target). The controller writes the checked values into it, and
+// dispatches `input` and `change` when they change, so the bound list goes with the next event. A
+// value of the select that no item has (a row of another page of a table) stays in it.
+//
+//     <div data-controller="phem-checkbox-group">
+//         <select multiple hidden phem:bind={{ selected }} data-phem-checkbox-group-target="input">…</select>
+//         …
+//     </div>
+//
 // The agent bridge (see phem_agent.js) lists the group as a `checkbox-group` with the `value` state
 // (the checked values), its items, and the `setValue(values)` action.
 //
@@ -54,7 +65,7 @@ const PARENT_ATTRIBUTES = new Set(["data-checked", "data-unchecked", "data-indet
 // checks and unchecks all the items of the inner group, and a change in the inner group shows on
 // the outer parent, as the Nested parent checkbox of Base UI.
 export default class PhemCheckboxGroupController extends Controller {
-  static targets = ["parent", "item"]
+  static targets = ["parent", "item", "input"]
   static values = {
     value: Array,
     allValues: Array,
@@ -118,9 +129,12 @@ export default class PhemCheckboxGroupController extends Controller {
     if (this.connected) this.render()
   }
 
-  // After the morph. With a `value` in the server render, the value sets the items again.
+  // After the morph. A bound select has the value of the server: the event sent the list, and the
+  // handler can change it. Else, with a `value` in the server render, the value sets the items
+  // again.
   #morphed() {
-    if (this.ownsItems) this.#apply(this.valueValue.map(String), { notify: false })
+    if (this.hasInputTarget) this.#apply(fieldsValue(this.inputTargets), { notify: false })
+    else if (this.ownsItems) this.#apply(this.valueValue.map(String), { notify: false })
 
     this.render()
   }
@@ -305,6 +319,25 @@ export default class PhemCheckboxGroupController extends Controller {
       if (ids.length > 0) parent.setAttribute("aria-controls", ids.join(" "))
       else parent.removeAttribute("aria-controls")
     }
+
+    this.#writeInputs(value)
+  }
+
+  // The `<select multiple>` of a bound group: the values that no item of the group has, then the
+  // checked values. A change dispatches `input` and `change`, so `phem:bind` sees it. The order
+  // is not a change: after the morph, the select of the server render has the same values in the
+  // order of the server (the rows of a sort), and gets no event.
+  #writeInputs(checked) {
+    const known = this.#items().map((item) => this.#valueOf(item))
+
+    for (const select of this.inputTargets) {
+      const current = fieldsValue([select])
+      const kept = current.filter((value) => !known.includes(value))
+      const values = [...kept, ...checked]
+      if (sameValues(current, values) || !setListValue(select, values)) continue
+
+      for (const type of ["input", "change"]) select.dispatchEvent(new Event(type, { bubbles: true }))
+    }
   }
 
   // The items of the parent: the items of the `allValues` value, or all the items.
@@ -361,4 +394,9 @@ export default class PhemCheckboxGroupController extends Controller {
   #valueOf(item) {
     return itemValue(item, this.#items().indexOf(item))
   }
+}
+
+// Whether two lists of values have the same values, in any order.
+function sameValues(a, b) {
+  return a.length === b.length && b.every((value) => a.includes(value))
 }

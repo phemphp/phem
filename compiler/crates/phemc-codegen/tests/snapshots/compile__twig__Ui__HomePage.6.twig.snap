@@ -12,7 +12,7 @@ expression: t.content
                     {% phem_component 'App\\Ui\\Common\\MyButton' with {'count': (count), 'onClick': (handleClick)} only %}
                     <ul id="shopping">
                         {% for product in products %}
-                            <li {{ phem_key(product.id) }} {{ phem_style({color: product.isFruit ? 'magenta' : 'darkgreen', fontWeight: 700}) }}>{{ product.title }}</li>
+                            <li {{ phem_key(product.id) }} {{ phem_style({color: product.isFruit ? 'magenta' : 'darkgreen', fontWeight: 700}) }}>{% do phem_key_scope(product.id, '2f1234a8.1') %}{{ product.title }}{% do phem_key_scope_end() %}</li>
                         {% endfor %}
                     </ul>
                     <ol id="mapped">{{ listItems }}</ol>

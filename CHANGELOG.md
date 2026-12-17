@@ -21,6 +21,27 @@ that break the code of an application start with **Breaking**.
   default `templates/`) and the asset dirs (`--assets`, default `assets/` and `var/tailwind/`).
   A `.php` or `.twig` change restarts `--exec` once a build has passed, so FrankenPHP's workers
   get the new classes. `--no-hot` refuses `--hot`, `--hot-url`, `--assets` and `--code`.
+- A component inside a keyed element (`<li key={{ todo.id }}><TodoTimer /></li>`), or in the
+  markup or the slot of a keyed component tag (`<TodoRow key={{ todo.id }} />`), now keeps its
+  state with its item. Its fiber id came from its position, so when an earlier item went away, it
+  took the state of the component before it, and the morph moved its element into another item
+  (the focus went with it). Its fiber id now has the key of the item and the place of the keyed
+  element, so two lists with the same keys stay apart. phemc emits
+  `{% do phem_key_scope(key, site) %}` in a keyed element that can render a component: run
+  `phemc build` again. A `key` inside a spread array keys the element, but opens no scope.
+- New `Table` and `Pagination` components in `Phem\Ui`, for a list that the server sorts, searches
+  and pages with `#[State, Url]` state. A `TableHead` with a `sortKey` sorts with the `onSort`
+  handler of its `Table`, and `Pagination` calls `onPage` with the page of the clicked button.
+  `Phem\Ui\Sort` parses a sort from the URL against the keys that the query accepts, and
+  `Phem\Ui\PageRange` gives the pages to show. See "Build a Data Table" in `docs/ui.md`.
+- `CheckboxGroup` of `Phem\Ui` binds a list state with `phem:bind`: a parent checkbox in the head
+  of a table selects its rows. The `phem-checkbox-group` controller has an `input` target for it:
+  a hidden `<select multiple>` that it keeps in sync with the checked items, and that sets the
+  items after the morph of an event.
+- `mount()` now sees the `#[Url]` values of the first render. Phem read the query string after
+  `mount()`, so a component that loads its data in `mount()` loaded page 1 for `?page=3`. Phem
+  now reads it before `mount()` too, and again after it, so a value from the URL still wins over
+  a value that `mount()` sets.
 
 ## 0.27.0 (2026-12-16)
 

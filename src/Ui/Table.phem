@@ -1,0 +1,181 @@
+<?phem
+
+namespace Phem\Ui;
+
+use Closure;
+use Phem\Attribute\{Component, Context, Prop, Provide};
+use Phem\{Dynamic, Html, Node};
+
+/**
+ * A table of data, with headers that sort it on the server. Base UI has no table: the anatomy and
+ * the look come from shadcn/ui. It is a native `<table>` in a `<div>` that scrolls on a narrow
+ * screen, with no controller: `className` and the other attributes go on the `<table>`. Write the
+ * rows in a `{% for %}` loop, and the server sorts, filters and pages them.
+ *
+ * `sort` is the current sort, as one string: `total` sorts by `total` up, and `-total` down. With
+ * `onSort`, a TableHead with a `sortKey` is a button that calls `onSort` with the next sort
+ * (`total`, then `-total`). Keep the sort in a `#[State, Url]` property, and read it with
+ * `Sort::parse()` and the keys the app can sort by, because the URL comes from the user.
+ *
+ * @aliases data table, data grid, list view, sortable table, rows and columns
+ */
+#[Component, Provide]
+class Table
+{
+    #[Prop] public string $sort = '';
+    #[Prop] public ?Closure $onSort = null;
+    #[Prop] public ?Html $children = null;
+    #[Prop(rest: true)] public array $attrs = [];
+
+    /** The direction of a key, when the table is sorted by it. */
+    public function directionOf(string $key): ?SortDirection
+    {
+        return Sort::parse($this->sort, [$key])?->direction;
+    }
+
+    /** The sort that a click on the head of a key gives: the other direction, or the key up. */
+    public function nextSort(string $key): string
+    {
+        return (string) (Sort::parse($this->sort, [$key])?->reversed() ?? new Sort($key));
+    }
+
+    public function render(): Node
+    {
+        return (
+            <div data-slot="table" className="relative w-full overflow-x-auto">
+                <table className={{ classes('w-full caption-bottom text-sm text-foreground') }} {{ ...attrs }}>
+                    {{ children }}
+                </table>
+            </div>
+        );
+    }
+}
+
+/** The text that names the table (`<caption>`). Hide it with `className="sr-only"`. */
+#[Component]
+function TableCaption(?Html $children = null, mixed ...$rest): Node
+{
+    return <caption data-slot="table-caption" className={{ classes('mt-4 text-sm text-muted-foreground') }} {{ ...rest }}>{{ children }}</caption>;
+}
+
+/** The rows of the heads (`<thead>`). */
+#[Component]
+function TableHeader(?Html $children = null, mixed ...$rest): Node
+{
+    return <thead data-slot="table-header" className={{ classes('[&_tr]:border-b') }} {{ ...rest }}>{{ children }}</thead>;
+}
+
+/**
+ * The rows of the data (`<tbody>`). It dims while an event of its component runs
+ * (`aria-busy`), and colors a row with a checked Checkbox.
+ */
+#[Component]
+function TableBody(?Html $children = null, mixed ...$rest): Node
+{
+    return <tbody data-slot="table-body" className={{ classes('transition-opacity in-aria-busy:opacity-60 [&_tr:last-child]:border-0 [&_tr:has([data-slot=checkbox][data-checked])]:bg-muted') }} {{ ...rest }}>{{ children }}</tbody>;
+}
+
+/** The rows of the totals (`<tfoot>`). */
+#[Component]
+function TableFooter(?Html $children = null, mixed ...$rest): Node
+{
+    return <tfoot data-slot="table-footer" className={{ classes('border-t border-border bg-muted font-medium [&>tr]:last:border-b-0') }} {{ ...rest }}>{{ children }}</tfoot>;
+}
+
+/** A row (`<tr>`). Give it a `key` in a loop, so the morph keeps it. */
+#[Component]
+function TableRow(?Html $children = null, mixed ...$rest): Node
+{
+    return <tr data-slot="table-row" className={{ classes('border-b border-border transition-colors hover:bg-muted/50') }} {{ ...rest }}>{{ children }}</tr>;
+}
+
+/**
+ * The head of a column (`<th scope="col">`). With a `sortKey` and the `onSort` of the Table, it
+ * is a button that sorts by its key: the head of the sorted column has `aria-sort`, and a caret
+ * shows the direction. `align="end"` puts numbers on the right.
+ */
+#[Component]
+function TableHead(#[Context] Table $table, ?string $sortKey = null, Align $align = Align::Start, ?Html $children = null, mixed ...$rest): Node
+{
+    $onSort = $table->onSort;
+    $sortable = null !== $sortKey && null !== $onSort;
+    $direction = null === $sortKey ? null : $table->directionOf($sortKey);
+    $next = $sortable ? $table->nextSort($sortKey) : null;
+    $text = match ($align) {
+        Align::Start => 'text-start',
+        Align::Center => 'text-center',
+        Align::End => 'text-end',
+    };
+
+    return (
+        <th
+            data-slot="table-head"
+            scope="col"
+            aria-sort={{ direction ? direction.aria : null }}
+            data-sorted={{ direction ? direction.aria : null }}
+            className={{ classes('h-10 px-2 align-middle font-medium whitespace-nowrap text-muted-foreground [&:has([data-slot=checkbox])]:pr-0', text) }}
+            {{ ...rest }}
+        >
+            {% if sortable %}
+                <button
+                    data-slot="table-sort-button"
+                    type="button"
+                    onClick={{ onSort(next) }}
+                    phem:lock
+                    className="-mx-2 inline-flex h-8 items-center gap-1 rounded-control px-2 font-medium text-inherit select-none hover:bg-accent hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-ring in-data-sorted:text-foreground"
+                >
+                    {{ children }}
+                    {% if direction is null %}
+                        <CaretUpDownIcon className="opacity-50" />
+                    {% elseif direction.value == 'asc' %}
+                        <CaretUpIcon />
+                    {% else %}
+                        <CaretDownIcon />
+                    {% endif %}
+                </button>
+            {% else %}
+                {{ children }}
+            {% endif %}
+        </th>
+    );
+}
+
+/**
+ * A cell (`<td>`). With `header`, it is the header of its row (`<th scope="row">`) with the look
+ * of a cell. `align="end"` puts numbers on the right.
+ */
+#[Component]
+function TableCell(bool $header = false, Align $align = Align::Start, ?Html $children = null, mixed ...$rest): Node
+{
+    $text = match ($align) {
+        Align::Start => 'text-start',
+        Align::Center => 'text-center',
+        Align::End => 'text-end',
+    };
+
+    return (
+        <Dynamic
+            data-slot="table-cell"
+            tag={{ header ? 'th' : 'td' }}
+            scope={{ header ? 'row' : null }}
+            className={{ classes('p-2 align-middle font-normal whitespace-nowrap [&:has([data-slot=checkbox])]:pr-0', text) }}
+            {{ ...rest }}
+        >
+            {{ children }}
+        </Dynamic>
+    );
+}
+
+/**
+ * The row that shows when the table has no rows: put it in the `{% else %}` of the loop. Give it
+ * the number of columns (`colSpan`) and the message.
+ */
+#[Component]
+function TableEmpty(int $colSpan, ?Html $children = null, mixed ...$rest): Node
+{
+    return (
+        <tr data-slot="table-empty">
+            <td colspan={{ colSpan }} className={{ classes('h-24 p-2 text-center align-middle text-muted-foreground') }} {{ ...rest }}>{{ children }}</td>
+        </tr>
+    );
+}

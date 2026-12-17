@@ -10,7 +10,7 @@ expression: t.content
                 <input type="radio" value="name" {{ phem_bind('sort', sort, 'input', 'radio', 'name', this) }}>
                 <select {{ phem_bind('sort', sort, 'select', null, null, this) }}>
                     {% for value, label in options %}
-                        <option {{ phem_attr('value', value) }} {{ phem_key(value) }} {{ phem_selected(sort, (value)) }}>{{ label }}</option>
+                        <option {{ phem_attr('value', value) }} {{ phem_key(value) }} {{ phem_selected(sort, (value)) }}>{% do phem_key_scope(value, '82c37927.0') %}{{ label }}{% do phem_key_scope_end() %}</option>
                     {% endfor %}
                 </select>
                 <select multiple {{ phem_bind('fields', fields, 'select', null, null, this) }}>
