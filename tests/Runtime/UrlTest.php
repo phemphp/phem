@@ -49,6 +49,22 @@ final class UrlTest extends TestCase
         self::assertSame(['values' => ['tab' => 'new', 'q' => 'php', 'page' => '3', 'stock' => '1', 'tags' => ['a', 'b'], 'size' => 'l', 'min' => '1.5', 'sort' => 'date', 'filters' => null], 'push' => ['page']], self::query($html));
     }
 
+    public function testMountSeesTheQueryString(): void
+    {
+        $html = (string) $this->request('GET', '/url?q=php&page=3&tags[]=a&filters[status]=new&sort=date')->getContent();
+
+        self::assertStringContainsString('mounted: q=php, page=3, tags=a, status=new', $html, 'mount() loads the data of the URL');
+        self::assertStringContainsString('sort=date', $html, 'the URL value wins over the value that mount() sets');
+    }
+
+    public function testMountSeesTheDefaultValuesWithNoQueryString(): void
+    {
+        $html = (string) $this->request('GET', '/url')->getContent();
+
+        self::assertStringContainsString('mounted: q=, page=1, tags=, status=all', $html);
+        self::assertStringContainsString('sort=name', $html);
+    }
+
     public function testAValueThatDoesNotFitItsTypeIsIgnored(): void
     {
         $html = (string) $this->request('GET', '/url?q[]=php&page=abc&stock=maybe&tags=a&size=xl&min=x')->getContent();

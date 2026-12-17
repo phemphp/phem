@@ -22,9 +22,12 @@ final class Catalog
     #[State, Url(except: 'name')] public string $sort;
     #[State, Url] public array $filters = ['status' => 'all', 'open' => false, 'price' => ['min' => 0, 'max' => 100], 'tags' => []];
     #[State] public int $clicks = 0;
+    /** The #[Url] values that mount() saw: it loads the data of the URL. */
+    #[State] public string $mounted = '';
 
     public function mount(): void
     {
+        $this->mounted = \sprintf('q=%s, page=%d, tags=%s, status=%s', $this->query, $this->page, implode('+', $this->tags), $this->filters['status']);
         $this->sort = 'name';
     }
 
@@ -72,6 +75,7 @@ final class Catalog
                 <button id="sort" onClick={{ sortBy }}>Sort</button>
                 <button id="filter" onClick={{ filter }}>Filter</button>
                 <p id="summary">q={{ query }}, page={{ page }}, stock={{ stock ? 'yes' : 'no' }}, tags={{ tags|join('+') }}, size={{ size.value ?? 'none' }}, min={{ min }}, sort={{ sort }}</p>
+                <p id="mounted">mounted: {{ mounted }}</p>
                 <p id="filters">status={{ filters.status }}, open={{ filters.open ? 'yes' : 'no' }}, price={{ filters.price.min }}-{{ filters.price.max }}, tags={{ filters.tags|join('+') }}</p>
             </div>
         );

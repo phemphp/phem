@@ -1,0 +1,16 @@
+---
+source: crates/phemc-codegen/tests/compile.rs
+expression: t.content
+---
+<ul>
+            {% for item in items %}
+                <li {{ phem_key(item.id) }}>{% do phem_key_scope(item.id, '33ca37b0.0') %}
+                    {% if item.done %}{% phem_component 'App\\Ui\\Common\\KeyedTally' with {'label': (item.name)} only %}{% endif %}
+                {% do phem_key_scope_end() %}</li>
+                <li {{ phem_key('text-' ~ item.id) }}>Item</li>
+                <li {{ phem_key('out-' ~ item.id) }}>{% do phem_key_scope('out-' ~ item.id, '33ca37b0.1') %}{% block children %}{{ children }}{% endblock %}{% do phem_key_scope_end() %}</li>
+                <li {{ phem_attrs({'key': ('spread-' ~ item.id)}, rest) }}>{% do phem_key_scope(('spread-' ~ item.id), '33ca37b0.2') %}{% phem_component 'App\\Ui\\Common\\KeyedTally' with {'label': (item.name)} only %}{% do phem_key_scope_end() %}</li>
+                {% set _phem_tag_0 = phem_tag('li') %}{% set _phem_content_0 %}{% do phem_key_scope(('dyn-' ~ item.id), '33ca37b0.3') %}{% phem_component 'App\\Ui\\Common\\KeyedTally' with {'label': (item.name)} only %}{% do phem_key_scope_end() %}{% endset %}<{{ _phem_tag_0 }} {{ phem_attrs({'key': ('dyn-' ~ item.id)}) }}>{{ phem_end_tag(_phem_tag_0, _phem_content_0) }}
+                {% phem_component embed 'App\\Ui\\Common\\KeyedRow' key ('row-' ~ item.id) only %}{% block children %}{% with _phem_caller only %}{% phem_component 'App\\Ui\\Common\\KeyedTally' with {'label': (item.name)} only %}{% endwith %}{% endblock %}{% endphem_component %}
+            {% endfor %}
+        </ul>

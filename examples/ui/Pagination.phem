@@ -1,0 +1,114 @@
+<?phem
+
+namespace Phem\Ui\Examples;
+
+use Phem\Attribute\{Component, State, Url};
+use Phem\Node;
+use Phem\Ui\{PageRange, Pagination};
+
+use function Phem\Ui\{PaginationEllipsis, PaginationItem, PaginationLink, PaginationList};
+
+/**
+ * Page numbers, with buttons that go to the previous and the next pages.
+ */
+#[Component]
+final class PaginationHeroDemo
+{
+    #[State, Url(history: true)] public int $page = 1;
+
+    public function goTo(int $page): void
+    {
+        $this->page = $page;
+    }
+
+    public function render(): Node
+    {
+        return (
+            <Pagination page={{ page }} pages={{ 10 }} onPage={{ goTo }} label="Page {page}" aria-label="Pages">
+                <Pagination.previous>Previous</Pagination.previous>
+                <Pagination.next>Next</Pagination.next>
+            </Pagination>
+        );
+    }
+}
+
+/**
+ * Page numbers only.
+ *
+ * With no `previous` and `next` slots, `Pagination` shows the page numbers only. Each number is
+ * the name of its button: give a `label` (`Page {page}`) for a better name.
+ */
+#[Component]
+final class PaginationNumbersDemo
+{
+    #[State] public int $page = 3;
+
+    public function goTo(int $page): void
+    {
+        $this->page = $page;
+    }
+
+    public function render(): Node
+    {
+        return <Pagination page={{ page }} pages={{ 5 }} onPage={{ goTo }} aria-label="Pages of results" />;
+    }
+}
+
+/**
+ * Siblings and boundaries.
+ *
+ * `siblings` sets the pages on each side of the current page, and `boundaries` the pages at the
+ * start and at the end. The list always has the same length, so the buttons don't move when the
+ * page changes.
+ */
+#[Component]
+final class PaginationSiblingsDemo
+{
+    #[State] public int $page = 10;
+
+    public function goTo(int $page): void
+    {
+        $this->page = $page;
+    }
+
+    public function render(): Node
+    {
+        return <Pagination page={{ page }} pages={{ 20 }} onPage={{ goTo }} siblings={{ 2 }} boundaries={{ 2 }} label="Page {page}" aria-label="Pages of results" />;
+    }
+}
+
+/**
+ * Custom list.
+ *
+ * Give `Pagination` children to write the list yourself: `PageRange::of()` gives the pages to
+ * show, with `null` for a gap. A `PaginationLink` with children shows them in place of the number.
+ */
+#[Component]
+final class PaginationCustomDemo
+{
+    #[State] public int $page = 1;
+
+    public function goTo(int $page): void
+    {
+        $this->page = $page;
+    }
+
+    public function render(): Node
+    {
+        $range = PageRange::of($this->page, 12, siblings: 0);
+
+        return (
+            <Pagination page={{ page }} pages={{ 12 }} onPage={{ goTo }} aria-label="Chapters">
+                <PaginationList className="gap-2">
+                    {% for n in range %}
+                        {% if n is null %}
+                            <PaginationItem key={{ 'gap-' ~ loop.index0 }}><PaginationEllipsis /></PaginationItem>
+                        {% else %}
+                            <PaginationItem key={{ n }}><PaginationLink page={{ n }} aria-label={{ 'Chapter ' ~ n }} className="rounded-full">{{ n }}</PaginationLink></PaginationItem>
+                        {% endif %}
+                    {% endfor %}
+                </PaginationList>
+            </Pagination>
+        );
+    }
+}

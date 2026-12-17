@@ -1,0 +1,167 @@
+<?phem
+
+namespace Phem\Tests\Ui\App;
+
+use Phem\Attribute\{Component, Prop, State, Url};
+use Phem\Node;
+
+use function Phem\Ui\{CheckboxIndicator, PaginationItem, PaginationLink, PaginationList, TableBody, TableCaption, TableCell, TableEmpty, TableFooter, TableHead, TableHeader, TableRow};
+use Phem\Ui\{Checkbox, CheckboxGroup, Pagination, Sort, Table};
+
+// A table that sorts on the server: the sort is in the URL.
+#[Component]
+final class SortedTableDemo
+{
+    #[State, Url] public string $sort = '';
+    /** @var list<array{ref: string, total: int}> */
+    #[Prop] public array $rows = [['ref' => 'A-1', 'total' => 30], ['ref' => 'B-2', 'total' => 10], ['ref' => 'C-3', 'total' => 20]];
+
+    public function sortBy(string $sort): void
+    {
+        $this->sort = $sort;
+    }
+
+    public function render(): Node
+    {
+        $parsed = Sort::parse($this->sort, ['ref', 'total']);
+        $rows = $this->rows;
+
+        if (null !== $parsed) {
+            usort($rows, static fn (array $a, array $b): int => $a[$parsed->key] <=> $b[$parsed->key]);
+            $rows = 'desc' === $parsed->direction->value ? array_reverse($rows) : $rows;
+        }
+
+        return (
+            <Table sort={{ sort }} onSort={{ sortBy }}>
+                <TableCaption>Orders</TableCaption>
+                <TableHeader>
+                    <TableRow>
+                        <TableHead sortKey="ref">Reference</TableHead>
+                        <TableHead>Status</TableHead>
+                        <TableHead sortKey="total" align="end">Total</TableHead>
+                    </TableRow>
+                </TableHeader>
+                <TableBody>
+                    {% for row in rows %}
+                        <TableRow key={{ row.ref }}>
+                            <TableCell header>{{ row.ref }}</TableCell>
+                            <TableCell>Paid</TableCell>
+                            <TableCell align="end">{{ row.total }}</TableCell>
+                        </TableRow>
+                    {% else %}
+                        <TableEmpty colSpan={{ 3 }}>No orders.</TableEmpty>
+                    {% endfor %}
+                </TableBody>
+                <TableFooter>
+                    <TableRow><TableCell>Total</TableCell><TableCell /><TableCell align="end">60</TableCell></TableRow>
+                </TableFooter>
+            </Table>
+        );
+    }
+}
+
+// A table with no onSort: a head with a sortKey shows the sort, with no button.
+#[Component]
+function PlainTableDemo(string $sort = ''): Node
+{
+    return (
+        <Table sort={{ sort }}>
+            <TableHeader>
+                <TableRow><TableHead sortKey="ref">Reference</TableHead></TableRow>
+            </TableHeader>
+        </Table>
+    );
+}
+
+// A pagination with its full anatomy: the page is in the URL.
+#[Component]
+final class PagedDemo
+{
+    #[State, Url] public int $page = 1;
+    #[Prop] public int $pages = 10;
+
+    public function goTo(int $page): void
+    {
+        $this->page = $page;
+    }
+
+    public function render(): Node
+    {
+        return (
+            <Pagination page={{ page }} pages={{ pages }} onPage={{ goTo }} label="Page {page}" aria-label="Pages">
+                <Pagination.previous>Previous</Pagination.previous>
+                <Pagination.next>Next</Pagination.next>
+            </Pagination>
+        );
+    }
+}
+
+// Your own list, with the parts.
+#[Component]
+function CustomPaginationDemo(): Node
+{
+    return (
+        <Pagination page={{ 2 }} pages={{ 3 }} aria-label="Pages">
+            <PaginationList className="gap-4">
+                {% for n in [1, 2, 3] %}
+                    <PaginationItem key={{ n }}><PaginationLink page={{ n }}>#{{ n }}</PaginationLink></PaginationItem>
+                {% endfor %}
+            </PaginationList>
+        </Pagination>
+    );
+}
+
+// The short form: the page numbers only, with no handler.
+#[Component]
+function ShortPaginationDemo(int $page = 1, int $pages = 10): Node
+{
+    return <Pagination page={{ page }} pages={{ pages }} aria-label="Pages" />;
+}
+
+// The rows of a table in a bound CheckboxGroup: `c` is checked on another page.
+#[Component]
+final class SelectedRowsDemo
+{
+    /** @var list<string> */
+    #[State] public array $selected = ['b', 'z'];
+
+    public function clear(): void
+    {
+        $this->selected = [];
+    }
+
+    /** An event with no change: it sends the bound list. */
+    public function save(): void
+    {
+    }
+
+    public function render(): Node
+    {
+        $ids = ['a', 'b', 'c'];
+
+        return (
+            <div>
+                <CheckboxGroup phem:bind={{ selected }} allValues={{ ids }} aria-label="Rows">
+                    <Table>
+                        <TableHeader>
+                            <TableRow>
+                                <TableHead><Checkbox parent aria-label="Select all"><CheckboxIndicator /></Checkbox></TableHead>
+                                <TableHead>Id</TableHead>
+                            </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                            {% for id in ids %}
+                                <TableRow key={{ id }}>
+                                    <TableCell><Checkbox value={{ id }} aria-label={{ 'Select ' ~ id }}><CheckboxIndicator /></Checkbox></TableCell>
+                                    <TableCell>{{ id }}</TableCell>
+                                </TableRow>
+                            {% endfor %}
+                        </TableBody>
+                    </Table>
+                </CheckboxGroup>
+                <button id="clear" onClick={{ clear }}>Clear</button>
+                <button id="save" onClick={{ save }}>Save</button>
+            </div>
+        );
+    }
+}

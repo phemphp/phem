@@ -5,7 +5,7 @@ expression: t.content
 <div>
                 <ul>
                     {% for item in items %}
-                        <li {{ phem_key(item) }}>{{ item }}</li>
+                        <li {{ phem_key(item) }}>{% do phem_key_scope(item, 'b486ad75.0') %}{{ item }}{% do phem_key_scope_end() %}</li>
                     {% endfor %}
                     {% if more %}<li {{ phem_on('visible', load) }}>Loading…</li>{% endif %}
                 </ul>

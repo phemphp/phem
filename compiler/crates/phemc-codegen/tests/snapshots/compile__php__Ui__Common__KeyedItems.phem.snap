@@ -1,0 +1,50 @@
+---
+source: crates/phemc-codegen/tests/compile.rs
+expression: f.php
+---
+<?php /* compiled by phemc from Ui/Common/KeyedItems.phem; do not edit */
+
+namespace App\Ui\Common;
+
+use Phem\Attribute\{Component, Prop, State};
+use Phem\{Dynamic, Html, Node};
+
+// A row with a key on its tag: the components in its slot get the key in their fiber id.
+#[Component]
+function KeyedRow(?Html $children = null): Node
+{
+    return new \Phem\Element('Ui/Common/KeyedItems.0.twig', ['children' => $children]);
+}
+
+#[Component]
+final class KeyedTally
+{
+    #[Prop] public string $label = '';
+    #[State] public int $hits = 0;
+
+    public function render(): Node
+    {
+        return new \Phem\Element('Ui/Common/KeyedItems.1.twig', ['label' => $this->label, 'hits' => $this->hits]);
+    }
+}
+
+// A keyed element that can render a component opens a key scope (with an output too); one with
+// only text does not. A keyed template tag opens its scope in the runtime.
+#[Component]
+function KeyedItems(array $items = [], array $rest = [], ?Html $children = null): Node
+{
+    return (
+        new \Phem\Element('Ui/Common/KeyedItems.2.twig', ['items' => $items, 'children' => $children, 'rest' => $rest])
+
+
+
+
+
+
+
+
+
+
+
+    );
+}

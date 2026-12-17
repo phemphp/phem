@@ -63,11 +63,9 @@ final class ClassComponentRenderer implements ComponentRenderer
                 // A persisted state that the class cannot take since a deploy: a new instance
                 // starts fresh.
                 $component = $fiber->instance = $this->create($fiber, $slots);
-                $this->mount($component, $fiber);
-                $this->url->read($component, $fiber->query);
+                $this->mountWithQuery($component, $fiber);
             } elseif (null === $fiber->restored) {
-                $this->mount($component, $fiber);
-                $this->url->read($component, $fiber->query);
+                $this->mountWithQuery($component, $fiber);
             }
 
             $this->feeds->load($component, $fiber);
@@ -151,6 +149,21 @@ final class ClassComponentRenderer implements ComponentRenderer
         }
 
         return true;
+    }
+
+    /**
+     * Mounts a new component with the #[Url] values of the query string. `mount()` sees them, so
+     * it can load the data of `?page=3`. A second read after `mount()` keeps the URL values over
+     * a value that `mount()` sets, like the default of a property with no default value (`except`),
+     * or a map that it fills.
+     *
+     * @throws PageRedirect when the `mount()` of the page returns a RedirectTo
+     */
+    private function mountWithQuery(object $component, Fiber $fiber): void
+    {
+        $this->url->read($component, $fiber->query);
+        $this->mount($component, $fiber);
+        $this->url->read($component, $fiber->query);
     }
 
     /**

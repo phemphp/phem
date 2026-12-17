@@ -350,6 +350,110 @@ describe("phem-checkbox-group with phem-toggle checkboxes", () => {
   })
 })
 
+// A bound group: a hidden `<select multiple>` with the bound values, as the CheckboxGroup of
+// Phem\Ui renders it. `old` is the value of a row of another page: no item has it.
+function bound(values) {
+  const options = values.map((value) => `<option value="${value}" selected></option>`).join("")
+
+  return toggles(`data-phem-checkbox-group-value-value='${JSON.stringify(values)}'`).replace(
+    '<span id="parent"',
+    `<select id="selected" multiple hidden data-phem-bind="c1.selected" data-phem-bind-list data-phem-checkbox-group-target="input">${options}</select>
+      <span id="parent"`,
+  )
+}
+
+function selected() {
+  return [...document.getElementById("selected").selectedOptions].map((option) => option.value)
+}
+
+describe("phem-checkbox-group with a bound select", () => {
+  it("dispatches no event when the select has the value of the server render", async () => {
+    const events = []
+    document.addEventListener("change", (event) => events.push(event.target.id), { signal: listening.signal })
+
+    await mount(bound(["old", "pear"]))
+
+    expect(boxes()).toEqual(["pear"])
+    expect(selected()).toEqual(["old", "pear"])
+    expect(events).toEqual([])
+  })
+
+  it("dispatches no event when the server list has another order", async () => {
+    const events = []
+    document.addEventListener("change", (event) => events.push(event.target.id), { signal: listening.signal })
+
+    // The items are apple, pear, plum: the server sorted the list in another order.
+    await mount(bound(["plum", "old", "apple"]))
+
+    expect(boxes()).toEqual(["apple", "plum"])
+    expect(selected()).toEqual(["plum", "old", "apple"])
+    expect(events).toEqual([])
+  })
+
+  it("writes the checked values, and keeps a value that no item has", async () => {
+    await mount(bound(["old", "pear"]))
+    const events = []
+    const select = document.getElementById("selected")
+    for (const type of ["input", "change"]) select.addEventListener(type, () => events.push(type))
+
+    click("#box-apple")
+    expect(selected()).toEqual(["old", "apple", "pear"])
+    expect(events).toEqual(["input", "change"])
+
+    click("#parent")
+    expect(selected()).toEqual(["old", "apple", "pear", "plum"])
+
+    click("#parent")
+    expect(selected()).toEqual(["old"])
+  })
+
+  it("sends the bound list with the next event", async () => {
+    await mount(bound(["old"]))
+
+    click("#box-plum")
+    respond(bound(["old", "plum"]))
+    const done = nextDone()
+    click("#save")
+    await done
+    await settle()
+
+    expect(JSON.parse(fetch.mock.calls[0][1].body).bound).toEqual({ "c1.selected": ["old", "plum"] })
+    expect(boxes()).toEqual(["plum"])
+    expect(selected()).toEqual(["old", "plum"])
+  })
+
+  it("unchecks the items when the handler clears the list of the same server value", async () => {
+    await mount(bound([]))
+
+    // The user checks two items: the server render had no value, and it has none again.
+    click("#box-apple")
+    click("#box-pear")
+    respond(bound([]))
+    const done = nextDone()
+    click("#save")
+    await done
+    await settle()
+
+    expect(JSON.parse(fetch.mock.calls[0][1].body).bound).toEqual({ "c1.selected": ["apple", "pear"] })
+    expect(boxes()).toEqual([])
+    expect(selected()).toEqual([])
+  })
+
+  it("unchecks the items when the server clears the list", async () => {
+    await mount(bound(["apple", "pear"]))
+
+    respond(bound([]))
+    const done = nextDone()
+    click("#save")
+    await done
+    await settle()
+
+    expect(boxes()).toEqual([])
+    expect(selected()).toEqual([])
+    expect(document.getElementById("parent").getAttribute("aria-checked")).toBe("false")
+  })
+})
+
 describe("phem-checkbox-group and phem-toggle items that connect in any order", () => {
   // The server render: Fuji is checked in the group value and in `aria-checked`, and its input is
   // not checked.

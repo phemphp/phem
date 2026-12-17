@@ -3095,6 +3095,17 @@ Items and the parent can also be [`phem-toggle`](#toggle-a-button-a-switch-or-a-
 
 An item's value is its `data-value`, its `value` (a native checkbox's attribute, or a `phem-toggle`'s value), its `key`, or its position.
 
+When the items have no input of their own to bind, bind a hidden `<select multiple>` with the `input` target instead. The group writes the checked values into it and fires `input` and `change`, so the next event sends the list. A value in the select that no item has (a row of another page) stays in the list. The `CheckboxGroup` of the [Base UI components](ui.md#bind-a-component-to-state) renders this select when you give it `phem:bind`, and [Build a Data Table](ui.md#build-a-data-table) uses it to select rows:
+
+```html
+<div data-controller="phem-checkbox-group" data-phem-checkbox-group-value-value='["pear"]'>
+    <select multiple hidden phem:bind={{ fruits }} data-phem-checkbox-group-target="input">
+        <option value="pear" selected></option>
+    </select>
+    ...the items, as above...
+</div>
+```
+
 | Value | Default | Effect |
 |---|---|---|
 | `value` | | The checked items' values. When the server renders it, the group owns the items' state, and a new value from the server resets them. Without it, the items' own state (for example `phem:bind`) wins |

@@ -47,6 +47,12 @@ pub struct Lowerer<'a> {
     dynamics: usize,
     /// The number of elements with `phem:error`: each one keeps its error in its own variable.
     errors: usize,
+    /// The Twig code of the `key` of the last element whose attributes lowered (see key_scope()).
+    last_key: Option<String>,
+    /// The start of the site of each keyed element of the file (see key_scope()).
+    key_site: String,
+    /// The number of the keyed elements of the file with a key scope.
+    key_sites: usize,
     /// While the attributes of a bound field lower: phem_bind() writes its `aria-describedby`.
     skip_described_by: bool,
     /// While the attributes of a bound field with an optional Bound prop lower: phem_bind() writes
@@ -79,7 +85,7 @@ pub struct Lowerer<'a> {
 
 impl<'a> Lowerer<'a> {
     pub fn new(info: &'a FileInfo, reg: &'a Registry, enums: &'a Enums, replacements: &'a Replacements) -> Self {
-        Self { info, reg, enums, replacements, classes: ClassNames::new(info, reg, enums), owner: None, diags: vec![], slots: vec![], slots_defined: HashSet::new(), title_scopes: 0, in_head: false, components: 0, class: None, scope_text: "", params: &[], bound_select: None, dynamics: 0, errors: 0, skip_described_by: false, skip_owned: None, twig_bound: vec![], loops: 0, in_feed_item: false, feeds: HashSet::new(), calls_methods: false, in_handler: false, handler_off: String::new(), off_vars: HashMap::new(), offs: 0, control_attrs: false }
+        Self { info, reg, enums, replacements, classes: ClassNames::new(info, reg, enums), owner: None, diags: vec![], slots: vec![], slots_defined: HashSet::new(), title_scopes: 0, in_head: false, components: 0, class: None, scope_text: "", params: &[], bound_select: None, dynamics: 0, errors: 0, last_key: None, key_site: key_site(&info.rel), key_sites: 0, skip_described_by: false, skip_owned: None, twig_bound: vec![], loops: 0, in_feed_item: false, feeds: HashSet::new(), calls_methods: false, in_handler: false, handler_off: String::new(), off_vars: HashMap::new(), offs: 0, control_attrs: false }
     }
 
     pub fn lower_root(&mut self, node: &Node, slots: Vec<String>) -> String {
@@ -358,6 +364,7 @@ impl<'a> Lowerer<'a> {
             self.handler_off = self.handler_off(&name, &e.attrs, out);
         }
 
+        self.last_key = None;
         out.push('<');
         out.push_str(&e.name);
         if spread {
@@ -435,10 +442,16 @@ impl<'a> Lowerer<'a> {
         let scope = usize::from(name == "svg");
         self.title_scopes += scope;
         let in_head = std::mem::replace(&mut self.in_head, name == "head");
+        // A key scope for the components in the element: taken now, the children have their own keys.
+        let key = self.last_key.take().filter(|_| may_render_component(&e.children));
         match (&error, &feed) {
             (Some(err), _) => out.push_str(&format!("{{{{ {}.message }}}}", err.var)),
             (None, Some(f)) => self.feed_items(f, out),
-            (None, None) => self.children(e, out),
+            (None, None) => {
+                self.key_scope(key.as_deref(), out);
+                self.children(e, out);
+                self.key_scope_end(key.as_deref(), out);
+            }
         }
 
         self.in_head = in_head;
@@ -1002,6 +1015,8 @@ impl<'a> Lowerer<'a> {
     fn merged_attrs(&mut self, attrs: &[Attr], last: &[String], out: &mut String) -> Vec<String> {
         let mut args: Vec<String> = Vec::new();
         let mut hash: Vec<String> = Vec::new();
+        // The `key` of the markup, for the key scope of the element (see key_scope()).
+        let mut key: Option<String> = None;
         for a in attrs {
             match &a.kind {
                 AttrKind::Spread(x) => {
@@ -1110,6 +1125,10 @@ impl<'a> Lowerer<'a> {
                         AttrValue::Quoted { parts, .. } => self.quoted_expr(parts, a.span),
                     };
 
+                    if name == "key" {
+                        key = Some(v.clone());
+                    }
+
                     hash.push(format!("{}: {v}", php_str(name)));
                 }
             }
@@ -1118,6 +1137,10 @@ impl<'a> Lowerer<'a> {
         if !hash.is_empty() {
             args.push(format!("{{{}}}", hash.join(", ")));
         }
+
+        // A key in the spread array gives no key scope: it is known only at runtime, and a scope
+        // for each element with a spread would cost each render of the kit.
+        self.last_key = key;
 
         let mut all = args.clone();
         if !last.is_empty() {
@@ -1743,6 +1766,7 @@ impl<'a> Lowerer<'a> {
                     };
 
                     out.push_str(&format!("{ws}{{{{ phem_key({k}) }}}}"));
+                    self.last_key = Some(k);
                     return;
                 }
 
@@ -2204,6 +2228,26 @@ impl<'a> Lowerer<'a> {
         }
     }
 
+    /// The start of the content of an element with a `key` that can render a component:
+    /// `{% do phem_key_scope(todo.id, '3f2a91c0.1') %}`. Each component in it with no key of its
+    /// own gets the site and the key in its fiber id, so it keeps its state and its element with
+    /// its item when an item before it goes away (see Phem\Rendering\KeyScopes). The site is the
+    /// place of the element in the templates: two lists with the same keys keep their fibers apart.
+    /// A keyed template component opens its scope in the runtime (PhemRuntime::template()).
+    fn key_scope(&mut self, key: Option<&str>, out: &mut String) {
+        if let Some(k) = key {
+            let site = format!("{}.{}", self.key_site, self.key_sites);
+            self.key_sites += 1;
+            out.push_str(&format!("{{% do phem_key_scope({k}, {}) %}}", php_str(&site)));
+        }
+    }
+
+    fn key_scope_end(&mut self, key: Option<&str>, out: &mut String) {
+        if key.is_some() {
+            out.push_str("{% do phem_key_scope_end() %}");
+        }
+    }
+
     /// E013: `<Card:footer>`, the slot syntax before `<Card.footer>`. The fix changes the name in
     /// the tag and in its closing tag.
     fn old_slot_syntax(&mut self, e: &Element) {
@@ -2314,20 +2358,29 @@ impl<'a> Lowerer<'a> {
         let var = format!("_phem_tag_{n}");
         out.push_str(&format!("{{% set {var} = phem_tag({tag}) %}}"));
 
+        // The attributes, lowered first: their key opens the key scope of the children.
+        let mut attrs_out = String::new();
+        self.last_key = None;
+        if !attrs.is_empty() {
+            self.merged_attrs(&attrs, &[], &mut attrs_out);
+        }
+
+        let key = self.last_key.take().filter(|_| may_render_component(&e.children));
+
         // The children, before the element.
         let mut content = None;
         if e.children.iter().any(|c| !c.is_blank() && !matches!(c, Node::TwigComment(_))) {
             let content_var = format!("_phem_content_{n}");
             out.push_str(&format!("{{% set {content_var} %}}"));
+            self.key_scope(key.as_deref(), out);
             self.children(e, out);
+            self.key_scope_end(key.as_deref(), out);
             out.push_str("{% endset %}");
             content = Some(content_var);
         }
 
         out.push_str(&format!("<{{{{ {var} }}}}"));
-        if !attrs.is_empty() {
-            self.merged_attrs(&attrs, &[], out);
-        }
+        out.push_str(&attrs_out);
 
         out.push('>');
         match content {
@@ -2661,6 +2714,29 @@ fn prints_head_tags(nodes: &[Node]) -> bool {
         Node::Fragment(f) => prints_head_tags(&f.children),
         _ => false,
     })
+}
+
+/// Whether the nodes can render a component: a component tag (in an element, a `{% if %}` or a
+/// `{% for %}`), an output (`{{ children }}`, a slot, markup in a variable or in the expression)
+/// or a Twig tag that renders a template (`{% include %}`). Plain text can't.
+fn may_render_component(nodes: &[Node]) -> bool {
+    nodes.iter().any(|n| match n {
+        // A slot tag (`<Card.footer>`) is not a component: its content can have one.
+        Node::Element(e) => (e.is_component() && !e.name.contains('.')) || may_render_component(&e.children),
+        Node::Fragment(f) => may_render_component(&f.children),
+        Node::Block(b) => b.branches.iter().any(|branch| may_render_component(&branch.children)),
+        Node::Output(_) => true,
+        Node::Tag(t) => !matches!(t.name.as_str(), "set" | "do" | "import" | "from"),
+        _ => false,
+    })
+}
+
+/// The start of the site of the keyed elements of a file: a short hash of its key in the build
+/// (FNV-1a), the same on each build.
+fn key_site(rel: &str) -> String {
+    let hash = rel.bytes().fold(0x811c_9dc5_u32, |h, b| (h ^ u32::from(b)).wrapping_mul(0x0100_0193));
+
+    format!("{hash:08x}")
 }
 
 fn plain_attr<'e>(e: &'e Element, name: &str) -> Option<(Span, &'e AttrValue)> {

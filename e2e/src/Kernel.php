@@ -15,6 +15,7 @@ namespace App;
 
 use Phem\Test\TestKernel;
 use Phem\Ui\Examples\MovieRepository;
+use Phem\Ui\Examples\OrderRepository;
 use Phem\Ui\Examples\PersonRepository;
 use Playwright\Symfony\PlaywrightSymfonyBundle;
 use Symfony\Component\DependencyInjection\Compiler\CompilerPassInterface;
@@ -92,10 +93,11 @@ final class Kernel extends TestKernel implements CompilerPassInterface
                 ->autoconfigure()
                 ->public()
                 ->tag('controller.service_arguments')
-            // The repositories of the async search examples of Phem\Ui: the components get them in
-            // their constructor.
+            // The repositories of the async search and the Table examples of Phem\Ui: the
+            // components get them in their constructor.
             ->set(PersonRepository::class)
             ->set(MovieRepository::class)
+            ->set(OrderRepository::class)
             // The logout of HistoryTest with Clear-Site-Data.
             ->set(ClearSiteDataLogout::class)
                 ->args([service('phem.browser_history')])

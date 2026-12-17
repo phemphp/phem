@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.28.0
+
+- The compiled Twig opens a key scope (`{% do phem_key_scope(key, site) %}`) in a keyed element
+  that can render a component.
+- The language server knows the `input` target of `phem-checkbox-group`: a hidden `<select
+  multiple>` that a bound group keeps in sync with its checked items.
+
 ## 0.26.0
 
 - The language server reports E070: Symfony's `#[Cache]` with `public: true`, `smaxage` or

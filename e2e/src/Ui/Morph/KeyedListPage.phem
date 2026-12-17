@@ -1,0 +1,70 @@
+<?phem
+
+namespace App\Ui\Morph;
+
+use Closure;
+use Phem\Attribute\{Component, Page, Prop, State};
+use Phem\{Head, Node};
+
+use function App\Ui\Layout\Document;
+
+// The button of a page: a component, with no key of its own, in a keyed item.
+#[Component]
+final class PageButton
+{
+    #[Prop] public string $page = '';
+    #[Prop] public bool $current = false;
+    #[Prop] public ?Closure $onPick = null;
+
+    public function render(): Node
+    {
+        $onPick = $this->onPick;
+
+        return <button type="button" aria-current={{ current ? 'page' : null }} onClick={{ onPick(page) }}>{{ page }}</button>;
+    }
+}
+
+// A list of keyed items, each with a button component, as page numbers with gaps: a click on 5 removes the
+// items 2 and 3, and inserts a new item before 4. The first and the last items have no key.
+#[Component]
+final class KeyedPages
+{
+    #[State] public string $page = '1';
+
+    public function goTo(string $page): void
+    {
+        $this->page = $page;
+    }
+
+    public function render(): Node
+    {
+        $items = '1' === $this->page ? ['1', '2', '3', '4', '5', 'gap-b', '10'] : ['1', 'gap-a', '4', '5', '6', 'gap-b', '10'];
+
+        return (
+            <ul id="pages">
+                <li><button type="button">Previous</button></li>
+                {% for item in items %}
+                    <li key={{ item }}>
+                        {% if item starts with 'gap' %}
+                            <span>…</span>
+                        {% else %}
+                            <PageButton page={{ item }} current={{ item == page }} onPick={{ goTo }} />
+                        {% endif %}
+                    </li>
+                {% endfor %}
+                <li><button type="button">Next</button></li>
+            </ul>
+        );
+    }
+}
+
+#[Page('/morph/keyed-list')]
+function KeyedListPage(): Node
+{
+    return (
+        <Document>
+            <Head><title>Keyed list</title></Head>
+            <KeyedPages />
+        </Document>
+    );
+}

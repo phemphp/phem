@@ -77,7 +77,11 @@ final class PhemRuntime implements RuntimeExtensionInterface, ResetInterface
      */
     public function template(Template $template, string $fqcn, array $props, mixed $key, array $caller, array $slots = []): string
     {
-        return $this->renderer->template(fn (): string => $this->templates->render($template, $fqcn, $props, $key, $caller, $slots, $this->renderer->pass(...), $this->renderer->slot(...)));
+        $render = fn (): string => $this->renderer->template(fn (): string => $this->templates->render($template, $fqcn, $props, $key, $caller, $slots, $this->renderer->pass(...), $this->renderer->slot(...)));
+
+        // A keyed template component: the components of its markup and of its slots belong to
+        // its key, as in a keyed element.
+        return null === $key ? $render() : $this->renderer->keyed($key, $fqcn, $render);
     }
 
     /**
@@ -119,6 +123,24 @@ final class PhemRuntime implements RuntimeExtensionInterface, ResetInterface
                 $this->renderer->leaveFeedItem();
             }
         }
+    }
+
+    /**
+     * `{% do phem_key_scope(key, site) %}` at the start of the content of an element with a `key`:
+     * the components in it get the site and the key in their fiber id (see
+     * Phem\Rendering\KeyScopes). The site is the place of the element in the templates.
+     */
+    public function keyScope(mixed $key, string $site): void
+    {
+        $this->renderer->openKey($key, $site);
+    }
+
+    /**
+     * `{% do phem_key_scope_end() %}` at the end of the content of an element with a `key`.
+     */
+    public function keyScopeEnd(): void
+    {
+        $this->renderer->closeKey();
     }
 
     /**

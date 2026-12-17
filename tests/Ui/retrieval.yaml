@@ -52,6 +52,10 @@
   expect: [Phem\Ui\Field]
 - query: navigation menu
   expect: [Phem\Ui\NavigationMenu]
+- query: data table with sortable columns
+  expect: [Phem\Ui\Table]
+- query: pagination
+  expect: [Phem\Ui\Pagination]
 
 # The examples.
 - query: open a dialog from a menu item
@@ -106,3 +110,9 @@
   expect: [Phem\Ui\Examples\SwitchFormDemo]
 - query: masked one-time code
   expect: [Phem\Ui\Examples\OTPFieldMaskDemo]
+- query: table with sort, search and pages in the URL
+  expect: [Phem\Ui\Examples\TableServerDemo]
+- query: select rows in a table for a bulk action
+  expect: [Phem\Ui\Examples\TableSelectionDemo]
+- query: bind a checkbox group to a list state
+  expect: [Phem\Ui\Examples\CheckboxGroupBoundDemo]

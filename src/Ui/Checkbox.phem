@@ -137,6 +137,9 @@ function CheckboxIndicator(#[Context] Checkbox $checkbox, ?Html $children = null
  * checkboxes are disabled. With a `value`, a group in a group is an item of the outer group: the
  * outer parent checks all its checkboxes.
  *
+ * Bind the list of the checked values to an array state with `phem:bind`, as for the rows of a
+ * Table. A bound value with no checkbox in the group (a row of another page) stays in the list.
+ *
  * @aliases checkboxes, multiple choice, select all
  */
 #[Component, Provide]
@@ -148,27 +151,46 @@ class CheckboxGroup
     #[Prop] public array $allValues = [];
     #[Prop] public ?string $value = null;
     #[Prop] public bool $disabled = false;
+    /** The list of the checked values, bound to an array state with `phem:bind`. */
+    #[Prop] public ?Bound $checked = null;
     #[Prop] public ?Html $children = null;
     #[Prop(rest: true)] public array $attrs = [];
 
+    /**
+     * The checked values: the bound state, or the default value.
+     *
+     * @return list<string>
+     */
+    public function values(): array
+    {
+        if (null === $this->checked) {
+            return $this->defaultValue;
+        }
+
+        $value = $this->checked->value;
+
+        return \is_array($value) ? array_values(array_map(\strval(...), $value)) : [];
+    }
+
     public function isChecked(?string $value): bool
     {
-        return null !== $value && in_array($value, $this->defaultValue, true);
+        return null !== $value && in_array($value, $this->values(), true);
     }
 
     public function allChecked(): bool
     {
-        return [] !== $this->allValues && [] === array_diff($this->allValues, $this->defaultValue);
+        return [] !== $this->allValues && [] === array_diff($this->allValues, $this->values());
     }
 
     public function someChecked(): bool
     {
-        return [] !== array_intersect($this->allValues, $this->defaultValue) && !$this->allChecked();
+        return [] !== array_intersect($this->allValues, $this->values()) && !$this->allChecked();
     }
 
     public function render(): Node
     {
-        $checked = json_encode($this->defaultValue);
+        $values = $this->values();
+        $checkedJson = json_encode($values);
         $all = [] === $this->allValues ? null : json_encode($this->allValues);
 
         return (
@@ -178,11 +200,16 @@ class CheckboxGroup
                 data-value={{ value }}
                 data-disabled={{ disabled ? '' : null }}
                 data-controller="phem-checkbox-group"
-                data-phem-checkbox-group-value-value={{ checked }}
+                data-phem-checkbox-group-value-value={{ checkedJson }}
                 data-phem-checkbox-group-all-values-value={{ all }}
                 className={{ classes('flex flex-col items-start gap-1 text-foreground') }}
                 {{ ...attrs }}
             >
+                {% if checked %}
+                    <select multiple hidden phem:bind={{ checked }} data-phem-checkbox-group-target="input">
+                        {% for item in values %}<option key={{ item }} value={{ item }}></option>{% endfor %}
+                    </select>
+                {% endif %}
                 {{ children }}
             </div>
         );
