@@ -1,0 +1,161 @@
+<?phem
+
+namespace Phem\Ui;
+
+use Closure;
+use Phem\Attribute\{Component, Context, Prop, Provide};
+use Phem\{Html, Node};
+
+/**
+ * The page numbers of a list, with buttons that go to a page on the server. Base UI has no
+ * pagination: the anatomy and the look come from shadcn/ui. It has no controller.
+ *
+ * `page` is the current page (from 1), and `pages` the number of pages. Each button calls
+ * `onPage` with its page: keep the page in a `#[State, Url]` property. Give the texts of the
+ * buttons of the previous and the next pages in the `previous` and `next` slots, and the
+ * `aria-label` of the page buttons in `label` (`Page {page}`). Label the navigation with
+ * `aria-label`. `siblings` sets the pages on each side of the current page, and `boundaries`
+ * the pages at the start and at the end.
+ *
+ * With children, it renders them in place of its list: write your own list with the parts and
+ * `PageRange::of()`.
+ *
+ * @aliases pager, page numbers, previous and next, paging
+ */
+#[Component, Provide]
+class Pagination
+{
+    #[Prop] public int $page = 1;
+    #[Prop] public int $pages = 1;
+    #[Prop] public ?Closure $onPage = null;
+    #[Prop] public int $siblings = 1;
+    #[Prop] public int $boundaries = 1;
+    #[Prop] public ?string $label = null;
+    #[Prop] public ?Html $previous = null;
+    #[Prop] public ?Html $next = null;
+    #[Prop] public ?Html $children = null;
+    #[Prop(rest: true)] public array $attrs = [];
+
+    /** The number of pages: at least 1. */
+    public function last(): int
+    {
+        return max(1, $this->pages);
+    }
+
+    /** The current page, in the range of the pages. */
+    public function current(): int
+    {
+        return min(max(1, $this->page), $this->last());
+    }
+
+    /**
+     * The pages to show, with `null` for an ellipsis.
+     *
+     * @return list<int|null>
+     */
+    public function range(): array
+    {
+        return PageRange::of($this->current(), $this->last(), $this->siblings, $this->boundaries);
+    }
+
+    public function render(): Node
+    {
+        $range = $this->range();
+
+        return (
+            <nav data-slot="pagination" className={{ classes('mx-auto flex w-full justify-center') }} {{ ...attrs }}>
+                {% if children is not null %}
+                    {{ children }}
+                {% else %}
+                    <PaginationList>
+                        {% if previous is not null %}
+                            <PaginationItem><PaginationPrevious>{{ previous }}</PaginationPrevious></PaginationItem>
+                        {% endif %}
+                        {% for n in range %}
+                            {% if n is null %}
+                                <PaginationItem key={{ 'gap-' ~ loop.index0 }}><PaginationEllipsis /></PaginationItem>
+                            {% else %}
+                                <PaginationItem key={{ n }}><PaginationLink page={{ n }} aria-label={{ label ? label|replace({'{page}': n}) : null }} /></PaginationItem>
+                            {% endif %}
+                        {% endfor %}
+                        {% if next is not null %}
+                            <PaginationItem><PaginationNext>{{ next }}</PaginationNext></PaginationItem>
+                        {% endif %}
+                    </PaginationList>
+                {% endif %}
+            </nav>
+        );
+    }
+}
+
+/** The list of the items (`<ul>`). */
+#[Component]
+function PaginationList(?Html $children = null, mixed ...$rest): Node
+{
+    return <ul data-slot="pagination-list" className={{ classes('flex flex-row items-center gap-1') }} {{ ...rest }}>{{ children }}</ul>;
+}
+
+/** An item of the list (`<li>`): a PaginationLink, PaginationPrevious, PaginationNext or PaginationEllipsis. */
+#[Component]
+function PaginationItem(?Html $children = null, mixed ...$rest): Node
+{
+    return <li data-slot="pagination-item" {{ ...rest }}>{{ children }}</li>;
+}
+
+/**
+ * The button of a page: its number, or your children. The button of the current page has
+ * `aria-current="page"` and calls no handler.
+ */
+#[Component]
+function PaginationLink(#[Context] Pagination $pagination, int $page, ?Html $children = null, mixed ...$rest): Node
+{
+    $onPage = $pagination->onPage;
+    $current = $page === $pagination->current();
+
+    if (!$current && null !== $onPage) {
+        return <button data-slot="pagination-link" type="button" onClick={{ onPage(page) }} phem:lock className={{ classes('flex h-control min-w-control items-center justify-center rounded-control border border-transparent px-2 text-sm font-normal text-foreground select-none hover:bg-accent active:bg-accent-active focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-ring') }} {{ ...rest }}>{{ children ?? page }}</button>;
+    }
+
+    return <button data-slot="pagination-link" type="button" aria-current={{ current ? 'page' : null }} data-current={{ current ? '' : null }} className={{ classes('flex h-control min-w-control items-center justify-center rounded-control border border-transparent px-2 text-sm font-normal text-foreground select-none focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-ring data-current:border-input data-current:bg-background') }} {{ ...rest }}>{{ children ?? page }}</button>;
+}
+
+/**
+ * The button of the previous page, with your text. On the first page, it is `aria-disabled` and
+ * calls no handler: it keeps the focus.
+ */
+#[Component]
+function PaginationPrevious(#[Context] Pagination $pagination, ?Html $children = null, mixed ...$rest): Node
+{
+    $onPage = $pagination->onPage;
+    $page = $pagination->current() - 1;
+
+    if ($page >= 1 && null !== $onPage) {
+        return <button data-slot="pagination-previous" type="button" onClick={{ onPage(page) }} phem:lock className={{ classes('flex h-control items-center justify-center gap-1 rounded-control px-2 text-sm font-normal text-foreground select-none hover:bg-accent active:bg-accent-active focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-ring') }} {{ ...rest }}><CaretLeftIcon />{{ children }}</button>;
+    }
+
+    return <button data-slot="pagination-previous" type="button" aria-disabled="true" data-disabled className={{ classes('flex h-control items-center justify-center gap-1 rounded-control px-2 text-sm font-normal text-disabled-foreground opacity-(--disabled-opacity) select-none focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-ring') }} {{ ...rest }}><CaretLeftIcon />{{ children }}</button>;
+}
+
+/**
+ * The button of the next page, with your text. On the last page, it is `aria-disabled` and calls
+ * no handler: it keeps the focus.
+ */
+#[Component]
+function PaginationNext(#[Context] Pagination $pagination, ?Html $children = null, mixed ...$rest): Node
+{
+    $onPage = $pagination->onPage;
+    $page = $pagination->current() + 1;
+
+    if ($page <= $pagination->last() && null !== $onPage) {
+        return <button data-slot="pagination-next" type="button" onClick={{ onPage(page) }} phem:lock className={{ classes('flex h-control items-center justify-center gap-1 rounded-control px-2 text-sm font-normal text-foreground select-none hover:bg-accent active:bg-accent-active focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-ring') }} {{ ...rest }}>{{ children }}<CaretRightIcon /></button>;
+    }
+
+    return <button data-slot="pagination-next" type="button" aria-disabled="true" data-disabled className={{ classes('flex h-control items-center justify-center gap-1 rounded-control px-2 text-sm font-normal text-disabled-foreground opacity-(--disabled-opacity) select-none focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-ring') }} {{ ...rest }}>{{ children }}<CaretRightIcon /></button>;
+}
+
+/** The gap between two pages that the list doesn't show. Screen readers skip it. */
+#[Component]
+function PaginationEllipsis(mixed ...$rest): Node
+{
+    return <span data-slot="pagination-ellipsis" aria-hidden="true" className={{ classes('flex h-control min-w-control items-end justify-center pb-1.5 text-sm text-muted-foreground') }} {{ ...rest }}>…</span>;
+}

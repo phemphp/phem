@@ -185,7 +185,7 @@ pub const BUILT_IN: &[BuiltIn] = &[
         name: "phem-checkbox-group",
         summary: "gives one state to a group of checkboxes, and adds a parent checkbox that checks and unchecks the items",
         doc: "controllers#select-all-the-rows",
-        targets: &["parent", "item"],
+        targets: &["parent", "item", "input"],
         values: &[("value", "Array"), ("all-values", "Array")],
     },
     BuiltIn {

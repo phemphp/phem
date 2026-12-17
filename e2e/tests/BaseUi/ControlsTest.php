@@ -193,6 +193,31 @@ final class ControlsTest extends BaseUiTestCase
         expect($hero->getByRole('group', ['name' => 'Apples']))->toHaveAttribute('data-phem-checkbox-group-value-value', '["fuji-apple","gala-apple"]');
     }
 
+    public function testABoundCheckboxGroupSendsItsCheckedValuesWithTheNextEvent(): void
+    {
+        $page = $this->visitComponent('checkbox-group');
+        $example = $page->getByRole('region', ['name' => 'Bind to state']);
+
+        $fuji = $example->getByRole('checkbox', ['name' => 'Fuji']);
+        $gala = $example->getByRole('checkbox', ['name' => 'Gala']);
+        $granny = $example->getByRole('checkbox', ['name' => 'Granny Smith']);
+        expect($gala)->toHaveAttribute('aria-checked', 'true');
+
+        $fuji->click();
+        $example->getByRole('button', ['name' => 'Save'])->click();
+        expect($example->getByRole('status'))->toHaveText('Saved: fuji-apple, gala-apple');
+
+        // A handler that clears the state unchecks the checkboxes.
+        $example->getByRole('button', ['name' => 'Clear'])->click();
+        expect($example->getByRole('status'))->toHaveCount(0);
+        expect($fuji)->toHaveAttribute('aria-checked', 'false');
+        expect($gala)->toHaveAttribute('aria-checked', 'false');
+
+        $granny->click();
+        $example->getByRole('button', ['name' => 'Save'])->click();
+        expect($example->getByRole('status'))->toHaveText('Saved: granny-smith-apple');
+    }
+
     public function testCheckboxGroupWithNativeButtons(): void
     {
         $page = $this->visitComponent('checkbox-group');

@@ -28,6 +28,13 @@ function CaretRightIcon(mixed ...$rest): Node
     return <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="currentColor" className={{ classes('block') }} {{ ...rest }}><path d="M6 12V4l4.5 4z" /></svg>;
 }
 
+/** An icon: a caret to the left. It inherits the color of the text (`currentColor`). */
+#[Component]
+function CaretLeftIcon(mixed ...$rest): Node
+{
+    return <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="currentColor" className={{ classes('block') }} {{ ...rest }}><path d="M10 4v8L5.5 8z" /></svg>;
+}
+
 /** An icon: a caret down. It inherits the color of the text (`currentColor`). */
 #[Component]
 function CaretDownIcon(mixed ...$rest): Node

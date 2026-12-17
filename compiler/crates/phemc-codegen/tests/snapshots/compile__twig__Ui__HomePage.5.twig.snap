@@ -2,4 +2,4 @@
 source: crates/phemc-codegen/tests/compile.rs
 expression: t.content
 ---
-<li {{ phem_key(p.id) }}>{{ p.title }}</li>
+<li {{ phem_key(p.id) }}>{% do phem_key_scope(p.id, '2f1234a8.0') %}{{ p.title }}{% do phem_key_scope_end() %}</li>

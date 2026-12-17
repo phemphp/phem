@@ -1,0 +1,109 @@
+<?phem
+
+namespace App\Ui\Keyed;
+
+use Phem\Attribute\{Component, Prop, State};
+use Phem\{ErrorBoundary, Html, Node};
+
+// A counter with its own state, in an item of a list.
+#[Component]
+final class KeyedCounter
+{
+    #[Prop] public string $name = '';
+    #[State] public int $hits = 0;
+
+    public function hit(): void
+    {
+        ++$this->hits;
+    }
+
+    public function render(): Node
+    {
+        return <button id={{ 'hit-' ~ name }} type="button" onClick={{ hit }}>{{ name }}: {{ hits }}</button>;
+    }
+}
+
+// An item of a list with a key on its tag: the counter is in its slot.
+#[Component]
+function KeyedRow(?Html $children = null): Node
+{
+    return <p>{{ children }}</p>;
+}
+
+// An item of a list with a key on its tag: the counter is in its own markup.
+#[Component]
+function KeyedCell(string $name = ''): Node
+{
+    return <span><KeyedCounter name={{ name }} /></span>;
+}
+
+// A keyed element that prints the counter of its slot.
+#[Component]
+function KeyedItem(string $id = '', ?Html $children = null): Node
+{
+    return <div key={{ id }}>{{ children }}</div>;
+}
+
+// A component that throws in a render, for the error boundary.
+#[Component]
+function KeyedBroken(bool $fail = false): Node
+{
+    if ($fail) {
+        throw new \RuntimeException('The item is broken.');
+    }
+
+    return <em>Fine</em>;
+}
+
+// The counters are in keyed elements, with no key of their own: each one keeps its state with its
+// item when the item before it goes away.
+#[Component]
+final class KeyedList
+{
+    #[State] public array $names = ['a', 'b', 'c'];
+    #[State] public array $others = ['a', 'b', 'c'];
+
+    public function removeFirst(): void
+    {
+        array_shift($this->names);
+    }
+
+    public function render(): Node
+    {
+        $attrs = ['class' => 'item'];
+        $first = $this->names[0] ?? null;
+
+        return (
+            <div>
+                <button id="remove" type="button" onClick={{ removeFirst }}>Remove</button>
+                <ul>
+                    {% for name in names %}
+                        <li key={{ name }}><KeyedCounter name={{ name }} /></li>
+                    {% endfor %}
+                </ul>
+                {% for name in names %}
+                    <KeyedRow key={{ name }}><KeyedCounter name={{ 'row-' ~ name }} /></KeyedRow>
+                    <KeyedCell key={{ name }} name={{ 'cell-' ~ name }} />
+                    <KeyedItem id={{ name }}><KeyedCounter name={{ 'slot-' ~ name }} /></KeyedItem>
+                    <section key={{ name }} {{ ...attrs }}><KeyedCounter name={{ 'spread-' ~ name }} /></section>
+                {% endfor %}
+                {# The same keys as the first list, in another list. #}
+                <ol>
+                    {% for name in others %}
+                        <li key={{ name }}><KeyedCounter name={{ 'other-' ~ name }} /></li>
+                    {% endfor %}
+                </ol>
+                {# A component with a key that the scope of a keyed element made before. #}
+                <KeyedCounter key={{ 'x#0' }} name="explicit" />
+                <aside key="x"><KeyedCounter name="scoped" /></aside>
+                {# The first item throws: the fallback is not in its key scope. #}
+                <ErrorBoundary>
+                    <ErrorBoundary.fallback><KeyedCounter name="fallback" /></ErrorBoundary.fallback>
+                    {% for name in names %}
+                        <p key={{ name }}><KeyedBroken fail={{ name == first }} /></p>
+                    {% endfor %}
+                </ErrorBoundary>
+            </div>
+        );
+    }
+}

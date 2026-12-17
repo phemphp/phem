@@ -6,7 +6,7 @@ expression: t.content
                 {% if status == phem_constant('App\\Ui\\Shop\\OrderStatus::Cancelled') %}<p class="cancelled">Cancelled</p>{% endif %}
                 <select name="status">
                     {% for s in enum_cases('App\\Ui\\Shop\\OrderStatus') %}
-                        <option {{ phem_key(s.value) }} {{ phem_attr('value', s.value) }} {{ phem_attr('selected', s == phem_constant('App\\Ui\\Shop\\OrderStatus::DEFAULT')) }}>{{ s.name }}</option>
+                        <option {{ phem_key(s.value) }} {{ phem_attr('value', s.value) }} {{ phem_attr('selected', s == phem_constant('App\\Ui\\Shop\\OrderStatus::DEFAULT')) }}>{% do phem_key_scope(s.value, '2c49131c.0') %}{{ s.name }}{% do phem_key_scope_end() %}</option>
                     {% endfor %}
                 </select>
                 <p>{{ "Paid in #{phem_constant('App\\Entity\\Currency::Euro').value}" }}</p>
