@@ -20,7 +20,7 @@ Install the `yceruto.phem` extension from the Visual Studio Marketplace. It incl
 
 The extension finds the project from the nearest `composer.json`. These settings are the server's initialization options:
 
-- `phem.phemc.sourceDir` (default `src`)
+- `phem.phemc.sourceDir` (empty by default)
 - `phem.phemc.buildDir` (default `var/phem`)
 - `phem.phemc.path` runs a native `phemc` binary instead of the bundled server
 
@@ -47,7 +47,7 @@ The grammar colors every capitalized tag as a component. To also get the server'
   },
   "lsp": {
     "phem": {
-      "initialization_options": { "sourceDir": "src", "buildDir": "var/phem" }
+      "initialization_options": { "buildDir": "var/phem" }
     }
   }
 }
@@ -80,7 +80,7 @@ vim.lsp.config('phem', {
   end,
   filetypes = { 'phem' },
   root_markers = { 'composer.json' },
-  init_options = { sourceDir = 'src', buildDir = 'var/phem' },
+  init_options = { buildDir = 'var/phem' },
 })
 vim.lsp.enable('phem')
 ```
@@ -152,7 +152,7 @@ Add the language, the server and the grammar to `.helix/languages.toml` (Helix l
 # Helix starts the server in the root, and `sh` finds the relative path there.
 command = "sh"
 args = ["-c", "exec vendor/bin/phemc lsp"]
-config = { sourceDir = "src", buildDir = "var/phem" }
+config = { buildDir = "var/phem" }
 
 [[language]]
 name = "phem"
@@ -188,7 +188,7 @@ The Phem plugin for Claude Code runs your app's `vendor/bin/phemc lsp`, so Claud
 
 `phemc lsp` runs on stdin and stdout and takes no command-line options. The editor can pass two initialization options:
 
-- `sourceDir` (default `src`): the server checks only the `.phem` files in this directory.
+- `sourceDir`: the server checks only the `.phem` files in this directory. Leave it out (or empty) and the server reads the directories of `autoload.psr-4` in `composer.json` that have `.phem` files, or `src`. It checks each directory as a build of its own, like `phemc build <dir>`, so a file only sees the components of its own directory (see [Find the Source Root](compiler.md#find-the-source-root)).
 - `buildDir` (default `var/phem`): the output directory of `phemc build` (its `--out` option), relative to the project root. The server reads compiled files from here.
 
 As you type, the server reports the same diagnostics as `phemc check`, plus an `unknown-asset` warning for an `asset()` path with no file. After a change, it recompiles only the changed files and the files that depend on them.
@@ -299,4 +299,4 @@ The server reloads packages after a Composer change, when a package file changes
 | `phem/closingTag` | text document and position | The closing tag to insert after the `>` of an open tag (`"</Card.footer>"`), or `null` (in PHP or Twig code, an attribute value, a comment, or after a void element) |
 | `phem/compiledFiles` | text document and position | `{"php": {"uri", "line"}, "templates": [{"uri", "name", "line", "current"}]}` |
 
-`phem/compiledFiles` returns the compiled files of a `.phem` file in `buildDir`. The PHP line matches the position, because compiled PHP keeps the `.phem` file's line numbers. Each template has the line of its markup (from 0), and `current` marks the one at the position. A package file returns the files compiled by the app that installs it. Without a build, the request fails with ``No build output in `var/phem`. Run `phemc build`.`` The VS Code extension and the PhpStorm plugin use it for **Open Compiled Template** and **Open Compiled PHP** (see [Open the compiled output](debugging.md#open-the-compiled-output)).
+`phem/compiledFiles` returns the compiled files of a `.phem` file in `buildDir`. The PHP line matches the position, because compiled PHP keeps the `.phem` file's line numbers. Each template has the line of its markup (from 0), and `current` marks the one at the position. A package file returns the files compiled by the app that installs it. Without a build, the request fails with ``No build output in `var/phem`. Run `phemc build`.`` `buildDir` holds the build of one source directory, so in an app with one source directory per kernel, a file of another kernel gets an error that names the file the build compiled, not that file's output. The VS Code extension and the PhpStorm plugin use it for **Open Compiled Template** and **Open Compiled PHP** (see [Open the compiled output](debugging.md#open-the-compiled-output)).

@@ -81,6 +81,25 @@ describe("phem_head", () => {
     expect(document.head.querySelector("meta[name=description]").getAttribute("content")).toBe("App")
   })
 
+  it("does not count the tags of a modal that fades out after its close", () => {
+    document.head.innerHTML = head(4, `<title>List</title>`) + `<title data-phem-head="">Item</title>`
+    document.body.innerHTML = `<dialog data-phem-modal-route data-phem-modal-closing>${head(4, `<title>Item</title>`)}</dialog>`
+
+    syncHead()
+
+    expect(document.title).toBe("List")
+  })
+
+  it("does not count the meta and link tags of a modal that fades out after its close", () => {
+    document.head.innerHTML = head(4, `<meta name="description" content="List">`) + `<meta name="description" content="Item" data-phem-head=""><link rel="stylesheet" href="/item.css" data-phem-head="">`
+    document.body.innerHTML = `<dialog data-phem-modal-route data-phem-modal-closing>${head(8, `<meta name="description" content="Item"><link rel="stylesheet" href="/item.css">`)}</dialog>`
+
+    syncHead()
+
+    expect(document.head.querySelector("meta[name=description]").getAttribute("content")).toBe("List")
+    expect(document.head.querySelector("link")).toBeNull()
+  })
+
   it("leaves the tags of the document alone", () => {
     document.head.innerHTML = `<meta name="viewport" content="width=device-width">`
 

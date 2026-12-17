@@ -234,7 +234,7 @@ In a test, `receive()` collects the pushed toasts, so `$other->receive()->assert
 
 ## Handle a Refresh for a Page the User Can't See Anymore
 
-A refresh can reach a page the user is no longer allowed to see. When rendering the refresh throws a `401`, `403`, `404` or `410` HTTP exception, or a `#[Path]` entity no longer exists, the server answers `409` and the browser reloads the page and the user sees your error page instead of stale content.
+A refresh can reach a page the user is no longer allowed to see. When the page, or any component in it, throws a `401`, `403`, `404` or `410` HTTP exception while the refresh renders, or a `#[Path]` entity no longer exists, the server answers `409` and the browser reloads the page and the user sees your error page instead of stale content.
 
 A page without `#[State]` can throw in `mount()` when its entity is hidden:
 

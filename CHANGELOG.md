@@ -13,14 +13,45 @@ that break the code of an application start with **Breaking**.
   small Server-Sent Events stream (`--hot`, `--hot-url`, `--no-hot`), and the pages render again
   with their state after each build. A change of the `Document` morphs the body around `<Root>`
   and keeps what scripts added (an open modal route, the web debug toolbar), a stylesheet swaps
-  with no flash, and a JavaScript change loads the page again. The tabs share one connection. A state that
-  doesn't fit the changed class loads the page, and the console says why. The `hot_reload`
-  option (default `true`) turns it off; without the kernel's debug mode it's always off. See
-  `docs/hot-reload.md`.
+  with no flash, and a JavaScript change loads the page again. The tabs share one connection. A
+  state that doesn't fit the changed class loads the page, and the console says why. The
+  `hot_reload` option (default `true`) turns it off; without the kernel's debug mode it's always
+  off. See `docs/hot-reload.md`.
 - `phemc watch` now also watches `.php` and `.twig` files (in the source dir and `--code` dirs,
   default `templates/`) and the asset dirs (`--assets`, default `assets/` and `var/tailwind/`).
   A `.php` or `.twig` change restarts `--exec` once a build has passed, so FrankenPHP's workers
   get the new classes. `--no-hot` refuses `--hot`, `--hot-url`, `--assets` and `--code`.
+
+## 0.27.0 (2026-12-16)
+
+- Fix: a click on an element under `phem-confirm` before its lazy controller loaded sent the event
+  with no question. Now the event waits for the controller, and it asks when it connects. If the
+  controller doesn't connect within 5 seconds (for example, `confirm` isn't enabled in
+  `assets/controllers.json`), the browser logs an error and `window.confirm()` asks with the
+  `message` value. An `onVisible` or `onPoll` event under a `phem-confirm` that didn't connect yet
+  is dropped, as if the user said no, and the browser logs an error when the controller doesn't
+  connect within 5 seconds.
+- An HTTP exception from the `mount()` of a child component, such as a `NotFoundHttpException`,
+  now gives its status, as from the `mount()` of the page. Twig wrapped it in a `RuntimeError`, so
+  the response was a 500. This applies to the page request, to an event (a refresh that a child
+  can't render now loads the page again), and to `visit()` and `mount()` in the tests. A
+  `<Suspense>` boundary that streams renders after the response started, so it keeps the `200`.
+- With no `--src`, `phemc check <file>` and the `phem_check` tool of `phemc mcp` compile a file
+  with the source root of `autoload.psr-4` in `composer.json` (or `src`) that has it (the outer
+  one, when one dir is in another), else with `src`. An app with one source root for each kernel
+  (`"Admin\\": "apps/admin/src/"`) got a false E010 for each component of a root that is not
+  `src`. `phemc components`, `phemc examples`, `phemc search`, `phemc docs` and the lists of
+  `phemc mcp` read all the PSR-4 dirs with `.phem` files. With no `sourceDir`, the language
+  server checks each of these dirs as a build of its own. `--src` and `sourceDir` still give one
+  source root. Open Compiled Template and Open Compiled PHP check the source path of the build
+  output, so a file of another source root with the same path gets an error, not the output of
+  the other file. The Claude Code plugin (0.3.0) no longer sends `sourceDir: src` to the language
+  server.
+- The close of a `phem:modal` route gives the page under the modal its `<Head>` tags back, also
+  while the dialog fades out. Before, the `<Head>` tags of the page in the modal still counted
+  during the fade: its `<title>` and `<meta>` tags won over the same tags of the page with the same
+  depth or a larger one, and its other tags (a `<link>`, or a `<meta>` that only the modal page
+  had) stayed in `<head>`. So the tab kept the title of the modal. Fixes #48.
 
 ## 0.26.0 (2026-12-13)
 

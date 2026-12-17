@@ -1,8 +1,9 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
-import { Application } from "@hotwired/stimulus"
+import { Application, Controller } from "@hotwired/stimulus"
 import * as Turbo from "@hotwired/turbo"
 import PhemController from "../dist/phem_controller.js"
 import PhemConfirmController from "../dist/phem_confirm_controller.js"
+import { ASKERS, ASK_WAIT } from "../dist/phem_pending_question.js"
 import { DIALOG, click, clickAt, mount, nextDone, respond, settle, stubConfirm, stubDialogs } from "./support.js"
 
 let application
@@ -431,6 +432,335 @@ describe("phem-confirm with a dialog", () => {
 
     expect(confirm).toHaveBeenCalledWith("Delete this item?")
     expect(error).toHaveBeenCalledWith("[phem] phem-confirm: the dialog is open with no question")
+    expect(fetch).not.toHaveBeenCalled()
+  })
+})
+
+// The controller is lazy by default: Stimulus registers it when its file loads, after the page
+// connects. A click before that time must not send the event with no question.
+describe("phem-confirm before its controller connects", () => {
+  // The file of the controller did not load yet.
+  beforeEach(() => application.unload("phem-confirm"))
+
+  afterEach(() => {
+    vi.useRealTimers()
+    application.register("phem-confirm", PhemConfirmController)
+  })
+
+  // window.confirm() asks the same value as the controller when the controller does not connect.
+  it("has the value and the default that the fallback asks", () => {
+    const { value, message } = ASKERS["phem-confirm"]
+
+    expect(PhemConfirmController.values[value]).toMatchObject({ type: String, default: message })
+  })
+
+  it("asks an empty message value as the controller does", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {})
+    await mount(button('data-phem-confirm-message-value=""'))
+    const confirm = stubConfirm(false)
+    vi.useFakeTimers()
+
+    click("#delete")
+    await vi.advanceTimersByTimeAsync(ASK_WAIT)
+
+    expect(confirm).toHaveBeenCalledWith("")
+  })
+
+  // The file of the controller loads: Stimulus connects it in a mutation observer callback.
+  async function load() {
+    application.register("phem-confirm", PhemConfirmController)
+    await settle()
+  }
+
+  it("sends no event before the controller connects, and asks when it connects", async () => {
+    await mount(button('data-phem-confirm-message-value="Delete this item?"'))
+    respond(button())
+    const confirm = stubConfirm(true)
+    const queued = vi.fn()
+    window.addEventListener("phem:queue", queued)
+
+    click("#delete")
+    await settle()
+    window.removeEventListener("phem:queue", queued)
+
+    expect(queued).not.toHaveBeenCalled()
+    expect(fetch).not.toHaveBeenCalled()
+    expect(confirm).not.toHaveBeenCalled()
+
+    const done = nextDone()
+    await load()
+    await done
+
+    expect(confirm).toHaveBeenCalledWith("Delete this item?")
+    expect(fetch).toHaveBeenCalledTimes(1)
+    expect(JSON.parse(fetch.mock.calls[0][1].body)).toMatchObject({ handler: "c1.delete", event: { type: "click" } })
+  })
+
+  it("sends no event when the user cancels after the controller connects", async () => {
+    await mount(button())
+    const confirm = stubConfirm(false)
+
+    click("#delete")
+    await settle()
+    await load()
+    await settle()
+
+    expect(confirm).toHaveBeenCalledWith("Are you sure?")
+    expect(fetch).not.toHaveBeenCalled()
+  })
+
+  it("asks with window.confirm() when the controller does not connect", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {})
+    await mount(button('data-phem-confirm-message-value="Delete this item?"'))
+    const confirm = stubConfirm(false)
+    const dropped = vi.fn()
+    window.addEventListener("phem:drop", dropped)
+    vi.useFakeTimers()
+
+    click("#delete")
+    await vi.advanceTimersByTimeAsync(0)
+    expect(fetch).not.toHaveBeenCalled()
+
+    // The controller is not enabled in controllers.json: it never connects.
+    await vi.advanceTimersByTimeAsync(30_000)
+
+    expect(error).toHaveBeenCalled()
+    expect(confirm).toHaveBeenCalledTimes(1)
+    expect(confirm).toHaveBeenCalledWith("Delete this item?")
+    expect(dropped).toHaveBeenCalledTimes(1)
+
+    // The file loads late: the user already said no, so no second question.
+    application.register("phem-confirm", PhemConfirmController)
+    await vi.advanceTimersByTimeAsync(0)
+    window.removeEventListener("phem:drop", dropped)
+
+    expect(confirm).toHaveBeenCalledTimes(1)
+    expect(fetch).not.toHaveBeenCalled()
+  })
+
+  it("drops the waiting event when the user cancels after the controller connects", async () => {
+    await mount(button())
+    stubConfirm(false)
+    const dropped = vi.fn()
+    window.addEventListener("phem:drop", dropped)
+
+    click("#delete")
+    await settle()
+    await load()
+    await settle()
+    window.removeEventListener("phem:drop", dropped)
+
+    expect(dropped).toHaveBeenCalledTimes(1)
+    expect(dropped.mock.calls[0][0].detail).toEqual({ handler: "c1.delete" })
+  })
+
+  it("sends the event when the user confirms in window.confirm() after the wait", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {})
+    await mount(button())
+    respond(button())
+    const confirm = stubConfirm(true)
+    vi.useFakeTimers()
+
+    click("#delete")
+    await vi.advanceTimersByTimeAsync(ASK_WAIT - 1)
+    expect(confirm).not.toHaveBeenCalled()
+
+    await vi.advanceTimersByTimeAsync(1)
+
+    expect(error).toHaveBeenCalledWith(expect.stringMatching(/phem-confirm did not connect in 5 s: is "confirm" enabled in assets\/controllers\.json\?/), document.getElementById("delete"))
+    expect(confirm).toHaveBeenCalledWith("Are you sure?")
+    expect(fetch).toHaveBeenCalledTimes(1)
+    expect(JSON.parse(fetch.mock.calls[0][1].body)).toMatchObject({ handler: "c1.delete", event: { type: "click" } })
+  })
+
+  it("asks in the dialog when the controller connects", async () => {
+    await mount(`${button('data-phem-confirm-message-value="Delete this item?" data-phem-confirm-dialog-value="#confirm"')}${DIALOG}`)
+    const dialog = document.getElementById("confirm")
+    const confirm = stubConfirm(true)
+
+    click("#delete")
+    await settle()
+    expect(dialog.open).toBe(false)
+    expect(fetch).not.toHaveBeenCalled()
+
+    await load()
+    expect(dialog.open).toBe(true)
+    expect(dialog.querySelector("[data-phem-confirm-message]").textContent).toBe("Delete this item?")
+    expect(fetch).not.toHaveBeenCalled()
+
+    respond(button())
+    const done = nextDone()
+    dialog.close("confirm")
+    await done
+
+    expect(confirm).not.toHaveBeenCalled()
+    expect(fetch).toHaveBeenCalledTimes(1)
+    expect(JSON.parse(fetch.mock.calls[0][1].body)).toMatchObject({ handler: "c1.delete" })
+  })
+
+  it("drops the waiting event when a morph replaces its element", async () => {
+    const page = `${button()}<button id="other" data-phem-on-click="c1.other">Other</button>`
+    await mount(page)
+    const confirm = stubConfirm(true)
+    const dropped = vi.fn()
+    window.addEventListener("phem:drop", dropped)
+
+    click("#delete")
+    // The morph of the button: its fiber id can belong to another item now.
+    respond(page)
+    const done = nextDone()
+    click("#other")
+    await done
+    await load()
+    await settle()
+    window.removeEventListener("phem:drop", dropped)
+
+    expect(confirm).not.toHaveBeenCalled()
+    expect(fetch.mock.calls.map((call) => JSON.parse(call[1].body).handler)).toEqual(["c1.other"])
+    expect(dropped).toHaveBeenCalledTimes(1)
+    expect(dropped.mock.calls[0][0].detail).toEqual({ handler: "c1.delete" })
+  })
+
+  it("asks one time when a second click comes while the first one waits", async () => {
+    await mount(button())
+    respond(button())
+    const confirm = stubConfirm(true)
+    const dropped = vi.fn()
+    window.addEventListener("phem:drop", dropped)
+
+    click("#delete")
+    click("#delete")
+    await settle()
+    expect(dropped).toHaveBeenCalledTimes(1)
+
+    const done = nextDone()
+    await load()
+    await done
+    window.removeEventListener("phem:drop", dropped)
+
+    expect(confirm).toHaveBeenCalledTimes(1)
+    expect(fetch).toHaveBeenCalledTimes(1)
+    expect(dropped).toHaveBeenCalledTimes(1)
+  })
+
+  it("asks for each handler under one phem-confirm element", async () => {
+    const markup = `<div data-controller="phem-confirm">
+        <button id="first" data-phem-on-click="c1.remove(1)">Delete</button>
+        <button id="second" data-phem-on-click="c1.remove(2)">Delete</button>
+      </div>`
+    await mount(markup)
+    respond(markup)
+    respond(markup)
+    const confirm = stubConfirm(true)
+    const dropped = vi.fn()
+    window.addEventListener("phem:drop", dropped)
+
+    click("#first")
+    click("#second")
+    await settle()
+    expect(dropped).not.toHaveBeenCalled()
+
+    await load()
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(2))
+    window.removeEventListener("phem:drop", dropped)
+
+    expect(confirm).toHaveBeenCalledTimes(2)
+    expect(dropped).not.toHaveBeenCalled()
+    expect(fetch.mock.calls.map((call) => JSON.parse(call[1].body).handler)).toEqual(["c1.remove(1)", "c1.remove(2)"])
+  })
+
+  it("drops the accepted event when a lock came while it waited", async () => {
+    await mount(button("data-phem-lock"))
+    stubConfirm(true)
+    const dropped = vi.fn()
+    window.addEventListener("phem:drop", dropped)
+
+    click("#delete")
+    await settle()
+    // Another event of the element runs on the server.
+    const phem = application.getControllerForElementAndIdentifier(document.getElementById("phem-root"), "phem")
+    phem.locked.set(document.getElementById("delete"), 1)
+    await load()
+    await settle()
+    window.removeEventListener("phem:drop", dropped)
+    phem.locked.clear()
+
+    expect(fetch).not.toHaveBeenCalled()
+    expect(dropped).toHaveBeenCalledTimes(1)
+  })
+
+  it("drops the waiting event with no question when the page leaves", async () => {
+    await mount(button())
+    const confirm = stubConfirm(true)
+    const dropped = vi.fn()
+    window.addEventListener("phem:drop", dropped)
+
+    click("#delete")
+    await settle()
+    // The answer of another event redirected: the next page loads.
+    const phem = application.getControllerForElementAndIdentifier(document.getElementById("phem-root"), "phem")
+    phem.leaving = true
+    await load()
+    await settle()
+    window.removeEventListener("phem:drop", dropped)
+    phem.leaving = false
+
+    expect(confirm).not.toHaveBeenCalled()
+    expect(fetch).not.toHaveBeenCalled()
+    expect(dropped).toHaveBeenCalledTimes(1)
+  })
+
+  it("holds the event of a handler in a phem-confirm element", async () => {
+    const markup = `<div data-controller="phem-confirm" data-phem-confirm-message-value="Delete this item?">
+        <button id="delete" data-phem-on-click="c1.delete">Delete</button>
+      </div>`
+    await mount(markup)
+    respond(markup)
+    const confirm = stubConfirm(true)
+
+    click("#delete")
+    await settle()
+    expect(confirm).not.toHaveBeenCalled()
+    expect(fetch).not.toHaveBeenCalled()
+
+    const done = nextDone()
+    await load()
+    await done
+
+    expect(confirm).toHaveBeenCalledWith("Delete this item?")
+    expect(fetch).toHaveBeenCalledTimes(1)
+  })
+
+  it("asks after the other controllers of the element connect", async () => {
+    let probed = false
+    class ProbeController extends Controller {
+      connect() {
+        probed = true
+      }
+    }
+
+    await mount(button().replace('data-controller="phem-confirm"', 'data-controller="phem-confirm probe"'))
+    let probedAtQuestion = null
+    const confirm = vi.fn(() => {
+      probedAtQuestion = probed
+
+      return false
+    })
+    vi.stubGlobal("confirm", confirm)
+
+    click("#delete")
+    await settle()
+
+    // Both files load: Stimulus connects the controllers of the element in the same task.
+    application.load([
+      { identifier: "phem-confirm", controllerConstructor: PhemConfirmController },
+      { identifier: "probe", controllerConstructor: ProbeController },
+    ])
+    await settle()
+    application.unload("probe")
+
+    expect(confirm).toHaveBeenCalledTimes(1)
+    expect(probedAtQuestion).toBe(true)
     expect(fetch).not.toHaveBeenCalled()
   })
 })

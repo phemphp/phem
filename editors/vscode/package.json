@@ -2,7 +2,7 @@
     "name": "phem",
     "displayName": "Phem",
     "description": "Syntax highlighting, and the Phem language server for .phem files: diagnostics as you type, quick fixes, completion, go to definition, find references with usage counts, document highlight, folding, rename, tag editing, hover, and outline.",
-    "version": "0.26.0",
+    "version": "0.27.0",
     "publisher": "yceruto",
     "license": "MIT",
     "repository": {
@@ -129,9 +129,9 @@
                 },
                 "phem.phemc.sourceDir": {
                     "type": "string",
-                    "default": "src",
+                    "default": "",
                     "scope": "resource",
-                    "markdownDescription": "The source directory of the `.phem` files, relative to the project root (the directory with `composer.json`). The server checks the files of this directory as you type."
+                    "markdownDescription": "The source directory of the `.phem` files, relative to the project root (the directory with `composer.json`). The server checks the files of this directory as you type. Leave it empty to use the directories of `autoload.psr-4` in `composer.json` (or `src` when there are none): each directory is checked on its own, like `phemc build <dir>`."
                 },
                 "phem.phemc.buildDir": {
                     "type": "string",

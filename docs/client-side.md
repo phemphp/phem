@@ -121,6 +121,8 @@ When the user says no, call `drop()`. It aborts `event.detail.signal` and dispat
 
 A morph or removal of the element drops the held event too, and so does a Turbo visit, before Turbo caches the page. Close your question on `abort` so the cached page doesn't show it. After a drop, `resume()` does nothing.
 
+Phem waits only for the built-in `phem-confirm` to load (see [Load It Lazily](controllers.md#load-it-lazily)). An event that waits for it keeps the values from the moment of the click, so a listener that runs after the load can't change them. Your own listener exists only once its controller connects, so keep that controller eager (the default for your app's controllers, without `/* stimulusFetch: 'lazy' */`). Otherwise, a click before its file loads sends the event without a question.
+
 ## Animate Changes With View Transitions
 
 Add `data-phem-transition` to an element to animate its components' changes with the [View Transitions API](https://developer.mozilla.org/docs/Web/API/View_Transition_API). On `<Root>`, every event on the page gets a transition. The default is a cross-fade.
