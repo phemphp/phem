@@ -1,0 +1,297 @@
+<?phem
+
+namespace App\Ui\Listen;
+
+use Phem\Attribute\{Component, On, Page, Prop, State, Url};
+use Phem\{Node, Reply};
+use Phem\Tests\Fixtures\Listen\{AddToCart, Cart, CartChanged, CartEvent, CartNote, CartOpened, CartRelayed, Leave, Ping};
+use Symfony\Component\HttpFoundation\RedirectResponse;
+use Symfony\Component\Messenger\MessageBusInterface;
+use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
+
+use function App\Ui\Layout\Document;
+
+// The components of the header listen to the events of the cart (see Phem\Attribute\On).
+#[Component]
+final class CartCounter
+{
+    #[State] public int $count = 0;
+    /** @var list<string> the skus of the events that it heard */
+    #[State] public array $heard = [];
+
+    public function __construct(private readonly Cart $cart)
+    {
+    }
+
+    public function mount(): void
+    {
+        $this->count = $this->cart->count();
+    }
+
+    #[On(CartChanged::class)]
+    public function reload(CartChanged $event, Reply $reply): void
+    {
+        $this->count = $this->cart->count();
+        $this->heard[] = $event->sku;
+        $reply->toast->info(\sprintf('%d items in your cart', $this->count));
+    }
+
+    // A Symfony event with a name, not a class.
+    #[On('cart.cleared')]
+    public function cleared(): void
+    {
+        $this->heard[] = 'cleared';
+    }
+
+    public function render(): Node
+    {
+        $skus = implode(',', $this->heard);
+
+        return <span id="counter">Cart ({{ count }}) heard [{{ skus }}]</span>;
+    }
+}
+
+// No #[State]: mount() reads the cart at each render, so #[On] on the class renders it again.
+#[Component, On(CartChanged::class)]
+final class CartTotal
+{
+    public int $total = 0;
+
+    public function __construct(private readonly Cart $cart)
+    {
+    }
+
+    public function mount(): void
+    {
+        $this->total = $this->cart->total();
+    }
+
+    public function render(): Node
+    {
+        return <span id="total">Total {{ total }}</span>;
+    }
+}
+
+// Listens to an interface: all the events of the cart, also the messages of the bus.
+#[Component]
+final class CartLog
+{
+    /** @var list<string> */
+    #[State] public array $log = [];
+
+    #[On(CartEvent::class)]
+    public function log(CartEvent $event): void
+    {
+        $this->log[] = new \ReflectionClass($event)->getShortName();
+    }
+
+    public function render(): Node
+    {
+        $entries = implode(',', $this->log);
+
+        return <span id="log">Log [{{ entries }}]</span>;
+    }
+}
+
+// Dispatches again in its listener: the next round runs the listeners of the new event.
+#[Component]
+final class Relay
+{
+    #[State] public int $relayed = 0;
+
+    #[On(CartChanged::class)]
+    public function relay(EventDispatcherInterface $events): void
+    {
+        $events->dispatch(new CartRelayed(1 + $this->relayed));
+    }
+
+    #[On(CartRelayed::class)]
+    public function count(CartRelayed $event): void
+    {
+        $this->relayed = $event->count;
+    }
+
+    public function render(): Node
+    {
+        return <span id="relayed">Relayed {{ relayed }}</span>;
+    }
+}
+
+// A listener that dispatches the event that it hears: a loop.
+#[Component]
+final class Pinger
+{
+    #[State] public int $pings = 0;
+
+    #[On(Ping::class)]
+    public function ping(EventDispatcherInterface $events): void
+    {
+        ++$this->pings;
+        $events->dispatch(new Ping());
+    }
+
+    public function render(): Node
+    {
+        return <span id="pings">Pings {{ pings }}</span>;
+    }
+}
+
+#[Component]
+final class Leaver
+{
+    #[On(Leave::class)]
+    public function leave(): RedirectResponse
+    {
+        return new RedirectResponse('/about');
+    }
+
+    public function render(): Node
+    {
+        return <span id="leaver"></span>;
+    }
+}
+
+#[Component]
+function Header(bool $counter = true): Node
+{
+    return (
+        <header>
+            {% if counter %}<CartCounter />{% endif %}
+            <CartTotal />
+            <CartLog />
+            <Relay />
+            <Pinger />
+            <Leaver />
+        </header>
+    );
+}
+
+#[Component]
+function Badge(int $n): Node
+{
+    return <b id="badge">Round {{ n }}</b>;
+}
+
+// The product card does not know the header: it dispatches an event.
+#[Component]
+final class ProductCard
+{
+    #[Prop] public string $sku;
+
+    public function __construct(private readonly Cart $cart)
+    {
+    }
+
+    public function add(EventDispatcherInterface $events, Reply $reply): void
+    {
+        $this->cart->add($this->sku);
+        $events->dispatch(new CartChanged($this->sku));
+        $reply->toast->success('Added');
+    }
+
+    // A command of the command bus: its handler publishes CartChanged on the event bus.
+    public function order(MessageBusInterface $commandBus): void
+    {
+        $commandBus->dispatch(new AddToCart($this->sku));
+    }
+
+    // A message of the async transport: a worker handles it later.
+    public function note(MessageBusInterface $eventBus): void
+    {
+        $eventBus->dispatch(new CartNote());
+    }
+
+    // Only CartLog hears it, by its interface: the EventDispatcher gives it another name.
+    public function open(EventDispatcherInterface $events): void
+    {
+        $events->dispatch(new CartOpened(), 'cart.opened');
+    }
+
+    public function clear(EventDispatcherInterface $events): void
+    {
+        $events->dispatch(new \stdClass(), 'cart.cleared');
+    }
+
+    public function fail(EventDispatcherInterface $events): void
+    {
+        $this->cart->add($this->sku);
+        $events->dispatch(new CartChanged($this->sku));
+
+        throw new \RuntimeException('The payment failed.');
+    }
+
+    public function ping(EventDispatcherInterface $events): void
+    {
+        $events->dispatch(new Ping());
+    }
+
+    public function leave(EventDispatcherInterface $events): void
+    {
+        $events->dispatch(new Leave());
+    }
+
+    public function render(): Node
+    {
+        return (
+            <article>
+                <button id="add" onClick={{ add }}>Add {{ sku }}</button>
+                <button id="order" onClick={{ order }}>Order</button>
+                <button id="note" onClick={{ note }}>Note</button>
+                <button id="open" onClick={{ open }}>Open</button>
+                <button id="clear" onClick={{ clear }}>Clear</button>
+                <button id="fail" onClick={{ fail }}>Fail</button>
+                <button id="ping" onClick={{ ping }}>Ping</button>
+                <button id="leave" onClick={{ leave }}>Leave</button>
+            </article>
+        );
+    }
+}
+
+// A #[Url] property that a handler changes, with an event that a listener hears: the query of
+// the handler's round stays in the URL.
+#[Component]
+final class CartSearch
+{
+    #[State, Url] public string $q = '';
+
+    public function search(EventDispatcherInterface $events): void
+    {
+        $this->q = 'tea';
+        $events->dispatch(new CartOpened());
+    }
+
+    public function render(): Node
+    {
+        return <button id="search" onClick={{ search }}>Search {{ q }}</button>;
+    }
+}
+
+#[Page('/listen')]
+final class ListenPage
+{
+    #[State] public bool $counter = true;
+    #[State] public int $round = 0;
+
+    // The page renders on the path to the listeners: its kept children get their new props.
+    public function hideCounter(EventDispatcherInterface $events): void
+    {
+        $this->counter = false;
+        ++$this->round;
+        $events->dispatch(new CartChanged('hidden'));
+    }
+
+    public function render(): Node
+    {
+        return (
+            <Document>
+                <Header counter={{ counter }} />
+                <Badge n={{ round }} />
+                <main>
+                    <ProductCard sku="tea" />
+                    <CartSearch />
+                    <button id="hide" onClick={{ hideCounter }}>Hide the counter</button>
+                </main>
+            </Document>
+        );
+    }
+}

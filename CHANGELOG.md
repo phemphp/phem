@@ -8,6 +8,22 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- `#[On]` updates other components of the page after a handler (#67). A handler dispatches a
+  domain event, with the Symfony EventDispatcher or a Messenger bus, and each component of the
+  page with `#[On(CartChanged::class)]` hears it in the same request: the method runs, then the
+  component renders again, and the answer morphs all of them. `#[On]` on a class component with a
+  `mount()` and no `#[State]` renders it again. A listener gets the event by its type, and
+  services, `Reply` and the handler middleware work as for a handler. Phem hears an instance of
+  the class or interface, or an EventDispatcher event name (`#[On('cart.cleared')]`), only while
+  a handler or a listener of an event runs, after the commit of `#[Transactional]`: a handler
+  that throws drops its events. Phem decorates the `event_dispatcher` service, and each Messenger
+  bus gets a middleware after `dispatch_after_current_bus`; a message that a transport sends to a
+  worker is not heard. A listener parameter with a union type gets the event too. A listener that
+  dispatches an event starts the next round, and more than 10 rounds throw a `LogicException`.
+  The tester has `hear($event)` for a `mount()` test. A wrong `#[On]` (a private or static
+  method, `#[Streamed]`, an empty event, a class-level `#[On]` on a component with state or on a
+  function) fails when the container builds.
+
 ## 0.28.0 (2026-12-17)
 
 - A handler with `#[Streamed]` sends its output to the browser while it runs (#56). Each

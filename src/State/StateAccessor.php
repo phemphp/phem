@@ -13,6 +13,8 @@ declare(strict_types=1);
 
 namespace Phem\State;
 
+use Phem\Listener\ListenerIndex;
+use Phem\Listener\ListenerMetadata;
 use Phem\Metadata\ComponentMetadata;
 use Phem\Rendering\Tree;
 use Phem\State\Type\BackedEnumType;
@@ -41,6 +43,7 @@ final class StateAccessor
     public function __construct(
         private readonly ComponentMetadata $metadata = new ComponentMetadata(),
         ?iterable $types = null,
+        private readonly ListenerMetadata $listeners = new ListenerMetadata(),
     ) {
         $this->types = $types ?? [new StateValueType(), new BackedEnumType(), new ObjectType()];
     }
@@ -123,8 +126,9 @@ final class StateAccessor
     }
 
     /**
-     * The state of the fibers of the page, the route values of the page, and the shape of the
-     * tree. A fiber that did not render in the last pass keeps the state that the browser sent.
+     * The state of the fibers of the page, the route values of the page, the shape of the tree,
+     * and its components with #[On]. A fiber that did not render in the last pass keeps the state
+     * that the browser sent.
      *
      * @param list<string> $subscribed the components with #[Broadcast] of the first render (see PageState)
      */
@@ -141,6 +145,6 @@ final class StateAccessor
             }
         }
 
-        return new PageState($fibers, $tree->values, TreeShape::of($tree), $subscribed);
+        return new PageState($fibers, $tree->values, TreeShape::of($tree), $subscribed, ListenerIndex::of($tree, $this->listeners));
     }
 }

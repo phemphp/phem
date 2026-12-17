@@ -13,16 +13,20 @@ declare(strict_types=1);
 
 namespace Phem\State;
 
+use Phem\Listener\ListenerIndex;
+
 /**
  * The state that the browser keeps for a page: the state of each fiber, the route values of
- * the #[Path] props, the shape of the last render (see TreeShape), and the components with
- * #[Broadcast] of the first render (see Phem\Stream\Subscription).
+ * the #[Path] props, the shape of the last render (see TreeShape), the components with
+ * #[Broadcast] of the first render (see Phem\Stream\Subscription), and the components with #[On]
+ * (see ListenerIndex).
  */
 final class PageState
 {
     private const PATH_KEY = '_path';
     private const TREE_KEY = '_tree';
     private const SUBSCRIBED_KEY = '_subscribed';
+    private const LISTENERS_KEY = '_on';
 
     /**
      * @param array<string, array<string, mixed>> $fibers     fiber id => state
@@ -34,6 +38,7 @@ final class PageState
         public readonly array $values = [],
         public readonly TreeShape $shape = new TreeShape(),
         public readonly array $subscribed = [],
+        public readonly ListenerIndex $listeners = new ListenerIndex(),
     ) {
     }
 
@@ -45,9 +50,10 @@ final class PageState
         $values = \is_array($data[self::PATH_KEY] ?? null) ? $data[self::PATH_KEY] : [];
         $shape = TreeShape::decode($data[self::TREE_KEY] ?? null);
         $subscribed = \is_array($data[self::SUBSCRIBED_KEY] ?? null) ? array_values(array_filter($data[self::SUBSCRIBED_KEY], \is_string(...))) : [];
-        unset($data[self::PATH_KEY], $data[self::TREE_KEY], $data[self::SUBSCRIBED_KEY]);
+        $listeners = ListenerIndex::decode($data[self::LISTENERS_KEY] ?? null);
+        unset($data[self::PATH_KEY], $data[self::TREE_KEY], $data[self::SUBSCRIBED_KEY], $data[self::LISTENERS_KEY]);
 
-        return new self($data, $values, $shape, $subscribed);
+        return new self($data, $values, $shape, $subscribed, $listeners);
     }
 
     /**
@@ -58,6 +64,7 @@ final class PageState
         return ([] !== $this->values ? [self::PATH_KEY => $this->values] : [])
             + ([] !== $this->shape->fibers ? [self::TREE_KEY => $this->shape->encode()] : [])
             + ([] !== $this->subscribed ? [self::SUBSCRIBED_KEY => $this->subscribed] : [])
+            + ([] !== $this->listeners->events ? [self::LISTENERS_KEY => $this->listeners->events] : [])
             + $this->fibers;
     }
 }

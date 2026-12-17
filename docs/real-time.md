@@ -4,6 +4,8 @@ When one user changes something, everyone else with the page open can see it rig
 
 To show a handler's progress only in the browser that sent the event, such as an AI answer as it's written, you don't need a hub: [stream the handler's output](events.md#stream-a-handlers-output) instead.
 
+To update other components of the same page after a handler, such as the cart counter in the header after "Add to cart", you don't need a hub either: [dispatch an event that they listen to](events.md#update-other-components-with-events). Add `#[Broadcast]` to those components when other users must see the change too.
+
 ## Push Changes From a Handler
 
 Add `#[Broadcast]` to a page so it receives updates from other requests:

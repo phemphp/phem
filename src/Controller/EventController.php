@@ -193,7 +193,7 @@ final class EventController
         // The #[Header] props come from the request of the event, as in the first render.
         $props += $this->headers->resolve($page, $request);
 
-        $tree = new Tree($page, $state->fibers, $props, $state->values, shape: $state->shape, feedItems: $payload->feedItems());
+        $tree = new Tree($page, $state->fibers, $props, $state->values, shape: $state->shape, feedItems: $payload->feedItems(), listeners: $state->listeners);
 
         // A hot refresh renders the full page with the code of now: only in debug mode.
         $hot = $payload->hot && [] === $payload->handlers ? $this->hot : null;
@@ -247,7 +247,7 @@ final class EventController
         }
 
         // A new access token for the hub, before the old one expires (see Subscription).
-        $this->subscription?->renew($page, $state->values, $request, $this->subscription->rendered($tree, $state->subscribed), $props);
+        $this->subscription?->renew($page, $state->values, $request, $this->subscription->rendered($state->subscribed, ...$outcome->trees($tree)), $props);
 
         $response = self::json($this->rendered($request, $payload, $tree, $state, $page, $json, $outcome, $hot));
         $this->flash?->forget($request, $response);
@@ -268,7 +268,7 @@ final class EventController
     private function stream(Request $request, EventPayload $payload, PageState $state, string $page, string $json, array $props, PreparedEvent $prepared, \Closure $end): StreamedResponse
     {
         $tree = $prepared->tree;
-        $this->subscription?->renew($page, $state->values, $request, $this->subscription->rendered($tree, $state->subscribed), $props);
+        $this->subscription?->renew($page, $state->values, $request, $this->subscription->rendered($state->subscribed, $tree), $props);
 
         $run = function (StreamOutput $output) use ($request, $payload, $tree, $state, $page, $json, $prepared): array {
             try {
@@ -303,23 +303,31 @@ final class EventController
 
     /**
      * The answer of an event that rendered: the morphs, the changes of the state and the browser
-     * events. A hot refresh also gets the document around the root element.
+     * events. The morphs of each round of listeners follow the ones of the handlers, and the state
+     * is the one of the last round (see Phem\Listener\ListenerRounds). A hot refresh also gets
+     * the document around the root element.
      *
      * @return array<string, mixed>
      */
     private function rendered(Request $request, EventPayload $payload, Tree $tree, PageState $state, string $page, string $json, EventOutcome $outcome, ?HotRefresh $hot = null): array
     {
-        [$next, $signature] = $this->codec->encode($this->state->snapshot($tree, $state->subscribed)->toArray(), $page, $request);
-        $this->limit->check($next, $tree);
+        $last = $outcome->last($tree);
+        [$next, $signature] = $this->codec->encode($this->state->snapshot($last, $state->subscribed)->toArray(), $page, $request);
+        $this->limit->check($next, $last);
 
         // The next event can send only the signature (see StateCache).
         $this->cache->save($signature, $next);
 
-        $query = $this->url->of($tree);
+        $query = $this->url->ofAll($outcome->trees($tree));
         // Only the entries of the state that changed: the browser has the state of this event.
         $changes = (object) StateJson::changes($json, $next);
         // The morphs go first: a feed stream can change an element of a morph (see FeedStreams).
-        $data = ['streams' => $this->streams->updates($tree->changedFibers(), $tree->shape).$this->feeds->of($tree), 'changes' => $changes, 'signature' => $signature, 'query' => ['values' => (object) $query['values'], 'push' => $query['push']], 'events' => $this->browserEvents($request, self::byUser($payload))];
+        $streams = '';
+        foreach ($outcome->trees($tree) as $round) {
+            $streams .= $this->streams->updates($round->changedFibers(), $round->shape).$this->feeds->of($round);
+        }
+
+        $data = ['streams' => $streams, 'changes' => $changes, 'signature' => $signature, 'query' => ['values' => (object) $query['values'], 'push' => $query['push']], 'events' => $this->browserEvents($request, self::byUser($payload))];
 
         // The refreshes of this event skip the fibers that it rendered, in this browser, and its
         // toasts do not show (see Phem\Stream\PageToasts). With no refresh, there is no
@@ -328,7 +336,12 @@ final class EventController
             $data['sender'] = $token;
 
             if ($this->sender->refreshes()) {
-                $data['rendered'] = array_map(static fn (Fiber $f): string => $f->id, $tree->rendered());
+                $rendered = [];
+                foreach ($outcome->trees($tree) as $round) {
+                    $rendered += array_fill_keys(array_map(static fn (Fiber $f): string => $f->id, $round->rendered()), true);
+                }
+
+                $data['rendered'] = array_keys($rendered);
             }
         }
 

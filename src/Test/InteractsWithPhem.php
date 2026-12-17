@@ -19,6 +19,7 @@ use Phem\DependencyInjection\TestServerErrorsPass;
 use Phem\DependencyInjection\TestStreamConnectionPass;
 use Phem\Handler\ObjectIdentifier;
 use Phem\Http\FeedStreams;
+use Phem\Listener\HeardEvents;
 use Phem\Metadata\ComponentMetadata;
 use Phem\Path\EntityFinder;
 use Phem\Rendering\EventRenderer;
@@ -110,7 +111,8 @@ trait InteractsWithPhem
         $resolver = $container->get('phem.upload_resolver');
         $identifier = $container->has('phem.object_identifier') ? $container->get('phem.object_identifier') : null;
         $finder = $container->has('phem.entity_finder') ? $container->get('phem.entity_finder') : null;
-        \assert($renderer instanceof Renderer && $accessor instanceof StateAccessor && $codec instanceof StateCodec && $dispatcher instanceof BrowserEventDispatcher && $metadata instanceof ComponentMetadata && $events instanceof EventRenderer && $identity instanceof FeedIdentity);
+        $heard = $container->get('phem.heard_events');
+        \assert($renderer instanceof Renderer && $accessor instanceof StateAccessor && $codec instanceof StateCodec && $dispatcher instanceof BrowserEventDispatcher && $metadata instanceof ComponentMetadata && $events instanceof EventRenderer && $identity instanceof FeedIdentity && $heard instanceof HeardEvents);
 
         $token = null !== $user ? $this->phemLogin()->token($user, $firewall) : null;
 
@@ -131,6 +133,7 @@ trait InteractsWithPhem
             $resolver instanceof UploadResolver ? $resolver : null,
             $tokens instanceof TokenStorageInterface ? new ComponentToken($tokens, $token, new UserRefresher(new FirewallUserProviders($container), $identifier instanceof ObjectIdentifier ? $identifier : null)) : null,
             new EntityProps($identifier instanceof ObjectIdentifier ? $identifier : null, $finder instanceof EntityFinder ? $finder : null),
+            heard: $heard,
         ));
     }
 

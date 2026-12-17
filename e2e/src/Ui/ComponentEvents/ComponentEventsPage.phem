@@ -1,0 +1,79 @@
+<?phem
+
+namespace App\Ui\ComponentEvents;
+
+use App\Cart\ItemAdded;
+use Phem\Attribute\{Component, On, Page, Prop, State};
+use Phem\{Head, Node};
+use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
+
+use function App\Ui\Layout\Document;
+
+// The counter of the header: it hears the event of a card that is far from it in the tree.
+#[Component]
+final class CartCounter
+{
+    #[State] public int $count = 0;
+
+    #[State] public string $last = '';
+
+    #[On(ItemAdded::class)]
+    public function added(ItemAdded $event): void
+    {
+        $this->count += $event->quantity;
+        $this->last = $event->product;
+    }
+
+    public function render(): Node
+    {
+        return (
+            <p>
+                <output id="cart-count">{{ count }}</output>
+                <span id="cart-last">{{ last }}</span>
+            </p>
+        );
+    }
+}
+
+#[Component]
+final class ProductCard
+{
+    #[Prop] public string $name;
+
+    #[State] public int $added = 0;
+
+    public function add(EventDispatcherInterface $events): void
+    {
+        ++$this->added;
+        $events->dispatch(new ItemAdded($this->name));
+    }
+
+    public function render(): Node
+    {
+        return (
+            <article>
+                <h2>{{ name }}</h2>
+                <button id="add-{{ name|lower }}" type="button" onClick={{ add }}>Add {{ name }}</button>
+                <output id="added-{{ name|lower }}">{{ added }}</output>
+            </article>
+        );
+    }
+}
+
+#[Page('/component-events')]
+final class ComponentEventsPage
+{
+    public function render(): Node
+    {
+        return (
+            <Document>
+                <Head><title>Component events</title></Head>
+                <header><CartCounter /></header>
+                <main>
+                    <ProductCard name="Apple" />
+                    <ProductCard name="Cherry" />
+                </main>
+            </Document>
+        );
+    }
+}

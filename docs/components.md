@@ -405,6 +405,8 @@ public function add(Reply $reply): void
 }
 ```
 
+To render only the components that show the data, dispatch a domain event from the handler and add `#[On]` to those components (see [Update Other Components With Events](events.md#update-other-components-with-events)).
+
 ## Share State Between Two Components
 
 When two components show the same data, keep the state in their common parent and pass it down. A function component can take a handler as a prop:

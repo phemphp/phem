@@ -94,6 +94,7 @@ Where the compiler can catch a broken rule, the code `phemc check` reports is in
 13. **Use `#[Page]` for a URL**: not `export default` (E050), and not Symfony's `#[Route]` on a function (E052). A page isn't a tag (E056).
 14. **Give a backed enum prop a case's value**: `variant="outline"` (E018).
 15. **Keep security in the database**: the user can replay an older state, so limits and permissions never live in `#[State]`. Put filters, tabs and page numbers in the URL with `#[Url]`.
+16. **Update a far component with an event**: when a handler changes data that another component shows, like the cart counter of the header, dispatch a domain event and add `#[On(CartChanged::class)]` to that component. Don't pass state up through the layout. See [Update Other Components With Events](events.md#update-other-components-with-events).
 
 ## Find and Check
 
