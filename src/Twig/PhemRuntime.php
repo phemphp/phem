@@ -13,12 +13,15 @@ declare(strict_types=1);
 
 namespace Phem\Twig;
 
+use Phem\Attribute\Streamed;
 use Phem\Bound;
 use Phem\ClassList;
 use Phem\Dom\Attributes;
 use Phem\Dom\ClassAttribute;
 use Phem\Dom\DomEvents;
 use Phem\Feed;
+use Phem\Handler\HandlerAttributes;
+use Phem\Handler\HandlerCall;
 use Phem\Rendering\FeedContent;
 use Phem\Rendering\FeedIdentity;
 use Phem\Rendering\FeedItemToken;
@@ -33,7 +36,7 @@ use Twig\Template;
 
 /**
  * The Twig runtime of the compiled templates: `{% phem_component %}`, `phem_on()`, `phem_loading()`,
- * `phem_progress()`, `phem_bind()`, `phem_error()`, `phem_class()`, `phem_attrs()`, `phem_head`
+ * `phem_progress()`, `phem_cancel()`, `phem_bind()`, `phem_error()`, `phem_class()`, `phem_attrs()`, `phem_head`
  * and `head()`.
  */
 final class PhemRuntime implements RuntimeExtensionInterface, ResetInterface
@@ -49,6 +52,7 @@ final class PhemRuntime implements RuntimeExtensionInterface, ResetInterface
         private readonly ClassAttribute $classes = new ClassAttribute(),
         private readonly FeedIdentity $identity = new FeedIdentity(),
         private readonly ?FeedItemToken $tokens = null,
+        private readonly HandlerAttributes $attributes = new HandlerAttributes(),
     ) {
     }
 
@@ -239,7 +243,27 @@ final class PhemRuntime implements RuntimeExtensionInterface, ResetInterface
         return $this->handlerScope('progress', $handler);
     }
 
-    private function handlerScope(string $name, mixed $handler): Markup
+    /**
+     * `phem:cancel={{ ask }}` → `data-phem-cancel="<scope>"`: a click on the element stops the
+     * stream of an `ask` event of this component in the browser, with no request (see
+     * Phem\StreamClosed). Only a #[Streamed] handler can stop: another handler runs to its end on
+     * the server.
+     *
+     * @throws \LogicException for a handler without #[Streamed]
+     */
+    public function cancel(mixed $handler): Markup
+    {
+        if ($handler instanceof \Closure) {
+            $function = HandlerCall::unwrap($handler)[0];
+            if ([] === $this->attributes->of($function, Streamed::class)) {
+                throw new \LogicException(\sprintf('"phem:cancel" stops a #[Streamed] handler: add #[Streamed] to `%s()`, or remove "phem:cancel".', new \ReflectionFunction($function)->getName()));
+            }
+        }
+
+        return $this->handlerScope('cancel', $handler, false);
+    }
+
+    private function handlerScope(string $name, mixed $handler, bool $hidden = true): Markup
     {
         if (null === $handler || false === $handler) {
             return new Markup('', 'UTF-8');
@@ -251,7 +275,7 @@ final class PhemRuntime implements RuntimeExtensionInterface, ResetInterface
 
         $scope = $this->renderer->handlerScope($handler) ?? 'static';
 
-        return new Markup(\sprintf('data-phem-%s="%s" hidden', $name, Attributes::e($scope)), 'UTF-8');
+        return new Markup(\sprintf('data-phem-%s="%s"%s', $name, Attributes::e($scope), $hidden ? ' hidden' : ''), 'UTF-8');
     }
 
     /**
@@ -423,6 +447,7 @@ final class PhemRuntime implements RuntimeExtensionInterface, ResetInterface
                 'style' === $name => Attributes::style($value),
                 'phem:loading' === $name => $this->loading($value),
                 'phem:progress' === $name => $this->progress($value),
+                'phem:cancel' === $name => $this->cancel($value),
                 'phem:bind' === $name => throw new \InvalidArgumentException('"phem:bind" cannot come from a spread: write it on the element, with the name of a #[State] property.'),
                 'phem:error' === $name => throw new \InvalidArgumentException('"phem:error" cannot come from a spread: write it on the element, with the name of a #[State] property.'),
                 'phem:feed' === $name => throw new \InvalidArgumentException('"phem:feed" cannot come from a spread: write it on the element, with the name of a Feed property.'),

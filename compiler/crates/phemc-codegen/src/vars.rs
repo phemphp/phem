@@ -139,7 +139,7 @@ fn expr(info: &FileInfo, x: &TwigExpr, scope: &mut Scope, out: &mut Vec<FreeVar>
 /// The function of a handler call (`onClick={{ remove(item) }}`): Twig reads `remove(` as a
 /// Twig function, but the call compiles to `phem_call(remove, [item])` (see lower.rs).
 fn handler_callee(attr: &str, x: &TwigExpr, scope: &Scope, out: &mut Vec<FreeVar>) {
-    let is_handler = attr.strip_prefix("on").is_some_and(|r| r.starts_with(|c: char| c.is_ascii_uppercase())) || attr == "phem:loading" || attr == "phem:progress";
+    let is_handler = attr.strip_prefix("on").is_some_and(|r| r.starts_with(|c: char| c.is_ascii_uppercase())) || attr == "phem:loading" || attr == "phem:progress" || attr == "phem:cancel";
     if !is_handler || x.has_markup() {
         return;
     }

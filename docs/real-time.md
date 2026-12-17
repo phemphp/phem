@@ -2,6 +2,8 @@
 
 When one user changes something, everyone else with the page open can see it right away, without waiting for their next event. Phem sends these updates through a Mercure hub.
 
+To show a handler's progress only in the browser that sent the event, such as an AI answer as it's written, you don't need a hub: [stream the handler's output](events.md#stream-a-handlers-output) instead.
+
 ## Push Changes From a Handler
 
 Add `#[Broadcast]` to a page so it receives updates from other requests:

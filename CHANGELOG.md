@@ -8,6 +8,19 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- A handler with `#[Streamed]` sends its output to the browser while it runs (#56). Each
+  `$reply->stream->append('answer', $text)` (or `replace()`, or a `Node` for markup) goes at once
+  to the `phem:stream="answer"` element of the handler's component, and the event's answer morphs
+  the page at the end, as for any handler (each element that got a chunk shows its server render
+  again). The response is a `text/event-stream`; an error after a chunk gives the elements their
+  old content back and shows the usual error. An event with files streams too. The session stays
+  open (and locked, with PHP's file sessions) until the stream ends.
+  `data-phem-timeout-value` counts the time between two chunks for such an event. A
+  `phem:cancel={{ ask }}` button stops the stream in the browser, with no request: the next
+  `append()` throws `Phem\StreamClosed`, which the handler can catch to keep a partial result.
+  The browser dispatches `phem:chunk` on each element that gets a chunk, so `chunk` is a reserved
+  browser event name now. The tester has `assertStreamed()`, `assertNotStreamed()` and
+  `closeStreamAfter()`. phemc checks the name of `phem:stream` (E032).
 - Hot reload in debug mode: save a `.phem` file, and the open pages update with their state. An
   open panel stays open, typed text stays, and a counter keeps its count. `phemc watch` serves a
   small Server-Sent Events stream (`--hot`, `--hot-url`, `--no-hot`), and the pages render again

@@ -28,6 +28,8 @@ final class EventResult
      * @param bool                                     $clearFiles whether the handler took the files of the form (see Phem\Reply::clearFiles())
      * @param list<string>                             $rendered   the ids of the fibers that the event rendered, with a sender
      * @param string                                   $streams    the Turbo Streams of the feeds, after the morphs (see Phem\Http\FeedStreams)
+     * @param list<array<string, mixed>>               $chunks     the chunks of a #[Streamed] handler, before the answer (see Phem\Rendering\StreamChunk::toArray())
+     * @param bool                                     $closed     whether the browser closed the stream: no answer (see Phem\StreamClosed)
      */
     private function __construct(
         public readonly array $updates = [],
@@ -39,7 +41,29 @@ final class EventResult
         public readonly bool $clearFiles = false,
         public readonly array $rendered = [],
         public readonly string $streams = '',
+        public readonly array $chunks = [],
+        public readonly bool $closed = false,
     ) {
+    }
+
+    /**
+     * The same result, after the chunks of a #[Streamed] handler.
+     *
+     * @param list<array<string, mixed>> $chunks
+     */
+    public function withChunks(array $chunks): self
+    {
+        return new self($this->updates, $this->dispatched, $this->sender, $this->redirect, $this->reload, $this->status, $this->clearFiles, $this->rendered, $this->streams, $chunks, $this->closed);
+    }
+
+    /**
+     * The browser closed the stream of a #[Streamed] handler after these chunks: it got no answer.
+     *
+     * @param list<array<string, mixed>> $chunks
+     */
+    public static function closed(array $chunks): self
+    {
+        return new self(chunks: $chunks, closed: true);
     }
 
     /**

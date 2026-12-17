@@ -69,6 +69,7 @@ function CounterPage(): Node
 | `onClick={{ save }}`, `onClick={{ remove(item) }}` | A server handler. A call runs on the click, not during the render |
 | `phem:bind={{ query }}` | Binds a field to a `#[State]` property or a `Bound` prop |
 | `phem:loading={{ save }}`, `phem:debounce={{ 300 }}`, `phem:lock` | Client-side directives |
+| `<p phem:stream="answer"></p>`, `phem:cancel={{ ask }}` | Where a `#[Streamed]` handler's chunks go, and its Stop button |
 | `<a href={{ path(PhotoPage, {id: 42}) }} phem:modal>` | Opens the linked page in a modal and updates the URL |
 | `<a href={{ path(CheckoutPage) }} phem:prefetch="mount">` | Loads the linked page when the link shows. `{{ false }}` turns the prefetch on hover off |
 | `{{ path(AboutPage) }}`, `{{ OrderStatus.Paid }}` | A class name in markup. Import it with `use` |

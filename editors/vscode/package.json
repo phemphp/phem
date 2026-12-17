@@ -129,9 +129,9 @@
                 },
                 "phem.phemc.sourceDir": {
                     "type": "string",
-                    "default": "",
+                    "default": "src",
                     "scope": "resource",
-                    "markdownDescription": "The source directory of the `.phem` files, relative to the project root (the directory with `composer.json`). The server checks the files of this directory as you type. Leave it empty to use the directories of `autoload.psr-4` in `composer.json` (or `src` when there are none): each directory is checked on its own, like `phemc build <dir>`."
+                    "markdownDescription": "The source directory of the `.phem` files, relative to the project root (the directory with `composer.json`). The server checks the files of this directory as you type."
                 },
                 "phem.phemc.buildDir": {
                     "type": "string",

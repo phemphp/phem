@@ -45,7 +45,7 @@ Events run one at a time, so a server that never answers would hold up every eve
 <Root data-phem-timeout-value={{ 120000 }}>
 ```
 
-An event that sends files has no time limit, since a large upload on a slow connection can take minutes.
+An event that sends files has no time limit, since a large upload on a slow connection can take minutes. For a [`#[Streamed]` handler](events.md#stream-a-handlers-output), the limit is the longest wait for the next chunk, so a long stream doesn't time out as long as it keeps sending.
 
 To change the number of retries or the first wait, set these values on `<Root>`:
 

@@ -77,6 +77,8 @@ By default, a boundary is streamed: the same response sends the page with its fa
 
 If the content throws, the `error` slot shows. Without an `error` slot, the fallback stays (a streamed boundary retries with an event, and that event fails).
 
+To show the progress of a slow handler instead, in the browser that sent the event, stream its output (see [Stream a handler's output](events.md#stream-a-handlers-output)).
+
 ### Know the Limits of Streaming
 
 - Turbo visits can't read a stream, so they load the boundaries with an event, like `lazy`.

@@ -1,0 +1,143 @@
+<?phem
+
+namespace App\Ui\Stream;
+
+use Phem\Attribute\{Component, Page, State, Streamed};
+use Phem\{Node, Reply, StreamClosed};
+use Symfony\Component\HttpFoundation\RedirectResponse;
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
+
+use function App\Ui\Layout\Document;
+
+// Handlers that stream their output to the browser while they run (see Phem\ReplyStream).
+#[Component]
+final class Chat
+{
+    /** @var list<string> */
+    #[State] public array $answers = [];
+    #[State] public int $stops = 0;
+
+    #[Streamed]
+    public function ask(Reply $reply): void
+    {
+        $answer = '';
+        foreach (['Marie ', 'Curie ', 'was a physicist'] as $i => $token) {
+            $reply->stream->append('answer', $token);
+            $reply->stream->replace('progress', \sprintf('%d tokens', $i + 1));
+            $answer .= $token;
+        }
+
+        $this->answers[] = $answer;
+        $reply->announce('The answer is ready');
+    }
+
+    // A handler that keeps its partial result when the browser stops the stream.
+    #[Streamed]
+    public function draft(Reply $reply): void
+    {
+        try {
+            foreach (['One ', 'two ', 'three'] as $token) {
+                $reply->stream->append('answer', $token);
+            }
+        } catch (StreamClosed) {
+            ++$this->stops;
+        }
+    }
+
+    #[Streamed]
+    public function rows(Reply $reply): void
+    {
+        foreach (['SKU-1', 'SKU-2'] as $sku) {
+            $reply->stream->append('log', <li>{{ sku }} <b>imported</b></li>);
+        }
+    }
+
+    #[Streamed]
+    public function fail(Reply $reply): void
+    {
+        $reply->stream->append('answer', 'Marie');
+
+        throw new \RuntimeException('The model is down.');
+    }
+
+    #[Streamed]
+    public function deny(Reply $reply): void
+    {
+        $reply->stream->append('answer', 'Marie');
+
+        throw new AccessDeniedHttpException();
+    }
+
+    #[Streamed]
+    public function leave(Reply $reply): RedirectResponse
+    {
+        $reply->stream->append('answer', 'Bye');
+
+        return new RedirectResponse('/about');
+    }
+
+    #[Streamed]
+    public function nowhere(Reply $reply): void
+    {
+        $reply->stream->append('missing', 'Lost');
+    }
+
+    // No #[Streamed]: $reply->stream throws.
+    public function plain(Reply $reply): void
+    {
+        $reply->stream->append('answer', 'Marie');
+    }
+
+    public function render(): Node
+    {
+        return (
+            <div>
+                <ol>
+                    {% for answer in answers %}
+                        <li key={{ loop.index0 }}>{{ answer }}</li>
+                    {% endfor %}
+                </ol>
+                <p id="answer" phem:stream="answer"></p>
+                <p id="progress" phem:stream="progress">0 tokens</p>
+                <ul id="log" phem:stream="log"></ul>
+                <p id="stops">{{ stops }} stops</p>
+                <button id="ask" onClick={{ ask }}>Ask</button>
+                <button id="stop" type="button" phem:cancel={{ ask }} phem:loading={{ ask }}>Stop</button>
+                <button id="draft" onClick={{ draft }}>Draft</button>
+                <button id="rows" onClick={{ rows }}>Rows</button>
+                <button id="fail" onClick={{ fail }}>Fail</button>
+                <button id="deny" onClick={{ deny }}>Deny</button>
+                <button id="leave" onClick={{ leave }}>Leave</button>
+                <button id="nowhere" onClick={{ nowhere }}>Nowhere</button>
+                <button id="plain" onClick={{ plain }}>Plain</button>
+            </div>
+        );
+    }
+}
+
+// `phem:cancel` on a handler with no #[Streamed].
+#[Component]
+final class WrongCancel
+{
+    public function save(): void
+    {
+    }
+
+    public function render(): Node
+    {
+        return <button type="button" phem:cancel={{ save }}>Stop</button>;
+    }
+}
+
+#[Page('/stream')]
+final class StreamPage
+{
+    public function render(): Node
+    {
+        return (
+            <Document>
+                <Chat />
+            </Document>
+        );
+    }
+}

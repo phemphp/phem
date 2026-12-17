@@ -314,6 +314,123 @@ While locked, the element sends no other event, so a double click sends one even
 
 `phem:lock={{ expr }}` locks only when the value is `true`. Any other value leaves the attribute out. A `<form>` already locks itself on submit, so it doesn't need `phem:lock`. `phemc` warns about `phem:lock` on an element without a handler (W006).
 
+## Stream a Handler's Output
+
+A handler usually answers once, when it returns. For an AI answer or a long import, you'd rather show the output while the handler still runs. Add `#[Streamed]` to the handler, and send each piece with `$reply->stream`:
+
+```php
+use Phem\Attribute\{Component, State, Streamed};
+use Phem\{Event, Node, Reply};
+
+#[Component]
+final class ChatBox
+{
+    /** @var list<array{role: string, text: string}> */
+    #[State] public array $messages = [];
+
+    public function __construct(private readonly Assistant $assistant)
+    {
+    }
+
+    #[Streamed]
+    public function ask(Event $e, Reply $reply): void
+    {
+        $question = trim((string) ($e->form['question'] ?? ''));
+        $this->messages[] = ['role' => 'user', 'text' => $question];
+
+        $answer = '';
+        foreach ($this->assistant->stream($question) as $token) {
+            $reply->stream->append('answer', $token);
+            $answer .= $token;
+        }
+
+        $this->messages[] = ['role' => 'assistant', 'text' => $answer];
+    }
+
+    public function render(): Node
+    {
+        return (
+            <section>
+                <ol>
+                    {% for message in messages %}
+                        <li key={{ loop.index0 }} className={{ message.role }}>{{ message.text }}</li>
+                    {% endfor %}
+                </ol>
+                <p phem:stream="answer" className="assistant"></p>
+                <form onSubmit={{ ask }}>
+                    <textarea name="question"></textarea>
+                    <button>Send</button>
+                </form>
+            </section>
+        );
+    }
+}
+```
+
+Each `append('answer', $token)` goes to the browser right away and lands at the end of the `phem:stream="answer"` element of the same component. While chunks arrive, the element has `aria-busy="true"`, and the browser dispatches `phem:chunk` on it (with `detail.handler` and `detail.target`), so a script can keep a chat log scrolled to the bottom.
+
+When the handler returns, the event ends as any other: the component renders again and the page morphs. The `answer` paragraph is empty in that render, and the new `<li>` shows the full text. Every `phem:stream` element that got a chunk goes back to its server render, even when the handler changed nothing else in the component. So keep the final result in the state or the database, and treat the streamed text as a preview of it.
+
+A string is text, so you don't have to escape a token. To stream markup, pass a `Node`, and use `replace()` to swap the content instead of adding to it:
+
+```php
+#[Streamed, Transactional]
+public function import(Reply $reply): void
+{
+    foreach ($this->csv->rows() as $i => $row) {
+        $product = $this->importer->import($row);
+        $reply->stream->append('log', <li>{{ product.sku }} imported</li>);
+        $reply->stream->replace('progress', \sprintf('%d rows', $i + 1));
+    }
+}
+```
+
+```html
+<ul phem:stream="log"></ul>
+<p phem:stream="progress"></p>
+```
+
+A few rules keep this predictable:
+
+- The handler needs `#[Streamed]`. The response's headers go out before the handler runs, so Phem has to know in advance. Without it, `$reply->stream` throws a `LogicException`.
+- A target name has letters, digits, `_` and `-`, and starts with a letter. The chunk goes to the element in the handler's own component, not in a child component, so two `ChatBox` instances on a page don't mix their answers.
+- The event holds the queue until its answer: other events of the page wait, as they do for any slow handler. `phem:loading`, `phem:lock` and the form's lock last until the answer too.
+- `data-phem-timeout-value` on `<Root>` counts the time between two chunks, not the whole stream. A handler that keeps sending can run longer than the timeout. The PHP time limit restarts at each chunk as well.
+- If the handler throws after some chunks, each `phem:stream` element gets its old content back and the page shows the usual error (see [Handle failed events](failed-events.md)). A `403` or a `429` behaves as it does without a stream.
+
+Since the headers are already sent, no handler of the event can set cookies or headers: `$reply->clearHistory()` throws, and a `RedirectResponse` keeps only its URL (Phem logs a warning when it had cookies). A component that the handler adds gets its [live updates](real-time.md) from the next event on. The Symfony profiler doesn't see the handler's work either, because it collects the profile before the handler runs.
+
+The session stays open until the stream ends, so the handler can use it. With PHP's default file sessions (or Symfony's `PdoSessionHandler`), the session is locked for that time: another request of the same user, such as a page in a new tab, waits until the stream ends. For long streams, use a session handler that doesn't lock, such as Symfony's `RedisSessionHandler`.
+
+A proxy or a compression layer that buffers the response holds the chunks back until the end. See [Turn off buffering for streams](deployment.md#turn-off-buffering-for-streams).
+
+### Stop a Stream
+
+Give the user a Stop button with `phem:cancel`. It takes the handler, like `phem:loading`:
+
+```html
+<button type="button" phem:cancel={{ ask }} phem:loading={{ ask }} phem:shortcut="Escape">Stop</button>
+```
+
+The button shows while `ask` runs, and a click (or Escape) stops the stream in the browser, with no new request. The `phem:stream` elements get their old content back, no error shows, and `phem:done` has `cancelled: true`. An `ask` event that still waits in the queue doesn't go at all (`phem:drop`). A Stop button in the form stays clickable while the form is locked.
+
+On the server, the next `append()` or `replace()` throws `Phem\StreamClosed`. The same happens when the user closes the tab or leaves the page. Let it bubble up to stop the handler, and a `#[Transactional]` handler rolls back. Or catch it to keep a partial result:
+
+```php
+try {
+    foreach ($this->assistant->stream($question) as $token) {
+        $reply->stream->append('answer', $token);
+        $answer .= $token;
+    }
+} catch (StreamClosed) {
+    $answer .= ' (stopped)';
+}
+
+$this->conversations->save($question, $answer);
+```
+
+The browser doesn't read the answer of a stopped event, so the page keeps its state from before the event, and the next render shows what the handler saved. Phem notices the stop when it writes a chunk, so a handler that does slow work between two chunks finishes that work first. `phem:cancel` only works on a `#[Streamed]` handler: on any other handler it throws a `LogicException`, because a normal handler can't be stopped.
+
 ## Filter Keys and Stop Events
 
 `onKeyDown` and `onKeyUp` send every key. Add `phem:key` to send only some. Other keys send nothing and keep working, so the user can still type:
@@ -491,7 +608,7 @@ After the morph, the browser dispatches `phem:saved` on the component's element,
 
 A service can dispatch events too by injecting `Phem\BrowserEventDispatcher`, and its events keep their order with the handler's. A handler that fails dispatches nothing. After a [redirect](#redirect-after-a-handler), the events fire on the next page's root element (`#phem-root`), so listen on `window` for them.
 
-Names can contain letters, digits and `_ - . :`, and the detail must be JSON-encodable. Phem reserves `call`, `before-queue`, `queue`, `send`, `receive`, `done`, `error`, `rate-limited`, `upload-progress` and `clear-files`. Anything else throws an `InvalidArgumentException`.
+Names can contain letters, digits and `_ - . :`, and the detail must be JSON-encodable. Phem reserves `call`, `before-queue`, `queue`, `send`, `receive`, `done`, `error`, `rate-limited`, `upload-progress`, `clear-files` and `chunk`. Anything else throws an `InvalidArgumentException`.
 
 ## Scroll to a New Item After an Event
 
@@ -872,3 +989,4 @@ The default is 0, outside the transaction. To run inside it, set a priority betw
 | `$reply->refresh()` | Renders the whole page after the handler |
 | `$reply->clearFiles()` | Empties the submitted file inputs in the browser (see [Accept file uploads](forms.md#accept-file-uploads)) |
 | `$reply->clearHistory()` | Clears Turbo's cache of old pages in every tab, so Back doesn't show them again (see [Clear the History at Logout](security.md#clear-the-history-at-logout)) |
+| `$reply->stream->append('answer', $text)` | Sends text or a `Node` to the `phem:stream="answer"` element while a `#[Streamed]` handler runs. `replace()` swaps the element's content. Throws `Phem\StreamClosed` when the browser stopped the stream (see [Stream a handler's output](#stream-a-handlers-output)) |

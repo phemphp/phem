@@ -1,0 +1,11 @@
+---
+source: crates/phemc-codegen/tests/compile.rs
+expression: t.content
+---
+<section>
+                <p data-phem-stream="answer"></p>
+                <ul {{ phem_stream(target) }}></ul>
+                <button {{ phem_on('click', ask) }}>Ask</button>
+                <button type="button" {{ phem_cancel(ask) }} {{ phem_loading(ask) }}>Stop</button>
+                <span {{ phem_attrs(stop, {'phem:stream': 'progress'}) }}></span>
+            </section>

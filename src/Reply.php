@@ -27,6 +27,12 @@ final class Reply
      */
     public readonly Toasts $toast;
 
+    /**
+     * The output of a `#[Streamed]` handler, sent while it runs (see Phem\ReplyStream):
+     * `$reply->stream->append('answer', $token)`.
+     */
+    public readonly ReplyStream $stream;
+
     private readonly Announcements $announcements;
     private bool $refresh = false;
     private bool $clearFiles = false;
@@ -34,11 +40,14 @@ final class Reply
     /**
      * @param BrowserEventDispatcher $dispatcher sends the browser events with the response
      * @param BrowserHistory         $history    clears the history of the browser with the response
+     * @param ReplyStream            $stream     the output of a #[Streamed] handler
      */
     public function __construct(
         private readonly BrowserEventDispatcher $dispatcher,
         private readonly BrowserHistory $history = new BrowserHistory(),
+        ReplyStream $stream = new ReplyStream(),
     ) {
+        $this->stream = $stream;
         $this->toast = new Toasts($dispatcher);
         $this->announcements = new Announcements($dispatcher);
     }
@@ -94,9 +103,15 @@ final class Reply
      * so the Back button does not show them again (see Phem\BrowserHistory). Call it when the
      * user changes without a logout of the firewall: a deleted account, another team. It works
      * with a redirect too.
+     *
+     * @throws \LogicException in an event with a #[Streamed] handler: its response sent its headers already
      */
     public function clearHistory(): void
     {
+        if ($this->stream->headersSent()) {
+            throw new \LogicException('A handler of an event with a #[Streamed] handler cannot clear the history: the response sent its headers before the handlers ran. Clear it in another event.');
+        }
+
         $this->history->clear();
     }
 

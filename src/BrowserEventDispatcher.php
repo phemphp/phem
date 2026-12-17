@@ -24,7 +24,7 @@ final class BrowserEventDispatcher
     /**
      * The names of the events that the browser uses itself.
      */
-    private const RESERVED = ['call', 'before-queue', 'queue', 'send', 'receive', 'done', 'error', 'rate-limited', 'upload-progress', 'clear-files'];
+    private const RESERVED = ['call', 'before-queue', 'queue', 'send', 'receive', 'done', 'error', 'rate-limited', 'upload-progress', 'clear-files', 'chunk'];
 
     /**
      * @var list<array{name: string, detail: mixed}>

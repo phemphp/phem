@@ -59,8 +59,10 @@ The element that sent an event receives these browser events. Each one has the `
 | `phem:queue` | The event joins the queue. `detail.id` is the DOM event's id |
 | `phem:send` | The request starts |
 | `phem:receive` | The server accepted the event, before the morph |
-| `phem:done` | The event ended. `detail.ok` is `false` if it failed. For a redirect, `detail.redirect` is the URL, and this event fires before the visit |
+| `phem:done` | The event ended. `detail.ok` is `false` if it failed. For a redirect, `detail.redirect` is the URL, and this event fires before the visit. For an event that a [`phem:cancel` button](events.md#stop-a-stream) stopped, `detail.cancelled` is `true` |
 | `phem:drop` | The event won't be sent: a held event was dropped (see [Hold an event](#hold-an-event-and-send-it-later)), the element left the page while the event waited, or the page is leaving after a redirect (see [Redirect After a Handler](events.md#redirect-after-a-handler)). If the element is gone, its component's root gets this event. For an event that had joined the queue, `detail.ids` lists its DOM event ids |
+
+While a [`#[Streamed]` handler](events.md#stream-a-handlers-output) runs, each `phem:stream` element that gets a chunk dispatches `phem:chunk`, with the `handler` and the `target` name in its `detail`.
 
 A visit that keeps a persistent layout dispatches `phem:layout-kept` on `document` after its morph (see [Keep controllers across visits](#keep-controllers-across-visits)).
 

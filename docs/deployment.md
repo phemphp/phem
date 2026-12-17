@@ -18,6 +18,16 @@ FrankenPHP also sends the `103 Early Hints` of the pages that [preload resources
 
 Create the database before the first run, for example with `bin/console doctrine:schema:create` and `bin/console doctrine:fixtures:load`. In Docker, do it in the entrypoint, and only when the database doesn't exist yet.
 
+### Turn Off Buffering for Streams
+
+A [`<Suspense>` page](resilience.md#load-slow-content-after-the-page) and a [`#[Streamed]` handler](events.md#stream-a-handlers-output) send their output in parts. Anything that buffers the response between PHP and the browser holds the parts back until the end, so the page shows them all at once:
+
+- PHP's `output_buffering` setting. Set it to `0` (or `Off`), or keep it small, as the parts flush it anyway.
+- A compression layer. Caddy's `encode` and FrankenPHP flush each part, but some proxies and CDNs compress the whole response first. Turn compression off for `text/event-stream` there.
+- nginx. Phem sends `X-Accel-Buffering: no` with its streams, so `proxy_buffering` and `fastcgi_buffering` don't hold them.
+
+A `#[Streamed]` handler can run for minutes. PHP's `max_execution_time` restarts at each chunk, but a proxy timeout such as nginx's `proxy_read_timeout` (60 seconds by default) counts the time between two parts, so keep it longer than the slowest gap between two chunks. The session stays locked while it runs, unless its handler doesn't lock (see [Stream a handler's output](events.md#stream-a-handlers-output)).
+
 ## Build for Production
 
 In production, Symfony doesn't check its cache for changes, so rebuild the cache after every `phemc build`:

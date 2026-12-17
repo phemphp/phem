@@ -1,0 +1,34 @@
+<?phem
+
+namespace App\Ui\Common;
+
+use Phem\Attribute\{Component, State, Streamed};
+use Phem\{Node, Reply};
+
+#[Component]
+final class ChatBox
+{
+    #[State] public array $messages = [];
+    #[State] public string $target = 'log';
+
+    #[Streamed]
+    public function ask(Reply $reply): void
+    {
+        $reply->stream->append('answer', 'Hello');
+    }
+
+    public function render(): Node
+    {
+        $stop = ['phem:cancel' => $this->ask(...), 'phem:stream' => 'status'];
+
+        return (
+            <section>
+                <p phem:stream="answer"></p>
+                <ul phem:stream={{ target }}></ul>
+                <button onClick={{ ask }}>Ask</button>
+                <button type="button" phem:cancel={{ ask }} phem:loading={{ ask }}>Stop</button>
+                <span {{ ...stop }} phem:stream="progress"></span>
+            </section>
+        );
+    }
+}
