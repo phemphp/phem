@@ -292,6 +292,8 @@ The `Request` is the request that renders the component. On a page load, that's 
 
 Route values don't go to `mount()` parameters, even when a parameter has the same name: read them from [`#[Path]` properties](pages.md#read-route-values), which convert them. A `mount()` that a component inherits from a parent class gets its services too. A `mount()` with no parameters is a plain method call.
 
+To fail the request, throw an HTTP exception such as `NotFoundHttpException` from `mount()`. The response gets its status, whether the page or a component inside it throws (see [Fail a page with an HTTP status](pages.md#fail-a-page-with-an-http-status)).
+
 Phem creates a new object for each component in each request. Here's what runs when:
 
 | Step | First render | Event |

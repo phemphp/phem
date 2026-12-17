@@ -2,6 +2,8 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, onTestFinished,
 import { Application, Controller } from "@hotwired/stimulus"
 import * as Turbo from "@hotwired/turbo"
 import PhemController from "../dist/phem_controller.js"
+import PhemConfirmController from "../dist/phem_confirm_controller.js"
+import { ASK_WAIT } from "../dist/phem_pending_question.js"
 import { createRequire } from "node:module"
 import { readFileSync } from "node:fs"
 import { answer, click, mount, nextDone, respond } from "./support.js"
@@ -1953,6 +1955,55 @@ describe("the onVisible event", () => {
     await new Promise((resolve) => setTimeout(resolve, 0))
 
     expect(types).toEqual(["visible"])
+    expect(fetch).not.toHaveBeenCalled()
+  })
+
+  it("drops the event under a phem-confirm that did not connect, and logs when it does not connect", async () => {
+    await mount(`<div data-controller="phem-confirm">${list(["a"])}</div>`)
+    const confirm = vi.fn(() => true)
+    vi.stubGlobal("confirm", confirm)
+    const error = vi.spyOn(console, "error").mockImplementation(() => {})
+    const dropped = vi.fn()
+    window.addEventListener("phem:drop", dropped)
+    onTestFinished(() => {
+      window.removeEventListener("phem:drop", dropped)
+      vi.useRealTimers()
+      application.unload("phem-confirm")
+    })
+    vi.useFakeTimers()
+
+    view(document.getElementById("more"), true)
+    await vi.advanceTimersByTimeAsync(ASK_WAIT - 1)
+    expect(error).not.toHaveBeenCalled()
+
+    await vi.advanceTimersByTimeAsync(1)
+    expect(error).toHaveBeenCalledTimes(1)
+    expect(error).toHaveBeenCalledWith(expect.stringMatching(/phem-confirm did not connect in 5 s: is "confirm" enabled in assets\/controllers\.json\? its onVisible and onPoll events drop/), document.querySelector('[data-controller="phem-confirm"]'))
+
+    // The file of the controller loads: no question for an event that cannot go.
+    application.register("phem-confirm", PhemConfirmController)
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(confirm).not.toHaveBeenCalled()
+    expect(dropped).not.toHaveBeenCalled()
+    expect(fetch).not.toHaveBeenCalled()
+  })
+
+  it("logs nothing for a dropped event when the phem-confirm controller connects in time", async () => {
+    await mount(`<div data-controller="phem-confirm">${list(["a"])}</div>`)
+    const error = vi.spyOn(console, "error").mockImplementation(() => {})
+    onTestFinished(() => {
+      vi.useRealTimers()
+      application.unload("phem-confirm")
+    })
+    vi.useFakeTimers()
+
+    view(document.getElementById("more"), true)
+    await vi.advanceTimersByTimeAsync(0)
+    application.register("phem-confirm", PhemConfirmController)
+    await vi.advanceTimersByTimeAsync(ASK_WAIT)
+
+    expect(error).not.toHaveBeenCalled()
     expect(fetch).not.toHaveBeenCalled()
   })
 

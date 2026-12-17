@@ -1,0 +1,82 @@
+<?phem
+
+namespace App\Ui\ChildErrors;
+
+use Phem\Attribute\{Component, Page, Path, Prop, State};
+use Phem\{ErrorBoundary, Node, Suspense};
+use Symfony\Component\HttpKernel\Exception\HttpException;
+
+use function App\Ui\Layout\Document;
+
+// An HTTP exception from the mount() of a child component: Twig wraps it in the template of the
+// parent, and the response has its status, as for the mount() of the page.
+
+#[Component]
+final class FailingItem
+{
+    #[Prop] public int $status = 404;
+
+    public function mount(): void
+    {
+        throw HttpException::fromStatusCode($this->status, 'No item.');
+    }
+
+    public function render(): Node
+    {
+        return <p>Item</p>;
+    }
+}
+
+// The first render: /child-errors/404 throws a 404 in a child.
+#[Page('/child-errors/{status}')]
+function ChildErrorPage(int $status): Node
+{
+    return (
+        <Document>
+            <section><FailingItem status={{ status }} /></section>
+        </Document>
+    );
+}
+
+// An event: the child mounts in the second pass of the event, after a click or a bound value.
+#[Page('/child-errors/later/{status}')]
+final class LaterChildErrorPage
+{
+    #[Path] public int $status;
+    #[State] public bool $opened = false;
+
+    public function open(): void
+    {
+        $this->opened = true;
+    }
+
+    public function render(): Node
+    {
+        return (
+            <Document>
+                <button onClick={{ open }}>Open</button>
+                <input type="checkbox" name="opened" phem:bind={{ opened }} />
+                {% if opened %}<FailingItem status={{ status }} />{% endif %}
+            </Document>
+        );
+    }
+}
+
+// A boundary keeps the status of the page: the fallback of the <ErrorBoundary> shows, and the
+// streamed <Suspense> renders after the response started. Its load event has the status.
+#[Page('/child-errors/boundary/{status}')]
+function BoundaryChildErrorPage(int $status): Node
+{
+    return (
+        <Document>
+            <ErrorBoundary>
+                <ErrorBoundary.fallback><p id="item-fallback">No item here.</p></ErrorBoundary.fallback>
+                <FailingItem status={{ status }} />
+            </ErrorBoundary>
+            <Suspense>
+                <Suspense.fallback><p id="item-loading">Loading the item…</p></Suspense.fallback>
+                <FailingItem status={{ status }} />
+            </Suspense>
+        </Document>
+    );
+}

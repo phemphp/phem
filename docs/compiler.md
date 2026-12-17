@@ -138,7 +138,7 @@ phemc check src
 | Option | Default | Effect |
 |---|---|---|
 | `--format <format>` | `text` | `text` prints the diagnostics on stderr; `json` prints them on stdout, for editors and other tools |
-| `--src <dir>` | `src` | Your app's source root, when the argument is a file or `-` |
+| `--src <dir>` | from `composer.json` | Your app's source root, when the argument is a file or `-` (see [Find the Source Root](#find-the-source-root)) |
 | `--stdin-path <file>` | none | With `-`: the text on stdin replaces this file. Without it, the text is treated as a new file |
 | `--examples-of <package>` | none | Also checks a package's examples |
 
@@ -187,6 +187,30 @@ The JSON fields follow Language Server Protocol (LSP) conventions:
 - **`start`**, **`end`**: `line` starts at 0, and `character` counts UTF-16 code units
 
 Both formats leave out hints, and warnings from Composer packages. Package errors stay in.
+
+#### Find the Source Root
+
+When you check one file and don't pass `--src`, `phemc` takes the source root from `autoload.psr-4` in your `composer.json`. That matters when your app has more than one source root, like one directory per kernel:
+
+```json
+"autoload": {
+    "psr-4": {
+        "Admin\\": "apps/admin/src/",
+        "App\\": "src/"
+    }
+}
+```
+
+Each of these directories is a build of its own (`phemc build apps/admin/src`, `phemc build src`), so a file compiles with the components of its own directory:
+
+```sh
+phemc check apps/admin/src/Dashboard/DashboardPage.phem   # compiles apps/admin/src
+phemc check src/Ui/HomePage.phem                          # compiles src
+```
+
+`src/` counts too, even when it isn't in `autoload.psr-4`, because `.phem` files don't need Composer's autoloader. A directory inside another one (`"App\\Admin\\": "src/Admin/"`) is part of the outer directory's build. A file outside these directories uses `src`, or the first PSR-4 directory when there's no `src/`. Pass `--src` to pick the source root yourself.
+
+`phemc mcp` and the language server use the same rule for each file. `phemc components`, `phemc search` and the MCP lists read every one of these directories that has `.phem` files.
 
 ### `phemc fmt`
 
@@ -295,11 +319,11 @@ function TodoList(array $items, bool $compact = false): Node {
 
 ### `phemc mcp`
 
-`phemc mcp` runs the Model Context Protocol (MCP) server on stdin/stdout for coding agents. It takes `--project <dir>` (default `.`), the project root, and `--src <dir>` (default `src`), your app's source root. For the tools and each agent's setup, see [Connect a coding agent to the MCP server](mcp-server.md).
+`phemc mcp` runs the Model Context Protocol (MCP) server on stdin/stdout for coding agents. It takes `--project <dir>` (default `.`), the project root, and `--src <dir>`, your app's source root. Without `--src`, it finds the source roots in `composer.json` (see [Find the Source Root](#find-the-source-root)): `phem_check` compiles a file with its own root, and the lists read all the roots. For the tools and each agent's setup, see [Connect a coding agent to the MCP server](mcp-server.md).
 
 ### `phemc lsp`
 
-`phemc lsp` runs the language server on stdin/stdout. It has no command-line options; the editor passes two initialization options, `sourceDir` (default `src`) and `buildDir` (default `var/phem`). To set up your editor and see what the server does, read [Use Phem in your editor](editors.md).
+`phemc lsp` runs the language server on stdin/stdout. It has no command-line options; the editor passes two initialization options, `sourceDir` (empty by default: the source roots of `composer.json`, see [Find the Source Root](#find-the-source-root)) and `buildDir` (default `var/phem`). To set up your editor and see what the server does, read [Use Phem in your editor](editors.md).
 
 ## Diagnostic Codes
 

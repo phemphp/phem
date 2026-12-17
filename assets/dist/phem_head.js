@@ -26,14 +26,14 @@ export function headKey(el) {
 // (phem_modal_route.js), the templates of the page under it do not count: only the templates of
 // the `<head>` (the defaults of the document, such as its stylesheets) and of the modal. The modal
 // keeps the `<head>` templates of the document of its page after them: with the same depth, they
-// win.
+// win. A modal that fades out after its close (data-phem-modal-closing) does not count, with or
+// without an open modal: its page is gone.
 function templates() {
-  const all = document.querySelectorAll("template[data-phem-head]")
-  // A modal that fades out after its close (data-phem-modal-closing) does not count.
+  const all = [...document.querySelectorAll("template[data-phem-head]")].filter((template) => !template.closest("dialog[data-phem-modal-closing]"))
   const modal = document.querySelector("dialog[data-phem-modal-route]:not([data-phem-modal-closing])")
   if (!modal) return all
 
-  return [...all].filter((template) => document.head.contains(template) || modal.contains(template))
+  return all.filter((template) => document.head.contains(template) || modal.contains(template))
 }
 
 // The winning tags of the templates of the page, by their key. A tag with no key is its own key:

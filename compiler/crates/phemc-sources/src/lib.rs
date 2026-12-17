@@ -10,7 +10,13 @@
 //! `"extra": {"phem": {"source": "src", "examples": "examples", "guide": "README.md"}}`. The
 //! examples are `.phem` files that show how to use the components. The build of an app does not
 //! compile them (see [`examples_root`]).
+//!
+//! The source dir of the app is the one that the command gives (`--src`), or a dir of
+//! `autoload.psr-4` in the root `composer.json` (see [`AppDirs`]).
 
+mod app_dirs;
+
+pub use app_dirs::AppDirs;
 use phemc_codegen::SourceInput;
 use serde_json::Value;
 use std::collections::{HashMap, HashSet};
@@ -90,6 +96,36 @@ pub fn roots_or_app(project: &Path, src: &Path) -> Result<(Vec<SourceRoot>, Opti
         Ok(app) => Ok((vec![app], Some(e))),
         Err(_) => Err(e),
     }
+}
+
+/// The roots of a project with more than one source dir of the app (see `AppDirs::with_phem`),
+/// for the lists of the coding agents: the source dirs, then the packages, as in [`roots_or_app`]
+/// for the first dir. A build compiles one source dir: see [`roots`].
+///
+/// Two source dirs can have a file with the same path (`Layout/Layout.phem`), so the key of a file
+/// of the app starts with the path of its dir. A source dir that is the root of the root package
+/// is the app, as in [`roots`].
+pub fn roots_or_apps(project: &Path, dirs: &[PathBuf]) -> Result<(Vec<SourceRoot>, Option<Error>), Error> {
+    let Some((first, others)) = dirs.split_first() else {
+        return Err(Error("no source directory".into()));
+    };
+
+    let (mut roots, error) = roots_or_app(project, first)?;
+    if others.is_empty() {
+        return Ok((roots, error));
+    }
+
+    // The other source dirs, after the first one.
+    let apps: Vec<SourceRoot> = others.iter().filter_map(|d| app_root(project, d).ok()).collect();
+    roots.retain(|r| r.installed || r.package.is_none() || apps.iter().all(|a| a.path != r.path));
+    let at = roots.iter().take_while(|r| r.package.is_none()).count();
+    roots.splice(at..at, apps);
+
+    for root in roots.iter_mut().filter(|r| r.package.is_none()) {
+        root.prefix = format!("{}/", root.path);
+    }
+
+    Ok((roots, error))
 }
 
 /// The source dir of the app only.

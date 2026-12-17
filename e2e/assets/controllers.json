@@ -163,6 +163,10 @@
             "clipboard": {
                 "enabled": true,
                 "fetch": "eager"
+            },
+            "confirm": {
+                "enabled": true,
+                "fetch": "lazy"
             }
         }
     },

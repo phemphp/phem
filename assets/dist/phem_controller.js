@@ -22,6 +22,7 @@ import { layoutMorphing, layoutStates, persistHeader, PERSIST_HEADER, renewState
 // Announces the new text of a `phem:announce` element after the morph of an event.
 import { watchAnnounce } from "./phem_announce_changes.js"
 import { DialogQuestion } from "./phem_dialog_question.js"
+import { PendingQuestions } from "./phem_pending_question.js"
 import { flushClientChanges } from "./phem_client_state.js"
 import { TEMPORARY_ID } from "./phem_ids.js"
 import { fieldsValue, textValue } from "./phem_fields.js"
@@ -1292,6 +1293,8 @@ export default class PhemController extends Controller {
     // does not morph (a push that removes or replaces an element) drops the events of the
     // elements that left the page.
     this.heldEvents = new HeldEvents()
+    // The events that wait for the lazy controller that asks before they go (see allowed()).
+    this.pendingQuestions = new PendingQuestions(this.application)
     this.dropMorphed = (event) => {
       if (layoutMorphing()) return
 
@@ -2035,7 +2038,8 @@ export default class PhemController extends Controller {
     let dropped = false
     const read = () => (payload ??= this.payload(el, event, type, null))
     const send = () => !dropped && this.schedule(el, attr, handler, type, read(), end)
-    if (!this.allowed(el, handler, event, type, read, send)) {
+    // It does not wait for a lazy controller that asks: it drops, as after a "no" (see allowed()).
+    if (!this.allowed(el, handler, event, type, read, send, { wait: false })) {
       dropped = true
       return false
     }
@@ -2193,6 +2197,11 @@ export default class PhemController extends Controller {
   // A listener that cancels it (as `phem-confirm` does) stops the event: the DOM event does not do
   // its default action, and a field that changed gets the value of the server render again.
   //
+  // A built-in controller that asks (`phem-confirm`, see phem_pending_question.js) can be lazy:
+  // when the closest asking element does not have it yet, the event waits as a cancelled one.
+  // `phem:before-queue` goes when the controller connects, and its listener asks then. When it
+  // does not connect in ASK_WAIT ms, `window.confirm()` asks in its place. With `wait: false` (an
+  // event of the browser, see sendOwn()), such an event drops at once, as after a "no".
   //
   // `detail.resume()` sends the event that the listener cancelled, later (for example after the
   // user confirms in a `<dialog>`): with the payload of the DOM event, and with no new
@@ -2204,22 +2213,26 @@ export default class PhemController extends Controller {
   // `detail.drop()` drops the event that the listener cancelled: the user said no. The event
   // drops, as after a morph of its element: `detail.signal` aborts, and the element gets
   // `phem:drop`, so a `phem-optimistic` change of the DOM event goes back.
-  allowed(el, handler, event, type, read, send) {
+  allowed(el, handler, event, type, read, send, { wait = true } = {}) {
     const hold = new AbortController()
-    let dispatching = true
+    let before = null
+    // The event waits for the controller that asks (see PendingQuestions).
+    let waiting = false
+    let dispatching = false
     let resumed = false
     let release = () => {}
+    const held = () => waiting || !!before?.defaultPrevented
     hold.signal.addEventListener("abort", () => {
       release()
       this.notify(el, handler, "drop")
     }, { once: true })
     const drop = () => {
-      if (!resumed && before.defaultPrevented) hold.abort()
+      if (!resumed && held()) hold.abort()
     }
     const resume = () => {
       // The page leaves after a redirect: the held event does not go (see dispatch()).
-      if (this.leaving && !resumed && before.defaultPrevented) hold.abort()
-      if (resumed || !before.defaultPrevented || hold.signal.aborted || this.inactive || !el.isConnected) return
+      if (this.leaving && !resumed && held()) hold.abort()
+      if (resumed || !held() || hold.signal.aborted || this.inactive || !el.isConnected) return
       // The first submit of this form, or the first event of a `phem:lock` element, still runs.
       if ((event.type === "submit" || el.hasAttribute("data-phem-lock")) && this.locked.has(el)) return
 
@@ -2228,10 +2241,60 @@ export default class PhemController extends Controller {
       if (!dispatching) send()
     }
 
-    const before = new CustomEvent("phem:before-queue", { detail: { handler, type, resume, drop, signal: hold.signal }, bubbles: true, cancelable: true })
-    const allowed = el.dispatchEvent(before) || resumed
-    dispatching = false
-    if (allowed) return true
+    // The event cannot go any more: no question for it.
+    const gone = () => this.leaving || this.inactive || !el.isConnected
+    // Sends a waiting event that the user accepted. When resume() refuses it (a lock that came
+    // while it waited), it drops, so a `phem-optimistic` change goes back.
+    const accept = () => {
+      resume()
+      if (!resumed) hold.abort()
+    }
+
+    // Dispatches `phem:before-queue`. True when no listener holds the event.
+    const ask = () => {
+      before = new CustomEvent("phem:before-queue", { detail: { handler, type, resume, drop, signal: hold.signal }, bubbles: true, cancelable: true })
+      dispatching = true
+      const allowed = el.dispatchEvent(before) || resumed
+      dispatching = false
+
+      return allowed
+    }
+
+    const pending = this.pendingQuestions.find(el)
+    if (pending && !wait) {
+      this.pendingQuestions.skip(pending)
+      return false
+    }
+
+    if (pending) {
+      waiting = true
+      this.pendingQuestions.wait(pending, el, hold.signal, {
+        // The controller connected: its listener asks now. `waiting` stays true in the dispatch,
+        // so a resume() of the listener counts.
+        ready: () => {
+          if (gone()) {
+            hold.abort()
+          } else if (ask()) {
+            // resume() in the dispatch did the checks. Else no listener held it: it goes, with
+            // the checks of resume().
+            if (resumed) send()
+            else accept()
+          }
+
+          waiting = false
+        },
+        timeout: (message) => {
+          if (gone()) hold.abort()
+          else if (window.confirm(message)) accept()
+          else drop()
+
+          waiting = false
+        },
+        drop,
+      })
+    } else if (ask()) {
+      return true
+    }
 
     // resume() sends the values of the DOM event, from before the reset of the field.
     read()

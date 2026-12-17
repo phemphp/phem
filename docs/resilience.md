@@ -109,4 +109,4 @@ use Phem\ErrorBoundary;
 </ErrorBoundary>
 ```
 
-Phem logs the exception and tries the content again on each render. The boundary catches errors in rendering and in `mount()`, but not in handlers. When a whole request fails with a 404 or a 500, the browser gets your app's [error page](error-pages.md).
+Phem logs the exception and tries the content again on each render. The boundary catches errors in rendering and in `mount()`, but not in handlers. It catches an HTTP exception such as a `NotFoundHttpException` too, so the page keeps its `200` (see [Fail a page with an HTTP status](pages.md#fail-a-page-with-an-http-status)). When a whole request fails with a 404 or a 500, the browser gets your app's [error page](error-pages.md).
