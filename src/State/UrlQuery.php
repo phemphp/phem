@@ -101,6 +101,30 @@ final class UrlQuery
     }
 
     /**
+     * The query of an event with rounds of listeners (see Phem\Listener\ListenerRounds): the
+     * query of each tree, in their order. A key of a later tree wins: its component rendered
+     * last, and a component of an earlier tree that did not render again keeps its key.
+     *
+     * @param non-empty-list<Tree> $trees
+     *
+     * @return array{values: array<string, QueryValue|null>, push: list<string>}
+     *
+     * @throws \LogicException when two components of the page have the same query key
+     */
+    public function ofAll(array $trees): array
+    {
+        $values = [];
+        $push = [];
+        foreach ($trees as $tree) {
+            $query = $this->of($tree);
+            $values = array_replace($values, $query['values']);
+            $push = [...$push, ...$query['push']];
+        }
+
+        return ['values' => $values, 'push' => array_values(array_unique($push))];
+    }
+
+    /**
      * Converts a query value to a type, as BoundValues does. A bool is "1" or "0" ("true" and
      * "false" too).
      *

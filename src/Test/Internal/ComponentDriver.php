@@ -17,6 +17,7 @@ use Phem\BrowserEventDispatcher;
 use Phem\Event;
 use Phem\Http\EventRequest;
 use Phem\Http\FeedStreams;
+use Phem\Listener\HeardEvents;
 use Phem\Rendering\EventOutcome;
 use Phem\Rendering\EventRenderer;
 use Phem\Rendering\FeedItem;
@@ -48,7 +49,7 @@ use Symfony\Contracts\Service\ResetInterface;
  *
  * @internal
  */
-final class ComponentDriver implements Driver, StreamDriver
+final class ComponentDriver implements Driver, StreamDriver, HearingDriver
 {
     private Tree $tree;
     private string $html;
@@ -58,6 +59,10 @@ final class ComponentDriver implements Driver, StreamDriver
     private PageState $state;
     private ?string $redirect = null;
     private string $url = '/';
+    /**
+     * @var list<object> the events of hear(), for the next event
+     */
+    private array $toHear = [];
 
     /**
      * @param array<string, mixed> $props
@@ -80,6 +85,7 @@ final class ComponentDriver implements Driver, StreamDriver
         private readonly ?ComponentToken $token = null,
         private readonly EntityProps $entities = new EntityProps(),
         private readonly TestStreamConnection $stream = new TestStreamConnection(),
+        private readonly ?HeardEvents $heard = null,
     ) {
         $this->state = new PageState();
         // As the end of the stream of a page: the `<Suspense>` boundaries that are not lazy show
@@ -172,13 +178,22 @@ final class ComponentDriver implements Driver, StreamDriver
     {
         return $this->within($request, function (Request $request) use ($handlers, $event, $bound, $stale, $items, $uploads): EventResult {
             // After the reset of the services: the handler gets managed entities.
-            $tree = new Tree($this->component, $this->state->fibers, $this->entities->reload($this->props), shape: $this->state->shape, feedItems: $items);
+            $tree = new Tree($this->component, $this->state->fibers, $this->entities->reload($this->props), shape: $this->state->shape, feedItems: $items, listeners: $this->state->listeners);
 
             // As the browser sends them: JSON values.
             $bound = json_decode(json_encode((object) $bound, \JSON_THROW_ON_ERROR), true, 512, \JSON_THROW_ON_ERROR);
 
             // Not the chunks of an earlier event that failed.
             $this->stream->takeChunks();
+
+            // As if a handler dispatched them: the listeners run after the handlers.
+            $this->heard?->arm();
+            foreach ($this->toHear as $heard) {
+                $this->heard?->hear($heard);
+            }
+
+            $this->heard?->disarm();
+            $this->toHear = [];
 
             try {
                 $outcome = $this->events->run($tree, $handlers, $bound, $this->dispatcher, static fn (): Event => Event::fromArray($event, $uploads->files), $stale, EventRequest::of($request, $event), $this->stream);
@@ -212,17 +227,34 @@ final class ComponentDriver implements Driver, StreamDriver
             return EventResult::redirect($this->redirect = $outcome->redirect->getTargetUrl(), json_decode(json_encode($this->dispatcher->dispatched(), \JSON_THROW_ON_ERROR), true, 512, \JSON_THROW_ON_ERROR));
         }
 
-        $this->tree = $tree;
+        // The state of the last round of listeners (see Phem\Listener\ListenerRounds).
+        $this->tree = $outcome->last($tree);
         $this->save($request);
-        $this->url = UrlQuery::merge($this->url, $this->query->of($tree)['values']);
+        $this->url = UrlQuery::merge($this->url, $this->query->ofAll($outcome->trees($tree))['values']);
 
+        // The morphs of each round, in their order: a later round morphs a fiber again.
         $updates = [];
-        foreach ($tree->changedFibers() as $fiber) {
-            $updates[$fiber->id] = $fiber->wrapped();
+        $streams = '';
+        foreach ($outcome->trees($tree) as $round) {
+            foreach ($round->changedFibers() as $fiber) {
+                unset($updates[$fiber->id]);
+                $updates[$fiber->id] = $fiber->wrapped();
+            }
+
+            $streams .= $this->feeds->of($round);
         }
 
         // As the browser gets them: JSON values.
-        return EventResult::updates($updates, json_decode(json_encode($this->dispatcher->dispatched(), \JSON_THROW_ON_ERROR), true, 512, \JSON_THROW_ON_ERROR), clearFiles: $outcome->clearFiles, streams: $this->feeds->of($tree));
+        return EventResult::updates($updates, json_decode(json_encode($this->dispatcher->dispatched(), \JSON_THROW_ON_ERROR), true, 512, \JSON_THROW_ON_ERROR), clearFiles: $outcome->clearFiles, streams: $streams);
+    }
+
+    public function hear(object $event): void
+    {
+        if (null === $this->heard) {
+            throw new \LogicException('hear() needs the phem.heard_events service.');
+        }
+
+        $this->toHear[] = $event;
     }
 
     public function closeStreamAfter(?int $chunks): void

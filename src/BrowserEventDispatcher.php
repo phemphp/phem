@@ -77,4 +77,15 @@ final class BrowserEventDispatcher
     {
         $this->dispatched = [];
     }
+
+    /**
+     * Keeps only the first browser events: the ones of the handlers, before a round of listeners
+     * (see Phem\Listener\ListenerRounds). 0 removes them all.
+     *
+     * @internal
+     */
+    public function truncate(int $count): void
+    {
+        $this->dispatched = \array_slice($this->dispatched, 0, $count);
+    }
 }

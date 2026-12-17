@@ -26,6 +26,7 @@ use Phem\Test\Internal\Browser;
 use Phem\Test\Internal\Driver;
 use Phem\Test\Internal\EventResult;
 use Phem\Test\Internal\FormSubmission;
+use Phem\Test\Internal\HearingDriver;
 use Phem\Test\Internal\RequiredFields;
 use Phem\Test\Internal\StreamDriver;
 use Phem\Test\Internal\StreamTopics;
@@ -380,6 +381,27 @@ final class ComponentTester
         $element = $this->element($selector);
 
         return $this->fireOn($element, $selector, 'call', ['detail' => $detail]);
+    }
+
+    /**
+     * Gives an event to the `#[On]` of the components on the page, as after a handler that
+     * dispatched it, and morphs the components that changed:
+     *
+     *     $this->mount(CartCounter::class)->hear(new CartChanged(cartId: 1))->assertSee('Cart (3)')
+     *
+     * Only in a mount() test: in a visit() test, run the handler that dispatches the event.
+     *
+     * @throws \LogicException in a visit() test
+     */
+    public function hear(object $event): self
+    {
+        if (!$this->driver instanceof HearingDriver) {
+            throw new \LogicException('hear() gives an event to the components of a mount() test. In a visit() test, run the handler that dispatches the event, as click() does.');
+        }
+
+        $this->driver->hear($event);
+
+        return $this->send([null, ['type' => 'listen', 'value' => null, 'checked' => null, 'key' => null, 'form' => null]]);
     }
 
     /**

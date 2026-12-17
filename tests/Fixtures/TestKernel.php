@@ -14,6 +14,9 @@ declare(strict_types=1);
 namespace Phem\Tests\Fixtures;
 
 use Phem\Test\TestKernel as PhemTestKernel;
+use Phem\Tests\Fixtures\Listen\AddToCartHandler;
+use Phem\Tests\Fixtures\Listen\Cart;
+use Phem\Tests\Fixtures\Listen\CartNote;
 use Phem\Tests\Fixtures\Shop\ShopCustomers;
 use Symfony\Bundle\FrameworkBundle\Controller\RedirectController;
 use Symfony\Bundle\SecurityBundle\SecurityBundle;
@@ -21,6 +24,7 @@ use Symfony\Bundle\TwigBundle\TwigBundle;
 use Symfony\Bundle\WebProfilerBundle\WebProfilerBundle;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
 use Symfony\Component\ExpressionLanguage\ExpressionLanguage;
+use Symfony\Component\Messenger\MessengerBundle;
 use Symfony\Component\RateLimiter\Storage\InMemoryStorage;
 use Symfony\Component\Routing\Loader\Configurator\RoutingConfigurator;
 use Symfony\Component\Security\Core\User\InMemoryUser;
@@ -80,6 +84,20 @@ final class TestKernel extends PhemTestKernel
         ]);
         // TwigBundle does not load the form functions (form_row()) for the same reason.
         $container->import(\dirname((string) (new \ReflectionClass(TwigBundle::class))->getFileName()).'/Resources/config/form.php');
+
+        // The buses of listen.phem: a command bus, an event bus for the domain events, and an
+        // async transport that a worker would read. Messenger has its own bundle since Symfony 8.2.
+        $messenger = [
+            'default_bus' => 'command.bus',
+            'buses' => ['command.bus' => [], 'event.bus' => ['default_middleware' => ['enabled' => true, 'allow_no_handlers' => true]]],
+            'transports' => ['async' => 'in-memory://'],
+            'routing' => [CartNote::class => 'async'],
+        ];
+        if (class_exists(MessengerBundle::class)) {
+            $container->extension('messenger', $messenger);
+        } else {
+            $container->extension('framework', ['messenger' => $messenger]);
+        }
 
         if ('nostream' === $this->environment) {
             // The browser loads all the <Suspense> boundaries with an event.
@@ -217,6 +235,9 @@ final class TestKernel extends PhemTestKernel
                 ->tag('kernel.event_listener', ['event' => 'kernel.controller_arguments', 'method' => 'onKernelControllerArguments'])
             ->set(ScientistFinder::class)
             ->set(Chat::class)
+            // The cart of listen.phem, and the handler of its command bus.
+            ->set(Cart::class)
+            ->set(AddToCartHandler::class)->autowire()->autoconfigure()
             ->set(FixtureFinder::class)->autowire()
             ->set('logger', RecordingLogger::class)
                 ->public();

@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace Phem\Rendering;
 
+use Phem\Listener\ListenerIndex;
 use Phem\State\TreeShape;
 
 /**
@@ -86,6 +87,7 @@ final class Tree
      * @param list<FeedItem>                      $feedItems the items of the feeds that the browser sent (see FeedBinder)
      * @param string                              $idScope   what makes the stable ids of a tree outside a page unique in the document (see StableIds)
      * @param array<string, array<string, mixed>> $persisted identity => the state of a persistent component that the browser sent with a visit (see Phem\State\PersistedState)
+     * @param ListenerIndex                       $listeners the components with #[On] of the last render, in the browser
      */
     public function __construct(
         public readonly string $page = '',
@@ -99,6 +101,7 @@ final class Tree
         private readonly array $feedItems = [],
         public readonly string $idScope = '',
         private array $persisted = [],
+        public readonly ListenerIndex $listeners = new ListenerIndex(),
     ) {
         $this->head = new HeadTags();
     }

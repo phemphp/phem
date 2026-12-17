@@ -34,6 +34,9 @@ final class PreparedEvent
      * @param bool                                 $scoped   false when the first pass rendered the full page
      * @param \Closure(): Event                    $event    makes the event that the handlers get
      * @param bool                                 $full     render the full page after the handlers (a hot refresh)
+     * @param int                                  $keep     the browser events of the rounds before, which stay (see Phem\Listener\ListenerRounds)
+     * @param array<string, Request>               $requests handler id => its own request (the event of a listener)
+     * @param bool                                 $headers  whether the response sent its headers before the handlers of an earlier round
      */
     public function __construct(
         public readonly Tree $tree,
@@ -47,6 +50,9 @@ final class PreparedEvent
         public readonly \Closure $event,
         public readonly ?Request $request,
         public readonly bool $full = false,
+        public readonly int $keep = 0,
+        public readonly array $requests = [],
+        public readonly bool $headers = false,
     ) {
     }
 
@@ -57,5 +63,14 @@ final class PreparedEvent
     public function streams(): bool
     {
         return [] !== $this->streamed;
+    }
+
+    /**
+     * Whether the response sent its headers before the handlers: a #[Streamed] handler in this
+     * round or in the first round.
+     */
+    public function headersSent(): bool
+    {
+        return $this->headers || $this->streams();
     }
 }
