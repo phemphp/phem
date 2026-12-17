@@ -52,7 +52,7 @@ class PhemConfigurable(private val project: Project) : BoundConfigurable("Phem")
                 textField()
                     .bindText(projectSettings::sourceDir)
                     .align(AlignX.FILL)
-                    .comment("The directory of the <code>.phem</code> files, relative to the project root (the nearest directory with <code>composer.json</code>).")
+                    .comment("The directory of the <code>.phem</code> files, relative to the project root (the nearest directory with <code>composer.json</code>). Leave it empty to use the directories of <code>autoload.psr-4</code> in <code>composer.json</code>, each checked on its own.")
             }
             row("Build directory:") {
                 textField()

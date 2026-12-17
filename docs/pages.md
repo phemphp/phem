@@ -917,3 +917,57 @@ The toast goes in the same response, so it needs no session:
 ```
 
 A page with `#[Cache]` shows none, because a shared cache would keep one visitor's toast for everyone. Neither does a `<Suspense>` boundary that streams after the page. A flash that your code adds with `addFlash()` while the page renders shows the same way. In a test, `$this->visit('/dashboard')->assertToast('Your trial ends in 3 days.')` sees it.
+
+## Fail a Page With an HTTP Status
+
+Throw a Symfony HTTP exception, such as `NotFoundHttpException` or `AccessDeniedHttpException`, from `mount()`, and the response gets its status, as from a controller. Any component of the page can throw it, not only the page. So a component that loads a record by its id can answer a 404 when the record doesn't exist:
+
+```php
+<?phem
+
+namespace App\Ui\Orders;
+
+use App\Entity\Order;
+use App\Repository\OrderRepository;
+use Phem\Attribute\{Component, Page, Prop};
+use Phem\Node;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
+
+use function App\Ui\Layout\Document;
+
+#[Component]
+final class OrderSummary
+{
+    #[Prop] public int $id;
+    public Order $order;
+
+    public function mount(OrderRepository $orders): void
+    {
+        $this->order = $orders->find($this->id) ?? throw new NotFoundHttpException('No order.');
+    }
+
+    public function render(): Node
+    {
+        return <p>Order {{ order.id }}: {{ order.total }}</p>;
+    }
+}
+
+#[Page('/orders/{id}/summary', requirements: ['id' => '\d+'])]
+function OrderSummaryPage(int $id): Node
+{
+    return (
+        <Document>
+            <OrderSummary id={{ id }} />
+        </Document>
+    );
+}
+```
+
+`GET /orders/999/summary` gets a `404 Not Found`, and the browser shows your [error page](error-pages.md) for a 404. In a test, `$this->visit('/orders/999/summary')->assertStatus(404)` sees the same status, and `$this->mount()` throws the `NotFoundHttpException`.
+
+In an event, a component that mounts for the first time (for example, one that a click shows) fails the event with that status, and the browser dispatches `phem:error` (see [Failed events](failed-events.md#an-event-fails-and-the-page-doesnt-change)). A [refresh](real-time.md) that throws a `401`, `403`, `404` or `410` loads the page again instead.
+
+Two places keep the page's status:
+
+- **A boundary catches it.** Inside an [`<ErrorBoundary>`](resilience.md#show-a-fallback-when-part-of-the-page-fails), or a `<Suspense>` with an `error` slot, the HTTP exception is an error like any other: the fallback or the `error` slot shows, and the page is a `200`.
+- **A streamed boundary renders too late.** A [`<Suspense>` boundary that streams](resilience.md#load-slow-content-after-the-page) renders after the response has started with a `200`, so its status can't change. Without an `error` slot, the fallback stays, and the event that tries the content again fails with the status. To answer a 404 for a missing record, load it outside the boundary, for example in the page's `mount()` or in a `#[Path]` property.

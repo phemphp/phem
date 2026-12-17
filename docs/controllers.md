@@ -3244,6 +3244,14 @@ Afterwards, the dialog gets its original texts back, so one dialog in your layou
 
 If an update replaces or removes the element of the event while the dialog is open, the event is dropped and the dialog closes, so the user has to click again. If the selector doesn't find a usable `<dialog>`, the browser logs an error and falls back to `window.confirm()`.
 
+### Load It Lazily
+
+`phem-confirm` is safe with `"fetch": "lazy"`. If the user clicks before the controller's file has loaded, Phem holds the event, and the controller asks as soon as it connects. Another click on the same button in the meantime replaces the first one, so the user gets one question for it, for the last click. Clicks on different buttons each get their own question.
+
+If the controller doesn't connect within 5 seconds, for example because `confirm` isn't enabled in `assets/controllers.json`, the browser logs an error and `window.confirm()` asks with the `message` value. This fallback ignores the `dialog` value. Either way, the event never goes without a question. Use `"fetch": "eager"` only to skip the short wait on a very fast first click.
+
+Only events of the user wait. An `onVisible` or `onPoll` event under a `phem-confirm` that hasn't connected yet is dropped, as if the user said no. If the controller still hasn't connected after 5 seconds, the browser logs an error for these events too.
+
 ## Controller Reference
 
 Each controller has its own key in `assets/controllers.json`, under `@phem/phem`. Enable it with `{ "enabled": true, "fetch": "lazy" }`.

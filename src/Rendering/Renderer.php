@@ -30,6 +30,7 @@ use Phem\State\StateObjects;
 use Phem\Stream\BroadcastKeys;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Contracts\Service\ResetInterface;
+use Twig\Error\Error as TwigError;
 use Twig\Template;
 
 /**
@@ -566,6 +567,9 @@ final class Renderer implements ResetInterface
 
         try {
             return $callback();
+        } catch (TwigError $e) {
+            // An HTTP exception of a child component gives its status, as the one of the page.
+            throw WrappedHttpException::in($e) ?? $e;
         } finally {
             [$this->tree, $this->scope, $this->owner, $this->depth] = $previous;
         }
