@@ -17,9 +17,7 @@ use Phem\Rendering\SuspenseStream;
 use Phem\Rendering\Tree;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\HttpFoundation\Request;
-use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\HttpFoundation\StreamedResponse;
-use Symfony\Contracts\Translation\LocaleAwareInterface;
 
 /**
  * The streamed response of a page with `<Suspense>` boundaries to load (see PageRenderer): the
@@ -28,15 +26,9 @@ use Symfony\Contracts\Translation\LocaleAwareInterface;
  */
 final class PageStream
 {
-    /**
-     * The request attribute of a page that streams (see Phem\EventListener\PageStreamListener).
-     */
-    public const ATTRIBUTE = '_phem_stream';
-
     public function __construct(
         private readonly SuspenseStream $boundaries,
-        private readonly ?RequestStack $requests = null,
-        private readonly ?LocaleAwareInterface $locales = null,
+        private readonly LateRequestScope $scope = new LateRequestScope(),
         private readonly ?LoggerInterface $logger = null,
         private readonly bool $debug = false,
     ) {
@@ -48,12 +40,8 @@ final class PageStream
      */
     public function response(Tree $tree, Request $request, string $html, \Closure $state): StreamedResponse
     {
-        $request->attributes->set(self::ATTRIBUTE, true);
-
         // A boundary can need the session: its cookie goes with the headers.
-        if ($request->hasSession()) {
-            $request->getSession()->start();
-        }
+        $this->scope->prepare($request);
 
         // The chunks go before the end of the body.
         $end = strripos($html, '</body');
@@ -76,9 +64,7 @@ final class PageStream
         yield $shell;
 
         // The kernel finished the request: the boundaries render as in it.
-        $this->requests?->push($request);
-        $locale = $this->locales?->getLocale();
-        $this->locales?->setLocale($request->getLocale());
+        $leave = $this->scope->enter($request);
         $error = null;
 
         try {
@@ -88,15 +74,7 @@ final class PageStream
             $this->logger?->critical('[phem] The stream of the page "{page}" failed: the page has no events. '.$error->getMessage(), ['page' => $tree->page, 'exception' => $error]);
             $end = '<template data-phem-root-state data-phem-stream-error></template>';
         } finally {
-            if ($request->hasSession(true) && $request->getSession()->isStarted()) {
-                $request->getSession()->save();
-            }
-
-            if (null !== $locale) {
-                $this->locales->setLocale($locale);
-            }
-
-            $this->requests?->pop();
+            $leave();
         }
 
         yield $end.$tail;

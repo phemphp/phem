@@ -19,6 +19,7 @@ use Phem\Event;
 use Phem\Http\EventBody;
 use Phem\Http\EventPayload;
 use Phem\Http\EventRequest;
+use Phem\Http\EventStream;
 use Phem\Http\FeedStreams;
 use Phem\Http\FileTree;
 use Phem\Http\FlashedEvents;
@@ -28,8 +29,11 @@ use Phem\Http\SameOrigin;
 use Phem\Http\TurboStreams;
 use Phem\Metadata\ComponentMetadata;
 use Phem\Path\PathResolver;
+use Phem\Rendering\EventOutcome;
 use Phem\Rendering\EventRenderer;
 use Phem\Rendering\Fiber;
+use Phem\Rendering\PreparedEvent;
+use Phem\Rendering\StreamOutput;
 use Phem\Rendering\Tree;
 use Phem\Routing\PageMatcher;
 use Phem\State\PageState;
@@ -45,10 +49,12 @@ use Phem\Stream\Subscription;
 use Phem\Upload\ResolvedUploads;
 use Phem\Upload\UploadController;
 use Phem\Upload\UploadResolver;
+use Psr\Log\LoggerInterface;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 use Symfony\Component\HttpKernel\Exception\HttpException;
@@ -107,6 +113,8 @@ final class EventController
         private readonly HeaderValues $headers = new HeaderValues(),
         private readonly ?FlashedEvents $flash = null,
         private readonly ?PageMatcher $pageMatcher = null,
+        private readonly EventStream $eventStream = new EventStream(),
+        private readonly ?LoggerInterface $logger = null,
     ) {
     }
 
@@ -190,9 +198,23 @@ final class EventController
 
         // The refreshes of the handlers get the token of the event (see SenderToken).
         $this->sender->startEvent([] === $payload->handlers);
+        $end = function () use ($uploads): void {
+            $this->sender->endEvent();
+            $uploads->release();
+        };
 
+        $streams = false;
         try {
-            $outcome = $this->events->run($tree, $payload->handlers, $payload->bound, $this->dispatcher, static fn (): Event => Event::fromArray($payload->event, $uploads->files), $payload->stale, EventRequest::of($request, $payload->event));
+            $prepared = $this->events->prepare($tree, $payload->handlers, $payload->bound, $this->dispatcher, static fn (): Event => Event::fromArray($payload->event, $uploads->files), $payload->stale, EventRequest::of($request, $payload->event));
+            if ($prepared instanceof PreparedEvent && $prepared->streams()) {
+                $response = $this->stream($request, $payload, $state, $page, $json, $props, $prepared, $end);
+                // The stream ends the event (see Phem\Http\EventStream).
+                $streams = true;
+
+                return $response;
+            }
+
+            $outcome = $prepared instanceof PreparedEvent ? $this->events->finish($prepared) : $prepared;
         } catch (HttpExceptionInterface $e) {
             // A refresh of a page that this user cannot see now: the browser loads the page again.
             if ([] !== $payload->handlers || !\in_array($e->getStatusCode(), self::GONE, true)) {
@@ -201,8 +223,9 @@ final class EventController
 
             return self::reload();
         } finally {
-            $this->sender->endEvent();
-            $uploads->release();
+            if (!$streams) {
+                $end();
+            }
         }
 
         if ($outcome->reload) {
@@ -215,10 +238,68 @@ final class EventController
         }
 
         // A new access token for the hub, before the old one expires (see Subscription).
-        if (null !== $this->subscription) {
-            $this->subscription->renew($page, $state->values, $request, $this->subscription->rendered($tree, $state->subscribed), $props);
+        $this->subscription?->renew($page, $state->values, $request, $this->subscription->rendered($tree, $state->subscribed), $props);
+
+        $response = self::json($this->rendered($request, $payload, $tree, $state, $page, $json, $outcome));
+        $this->flash?->forget($request, $response);
+
+        return $response;
+    }
+
+    /**
+     * The answer of an event with a #[Streamed] handler: its headers go first, then the chunks of
+     * the handlers, then the answer of the event (see Phem\Http\EventStream). The hub gets the
+     * topics of the page before the handlers: the cookie goes with the headers, and a component
+     * that a handler adds gets its topics at the next event. The flash cookie goes with the
+     * headers too: a redirect out of the pages keeps the toasts in the session (see redirectData()).
+     *
+     * @param array<string, mixed> $props the resolved props of the page
+     * @param \Closure(): void     $end   ends the event
+     */
+    private function stream(Request $request, EventPayload $payload, PageState $state, string $page, string $json, array $props, PreparedEvent $prepared, \Closure $end): StreamedResponse
+    {
+        $tree = $prepared->tree;
+        $this->subscription?->renew($page, $state->values, $request, $this->subscription->rendered($tree, $state->subscribed), $props);
+
+        $run = function (StreamOutput $output) use ($request, $payload, $tree, $state, $page, $json, $prepared): array {
+            try {
+                $outcome = $this->events->finish($prepared, $output);
+            } finally {
+                // As without a stream: the answer is not a part of the event.
+                $this->sender->endEvent();
+            }
+
+            if ($outcome->reload) {
+                return ['reload' => true];
+            }
+
+            if (null !== $outcome->redirect) {
+                if ([] !== $outcome->redirect->headers->getCookies()) {
+                    $this->logger?->warning('[phem] A #[Streamed] handler redirected with cookies: they are dropped, because the response sent its headers before the handler ran.');
+                }
+
+                return $this->redirectData($request, $outcome->redirect, self::byUser($payload));
+            }
+
+            return $this->rendered($request, $payload, $tree, $state, $page, $json, $outcome);
+        };
+
+        $response = $this->eventStream->response($request, $run, $end);
+        if (null !== $this->pageMatcher) {
+            $this->flash?->markAhead($request, $response);
         }
 
+        return $response;
+    }
+
+    /**
+     * The answer of an event that rendered: the morphs, the changes of the state and the browser
+     * events.
+     *
+     * @return array<string, mixed>
+     */
+    private function rendered(Request $request, EventPayload $payload, Tree $tree, PageState $state, string $page, string $json, EventOutcome $outcome): array
+    {
         [$next, $signature] = $this->codec->encode($this->state->snapshot($tree, $state->subscribed)->toArray(), $page, $request);
         $this->limit->check($next, $tree);
 
@@ -258,10 +339,7 @@ final class EventController
             $data['warnings'] = $outcome->warnings;
         }
 
-        $response = self::json($data);
-        $this->flash?->forget($request, $response);
-
-        return $response;
+        return $data;
     }
 
     /**
@@ -295,18 +373,48 @@ final class EventController
      */
     private function redirect(Request $request, RedirectResponse $redirect, bool $byUser): JsonResponse
     {
-        $url = self::redirectUrl($redirect);
-
-        if (null === $this->flash || null === $this->pageMatcher || !$this->pageMatcher->leavesPages($url, $request)) {
-            $response = self::redirectAnswer($redirect, $this->browserEvents($request, $byUser), $this->sender->issued());
+        $response = self::redirectAnswer($redirect, $this->redirectData($request, $redirect, $byUser));
+        if (!$this->leavesPages($request, $redirect)) {
             $this->flash?->forget($request, $response);
-
-            return $response;
         }
 
-        $this->flash->keep($request, array_values(array_filter($this->dispatcher->dispatched(), static fn (array $event): bool => 'toast' === $event['name'])));
+        return $response;
+    }
 
-        return self::redirectAnswer($redirect, [], $this->sender->issued());
+    /**
+     * The data of the answer of a redirect: its URL, the browser events for the next page, and
+     * the token of the event (`sender`): the page that leaves does not show the toasts of the
+     * event (see Phem\Stream\PageToasts).
+     *
+     * @return array{redirect: string, events?: list<array{name: string, detail: mixed}>, sender?: string}
+     */
+    private function redirectData(Request $request, RedirectResponse $redirect, bool $byUser): array
+    {
+        $data = ['redirect' => self::redirectUrl($redirect)];
+        $events = [];
+        if (!$this->leavesPages($request, $redirect)) {
+            $events = $this->browserEvents($request, $byUser);
+        } else {
+            $this->flash?->keep($request, array_values(array_filter($this->dispatcher->dispatched(), static fn (array $event): bool => 'toast' === $event['name'])));
+        }
+
+        if ([] !== $events) {
+            $data['events'] = $events;
+        }
+
+        if (null !== $sender = $this->sender->issued()) {
+            $data['sender'] = $sender;
+        }
+
+        return $data;
+    }
+
+    /**
+     * Whether the redirect goes to a URL of the application that is not a page.
+     */
+    private function leavesPages(Request $request, RedirectResponse $redirect): bool
+    {
+        return null !== $this->flash && null !== $this->pageMatcher && $this->pageMatcher->leavesPages(self::redirectUrl($redirect), $request);
     }
 
     /**
@@ -334,23 +442,13 @@ final class EventController
     }
 
     /**
-     * The answer of a redirect: its URL and the browser events for the next page, with the
-     * headers and the cookies of the redirect response. The token of the event (`sender`): the
-     * page that leaves does not show the toasts of the event (see Phem\Stream\PageToasts).
+     * The answer of a redirect (see redirectData()), with the headers and the cookies of the
+     * redirect response.
      *
-     * @param list<array{name: string, detail: mixed}> $events
+     * @param array<string, mixed> $data
      */
-    private static function redirectAnswer(RedirectResponse $response, array $events, ?string $sender): JsonResponse
+    private static function redirectAnswer(RedirectResponse $response, array $data): JsonResponse
     {
-        $data = ['redirect' => self::redirectUrl($response)];
-        if ([] !== $events) {
-            $data['events'] = $events;
-        }
-
-        if (null !== $sender) {
-            $data['sender'] = $sender;
-        }
-
         $json = self::json($data);
         foreach ($response->headers->allPreserveCaseWithoutCookies() as $name => $values) {
             if (!\in_array(strtolower($name), self::REDIRECT_HEADERS, true)) {

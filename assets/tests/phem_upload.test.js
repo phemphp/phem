@@ -1,6 +1,7 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 import { Application } from "@hotwired/stimulus"
 import PhemController from "../dist/phem_controller.js"
+import { sendXhr } from "../dist/phem_upload.js"
 import { createRequire } from "node:module"
 import { answer, mount, nextDone } from "./support.js"
 
@@ -338,5 +339,71 @@ describe("data-phem-upload=direct", () => {
     await done
 
     expect(JSON.parse(fetch.mock.calls[2][1].body.get("_phem_uploads[]"))).toEqual({ field: "_phem_files[]", token: "t1" })
+  })
+})
+
+describe("sendXhr", () => {
+  // A request that the test answers: the headers, then the parts of the body.
+  function stubRequest() {
+    const requests = []
+    vi.stubGlobal(
+      "XMLHttpRequest",
+      class extends EventTarget {
+        upload = new EventTarget()
+        readyState = 0
+        response = ""
+        open() {}
+        setRequestHeader() {}
+        getAllResponseHeaders() {
+          return "content-type: text/event-stream"
+        }
+        send() {
+          requests.push(this)
+        }
+        abort() {
+          this.dispatchEvent(new Event("abort"))
+        }
+        headers() {
+          Object.assign(this, { readyState: 2, status: 200, statusText: "OK" })
+          this.dispatchEvent(new Event("readystatechange"))
+        }
+        part(text) {
+          this.response += text
+          this.dispatchEvent(new Event("progress"))
+        }
+      },
+    )
+
+    return requests
+  }
+
+  it("gives the body in parts as they come, before the end of the response", async () => {
+    const requests = stubRequest()
+    const pending = sendXhr("POST", "/", {}, new FormData(), () => {})
+    requests[0].headers()
+    const response = await pending
+    const reader = response.body.getReader()
+
+    requests[0].part("event: chunk\n")
+    expect(new TextDecoder().decode((await reader.read()).value)).toBe("event: chunk\n")
+    expect(response.headers.get("Content-Type")).toBe("text/event-stream")
+
+    requests[0].part("data: {}\n\n")
+    requests[0].dispatchEvent(new Event("load"))
+    expect(new TextDecoder().decode((await reader.read()).value)).toBe("data: {}\n\n")
+    expect((await reader.read()).done).toBe(true)
+  })
+
+  it("stops the request when the signal aborts, also while the body comes", async () => {
+    const requests = stubRequest()
+    const controller = new AbortController()
+    const pending = sendXhr("POST", "/", {}, new FormData(), () => {}, controller.signal)
+    requests[0].headers()
+    const reader = (await pending).body.getReader()
+
+    controller.abort(new DOMException("The user stopped the event.", "AbortError"))
+
+    await expect(reader.read()).rejects.toThrow("The user stopped the event.")
+    await expect(sendXhr("POST", "/", {}, new FormData(), () => {}, controller.signal)).rejects.toThrow("The user stopped the event.")
   })
 })

@@ -127,6 +127,26 @@ describe("the offline queue", () => {
     await done
   })
 
+  it("drops the events that a phem:cancel click stops", async () => {
+    await mount(`${PAGE}<button id="stop" type="button" data-phem-cancel="c1.add">Stop</button>`, ROOT)
+    online = false
+    click("#add")
+    click("#add")
+    await vi.waitFor(() => expect(db.saved?.events).toHaveLength(2))
+
+    click("#stop")
+
+    // The next load of the page does not send them.
+    expect(db.saved).toBeNull()
+
+    // Back online: the event that waited for the connection stops with no request.
+    fetch.mockImplementation((_url, { signal }) => Promise.reject(signal.reason))
+    const done = nextDone()
+    goOnline()
+    expect((await done).detail.cancelled).toBe(true)
+    expect(db.saved).toBeNull()
+  })
+
   it("keeps no record while the browser is online", async () => {
     await mount(PAGE, ROOT)
     respond(PAGE)

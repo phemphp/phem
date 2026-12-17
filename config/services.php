@@ -39,10 +39,10 @@ use Phem\EventListener\ClearHistoryListener;
 use Phem\EventListener\EarlyHintsListener;
 use Phem\EventListener\FlashMarkListener;
 use Phem\EventListener\PageAttributesListener;
-use Phem\EventListener\PageStreamListener;
 use Phem\EventListener\PreloadListener;
 use Phem\EventListener\PrivatePageCacheListener;
 use Phem\EventListener\SourceMapListener;
+use Phem\EventListener\StreamedResponseListener;
 use Phem\EventListener\StreamListener;
 use Phem\Form\FormMapper;
 use Phem\Form\UploadedFileMapper;
@@ -60,12 +60,15 @@ use Phem\Http\ErrorPageRenderer;
 use Phem\Http\ErrorPages;
 use Phem\Http\ErrorPagesWarmer;
 use Phem\Http\EventBody;
+use Phem\Http\EventStream;
 use Phem\Http\FeedStreams;
 use Phem\Http\FlashedEvents;
 use Phem\Http\FlashTypes;
 use Phem\Http\HeaderValues;
+use Phem\Http\LateRequestScope;
 use Phem\Http\PageRenderer;
 use Phem\Http\PageStream;
+use Phem\Http\SapiStreamConnection;
 use Phem\Http\StatelessAuthentication;
 use Phem\Http\StatelessPageRenderer;
 use Phem\Http\TurboStreams;
@@ -662,16 +665,23 @@ return static function (ContainerConfigurator $container): void {
     $services->set('phem.suspense_stream', SuspenseStream::class)
         ->args([service('phem.renderer')]);
 
+    // The request of a streamed response, after the kernel: the pages with <Suspense> boundaries,
+    // and the events with a #[Streamed] handler.
+    $services->set('phem.late_request_scope', LateRequestScope::class)
+        ->args([
+            service('request_stack')->nullOnInvalid(),
+            service('translation.locale_switcher')->nullOnInvalid(),
+        ]);
+
     $services->set('phem.page_stream', PageStream::class)
         ->args([
             service('phem.suspense_stream'),
-            service('request_stack')->nullOnInvalid(),
-            service('translation.locale_switcher')->nullOnInvalid(),
+            service('phem.late_request_scope'),
             service('logger')->nullOnInvalid(),
             param('kernel.debug'),
         ]);
 
-    $services->set('phem.listener.page_stream', PageStreamListener::class)
+    $services->set('phem.listener.streamed_response', StreamedResponseListener::class)
         // After the session listener of Symfony (-1000).
         ->tag('kernel.event_listener', ['event' => 'kernel.response', 'method' => 'onKernelResponse', 'priority' => -1001]);
 
@@ -829,6 +839,19 @@ return static function (ContainerConfigurator $container): void {
     $services->set('phem.controller.upload', UploadController::class)
         ->args([tagged_locator('phem.upload_mode', 'mode'), 8388608]);
 
+    // The tests replace the connection (see TestStreamConnectionPass).
+    $services->set('phem.stream_connection', SapiStreamConnection::class);
+
+    $services->set('phem.event_stream', EventStream::class)
+        ->args([
+            service('phem.late_request_scope'),
+            service('phem.stream_connection'),
+            service('logger')->nullOnInvalid(),
+            param('kernel.debug'),
+        ])
+        // Ends the event of a streamed response that did not send its content.
+        ->tag('kernel.event_listener', ['event' => 'kernel.terminate', 'method' => 'onKernelTerminate']);
+
     $services->set('phem.controller.event', EventController::class)
         ->public()
         ->args([
@@ -854,6 +877,8 @@ return static function (ContainerConfigurator $container): void {
             service('phem.header_values'),
             service('phem.flashed_events'),
             service('phem.page_matcher'),
+            service('phem.event_stream'),
+            service('logger')->nullOnInvalid(),
         ]);
 
     /*

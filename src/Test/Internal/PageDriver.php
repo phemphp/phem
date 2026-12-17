@@ -32,7 +32,7 @@ use Symfony\Component\HttpKernel\TerminableInterface;
  *
  * @internal
  */
-final class PageDriver implements Driver
+final class PageDriver implements Driver, StreamDriver
 {
     private string $html = '';
     private string $page = '';
@@ -45,12 +45,14 @@ final class PageDriver implements Driver
     private int $status = 0;
     private ?string $redirect = null;
     private string $url;
+    private ?int $closeAfter = null;
 
     /**
-     * @param ServerErrors          $errors     the listener that keeps the exception of a server error
-     * @param array<string, string> $server     more server values and headers (`HTTP_ACCEPT_LANGUAGE`) for each request
-     * @param CookieJar             $cookies    the cookies of the browser
-     * @param FormSubmission|null   $submission the form that the browser sends to the URL, or null for a GET
+     * @param ServerErrors              $errors     the listener that keeps the exception of a server error
+     * @param array<string, string>     $server     more server values and headers (`HTTP_ACCEPT_LANGUAGE`) for each request
+     * @param CookieJar                 $cookies    the cookies of the browser
+     * @param FormSubmission|null       $submission the form that the browser sends to the URL, or null for a GET
+     * @param TestStreamConnection|null $stream     the connection of the #[Streamed] events (see closeStreamAfter())
      */
     public function __construct(
         private readonly HttpKernelInterface $kernel,
@@ -60,6 +62,7 @@ final class PageDriver implements Driver
         private readonly CookieJar $cookies = new CookieJar(),
         private readonly KeptRuns $runs = new KeptRuns(),
         private readonly ?FormSubmission $submission = null,
+        private readonly ?TestStreamConnection $stream = null,
     ) {
         $this->url = $this->uri;
 
@@ -144,9 +147,15 @@ final class PageDriver implements Driver
         // As the browser: only the signature of a large state, and the state again when the server
         // does not have it. The items of the feeds go next to the event.
         $extra = (null !== $item ? ['item' => $item] : []) + ([] !== $feeds ? ['feeds' => $feeds] : []);
-        $response = $this->post($handlers, $event, $bound, $files, [] !== $files || [] !== $uploads || \strlen($this->state) < $this->inline, $stale, $extra, $uploads);
-        if ([] === $files && [] === $uploads && 409 === $response->getStatusCode() && '{"state":"required"}' === $response->getContent()) {
-            $response = $this->post($handlers, $event, $bound, $files, true, $stale, $extra);
+        $this->stream?->closeAfter($this->closeAfter);
+
+        try {
+            [$response, $content] = $this->post($handlers, $event, $bound, $files, [] !== $files || [] !== $uploads || \strlen($this->state) < $this->inline, $stale, $extra, $uploads);
+            if ([] === $files && [] === $uploads && 409 === $response->getStatusCode() && '{"state":"required"}' === $content) {
+                [$response, $content] = $this->post($handlers, $event, $bound, $files, true, $stale, $extra);
+            }
+        } finally {
+            $this->stream?->closeAfter($this->closeAfter = null);
         }
 
         if (409 === $response->getStatusCode()) {
@@ -157,13 +166,33 @@ final class PageDriver implements Driver
             return EventResult::error($response->getStatusCode());
         }
 
-        $data = json_decode((string) $response->getContent(), true, 512, \JSON_THROW_ON_ERROR);
+        $chunks = [];
+        if (str_starts_with((string) $response->headers->get('Content-Type'), 'text/event-stream')) {
+            // As the browser: the chunks of a #[Streamed] handler, then the answer, or an error.
+            [$chunks, $frame, $content] = self::frames($content);
+            if (null === $frame) {
+                return EventResult::closed($chunks);
+            }
+
+            if ('error' === $frame) {
+                $error = json_decode($content, true, 512, \JSON_THROW_ON_ERROR);
+                $this->status = \is_array($error) && \is_int($error['status'] ?? null) ? $error['status'] : 500;
+
+                return EventResult::error($this->status)->withChunks($chunks);
+            }
+        }
+
+        $data = json_decode($content, true, 512, \JSON_THROW_ON_ERROR);
         if (!\is_array($data)) {
             throw new \UnexpectedValueException('An event answered with no JSON object.');
         }
 
+        if (true === ($data['reload'] ?? false)) {
+            return EventResult::reload()->withChunks($chunks);
+        }
+
         if (\is_string($data['redirect'] ?? null)) {
-            return EventResult::redirect($this->redirect = $data['redirect'], \is_array($data['events'] ?? null) ? $data['events'] : [], \is_string($data['sender'] ?? null) ? $data['sender'] : null);
+            return EventResult::redirect($this->redirect = $data['redirect'], \is_array($data['events'] ?? null) ? $data['events'] : [], \is_string($data['sender'] ?? null) ? $data['sender'] : null)->withChunks($chunks);
         }
 
         // As the browser: the runs of kept fibers are in the shape before the event, and the
@@ -176,7 +205,44 @@ final class PageDriver implements Driver
 
         $rendered = \is_array($data['rendered'] ?? null) ? array_values(array_filter($data['rendered'], \is_string(...))) : [];
 
-        return EventResult::updates($updates, self::events($data['events'] ?? []), \is_string($data['sender'] ?? null) ? $data['sender'] : null, true === ($data['clearFiles'] ?? false), $rendered, $feedStreams);
+        return EventResult::updates($updates, self::events($data['events'] ?? []), \is_string($data['sender'] ?? null) ? $data['sender'] : null, true === ($data['clearFiles'] ?? false), $rendered, $feedStreams)->withChunks($chunks);
+    }
+
+    public function closeStreamAfter(?int $chunks): void
+    {
+        if (null === $this->stream) {
+            throw new \LogicException('Closing a stream needs `framework.test: true` in the test environment.');
+        }
+
+        $this->closeAfter = $chunks;
+    }
+
+    /**
+     * The frames of the response of a #[Streamed] event (see Phem\Http\EventStream): the data of
+     * its chunks, then the name and the data of the last frame (`answer` or `error`), or null when
+     * the stream closed with no answer.
+     *
+     * @return array{0: list<array<string, mixed>>, 1: string|null, 2: string}
+     */
+    private static function frames(string $content): array
+    {
+        $chunks = [];
+        foreach (explode("\n\n", trim($content)) as $frame) {
+            if (1 !== preg_match('/^event: (\w+)\ndata: (.*)$/s', $frame, $m)) {
+                continue;
+            }
+
+            if ('chunk' !== $m[1]) {
+                return [$chunks, $m[1], $m[2]];
+            }
+
+            $chunk = json_decode($m[2], true, 512, \JSON_THROW_ON_ERROR);
+            if (\is_array($chunk)) {
+                $chunks[] = $chunk;
+            }
+        }
+
+        return [$chunks, null, ''];
     }
 
     /**
@@ -189,8 +255,10 @@ final class PageDriver implements Driver
      * @param list<string>                      $stale
      * @param array<string, mixed>              $extra    the items of the feeds (see dispatch())
      * @param list<string>                      $uploads  the `_phem_uploads[]` parts (see TestUploads)
+     *
+     * @return array{0: Response, 1: string} the response and its content
      */
-    private function post(array $handlers, array $event, array $bound, array $files, bool $withState, array $stale = [], array $extra = [], array $uploads = []): Response
+    private function post(array $handlers, array $event, array $bound, array $files, bool $withState, array $stale = [], array $extra = [], array $uploads = []): array
     {
         $state = $withState ? ['state' => $this->state] : [];
         // As the browser: one id, null for no handler, or a list for a load of many boundaries.
@@ -212,7 +280,9 @@ final class PageDriver implements Driver
             ? Request::create($this->url, 'POST', cookies: $this->cookies->for($this->url), server: ['CONTENT_TYPE' => 'application/json'] + $server, content: $body)
             : Request::create($this->url, 'POST', $parts, $this->cookies->for($this->url), TestFiles::of($files), ['CONTENT_TYPE' => 'multipart/form-data; boundary=phem'] + $server);
 
-        return $this->send($request)[1];
+        [, $response, $content] = $this->send($request);
+
+        return [$response, $content];
     }
 
     public function state(?string $fiber = null): array

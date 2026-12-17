@@ -16,6 +16,7 @@ namespace Phem\Test;
 use Phem\BrowserEventDispatcher;
 use Phem\DependencyInjection\TestPublisherPass;
 use Phem\DependencyInjection\TestServerErrorsPass;
+use Phem\DependencyInjection\TestStreamConnectionPass;
 use Phem\Handler\ObjectIdentifier;
 use Phem\Http\FeedStreams;
 use Phem\Metadata\ComponentMetadata;
@@ -37,6 +38,7 @@ use Phem\Test\Internal\FormSubmission;
 use Phem\Test\Internal\PageDriver;
 use Phem\Test\Internal\ServerErrors;
 use Phem\Test\Internal\TestLogin;
+use Phem\Test\Internal\TestStreamConnection;
 use Phem\Test\Internal\UserRefresher;
 use Phem\Upload\UploadController;
 use Phem\Upload\UploadResolver;
@@ -255,7 +257,9 @@ trait InteractsWithPhem
         $publisher = static::getContainer()->get(TestPublisherPass::ID);
         $updates = $publisher instanceof MemoryPublisher ? $publisher->updates(...) : null;
 
-        $driver = new PageDriver(static::$kernel, $errors, $uri, $server, $browser->jar(), submission: $submission);
+        $stream = static::getContainer()->has(TestStreamConnectionPass::ID) ? static::getContainer()->get(TestStreamConnectionPass::ID) : null;
+
+        $driver = new PageDriver(static::$kernel, $errors, $uri, $server, $browser->jar(), submission: $submission, stream: $stream instanceof TestStreamConnection ? $stream : null);
 
         return new ComponentTester($driver, $browser, $updates);
     }

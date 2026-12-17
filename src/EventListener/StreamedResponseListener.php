@@ -13,21 +13,22 @@ declare(strict_types=1);
 
 namespace Phem\EventListener;
 
-use Phem\Http\PageStream;
+use Phem\Http\LateRequestScope;
 use Symfony\Component\HttpFoundation\Session\SessionUtils;
 use Symfony\Component\HttpKernel\Event\ResponseEvent;
 
 /**
- * The response of a page that streams its `<Suspense>` boundaries (see Phem\Http\PageStream),
- * after the session listener of Symfony: no cache keeps it, and the session starts again before
- * the headers.
+ * A streamed response: a page that streams its `<Suspense>` boundaries (see
+ * Phem\Http\PageStream), or an event with a #[Streamed] handler (see Phem\Http\EventStream). After
+ * the session listener of Symfony: no cache keeps it, and the session starts again before the
+ * headers.
  */
-final class PageStreamListener
+final class StreamedResponseListener
 {
     public function onKernelResponse(ResponseEvent $event): void
     {
         $request = $event->getRequest();
-        if (!$event->isMainRequest() || true !== $request->attributes->get(PageStream::ATTRIBUTE)) {
+        if (!$event->isMainRequest() || true !== $request->attributes->get(LateRequestScope::ATTRIBUTE)) {
             return;
         }
 

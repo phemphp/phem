@@ -258,6 +258,27 @@ final class FlashedEventsTest extends TestCase
         self::assertNull(self::cookie($response));
     }
 
+    public function testMarkAheadSetsTheCookieBeforeTheEventsWait(): void
+    {
+        [$request] = self::request(flash: false);
+        $response = new Response();
+
+        new FlashedEvents()->markAhead($request, $response);
+
+        $cookie = self::cookie($response);
+        self::assertNotNull($cookie, 'a #[Streamed] handler can keep toasts after the headers');
+        self::assertFalse($cookie->isCleared());
+
+        $stateless = new Response();
+        $request->attributes->set('_stateless', true);
+        new FlashedEvents()->markAhead($request, $stateless);
+
+        self::assertNull(self::cookie($stateless));
+        $none = new Response();
+        new FlashedEvents()->markAhead(new Request(), $none);
+        self::assertNull(self::cookie($none), 'no session');
+    }
+
     public function testForgetClearsTheCookieOnlyAfterATake(): void
     {
         [$request] = self::request();

@@ -23,6 +23,7 @@ use Phem\DependencyInjection\TailwindTheme;
 use Phem\DependencyInjection\TestCachePurgerPass;
 use Phem\DependencyInjection\TestPublisherPass;
 use Phem\DependencyInjection\TestServerErrorsPass;
+use Phem\DependencyInjection\TestStreamConnectionPass;
 use Phem\Dom\TailwindClassMerger;
 use Phem\EventListener\LogoutHistoryListener;
 use Phem\EventListener\PageIsGrantedListener;
@@ -381,6 +382,7 @@ final class PhemBundle extends AbstractBundle
         $container->addCompilerPass(new TestPublisherPass());
         $container->addCompilerPass(new TestCachePurgerPass());
         $container->addCompilerPass(new TestServerErrorsPass());
+        $container->addCompilerPass(new TestStreamConnectionPass());
         $container->addCompilerPass(new DirectUploaderPass());
         $container->addCompilerPass(new LoginCheckPathPass());
     }

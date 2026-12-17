@@ -170,6 +170,7 @@ $this->visit('/checkout')
 | `assertDispatched($name)`, `assertDispatched($name, $detail)`, `assertNotDispatched($name)` | A browser event from `$reply->dispatch()` |
 | `assertToast($message)`, `assertToast($message, ToastType::Error)`, `assertToast($message, title: 'Export complete')` | A toast from `$reply->toast`, `Phem\Toasts` or an `addFlash()` (or a pushed toast, after `receive()`), with its type and title. After `visit()`, the toasts that the page shows when it loads |
 | `assertAnnounced($message)` | A screen reader message from `$reply->announce()`, `Phem\Announcements`, or a `phem:announce` element |
+| `assertStreamed($target, $text)`, `assertNotStreamed($target)` | The text that a `#[Streamed]` handler sent to a `phem:stream` element, before the morph (see [Test a Streamed Handler](#test-a-streamed-handler)) |
 
 To read values directly, use `html()`, `text()`, `state()`, `url()`, `cookies()` (pages only), and `document()` (a `Dom\HTMLDocument`). `url()` returns the URL the browser shows, with the `#[Url]` query string.
 
@@ -202,6 +203,31 @@ self::assertFalse($reply->clearsFiles());
 ```
 
 For toasts and browser events, use the tester's `assertToast()` and `assertDispatched()`.
+
+### Test a Streamed Handler
+
+A [`#[Streamed]` handler](events.md#stream-a-handlers-output) sends chunks before its answer, and the morph usually empties the `phem:stream` element again. `assertStreamed()` checks the text the element showed just before the morph, with all the chunks of the last action applied:
+
+```php
+$this->mount(ChatBox::class)
+    ->submit('form', ['question' => 'Who was Marie Curie?'])
+    ->assertStreamed('answer', 'Marie Curie was a physicist')
+    ->assertSee('Marie Curie was a physicist');
+```
+
+The text must match the whole content, with the white space collapsed. When several components have the same target name, pass a selector of an element in the right one: `assertStreamed('answer', 'Hi', in: '#support-chat')`. A chunk to a name that the component doesn't have fails the test.
+
+To test a Stop button, or a user who closes the tab, call `closeStreamAfter()` before the action. The browser closes the stream after that many chunks: the `append()` that sends the last of them throws `Phem\StreamClosed`, and the page gets no answer, so it keeps its state from before the event:
+
+```php
+$this->mount(ChatBox::class)
+    ->closeStreamAfter(1)
+    ->submit('form', ['question' => 'Who was Marie Curie?'])
+    ->assertStreamed('answer', 'Marie')
+    ->assertDontSee('was a physicist');
+```
+
+It applies to the next event only.
 
 ## Test Real-Time Updates
 

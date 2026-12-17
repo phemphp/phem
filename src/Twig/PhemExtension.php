@@ -58,6 +58,8 @@ final class PhemExtension extends AbstractExtension
             new TwigFunction('phem_on', [PhemRuntime::class, 'on'], $safe),
             new TwigFunction('phem_loading', [PhemRuntime::class, 'loading'], $safe),
             new TwigFunction('phem_progress', [PhemRuntime::class, 'progress'], $safe),
+            new TwigFunction('phem_cancel', [PhemRuntime::class, 'cancel'], $safe),
+            new TwigFunction('phem_stream', [Attributes::class, 'streamTarget'], $safe),
             new TwigFunction('phem_bind', [PhemRuntime::class, 'bind'], $safe),
             new TwigFunction('phem_bound', [PhemRuntime::class, 'bound']),
             new TwigFunction('phem_error', [PhemRuntime::class, 'error']),

@@ -1,0 +1,78 @@
+<?phem
+
+namespace App\Ui\Stream;
+
+use Phem\Attribute\{Component, Page, State, Streamed};
+use Phem\{Node, Reply};
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
+
+use function App\Ui\Layout\Document;
+
+// A handler that streams its answer while it runs (see Phem\ReplyStream), one that changes no
+// state, and one that is denied after its first chunk.
+#[Component]
+final class Assistant
+{
+    /** @var list<string> */
+    #[State] public array $answers = [];
+
+    #[Streamed]
+    public function ask(Reply $reply): void
+    {
+        $answer = '';
+        foreach (['Marie ', 'Curie ', 'was a ', 'physicist'] as $token) {
+            $reply->stream->append('answer', $token);
+            $answer .= $token;
+        }
+
+        $reply->stream->append('log', <li>{{ answer|length }} <b>characters</b></li>);
+        $this->answers[] = $answer;
+    }
+
+    // It changes no state: the morph still shows the server render of the log.
+    #[Streamed]
+    public function rows(Reply $reply): void
+    {
+        $reply->stream->append('log', <li>SKU-1</li>);
+    }
+
+    #[Streamed]
+    public function fail(Reply $reply): void
+    {
+        $reply->stream->append('answer', 'Marie');
+
+        throw new AccessDeniedHttpException();
+    }
+
+    public function render(): Node
+    {
+        return (
+            <section>
+                <ol>
+                    {% for answer in answers %}
+                        <li key={{ loop.index0 }}>{{ answer }}</li>
+                    {% endfor %}
+                </ol>
+                <p id="answer" phem:stream="answer"><i>Ask me</i></p>
+                <ul id="log" phem:stream="log"></ul>
+                <button id="ask" onClick={{ ask }}>Ask</button>
+                <button id="rows" onClick={{ rows }}>Rows</button>
+                <button id="fail" onClick={{ fail }}>Fail</button>
+                <button id="stop" type="button" phem:cancel={{ ask }} phem:loading={{ ask }}>Stop</button>
+            </section>
+        );
+    }
+}
+
+#[Page('/stream')]
+final class StreamPage
+{
+    public function render(): Node
+    {
+        return (
+            <Document>
+                <Assistant />
+            </Document>
+        );
+    }
+}

@@ -1,0 +1,38 @@
+---
+source: crates/phemc-codegen/tests/compile.rs
+expression: f.php
+---
+<?php /* compiled by phemc from Ui/Common/ChatBox.phem; do not edit */
+
+namespace App\Ui\Common;
+
+use Phem\Attribute\{Component, State, Streamed};
+use Phem\{Node, Reply};
+
+#[Component]
+final class ChatBox
+{
+    #[State] public array $messages = [];
+    #[State] public string $target = 'log';
+
+    #[Streamed]
+    public function ask(Reply $reply): void
+    {
+        $reply->stream->append('answer', 'Hello');
+    }
+
+    public function render(): Node
+    {
+        $stop = ['phem:cancel' => $this->ask(...), 'phem:stream' => 'status'];
+
+        return (
+            new \Phem\Element('Ui/Common/ChatBox.0.twig', ['target' => $this->target, 'ask' => $this->ask(...), 'stop' => $stop])
+
+
+
+
+
+
+        );
+    }
+}

@@ -62,21 +62,31 @@ export async function upload(file, mode, onBytes = () => {}, options = {}) {
 }
 
 // Sends a body with XHR, so `onProgress(loaded, total)` gets the progress of the upload (`fetch`
-// cannot give it). Resolves with a Response, as `fetch()`, or rejects with a TypeError for a
-// network error.
-export function sendXhr(method, url, headers, body, onProgress) {
+// cannot give it). Resolves with a Response, as `fetch()`, when the headers come: its body comes
+// in parts, as the server sends them (the answer of a #[Streamed] handler, see
+// phem_event_stream.js). Rejects with a TypeError for a network error, or with the reason of
+// `signal` when it aborts the request.
+export function sendXhr(method, url, headers, body, onProgress, signal = null) {
   return new Promise((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(signal.reason)
+      return
+    }
+
     const xhr = new XMLHttpRequest()
-    const fail = () => reject(new TypeError("Network request failed"))
+    const encoder = new TextEncoder()
+    // The body of the Response, and the length of the text that it got.
+    let stream = null
+    let responded = false
+    let read = 0
+    const fail = (error) => {
+      if (stream) stream.error(error)
+      else reject(error)
+    }
 
-    xhr.open(method, url)
-    for (const [name, value] of Object.entries(headers)) xhr.setRequestHeader(name, value)
-    xhr.responseType = "blob"
-
-    // Before send(): a listener that comes later gets no progress.
-    xhr.upload.addEventListener("progress", (e) => onProgress(e.loaded, e.lengthComputable ? e.total : 0))
-    xhr.addEventListener("load", () => {
-      if (xhr.status < 200) return fail()
+    const respond = () => {
+      if (responded || xhr.status < 200) return
+      responded = true
 
       const responseHeaders = new Headers()
       for (const line of xhr.getAllResponseHeaders().split(/\r?\n/)) {
@@ -84,13 +94,43 @@ export function sendXhr(method, url, headers, body, onProgress) {
         if (colon > 0) responseHeaders.append(line.slice(0, colon).trim(), line.slice(colon + 1).trim())
       }
 
-      const body = [204, 205, 304].includes(xhr.status) ? null : xhr.response
+      // A stop of the read (see readFrames()) stops the request.
+      const body = [204, 205, 304].includes(xhr.status) ? null : new ReadableStream({ start: (controller) => (stream = controller), cancel: () => xhr.abort() })
       resolve(new Response(body, { status: xhr.status, statusText: xhr.statusText, headers: responseHeaders }))
+    }
+
+    // The text that came since the last part.
+    const push = () => {
+      const text = xhr.response ?? ""
+      if (!stream || text.length <= read) return
+
+      stream.enqueue(encoder.encode(text.slice(read)))
+      read = text.length
+    }
+
+    xhr.open(method, url)
+    for (const [name, value] of Object.entries(headers)) xhr.setRequestHeader(name, value)
+    xhr.responseType = "text"
+
+    // Before send(): a listener that comes later gets no progress.
+    xhr.upload.addEventListener("progress", (e) => onProgress(e.loaded, e.lengthComputable ? e.total : 0))
+    xhr.addEventListener("readystatechange", () => {
+      // HEADERS_RECEIVED (2) and later.
+      if (xhr.readyState >= 2) respond()
+    })
+    xhr.addEventListener("progress", push)
+    xhr.addEventListener("load", () => {
+      if (xhr.status < 200) return fail(new TypeError("Network request failed"))
+
+      respond()
+      push()
+      stream?.close()
     })
 
-    xhr.addEventListener("error", fail)
-    xhr.addEventListener("abort", fail)
-    xhr.addEventListener("timeout", fail)
+    xhr.addEventListener("error", () => fail(new TypeError("Network request failed")))
+    xhr.addEventListener("abort", () => fail(signal?.aborted ? signal.reason : new TypeError("Network request failed")))
+    xhr.addEventListener("timeout", () => fail(new TypeError("Network request failed")))
+    signal?.addEventListener("abort", () => xhr.abort(), { once: true })
 
     xhr.send(body)
   })

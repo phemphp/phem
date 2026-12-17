@@ -33,6 +33,8 @@ import { OfflineQueue } from "./phem_offline_queue.js"
 import { TabSync } from "./phem_tab_sync.js"
 import { keepFlash, takeFlash } from "./phem_flash.js"
 import { UPLOAD_MODES, UploadFailed, sendXhr, upload } from "./phem_upload.js"
+// The answer of a #[Streamed] handler (see Phem\Http\EventStream).
+import { IdleTimeout, isEventStream, readFrames, StreamTargets } from "./phem_event_stream.js"
 
 const TEXT_INPUTS = new Set(["text", "search", "email", "url", "tel", "password", "number", "date", "time", "datetime-local", "month", "week", "color", "range"])
 
@@ -586,6 +588,9 @@ function changesData(handler, event) {
 // the component renders a text, more than one element or another component.
 const FIBER = "data-phem-c"
 
+// The timeout of the request of a response (see IdleTimeout): a stream restarts it at each part.
+const idleTimeouts = new WeakMap()
+
 // The wait before a refresh: the refreshes that come in this time go in one event.
 const REFRESH_WAIT = 50
 
@@ -1132,6 +1137,9 @@ export default class PhemController extends Controller {
     // The events of the user in the queue, in their order: they keep their bound values while one
     // of them waits for the connection, and the offline queue keeps them (see saveOfflineQueue()).
     this.jobs = new Set()
+    // All the events in the queue, also the events of the browser: a `phem:cancel` click stops
+    // them (see cancelEvents()).
+    this.queued = new Set()
     // The job that runs now (see waitOnline()).
     this.runningJob = null
     this.offlineQueue = this.offlineQueueValue && OfflineQueue.supported() ? new OfflineQueue() : null
@@ -2045,6 +2053,12 @@ export default class PhemController extends Controller {
 
     const type = eventType(event)
 
+    // `phem:cancel`: the click stops the events of the handler, with no request.
+    if (event.type === "click") {
+      const cancel = event.target.closest?.("[data-phem-cancel]")
+      if (cancel && this.element.contains(cancel)) this.cancelEvents(cancel)
+    }
+
     // An element is a drop target only when its dragover is cancelled: the drop must find its
     // handler, also through a `phem:stop` element (see handlerElement()).
     if (event.type === "dragover" && this.handlerElement({ type: "drop", target: event.target })) event.preventDefault()
@@ -2269,7 +2283,8 @@ export default class PhemController extends Controller {
     const group = payload.live ? (this.boundFields(handler)[0] ?? el) : el
     const waiting = coalesce ? (this.waiting.get(group) ?? new Map()) : null
     const old = waiting?.get(attr)
-    if (old && old.handler === handler) {
+    // A `phem:cancel` click stopped the waiting event: the new event waits on its own.
+    if (old && old.handler === handler && !old.cancelled) {
       old.payload = payload
       for (const id of ids) old.ids.add(id)
       if (end) old.ends.push(end)
@@ -2284,7 +2299,9 @@ export default class PhemController extends Controller {
 
     // `bound` is the bound values of the event: from the time the browser went offline for an
     // event that waits, so the values that the user types later go with the later events.
-    const job = { handler, payload, ids, ends: end ? [end] : [], bound: replay?.bound ?? null, offline: false, left: false, replay }
+    // `abort` stops the request of the event (see cancelEvents()).
+    const job = { el, handler, payload, ids, ends: end ? [end] : [], bound: replay?.bound ?? null, offline: false, left: false, replay, abort: new AbortController(), cancelled: false }
+    this.queued.add(job)
     let ok = false
     if (coalesce) {
       waiting.set(attr, job)
@@ -2318,6 +2335,12 @@ export default class PhemController extends Controller {
         // layout (another run), or the server did not take an earlier event of the same replay.
         if (job.left || run !== this.run || job.replay?.segment.dropped) return
 
+        // A `phem:cancel` click stopped the event while it waited: it does not go.
+        if (job.cancelled) {
+          this.notify(el, job.handler, "drop", { ids: [...job.ids] })
+          return
+        }
+
         // An event that waited for an event that redirected: the page leaves, and the event would
         // run on the server again (a second click on "Pay" while the first one runs).
         if (this.leaving) {
@@ -2337,6 +2360,7 @@ export default class PhemController extends Controller {
         console.error("[phem]", e)
       })
       .finally(() => {
+        this.queued.delete(job)
         if (this.runningJob === job) this.runningJob = null
         if (job.replay) {
           job.replay.segment.done++
@@ -2571,6 +2595,9 @@ export default class PhemController extends Controller {
 
     const controls = new Map()
     for (const control of form.elements) {
+      // The Stop button of the event stays usable.
+      if (control.hasAttribute("data-phem-cancel")) continue
+
       const lock = lockControl(control)
       if (lock) controls.set(control, lock)
     }
@@ -2621,16 +2648,43 @@ export default class PhemController extends Controller {
   // the handler as a prop, and send the event or show the element. With `upload`, only an event
   // with files matches.
   runningEvent(el, scope, upload = false) {
-    const fiber = scope.slice(0, scope.indexOf("."))
-    const fingerprint = scope.slice(fiber.length + 1)
-
     for (const event of this.running) {
-      const { handler, el: source } = event
-      if ((upload && !event.upload) || handler.slice(handler.indexOf(".") + 1).split("~")[0] !== fingerprint) continue
-      if (handler.startsWith(`${fiber}.`) || this.componentRoot(scope).contains(source) || this.componentRoot(handler).contains(el)) return event
+      if (upload && !event.upload) continue
+      if (this.inScope(el, scope, event.handler, event.el)) return event
     }
 
     return null
+  }
+
+  // True when the event of `handler`, sent by `source`, has the scope of the element `el` (see
+  // runningEvent()).
+  inScope(el, scope, handler, source) {
+    const fiber = scope.slice(0, scope.indexOf("."))
+    const fingerprint = scope.slice(fiber.length + 1)
+    if (handler === null || handler.slice(handler.indexOf(".") + 1).split("~")[0] !== fingerprint) return false
+
+    return handler.startsWith(`${fiber}.`) || this.componentRoot(scope).contains(source) || this.componentRoot(handler).contains(el)
+  }
+
+  // `phem:cancel={{ ask }}`: stops the `ask` events of the scope of the element. An event that
+  // runs stops its request: the next `append()` of the handler throws Phem\StreamClosed on the
+  // server, the `phem:stream` elements get their content back, and `phem:done` has
+  // `cancelled: true`. An event that waits in the queue does not go (`phem:drop`).
+  cancelEvents(el) {
+    const scope = el.getAttribute("data-phem-cancel")
+    if (!scope) return
+
+    let saved = false
+    for (const job of this.queued) {
+      if (job.cancelled || !this.inScope(el, scope, job.handler, job.el)) continue
+
+      job.cancelled = true
+      job.abort.abort(new DOMException("The user stopped the event.", "AbortError"))
+      // The offline queue does not send it after a reload.
+      saved = this.jobs.delete(job) || saved
+    }
+
+    if (saved) this.saveOfflineQueue()
   }
 
   isLoading(el) {
@@ -2803,11 +2857,17 @@ export default class PhemController extends Controller {
     const failed = (status) => notify("done", { ok: false, status })
     let response
     try {
-      response = await this.fetchEvent(handler, event, bound, onProgress)
+      response = await this.fetchEvent(handler, event, bound, onProgress, job?.abort.signal ?? null)
     } catch (e) {
       beforeRender()
       // The next load of the page sends the event (see disconnect()).
       if (e instanceof PageLeft) return
+
+      // A `phem:cancel` click stopped the request: no error message.
+      if (job?.cancelled) {
+        notify("done", { ok: false, status: null, cancelled: true })
+        return
+      }
 
       // The root left the page while the event ran: no error message on another page.
       if (this.inactive || !this.element.isConnected || run !== this.run) {
@@ -2821,7 +2881,9 @@ export default class PhemController extends Controller {
       return
     }
 
-    beforeRender()
+    // The answer of a #[Streamed] handler: the locks stay until the end of the stream.
+    const streamed = response.ok && isEventStream(response)
+    if (!streamed) beforeRender()
     logProfile(handler, event, response)
 
     // The root left the page while the event ran (a modal that closed, a visit): its answer has no
@@ -2835,34 +2897,51 @@ export default class PhemController extends Controller {
       return true
     }
 
-    if (left()) return
-
-    if (response.status === 409 && replay) {
-      // The page shows the render of the state of now: a reload does not help.
-      failed(409)
-      this.dropReplay(replay, 409)
+    if (left()) {
+      // The handler of a stream stops at its next chunk (see Phem\StreamClosed).
+      idleTimeouts.get(response)?.stop()
+      if (streamed) response.body?.cancel().catch(() => {})
       return
     }
 
-    if (response.status === 409) {
-      // The state is not valid any more (a new build, or a new secret), or the page that a
-      // refresh renders is not there any more (a 404 of its render): load the page again. A
-      // refresh comes from a push, not from the user: it does not drop the changes of a
-      // `data-phem-guard`, it shows the error, and the user can copy the changes first.
-      failed(409)
-      if (event.refresh && this.unsavedGuard()) this.showError(handler, 409, ids)
-      else this.reload()
-      return
+    // The end of an event that the server did not take, with its status: no morph.
+    const refused = (status, retryAfter = null, text = "") => {
+      if (status === 409 && replay) {
+        // The page shows the render of the state of now: a reload does not help.
+        failed(409)
+        this.dropReplay(replay, 409)
+        return
+      }
+
+      if (status === 409) {
+        // The state is not valid any more (a new build, or a new secret), or the page that a
+        // refresh renders is not there any more (a 404 of its render): load the page again. A
+        // refresh comes from a push, not from the user: it does not drop the changes of a
+        // `data-phem-guard`, it shows the error, and the user can copy the changes first.
+        failed(409)
+        if (event.refresh && this.unsavedGuard()) this.showError(handler, 409, ids)
+        else this.reload()
+        return
+      }
+
+      if (status === 429) {
+        // A #[RateLimit] of the page: the server did not run the handler, and the page does not
+        // change. `phem:rate-limited` tells the page, with the seconds to wait (`Retry-After`).
+        const detail = { handler, retryAfter }
+        console.warn("[phem] too many events: the event was dropped", detail)
+        this.componentRoot(handler).dispatchEvent(new CustomEvent("phem:rate-limited", { detail, bubbles: true }))
+        failed(429)
+        return
+      }
+
+      console.error(`[phem] event failed (${status})`, text)
+      this.showError(handler, status, ids)
+      failed(status)
     }
 
-    if (response.status === 429) {
-      // A #[RateLimit] of the page: the server did not run the handler, and the page does not
-      // change. `phem:rate-limited` tells the page, with the seconds to wait (`Retry-After`).
+    if (response.status === 409 || response.status === 429) {
       const retryAfter = Number.parseInt(response.headers.get("Retry-After") ?? "", 10)
-      const detail = { handler, retryAfter: Number.isNaN(retryAfter) ? null : retryAfter }
-      console.warn("[phem] too many events: the event was dropped", detail)
-      this.componentRoot(handler).dispatchEvent(new CustomEvent("phem:rate-limited", { detail, bubbles: true }))
-      failed(429)
+      refused(response.status, Number.isNaN(retryAfter) ? null : retryAfter)
       return
     }
 
@@ -2870,26 +2949,68 @@ export default class PhemController extends Controller {
       const text = await response.text()
       if (left()) return
 
-      console.error(`[phem] event failed (${response.status})`, text)
-      this.showError(handler, response.status, ids)
-      failed(response.status)
+      refused(response.status, null, text)
       return false
     }
 
-    // A PHP error that PHP prints before the handler (an HTML page with a 200) is not an answer.
-    const text = await response.text()
-    if (left()) return
+    // The chunks of a #[Streamed] handler go into their `phem:stream` elements while it runs. The
+    // last frame has the answer, or the status of an error.
+    const targets = streamed ? new StreamTargets(this.element) : null
+    let text
+    if (streamed) {
+      const frame = await this.readStream(response, handler, targets)
+      beforeRender()
+      if (left()) return
+
+      // A `phem:cancel` click stopped the stream: no error message, and no answer.
+      if (job?.cancelled) {
+        targets.restore()
+        notify("done", { ok: false, status: null, cancelled: true })
+        return
+      }
+
+      if (frame.error) {
+        targets.restore()
+        console.error("[phem] event failed (the stream ended with no answer)", frame.error)
+        this.showError(handler, null, ids)
+        failed(null)
+        return
+      }
+
+      if (frame.event === "error") {
+        targets.restore()
+        const { status = 500, retryAfter = null } = JSON.parse(frame.data)
+        refused(status, retryAfter)
+        return
+      }
+
+      text = frame.data
+    } else {
+      // A PHP error that PHP prints before the handler (an HTML page with a 200) is not an answer.
+      text = await response.text()
+      idleTimeouts.get(response)?.stop()
+      if (left()) return
+    }
 
     let data
     try {
       data = JSON.parse(text)
     } catch {
+      targets?.restore()
       console.error(`[phem] event failed (${response.status}): the response is not JSON`, text)
       this.showError(handler, response.status, ids)
       failed(response.status)
       return
     }
 
+    // The state is not valid any more: in a stream, the status of the response is 200 already.
+    if (data.reload === true) {
+      targets?.restore()
+      refused(409)
+      return
+    }
+
+    targets?.end()
     this.hideError()
 
     // A handler that cleared the history (`$reply->clearHistory()`): the header stays when a
@@ -3025,6 +3146,31 @@ export default class PhemController extends Controller {
       this.loadBoundaries()
       this.watchTriggers()
     }, renderFailed)
+  }
+
+  // Reads the stream of a #[Streamed] handler: applies its chunks, and returns its last frame
+  // (`answer` or `error`), or `{error}` when the stream broke or ended with no answer (the
+  // network, a timeout, a `phem:cancel` click). The page applies no chunk after it left.
+  async readStream(response, handler, targets) {
+    const run = this.run
+    const idle = idleTimeouts.get(response)
+
+    try {
+      for await (const frame of readFrames(response.body, () => idle?.restart())) {
+        if (frame.event !== "chunk") return frame
+        if (this.inactive || !this.element.isConnected || run !== this.run) return { error: new Error("the page left") }
+
+        const chunk = JSON.parse(frame.data)
+        const el = targets.apply(chunk)
+        el?.dispatchEvent(new CustomEvent("phem:chunk", { detail: { handler, target: chunk.target }, bubbles: true }))
+      }
+
+      return { error: new Error("the stream ended with no answer") }
+    } catch (e) {
+      return { error: e }
+    } finally {
+      idle?.stop()
+    }
   }
 
   // The server ran the handler of an event: the other tabs of this page refresh (see TabSync). Not
@@ -3216,7 +3362,7 @@ export default class PhemController extends Controller {
   // Posts the event with only the signature of a large state. When the server does not have the
   // state (a 409 with `{"state": "required"}`), posts it again with the state. A small state (see
   // `stateInline`) and an event with files always go with the event.
-  async fetchEvent(handler, event, bound = {}, onProgress = null) {
+  async fetchEvent(handler, event, bound = {}, onProgress = null, cancel = null) {
     if (event.files?.some(([, , mode]) => mode)) {
       try {
         event = await this.uploadFirst(event, onProgress)
@@ -3234,19 +3380,20 @@ export default class PhemController extends Controller {
     }
 
     const withState = Boolean(event.files?.length || event.uploads?.length) || this.state.length < this.stateInlineValue
-    const response = await this.fetchWithRetry(handler, event, bound, onProgress, withState)
+    const response = await this.fetchWithRetry(handler, event, bound, onProgress, withState, cancel)
     if (withState || response.status !== 409) return response
 
     const data = await response.clone().json().catch(() => null)
     if (data?.state !== "required") return response
 
-    return this.fetchWithRetry(handler, event, bound, onProgress, true)
+    return this.fetchWithRetry(handler, event, bound, onProgress, true, cancel)
   }
 
   // Posts the event. Sends it again after a network error, a 502 or a 503, with a longer wait
   // each time. The last try returns its response, or throws its network error. An event with
-  // files goes with XHR when `onProgress` wants the progress of the upload.
-  async fetchWithRetry(handler, event, bound, onProgress, withState) {
+  // files goes with XHR when `onProgress` wants the progress of the upload. The `cancel` signal
+  // stops the request (see cancelEvents()).
+  async fetchWithRetry(handler, event, bound, onProgress, withState, cancel = null) {
     // The file inputs stay in the page (see clearFiles()).
     const { files = [], uploads = [], uploadTotal, fileInputs, stale = [], loads = null, item = null, feeds = [], ...data } = event
 
@@ -3286,14 +3433,27 @@ export default class PhemController extends Controller {
         for (const [field, token] of uploads) body.append("_phem_uploads[]", JSON.stringify({ field, token }))
       }
 
+      // The timeout counts the time with no part of the answer: a stream restarts it (see
+      // readStream()).
+      const idle = !files.length && this.timeoutValue > 0 ? new IdleTimeout(this.timeoutValue, cancel) : null
       try {
         // The URL of the page of this root: always the same origin (the URL of the browser, or the
         // URL of a same-origin link, see phem_modal_route.js).
-        const signal = !files.length && this.timeoutValue > 0 ? AbortSignal.timeout(this.timeoutValue) : undefined
-        response = files.length && onProgress ? await sendXhr("POST", url, headers, body, onProgress) : await fetch(url, { method: "POST", headers, body, signal })
+        const signal = idle?.signal ?? cancel ?? undefined
+        response = files.length && onProgress ? await sendXhr("POST", url, headers, body, onProgress, cancel) : await fetch(url, { method: "POST", headers, body, signal })
       } catch (e) {
         error = e
       }
+
+      // A stopped request is not tried again.
+      if (cancel?.aborted) {
+        idle?.stop()
+        if (error) throw error
+        return response
+      }
+
+      if (response && idle) idleTimeouts.set(response, idle)
+      else idle?.stop()
 
       const retryAfter = Number.parseInt(response?.headers.get("Retry-After") ?? "", 10) * 1000
       // A try with no answer in time is not tried again: the server can still run the handler.
@@ -3304,6 +3464,7 @@ export default class PhemController extends Controller {
         return response
       }
 
+      idle?.stop()
       let delay = this.retryDelayValue * 2 ** attempt
       if (!Number.isNaN(retryAfter)) delay = Math.max(delay, retryAfter)
       console.warn(`[phem] event failed (${error ? "network error" : response.status}), new try in ${delay} ms`)

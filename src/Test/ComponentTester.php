@@ -27,6 +27,7 @@ use Phem\Test\Internal\Driver;
 use Phem\Test\Internal\EventResult;
 use Phem\Test\Internal\FormSubmission;
 use Phem\Test\Internal\RequiredFields;
+use Phem\Test\Internal\StreamDriver;
 use Phem\Test\Internal\StreamTopics;
 use Phem\Test\Internal\Text;
 use Phem\Toast;
@@ -76,6 +77,13 @@ final class ComponentTester
      * @var list<string>
      */
     private array $announced = [];
+    /**
+     * The `phem:stream` elements that the #[Streamed] handlers of the last action changed, as the
+     * browser shows them before the morph of the answer.
+     *
+     * @var list<array{fiber: string, target: string, text: string}>
+     */
+    private array $streamed = [];
     /**
      * The bound fields (`phem:bind`) that the user changed: key => the fields of the key, with a
      * function that gives back the server value.
@@ -810,6 +818,123 @@ final class ComponentTester
         return $this;
     }
 
+    /**
+     * Asserts that a #[Streamed] handler of the last action sent this text to a
+     * `phem:stream="<target>"` element, as the browser shows it before the morph of the answer
+     * (white space collapses). `$in` is a selector of an element of the component, when
+     * more than one component has the target.
+     */
+    public function assertStreamed(string $target, string $content, ?string $in = null): self
+    {
+        $texts = $this->streamedTexts($target, $in);
+        Assert::assertNotSame([], $texts, \sprintf('The last action streamed nothing to "%s".', $target));
+        Assert::assertContains(Text::normalize($content), $texts, \sprintf('The last action did not stream "%s" to "%s" (it streamed "%s").', $content, $target, implode('", "', $texts)));
+
+        return $this;
+    }
+
+    /**
+     * Asserts that no #[Streamed] handler of the last action sent a chunk to a
+     * `phem:stream="<target>"` element.
+     */
+    public function assertNotStreamed(string $target, ?string $in = null): self
+    {
+        Assert::assertSame([], $this->streamedTexts($target, $in), \sprintf('The last action streamed to "%s".', $target));
+
+        return $this;
+    }
+
+    /**
+     * The browser closes the stream of the next #[Streamed] event after this number of chunks,
+     * as a click on a `phem:cancel` element does: the `append()` that sends the last of them
+     * throws Phem\StreamClosed, and the page gets no answer.
+     */
+    public function closeStreamAfter(int $chunks): self
+    {
+        if ($chunks < 1) {
+            throw new \InvalidArgumentException(\sprintf('A stream closes after 1 chunk or more, %d given.', $chunks));
+        }
+
+        if (!$this->driver instanceof StreamDriver) {
+            throw new \LogicException('This page has no events that stream.');
+        }
+
+        $this->driver->closeStreamAfter($chunks);
+
+        return $this;
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function streamedTexts(string $target, ?string $in): array
+    {
+        $fiber = null !== $in ? $this->element($in)->closest('[data-phem-c]')?->getAttribute('data-phem-c') : null;
+        $texts = [];
+        foreach ($this->streamed as $streamed) {
+            if ($target === $streamed['target'] && (null === $fiber || $fiber === $streamed['fiber'])) {
+                $texts[] = $streamed['text'];
+            }
+        }
+
+        return $texts;
+    }
+
+    /**
+     * Applies the chunks of a #[Streamed] handler as the browser does, to copies of their
+     * `phem:stream` elements: the morph of the answer comes next, and a failed event puts the
+     * elements back.
+     *
+     * @param list<array<string, mixed>> $chunks
+     *
+     * @return list<array{fiber: string, target: string, text: string}>
+     */
+    private function streamChunks(array $chunks): array
+    {
+        /** @var array<string, array{0: string, 1: string, 2: Element}> $copies */
+        $copies = [];
+        foreach ($chunks as $chunk) {
+            $fiber = (string) ($chunk['fiber'] ?? '');
+            $target = (string) ($chunk['target'] ?? '');
+            $key = $fiber.' '.$target;
+            if (!isset($copies[$key])) {
+                $element = $this->streamTarget($fiber, $target) ?? Assert::fail(\sprintf('A #[Streamed] handler sent a chunk to "%s", but its component has no `phem:stream="%s"` element.', $target, $target));
+                $copy = $element->cloneNode(true);
+                \assert($copy instanceof Element);
+                $copies[$key] = [$fiber, $target, $copy];
+            }
+
+            $copy = $copies[$key][2];
+            if (true === ($chunk['replace'] ?? false)) {
+                $copy->replaceChildren();
+            }
+
+            if (isset($chunk['html'])) {
+                $copy->append(...$this->nodes((string) $chunk['html'], $copy));
+            } else {
+                $copy->append((string) ($chunk['text'] ?? ''));
+            }
+        }
+
+        return array_map(static fn (array $copy): array => ['fiber' => $copy[0], 'target' => $copy[1], 'text' => Text::normalize($copy[2]->textContent ?? '')], array_values($copies));
+    }
+
+    /**
+     * The `phem:stream="<target>"` element of a component, not of a component in it.
+     */
+    private function streamTarget(string $fiber, string $target): ?Element
+    {
+        $root = $this->component($fiber);
+        $scope = $root ?? $this->document;
+        foreach ($scope->querySelectorAll('[data-phem-stream="'.$target.'"]') as $element) {
+            if ($element->closest('[data-phem-c]') === $root) {
+                return $element;
+            }
+        }
+
+        return null;
+    }
+
     // --- The browser -----------------------------------------------------------------------
 
     /**
@@ -846,6 +971,7 @@ final class ComponentTester
     {
         $this->dispatched = [];
         $this->announced = [];
+        $this->streamed = [];
 
         // As the browser: only an event of the user announces the new texts of `phem:announce`,
         // not a refresh and not the events of the browser (see BROWSER_EVENTS).
@@ -866,6 +992,13 @@ final class ComponentTester
             $this->status = $result->status;
             $this->redirect = $result->redirect;
             $this->reload = $result->reload;
+            array_push($this->streamed, ...$this->streamChunks($result->chunks));
+
+            if ($result->closed) {
+                // The browser closed the stream (see closeStreamAfter()): no answer, no morph.
+                $this->dispatched = [];
+                break;
+            }
 
             if (200 !== $result->status) {
                 // The event failed: the next events do not run, and the browser events of the

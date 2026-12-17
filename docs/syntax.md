@@ -457,6 +457,8 @@ A `phem:*` attribute adds Phem behavior to an element:
 | `phem:prefetch="mode"` | On a link: when Turbo loads the linked page before the click. `"mount"` loads it when the link shows, `{{ false }}` turns the prefetch off, and `"hover"` is the default. See [Prefetch the linked page](pages.md#prefetch-the-linked-page) |
 | `phem:keep-scroll` | On a scrolling element: keeps the visible content in place across renders. `phem:keep-scroll="end"` also sticks to the end when the user is at the end (a chat). See [Keep the scroll position](feeds.md#keep-the-scroll-position-of-a-list) |
 | `phem:progress={{ handler }}` | Shows a file upload's progress. See [File uploads](forms.md#accept-file-uploads) |
+| `phem:stream="name"` | The element that gets the chunks a `#[Streamed]` handler of its component sends to `name` while it runs. See [Stream a handler's output](events.md#stream-a-handlers-output) |
+| `phem:cancel={{ handler }}` | A click stops the stream of a `#[Streamed]` handler, with no request. See [Stop a stream](events.md#stop-a-stream) |
 | `phem:feed={{ prop }}` | Renders a `Feed` property: the element holds one `{% for %}` loop over the feed, with one element per item, and the browser keeps the items. See [Feeds](feeds.md) |
 
 The on/off directives (`phem:live`, `phem:stop`, `phem:prevent`, `phem:lock`, `phem:scroll-into-view`, `phem:announce` and `phem:modal`) aren't like a plain `data-*` attribute: `phem:announce={{ false }}` renders nothing, not `data-phem-announce="false"`, and `true` renders the bare attribute.

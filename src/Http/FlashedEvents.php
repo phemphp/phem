@@ -160,13 +160,21 @@ final class FlashedEvents
             return;
         }
 
-        $response->headers->setCookie(Cookie::create(self::COOKIE)
-            ->withValue('1')
-            ->withExpires(time() + self::MAX_AGE)
-            ->withPath(self::path($request))
-            ->withSecure($request->isSecure())
-            ->withHttpOnly(true)
-            ->withSameSite(Cookie::SAMESITE_LAX));
+        $response->headers->setCookie(self::cookie($request));
+    }
+
+    /**
+     * Sets the cookie before the events are known: the response of a #[Streamed] handler sends
+     * its headers before the handler runs (see Phem\Http\EventStream), and a redirect out of the
+     * pages keeps the toasts in the session then (see keep()).
+     */
+    public function markAhead(Request $request, Response $response): void
+    {
+        if (!$request->hasSession() || self::skips($request)) {
+            return;
+        }
+
+        $response->headers->setCookie(self::cookie($request));
     }
 
     /**
@@ -245,6 +253,20 @@ final class FlashedEvents
     /**
      * The path of the cookie: the base path of the application.
      */
+    /**
+     * The cookie that tells the next request to read the session (see take()).
+     */
+    private static function cookie(Request $request): Cookie
+    {
+        return Cookie::create(self::COOKIE)
+            ->withValue('1')
+            ->withExpires(time() + self::MAX_AGE)
+            ->withPath(self::path($request))
+            ->withSecure($request->isSecure())
+            ->withHttpOnly(true)
+            ->withSameSite(Cookie::SAMESITE_LAX);
+    }
+
     private static function path(Request $request): string
     {
         return '' === $request->getBasePath() ? '/' : $request->getBasePath().'/';

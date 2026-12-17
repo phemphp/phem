@@ -1077,6 +1077,8 @@ fn the_phem_attributes_of_an_html_element() {
     assert_eq!(snippet(r.get("phem:throttle")), "phem:throttle={{ ${1:300} }}");
     assert_eq!(snippet(r.get("phem:loading")), "phem:loading={{ ${1} }}");
     assert_eq!(snippet(r.get("phem:progress")), "phem:progress={{ ${1} }}");
+    assert_eq!(snippet(r.get("phem:stream")), "phem:stream=\"${1:answer}\"");
+    assert_eq!(snippet(r.get("phem:cancel")), "phem:cancel={{ ${1} }}");
     assert_eq!(snippet(r.get("phem:bind")), "phem:bind={{ ${1} }}");
     assert_eq!(snippet(r.get("phem:live")), "phem:live");
     assert_eq!(snippet(r.get("phem:error")), "phem:error={{ ${1} }}");

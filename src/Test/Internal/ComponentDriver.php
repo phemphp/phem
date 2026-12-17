@@ -17,17 +17,20 @@ use Phem\BrowserEventDispatcher;
 use Phem\Event;
 use Phem\Http\EventRequest;
 use Phem\Http\FeedStreams;
+use Phem\Rendering\EventOutcome;
 use Phem\Rendering\EventRenderer;
 use Phem\Rendering\FeedItem;
 use Phem\Rendering\Fiber;
 use Phem\Rendering\Renderer;
 use Phem\Rendering\RootElement;
+use Phem\Rendering\StreamChunk;
 use Phem\Rendering\SuspenseLoad;
 use Phem\Rendering\Tree;
 use Phem\State\PageState;
 use Phem\State\StateAccessor;
 use Phem\State\StateCodec;
 use Phem\State\UrlQuery;
+use Phem\StreamClosed;
 use Phem\Upload\ResolvedUploads;
 use Phem\Upload\UploadController;
 use Phem\Upload\UploadResolver;
@@ -45,7 +48,7 @@ use Symfony\Contracts\Service\ResetInterface;
  *
  * @internal
  */
-final class ComponentDriver implements Driver
+final class ComponentDriver implements Driver, StreamDriver
 {
     private Tree $tree;
     private string $html;
@@ -76,6 +79,7 @@ final class ComponentDriver implements Driver
         private readonly ?UploadResolver $resolver = null,
         private readonly ?ComponentToken $token = null,
         private readonly EntityProps $entities = new EntityProps(),
+        private readonly TestStreamConnection $stream = new TestStreamConnection(),
     ) {
         $this->state = new PageState();
         // As the end of the stream of a page: the `<Suspense>` boundaries that are not lazy show
@@ -172,28 +176,68 @@ final class ComponentDriver implements Driver
 
             // As the browser sends them: JSON values.
             $bound = json_decode(json_encode((object) $bound, \JSON_THROW_ON_ERROR), true, 512, \JSON_THROW_ON_ERROR);
-            $outcome = $this->events->run($tree, $handlers, $bound, $this->dispatcher, static fn (): Event => Event::fromArray($event, $uploads->files), $stale, EventRequest::of($request, $event));
-            if ($outcome->reload) {
-                return EventResult::reload();
+
+            // Not the chunks of an earlier event that failed.
+            $this->stream->takeChunks();
+
+            try {
+                $outcome = $this->events->run($tree, $handlers, $bound, $this->dispatcher, static fn (): Event => Event::fromArray($event, $uploads->files), $stale, EventRequest::of($request, $event), $this->stream);
+            } catch (StreamClosed) {
+                return EventResult::closed($this->chunks());
+            } finally {
+                $closed = $this->stream->isClosed();
+                $this->stream->closeAfter(null);
             }
 
-            if (null !== $outcome->redirect) {
-                // As the browser gets them: JSON values.
-                return EventResult::redirect($this->redirect = $outcome->redirect->getTargetUrl(), json_decode(json_encode($this->dispatcher->dispatched(), \JSON_THROW_ON_ERROR), true, 512, \JSON_THROW_ON_ERROR));
+            // The handler caught StreamClosed and ended: the browser does not read the answer.
+            if ($closed) {
+                return EventResult::closed($this->chunks());
             }
 
-            $this->tree = $tree;
-            $this->save($request);
-            $this->url = UrlQuery::merge($this->url, $this->query->of($tree)['values']);
-
-            $updates = [];
-            foreach ($tree->changedFibers() as $fiber) {
-                $updates[$fiber->id] = $fiber->wrapped();
-            }
-
-            // As the browser gets them: JSON values.
-            return EventResult::updates($updates, json_decode(json_encode($this->dispatcher->dispatched(), \JSON_THROW_ON_ERROR), true, 512, \JSON_THROW_ON_ERROR), clearFiles: $outcome->clearFiles, streams: $this->feeds->of($tree));
+            return $this->answer($request, $tree, $outcome)->withChunks($this->chunks());
         });
+    }
+
+    /**
+     * The answer of an event that ran: a reload, a redirect, or the components to morph.
+     */
+    private function answer(Request $request, Tree $tree, EventOutcome $outcome): EventResult
+    {
+        if ($outcome->reload) {
+            return EventResult::reload();
+        }
+
+        if (null !== $outcome->redirect) {
+            // As the browser gets them: JSON values.
+            return EventResult::redirect($this->redirect = $outcome->redirect->getTargetUrl(), json_decode(json_encode($this->dispatcher->dispatched(), \JSON_THROW_ON_ERROR), true, 512, \JSON_THROW_ON_ERROR));
+        }
+
+        $this->tree = $tree;
+        $this->save($request);
+        $this->url = UrlQuery::merge($this->url, $this->query->of($tree)['values']);
+
+        $updates = [];
+        foreach ($tree->changedFibers() as $fiber) {
+            $updates[$fiber->id] = $fiber->wrapped();
+        }
+
+        // As the browser gets them: JSON values.
+        return EventResult::updates($updates, json_decode(json_encode($this->dispatcher->dispatched(), \JSON_THROW_ON_ERROR), true, 512, \JSON_THROW_ON_ERROR), clearFiles: $outcome->clearFiles, streams: $this->feeds->of($tree));
+    }
+
+    public function closeStreamAfter(?int $chunks): void
+    {
+        $this->stream->closeAfter($chunks);
+    }
+
+    /**
+     * The chunks of the last event, as the browser gets them.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function chunks(): array
+    {
+        return array_map(static fn (StreamChunk $chunk): array => $chunk->toArray(), $this->stream->takeChunks());
     }
 
     public function state(?string $fiber = null): array

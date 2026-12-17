@@ -14,8 +14,9 @@ declare(strict_types=1);
 namespace Phem\Tests\Runtime;
 
 use Phem\DependencyInjection\TestPublisherPass;
-use Phem\EventListener\PageStreamListener;
+use Phem\EventListener\StreamedResponseListener;
 use Phem\EventListener\StreamListener;
+use Phem\Http\LateRequestScope;
 use Phem\Http\PageStream;
 use Phem\Rendering\SuspenseStream;
 use Phem\Rendering\Tree;
@@ -74,7 +75,7 @@ final class PageStreamTest extends KernelTestCase
         $session->save();
         $kernel = self::$kernel;
         self::assertNotNull($kernel);
-        new PageStreamListener()->onKernelResponse(new ResponseEvent($kernel, $request, HttpKernelInterface::MAIN_REQUEST, $response));
+        new StreamedResponseListener()->onKernelResponse(new ResponseEvent($kernel, $request, HttpKernelInterface::MAIN_REQUEST, $response));
         self::assertTrue($session->isStarted());
         self::assertStringContainsString('no-store', (string) $response->headers->get('Cache-Control'));
 
@@ -94,7 +95,7 @@ final class PageStreamTest extends KernelTestCase
         $response = new Response('page');
         $response->headers->set('Cache-Control', 'public, max-age=60');
 
-        new PageStreamListener()->onKernelResponse(new ResponseEvent($kernel, Request::create('/page'), HttpKernelInterface::MAIN_REQUEST, $response));
+        new StreamedResponseListener()->onKernelResponse(new ResponseEvent($kernel, Request::create('/page'), HttpKernelInterface::MAIN_REQUEST, $response));
 
         self::assertSame('max-age=60, public', $response->headers->get('Cache-Control'));
     }
@@ -161,7 +162,7 @@ final class PageStreamTest extends KernelTestCase
         $boundaries = static::getContainer()->get('phem.suspense_stream');
         self::assertInstanceOf(SuspenseStream::class, $boundaries);
 
-        return new PageStream($boundaries, $requests, $locales, $logger, $debug);
+        return new PageStream($boundaries, new LateRequestScope($requests, $locales), $logger, $debug);
     }
 
     private static function locales(): LocaleAwareInterface

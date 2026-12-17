@@ -1076,6 +1076,16 @@ impl<'a> Lowerer<'a> {
                         continue;
                     }
 
+                    if name == STREAM {
+                        match self.stream_value(*name_span, value, a.span) {
+                            Some(StreamName::Text { text, .. }) => hash.push(format!("{}: {}", php_str(name), php_str(&text))),
+                            Some(StreamName::Expr(c)) => hash.push(format!("{}: {c}", php_str(name))),
+                            None => {}
+                        }
+
+                        continue;
+                    }
+
                     if FLAGS.contains(&name.as_str()) {
                         if let Some(v) = self.flag_value(name, *name_span, value) {
                             hash.push(format!("{}: {}", php_str(name), v.map_or("true".into(), |c| format!("({c})"))));
@@ -1085,8 +1095,8 @@ impl<'a> Lowerer<'a> {
                     }
 
                     let event = event_name(name);
-                    // A handler, `phem:loading` or `phem:progress`: all take a function.
-                    let takes_fn = event.is_some() || name == LOADING || name == PROGRESS;
+                    // A handler, `phem:loading`, `phem:progress` or `phem:cancel`: all take a function.
+                    let takes_fn = event.is_some() || name == LOADING || name == PROGRESS || name == CANCEL;
                     if let Some(event) = &event {
                         self.check_event(name, event, *name_span);
                     }
@@ -1387,6 +1397,43 @@ impl<'a> Lowerer<'a> {
                     Some(format!("write `{PREFETCH}=\"mount\"` to load the page when the link shows, or `{PREFETCH}={{{{ false }}}}` to turn the prefetch off"));
                 None
             }
+        }
+    }
+
+    /// The value of `phem:stream`: a text with the name of the target (`phem:stream="answer"`), or
+    /// an expression. Only a literal can be checked here. The runtime checks the other values
+    /// (`Attributes::streamTarget()`).
+    fn stream_value(&mut self, name_span: Span, value: &AttrValue, span: Span) -> Option<StreamName> {
+        match value {
+            AttrValue::Quoted { parts, raw, quote } if !has_expr(parts) => {
+                let text: String = parts.iter().map(|p| if let StrPart::Lit(s) = p { s.as_str() } else { "" }).collect();
+                self.check_stream_name(&text, span);
+                Some(StreamName::Text { html: format!("{quote}{raw}{quote}"), text })
+            }
+            AttrValue::Quoted { parts, .. } => Some(StreamName::Expr(self.quoted_expr(parts, span))),
+            AttrValue::Expr(x) => {
+                let c = self.expr_code(x);
+                if let Some(text) = string_literal(&c) {
+                    self.check_stream_name(&text, x.span);
+                }
+
+                Some(StreamName::Expr(c))
+            }
+            AttrValue::None => {
+                self.error(codes::BAD_ATTRIBUTE, format!("`{STREAM}` takes a name"), name_span).help =
+                    Some(format!("write the name of the target, for example `{STREAM}=\"answer\"`, and send to it with `$reply->stream->append('answer', $text)`"));
+                None
+            }
+        }
+    }
+
+    /// The name of `phem:stream`: letters, digits, `_` and `-`, starting with a letter.
+    fn check_stream_name(&mut self, text: &str, span: Span) {
+        let mut chars = text.chars();
+        let valid = chars.next().is_some_and(|c| c.is_ascii_alphabetic()) && chars.all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-');
+        if !valid {
+            self.error(codes::BAD_ATTRIBUTE, format!("`{STREAM}` takes a name, `{text}` given"), span).help =
+                Some("write letters, digits, `_` and `-`, starting with a letter, for example `phem:stream=\"answer\"`".into());
         }
     }
 
@@ -1767,7 +1814,7 @@ impl<'a> Lowerer<'a> {
                     return;
                 }
 
-                if name == LOADING || name == PROGRESS {
+                if name == LOADING || name == PROGRESS || name == CANCEL {
                     match value {
                         AttrValue::Expr(x) => {
                             let c = self.handler_expr_code(x);
@@ -1835,6 +1882,16 @@ impl<'a> Lowerer<'a> {
                         Some(KeepScroll::On) => out.push_str(&format!("{ws}data-phem-keep-scroll")),
                         Some(KeepScroll::End) => out.push_str(&format!("{ws}data-phem-keep-scroll=\"end\"")),
                         Some(KeepScroll::Expr(c)) => out.push_str(&format!("{ws}{{{{ phem_keep_scroll({c}) }}}}")),
+                        None => {}
+                    }
+
+                    return;
+                }
+
+                if name == STREAM {
+                    match self.stream_value(*name_span, value, a.span) {
+                        Some(StreamName::Text { html, .. }) => out.push_str(&format!("{ws}data-phem-stream={html}")),
+                        Some(StreamName::Expr(c)) => out.push_str(&format!("{ws}{{{{ phem_stream({c}) }}}}")),
                         None => {}
                     }
 
@@ -2430,6 +2487,12 @@ const LOADING: &str = "phem:loading";
 /// `phem:progress={{ save }}`: the element shows the upload progress of a `save` event with files.
 const PROGRESS: &str = "phem:progress";
 
+/// `phem:cancel={{ ask }}`: a click on the element stops the stream of an `ask` event in the browser.
+const CANCEL: &str = "phem:cancel";
+
+/// `phem:stream="answer"`: the element gets the chunks of a `#[Streamed]` handler of its component.
+const STREAM: &str = "phem:stream";
+
 /// The attributes with a URL that the browser opens or sends a form to (see `Attributes::URLS` of the runtime).
 const URL_ATTRS: &[&str] = &["action", "formaction", "href", "src", "xlink:href"];
 
@@ -2823,6 +2886,12 @@ const KEY_MODIFIERS: &[&str] = &["ctrl", "shift", "alt", "meta", "mod"];
 /// The value of `phem:key`: a static text (as it is in the markup, with its quotes, and as a
 /// text), or a Twig expression.
 enum KeyFilterValue {
+    Text { html: String, text: String },
+    Expr(String),
+}
+
+/// The value of `phem:stream`: a literal name (its HTML and its text), or an expression.
+enum StreamName {
     Text { html: String, text: String },
     Expr(String),
 }

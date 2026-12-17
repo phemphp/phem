@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.28.0
+
+- Completion and hover docs for `phem:stream="name"` and `phem:cancel={{ handler }}`, the target
+  and the Stop button of a `#[Streamed]` handler.
+- The language server reports E032 for a `phem:stream` name that isn't letters, digits, `_` and
+  `-` starting with a letter, and for a `phem:stream` with no value.
+
 ## 0.26.0
 
 - The language server reports E070: Symfony's `#[Cache]` with `public: true`, `smaxage` or

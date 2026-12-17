@@ -171,6 +171,7 @@ final class Attributes
             'phem:modal' => self::flag('data-phem-modal'),
             'phem:keep-scroll' => self::keepScroll(...),
             'phem:prefetch' => self::prefetch(...),
+            'phem:stream' => self::streamTarget(...),
         ];
     }
 
@@ -212,6 +213,23 @@ final class Attributes
             false => new Markup('data-turbo-prefetch="false"', 'UTF-8'),
             default => throw new \InvalidArgumentException(\sprintf('"phem:prefetch" takes \'hover\', \'mount\', false or null, %s given.', \is_string($mode) ? '"'.$mode.'"' : '"'.get_debug_type($mode).'"')),
         };
+    }
+
+    /**
+     * `phem:stream="answer"` → `data-phem-stream="answer"`: the element that gets the chunks of a
+     * #[Streamed] handler of its component (see Phem\ReplyStream). Null or false renders nothing.
+     */
+    public static function streamTarget(mixed $name): Markup
+    {
+        if (null === $name || false === $name) {
+            return new Markup('', 'UTF-8');
+        }
+
+        if (!\is_string($name) || 1 !== preg_match('/^[A-Za-z][A-Za-z0-9_-]*$/D', $name)) {
+            throw new \InvalidArgumentException(\sprintf('"phem:stream" takes a name: letters, digits, "_" and "-", starting with a letter, %s given.', \is_string($name) ? '"'.$name.'"' : '"'.get_debug_type($name).'"'));
+        }
+
+        return new Markup(\sprintf('data-phem-stream="%s"', $name), 'UTF-8');
     }
 
     /**
