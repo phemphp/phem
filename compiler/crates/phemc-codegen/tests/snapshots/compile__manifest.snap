@@ -222,6 +222,47 @@ expression: "manifest.replacen(&version, r#\"\"version\": \"[version]\"\"#, 1)"
       "required": [],
       "rest": false
     },
+    "App\\Ui\\Common\\KeyedItems": {
+      "fqcn": "App\\Ui\\Common\\KeyedItems",
+      "kind": "template",
+      "source": "Ui/Common/KeyedItems.phem",
+      "template": "Ui/Common/KeyedItems.2.twig",
+      "props": [
+        "items",
+        "rest",
+        "children"
+      ],
+      "slots": [
+        "children"
+      ],
+      "required": [],
+      "rest": false
+    },
+    "App\\Ui\\Common\\KeyedRow": {
+      "fqcn": "App\\Ui\\Common\\KeyedRow",
+      "kind": "template",
+      "source": "Ui/Common/KeyedItems.phem",
+      "template": "Ui/Common/KeyedItems.0.twig",
+      "props": [
+        "children"
+      ],
+      "slots": [
+        "children"
+      ],
+      "required": [],
+      "rest": false
+    },
+    "App\\Ui\\Common\\KeyedTally": {
+      "fqcn": "App\\Ui\\Common\\KeyedTally",
+      "kind": "class",
+      "source": "Ui/Common/KeyedItems.phem",
+      "props": [
+        "label"
+      ],
+      "slots": [],
+      "required": [],
+      "rest": false
+    },
     "App\\Ui\\Common\\KeywordBox": {
       "fqcn": "App\\Ui\\Common\\KeywordBox",
       "kind": "template",
@@ -710,6 +751,18 @@ expression: "manifest.replacen(&version, r#\"\"version\": \"[version]\"\"#, 1)"
       "source": "Ui/Common/Filters.phem",
       "line": 31
     },
+    "Ui/Common/KeyedItems.0.twig": {
+      "source": "Ui/Common/KeyedItems.phem",
+      "line": 12
+    },
+    "Ui/Common/KeyedItems.1.twig": {
+      "source": "Ui/Common/KeyedItems.phem",
+      "line": 23
+    },
+    "Ui/Common/KeyedItems.2.twig": {
+      "source": "Ui/Common/KeyedItems.phem",
+      "line": 33
+    },
     "Ui/Common/ModalLink.0.twig": {
       "source": "Ui/Common/ModalLink.phem",
       "line": 19
@@ -827,6 +880,7 @@ expression: "manifest.replacen(&version, r#\"\"version\": \"[version]\"\"#, 1)"
     "php/Ui/Common/Dynamic.php",
     "php/Ui/Common/Errors.php",
     "php/Ui/Common/Filters.php",
+    "php/Ui/Common/KeyedItems.php",
     "php/Ui/Common/ModalLink.php",
     "php/Ui/Common/Modifiers.php",
     "php/Ui/Common/PrefetchLink.php",

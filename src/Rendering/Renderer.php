@@ -63,6 +63,10 @@ final class Renderer implements ResetInterface
      * The depth of the feed items that render now (see enterFeedItem()).
      */
     private int $feedItems = 0;
+    /**
+     * The keyed elements that the markups render now (see openKey()).
+     */
+    private readonly KeyScopes $keys;
 
     /**
      * @param iterable<ComponentRenderer> $renderers
@@ -81,6 +85,7 @@ final class Renderer implements ResetInterface
         private readonly FieldErrors $fieldErrors = new FieldErrors(),
         private readonly ?PersistentLayout $persistent = null,
     ) {
+        $this->keys = new KeyScopes();
     }
 
     /**
@@ -196,9 +201,45 @@ final class Renderer implements ResetInterface
         $this->tree = null;
         $this->owner = null;
         $this->feedItems = 0;
+        $this->keys->reset();
     }
 
     // --- Called by the compiled templates (through the Twig runtime) ---------------------
+
+    /**
+     * An element with a `key` starts (`{% do phem_key_scope(key, site) %}`): a component in it,
+     * with no key of its own, gets the site and the key in its fiber id (see KeyScopes).
+     */
+    public function openKey(mixed $key, string $site): void
+    {
+        $this->keys->open($this->tree?->top(), $site, $key);
+    }
+
+    /**
+     * The element of the last openKey() ends (`{% do phem_key_scope_end() %}`).
+     */
+    public function closeKey(): void
+    {
+        $this->keys->close();
+    }
+
+    /**
+     * Renders the markup of a keyed template component in a key scope: the components of its
+     * markup and of its slots belong to its key (see KeyScopes).
+     *
+     * @param \Closure(): string $render
+     */
+    public function keyed(mixed $key, string $site, \Closure $render): string
+    {
+        $depth = $this->keys->depth();
+        $this->openKey($key, $site);
+
+        try {
+            return $render();
+        } finally {
+            $this->keys->restore($depth);
+        }
+    }
 
     /**
      * Renders a function or class component (`{% phem_component %}`).
@@ -371,10 +412,14 @@ final class Renderer implements ResetInterface
         $tree = $this->tree;
         $fiber = $tree?->top();
         $count = \count($fiber->children ?? []);
+        $keys = $this->keys->depth();
 
         try {
             return (string) $markup;
         } catch (\Throwable $e) {
+            // The keyed elements that the exception left open: the fallback is not in them.
+            $this->keys->restore($keys);
+
             // A state that does not fit loads the page again: it is not an error of the boundary.
             if (null !== StaleState::in($e)) {
                 throw $e;
@@ -552,7 +597,15 @@ final class Renderer implements ResetInterface
         }
 
         $parent = $tree->top();
-        $index = null !== $key ? '@'.$key : '#'.(null !== $parent ? $parent->nextIndex($fqcn) : $tree->nextRootIndex());
+        $scope = null !== $parent ? $this->keys->of($parent) : '';
+        $index = match (true) {
+            null !== $key => '@'.$key,
+            // In a keyed element: the index counts in the item, so the fiber stays with its item.
+            // `%` keeps it apart from a key of the component (`@`).
+            null !== $parent && '' !== $scope => '%'.$scope.'#'.$parent->nextIndex($fqcn.'%'.$scope),
+            null !== $parent => '#'.$parent->nextIndex($fqcn),
+            default => '#'.$tree->nextRootIndex(),
+        };
         $path = ($parent->path ?? '').'/'.$fqcn.$index;
         $id = Fiber::idOf($path);
 
@@ -630,7 +683,7 @@ final class Renderer implements ResetInterface
 
         // The depth of the fiber: a new pass of an event can start at it.
         $tree->push($fiber);
-        [$owner, $depth] = [$this->owner, $this->depth];
+        [$owner, $depth, $keys] = [$this->owner, $this->depth, $this->keys->depth()];
         [$this->owner, $this->depth] = [$fiber, $fiber->depth];
         try {
             $slots = $this->slots($fiber);
@@ -642,6 +695,8 @@ final class Renderer implements ResetInterface
             $html = $this->markup->html($out, $this->pass(...));
         } finally {
             [$this->owner, $this->depth] = [$owner, $depth];
+            // A markup that threw (an error boundary renders on) leaves its scopes open.
+            $this->keys->restore($keys);
             $tree->pop();
         }
 

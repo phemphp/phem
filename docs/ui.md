@@ -87,6 +87,7 @@ The form components take `phem:bind`, like a plain field: the browser keeps the 
 #[State] public int $priority = 2;
 #[State] public array $price = [20, 60];
 #[State] public array $labels = ['bug'];
+#[State] public array $apples = ['gala-apple'];
 ```
 
 ```php
@@ -95,6 +96,7 @@ The form components take `phem:bind`, like a plain field: the browser keeps the 
 <Slider phem:bind={{ priority }} max={{ 5 }}>…</Slider>
 <Slider phem:bind={{ price }}>…two SliderThumb parts…</Slider>
 <Combobox id="labels" multiple filter="contains" phem:bind={{ labels }}>…</Combobox>
+<CheckboxGroup phem:bind={{ apples }}>…a Checkbox for each apple…</CheckboxGroup>
 ```
 
 A bound component sends its value with the next event. To send each choice right away, as `phem:live` does on a field, give a `Select` the `live` prop. That's what a filter needs:
@@ -106,6 +108,159 @@ A bound component sends its value with the next event. To send each choice right
 A bound `Select` or `RadioGroup` sends a choice whenever it differs from the server's value, so a filter can go back to the value it had when the page loaded.
 
 A `Slider` binds a number for one thumb, or an array for a range: a range sends a list of strings, like `['20', '75']`. A `Combobox` with `multiple` binds the list of the chosen values, in the order of the choices. Render a `ComboboxChip` for each bound value, so the user sees it. A bound multiple `Combobox` keeps the choices in the browser, so a choice runs no `onClick` handler round trip with a pending chip: for choices that the server saves at once, don't bind it. When the server doesn't accept a value (a `2.5` for an `int`), the component goes back to the server's value.
+
+A `CheckboxGroup` binds the list of the checked values, in the order of the checkboxes. The browser checks the boxes without a round trip, and a click on a `parent` checkbox changes the list too. A bound value that has no checkbox in the group stays in the list, so a group can show part of a longer selection.
+
+## Build a Data Table
+
+`Table` and `Pagination` render a list that the server sorts, filters and pages. They have no state of their own: you keep the sort, the search and the page in `#[State, Url]` properties, load the rows in `mount()` and in the handlers, and the morph updates the rows. The URL keeps the view, so a reload, a shared link and the Back button show the same rows.
+
+```php
+use Phem\Attribute\{Component, State, Url};
+use Phem\Node;
+use Phem\Ui\{Pagination, Sort, SortDirection, Table};
+
+use function Phem\Ui\{Input, TableBody, TableCell, TableEmpty, TableHead, TableHeader, TableRow};
+
+#[Component]
+final class OrderList
+{
+    #[State, Url] public string $sort = '-date';
+    #[State, Url(history: true)] public int $page = 1;
+    #[State, Url(as: 'q')] public string $query = '';
+    #[State] public array $rows = [];
+    #[State] public int $pages = 1;
+
+    public function __construct(private readonly OrderRepository $orders)
+    {
+    }
+
+    public function mount(): void
+    {
+        $this->load();
+    }
+
+    public function sortBy(string $sort): void
+    {
+        $this->sort = $sort;
+        $this->page = 1;
+        $this->load();
+    }
+
+    public function goTo(int $page): void
+    {
+        $this->page = $page;
+        $this->load();
+    }
+
+    public function search(): void
+    {
+        $this->page = 1;
+        $this->load();
+    }
+
+    public function render(): Node
+    {
+        $sorted = (string) $this->sorting();
+
+        return (
+            <div>
+                <Input type="search" phem:bind={{ query }} onInput={{ search }} phem:debounce={{ 300 }} aria-label="Search orders" />
+                <Table sort={{ sorted }} onSort={{ sortBy }}>
+                    <TableHeader>
+                        <TableRow>
+                            <TableHead sortKey="ref">Order</TableHead>
+                            <TableHead sortKey="customer">Customer</TableHead>
+                            <TableHead sortKey="date">Date</TableHead>
+                            <TableHead sortKey="total" align="end">Total</TableHead>
+                        </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                        {% for order in rows %}
+                            <TableRow key={{ order.id }}>
+                                <TableCell header>{{ order.ref }}</TableCell>
+                                <TableCell>{{ order.customer }}</TableCell>
+                                <TableCell>{{ order.date }}</TableCell>
+                                <TableCell align="end">{{ order.total }}</TableCell>
+                            </TableRow>
+                        {% else %}
+                            <TableEmpty colSpan={{ 4 }}>No orders match “{{ query }}”.</TableEmpty>
+                        {% endfor %}
+                    </TableBody>
+                </Table>
+                <Pagination page={{ page }} pages={{ pages }} onPage={{ goTo }} label="Page {page}" aria-label="Pages of orders">
+                    <Pagination.previous>Previous</Pagination.previous>
+                    <Pagination.next>Next</Pagination.next>
+                </Pagination>
+            </div>
+        );
+    }
+
+    private function load(): void
+    {
+        $result = $this->orders->find($this->query, $this->sorting(), $this->page, perPage: 10);
+
+        $this->pages = $result->pages;
+        $this->rows = $result->rows;
+    }
+
+    private function sorting(): Sort
+    {
+        return Sort::parse($this->sort, ['ref', 'customer', 'date', 'total'])
+            ?? new Sort('date', SortDirection::Descending);
+    }
+}
+```
+
+`mount()` sees the values of the query string, so `/orders?page=3&sort=total` loads page 3, sorted by total (see [Keep state in the URL](components.md#keep-state-in-the-url)).
+
+### Sort
+
+A `TableHead` with a `sortKey` becomes a button when the `Table` has an `onSort` handler. A click calls the handler with the next sort: `total` sorts up, `-total` sorts down, and a click on another column sorts it up. The sorted head gets `aria-sort`, and the button keeps the focus after the morph. Without `onSort`, the head shows the sort as plain text.
+
+The sort comes from the URL, so it's user input. `Sort::parse()` takes the keys your query accepts and returns `null` for anything else, so pick a default sort for that case. Give the parsed sort back to the `Table`, so the heads show the sort the rows really have. Check the page size against a list the same way, and let the query clamp the page: `Pagination` shows the last page for `?page=99`, and `PageRange::of()` does the same for a list you write yourself.
+
+> [!NOTE]
+> On the first render, the URL's values win over what `mount()` writes to a `#[Url]` property. Parse them where you read them, as `sorting()` does, instead of writing a fixed value back in `mount()`.
+
+### Pages
+
+`Pagination` calls `onPage` with the page of the clicked button. The current page has `aria-current="page"`, and the Previous and Next buttons are `aria-disabled` at the ends of the list, so they keep the focus. The kit has no built-in text: give the Previous and Next texts in the `previous` and `next` slots, and the name of each page button in `label`. Without the slots, `Pagination` renders the page numbers only.
+
+`siblings` sets how many pages show on each side of the current page, and `boundaries` how many at the start and at the end. The list always has the same length, so the buttons don't move as the user pages through. To write the list yourself, give `Pagination` children: `PaginationList`, a `PaginationItem` for each entry of `PageRange::of($page, $pages)`, and a `PaginationLink` or a `PaginationEllipsis` in each.
+
+### Select Rows
+
+Put the table in a `CheckboxGroup` bound to an array state. A `parent` checkbox in the head checks every row of the page, and the next event sends the ids of the checked rows:
+
+```php
+#[State] public array $selected = [];
+
+<CheckboxGroup phem:bind={{ selected }} allValues={{ ids }} aria-label="Orders">
+    <Table>
+        <TableHeader>
+            <TableRow>
+                <TableHead><Checkbox parent aria-label="Select all orders"><CheckboxIndicator /></Checkbox></TableHead>
+                <TableHead>Order</TableHead>
+            </TableRow>
+        </TableHeader>
+        <TableBody>
+            {% for order in rows %}
+                <TableRow key={{ order.id }}>
+                    <TableCell><Checkbox value={{ order.id }} aria-label={{ 'Select ' ~ order.ref }}><CheckboxIndicator /></Checkbox></TableCell>
+                    <TableCell header>{{ order.ref }}</TableCell>
+                </TableRow>
+            {% endfor %}
+        </TableBody>
+    </Table>
+</CheckboxGroup>
+```
+
+The browser checks the rows without a round trip, so the server only learns the selection with the next event. Show the bulk actions with CSS rather than from the state: for example, a toolbar with `hidden group-has-[tbody_[data-slot=checkbox][data-checked]]:flex` inside a `group` element. A checked row gets the `bg-muted` background. The ids come from the browser, so check them against your database in the handler.
+
+### Loading and Empty States
+
+While an event runs, Phem sets `aria-busy="true"` on the component after 200 ms, and `TableBody` dims until the new rows arrive. To show a message, add an element with `phem:loading={{ handler }}`. Put a `TableEmpty` with the number of columns in the `{% else %}` of the loop, for a search with no rows.
 
 ## Let an AI Agent Use Them
 
@@ -250,6 +405,8 @@ All 37 Base UI components are included, with a few differences:
 - **Backdrop** is the native `<dialog>`'s `::backdrop`, styled through the popup's classes.
 - **Ids** come from a `value` (or the root's `id`), because the morph needs ids that come from the server render.
 - **Switch**'s root is `SwitchRoot`, because `switch` is a reserved word in PHP.
+
+Base UI has no table and no pagination, so `Table` and `Pagination` follow the anatomy of [shadcn/ui](https://ui.shadcn.com/docs/components/table) instead: `Table`, `TableCaption`, `TableHeader`, `TableBody`, `TableFooter`, `TableRow`, `TableHead`, `TableCell` and `TableEmpty`, and `Pagination`, `PaginationList`, `PaginationItem`, `PaginationLink`, `PaginationEllipsis`, `PaginationPrevious` and `PaginationNext`. They render native elements and need no controller.
 
 ## Use Them With a Coding Agent
 

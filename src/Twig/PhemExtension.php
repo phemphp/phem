@@ -69,6 +69,8 @@ final class PhemExtension extends AbstractExtension
             new TwigFunction('phem_bind_value', Attributes::bindValue(...)),
             new TwigFunction('phem_selected', Attributes::selected(...), $safe),
             new TwigFunction('phem_key', Attributes::key(...), $safe),
+            new TwigFunction('phem_key_scope', [PhemRuntime::class, 'keyScope']),
+            new TwigFunction('phem_key_scope_end', [PhemRuntime::class, 'keyScopeEnd']),
             new TwigFunction('phem_attr', Attributes::attr(...), $safe),
             new TwigFunction('phem_style', Attributes::style(...), $safe),
             new TwigFunction('phem_timing', Attributes::timing(...), $safe),

@@ -526,7 +526,7 @@ Two `<EmailField>`s on one page get two different ids:
 <p id="phem-3f2a91c04b7e-hint">We never share your email.</p>
 ```
 
-The id comes from the component's position in the tree, so it's the same on every request and after every event, and the browser's links never break. Like [state](#keep-state-between-events), it follows the position: give the components of a list a `key` to keep their ids when items are added or removed. Phem sets the id before `mount()`, and it isn't part of the state.
+The id comes from the component's position in the tree, so it's the same on every request and after every event, and the browser's links never break. Like [state](#keep-state-between-events), it follows the position: give the components of a list a `key`, or put them in a keyed element, to keep their ids when items are added or removed. Phem sets the id before `mount()`, and it isn't part of the state.
 
 A function component takes the id as a parameter. It isn't a prop, so the parent doesn't pass it (with rest props, an `id` that the parent passes wins):
 
@@ -564,7 +564,19 @@ final class Catalog
 }
 ```
 
-The first render reads the query string after `mount()`. After each event, the browser writes the values into the URL, and a value equal to the default removes its key. `#[Url]` takes three arguments:
+The first render reads the query string before `mount()`, so `mount()` can load the data the URL asks for, like page 3 of a list:
+
+```php
+#[State, Url(history: true)] public int $page = 1;
+#[State] public array $rows = [];
+
+public function mount(OrderRepository $orders): void
+{
+    $this->rows = $orders->page($this->page); // GET /orders?page=3 loads page 3
+}
+```
+
+The URL still wins: when `mount()` sets a `#[Url]` property that the query string has, Phem puts the URL's value back after `mount()`. After each event, the browser writes the values into the URL, and a value equal to the default removes its key. `#[Url]` takes three arguments:
 
 - **`as`**: the query string key, when it differs from the property name. Only letters, digits, `_` and `-`.
 - **`history`**: `true` adds a browser history entry for each change.
@@ -573,6 +585,8 @@ The first render reads the query string after `mount()`. After each event, the b
 The property can be a string, int, float, bool, backed enum, or an array of them. A bool is `1` or `0` (`true` and `false` work too). An array with keys goes into the URL as `filters[status]=open`, with only the keys that differ from the default.
 
 The query string comes from the user, so don't trust it. A value that doesn't fit the type is ignored, and the property keeps its value. That includes text that isn't valid UTF-8 and a number too large for a float, like `?min=1e999`. Phem throws a `LogicException` for a `#[Url]` property that isn't `#[State]`, for an invalid key or type, for an `except` value that doesn't fit the type, and for two properties with the same key.
+
+For a list that sorts, searches and pages with `#[Url]` state, see [Build a Data Table](ui.md#build-a-data-table).
 
 ## Give a Component Variants
 

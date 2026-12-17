@@ -6,6 +6,10 @@
   and the Stop button of a `#[Streamed]` handler.
 - The language server reports E032 for a `phem:stream` name that isn't letters, digits, `_` and
   `-` starting with a letter, and for a `phem:stream` with no value.
+- The compiled Twig opens a key scope (`{% do phem_key_scope(key, site) %}`) in a keyed element
+  that can render a component.
+- The language server knows the `input` target of `phem-checkbox-group`: a hidden `<select
+  multiple>` that a bound group keeps in sync with its checked items.
 
 ## 0.21.0
 
