@@ -858,6 +858,17 @@ function logProfile(handler, event, response) {
   console.debug(`[phem] ${event.live ? "phem:live" : event.refresh ? "phem:refresh" : handler} → ${response.status}`, url.href)
 }
 
+// The answer 409 of a hot refresh: the state of the page does not fit the changed code. The
+// console tells why before the page loads again.
+async function logHotReload(response) {
+  let reason = null
+  try {
+    reason = (await response.clone().json())?.reason ?? null
+  } catch {}
+
+  console.warn(`[phem] hot reload: the page loads again${reason ? `: ${reason}` : ""}`)
+}
+
 // Whether a link URL changes only the hash of the page.
 function isHashOfPage(href) {
   const link = String(href ?? "")
@@ -1003,6 +1014,9 @@ export default class PhemController extends Controller {
     // a page in a modal route, and the page under it (see phem_modal_route.js). With no value,
     // the root belongs to the URL of the browser.
     url: String,
+    // The hot reload of `phemc watch`, in debug mode only: `{ url, run, id, document }` (see
+    // phem_hot.js). The server renders it only when the watcher runs.
+    hot: Object,
   }
 
   // The signed state of the page and its signature. The server sends them in the `state` and
@@ -1131,6 +1145,7 @@ export default class PhemController extends Controller {
     // Each start has its own run: an answer of an earlier run does not change the page (see
     // sendNow()).
     this.run = {}
+    this.connectHot()
     this.showFlash()
     // A root that Turbo did not render: a page in a modal, or the boundaries of a stream.
     preloadLinks(this.element)
@@ -1631,6 +1646,8 @@ export default class PhemController extends Controller {
 
     this.source?.close()
     this.source = null
+    this.hot?.close()
+    this.hot = null
     this.tabSync?.close()
     this.tabSync = null
     clearTimeout(this.refreshTimer)
@@ -1918,6 +1935,53 @@ export default class PhemController extends Controller {
     }
 
     return true
+  }
+
+  // The hot reload of `phemc watch` (debug mode only): the module loads only when the page has
+  // the value. See phem_hot.js.
+  connectHot() {
+    // The hash of the document of the page in the browser (see applyHotDocument()).
+    this.hotDocument = this.hotValue.document ?? null
+    if (typeof this.hotValue.url !== "string") return
+
+    const run = this.run
+    import("./phem_hot.js")
+      .then((hot) => {
+        if (run === this.run && !this.inactive) this.hot = hot.connectHot(this)
+      })
+      .catch((e) => console.error("[phem] hot reload", e))
+  }
+
+  // After a build of `phemc watch`: the page renders again with its state and the new code. The
+  // items of the feeds render again too (MAX_FEEDS at most): an event keeps them. A hot refresh
+  // that waits in the queue takes the next messages: no second one.
+  hotRefresh() {
+    if (this.inactive || !this.element.isConnected || this.hotWaits) return
+
+    this.markContentStale()
+    for (const item of this.element.querySelectorAll("[data-phem-feed] > [data-phem-item]")) {
+      if (this.feedItems.length >= MAX_FEEDS) break
+      if (rootOf(item) !== this.element) continue
+
+      this.feedItems.push({ feed: item.parentElement.id, token: item.getAttribute("data-phem-item"), op: "update" })
+    }
+
+    const run = this.run
+    this.hotWaits = true
+    this.queue = this.queue
+      .then(() => {
+        this.hotWaits = false
+        if (run === this.run) return this.send(this.element, null, { ...REFRESH_EVENT, hot: true, document: this.hotDocument }, () => {})
+      })
+      .catch((e) => console.error("[phem]", e))
+  }
+
+  // The document around the root element in the answer of a hot refresh: only the root of the URL
+  // of the browser changes it (not the root of a modal route).
+  async applyHotDocument(data) {
+    if (!data.documentHash || this.hasUrlValue || !this.hot) return
+
+    if (await this.hot.applyDocument(data.document, data.previousDocument ?? null)) this.hotDocument = data.documentHash
   }
 
   // Marks the content of the root element (its first component) as stale. Returns false when it has none.
@@ -2938,6 +3002,12 @@ export default class PhemController extends Controller {
         return
       }
 
+      if (event.hot) {
+        console.warn("[phem] hot reload: the server does not answer", e)
+        failed(null)
+        return
+      }
+
       console.error("[phem] event failed (network error)", e)
       this.showError(handler, null, ids)
       failed(null)
@@ -2980,7 +3050,8 @@ export default class PhemController extends Controller {
         // The state is not valid any more (a new build, or a new secret), or the page that a
         // refresh renders is not there any more (a 404 of its render): load the page again. A
         // refresh comes from a push, not from the user: it does not drop the changes of a
-        // `data-phem-guard`, it shows the error, and the user can copy the changes first.
+        // `data-phem-guard`, it shows the error, and the user can copy the changes first. In debug
+        // mode, a hot refresh tells why first (see logHotReload()).
         failed(409)
         if (event.refresh && this.unsavedGuard()) this.showError(handler, 409, ids)
         else this.reload()
@@ -3003,6 +3074,7 @@ export default class PhemController extends Controller {
     }
 
     if (response.status === 409 || response.status === 429) {
+      if (event.hot && response.status === 409) await logHotReload(response)
       const retryAfter = Number.parseInt(response.headers.get("Retry-After") ?? "", 10)
       refused(response.status, Number.isNaN(retryAfter) ? null : retryAfter)
       return
@@ -3011,6 +3083,14 @@ export default class PhemController extends Controller {
     if (!response.ok) {
       const text = await response.text()
       if (left()) return
+
+      if (event.hot) {
+        // A render error after a change of the code: the page stays, and the next change tries
+        // again. The profiler shows the error.
+        console.warn(`[phem] hot reload: the render failed (${response.status})`, response.headers.get("X-Debug-Token-Link") ?? text)
+        failed(response.status)
+        return false
+      }
 
       refused(response.status, null, text)
       return false
@@ -3184,7 +3264,8 @@ export default class PhemController extends Controller {
       throw e
     }
 
-    return rendered.then(() => {
+    return rendered.then(async () => {
+      if (event.hot) await this.applyHotDocument(data)
       this.sentBound = null
       this.sentForm = null
       this.resetRejected(bound)

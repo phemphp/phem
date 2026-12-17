@@ -30,7 +30,7 @@ final class RootElement
     /**
      * The attributes that the application cannot change.
      */
-    private const OWN = ['data-phem-state-value' => true, 'data-phem-signature-value' => true, 'data-phem-query-value' => true, 'data-phem-state-inline-value' => true, 'data-phem-stream-value' => true, 'data-phem-streaming' => true, 'data-phem-flash' => true];
+    private const OWN = ['data-phem-state-value' => true, 'data-phem-signature-value' => true, 'data-phem-query-value' => true, 'data-phem-state-inline-value' => true, 'data-phem-stream-value' => true, 'data-phem-streaming' => true, 'data-phem-flash' => true, 'data-phem-hot-value' => true];
 
     public function __construct(private readonly ClassAttribute $classes = new ClassAttribute())
     {

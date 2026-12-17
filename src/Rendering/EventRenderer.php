@@ -68,10 +68,11 @@ final class EventRenderer
      * @param list<string>            $stale      the ids of the stale fibers (see Tree::markStale())
      * @param Request|null            $request    the request that the handlers get
      * @param StreamOutput|null       $output     where the chunks of a #[Streamed] handler go
+     * @param bool                    $full       render the full page after the handlers (see prepare())
      */
-    public function run(Tree $tree, array $handlers, array $bound, BrowserEventDispatcher $dispatcher, \Closure $event, array $stale = [], ?Request $request = null, ?StreamOutput $output = null): EventOutcome
+    public function run(Tree $tree, array $handlers, array $bound, BrowserEventDispatcher $dispatcher, \Closure $event, array $stale = [], ?Request $request = null, ?StreamOutput $output = null, bool $full = false): EventOutcome
     {
-        $prepared = $this->prepare($tree, $handlers, $bound, $dispatcher, $event, $stale, $request);
+        $prepared = $this->prepare($tree, $handlers, $bound, $dispatcher, $event, $stale, $request, $full);
 
         return $prepared instanceof EventOutcome ? $prepared : $this->finish($prepared, $output);
     }
@@ -86,13 +87,14 @@ final class EventRenderer
      * @param \Closure(): Event       $event      makes the event that the handlers get
      * @param list<string>            $stale      the ids of the stale fibers (see Tree::markStale())
      * @param Request|null            $request    the request that the handlers get
+     * @param bool                    $full       render the full page after the handlers, also the document around the root element (a hot refresh, see Phem\HotReload\HotRefresh)
      */
-    public function prepare(Tree $tree, array $handlers, array $bound, BrowserEventDispatcher $dispatcher, \Closure $event, array $stale = [], ?Request $request = null): PreparedEvent|EventOutcome
+    public function prepare(Tree $tree, array $handlers, array $bound, BrowserEventDispatcher $dispatcher, \Closure $event, array $stale = [], ?Request $request = null, bool $full = false): PreparedEvent|EventOutcome
     {
         // The refreshes of an event that ended before its second pass are not of this event.
         $this->refreshes?->reset();
 
-        return $this->guard(fn (): PreparedEvent|EventOutcome => $this->firstPhase($tree, $handlers, $bound, $dispatcher, $event, $stale, $request));
+        return $this->guard(fn (): PreparedEvent|EventOutcome => $this->firstPhase($tree, $handlers, $bound, $dispatcher, $event, $stale, $request, $full));
     }
 
     /**
@@ -135,7 +137,7 @@ final class EventRenderer
             // A bug in the state of a class gives the same reload at each event: the log tells why.
             $this->logger?->warning('Phem loads the page again: {message}', ['message' => $stale->getMessage(), 'exception' => $stale->getPrevious()]);
 
-            return EventOutcome::reload();
+            return EventOutcome::reload($stale);
         }
     }
 
@@ -145,7 +147,7 @@ final class EventRenderer
      * @param \Closure(): Event       $event
      * @param list<string>            $stale
      */
-    private function firstPhase(Tree $tree, array $handlers, array $bound, BrowserEventDispatcher $dispatcher, \Closure $event, array $stale, ?Request $request): PreparedEvent|EventOutcome
+    private function firstPhase(Tree $tree, array $handlers, array $bound, BrowserEventDispatcher $dispatcher, \Closure $event, array $stale, ?Request $request, bool $full): PreparedEvent|EventOutcome
     {
         $scoped = $this->firstPass($tree, $handlers, $bound, $stale);
 
@@ -176,7 +178,7 @@ final class EventRenderer
         // values as a change.
         $touched = $this->applyBound($tree, $bound);
 
-        return new PreparedEvent($tree, $closures, $streamed, $before, $objects, $touched, $scoped, $dispatcher, $event, $request);
+        return new PreparedEvent($tree, $closures, $streamed, $before, $objects, $touched, $scoped, $dispatcher, $event, $request, $full);
     }
 
     private function secondPhase(PreparedEvent $prepared, ?StreamOutput $output): EventOutcome
@@ -187,7 +189,7 @@ final class EventRenderer
         // Only the handlers send browser events: not the render before them.
         $prepared->dispatcher->reset();
 
-        $refresh = !$prepared->scoped;
+        $refresh = !$prepared->scoped || $prepared->full;
         $clearFiles = false;
         $e = null;
         $streamed = [];
@@ -219,9 +221,9 @@ final class EventRenderer
         $tree->markStale(...$streamed);
 
         if ($refresh) {
-            $this->renderer->render($tree);
+            $html = $this->renderer->render($tree);
 
-            return EventOutcome::rendered(clearFiles: $clearFiles);
+            return EventOutcome::rendered(clearFiles: $clearFiles, html: $html);
         }
 
         $dirty = $this->dirty($tree, $before, $prepared->closures);

@@ -86,6 +86,11 @@ final class TestKernel extends PhemTestKernel
             $container->extension('phem', ['suspense_stream' => false]);
         }
 
+        if ('nohot' === $this->environment) {
+            // The hot reload is off (see HotReloadTest).
+            $container->extension('phem', ['hot_reload' => false]);
+        }
+
         if ('pwa' === $this->environment) {
             // The web app manifest and the service worker (see PwaTest).
             $container->extension('phem', ['pwa' => [

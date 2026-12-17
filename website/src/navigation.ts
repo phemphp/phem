@@ -44,6 +44,7 @@ export const navigation: NavGroup[] = [
             { slug: 'testing', label: 'Testing' },
             { slug: 'packages', label: 'Packages' },
             { slug: 'package-authoring', label: 'Package Authoring' },
+            { slug: 'hot-reload', label: 'Hot Reload' },
             { slug: 'editors', label: 'Editors' },
             { slug: 'ai-agents', label: 'Coding Agents' },
             { slug: 'agents-in-the-page', label: 'Agents in the Page' },

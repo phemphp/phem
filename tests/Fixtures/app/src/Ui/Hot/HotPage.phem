@@ -1,0 +1,70 @@
+<?phem
+
+namespace App\Ui\Hot;
+
+use Phem\Attribute\{Component, Page, Prop, State};
+use Phem\{Head, Html, Node, Root};
+use Phem\Tests\Fixtures\HotLabel;
+
+// The pages of the hot reload tests (see HotReloadTest). A test changes HotLabel, as a change of
+// the code would change what the components render.
+
+// The document: its footer, outside the root element, reads a label.
+#[Component]
+final class HotDocument
+{
+    #[Prop] public ?Html $children = null;
+
+    public function render(): Node
+    {
+        $footer = HotLabel::$footer;
+
+        return (
+            <html lang="en">
+                <head>
+                    <meta charset="utf-8" />
+                    <Head><title>Hot</title></Head>
+                    {{ head() }}
+                </head>
+                <body>
+                    <Root>{{ children }}</Root>
+                    <footer id="hot-footer">{{ footer }}</footer>
+                </body>
+            </html>
+        );
+    }
+}
+
+// A component with no props: its inputs never change, so only a hot refresh renders it again.
+#[Component]
+final class HotBadge
+{
+    public function render(): Node
+    {
+        $badge = HotLabel::$badge;
+
+        return <span id="hot-badge">{{ badge }}</span>;
+    }
+}
+
+#[Page('/hot')]
+final class HotPage
+{
+    #[State] public int $count = 0;
+
+    public function increment(): void
+    {
+        ++$this->count;
+    }
+
+    public function render(): Node
+    {
+        return (
+            <HotDocument>
+                <Head><title>Hot {{ count }}</title></Head>
+                <button id="hot-count" onClick={{ increment }}>{{ count }}</button>
+                <HotBadge />
+            </HotDocument>
+        );
+    }
+}

@@ -16,6 +16,7 @@ namespace Phem\Http;
 use Phem\Attribute\Header;
 use Phem\BrowserEventDispatcher;
 use Phem\Cache\PageCacheTags;
+use Phem\HotReload\HotPage;
 use Phem\Metadata\ComponentMetadata;
 use Phem\Path\PathResolver;
 use Phem\Rendering\PageRedirect;
@@ -60,6 +61,7 @@ final class PageRenderer
         private readonly ?FlashedEvents $flash = null,
         private readonly ?PersistedState $persisted = null,
         private readonly HeaderValues $headers = new HeaderValues(),
+        private readonly ?HotPage $hot = null,
     ) {
     }
 
@@ -115,12 +117,12 @@ final class PageRenderer
         $flash = RootElement::flash($this->browserEvents($page, $request));
 
         if (null === $this->stream || !$tree->hasDeferred()) {
-            $response = new Response("<!DOCTYPE html>\n".str_replace($tree->rootToken(), $this->stateAttributes($tree, $request).$flash, $html));
+            $response = new Response("<!DOCTYPE html>\n".str_replace($tree->rootToken(), $this->stateAttributes($tree, $request, $html).$flash, $html));
         } else {
             // The cookie of the hub goes with the headers, before the boundaries render.
             $this->subscription?->renew($page, $values, $request, $this->subscription->components($tree), $props);
 
-            $response = $this->stream->response($tree, $request, "<!DOCTYPE html>\n".str_replace($tree->rootToken(), 'data-phem-streaming'.$flash, $html), fn (): string => $this->stateAttributes($tree, $request));
+            $response = $this->stream->response($tree, $request, "<!DOCTYPE html>\n".str_replace($tree->rootToken(), 'data-phem-streaming'.$flash, $html), fn (): string => $this->stateAttributes($tree, $request, $html));
         }
 
         $this->flash?->forget($request, $response);
@@ -176,9 +178,12 @@ final class PageRenderer
     }
 
     /**
-     * The state attributes of the root element, after the render of the tree.
+     * The state attributes of the root element, after the render of the tree. In debug mode, the
+     * attribute of the hot reload goes with them (see HotPage).
+     *
+     * @param string $html the HTML of the page, with the token of the root element
      */
-    private function stateAttributes(Tree $tree, Request $request): string
+    private function stateAttributes(Tree $tree, Request $request, string $html): string
     {
         $subscribed = $this->subscription?->components($tree) ?? [];
         [$state, $signature] = $this->codec->encode($this->state->snapshot($tree, $subscribed)->toArray(), $tree->page, $request);
@@ -187,7 +192,7 @@ final class PageRenderer
 
         $stream = $this->subscription?->attribute($tree->page, $tree->values, $request, $subscribed, $tree->props) ?? '';
 
-        return RootElement::state($state, $signature, $this->url->of($tree), $this->cache->inlineSize()).('' !== $stream ? ' '.$stream : '');
+        return RootElement::state($state, $signature, $this->url->of($tree), $this->cache->inlineSize()).('' !== $stream ? ' '.$stream : '').($this->hot?->attribute($html, $tree->rootToken()) ?? '');
     }
 
     private function suspenseLoad(string $page, Request $request): SuspenseLoad

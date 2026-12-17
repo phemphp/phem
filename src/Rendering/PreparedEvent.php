@@ -33,6 +33,7 @@ final class PreparedEvent
      * @param array<string, true>                  $touched  the ids of the fibers with a bound value
      * @param bool                                 $scoped   false when the first pass rendered the full page
      * @param \Closure(): Event                    $event    makes the event that the handlers get
+     * @param bool                                 $full     render the full page after the handlers (a hot refresh)
      */
     public function __construct(
         public readonly Tree $tree,
@@ -45,6 +46,7 @@ final class PreparedEvent
         public readonly BrowserEventDispatcher $dispatcher,
         public readonly \Closure $event,
         public readonly ?Request $request,
+        public readonly bool $full = false,
     ) {
     }
 
