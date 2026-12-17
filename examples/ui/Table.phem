@@ -23,33 +23,35 @@ function TableHeroDemo(): Node
     ];
 
     return (
-        <Table className="max-w-xl">
-            <TableCaption>A list of your recent invoices.</TableCaption>
-            <TableHeader>
-                <TableRow>
-                    <TableHead>Invoice</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead>Method</TableHead>
-                    <TableHead align="end">Amount</TableHead>
-                </TableRow>
-            </TableHeader>
-            <TableBody>
-                {% for invoice in invoices %}
-                    <TableRow key={{ invoice.id }}>
-                        <TableCell header className="font-medium">{{ invoice.id }}</TableCell>
-                        <TableCell>{{ invoice.status }}</TableCell>
-                        <TableCell>{{ invoice.method }}</TableCell>
-                        <TableCell align="end">{{ invoice.amount }}</TableCell>
+        <div className="w-full max-w-xl">
+            <Table>
+                <TableCaption>A list of your recent invoices.</TableCaption>
+                <TableHeader>
+                    <TableRow>
+                        <TableHead>Invoice</TableHead>
+                        <TableHead>Status</TableHead>
+                        <TableHead>Method</TableHead>
+                        <TableHead align="end">Amount</TableHead>
                     </TableRow>
-                {% endfor %}
-            </TableBody>
-            <TableFooter>
-                <TableRow>
-                    <TableCell colspan="3">Total</TableCell>
-                    <TableCell align="end">$1,750.00</TableCell>
-                </TableRow>
-            </TableFooter>
-        </Table>
+                </TableHeader>
+                <TableBody>
+                    {% for invoice in invoices %}
+                        <TableRow key={{ invoice.id }}>
+                            <TableCell header className="font-medium">{{ invoice.id }}</TableCell>
+                            <TableCell>{{ invoice.status }}</TableCell>
+                            <TableCell>{{ invoice.method }}</TableCell>
+                            <TableCell align="end">{{ invoice.amount }}</TableCell>
+                        </TableRow>
+                    {% endfor %}
+                </TableBody>
+                <TableFooter>
+                    <TableRow>
+                        <TableCell colspan="3">Total</TableCell>
+                        <TableCell align="end">$1,750.00</TableCell>
+                    </TableRow>
+                </TableFooter>
+            </Table>
+        </div>
     );
 }
 
@@ -88,25 +90,27 @@ final class TableSortingDemo
         usort($planets, static fn (array $a, array $b): int => $direction * ($a[$sort->key] <=> $b[$sort->key]));
 
         return (
-            <Table sort={{ sort }} onSort={{ sortBy }} className="max-w-md">
-                <TableCaption className="sr-only">Planets</TableCaption>
-                <TableHeader>
-                    <TableRow>
-                        <TableHead sortKey="name">Planet</TableHead>
-                        <TableHead sortKey="moons" align="end">Moons</TableHead>
-                        <TableHead sortKey="diameter" align="end">Diameter (km)</TableHead>
-                    </TableRow>
-                </TableHeader>
-                <TableBody>
-                    {% for planet in planets %}
-                        <TableRow key={{ planet.name }}>
-                            <TableCell header>{{ planet.name }}</TableCell>
-                            <TableCell align="end">{{ planet.moons }}</TableCell>
-                            <TableCell align="end">{{ planet.diameter|number_format }}</TableCell>
+            <div className="w-full max-w-md">
+                <Table sort={{ sort }} onSort={{ sortBy }}>
+                    <TableCaption className="sr-only">Planets</TableCaption>
+                    <TableHeader>
+                        <TableRow>
+                            <TableHead sortKey="name">Planet</TableHead>
+                            <TableHead sortKey="moons" align="end">Moons</TableHead>
+                            <TableHead sortKey="diameter" align="end">Diameter (km)</TableHead>
                         </TableRow>
-                    {% endfor %}
-                </TableBody>
-            </Table>
+                    </TableHeader>
+                    <TableBody>
+                        {% for planet in planets %}
+                            <TableRow key={{ planet.name }}>
+                                <TableCell header>{{ planet.name }}</TableCell>
+                                <TableCell align="end">{{ planet.moons }}</TableCell>
+                                <TableCell align="end">{{ planet.diameter|number_format }}</TableCell>
+                            </TableRow>
+                        {% endfor %}
+                    </TableBody>
+                </Table>
+            </div>
         );
     }
 }
@@ -404,25 +408,27 @@ function TableEmptyDemo(): Node
     $rows = [];
 
     return (
-        <Table className="max-w-md">
-            <TableCaption className="sr-only">Orders</TableCaption>
-            <TableHeader>
-                <TableRow>
-                    <TableHead>Order</TableHead>
-                    <TableHead>Customer</TableHead>
-                    <TableHead align="end">Total</TableHead>
-                </TableRow>
-            </TableHeader>
-            <TableBody>
-                {% for order in rows %}
-                    <TableRow key={{ order.id }}>
-                        <TableCell>{{ order.ref }}</TableCell>
+        <div className="w-full max-w-md">
+            <Table>
+                <TableCaption className="sr-only">Orders</TableCaption>
+                <TableHeader>
+                    <TableRow>
+                        <TableHead>Order</TableHead>
+                        <TableHead>Customer</TableHead>
+                        <TableHead align="end">Total</TableHead>
                     </TableRow>
-                {% else %}
-                    <TableEmpty colSpan={{ 3 }}>No orders yet.</TableEmpty>
-                {% endfor %}
-            </TableBody>
-        </Table>
+                </TableHeader>
+                <TableBody>
+                    {% for order in rows %}
+                        <TableRow key={{ order.id }}>
+                            <TableCell>{{ order.ref }}</TableCell>
+                        </TableRow>
+                    {% else %}
+                        <TableEmpty colSpan={{ 3 }}>No orders yet.</TableEmpty>
+                    {% endfor %}
+                </TableBody>
+            </Table>
+        </div>
     );
 }
 
