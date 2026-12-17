@@ -31,6 +31,11 @@ use Phem\Handler\HandlerMiddleware;
 use Phem\Handler\IsGrantedCheck;
 use Phem\Handler\IsGrantedMiddleware;
 use Phem\Handler\RateLimitMiddleware;
+use Phem\HotReload\HotDocuments;
+use Phem\HotReload\HotOpcache;
+use Phem\HotReload\HotPage;
+use Phem\HotReload\HotRefresh;
+use Phem\HotReload\HotReloadUrl;
 use Phem\Http\EarlyHints;
 use Phem\Manifest\Manifest;
 use Phem\Path\PathValueConverter;
@@ -84,7 +89,7 @@ final class PhemBundle extends AbstractBundle
     }
 
     /**
-     * @param array{build_dir: string, secret: string, state_max_age: int, state_bind_session: bool, state_cache: bool, state_cache_min_size: int, max_event_size: int, max_upload_size: int, upload_chunk_size: int, upload_dir: string, upload_dir_max_size: int, upload_dir_max_files: int, upload_rate_limiter: string|null, suspense_stream: bool, private_pages_no_store: bool, early_hints: bool, toast: array{flashes: array<string, string>}, cache: array{purger: string|null, tags_header: string, tags_separator: string, souin: array{url: string}}, show_exceptions: bool|null, class_merger: array{tailwind: array{enabled: bool, prefix: string|null, cache: string|null, css: string|null, theme: array<string, list<string>>}, service: string|null}, mercure: array{hub_url: string, subscriber_key: string|null, issuer: string, cookie_name: string, publisher_key: string|null, publish_url: string|null}, pwa: array{enabled: bool, name: string|null, short_name: string|null, description: string|null, lang: string|null, start_url: string, scope: string, display: string, theme_color: string|null, background_color: string|null, icons: list<array{src: string, sizes: string, type: string|null, purpose: string|null}>, offline_page: string|null, manifest_path: string, service_worker_path: string, cache: array{pages: bool, max_pages: int, assets: bool, assets_prefix: string, precache: list<string>}}} $config
+     * @param array{build_dir: string, secret: string, state_max_age: int, state_bind_session: bool, state_cache: bool, state_cache_min_size: int, max_event_size: int, max_upload_size: int, upload_chunk_size: int, upload_dir: string, upload_dir_max_size: int, upload_dir_max_files: int, upload_rate_limiter: string|null, suspense_stream: bool, private_pages_no_store: bool, early_hints: bool, hot_reload: bool, toast: array{flashes: array<string, string>}, cache: array{purger: string|null, tags_header: string, tags_separator: string, souin: array{url: string}}, show_exceptions: bool|null, class_merger: array{tailwind: array{enabled: bool, prefix: string|null, cache: string|null, css: string|null, theme: array<string, list<string>>}, service: string|null}, mercure: array{hub_url: string, subscriber_key: string|null, issuer: string, cookie_name: string, publisher_key: string|null, publish_url: string|null}, pwa: array{enabled: bool, name: string|null, short_name: string|null, description: string|null, lang: string|null, start_url: string, scope: string, display: string, theme_color: string|null, background_color: string|null, icons: list<array{src: string, sizes: string, type: string|null, purpose: string|null}>, offline_page: string|null, manifest_path: string, service_worker_path: string, cache: array{pages: bool, max_pages: int, assets: bool, assets_prefix: string, precache: list<string>}}} $config
      */
     public function loadExtension(array $config, ContainerConfigurator $container, ContainerBuilder $builder): void
     {
@@ -251,6 +256,10 @@ final class PhemBundle extends AbstractBundle
             $container->services()->set('phem.stream_publisher.profiler', ProfiledStreamPublisher::class)
                 ->decorate('phem.stream_publisher')
                 ->args([service('.inner'), service('phem.profile'), service('phem.topics')]);
+
+            if ($config['hot_reload']) {
+                $this->loadHotReload($container);
+            }
         }
 
         $bundles = $builder->getParameter('kernel.bundles');
@@ -391,8 +400,38 @@ final class PhemBundle extends AbstractBundle
         // container (cache:clear just after Flex adds the bundle) has no Phem services.
         $manifest = $this->container?->get('phem.manifest', ContainerInterface::NULL_ON_INVALID_REFERENCE);
 
+        // With the hot reload, the request just after a build gets the new code (see HotOpcache).
+        $opcache = $this->container?->get('phem.hot_opcache', ContainerInterface::NULL_ON_INVALID_REFERENCE);
+        if ($opcache instanceof HotOpcache) {
+            $opcache->refreshBuild();
+        }
+
         if ($manifest instanceof Manifest && $manifest->exists()) {
             $manifest->load();
         }
+    }
+
+    /**
+     * The hot reload of `phemc watch`, in debug mode (see Phem\HotReload): the pages get the
+     * URL of its stream, and an event of a hot refresh renders the full page.
+     */
+    private function loadHotReload(ContainerConfigurator $container): void
+    {
+        $container->services()
+            ->set('phem.hot_opcache', HotOpcache::class)
+                ->public()
+                ->args([param('kernel.project_dir'), param('phem.build_dir'), param('kernel.cache_dir').'/phem_hot/opcache.stamp'])
+            ->set('phem.hot_reload_url', HotReloadUrl::class)
+                ->args([param('phem.build_dir').'/hot.json'])
+            ->set('phem.hot_documents', HotDocuments::class)
+                ->args([param('kernel.cache_dir').'/phem_hot'])
+            ->set('phem.hot_page', HotPage::class)
+                ->args([service('phem.hot_reload_url'), service('phem.hot_documents')])
+            ->set('phem.hot_refresh', HotRefresh::class)
+                ->args([service('phem.hot_opcache'), service('phem.hot_documents')])
+            ->get('phem.page_renderer')
+                ->arg('$hot', service('phem.hot_page'))
+            ->get('phem.controller.event')
+                ->arg('$hot', service('phem.hot_refresh'));
     }
 }

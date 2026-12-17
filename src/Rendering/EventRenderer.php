@@ -57,14 +57,15 @@ final class EventRenderer
      * @param \Closure(): Event       $event      makes the event that the handlers get
      * @param list<string>            $stale      the ids of the stale fibers (see Tree::markStale())
      * @param Request|null            $request    the request that the handlers get
+     * @param bool                    $full       render the full page after the handlers, also the document around the root element (a hot refresh, see Phem\HotReload\HotRefresh)
      */
-    public function run(Tree $tree, array $handlers, array $bound, BrowserEventDispatcher $dispatcher, \Closure $event, array $stale = [], ?Request $request = null): EventOutcome
+    public function run(Tree $tree, array $handlers, array $bound, BrowserEventDispatcher $dispatcher, \Closure $event, array $stale = [], ?Request $request = null, bool $full = false): EventOutcome
     {
         // The refreshes of an event that ended before its second pass are not of this event.
         $this->refreshes?->reset();
 
         try {
-            return $this->runPasses($tree, $handlers, $bound, $dispatcher, $event, $stale, $request);
+            return $this->runPasses($tree, $handlers, $bound, $dispatcher, $event, $stale, $request, $full);
         } catch (PageRedirect $e) {
             // The mount() of the page, or the function page, returned a RedirectTo.
             return EventOutcome::redirect($this->urls->redirect($e->redirect));
@@ -78,7 +79,7 @@ final class EventRenderer
             // A bug in the state of a class gives the same reload at each event: the log tells why.
             $this->logger?->warning('Phem loads the page again: {message}', ['message' => $stale->getMessage(), 'exception' => $stale->getPrevious()]);
 
-            return EventOutcome::reload();
+            return EventOutcome::reload($stale);
         }
     }
 
@@ -88,7 +89,7 @@ final class EventRenderer
      * @param \Closure(): Event       $event
      * @param list<string>            $stale
      */
-    private function runPasses(Tree $tree, array $handlers, array $bound, BrowserEventDispatcher $dispatcher, \Closure $event, array $stale, ?Request $request): EventOutcome
+    private function runPasses(Tree $tree, array $handlers, array $bound, BrowserEventDispatcher $dispatcher, \Closure $event, array $stale, ?Request $request, bool $full): EventOutcome
     {
         $scoped = $this->firstPass($tree, $handlers, $bound, $stale);
 
@@ -118,7 +119,7 @@ final class EventRenderer
         // Only the handlers send browser events: not the render before them.
         $dispatcher->reset();
 
-        $refresh = !$scoped;
+        $refresh = !$scoped || $full;
         $clearFiles = false;
         $e = null;
         foreach ($closures as $closure) {
@@ -143,9 +144,9 @@ final class EventRenderer
         $tree->markStale(...$this->refreshes?->takeStale($tree) ?? []);
 
         if ($refresh) {
-            $this->renderer->render($tree);
+            $html = $this->renderer->render($tree);
 
-            return EventOutcome::rendered(clearFiles: $clearFiles);
+            return EventOutcome::rendered(clearFiles: $clearFiles, html: $html);
         }
 
         $dirty = $this->dirty($tree, $before, $closures);

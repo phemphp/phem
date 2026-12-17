@@ -7,7 +7,8 @@
 //!   `phemc check <file>` and `phemc check -` (stdin) report the diagnostics of one file.
 //! - `phemc fmt <paths>`: formats the markup of the `.phem` files. `--check` writes nothing and
 //!   fails when a file is not formatted.
-//! - `phemc watch <src> --exec <cmd>`: rebuilds on change and restarts `<cmd>`.
+//! - `phemc watch <src> --exec <cmd>`: rebuilds on change, restarts `<cmd>`, and tells the open
+//!   pages to render again with their state (see `hot`).
 //! - `phemc lsp`: runs the language server on stdin and stdout (for editors).
 //! - `phemc mcp`: runs the Model Context Protocol server on stdin and stdout (for coding agents).
 //! - `phemc docs`, `phemc components`, `phemc examples`, `phemc search`: the texts for the coding
@@ -46,6 +47,8 @@ enum Cmd {
         /// The command to run (and restart) after each successful build.
         #[arg(long)]
         exec: Option<String>,
+        #[command(flatten)]
+        hot: HotArgs,
     },
     /// Run the language server on stdin and stdout.
     Lsp,
@@ -159,6 +162,29 @@ struct FmtArgs {
     indent: String,
 }
 
+/// The hot reload of `phemc watch` (see `hot`).
+#[derive(Args, Clone)]
+struct HotArgs {
+    /// The address of the hot reload stream. Port 0 takes the port of the last run when it is free.
+    #[arg(long, value_name = "ADDR", default_value = "127.0.0.1:0")]
+    hot: String,
+    /// The origin that the browser connects to, when it is not the address (Docker):
+    /// `http://localhost:35729`.
+    #[arg(long, value_name = "URL")]
+    hot_url: Option<String>,
+    /// No hot reload stream.
+    #[arg(long, conflicts_with_all = ["hot", "hot_url", "assets", "code"])]
+    no_hot: bool,
+    /// A dir whose changes reload the assets of the open pages (repeatable). Default: `assets` and
+    /// `var/tailwind`, when they exist.
+    #[arg(long = "assets", value_name = "DIR")]
+    assets: Vec<PathBuf>,
+    /// A dir whose `.php` and `.twig` changes render the open pages again (repeatable), with the
+    /// source roots. Default: `templates`, when it exists.
+    #[arg(long = "code", value_name = "DIR")]
+    code: Vec<PathBuf>,
+}
+
 #[derive(Args, Clone)]
 struct BuildArgs {
     /// The source directory.
@@ -186,7 +212,7 @@ fn main() -> ExitCode {
         Cmd::Build(args) => build(&args),
         Cmd::Check(args) => check(&args),
         Cmd::Fmt(args) => fmt::run(&args.paths, args.check, &args.indent),
-        Cmd::Watch { build, exec } => watch(&build, exec.as_deref()).map(|_| true),
+        Cmd::Watch { build, exec, hot } => watch(&build, exec.as_deref(), &hot).map(|_| true),
         Cmd::Lsp => phemc_lsp::run().map(|_| true).map_err(Into::into),
         Cmd::Mcp { project, src } => mcp::run(&project, &src).map(|_| true).map_err(Into::into),
         Cmd::Docs { key, toc, project } => knowledge::docs(key.as_deref(), toc, &project),
@@ -206,6 +232,7 @@ fn main() -> ExitCode {
 }
 
 mod fmt;
+mod hot;
 mod knowledge;
 mod mcp;
 mod xdebug;
@@ -461,11 +488,23 @@ fn line_and_column(text: &str, offset: usize) -> (usize, usize) {
 }
 
 fn build(args: &BuildArgs) -> Result<bool> {
+    Ok(build_counted(args)?.ok)
+}
+
+/// The result of a build, for the hot reload stream.
+#[derive(Clone, Copy)]
+struct Built {
+    ok: bool,
+    errors: usize,
+    warnings: usize,
+}
+
+fn build_counted(args: &BuildArgs) -> Result<Built> {
     let started = Instant::now();
     let Compiled { out, files, errors, warnings } = compile(&args.src, &args.examples_of)?;
     let Some(project) = out else {
         eprintln!("phemc: build failed: {errors} error(s), {warnings} warning(s)");
-        return Ok(false);
+        return Ok(Built { ok: false, errors, warnings });
     };
 
     let mut written = write_output(args, &project)?;
@@ -487,7 +526,7 @@ fn build(args: &BuildArgs) -> Result<bool> {
         warmup(args)?;
     }
 
-    Ok(true)
+    Ok(Built { ok: true, errors, warnings })
 }
 
 /// Writes a file only when its content changed (keeps mtimes for the Twig cache and OPcache).
@@ -620,49 +659,169 @@ impl Watched {
     }
 }
 
-/// Whether a change of the watched files needs a build, and whether `installed.json` changed.
-fn change_of(event: &notify::Result<notify::Event>) -> (bool, bool) {
-    let is_installed = |p: &PathBuf| p.file_name().is_some_and(|n| n == "installed.json");
+/// What a change of the watched files needs: a build (a `.phem` file, `installed.json`), a new
+/// render with the PHP code of now (a `.php` or a `.twig` file), or the new assets (a file of an
+/// asset dir).
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+struct Change {
+    build: bool,
+    installed: bool,
+    code: bool,
+    assets: bool,
+}
 
-    match event {
-        Ok(e) if !e.kind.is_access() => {
-            let installed = e.paths.iter().any(is_installed);
-            (installed || e.paths.iter().any(|p| p.extension().is_some_and(|x| x == "phem")), installed)
-        }
-        _ => (false, false),
+impl Change {
+    fn merge(&mut self, other: Change) {
+        self.build |= other.build;
+        self.installed |= other.installed;
+        self.code |= other.code;
+        self.assets |= other.assets;
+    }
+
+    fn any(&self) -> bool {
+        self.build || self.code || self.assets
     }
 }
 
-fn watch(args: &BuildArgs, exec: Option<&str>) -> Result<()> {
+/// The dirs that give the kind of a change: the asset dirs, and the dirs whose changes do not
+/// count (the output of the build).
+#[derive(Default)]
+struct Kinds {
+    assets: Vec<PathBuf>,
+    ignored: Vec<PathBuf>,
+}
+
+fn change_of(event: &notify::Result<notify::Event>, kinds: &Kinds) -> Change {
+    let mut change = Change::default();
+    let Ok(e) = event else {
+        return change;
+    };
+
+    if e.kind.is_access() {
+        return change;
+    }
+
+    for path in &e.paths {
+        if kinds.ignored.iter().any(|d| path.starts_with(d)) {
+            continue;
+        }
+
+        let extension = path.extension().and_then(|x| x.to_str());
+        if path.file_name().is_some_and(|n| n == "installed.json") {
+            change.build = true;
+            change.installed = true;
+        } else if extension == Some("phem") {
+            change.build = true;
+        } else if kinds.assets.iter().any(|d| path.starts_with(d)) {
+            change.assets = true;
+        } else if matches!(extension, Some("php" | "twig")) {
+            change.code = true;
+        }
+    }
+
+    change
+}
+
+/// A dir as the watcher can give its paths: with no symbolic link (FSEvents on macOS gives
+/// `/private/var`), and as it was given, absolute (inotify on Linux keeps a symbolic link).
+fn watcher_paths(dir: &Path) -> Vec<PathBuf> {
+    let absolute = std::path::absolute(dir).unwrap_or_else(|_| dir.to_path_buf());
+    let mut paths = vec![absolute.clone()];
+    if let Ok(real) = std::fs::canonicalize(dir) {
+        if real != absolute {
+            paths.push(real);
+        }
+    }
+
+    paths
+}
+
+/// The dirs of `--assets` or `--code`, or the default dirs that exist.
+fn extra_dirs(given: &[PathBuf], defaults: &[&str]) -> Vec<PathBuf> {
+    if !given.is_empty() {
+        return given.to_vec();
+    }
+
+    defaults.iter().map(PathBuf::from).filter(|d| d.is_dir()).collect()
+}
+
+/// Starts the command of `--exec` again (or the first time).
+fn restart(exec: Option<&str>, child: &mut Option<Child>) -> Result<()> {
+    let Some(cmd) = exec else {
+        return Ok(());
+    };
+
+    if let Some(mut c) = child.take() {
+        let _ = c.kill();
+        let _ = c.wait();
+    }
+
+    *child = Some(spawn(cmd)?);
+
+    Ok(())
+}
+
+/// Starts the command of `--exec` again after a change of the PHP code, only when it runs: with
+/// no good build yet, it waits for one. Returns whether it started again.
+fn restart_running(exec: Option<&str>, child: &mut Option<Child>) -> Result<bool> {
+    if child.is_none() {
+        return Ok(false);
+    }
+
+    restart(exec, child)?;
+
+    Ok(true)
+}
+
+/// Builds, and starts the command again after a successful build.
+fn rebuild(args: &BuildArgs, exec: Option<&str>, child: &mut Option<Child>, first: bool) -> Result<Built> {
+    let built = match build_counted(args) {
+        Ok(built) => built,
+        Err(e) => {
+            eprintln!("phemc: {e:#}");
+            return Ok(Built { ok: false, errors: 1, warnings: 0 });
+        }
+    };
+
+    if built.ok {
+        restart(exec, child)?;
+    } else if !first {
+        // The first build has no previous build.
+        eprintln!("phemc: the previous build keeps running");
+    }
+
+    Ok(built)
+}
+
+/// Sends a message to the open pages.
+fn tell(server: Option<&hot::HotServer>, message: &hot::Message) {
+    let Some(server) = server else {
+        return;
+    };
+
+    match server.broadcast(message) {
+        Ok(0) => {}
+        Ok(n) => eprintln!("phemc: hot reload sent to {n} tab group(s)"),
+        Err(e) => eprintln!("phemc: {e:#}"),
+    }
+}
+
+fn watch(args: &BuildArgs, exec: Option<&str>, hot: &HotArgs) -> Result<()> {
     let project = Path::new(".");
 
     // A missing source dir is an error (a typo). A wrong package root is reported, and the watch
     // waits for its fix.
     phemc_sources::roots_or_app(project, &args.src)?;
 
-    let mut child = None;
-    let rebuild = |child: &mut Option<Child>, first: bool| -> Result<()> {
-        match build(args) {
-            Ok(true) => {
-                if let Some(cmd) = exec {
-                    if let Some(mut c) = child.take() {
-                        let _ = c.kill();
-                        let _ = c.wait();
-                    }
-
-                    *child = Some(spawn(cmd)?);
-                }
-            }
-            // The first build has no previous build.
-            Ok(false) if !first => eprintln!("phemc: the previous build keeps running"),
-            Ok(false) => {}
-            Err(e) => eprintln!("phemc: {e:#}"),
-        }
-
-        Ok(())
+    // Before the first build: a page of the last run connects again, and gets its message.
+    let server = match hot.no_hot {
+        true => None,
+        false => Some(hot::HotServer::start(&hot.hot, hot.hot_url.as_deref(), &args.out)?),
     };
 
-    rebuild(&mut child, true)?;
+    let mut child = None;
+    let built = rebuild(args, exec, &mut child, true)?;
+    tell(server.as_ref(), &hot::Message::Build { ok: built.ok, errors: built.errors, warnings: built.warnings });
 
     let (tx, rx) = mpsc::channel();
     let mut watcher = notify::recommended_watcher(tx)?;
@@ -671,28 +830,62 @@ fn watch(args: &BuildArgs, exec: Option<&str>) -> Result<()> {
         eprintln!("phemc: {e:#}");
     }
 
-    eprintln!("phemc: watching {} source dir(s) for changes", watched.roots.len());
+    // The asset and the code dirs: only the pages need them.
+    let (assets, code) = match server {
+        Some(_) => (extra_dirs(&hot.assets, &["assets", "var/tailwind"]), extra_dirs(&hot.code, &["templates"])),
+        None => (Vec::new(), Vec::new()),
+    };
+
+    for dir in assets.iter().chain(&code) {
+        if let Err(e) = notify::Watcher::watch(&mut watcher, dir, notify::RecursiveMode::Recursive) {
+            eprintln!("phemc: cannot watch {}: {e}", dir.display());
+        }
+    }
+
+    let kinds = Kinds { assets: assets.iter().flat_map(|d| watcher_paths(d)).collect(), ignored: watcher_paths(&args.out) };
+
+    if let Some(server) = &server {
+        eprintln!("phemc: hot reload at {}", server.url());
+    }
+
+    eprintln!("phemc: watching {} source dir(s), {} code dir(s) and {} asset dir(s) for changes", watched.roots.len(), code.len(), assets.len());
 
     loop {
-        let (relevant, mut installed) = change_of(&rx.recv()?);
-        if !relevant {
+        let mut change = change_of(&rx.recv()?, &kinds);
+        if !change.any() {
             continue;
         }
 
         // Debounce: editors write files in several steps, and Composer writes several files.
         while let Ok(e) = rx.recv_timeout(Duration::from_millis(150)) {
-            installed |= change_of(&e).1;
+            change.merge(change_of(&e, &kinds));
         }
 
-        if installed {
+        if change.installed {
             eprintln!("phemc: the Composer packages changed");
             if let Err(e) = watched.update(&mut watcher, project, &args.src) {
                 eprintln!("phemc: {e:#}");
             }
         }
 
-        eprintln!("phemc: change detected, rebuilding");
-        rebuild(&mut child, false)?;
+        // A build renders the code and the assets of now too.
+        let message = if change.build {
+            eprintln!("phemc: change detected, rebuilding");
+            let built = rebuild(args, exec, &mut child, false)?;
+
+            hot::Message::Build { ok: built.ok, errors: built.errors, warnings: built.warnings }
+        } else if change.code {
+            // The workers of FrankenPHP keep the old code.
+            if restart_running(exec, &mut child)? {
+                eprintln!("phemc: a PHP or Twig file changed, restarted");
+            }
+
+            hot::Message::Code
+        } else {
+            hot::Message::Assets
+        };
+
+        tell(server.as_ref(), &message);
     }
 }
 
@@ -861,16 +1054,78 @@ mod tests {
     }
 
     #[test]
-    fn a_change_of_a_source_or_of_installed_json_needs_a_build() {
+    fn a_change_gives_a_build_a_render_or_the_assets() {
         use notify::event::{AccessKind, EventKind, ModifyKind};
 
-        let event = |kind: EventKind, path: &str| Ok(notify::Event::new(kind).add_path(PathBuf::from(path)));
+        let event = |kind: EventKind, paths: &[&str]| Ok(paths.iter().fold(notify::Event::new(kind), |e, p| e.add_path(PathBuf::from(p))));
         let modify = EventKind::Modify(ModifyKind::Any);
+        let kinds = Kinds { assets: vec!["/app/assets".into(), "/app/var/tailwind".into()], ignored: vec!["/app/var/phem".into()] };
+        let change = |build, installed, code, assets| Change { build, installed, code, assets };
 
-        assert_eq!(change_of(&event(modify, "/app/src/Home.phem")), (true, false));
-        assert_eq!(change_of(&event(modify, "/app/vendor/composer/installed.json")), (true, true));
-        assert_eq!(change_of(&event(modify, "/app/src/Kernel.php")), (false, false));
-        assert_eq!(change_of(&event(EventKind::Access(AccessKind::Any), "/app/src/Home.phem")), (false, false));
-        assert_eq!(change_of(&Err(notify::Error::generic("lost"))), (false, false));
+        assert_eq!(change_of(&event(modify, &["/app/src/Home.phem"]), &kinds), change(true, false, false, false));
+        assert_eq!(change_of(&event(modify, &["/app/vendor/composer/installed.json"]), &kinds), change(true, true, false, false));
+        assert_eq!(change_of(&event(modify, &["/app/src/Kernel.php"]), &kinds), change(false, false, true, false));
+        assert_eq!(change_of(&event(modify, &["/app/templates/base.html.twig"]), &kinds), change(false, false, true, false));
+        assert_eq!(change_of(&event(modify, &["/app/assets/styles/app.css"]), &kinds), change(false, false, false, true));
+        assert_eq!(change_of(&event(modify, &["/app/var/tailwind/app.built.css"]), &kinds), change(false, false, false, true));
+        // A PHP file of an asset dir is an asset (the vendor dir of the import map has none).
+        assert_eq!(change_of(&event(modify, &["/app/assets/controllers/x.php"]), &kinds), change(false, false, false, true));
+        assert_eq!(change_of(&event(modify, &["/app/src/Home.phem", "/app/assets/app.js"]), &kinds), change(true, false, false, true));
+
+        // The output of the build, another file, a read, an error: nothing.
+        assert!(!change_of(&event(modify, &["/app/var/phem/php/Home.php"]), &kinds).any());
+        assert!(!change_of(&event(modify, &["/app/src/notes.txt"]), &kinds).any());
+        assert!(!change_of(&event(EventKind::Access(AccessKind::Any), &["/app/src/Home.phem"]), &kinds).any());
+        assert!(!change_of(&Err(notify::Error::generic("lost")), &kinds).any());
+
+        let mut merged = change(false, false, true, false);
+        merged.merge(change(false, false, false, true));
+        assert_eq!(merged, change(false, false, true, true));
+    }
+
+    #[test]
+    fn a_dir_with_a_symbolic_link_matches_the_paths_of_each_watcher() {
+        use notify::event::{EventKind, ModifyKind};
+
+        let base = std::env::temp_dir().join(format!("phemc-watch-link-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        std::fs::create_dir_all(base.join("shared/styles")).unwrap();
+        std::os::unix::fs::symlink(base.join("shared"), base.join("assets")).unwrap();
+
+        let paths = watcher_paths(&base.join("assets"));
+        assert!(paths.contains(&base.join("assets")));
+        assert!(paths.contains(&std::fs::canonicalize(base.join("shared")).unwrap()));
+
+        let kinds = Kinds { assets: paths, ignored: Vec::new() };
+        let event = |path: PathBuf| Ok(notify::Event::new(EventKind::Modify(ModifyKind::Any)).add_path(path));
+        assert!(change_of(&event(base.join("assets/styles/app.css")), &kinds).assets, "inotify");
+        assert!(change_of(&event(std::fs::canonicalize(base.join("shared")).unwrap().join("styles/app.css")), &kinds).assets, "FSEvents");
+
+        std::fs::remove_dir_all(base).unwrap();
+    }
+
+    #[test]
+    fn a_change_of_the_code_does_not_start_the_command_before_a_good_build() {
+        let mut child = None;
+
+        assert!(!restart_running(Some("true"), &mut child).unwrap());
+        assert!(child.is_none());
+    }
+
+    #[test]
+    fn no_hot_refuses_the_options_of_the_hot_reload() {
+        use clap::Parser;
+
+        for option in [["--hot", "127.0.0.1:1"], ["--hot-url", "http://localhost:1"], ["--assets", "web"], ["--code", "lib"]] {
+            assert!(Cli::try_parse_from(["phemc", "watch", "src", "--no-hot", option[0], option[1]]).is_err(), "{}", option[0]);
+        }
+
+        assert!(Cli::try_parse_from(["phemc", "watch", "src", "--no-hot"]).is_ok());
+    }
+
+    #[test]
+    fn the_extra_dirs_are_the_given_ones_or_the_defaults_that_exist() {
+        assert_eq!(extra_dirs(&["web".into()], &["src"]), [PathBuf::from("web")]);
+        assert_eq!(extra_dirs(&[], &["src", "no-such-dir"]), [PathBuf::from("src")]);
     }
 }

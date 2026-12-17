@@ -8,6 +8,20 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- Hot reload in debug mode: save a `.phem` file, and the open pages update with their state. An
+  open panel stays open, typed text stays, and a counter keeps its count. `phemc watch` serves a
+  small Server-Sent Events stream (`--hot`, `--hot-url`, `--no-hot`), and the pages render again
+  with their state after each build. A change of the `Document` morphs the body around `<Root>`
+  and keeps what scripts added (an open modal route, the web debug toolbar), a stylesheet swaps
+  with no flash, and a JavaScript change loads the page again. The tabs share one connection. A state that
+  doesn't fit the changed class loads the page, and the console says why. The `hot_reload`
+  option (default `true`) turns it off; without the kernel's debug mode it's always off. See
+  `docs/hot-reload.md`.
+- `phemc watch` now also watches `.php` and `.twig` files (in the source dir and `--code` dirs,
+  default `templates/`) and the asset dirs (`--assets`, default `assets/` and `var/tailwind/`).
+  A `.php` or `.twig` change restarts `--exec` once a build has passed, so FrankenPHP's workers
+  get the new classes. `--no-hot` refuses `--hot`, `--hot-url`, `--assets` and `--code`.
+
 ## 0.26.0 (2026-12-13)
 
 - **Breaking** phemc compiles a component tag to `{% phem_component %}` /

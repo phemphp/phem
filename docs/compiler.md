@@ -18,7 +18,7 @@ Run each command from the project root (the directory with `bin/console`). Paths
 | Command | Purpose |
 |---|---|
 | `phemc build <src>` | Compiles the sources, writes the output directory and warms up the Twig cache |
-| `phemc watch <src>` | Builds, rebuilds on each change, and optionally restarts a command |
+| `phemc watch <src>` | Builds, rebuilds on each change, updates the open pages with their state, and optionally restarts a command |
 | `phemc check <src>` | Reports diagnostics without writing anything. `phemc check <file>` and `phemc check -` check one file |
 | `phemc fmt [<paths>]` | Formats the markup in `.phem` files. `--check` fails when a file isn't formatted |
 | `phemc lsp` | Runs the language server on stdin/stdout |
@@ -100,24 +100,29 @@ Errors point back to your source. The compiled PHP keeps the `.phem` file's line
 
 ### `phemc watch`
 
-Rebuild every time a `.phem` file changes. With `--exec`, it also starts your server after each successful build and restarts it after the next one:
+Rebuild every time a `.phem` file changes, and update the open pages in your browser with their state (see [Hot Reload](hot-reload.md)). With `--exec`, it also starts your server after each successful build and restarts it after the next one:
 
 ```sh
 phemc watch src --exec "frankenphp run --config Caddyfile"
 ```
 
-It takes the `phemc build` options (`--out`, `--php`, `--no-warmup`, `--no-xdebug`, `--examples-of`) plus one more:
+It takes the `phemc build` options (`--out`, `--php`, `--no-warmup`, `--no-xdebug`, `--examples-of`) plus these:
 
 | Option | Default | Effect |
 |---|---|---|
-| `--exec <cmd>` | none | A command to start after a successful build and restart after each later one. It runs with `sh -c` |
+| `--exec <cmd>` | none | A command to start after a successful build and restart after each later one, and after a change of a `.php` or `.twig` file. It runs with `sh -c` |
+| `--hot <addr>` | `127.0.0.1:0` | The address of the hot reload stream. Port `0` takes the port of the last run when it's free |
+| `--hot-url <url>` | from `--hot` | The origin the browser connects to, for Docker |
+| `--no-hot` | | No hot reload stream. It can't go with `--hot`, `--hot-url`, `--assets` or `--code` |
+| `--assets <dir>` | `assets` and `var/tailwind`, when they exist | A dir whose changes reload the stylesheets of the open pages (repeatable) |
+| `--code <dir>` | `templates`, when it exists | A dir whose `.php` and `.twig` changes render the open pages again (repeatable) |
 
-- **Watched files**: the `.phem` files in the source root, in each package root and in the `--examples-of` examples, plus `vendor/composer/installed.json`. After `composer require` or `composer update`, it reloads the package roots and rebuilds.
+- **Watched files**: the `.phem` files in the source root, in each package root and in the `--examples-of` examples, plus `vendor/composer/installed.json`. After `composer require` or `composer update`, it reloads the package roots and rebuilds. A `.php` or `.twig` file in the source root or a `--code` dir doesn't rebuild: it restarts `--exec` (once a build has passed) and renders the open pages again. A file in an `--assets` dir only reloads their stylesheets.
 - **Debounce**: after a change, it waits until nothing changes for 150 ms, then builds once.
 - **Failed build**: it prints the diagnostics and `phemc: the previous build keeps running`, and doesn't restart the command, so your server keeps serving the last good build. If the first build fails, the command doesn't start until a build passes.
 - **Missing roots**: a missing source root exits with an error. A wrong package root (a bad `extra.phem.source`) prints an error, and the watcher keeps watching your app and `installed.json` until you fix it.
 
-With PHP-FPM or the Symfony local web server, you don't need `--exec`: the next request picks up the new build. FrankenPHP's worker mode keeps the old components in memory, so pass the server command to `--exec`. Set `FRANKENPHP_WORKER_CONFIG="watch ./src/**/*.php"` to restart the workers when a PHP class changes too.
+With PHP-FPM or the Symfony local web server, you don't need `--exec`: the next request picks up the new build. FrankenPHP's worker mode keeps the old components in memory, so pass the server command to `--exec`: the watcher restarts it when a PHP class or a Twig template changes too.
 
 The `phem/phem` Flex recipe adds `phemc watch` to `.symfony.local.yaml`, so `symfony serve` runs it as a worker. Run `symfony server:log` to see its diagnostics:
 

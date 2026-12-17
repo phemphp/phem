@@ -58,6 +58,8 @@ final class EventPayload
      * @param list<string>         $stale    the fibers whose element a push changed (see Phem\Rendering\Tree::markStale())
      * @param FeedItem|null        $item     the item of a feed around the element of the event (see Phem\Feed)
      * @param list<FeedItem>       $feeds    the items that pushes gave to the feeds of the page (see Phem\Stream\FeedPush)
+     * @param bool                 $hot      a hot refresh: a refresh after a build of `phemc watch` (see Phem\HotReload\HotRefresh)
+     * @param string|null          $document the hash of the document of the page in the browser, for a hot refresh (see Phem\HotReload\HotDocument)
      */
     public function __construct(
         public readonly array $handlers,
@@ -68,6 +70,8 @@ final class EventPayload
         public readonly array $stale = [],
         public readonly ?FeedItem $item = null,
         public readonly array $feeds = [],
+        public readonly bool $hot = false,
+        public readonly ?string $document = null,
     ) {
     }
 
@@ -92,6 +96,8 @@ final class EventPayload
             self::stale($data['stale'] ?? null),
             self::item($data['item'] ?? null),
             self::feeds($data['feeds'] ?? null),
+            true === ($event['hot'] ?? null) && true === ($event['refresh'] ?? null),
+            \is_string($event['document'] ?? null) && 1 === preg_match('/\A[0-9a-f]{32}\z/', $event['document']) ? $event['document'] : null,
         );
     }
 
