@@ -264,6 +264,12 @@
                 "fetch": "lazy",
                 "enabled": false
             },
+            "carousel": {
+                "name": "phem-carousel",
+                "main": "dist/phem_carousel_controller.js",
+                "fetch": "lazy",
+                "enabled": false
+            },
             "calendar": {
                 "name": "phem-calendar",
                 "main": "dist/phem_calendar_controller.js",

@@ -16,6 +16,9 @@ import { scrolls } from "./phem_scroll.js"
 // With `lockAxis`, a list with a horizontal and a vertical direction keeps the axis of the first
 // move: a diagonal swipe moves on one axis only.
 //
+// With `strict`, only a move of 5 px in a direction of the list starts the swipe: a move in
+// another direction is not a swipe, and its click stays.
+//
 //     const stop = swipe(event, ["down", "right"], { move: (movement, direction) => …, release: (end) => …, cancel: () => … })
 
 // The distance (px) before a press becomes a swipe.
@@ -31,8 +34,9 @@ const AXES = { up: ["y", -1], down: ["y", 1], left: ["x", -1], right: ["x", 1] }
 // `release({ direction, distance, speed, movement })` on the release of a swipe, `cancel()` when
 // the browser cancels the pointer during a swipe, and `end()` first at the end of each press.
 // `lockAxis` keeps the axis of the first move when the list has a direction on each axis: the
-// movement on the other axis is 0. Returns the function that stops the swipe.
-export function swipe(down, directions, { move, release, cancel = () => {}, end = () => {}, lockAxis = false }) {
+// movement on the other axis is 0. `strict` starts the swipe only after a move in a direction of
+// the list. Returns the function that stops the swipe.
+export function swipe(down, directions, { move, release, cancel = () => {}, end = () => {}, lockAxis = false, strict = false }) {
   const swiping = new AbortController()
   const options = { signal: swiping.signal }
   const samples = [{ time: down.timeStamp, x: 0, y: 0 }]
@@ -46,7 +50,7 @@ export function swipe(down, directions, { move, release, cancel = () => {}, end 
     const delta = { x: event.clientX - down.clientX, y: event.clientY - down.clientY }
     samples.push({ time: event.timeStamp, ...delta })
     movement = resisted(delta, directions)
-    if (!started && Math.hypot(movement.x, movement.y) < START) return
+    if (!started && (strict ? reach(delta, directions) : Math.hypot(movement.x, movement.y)) < START) return
 
     // The first move decides the axis.
     if (!started && lockAxis && hasAxis(directions, "x") && hasAxis(directions, "y")) {
@@ -124,6 +128,11 @@ function along(axis, d) {
 // The list has a direction on the axis.
 function hasAxis(directions, axis) {
   return directions.some((name) => AXES[name]?.[0] === axis)
+}
+
+// The longest distance of a move in a direction of the list.
+function reach(delta, directions) {
+  return Math.max(0, ...directions.filter((name) => AXES[name]).map((name) => delta[AXES[name][0]] * AXES[name][1]))
 }
 
 // The full distance in a direction of the list, and a resistance in the other directions.

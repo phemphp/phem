@@ -2368,6 +2368,108 @@ To show the scrollbars only while hovering or scrolling:
 }
 ```
 
+## Scroll Through Slides in a Carousel
+
+`phem-carousel` turns a native scroll container into a carousel. The browser does the scrolling and the snapping, so touch, the trackpad and their momentum work as usual, and the slides scroll even before the controller loads. The controller adds the buttons, the arrow keys, a mouse drag, an autoplay and the selected slide:
+
+```html
+<div data-controller="phem-carousel" role="region" aria-roledescription="carousel" aria-label="Photos">
+    <div data-phem-carousel-target="viewport" class="viewport">
+        <div class="track">
+            <div data-phem-carousel-target="item" role="group" aria-roledescription="slide">...</div>
+            <div data-phem-carousel-target="item" role="group" aria-roledescription="slide">...</div>
+            <div data-phem-carousel-target="item" role="group" aria-roledescription="slide">...</div>
+        </div>
+    </div>
+    <button type="button" data-phem-carousel-target="previous" aria-label="Previous photo">‹</button>
+    <button type="button" data-phem-carousel-target="next" aria-label="Next photo">›</button>
+    <p>Photo <span data-phem-carousel-target="current">1</span> of <span data-phem-carousel-target="count">3</span></p>
+</div>
+```
+
+The `viewport` is the element that scrolls, and each `item` is a slide. The scroll and the snap come from your CSS:
+
+```css
+.viewport {
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    scroll-behavior: smooth;
+    scrollbar-width: none;
+}
+
+.viewport[data-dragging] {
+    scroll-snap-type: none;
+    scroll-behavior: auto;
+    user-select: none;
+}
+
+.track {
+    display: flex;
+}
+
+.track > * {
+    flex: 0 0 100%;
+    scroll-snap-align: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .viewport {
+        scroll-behavior: auto;
+    }
+}
+```
+
+A click on the `previous` or `next` part scrolls one stop back or forward. The viewport's `scroll-behavior` decides whether that scroll is animated. The `current` part shows the number of the selected stop (from 1) and the `count` part the number of stops, so render them on the server with the right text.
+
+A stop is a scroll position where a slide rests. When several slides fit in the viewport, the last ones share a stop: five slides that are each a third of the viewport have three stops. The controller computes the stops the way the browser does, from the boxes of the items, their `scroll-margin` and the `align` value.
+
+Dragging with the mouse scrolls the slides too. A press and a move of 5px start the drag: the viewport gets `data-dragging` and follows the pointer, which is why the CSS above turns the snap and the smooth scroll off for it. The release scrolls to the nearest stop, or to the next one in the direction of a fast move, and `data-dragging` goes when that scroll ends. A press on a field, a button, a link or an element with `data-phem-swipe-ignore` doesn't start a drag. Touch and pen scroll natively.
+
+| Value | Default | Description |
+| --- | --- | --- |
+| `index` | `0` | The selected stop, from 0. The controller keeps it up to date |
+| `orientation` | `horizontal` | `horizontal` or `vertical`: the axis of the scroll and of the arrow keys |
+| `align` | `center` | Where a slide rests in the viewport: `start`, `center` or `end`. Use the same `scroll-snap-align` on the items |
+| `loop` | `false` | "Next" on the last stop goes to the first, and "previous" on the first goes to the last |
+| `autoplay` | `0` | The time between two slides, in milliseconds. `0` turns it off |
+
+Set `data-phem-carousel-index-value` from the server to choose the slide. A render with a new value scrolls there. A render with the same value keeps the slide the user is on, like the `open` value of a dialog.
+
+For a vertical carousel, set the `orientation` value, give the viewport a height, and swap the axis in the CSS (`overflow-y`, `scroll-snap-type: y mandatory`, `flex-direction: column`). For a right-to-left carousel, set `dir="rtl"`: there's no direction option.
+
+If you've used Embla, three things differ. `loop` wraps around instead of looping endlessly: "next" on the last slide scrolls back through the slides to the first one, because an endless loop needs clones of the slides and the morph can't keep them. A vertical carousel scrolls with the wheel, like any scroll container. And there's no plugin system: `autoplay` is a value.
+
+The `Carousel` [Base UI component](ui.md) renders this markup and its CSS for you.
+
+### Carousel Keyboard
+
+ArrowLeft and ArrowRight go to the previous and the next stop of a horizontal carousel, and swap in a right-to-left one. A vertical carousel uses ArrowUp and ArrowDown. The keys work from anywhere inside the carousel, except in a field of a slide, and a key with a modifier is left alone.
+
+### Carousel Accessibility
+
+The roles are yours to write, as in the example: `role="region"` and `aria-roledescription="carousel"` on the root, `role="group"` and `aria-roledescription="slide"` on each slide, and a label on the root and on the two buttons. A `previous` or `next` part that can't move gets `aria-disabled="true"` and `data-disabled` instead of `disabled`, so it keeps the focus when a keyboard user reaches the last slide. With `loop`, the buttons always move, unless there's only one stop.
+
+### Play the Slides Automatically
+
+With the `autoplay` value, the carousel goes to the next stop every that many milliseconds, and from the last stop back to the first:
+
+```html
+<div data-controller="phem-carousel" data-phem-carousel-autoplay-value="4000">
+```
+
+It waits while the pointer is over the carousel, while the focus is inside it, and while the page is hidden. It stops for good once the user takes over: a click on a button, an arrow key, a drag, or a scroll to another slide. It never starts for a user who asks for reduced motion.
+
+### Carousel Events
+
+Each change of the selected stop dispatches `phem-carousel:select` on the root, with `index`, `count` (the number of stops) and `source` in its detail:
+
+```js
+document.addEventListener('phem-carousel:select', (event) => {
+    console.log(event.detail.index, event.detail.count, event.detail.source) // 1 5 "mouse"
+})
+```
+
+A script can call `previous()`, `next()` and `scrollTo(index)` on the controller.
 ## Move Between the Days of a Calendar With the Keyboard
 
 `phem-calendar` adds the keyboard of a date picker to a grid of days that the server renders. The days have one tab stop, and the arrow keys move the focus between them. The server still renders the months and selects the days:
@@ -3335,6 +3437,7 @@ Each controller has its own key in `assets/controllers.json`, under `@phem/phem`
 | `avatar` | `phem-avatar` | [Avatar](#show-an-avatar-with-a-fallback) |
 | `button` | `phem-button` | [Button keyboard](#give-an-element-the-keyboard-of-a-button) |
 | `calendar` | `phem-calendar` | [Calendar keyboard](#move-between-the-days-of-a-calendar-with-the-keyboard) |
+| `carousel` | `phem-carousel` | [Carousel](#scroll-through-slides-in-a-carousel) |
 | `checkbox-group` | `phem-checkbox-group` | [Select all](#select-all-the-rows) |
 | `clipboard` | `phem-clipboard` | [Clipboard](#copy-text-to-the-clipboard) |
 | `collapsible` | `phem-collapsible` | [Show and hide](#show-and-hide-a-section) |
