@@ -1,0 +1,243 @@
+<?phem
+
+namespace Phem\Ui\Examples;
+
+use Phem\Attribute\Component;
+use Phem\Node;
+use Phem\Ui\{Breadcrumb, Menu};
+
+use function Phem\Ui\{BreadcrumbEllipsis, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator, MenuItem, MenuPopup, MenuTrigger};
+
+/**
+ * Displays the path to the current resource using a hierarchy of links.
+ */
+#[Component]
+function BreadcrumbHeroDemo(): Node
+{
+    return (
+        <Breadcrumb aria-label="Breadcrumb">
+            <BreadcrumbList>
+                <BreadcrumbItem>
+                    <BreadcrumbLink href="#">Home</BreadcrumbLink>
+                </BreadcrumbItem>
+                <BreadcrumbSeparator />
+                <BreadcrumbItem>
+                    <Menu sideOffset={{ 8 }}>
+                        <MenuTrigger caret={{ false }} aria-label="Toggle menu" className="size-7 justify-center hover:bg-accent data-pressed:bg-accent">
+                            <BreadcrumbEllipsis />
+                        </MenuTrigger>
+                        <MenuPopup>
+                            <MenuItem>Documentation</MenuItem>
+                            <MenuItem>Themes</MenuItem>
+                            <MenuItem>GitHub</MenuItem>
+                        </MenuPopup>
+                    </Menu>
+                </BreadcrumbItem>
+                <BreadcrumbSeparator />
+                <BreadcrumbItem>
+                    <BreadcrumbLink href="#">Components</BreadcrumbLink>
+                </BreadcrumbItem>
+                <BreadcrumbSeparator />
+                <BreadcrumbItem>
+                    <BreadcrumbPage>Breadcrumb</BreadcrumbPage>
+                </BreadcrumbItem>
+            </BreadcrumbList>
+        </Breadcrumb>
+    );
+}
+
+/**
+ * Basic.
+ *
+ * A basic breadcrumb with a home link and a components link. The last item is the
+ * `BreadcrumbPage` of the current page: it is not a link.
+ */
+#[Component]
+function BreadcrumbBasicDemo(): Node
+{
+    return (
+        <Breadcrumb aria-label="Basic breadcrumb">
+            <BreadcrumbList>
+                <BreadcrumbItem>
+                    <BreadcrumbLink href="#">Home</BreadcrumbLink>
+                </BreadcrumbItem>
+                <BreadcrumbSeparator />
+                <BreadcrumbItem>
+                    <BreadcrumbLink href="#">Components</BreadcrumbLink>
+                </BreadcrumbItem>
+                <BreadcrumbSeparator />
+                <BreadcrumbItem>
+                    <BreadcrumbPage>Breadcrumb</BreadcrumbPage>
+                </BreadcrumbItem>
+            </BreadcrumbList>
+        </Breadcrumb>
+    );
+}
+
+/**
+ * Custom separator.
+ *
+ * Give `BreadcrumbSeparator` children to replace the caret with your own separator: an icon or
+ * a text.
+ */
+#[Component]
+function BreadcrumbSeparatorDemo(): Node
+{
+    return (
+        <Breadcrumb aria-label="Breadcrumb with a custom separator">
+            <BreadcrumbList>
+                <BreadcrumbItem>
+                    <BreadcrumbLink href="#">Home</BreadcrumbLink>
+                </BreadcrumbItem>
+                <BreadcrumbSeparator>
+                    <svg viewBox="0 0 16 16" fill="currentColor"><path d="M6 6h4v4H6z" /></svg>
+                </BreadcrumbSeparator>
+                <BreadcrumbItem>
+                    <BreadcrumbLink href="#">Components</BreadcrumbLink>
+                </BreadcrumbItem>
+                <BreadcrumbSeparator>
+                    <svg viewBox="0 0 16 16" fill="currentColor"><path d="M6 6h4v4H6z" /></svg>
+                </BreadcrumbSeparator>
+                <BreadcrumbItem>
+                    <BreadcrumbPage>Breadcrumb</BreadcrumbPage>
+                </BreadcrumbItem>
+            </BreadcrumbList>
+        </Breadcrumb>
+    );
+}
+
+/**
+ * Dropdown.
+ *
+ * Put a `Menu` in a `BreadcrumbItem` to create a dropdown in the breadcrumb. In a `Breadcrumb`,
+ * the `MenuTrigger` has the look of a link, with its caret.
+ */
+#[Component]
+function BreadcrumbDropdownDemo(): Node
+{
+    return (
+        <Breadcrumb aria-label="Breadcrumb with a dropdown">
+            <BreadcrumbList>
+                <BreadcrumbItem>
+                    <BreadcrumbLink href="#">Home</BreadcrumbLink>
+                </BreadcrumbItem>
+                <BreadcrumbSeparator>
+                    <svg viewBox="0 0 16 16" fill="currentColor"><path d="M6 6h4v4H6z" /></svg>
+                </BreadcrumbSeparator>
+                <BreadcrumbItem>
+                    <Menu sideOffset={{ 8 }}>
+                        <MenuTrigger>Components</MenuTrigger>
+                        <MenuPopup>
+                            <MenuItem>Documentation</MenuItem>
+                            <MenuItem>Themes</MenuItem>
+                            <MenuItem>GitHub</MenuItem>
+                        </MenuPopup>
+                    </Menu>
+                </BreadcrumbItem>
+                <BreadcrumbSeparator>
+                    <svg viewBox="0 0 16 16" fill="currentColor"><path d="M6 6h4v4H6z" /></svg>
+                </BreadcrumbSeparator>
+                <BreadcrumbItem>
+                    <BreadcrumbPage>Breadcrumb</BreadcrumbPage>
+                </BreadcrumbItem>
+            </BreadcrumbList>
+        </Breadcrumb>
+    );
+}
+
+/**
+ * Collapsed.
+ *
+ * `BreadcrumbEllipsis` shows a collapsed state when the breadcrumb is too long. Screen readers
+ * skip it.
+ */
+#[Component]
+function BreadcrumbCollapsedDemo(): Node
+{
+    return (
+        <Breadcrumb aria-label="Collapsed breadcrumb">
+            <BreadcrumbList>
+                <BreadcrumbItem>
+                    <BreadcrumbLink href="#">Home</BreadcrumbLink>
+                </BreadcrumbItem>
+                <BreadcrumbSeparator />
+                <BreadcrumbItem>
+                    <BreadcrumbEllipsis />
+                </BreadcrumbItem>
+                <BreadcrumbSeparator />
+                <BreadcrumbItem>
+                    <BreadcrumbLink href="#">Components</BreadcrumbLink>
+                </BreadcrumbItem>
+                <BreadcrumbSeparator />
+                <BreadcrumbItem>
+                    <BreadcrumbPage>Breadcrumb</BreadcrumbPage>
+                </BreadcrumbItem>
+            </BreadcrumbList>
+        </Breadcrumb>
+    );
+}
+
+/**
+ * Link attributes.
+ *
+ * `BreadcrumbLink` renders an `<a>`, so there is no link component of a routing library to plug
+ * in: Turbo opens the page with client-side routing. The other attributes go to the `<a>`. Use
+ * `path()` for the `href` of a route, and the Turbo attributes to change the visit.
+ */
+#[Component]
+function BreadcrumbLinkDemo(): Node
+{
+    return (
+        <Breadcrumb aria-label="Breadcrumb with link attributes">
+            <BreadcrumbList>
+                <BreadcrumbItem>
+                    <BreadcrumbLink href="#link-attributes" data-turbo-action="replace">Home</BreadcrumbLink>
+                </BreadcrumbItem>
+                <BreadcrumbSeparator />
+                <BreadcrumbItem>
+                    <BreadcrumbLink href="#link-attributes" data-turbo-prefetch="false">Components</BreadcrumbLink>
+                </BreadcrumbItem>
+                <BreadcrumbSeparator />
+                <BreadcrumbItem>
+                    <BreadcrumbPage>Breadcrumb</BreadcrumbPage>
+                </BreadcrumbItem>
+            </BreadcrumbList>
+        </Breadcrumb>
+    );
+}
+
+/**
+ * RTL.
+ *
+ * In a right-to-left text (`dir="rtl"`), the list starts on the right and the caret of
+ * `BreadcrumbSeparator` points to the left. Align the popup of a `Menu` with the end of its
+ * trigger.
+ */
+#[Component]
+function BreadcrumbRtlDemo(): Node
+{
+    return (
+        <Breadcrumb dir="rtl" lang="ar" aria-label="مسار التنقل">
+            <BreadcrumbList>
+                <BreadcrumbItem>
+                    <BreadcrumbLink href="#">الرئيسية</BreadcrumbLink>
+                </BreadcrumbItem>
+                <BreadcrumbSeparator />
+                <BreadcrumbItem>
+                    <Menu align="end" sideOffset={{ 8 }}>
+                        <MenuTrigger>المكونات</MenuTrigger>
+                        <MenuPopup dir="rtl" lang="ar">
+                            <MenuItem>التوثيق</MenuItem>
+                            <MenuItem>السمات</MenuItem>
+                            <MenuItem>جيت هاب</MenuItem>
+                        </MenuPopup>
+                    </Menu>
+                </BreadcrumbItem>
+                <BreadcrumbSeparator />
+                <BreadcrumbItem>
+                    <BreadcrumbPage>مسار التنقل</BreadcrumbPage>
+                </BreadcrumbItem>
+            </BreadcrumbList>
+        </Breadcrumb>
+    );
+}

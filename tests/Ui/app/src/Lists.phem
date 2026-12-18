@@ -5,7 +5,7 @@ namespace Phem\Tests\Ui\App;
 use Phem\Attribute\{Component, State};
 use Phem\Node;
 
-use function Phem\Ui\{MenuItem, MenuPopup, MenuTrigger, NavigationMenuContent, NavigationMenuIcon, NavigationMenuItem, NavigationMenuLink, NavigationMenuList, NavigationMenuPopup, NavigationMenuPositioner, NavigationMenuTrigger, NavigationMenuViewport, ScrollArea, ScrollAreaContent, ScrollAreaScrollbar, ScrollAreaThumb, ScrollAreaViewport, SelectIcon, SelectItem, SelectItemIndicator, SelectItemText, SelectLabel, SelectList, SelectPopup, SelectTrigger, SelectValue};
+use function Phem\Ui\{MenuCheckboxItem, MenuItem, MenuPopup, MenuTrigger, NavigationMenuContent, NavigationMenuIcon, NavigationMenuItem, NavigationMenuLink, NavigationMenuList, NavigationMenuPopup, NavigationMenuPositioner, NavigationMenuTrigger, NavigationMenuViewport, ScrollArea, ScrollAreaContent, ScrollAreaScrollbar, ScrollAreaThumb, ScrollAreaViewport, SelectIcon, SelectItem, SelectItemIndicator, SelectItemText, SelectLabel, SelectList, SelectPopup, SelectTrigger, SelectValue};
 use Phem\Ui\{Menu, Menubar, NavigationMenu, Select};
 
 #[Component]
@@ -41,7 +41,7 @@ function MenubarDemo(): Node
 {
     return (
         <Menubar>
-            <Menu><MenuTrigger>File</MenuTrigger><MenuPopup><MenuItem>New</MenuItem></MenuPopup></Menu>
+            <Menu><MenuTrigger>File</MenuTrigger><MenuPopup><MenuItem>New</MenuItem><MenuCheckboxItem>Autosave</MenuCheckboxItem></MenuPopup></Menu>
             <Menu><MenuTrigger>Edit</MenuTrigger><MenuPopup><MenuItem>Undo</MenuItem></MenuPopup></Menu>
         </Menubar>
     );

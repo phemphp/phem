@@ -1,0 +1,85 @@
+<?phem
+
+namespace Phem\Ui;
+
+use Phem\Attribute\{Component, Prop, Provide};
+use Phem\{Html, Node};
+
+/**
+ * The path to the current page, as a list of links. Base UI has no breadcrumb: the anatomy and
+ * the look come from shadcn/ui. It has no controller.
+ *
+ * It renders a `<nav>`: label it with `aria-label`. Put a BreadcrumbList in it, with a
+ * BreadcrumbItem for each level and a BreadcrumbSeparator between two items. The item of a level
+ * has a BreadcrumbLink, and the last item has the BreadcrumbPage of the current page.
+ *
+ * A Menu in a BreadcrumbItem shows the levels that the list does not show, or the pages next to a
+ * level: its MenuTrigger has the look of a link of the breadcrumb.
+ *
+ * @aliases breadcrumbs, breadcrumb trail, path, you are here, location
+ */
+#[Component, Provide]
+class Breadcrumb
+{
+    #[Prop] public ?Html $children = null;
+    #[Prop(rest: true)] public array $attrs = [];
+
+    public function render(): Node
+    {
+        return <nav data-slot="breadcrumb" {{ ...attrs }}>{{ children }}</nav>;
+    }
+}
+
+/** The list of the items (`<ol>`): the items are in the order of the path. */
+#[Component]
+function BreadcrumbList(?Html $children = null, mixed ...$rest): Node
+{
+    return <ol data-slot="breadcrumb-list" className={{ classes('m-0 flex list-none flex-wrap items-center gap-1.5 p-0 text-sm wrap-break-word text-muted-foreground sm:gap-2.5') }} {{ ...rest }}>{{ children }}</ol>;
+}
+
+/** A level of the path (`<li>`): a BreadcrumbLink, a BreadcrumbPage, a BreadcrumbEllipsis or a Menu. */
+#[Component]
+function BreadcrumbItem(?Html $children = null, mixed ...$rest): Node
+{
+    return <li data-slot="breadcrumb-item" className={{ classes('inline-flex items-center gap-1.5') }} {{ ...rest }}>{{ children }}</li>;
+}
+
+/**
+ * The link to a level of the path. It renders an `<a>`, so Turbo opens its page with client-side
+ * routing, and its other attributes go to the `<a>`.
+ */
+#[Component]
+function BreadcrumbLink(string $href, ?Html $children = null, mixed ...$rest): Node
+{
+    return <a data-slot="breadcrumb-link" href={{ href }} className={{ classes('rounded-control text-inherit no-underline hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring') }} {{ ...rest }}>{{ children }}</a>;
+}
+
+/**
+ * The current page, at the end of the path. It is not a link: it has `aria-current="page"`, and
+ * screen readers read it as a disabled link.
+ */
+#[Component]
+function BreadcrumbPage(?Html $children = null, mixed ...$rest): Node
+{
+    return <span data-slot="breadcrumb-page" role="link" aria-disabled="true" aria-current="page" className={{ classes('font-normal text-foreground') }} {{ ...rest }}>{{ children }}</span>;
+}
+
+/**
+ * The separator between two items (`<li>`): a caret, or your children. Screen readers skip it. In
+ * a right-to-left text, the caret points to the left.
+ */
+#[Component]
+function BreadcrumbSeparator(?Html $children = null, mixed ...$rest): Node
+{
+    return <li data-slot="breadcrumb-separator" role="presentation" aria-hidden="true" className={{ classes('[&>svg]:size-3.5') }} {{ ...rest }}>{{ children ? children : <CaretRightIcon className="rtl:rotate-180" /> }}</li>;
+}
+
+/**
+ * The mark of the levels that the list does not show. Screen readers skip it: in a MenuTrigger,
+ * give the trigger an `aria-label`.
+ */
+#[Component]
+function BreadcrumbEllipsis(mixed ...$rest): Node
+{
+    return <span data-slot="breadcrumb-ellipsis" role="presentation" aria-hidden="true" className={{ classes('flex size-5 items-center justify-center [&>svg]:size-4') }} {{ ...rest }}><DotsIcon /></span>;
+}
