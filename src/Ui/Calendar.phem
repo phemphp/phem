@@ -1,0 +1,845 @@
+<?phem
+
+namespace Phem\Ui;
+
+use Closure;
+use Phem\Attribute\{Component, Context, Prop, Provide, State};
+use Phem\{Bound, Event, Html, Node};
+
+/**
+ * A calendar that selects a day or a range of days. Base UI has no calendar: the anatomy and the
+ * look come from shadcn/ui (React DayPicker), on the `phem-calendar` controller. The server
+ * renders the first months, and the controller does the rest in the browser, with no request: it
+ * selects the days, shows the other months, and adds the keyboard of the days (one tab stop, the
+ * arrow keys, Home, End, PageUp and PageDown).
+ *
+ * A day is a string (`2026-12-18`), and a month too (`2026-12`). With `mode="range"`, the
+ * selection is a list of two days (`[from, to]`, see DateRange), and an empty list is no range.
+ *
+ * `defaultSelected` is the first selection. Bind the selection to a state of the app with
+ * `phem:bind`: a string for a day, or a list for a range. A hidden field keeps the selection, and
+ * the state gets it with the next event. `name` adds hidden inputs for a form (`name`, or
+ * `name[from]` and `name[to]` for a range). With `onSelect`, the server owns the selection:
+ * `selected` is the selection, a click shows the choice at once and calls `onSelect` with the new
+ * one (a day or `null`, or the list of a range), and the render after it wins.
+ *
+ * `defaultMonth` is the first month, and the browser keeps the month from there. With `onMonth`,
+ * the parent owns the month: `month` is the first month, and the buttons call `onMonth` with the
+ * new one. The server shows the months of this calendar, and of a calendar with children.
+ *
+ * `months` shows more than one month, `captionLayout="dropdown"` shows a select for the month
+ * and a select for the year, `showWeekNumber` adds the numbers of the weeks, and `fixedWeeks`
+ * always shows 6 weeks. `min`, `max` and `disabled` (a list of days) disable days, and `min` and
+ * `max` stop the buttons too. `modifiers` marks days: `{booked: days}` gives each cell
+ * `data-booked`. `today` is the day of the user, when it is not the day of the server.
+ *
+ * With a `locale`, the names and the first day of the week come from the intl extension of PHP.
+ * Set `--cell-size` in `className` to change the size of the days.
+ *
+ * With children, it renders them in place of its months: write your own months with the parts
+ * and `MonthGrid::of()`.
+ *
+ * @aliases date picker, datepicker, day picker, date range, month view
+ */
+#[Component, Provide]
+class Calendar
+{
+    #[Prop] public SelectionMode $mode = SelectionMode::Single;
+    /** @var string|list<string>|null */
+    #[Prop] public string|array|null $selected = null;
+    /** @var string|list<string>|null */
+    #[Prop] public string|array|null $defaultSelected = null;
+    #[Prop] public ?Closure $onSelect = null;
+    /**
+     * The selection, bound to a state with `phem:bind`: a string for a day, or a list for a range.
+     * A null value shows `defaultSelected`.
+     */
+    #[Prop] public ?Bound $value = null;
+    #[Prop] public ?string $month = null;
+    #[Prop] public ?string $defaultMonth = null;
+    #[Prop] public ?Closure $onMonth = null;
+    #[Prop] public int $months = 1;
+    #[Prop] public CaptionLayout $captionLayout = CaptionLayout::Label;
+    #[Prop] public bool $showOutsideDays = true;
+    #[Prop] public bool $fixedWeeks = false;
+    #[Prop] public bool $showWeekNumber = false;
+    /** A click on the selected day keeps it. */
+    #[Prop] public bool $required = false;
+    #[Prop] public ?string $min = null;
+    #[Prop] public ?string $max = null;
+    /** @var list<string> */
+    #[Prop] public array $disabled = [];
+    /** @var array<string, list<string>> */
+    #[Prop] public array $modifiers = [];
+    #[Prop] public ?string $today = null;
+    #[Prop] public ?string $locale = null;
+    /** The first day of the week: 0 is Sunday. By default, the first day of the `locale`. */
+    #[Prop] public ?int $weekStartsOn = null;
+    #[Prop] public ?string $name = null;
+    #[Prop] public string $previousLabel = 'Previous month';
+    #[Prop] public string $nextLabel = 'Next month';
+    #[Prop] public string $monthLabel = 'Month';
+    #[Prop] public string $yearLabel = 'Year';
+    #[Prop] public ?Html $children = null;
+    #[Prop(rest: true)] public array $attrs = [];
+
+    /** The first month, when the parent does not own it. */
+    #[State] public string $shown = '';
+    /** The day of the first render, for a calendar with no `today`. */
+    #[State] public string $now = '';
+
+    private ?CalendarFormat $format = null;
+
+    public function mount(): void
+    {
+        $this->now = date('Y-m-d');
+        $this->shown = IsoDate::month($this->defaultMonth) ?? substr($this->selection()[0] ?? $this->today(), 0, 7);
+    }
+
+    /**
+     * Whether the browser shows the months: the `phem-calendar` controller builds the weeks of a
+     * new month, with no request. The server shows them for a parent that owns the month
+     * (`onMonth`), and for children, which only PHP can render.
+     */
+    public function inBrowser(): bool
+    {
+        return null === $this->onMonth && null === $this->children;
+    }
+
+    /** A button of the navigation, or a select of the caption, shows a month. */
+    public function show(string $month): void
+    {
+        $month = IsoDate::month($month);
+
+        if (null === $month) {
+            return;
+        }
+
+        if (null === $this->onMonth) {
+            $this->shown = $month;
+
+            return;
+        }
+
+        ($this->onMonth)($month);
+    }
+
+    /** The select of the months of the month at `$index` shows the month of its value. */
+    public function showMonth(int $index, Event $e): void
+    {
+        $year = substr($this->shownMonths()[$index] ?? $this->firstMonth(), 0, 4);
+
+        $this->show(IsoDate::addMonths(\sprintf('%s-%02d', $year, min(max(1, (int) $e->value), 12)), -$index));
+    }
+
+    /** The select of the years of the month at `$index` shows the year of its value. */
+    public function showYear(int $index, Event $e): void
+    {
+        $month = substr($this->shownMonths()[$index] ?? $this->firstMonth(), 5, 2);
+
+        $this->show(IsoDate::addMonths(\sprintf('%04d-%s', (int) $e->value, $month), -$index));
+    }
+
+    /** A key of the `phem-calendar` controller moves the focus to a day out of the months. */
+    public function reach(Event $e): void
+    {
+        // The browser makes the detail: check it.
+        $day = IsoDate::day($e->detail['day'] ?? null);
+
+        if (null === $day) {
+            return;
+        }
+
+        $this->show(substr($day, 0, 7));
+    }
+
+    /** A click on a day of a calendar with `onSelect` gives the new selection to the parent. */
+    public function pick(string $day): void
+    {
+        if (null === $this->onSelect || $this->isDisabled($day)) {
+            return;
+        }
+
+        $next = $this->after($day);
+
+        ($this->onSelect)(SelectionMode::Range === $this->mode ? $next : $next[0] ?? null);
+    }
+
+    /**
+     * The selected days of the server render: one day, or the first and the last days of a range.
+     * They are the days of `selected` with `onSelect`, else the bound value, else
+     * `defaultSelected`. After the render, the browser keeps the selection.
+     *
+     * @return list<string>
+     */
+    public function selection(): array
+    {
+        if (null !== $this->onSelect) {
+            return $this->days($this->selected);
+        }
+
+        return $this->days($this->value?->value ?? $this->defaultSelected);
+    }
+
+    public function range(): ?DateRange
+    {
+        return SelectionMode::Range === $this->mode ? DateRange::of($this->selection()) : null;
+    }
+
+    public function isSelected(string $day): bool
+    {
+        return $this->range()?->contains($day) ?? \in_array($day, $this->selection(), true);
+    }
+
+    public function isDisabled(string $day): bool
+    {
+        return (null !== $this->min && $day < $this->min)
+            || (null !== $this->max && $day > $this->max)
+            || \in_array($day, $this->disabled, true);
+    }
+
+    public function today(): string
+    {
+        return IsoDate::day($this->today) ?? $this->now;
+    }
+
+    /** The first month that the calendar shows, in the range of `min` and `max`. */
+    public function firstMonth(): string
+    {
+        $month = (null === $this->onMonth ? null : IsoDate::month($this->month)) ?? IsoDate::month($this->shown) ?? substr($this->today(), 0, 7);
+        $last = IsoDate::month($this->max);
+
+        if (null !== $last) {
+            $month = min($month, IsoDate::addMonths($last, 1 - max(1, $this->months)));
+        }
+
+        return max($month, IsoDate::month($this->min) ?? $month);
+    }
+
+    /**
+     * @return list<string> the months that the calendar shows
+     */
+    public function shownMonths(): array
+    {
+        $first = $this->firstMonth();
+
+        return array_map(static fn (int $index): string => IsoDate::addMonths($first, $index), range(0, max(1, $this->months) - 1));
+    }
+
+    /** The month that the previous button shows, or null at `min`. */
+    public function previousMonth(): ?string
+    {
+        $month = IsoDate::addMonths($this->firstMonth(), -1);
+        $first = IsoDate::month($this->min);
+
+        return null !== $first && $month < $first ? null : $month;
+    }
+
+    /** The month that the next button shows, or null at `max`. */
+    public function nextMonth(): ?string
+    {
+        $month = IsoDate::addMonths($this->firstMonth(), 1);
+        $last = IsoDate::month($this->max);
+
+        return null !== $last && IsoDate::addMonths($month, max(1, $this->months) - 1) > $last ? null : $month;
+    }
+
+    /**
+     * @return list<list<string>> the weeks of a month
+     */
+    public function weeks(string $month): array
+    {
+        return MonthGrid::of($month, $this->firstWeekday(), $this->fixedWeeks);
+    }
+
+    public function weekNumber(string $day): int
+    {
+        return MonthGrid::weekNumber($day, $this->firstWeekday());
+    }
+
+    /**
+     * @return list<array{short: string, long: string}> the days of the week, from the first one
+     */
+    public function weekdays(): array
+    {
+        $format = $this->format();
+        $first = $this->firstWeekday();
+
+        return array_map(static fn (int $index): array => [
+            'short' => $format->weekday(($first + $index) % 7),
+            'long' => $format->weekday(($first + $index) % 7, true),
+        ], range(0, 6));
+    }
+
+    /**
+     * The options of the select of the months, for a month of the calendar.
+     *
+     * @return list<array{value: int, label: string, selected: bool, disabled: bool}>
+     */
+    public function monthOptions(string $month, bool $long = false): array
+    {
+        $format = $this->format();
+        $year = substr($month, 0, 4);
+        $first = IsoDate::month($this->min);
+        $last = IsoDate::month($this->max);
+
+        return array_map(static function (int $number) use ($format, $year, $month, $first, $last, $long): array {
+            $option = \sprintf('%s-%02d', $year, $number);
+
+            return [
+                'value' => $number,
+                'label' => $format->month($number, $long),
+                'selected' => $option === $month,
+                'disabled' => (null !== $first && $option < $first) || (null !== $last && $option > $last),
+            ];
+        }, range(1, 12));
+    }
+
+    /**
+     * The options of the select of the years: from `min` to `max`, or the last 100 years.
+     *
+     * @return list<int>
+     */
+    public function years(string $month): array
+    {
+        $year = (int) substr($month, 0, 4);
+        $today = (int) substr($this->today(), 0, 4);
+        $first = null === IsoDate::month($this->min) ? $today - 100 : (int) substr($this->min, 0, 4);
+        $last = null === IsoDate::month($this->max) ? $today : (int) substr($this->max, 0, 4);
+
+        return range(min($first, $year), max($last, $year));
+    }
+
+    /**
+     * The part of the range of a day: `start`, `middle` or `end`. The day of a range of one day is
+     * its start and its end.
+     *
+     * @return list<string>
+     */
+    public function rangeParts(string $day): array
+    {
+        $range = $this->range();
+
+        if (null === $range || !$range->contains($day)) {
+            return [];
+        }
+
+        if ($day !== $range->from && $day !== $range->to) {
+            return ['middle'];
+        }
+
+        return array_keys(array_filter(['start' => $day === $range->from, 'end' => $day === $range->to]));
+    }
+
+    /**
+     * @return array<string, string> the `data-*` attributes of the modifiers of a day
+     */
+    public function marks(string $day): array
+    {
+        $marks = [];
+
+        foreach ($this->modifiers as $name => $days) {
+            if (\in_array($day, $days, true)) {
+                $marks['data-'.$name] = '';
+            }
+        }
+
+        return $marks;
+    }
+
+    public function format(): CalendarFormat
+    {
+        if ($this->format?->locale !== $this->locale || null === $this->format) {
+            $this->format = new CalendarFormat($this->locale);
+        }
+
+        return $this->format;
+    }
+
+    public function render(): Node
+    {
+        $shown = $this->shownMonths();
+        $selection = $this->selection();
+        $range = SelectionMode::Range === $this->mode;
+        $from = $selection[0] ?? '';
+        $to = $selection[1] ?? '';
+        $optimistic = null !== $this->onSelect;
+        $bound = null !== $this->value && !$optimistic;
+        $selected = [] === $selection ? null : implode('/', $selection);
+        $first = IsoDate::day($this->min);
+        $last = IsoDate::day($this->max);
+        $weekStart = $this->firstWeekday();
+
+        // The values of the months of the browser.
+        $browser = $this->inBrowser();
+        $months = [];
+        if ($browser) {
+            $months = array_filter([
+                'data-phem-calendar-month-value' => $this->firstMonth(),
+                'data-phem-calendar-today-value' => $this->today(),
+                'data-phem-calendar-fixed-weeks-value' => $this->fixedWeeks ? 'true' : null,
+                'data-phem-calendar-outside-days-value' => $this->showOutsideDays ? null : 'false',
+                'data-phem-calendar-locale-value' => $this->locale,
+                'data-phem-calendar-disabled-value' => [] === $this->disabled ? null : json_encode(array_values($this->disabled)),
+                'data-phem-calendar-modifiers-value' => [] === $this->modifiers ? null : json_encode($this->modifiers),
+            ], static fn (?string $each): bool => null !== $each);
+        }
+
+        return (
+            <div
+                data-slot="calendar"
+                data-mode={{ mode.value }}
+                data-controller="phem-calendar"
+                data-phem-calendar-selected-value={{ selected }}
+                data-phem-calendar-mode-value={{ range ? 'range' : null }}
+                data-phem-calendar-required-value={{ required ? 'true' : null }}
+                data-phem-calendar-optimistic-value={{ optimistic ? 'true' : null }}
+                data-phem-calendar-min-value={{ first }}
+                data-phem-calendar-max-value={{ last }}
+                data-phem-calendar-week-starts-on-value={{ weekStart > 0 ? weekStart : null }}
+                {{ ...months }}
+                onCall={{ browser ? null : reach }}
+                className={{ classes('group/calendar w-fit bg-background p-2 [--cell-radius:var(--radius-control)] [--cell-size:--spacing(7)] in-data-[slot=popover-popup]:bg-transparent') }}
+                {{ ...attrs }}
+            >
+                {% if children is not null %}
+                    {{ children }}
+                {% else %}
+                    <CalendarMonths>
+                        <CalendarNav />
+                        {% for each in shown %}
+                            <CalendarMonth key={{ each }} month={{ each }} />
+                        {% endfor %}
+                    </CalendarMonths>
+                {% endif %}
+                {% if name is not null and range %}
+                    <input type="hidden" name={{ name ~ '[from]' }} value={{ from }} data-phem-calendar-target="from" />
+                    <input type="hidden" name={{ name ~ '[to]' }} value={{ to }} data-phem-calendar-target="to" />
+                {% elseif name is not null %}
+                    <input type="hidden" name={{ name }} value={{ from }} data-phem-calendar-target="hiddenInput" />
+                {% endif %}
+                {% if bound and range %}
+                    <select multiple hidden phem:bind={{ value }} data-phem-calendar-target="hiddenInput">
+                        {% for day in selection %}<option value={{ day }}></option>{% endfor %}
+                    </select>
+                {% elseif bound %}
+                    <input type="hidden" phem:bind={{ value }} data-phem-calendar-target="hiddenInput" />
+                {% endif %}
+            </div>
+        );
+    }
+
+    private function firstWeekday(): int
+    {
+        return (($this->weekStartsOn ?? $this->format()->weekStartsOn()) % 7 + 7) % 7;
+    }
+
+    /**
+     * The selection of a value: a list of one day, or the two days of a range.
+     *
+     * @return list<string>
+     */
+    private function days(mixed $value): array
+    {
+        if (SelectionMode::Range === $this->mode) {
+            return DateRange::of(\is_string($value) ? [$value] : $value)?->toArray() ?? [];
+        }
+
+        $day = IsoDate::day(\is_array($value) ? $value[0] ?? null : $value);
+
+        return null === $day ? [] : [$day];
+    }
+
+    /**
+     * The selection after a click on a day.
+     *
+     * @return list<string>
+     */
+    private function after(string $day): array
+    {
+        if (SelectionMode::Range === $this->mode) {
+            $range = $this->range();
+            $next = null === $range ? new DateRange($day, $day) : $range->with($day);
+
+            return ($next ?? ($this->required ? $range : null))?->toArray() ?? [];
+        }
+
+        return [$day] === $this->selection() && !$this->required ? [] : [$day];
+    }
+}
+
+/** The row of the months. On a narrow screen, the months are in a column. */
+#[Component]
+function CalendarMonths(?Html $children = null, mixed ...$rest): Node
+{
+    return <div data-slot="calendar-months" className={{ classes('relative flex flex-col gap-4 md:flex-row') }} {{ ...rest }}>{{ children }}</div>;
+}
+
+/**
+ * The navigation: the buttons of the previous and the next months, at the two ends of the title
+ * of the first month. With children, it renders them in place of the two buttons.
+ */
+#[Component]
+function CalendarNav(?Html $children = null, mixed ...$rest): Node
+{
+    return (
+        <nav data-slot="calendar-nav" className={{ classes('absolute inset-x-0 top-0 flex w-full items-center justify-between gap-1') }} {{ ...rest }}>
+            {% if children is not null %}
+                {{ children }}
+            {% else %}
+                <CalendarPrevious />
+                <CalendarNext />
+            {% endif %}
+        </nav>
+    );
+}
+
+/**
+ * The button of the previous month, with `previousLabel` as its name. At `min`, it is
+ * `aria-disabled` and shows no month: it keeps the focus.
+ */
+#[Component]
+function CalendarPrevious(#[Context] Calendar $calendar, ?Html $children = null, mixed ...$rest): Node
+{
+    $month = $calendar->previousMonth();
+    $disabled = null === $month;
+    $look = 'flex size-(--cell-size) items-center justify-center rounded-(--cell-radius) border border-transparent bg-transparent p-0 text-foreground select-none not-data-disabled:hover:bg-accent not-data-disabled:active:bg-accent-active focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-ring data-disabled:text-disabled-foreground data-disabled:opacity-(--disabled-opacity)';
+
+    // The server shows the month: the button calls the handler.
+    if (!$disabled && !$calendar->inBrowser()) {
+        return (
+            <button data-slot="calendar-previous" type="button" aria-label={{ calendar.previousLabel }} onClick={{ calendar.show(month) }} phem:lock className={{ classes(look) }} {{ ...rest }}>
+                {% if children is not null %}{{ children }}{% else %}<CaretLeftIcon className="rtl:rotate-180" />{% endif %}
+            </button>
+        );
+    }
+
+    return (
+        <button data-slot="calendar-previous" type="button" data-phem-calendar-target="previous" aria-label={{ calendar.previousLabel }} aria-disabled={{ disabled ? 'true' : null }} data-disabled={{ disabled ? '' : null }} className={{ classes(look) }} {{ ...rest }}>
+            {% if children is not null %}{{ children }}{% else %}<CaretLeftIcon className="rtl:rotate-180" />{% endif %}
+        </button>
+    );
+}
+
+/**
+ * The button of the next month, with `nextLabel` as its name. At `max`, it is `aria-disabled`
+ * and shows no month: it keeps the focus.
+ */
+#[Component]
+function CalendarNext(#[Context] Calendar $calendar, ?Html $children = null, mixed ...$rest): Node
+{
+    $month = $calendar->nextMonth();
+    $disabled = null === $month;
+    $look = 'flex size-(--cell-size) items-center justify-center rounded-(--cell-radius) border border-transparent bg-transparent p-0 text-foreground select-none not-data-disabled:hover:bg-accent not-data-disabled:active:bg-accent-active focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-ring data-disabled:text-disabled-foreground data-disabled:opacity-(--disabled-opacity)';
+
+    // The server shows the month: the button calls the handler.
+    if (!$disabled && !$calendar->inBrowser()) {
+        return (
+            <button data-slot="calendar-next" type="button" aria-label={{ calendar.nextLabel }} onClick={{ calendar.show(month) }} phem:lock className={{ classes(look) }} {{ ...rest }}>
+                {% if children is not null %}{{ children }}{% else %}<CaretRightIcon className="rtl:rotate-180" />{% endif %}
+            </button>
+        );
+    }
+
+    return (
+        <button data-slot="calendar-next" type="button" data-phem-calendar-target="next" aria-label={{ calendar.nextLabel }} aria-disabled={{ disabled ? 'true' : null }} data-disabled={{ disabled ? '' : null }} className={{ classes(look) }} {{ ...rest }}>
+            {% if children is not null %}{{ children }}{% else %}<CaretRightIcon className="rtl:rotate-180" />{% endif %}
+        </button>
+    );
+}
+
+/**
+ * A month: its title and its grid. `month` is the month (`2026-12`). With children, it renders
+ * them in place of its CalendarCaption and its CalendarGrid.
+ */
+#[Component, Provide]
+class CalendarMonth
+{
+    #[Prop] public string $month;
+    #[Prop] public ?Html $children = null;
+    #[Prop(rest: true)] public array $attrs = [];
+    #[Context] public Calendar $calendar;
+
+    /** The place of the month in the months of the calendar, from 0. */
+    public function index(): int
+    {
+        return (int) array_search($this->month, $this->calendar->shownMonths(), true);
+    }
+
+    public function isOutside(string $day): bool
+    {
+        return !str_starts_with($day, $this->month);
+    }
+
+    public function render(): Node
+    {
+        return (
+            <div data-slot="calendar-month" data-month={{ month }} data-phem-calendar-target="month" className={{ classes('flex w-full flex-col gap-4') }} {{ ...attrs }}>
+                {% if children is not null %}
+                    {{ children }}
+                {% else %}
+                    <CalendarCaption />
+                    <CalendarGrid />
+                {% endif %}
+            </div>
+        );
+    }
+}
+
+/**
+ * The title of the month. With `captionLayout="dropdown"`, it is a select for the month and a
+ * select for the year, with `monthLabel` and `yearLabel` as their names. `longMonths` shows the
+ * full names of the months in the select.
+ */
+#[Component]
+function CalendarCaption(#[Context] CalendarMonth $month, bool $longMonths = false, mixed ...$rest): Node
+{
+    $calendar = $month->calendar;
+    $index = $month->index();
+    $title = $calendar->format()->monthYear($month->month);
+
+    if (CaptionLayout::Label === $calendar->captionLayout) {
+        return (
+            <div data-slot="calendar-caption" className={{ classes('flex h-(--cell-size) w-full items-center justify-center px-(--cell-size)') }} {{ ...rest }}>
+                <span data-slot="calendar-caption-label" role="status" aria-live="polite" data-phem-calendar-target="title" className="text-sm font-medium select-none">{{ title }}</span>
+            </div>
+        );
+    }
+
+    $monthOptions = $calendar->monthOptions($month->month, $longMonths);
+    $monthName = $calendar->format()->month((int) substr($month->month, 5, 2), $longMonths);
+    $years = $calendar->years($month->month);
+    $year = (int) substr($month->month, 0, 4);
+    $browser = $calendar->inBrowser();
+
+    return (
+        <div data-slot="calendar-caption" className={{ classes('flex h-(--cell-size) w-full items-center justify-center px-(--cell-size)') }} {{ ...rest }}>
+            <div data-slot="calendar-dropdowns" className="flex h-(--cell-size) w-full items-center justify-center gap-1.5 text-sm font-medium">
+                <span data-slot="calendar-dropdown" className="relative rounded-(--cell-radius) has-focus-visible:outline-2 has-focus-visible:outline-offset-1 has-focus-visible:outline-ring">
+                    {% if browser %}
+                        <select aria-label={{ calendar.monthLabel }} data-phem-calendar-target="monthSelect" className="absolute inset-0 bg-popover text-popover-foreground opacity-0">
+                            {% for option in monthOptions %}
+                                <option key={{ option.value }} value={{ option.value }} selected={{ option.selected }} disabled={{ option.disabled }}>{{ option.label }}</option>
+                            {% endfor %}
+                        </select>
+                    {% else %}
+                        <select aria-label={{ calendar.monthLabel }} onChange={{ calendar.showMonth(index) }} className="absolute inset-0 bg-popover text-popover-foreground opacity-0">
+                            {% for option in monthOptions %}
+                                <option key={{ option.value }} value={{ option.value }} selected={{ option.selected }} disabled={{ option.disabled }}>{{ option.label }}</option>
+                            {% endfor %}
+                        </select>
+                    {% endif %}
+                    <span data-slot="calendar-caption-label" aria-hidden="true" className="flex items-center gap-1 rounded-(--cell-radius) text-sm font-medium select-none"><span data-phem-calendar-target="monthName">{{ monthName }}</span><CaretDownIcon className="size-3.5 text-muted-foreground" /></span>
+                </span>
+                <span data-slot="calendar-dropdown" className="relative rounded-(--cell-radius) has-focus-visible:outline-2 has-focus-visible:outline-offset-1 has-focus-visible:outline-ring">
+                    {% if browser %}
+                        <select aria-label={{ calendar.yearLabel }} data-phem-calendar-target="yearSelect" className="absolute inset-0 bg-popover text-popover-foreground opacity-0">
+                            {% for option in years %}
+                                <option key={{ option }} value={{ option }} selected={{ option == year }}>{{ option }}</option>
+                            {% endfor %}
+                        </select>
+                    {% else %}
+                        <select aria-label={{ calendar.yearLabel }} onChange={{ calendar.showYear(index) }} className="absolute inset-0 bg-popover text-popover-foreground opacity-0">
+                            {% for option in years %}
+                                <option key={{ option }} value={{ option }} selected={{ option == year }}>{{ option }}</option>
+                            {% endfor %}
+                        </select>
+                    {% endif %}
+                    <span data-slot="calendar-caption-label" aria-hidden="true" className="flex items-center gap-1 rounded-(--cell-radius) text-sm font-medium select-none"><span data-phem-calendar-target="yearName">{{ year }}</span><CaretDownIcon className="size-3.5 text-muted-foreground" /></span>
+                </span>
+                <span role="status" aria-live="polite" data-phem-calendar-target="title" className="sr-only">{{ title }}</span>
+            </div>
+        </div>
+    );
+}
+
+/**
+ * The grid of the days of the month (`<table role="grid">`), with the title of the month as its
+ * name. With children, it renders them in place of its CalendarWeekdays and its CalendarWeeks.
+ */
+#[Component]
+function CalendarGrid(#[Context] CalendarMonth $month, ?Html $children = null, mixed ...$rest): Node
+{
+    $title = $month->calendar->format()->monthYear($month->month);
+    $multiple = SelectionMode::Range === $month->calendar->mode;
+
+    return (
+        <table data-slot="calendar-grid" role="grid" data-phem-calendar-target="grid" aria-label={{ title }} aria-multiselectable={{ multiple ? 'true' : 'false' }} className={{ classes('w-full border-collapse') }} {{ ...rest }}>
+            {% if children is not null %}
+                {{ children }}
+            {% else %}
+                <CalendarWeekdays />
+                <CalendarWeeks />
+            {% endif %}
+        </table>
+    );
+}
+
+/**
+ * The names of the days of the week (`<thead>`). Screen readers skip them: each day has its full
+ * name.
+ */
+#[Component]
+function CalendarWeekdays(#[Context] Calendar $calendar, mixed ...$rest): Node
+{
+    $weekdays = $calendar->weekdays();
+
+    return (
+        <thead data-slot="calendar-weekdays" aria-hidden="true" {{ ...rest }}>
+            <tr data-slot="calendar-weekdays-row" className="flex">
+                {% if calendar.showWeekNumber %}
+                    <th data-slot="calendar-week-number-header" scope="col" className="w-(--cell-size) select-none"></th>
+                {% endif %}
+                {% for weekday in weekdays %}
+                    <th key={{ weekday.long }} data-slot="calendar-weekday" scope="col" aria-label={{ weekday.long }} className="flex-1 rounded-(--cell-radius) text-[0.8rem] font-normal text-muted-foreground select-none">{{ weekday.short }}</th>
+                {% endfor %}
+            </tr>
+        </thead>
+    );
+}
+
+/**
+ * The weeks of the month (`<tbody>`). With children, it renders them in place of its weeks: a
+ * CalendarWeek for each week of `MonthGrid::of()`.
+ */
+#[Component]
+function CalendarWeeks(#[Context] CalendarMonth $month, ?Html $children = null, mixed ...$rest): Node
+{
+    $weeks = $month->calendar->weeks($month->month);
+
+    return (
+        <tbody data-slot="calendar-weeks" data-phem-calendar-target="weeks" {{ ...rest }}>
+            {% if children is not null %}
+                {{ children }}
+            {% else %}
+                {% for week in weeks %}
+                    <CalendarWeek key={{ week[0] }} week={{ week }} />
+                {% endfor %}
+            {% endif %}
+        </tbody>
+    );
+}
+
+/**
+ * A week (`<tr>`): `week` is the list of its 7 days. With `showWeekNumber`, its first cell is the
+ * number of the week. With children, it renders them in place of its days: a CalendarDay for each
+ * day.
+ */
+#[Component]
+function CalendarWeek(#[Context] Calendar $calendar, array $week, ?Html $children = null, mixed ...$rest): Node
+{
+    $number = $calendar->showWeekNumber && [] !== $week ? \sprintf('%02d', $calendar->weekNumber($week[0])) : null;
+
+    return (
+        <tr data-slot="calendar-week" className={{ classes('mt-2 flex w-full') }} {{ ...rest }}>
+            {% if number is not null %}
+                <td data-slot="calendar-week-number" role="rowheader" className="text-[0.8rem] text-muted-foreground select-none">
+                    <div data-phem-calendar-target="weekNumber" className="flex size-(--cell-size) items-center justify-center text-center">{{ number }}</div>
+                </td>
+            {% endif %}
+            {% if children is not null %}
+                {{ children }}
+            {% else %}
+                {% for day in week %}
+                    <CalendarDay key={{ day }} date={{ day }} />
+                {% endfor %}
+            {% endif %}
+        </tr>
+    );
+}
+
+/**
+ * A day: a cell with a button. `date` is the day (`2026-12-18`). A click selects the day in the
+ * browser, and with `onSelect` it also calls the handler. The cell has `data-selected`, `data-today`, `data-outside` (a day of another month),
+ * `data-disabled`, `data-range-start`, `data-range-middle` and `data-range-end`, and a
+ * `data-<name>` for each of the `modifiers` of the day. With children, the button shows them in
+ * place of the number of the day: a `<span>` in them is a small text under the number.
+ */
+#[Component]
+function CalendarDay(#[Context] CalendarMonth $month, string $date, ?Html $children = null, mixed ...$rest): Node
+{
+    $calendar = $month->calendar;
+    $outside = $month->isOutside($date);
+    $hidden = $outside && !$calendar->showOutsideDays;
+
+    // The first and the last selected days of a week have round corners on their free side.
+    $edges = $calendar->showWeekNumber
+        ? '[&:last-child[data-selected]_button]:rounded-e-(--cell-radius) [&:nth-child(2)[data-selected]_button]:rounded-s-(--cell-radius)'
+        : '[&:last-child[data-selected]_button]:rounded-e-(--cell-radius) [&:first-child[data-selected]_button]:rounded-s-(--cell-radius)';
+
+    // The cell and the button have the same classes for each state of a day, so the browser can
+    // make the day of another month from a copy of them.
+    $box = 'group/day relative aspect-square h-full w-full rounded-(--cell-radius) p-0 text-center select-none data-hidden:invisible data-today:bg-muted data-today:text-foreground data-today:data-selected:rounded-none data-outside:text-muted-foreground data-disabled:text-disabled-foreground data-disabled:opacity-(--disabled-opacity) data-range-start:isolate data-range-start:z-0 data-range-start:rounded-s-(--cell-radius) data-range-start:bg-muted data-range-start:after:absolute data-range-start:after:inset-y-0 data-range-start:after:end-0 data-range-start:after:w-4 data-range-start:after:bg-muted data-range-middle:rounded-none data-range-end:isolate data-range-end:z-0 data-range-end:rounded-e-(--cell-radius) data-range-end:bg-muted data-range-end:after:absolute data-range-end:after:inset-y-0 data-range-end:after:start-0 data-range-end:after:w-4 data-range-end:after:bg-muted';
+    $look = 'relative isolate z-10 flex aspect-square size-auto w-full min-w-(--cell-size) flex-col items-center justify-center gap-1 rounded-(--cell-radius) border-0 bg-transparent p-0 text-sm leading-none font-normal whitespace-nowrap select-none enabled:hover:bg-accent enabled:hover:text-foreground enabled:active:bg-accent-active focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-ring group-data-[mode=single]/calendar:data-selected:bg-primary group-data-[mode=single]/calendar:data-selected:text-primary-foreground data-range-start:rounded-(--cell-radius) data-range-start:rounded-s-(--cell-radius) data-range-start:bg-primary data-range-start:text-primary-foreground data-range-middle:rounded-none data-range-middle:bg-muted data-range-middle:text-foreground data-range-end:rounded-(--cell-radius) data-range-end:rounded-e-(--cell-radius) data-range-end:bg-primary data-range-end:text-primary-foreground [&>span]:text-xs [&>span]:opacity-70';
+
+    if ($hidden) {
+        return <td data-slot="calendar-day" role="gridcell" data-day={{ date }} data-outside data-hidden className={{ classes(box, edges) }} {{ ...rest }}></td>;
+    }
+
+    $selected = $calendar->isSelected($date);
+    $disabled = $calendar->isDisabled($date);
+    $today = $date === $calendar->today();
+    $parts = $calendar->rangeParts($date);
+    $start = \in_array('start', $parts, true);
+    $middle = \in_array('middle', $parts, true);
+    $end = \in_array('end', $parts, true);
+    $picks = null !== $calendar->onSelect && !$disabled;
+    $marks = $calendar->marks($date);
+    $label = $calendar->format()->day($date);
+    $number = $calendar->format()->dayNumber($date);
+
+    return (
+        <td
+            data-slot="calendar-day"
+            role="gridcell"
+            data-day={{ date }}
+            aria-selected={{ selected ? 'true' : null }}
+            data-selected={{ selected ? '' : null }}
+            data-today={{ today ? '' : null }}
+            data-outside={{ outside ? '' : null }}
+            data-disabled={{ disabled ? '' : null }}
+            data-range-start={{ start ? '' : null }}
+            data-range-middle={{ middle ? '' : null }}
+            data-range-end={{ end ? '' : null }}
+            {{ ...marks }}
+            className={{ classes(box, edges) }}
+            {{ ...rest }}
+        >
+            {% if picks %}
+                <button
+                    type="button"
+                    data-phem-calendar-target="day"
+                    data-phem-calendar-date={{ date }}
+                    aria-label={{ label }}
+                    aria-current={{ today ? 'date' : null }}
+                    data-selected={{ selected ? '' : null }}
+                    data-range-start={{ start ? '' : null }}
+                    data-range-middle={{ middle ? '' : null }}
+                    data-range-end={{ end ? '' : null }}
+                    onClick={{ calendar.pick(date) }}
+                    phem:lock
+                    className={{ look }}
+                >
+                    {{ children ?? number }}
+                </button>
+            {% else %}
+                <button
+                    type="button"
+                    data-phem-calendar-target="day"
+                    data-phem-calendar-date={{ date }}
+                    disabled={{ disabled }}
+                    data-disabled={{ disabled ? '' : null }}
+                    aria-label={{ label }}
+                    aria-current={{ today ? 'date' : null }}
+                    data-selected={{ selected ? '' : null }}
+                    data-range-start={{ start ? '' : null }}
+                    data-range-middle={{ middle ? '' : null }}
+                    data-range-end={{ end ? '' : null }}
+                    className={{ look }}
+                >
+                    {{ children ?? number }}
+                </button>
+            {% endif %}
+        </td>
+    );
+}

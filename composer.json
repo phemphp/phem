@@ -49,7 +49,7 @@
         "symfony/web-profiler-bundle": "^7.4|^8.0"
     },
     "suggest": {
-        "ext-intl": "For the `format` and `locale` props of the Phem\\Ui Meter and Progress components",
+        "ext-intl": "For the `format` and `locale` props of the Phem\\Ui Meter and Progress components, and the `locale` prop of Calendar",
         "doctrine/doctrine-bundle": "To run the event handlers of #[Transactional] handlers in a Doctrine ORM transaction, and to give #[Path] props the entities of their route values",
         "phpdocumentor/type-resolver": "To keep a list of objects in a draft object of #[State] (the @var list<LineDraft> tag), with symfony/property-info and phpstan/phpdoc-parser in require (not require-dev)",
         "phpstan/phpdoc-parser": "To keep a list of objects in a draft object of #[State] (the @var list<LineDraft> tag), with symfony/property-info and phpdocumentor/type-resolver in require (not require-dev)",

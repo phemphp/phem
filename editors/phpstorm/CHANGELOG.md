@@ -3,6 +3,7 @@
 ## 0.24.0
 
 - Completion and hover docs for the `phem-carousel` controller: its parts and its values.
+- Completion and hover docs for the `phem-calendar` controller: its parts and its values.
 
 ## 0.23.0
 

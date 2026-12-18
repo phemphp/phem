@@ -23,6 +23,7 @@ Browse every component with live examples, code and API reference on the [Compon
        "accordion": { "enabled": true, "fetch": "lazy" },
        "avatar": { "enabled": true, "fetch": "lazy" },
        "button": { "enabled": true, "fetch": "lazy" },
+       "calendar": { "enabled": true, "fetch": "lazy" },
        "carousel": { "enabled": true, "fetch": "lazy" },
        "checkbox-group": { "enabled": true, "fetch": "lazy" },
        "collapsible": { "enabled": true, "fetch": "lazy" },
@@ -77,7 +78,7 @@ Browse every component with live examples, code and API reference on the [Compon
 
 `vendor/bin/phemc components` lists the components. `vendor/bin/phemc components Dialog` shows one component's imports, props and parts, and `vendor/bin/phemc examples Dialog` shows its examples.
 
-The `format` and `locale` props of `Meter` and `Progress` need PHP's `intl` extension.
+The `format` and `locale` props of `Meter` and `Progress`, and the `locale` prop of `Calendar`, need PHP's `intl` extension.
 
 ## Bind a Component to State
 
@@ -98,6 +99,7 @@ The form components take `phem:bind`, like a plain field: the browser keeps the 
 <Slider phem:bind={{ price }}>…two SliderThumb parts…</Slider>
 <Combobox id="labels" multiple filter="contains" phem:bind={{ labels }}>…</Combobox>
 <CheckboxGroup phem:bind={{ apples }}>…a Checkbox for each apple…</CheckboxGroup>
+<Calendar phem:bind={{ date }} />
 ```
 
 A bound component sends its value with the next event. To send each choice right away, as `phem:live` does on a field, give a `Select` the `live` prop. That's what a filter needs:
@@ -547,6 +549,96 @@ A vertical carousel needs a height, or all its slides show in one column and the
 The `className` of `CarouselContent` goes to the track that holds the slides (`data-slot="carousel-track"`), as in shadcn, not to the element that scrolls around it.
 
 `index` is the slide the server wants to show (from 0). A render with a new `index` scrolls there, and a render with the same `index` leaves the user's slide alone. `loop` wraps around: "next" on the last slide scrolls back to the first one, rather than looping endlessly as Embla does. The kit has no built-in text, so give the two buttons an `aria-label`. At the ends of a carousel without `loop`, they're `aria-disabled` and keep the focus.
+Base UI has no calendar either, so `Calendar` follows [shadcn/ui](https://ui.shadcn.com/docs/components/base/calendar), which wraps React DayPicker. Here the server renders the first months, and the [`phem-calendar`](controllers.md#select-days-in-a-calendar) controller does the rest in the browser: it selects the days and shows the other months, with no request and no JS dependency. A day is a string (`2026-12-18`), and so is a month (`2026-12`):
+
+```php
+<Calendar className="rounded-popup border border-border" />
+<Calendar defaultSelected="2026-12-18" name="due" />
+<Calendar mode="range" months={{ 2 }} defaultSelected={{ ['2026-01-12', '2026-02-11'] }} name="stay" />
+```
+
+None of these three calendars has a server handler. `Calendar` is a form component: the browser keeps the selection while the user works. `defaultSelected` sets the first one, and `name` adds a hidden input for a form: `due`, or `stay[from]` and `stay[to]` for a range. To read the selection in your component, bind it to state. The state gets it with the next event, as with any [bound component](#bind-a-component-to-state):
+
+```php
+#[State] public string $date = '';
+#[State] public array $stay = [];
+```
+
+```php
+<Calendar phem:bind={{ date }} />
+<Calendar mode="range" phem:bind={{ stay }} />
+```
+
+A day binds to a string, and an empty string is no day. A range binds to a list of two days, and an empty list is no range. When a handler changes the bound state, the calendar shows the new selection, which is how a "Today" button works.
+
+A click on the selected day clears it, unless you set `required`. With `mode="range"`, the first click starts the range, and a later click moves the start (a day before the range) or the end (any other day). A click on the start or the end keeps only that day.
+
+`defaultMonth` sets the first month, and the browser keeps the month from there. Two calendars ask the server for their months instead:
+
+- A calendar with `month` and `onMonth`: the parent owns the month, which lets a button outside of the calendar jump to a date.
+- A calendar with children: only your PHP can render them, for example a price under each day.
+
+The selection of the browser stays through these renders.
+
+To run a handler on each choice, pass `selected` and `onSelect`. The server then owns the selection: a click shows the choice at once, calls `onSelect` with the new selection (a day or `null`, or the list of a range), and the render after it wins. If the handler keeps another day, the calendar goes back to it:
+
+```php
+<Calendar selected={{ date }} onSelect={{ select }} />
+```
+
+shadcn passes DayPicker's props through. Here they're props of `Calendar`:
+
+| shadcn / DayPicker | Phem |
+|---|---|
+| `mode="single"`, `mode="range"` | the same, or `mode={{ SelectionMode.Range }}` |
+| `selected`, `onSelect` | `phem:bind`, or the same with strings in place of `Date` objects |
+| `required` | the same |
+| `month`, `defaultMonth`, `onMonthChange` | `month`, `defaultMonth`, `onMonth` |
+| `numberOfMonths={2}` | `months={{ 2 }}` |
+| `captionLayout="dropdown"` | the same, or `captionLayout={{ CaptionLayout.Dropdown }}` |
+| `startMonth`, `endMonth`, `disabled={{ before, after }}` | `min` and `max`: two days that also stop the buttons and limit the dropdowns |
+| `disabled={dates}` | `disabled={{ days }}`, a list of days |
+| `modifiers={{ booked: dates }}`, `modifiersClassNames` | `modifiers={{ {booked: days} }}` puts `data-booked` on the cells, which you style from `className` |
+| `showOutsideDays`, `fixedWeeks`, `showWeekNumber`, `weekStartsOn` | the same |
+| `locale={ar}`, `dir="rtl"` | `locale="ar"` (it needs `intl`) and `dir="rtl"` |
+| `components={{ DayButton }}` | the parts, see below |
+| `className="[--cell-size:--spacing(10)]"` | the same |
+
+Without a `locale`, the names are in English and the week starts on Sunday. With one, the names and the first day of the week come from `intl`. The four texts for a screen reader are props too: `previousLabel`, `nextLabel`, `monthLabel` and `yearLabel`. "Today" is the day of the server; pass `today` when the user is in another time zone.
+
+A disabled day renders a `disabled` button, and the Previous and Next buttons are `aria-disabled` at `min` and `max`, so they keep the focus. Each cell has `data-day` and the state attributes of the day: `data-selected`, `data-today`, `data-outside`, `data-disabled`, `data-range-start`, `data-range-middle` and `data-range-end`.
+
+To change what a day shows, write the months yourself with the parts: `CalendarMonths`, `CalendarNav` (or `CalendarPrevious` and `CalendarNext`), `CalendarMonth`, `CalendarCaption`, `CalendarGrid`, `CalendarWeekdays`, `CalendarWeeks`, `CalendarWeek` and `CalendarDay`. A part without children renders its default content, so you only write down to the level you change. `MonthGrid::of()` returns the weeks of a month:
+
+```php
+<Calendar mode="range" phem:bind={{ range }} month={{ month }} onMonth={{ show }} className="[--cell-size:--spacing(12)]">
+    <CalendarMonths>
+        <CalendarNav />
+        <CalendarMonth month={{ month }}>
+            <CalendarCaption />
+            <CalendarGrid>
+                <CalendarWeekdays />
+                <CalendarWeeks>
+                    {% for week in weeks %}
+                        <CalendarWeek key={{ week[0] }} week={{ week }}>
+                            {% for day in week %}
+                                <CalendarDay key={{ day }} date={{ day }}>
+                                    {{ day|date('j') }}
+                                    <span>{{ prices[day] ?? '' }}</span>
+                                </CalendarDay>
+                            {% endfor %}
+                        </CalendarWeek>
+                    {% endfor %}
+                </CalendarWeeks>
+            </CalendarGrid>
+        </CalendarMonth>
+    </CalendarMonths>
+</Calendar>
+```
+
+The keyboard is the one of DayPicker, from the same controller. The days have one tab stop: the day that had the focus last, else the selected day, else today. The arrow keys move by a day or a week, <kbd>Home</kbd> and <kbd>End</kbd> go to the ends of the week, and <kbd>PageUp</kbd> and <kbd>PageDown</kbd> move by a month, or by a year with <kbd>Shift</kbd>. A move skips the disabled days and stops at `min` and `max`. When it leaves the months on screen, the calendar shows the month of the new day (through `onMonth` when you own the month) and focuses the day. In your own months, `CalendarDay` renders the parts the controller needs.
+
+One thing DayPicker does isn't here: the calendar is Gregorian only, so shadcn's Persian example has no equivalent.
 
 ## Use Them With a Coding Agent
 
@@ -574,9 +666,9 @@ The shadcn variables:
 |---|---|
 | `--background`, `--foreground` | a control's box and text |
 | `--popover`, `--popover-foreground` | a popup's box and text: popover, menu, select, dialog, drawer, toast |
-| `--primary`, `--primary-foreground` | a checked, pressed or filled part: checkbox, switch, radio, toggle, slider, progress, meter |
+| `--primary`, `--primary-foreground` | a checked, pressed or filled part: checkbox, switch, radio, toggle, slider, progress, meter, and the selected day of a calendar |
 | `--accent`, `--accent-foreground` | hover and open states |
-| `--muted`, `--muted-foreground` | a track (avatar, meter, progress, scroll area) and a skeleton; descriptions, placeholders, disabled text |
+| `--muted`, `--muted-foreground` | a track (avatar, meter, progress, scroll area), a skeleton, and today and the days inside a range in a calendar; descriptions, placeholders, disabled text |
 | `--border` | borders of popups and frames (accordion, fieldset), and separators in popups |
 | `--input` | a control's border: button, input, select, checkbox, switch |
 | `--ring` | the focus outline |

@@ -182,6 +182,13 @@ pub const BUILT_IN: &[BuiltIn] = &[
         values: &[],
     },
     BuiltIn {
+        name: "phem-calendar",
+        summary: "selects a day or a range of days in a grid of days, shows the other months in the browser, and moves between the days with the arrow keys",
+        doc: "controllers#select-days-in-a-calendar",
+        targets: &["day", "hiddenInput", "from", "to", "month", "weeks", "weekNumber", "title", "grid", "previous", "next", "monthSelect", "yearSelect", "monthName", "yearName"],
+        values: &[("selected", "String"), ("mode", "String"), ("required", "Boolean"), ("optimistic", "Boolean"), ("min", "String"), ("max", "String"), ("week-starts-on", "Number"), ("month", "String"), ("fixed-weeks", "Boolean"), ("outside-days", "Boolean"), ("today", "String"), ("disabled", "Array"), ("modifiers", "Object"), ("locale", "String")],
+    },
+    BuiltIn {
         name: "phem-carousel",
         summary: "scrolls a row of slides one snap at a time, with buttons, the arrow keys, a drag of the mouse and an autoplay",
         doc: "controllers#scroll-through-slides-in-a-carousel",
@@ -556,7 +563,7 @@ mod tests {
         // In the order of the names, and no other controller.
         names.sort();
         assert_eq!(BUILT_IN.iter().map(|c| c.name).collect::<Vec<_>>(), names);
-        assert_eq!(BUILT_IN.len(), 42);
+        assert_eq!(BUILT_IN.len(), 43);
     }
 
     /// The anchor of a heading, as the website makes it: lowercase letters and digits, with `-`

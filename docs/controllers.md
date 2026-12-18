@@ -2470,6 +2470,175 @@ document.addEventListener('phem-carousel:select', (event) => {
 ```
 
 A script can call `previous()`, `next()` and `scrollTo(index)` on the controller.
+## Select Days in a Calendar
+
+`phem-calendar` turns a grid of days that the server renders into a date picker. A click selects a day in the browser, with no request, and the keyboard moves between the days. The server renders the first month, and the controller can [show the other months](#show-the-months-in-the-browser) too:
+
+```html
+<div data-controller="phem-calendar" data-phem-calendar-selected-value="2026-12-01">
+    <table role="grid" aria-label="December 2026">
+        <tr>
+            <td role="gridcell" data-outside>
+                <button type="button" data-phem-calendar-target="day" data-phem-calendar-date="2026-11-30">30</button>
+            </td>
+            <td role="gridcell" aria-selected="true" data-selected>
+                <button type="button" data-phem-calendar-target="day" data-phem-calendar-date="2026-12-01" data-selected>1</button>
+            </td>
+            <td role="gridcell">
+                <button type="button" data-phem-calendar-target="day" data-phem-calendar-date="2026-12-02" disabled>2</button>
+            </td>
+            ...
+        </tr>
+        ...
+    </table>
+    <input type="hidden" name="date" value="2026-12-01" data-phem-calendar-target="hiddenInput" />
+</div>
+```
+
+Each `day` part is a button with its day in `data-phem-calendar-date`, as `2026-12-18`. A click selects the day, and a click on the selected day clears it. A day with the `disabled` attribute can't be selected and never gets the focus.
+
+The selected day and its cell, the element with `role="gridcell"` around it, get `data-selected`, and the cell gets `aria-selected="true"`. Render the same attributes on the server for the first selection, so nothing changes when the controller starts.
+
+| Value | Default | Description |
+| --- | --- | --- |
+| `selected` | none | The selection: a day, or the two days of a range with a `/` between them (`2026-12-08/2026-12-18`) |
+| `mode` | `single` | `single` or `range` |
+| `required` | `false` | A click never clears the selection |
+| `optimistic` | `false` | The server owns the selection, see [Save Each Choice on the Server](#save-each-choice-on-the-server) |
+| `min` | none | The first day of the calendar. A move of the keyboard stops there |
+| `max` | none | The last day of the calendar. A move of the keyboard stops there |
+| `weekStartsOn` | `0` | The first day of the week: `0` is Sunday, `1` is Monday |
+| `month` | none | The first month of the calendar (`2026-12`). With it, the browser shows the months, see [Show the Months in the Browser](#show-the-months-in-the-browser) |
+| `today` | none | The day that a new month marks as today |
+| `disabled` | `[]` | The days that a new month disables |
+| `modifiers` | `{}` | The marks of the days of a new month: `{"booked": ["2026-12-24"]}` gives the cell of the day `data-booked` |
+| `outsideDays` | `true` | With `false`, a new month hides the days of the months around it |
+| `fixedWeeks` | `false` | A new month always has 6 weeks |
+| `locale` | `en-US` | The locale of the texts of a new month |
+
+The selection belongs to the browser, like the value of a field. The morph of an event keeps it, so the server can show another month and the user's day stays selected when it comes back into view. A render with a new `selected` value sets it.
+
+### Select a Range
+
+With `data-phem-calendar-mode-value="range"`, the first click starts a range of one day. A later click moves the start when the day is before the range, and the end otherwise. A click on the start or on the end keeps only that day, and a click on a range of one day clears it.
+
+The days of the range and their cells also get `data-range-start`, `data-range-end` or `data-range-middle`. A range of one day has both `data-range-start` and `data-range-end`.
+
+### Send the Selection to the Server
+
+The `hiddenInput` part keeps the selection in a field, for a form or for [`phem:bind`](forms.md#bind-a-field-to-state-without-a-handler). An `<input>` gets the text of the `selected` value. For a range, use a `<select multiple>` to bind a list, or two inputs with the `from` and `to` parts:
+
+```php
+<input type="hidden" phem:bind={{ date }} data-phem-calendar-target="hiddenInput" />
+
+<select multiple hidden phem:bind={{ range }} data-phem-calendar-target="hiddenInput"></select>
+
+<input type="hidden" name="stay[from]" data-phem-calendar-target="from" />
+<input type="hidden" name="stay[to]" data-phem-calendar-target="to" />
+```
+
+A bound field sends the selection with the next event, like any bound field. Each change also dispatches `phem-calendar:change` on the root, with `value` (the `selected` text), `from`, `to` and `source` in its detail, and sends `input` and `change` on the fields:
+
+```js
+document.addEventListener('phem-calendar:change', (event) => {
+    console.log(event.detail.from, event.detail.to, event.detail.source) // "2026-12-08" "2026-12-18" "mouse"
+})
+```
+
+### Save Each Choice on the Server
+
+To run a handler on each choice, put an `onClick` handler on the days and add `data-phem-calendar-optimistic-value="true"`. The selection then belongs to the server. A click shows the choice at once and sends the event, and the render after it wins: the server can accept the day, or keep its own. If the event fails or is never sent, the choice is undone.
+
+```php
+<div data-controller="phem-calendar" data-phem-calendar-optimistic-value="true" data-phem-calendar-selected-value={{ date }}>
+    ...
+    <button type="button" data-phem-calendar-target="day" data-phem-calendar-date={{ day }} onClick={{ pick(day) }}>...</button>
+</div>
+```
+
+### Show the Months in the Browser
+
+With the `month` value, the controller shows the other months itself, so a calendar needs no request at all. The server renders the first month, and the controller builds the weeks of a new month from a copy of a week and of a day of that render. Your classes stay in your markup, and the controller only changes the dates, the texts and the state attributes:
+
+```html
+<div data-controller="phem-calendar" data-phem-calendar-month-value="2026-12" data-phem-calendar-today-value="2026-12-18">
+    <button type="button" data-phem-calendar-target="previous" aria-label="Previous month">‹</button>
+    <button type="button" data-phem-calendar-target="next" aria-label="Next month">›</button>
+
+    <div data-phem-calendar-target="month" data-month="2026-12">
+        <span data-phem-calendar-target="title" role="status">December 2026</span>
+        <table role="grid" data-phem-calendar-target="grid" aria-label="December 2026">
+            <tbody data-phem-calendar-target="weeks">
+                <tr>
+                    <td role="gridcell" data-day="2026-11-29" data-outside>
+                        <button type="button" data-phem-calendar-target="day" data-phem-calendar-date="2026-11-29" aria-label="Sunday, November 29, 2026">29</button>
+                    </td>
+                    ...
+                </tr>
+                ...
+            </tbody>
+        </table>
+    </div>
+</div>
+```
+
+| Part | Role |
+| --- | --- |
+| `month` | The element of a month. It gets the month in `data-month`. A second `month` part shows the month after the first one, and so on |
+| `weeks` | The element of the weeks of a month. Its children are the weeks, and each week has its days in `role="gridcell"` elements |
+| `weekNumber` | In a week, the element that gets the number of the week |
+| `title` | Gets the title of the month, like `December 2026` |
+| `grid` | Gets the title of the month as its `aria-label` |
+| `previous`, `next` | The buttons that show the month before and after. At `min` and `max`, they get `aria-disabled="true"` and `data-disabled`, and keep the focus |
+| `monthSelect`, `yearSelect` | A `<select>` of the month (1 to 12) and one of the year. A year that isn't in the list gets an option |
+| `monthName`, `yearName` | Get the text of the selected month and year |
+
+In a new month, the cell of a day gets `data-outside` for a day of another month, `data-today` for the `today` value, `data-disabled` for a day out of `min` and `max` or in the `disabled` value, and a `data-<name>` for each of the `modifiers`. The button gets `disabled`, `aria-current="date"`, and the name of the day as its `aria-label`, in the `locale`. Because one copy serves every state, style the states with these attributes, like `data-disabled:opacity-50`, and not with different classes for each day.
+
+The month belongs to the browser, like the selection: the morph of an event keeps it, and a render with a new `month` value sets it. The calendar is the Gregorian one.
+
+Leave the `month` value out when only your PHP can render a day, for example with a price under each number, or when a parent component owns the month. The buttons then call your handlers, as any button does.
+
+### Calendar Keyboard
+
+Only one day is in the tab order. It's the day that had the focus last, else the selected day, else the day with `aria-current="date"`, else the first day of the month.
+
+| Key | Moves the focus |
+| --- | --- |
+| ArrowLeft, ArrowRight | One day back or forward, and the other way in a right-to-left calendar |
+| ArrowUp, ArrowDown | One week back or forward |
+| Home, End | To the first or the last day of the week |
+| PageUp, PageDown | One month back or forward |
+| Shift+PageUp, Shift+PageDown | One year back or forward |
+
+Enter and Space select the day, as a click does. A move that lands on a disabled day goes on in the same direction until it finds an enabled one. A move of a month keeps the day of the month, or takes the last day of a shorter month. When the grid shows a day twice, as the last days of one month and the first cells of the next, the focus goes to the one that isn't in a `data-outside` cell.
+
+A key can move to a day the grid doesn't show, like PageDown or ArrowDown on the last week. With the `month` value, the controller shows the month of the day and focuses it.
+
+### Show the Month of a Day That Is Not in the Grid
+
+With no `month` value, the server shows the months. When a key moves to a day the grid doesn't show, the controller calls the element's [`onCall` handler](events.md#call-a-handler-from-your-javascript) with the day in the detail, and waits for the render:
+
+```php
+<div data-controller="phem-calendar" onCall={{ reach }}>
+```
+
+```php
+public function reach(Event $e): void
+{
+    // The browser makes the detail: check it.
+    $day = $e->detail['day'] ?? null;
+    if (!\is_string($day) || 1 !== preg_match('/^\d{4}-\d{2}-\d{2}$/', $day)) {
+        return;
+    }
+
+    $this->month = substr($day, 0, 7);
+}
+```
+
+When a render shows the day, the controller focuses it. If the render shows it disabled, the move goes on from it. The move waits until the event is done, so it works when a parent component owns the month and renders after the calendar. If no render shows the day, the focus stays where it was. The focus also stays put when the user moved it out of the calendar while the request was in flight.
+
+The `Calendar` [Base UI component](ui.md) renders this markup and has this handler.
 
 ## Select a Value From a List
 
@@ -3365,6 +3534,7 @@ Each controller has its own key in `assets/controllers.json`, under `@phem/phem`
 | `autofocus` | `phem-autofocus` | [Focus after an event](#focus-a-field-after-an-event) |
 | `avatar` | `phem-avatar` | [Avatar](#show-an-avatar-with-a-fallback) |
 | `button` | `phem-button` | [Button keyboard](#give-an-element-the-keyboard-of-a-button) |
+| `calendar` | `phem-calendar` | [Calendar](#select-days-in-a-calendar) |
 | `carousel` | `phem-carousel` | [Carousel](#scroll-through-slides-in-a-carousel) |
 | `checkbox-group` | `phem-checkbox-group` | [Select all](#select-all-the-rows) |
 | `clipboard` | `phem-clipboard` | [Clipboard](#copy-text-to-the-clipboard) |

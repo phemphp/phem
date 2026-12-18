@@ -126,3 +126,7 @@
   expect: [Phem\Ui\Examples\CarouselAutoplayDemo]
 - query: vertical carousel
   expect: [Phem\Ui\Examples\CarouselOrientationDemo]
+- query: pick a range of dates in a calendar
+  expect: [Phem\Ui\Examples\CalendarRangeDemo]
+- query: calendar with booked days that the user cannot select
+  expect: [Phem\Ui\Examples\CalendarBookedDatesDemo]
