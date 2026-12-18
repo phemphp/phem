@@ -93,4 +93,15 @@ final class DisplayTest extends UiTestCase
             ->assertSelectorExists('fieldset input[name="company"]')
             ->assertSelectorExists('[role="separator"][aria-orientation="vertical"][data-orientation="vertical"]');
     }
+
+    public function testTheSkeletonMergesTheClassesOfTheCaller(): void
+    {
+        $this->mount('Phem\Tests\Ui\App\SkeletonDemo')
+            // The base classes, then the size of the caller: the HTML of docs/ui.md.
+            ->assertSelectorExists('div#line[data-slot="skeleton"][class="animate-pulse rounded-control bg-muted motion-reduce:animate-none h-4 w-[250px]"]')
+            // The radius of the caller replaces rounded-control, and the other attributes go to the div.
+            ->assertSelectorExists('div#avatar[data-slot="skeleton"][aria-hidden="true"][class="animate-pulse bg-muted motion-reduce:animate-none size-12 rounded-full"]')
+            // The children go into the div.
+            ->assertSelectorTextContains('#name[data-slot="skeleton"]', 'Loading the name');
+    }
 }

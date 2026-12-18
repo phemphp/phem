@@ -53,6 +53,48 @@ final class MenusTest extends BaseUiTestCase
         expect($page->getByRole('menu'))->toHaveCount(0);
     }
 
+    public function testMenuItemsStartOnTheRightInARightToLeftText(): void
+    {
+        $page = $this->visitComponent('breadcrumb');
+        $page->getByRole('region', ['name' => 'RTL', 'exact' => true])->getByRole('button')->click();
+
+        $item = $page->getByRole('menuitem')->first();
+        expect($item)->toBeVisible();
+        self::assertSame('rtl', $item->evaluate('el => getComputedStyle(el).direction'));
+        self::assertSame('start', $item->evaluate('el => getComputedStyle(el).textAlign'));
+
+        // The larger padding of the start is on the right.
+        self::assertSame('16px', $item->evaluate('el => getComputedStyle(el).paddingRight'));
+        self::assertSame('32px', $item->evaluate('el => getComputedStyle(el).paddingLeft'));
+    }
+
+    public function testMenuInABreadcrumbHasATriggerWithTheLookOfALink(): void
+    {
+        $page = $this->visitComponent('breadcrumb');
+        $trigger = $page->getByRole('region', ['name' => 'Dropdown', 'exact' => true])->getByRole('button', ['name' => 'Components']);
+
+        // No box of a button: the text of the breadcrumb, with a caret.
+        self::assertSame('0px', $trigger->evaluate('el => getComputedStyle(el).borderTopWidth'));
+        self::assertSame('0px', $trigger->evaluate('el => getComputedStyle(el).paddingLeft'));
+        expect($trigger->locator('svg'))->toHaveCount(1);
+
+        $trigger->click();
+        expect($page->getByRole('menu'))->toBeVisible();
+        expect($trigger)->toHaveAttribute('aria-expanded', 'true');
+        expect($page->getByRole('menuitem'))->toHaveCount(3);
+
+        $page->keyboard()->press('Escape');
+        expect($page->getByRole('menu'))->toHaveCount(0);
+        expect($trigger)->toBeFocused();
+
+        // The trigger of the hidden levels has the ellipsis only, and the name of its label.
+        $more = $page->getByRole('region', ['name' => 'Demo', 'exact' => true])->getByRole('button', ['name' => 'Toggle menu']);
+        expect($more->locator('svg'))->toHaveCount(1);
+        $more->click();
+        $page->getByRole('menuitem', ['name' => 'Themes'])->click();
+        expect($page->getByRole('menu'))->toHaveCount(0);
+    }
+
     public function testMenuHomeAndADisabledItem(): void
     {
         $page = $this->visitComponent('menu');

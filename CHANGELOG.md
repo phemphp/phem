@@ -19,6 +19,23 @@ that break the code of an application start with **Breaking**.
   `$e->value` stays the value as the browser sent it. `symfony/string` is now a requirement. See
   "Read the Value in a Type" in `docs/events.md`.
 
+- New `Breadcrumb` component in `Phem\Ui`, with the anatomy of shadcn/ui: `BreadcrumbList`,
+  `BreadcrumbItem`, `BreadcrumbLink`, `BreadcrumbPage`, `BreadcrumbSeparator` and
+  `BreadcrumbEllipsis`. It renders native elements and needs no controller. A `MenuTrigger` in a
+  `Breadcrumb` has the look of a link of the breadcrumb, for a dropdown of levels. The new
+  `DotsIcon` is the icon of the ellipsis. See "Names" in `docs/ui.md`.
+- The items of a `Menu` of `Phem\Ui` start on the right in a right-to-left text (`dir="rtl"`):
+  the padding and the alignment of `MenuItem`, `MenuLinkItem`, `MenuCheckboxItem`, `MenuRadioItem`
+  and `MenuSubmenuTrigger` follow the direction of the text, in a `Menubar` too, and the caret of
+  a `MenuSubmenuTrigger` points to the left. See "Right-to-Left Text" in `docs/ui.md`.
+- A `Skeleton` component in the Base UI components (`Phem\Ui\Skeleton`): a placeholder that
+  shows while content loads, for example in the fallback of a `<Suspense>`. Base UI has none, so
+  it follows the Skeleton of shadcn/ui: one `<div data-slot="skeleton">` with
+  `animate-pulse rounded-control bg-muted`, sized with `className`
+  (`<Skeleton className="h-4 w-[250px]" />`, or `size-12 rounded-full` for an avatar). Unlike
+  shadcn/ui, the pulse stops for a user who prefers reduced motion (`motion-reduce:animate-none`).
+  Its page has the examples of shadcn: avatar, card, text, form, table and RTL. See "Show a
+  Skeleton While Content Loads" in `docs/ui.md`.
 - A `Carousel` in the Base UI components (`Phem\Ui\Carousel`), with the anatomy of shadcn/ui:
   `CarouselContent`, `CarouselItem`, `CarouselPrevious` and `CarouselNext`, plus `CarouselCurrent`
   and `CarouselCount` for a "Slide 2 of 5" status. It runs on the new `phem-carousel` controller

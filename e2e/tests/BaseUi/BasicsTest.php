@@ -28,6 +28,40 @@ final class BasicsTest extends BaseUiTestCase
         expect($button)->toBeFocused();
     }
 
+    public function testBreadcrumbShowsThePathToTheCurrentPage(): void
+    {
+        $page = $this->visitComponent('breadcrumb');
+        $nav = $page->getByRole('navigation', ['name' => 'Basic breadcrumb']);
+
+        // The separators are not items for a screen reader.
+        expect($nav->getByRole('listitem'))->toHaveCount(3);
+        expect($nav->getByRole('link', ['name' => 'Home']))->toHaveAttribute('href', '#');
+
+        // The current page is not a link of the page: no keyboard focus.
+        $current = $nav->getByRole('link', ['name' => 'Breadcrumb', 'exact' => true]);
+        expect($current)->toHaveAttribute('aria-current', 'page');
+        expect($current)->toHaveAttribute('aria-disabled', 'true');
+        self::assertSame('SPAN', $current->evaluate('el => el.tagName'));
+
+        $caret = $nav->locator('[data-slot="breadcrumb-separator"] svg')->first();
+        self::assertSame(14, $caret->evaluate('el => el.getBoundingClientRect().width'));
+        self::assertSame('none', $caret->evaluate('el => getComputedStyle(el).rotate'));
+    }
+
+    public function testBreadcrumbCaretPointsToTheLeftInARightToLeftText(): void
+    {
+        $page = $this->visitComponent('breadcrumb');
+        $nav = $page->getByRole('region', ['name' => 'RTL', 'exact' => true])->getByRole('navigation');
+
+        expect($nav)->toHaveAttribute('dir', 'rtl');
+        self::assertSame('180deg', $nav->locator('[data-slot="breadcrumb-separator"] svg')->first()->evaluate('el => getComputedStyle(el).rotate'));
+
+        // The first item is on the right.
+        $first = $nav->getByRole('listitem')->first()->evaluate('el => el.getBoundingClientRect().left');
+        $last = $nav->getByRole('listitem')->last()->evaluate('el => el.getBoundingClientRect().left');
+        self::assertGreaterThan($last, $first);
+    }
+
     public function testButtonRenderedAsAnotherTag(): void
     {
         $page = $this->visitComponent('button');
@@ -84,6 +118,62 @@ final class BasicsTest extends BaseUiTestCase
         $page = $this->visitComponent('separator');
 
         expect($page->getByRole('separator'))->toHaveAttribute('aria-orientation', 'vertical');
+    }
+
+    public function testSkeleton(): void
+    {
+        $page = $this->visitComponent('skeleton');
+
+        // The sizes of the shadcn/ui demo: a 48px circle and two lines.
+        $demo = $page->getByRole('region', ['name' => 'Demo'])->locator('[data-slot="skeleton"]');
+        expect($demo)->toHaveCount(3);
+        expect($demo->nth(0))->toHaveCSS('animation-name', 'pulse');
+        expect($demo->nth(0))->toHaveCSS('width', '48px');
+        expect($demo->nth(0))->toHaveCSS('height', '48px');
+        expect($demo->nth(1))->toHaveCSS('width', '250px');
+        expect($demo->nth(1))->toHaveCSS('height', '16px');
+        expect($demo->nth(2))->toHaveCSS('width', '200px');
+        expect($demo->nth(2))->toHaveCSS('height', '16px');
+
+        // The other examples of shadcn/ui. Avatar: a 40px circle.
+        $avatar = $page->getByRole('region', ['name' => 'Avatar', 'exact' => true])->locator('[data-slot="skeleton"]');
+        expect($avatar->nth(0))->toHaveCSS('width', '40px');
+        expect($avatar->nth(0))->toHaveCSS('height', '40px');
+        expect($avatar->nth(1))->toHaveCSS('width', '150px');
+
+        // Card: a 16:9 image inside the 16px padding of a 320px card.
+        $card = $page->getByRole('region', ['name' => 'Card', 'exact' => true])->locator('[data-slot="skeleton"]');
+        expect($card->nth(0))->toHaveCSS('width', '192px');
+        expect($card->nth(2))->toHaveCSS('width', '288px');
+        expect($card->nth(2))->toHaveCSS('height', '162px');
+
+        // Text: the last line is 3/4 of the 320px column.
+        $text = $page->getByRole('region', ['name' => 'Text', 'exact' => true])->locator('[data-slot="skeleton"]');
+        expect($text->nth(2))->toHaveCSS('width', '240px');
+
+        // Form: a 32px field and a 96px button.
+        $form = $page->getByRole('region', ['name' => 'Form', 'exact' => true])->locator('[data-slot="skeleton"]');
+        expect($form->nth(1))->toHaveCSS('width', '320px');
+        expect($form->nth(1))->toHaveCSS('height', '32px');
+        expect($form->nth(4))->toHaveCSS('width', '96px');
+
+        // Table: five rows of three columns in 384px.
+        $table = $page->getByRole('region', ['name' => 'Table', 'exact' => true])->locator('[data-slot="skeleton"]');
+        expect($table)->toHaveCount(15);
+        expect($table->nth(0))->toHaveCSS('width', '176px');
+        expect($table->nth(1))->toHaveCSS('width', '96px');
+        expect($table->nth(2))->toHaveCSS('width', '80px');
+    }
+
+    public function testSkeletonInARightToLeftText(): void
+    {
+        $page = $this->visitComponent('skeleton');
+        $rtl = $page->getByRole('region', ['name' => 'RTL', 'exact' => true])->locator('[data-slot="skeleton"]');
+
+        // The circle is on the right of the lines.
+        $circle = $rtl->nth(0)->evaluate('el => el.getBoundingClientRect().left');
+        $line = $rtl->nth(1)->evaluate('el => el.getBoundingClientRect().left');
+        self::assertGreaterThan($line, $circle);
     }
 
     public function testFieldset(): void
