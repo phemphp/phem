@@ -1,0 +1,44 @@
+<?phem
+
+namespace Phem\Tests\Ui\App;
+
+use Phem\Attribute\Component;
+use Phem\Node;
+use Phem\Ui\{Align, Carousel, Orientation};
+
+use function Phem\Ui\{CarouselContent, CarouselCount, CarouselCurrent, CarouselItem, CarouselNext, CarouselPrevious};
+
+// A carousel with its full anatomy and the default props.
+#[Component]
+function CarouselDemo(bool $wraps = false, int $index = 0): Node
+{
+    return (
+        <Carousel loop={{ wraps }} index={{ index }} className="w-full max-w-xs">
+            <CarouselContent>
+                {% for i in 1..3 %}
+                    <CarouselItem key={{ i }}>{{ i }}</CarouselItem>
+                {% endfor %}
+            </CarouselContent>
+            <CarouselPrevious aria-label="Previous slide" />
+            <CarouselNext aria-label="Next slide" />
+            <p>Slide <CarouselCurrent /> of <CarouselCount>3</CarouselCount></p>
+        </Carousel>
+    );
+}
+
+// A vertical carousel with each option, a size of the slides and a gap.
+#[Component]
+function CarouselVerticalDemo(): Node
+{
+    return (
+        <Carousel orientation={{ Orientation.Vertical }} align={{ Align.Start }} loop autoplay={{ 2000 }} index={{ 2 }} dir="rtl" className="[--carousel-gap:0.25rem]">
+            <CarouselContent className="h-[270px]" id="track">
+                {% for i in 1..3 %}
+                    <CarouselItem key={{ i }} className="basis-1/2">{{ i }}</CarouselItem>
+                {% endfor %}
+            </CarouselContent>
+            <CarouselPrevious aria-label="Previous slide" />
+            <CarouselNext aria-label="Next slide">Down</CarouselNext>
+        </Carousel>
+    );
+}

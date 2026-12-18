@@ -23,6 +23,7 @@ Browse every component with live examples, code and API reference on the [Compon
        "accordion": { "enabled": true, "fetch": "lazy" },
        "avatar": { "enabled": true, "fetch": "lazy" },
        "button": { "enabled": true, "fetch": "lazy" },
+       "carousel": { "enabled": true, "fetch": "lazy" },
        "checkbox-group": { "enabled": true, "fetch": "lazy" },
        "collapsible": { "enabled": true, "fetch": "lazy" },
        "combobox": { "enabled": true, "fetch": "lazy" },
@@ -457,6 +458,49 @@ shadcn's `render` prop has no equivalent here, and `Breadcrumb` doesn't need one
     </BreadcrumbList>
 </Breadcrumb>
 ```
+
+Base UI has no carousel, so `Carousel` follows [shadcn/ui](https://ui.shadcn.com/docs/components/base/carousel) as well: `Carousel`, `CarouselContent`, `CarouselItem`, `CarouselPrevious` and `CarouselNext`, plus `CarouselCurrent` and `CarouselCount` for a "Slide 2 of 5" status. Unlike the others it needs a controller, `carousel`. shadcn builds on Embla; here the slides sit in a native scroll container with CSS scroll snap, and [`phem-carousel`](controllers.md#scroll-through-slides-in-a-carousel) adds the buttons, the arrow keys, the mouse drag and the autoplay:
+
+```php
+<Carousel className="w-full max-w-xs" aria-label="Photos">
+    <CarouselContent>
+        {% for photo in photos %}
+            <CarouselItem key={{ photo.id }}>
+                <img src={{ photo.url }} alt={{ photo.title }} />
+            </CarouselItem>
+        {% endfor %}
+    </CarouselContent>
+    <CarouselPrevious aria-label="Previous photo" />
+    <CarouselNext aria-label="Next photo" />
+</Carousel>
+```
+
+Two things differ from shadcn:
+
+- The space between the slides is one variable, `--carousel-gap` (`1rem` by default), instead of a `-ml-4` on the content and a `pl-4` on each item. Set it on the `Carousel`: `className="[--carousel-gap:0.25rem]"`. The size of a slide is still a `basis-*` class on its `CarouselItem`.
+- Embla's `opts`, `plugins` and `setApi` become props, parts and an event:
+
+| shadcn / Embla | Phem |
+|---|---|
+| `opts={{ align: "start", loop: true }}` | `align={{ Align.Start }}` and `loop` |
+| `orientation="vertical"` | `orientation={{ Orientation.Vertical }}` |
+| `opts={{ direction: "rtl" }}` | `dir="rtl"` on the `Carousel` |
+| `plugins={[Autoplay({ delay: 2000 })]}` | `autoplay={{ 2000 }}` |
+| `api.selectedScrollSnap()`, `api.scrollSnapList().length` | `<CarouselCurrent />` and `<CarouselCount>5</CarouselCount>` |
+| `api.scrollTo(2)` | `index={{ 2 }}` |
+| `api.on("select", ...)` | the `phem-carousel:select` event |
+
+A vertical carousel needs a height, or all its slides show in one column and there's nothing to scroll. Put it on the `CarouselContent`:
+
+```php
+<Carousel orientation={{ Orientation.Vertical }} aria-label="Photos">
+    <CarouselContent className="h-[270px]">...</CarouselContent>
+</Carousel>
+```
+
+The `className` of `CarouselContent` goes to the track that holds the slides (`data-slot="carousel-track"`), as in shadcn, not to the element that scrolls around it.
+
+`index` is the slide the server wants to show (from 0). A render with a new `index` scrolls there, and a render with the same `index` leaves the user's slide alone. `loop` wraps around: "next" on the last slide scrolls back to the first one, rather than looping endlessly as Embla does. The kit has no built-in text, so give the two buttons an `aria-label`. At the ends of a carousel without `loop`, they're `aria-disabled` and keep the focus.
 
 ## Use Them With a Coding Agent
 

@@ -17,6 +17,20 @@ that break the code of an application start with **Breaking**.
   the padding and the alignment of `MenuItem`, `MenuLinkItem`, `MenuCheckboxItem`, `MenuRadioItem`
   and `MenuSubmenuTrigger` follow the direction of the text, in a `Menubar` too, and the caret of
   a `MenuSubmenuTrigger` points to the left. See "Right-to-Left Text" in `docs/ui.md`.
+- A `Carousel` in the Base UI components (`Phem\Ui\Carousel`), with the anatomy of shadcn/ui:
+  `CarouselContent`, `CarouselItem`, `CarouselPrevious` and `CarouselNext`, plus `CarouselCurrent`
+  and `CarouselCount` for a "Slide 2 of 5" status. It runs on the new `phem-carousel` controller
+  (the `carousel` key of `assets/controllers.json`), which replaces Embla and adds no JS
+  dependency: the slides sit in a native scroll container with CSS scroll snap, and the controller
+  adds the buttons, the arrow keys, a mouse drag, the selected slide and an autoplay. Its values
+  are `index`, `orientation`, `align`, `loop` and `autoplay`, and it dispatches
+  `phem-carousel:select` (`index`, `count`, `source`). Embla's options become props
+  (`align={{ Align.Start }}`, `loop`, `autoplay={{ 2000 }}`, `index={{ 2 }}`, `dir="rtl"`), and the
+  space between the slides is the `--carousel-gap` variable. Unlike Embla, `loop` wraps around
+  (the last slide scrolls back to the first) instead of looping endlessly, a vertical carousel
+  scrolls with the wheel, and there are no plugins. Its page has the examples of shadcn: sizes,
+  spacing, orientation, options, API, autoplay and RTL. See "Scroll Through Slides in a Carousel"
+  in `docs/controllers.md`.
 
 ## 0.29.0 (2026-12-18)
 
