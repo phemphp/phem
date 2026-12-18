@@ -18,6 +18,7 @@ use Phem\DependencyInjection\CachePass;
 use Phem\DependencyInjection\ComponentPass;
 use Phem\DependencyInjection\DirectUploaderPass;
 use Phem\DependencyInjection\EntityBroadcastPass;
+use Phem\DependencyInjection\ListenerPass;
 use Phem\DependencyInjection\LoginCheckPathPass;
 use Phem\DependencyInjection\TailwindTheme;
 use Phem\DependencyInjection\TestCachePurgerPass;
@@ -406,6 +407,8 @@ final class PhemBundle extends AbstractBundle
         $container->addCompilerPass(new ComponentPass(), PassConfig::TYPE_BEFORE_OPTIMIZATION, 200);
         $container->addCompilerPass(new EntityBroadcastPass(), PassConfig::TYPE_BEFORE_OPTIMIZATION, 199);
         $container->addCompilerPass(new CachePass(), PassConfig::TYPE_BEFORE_OPTIMIZATION, 198);
+        // Before MessengerPass, which reads the middleware of the buses.
+        $container->addCompilerPass(new ListenerPass(), PassConfig::TYPE_BEFORE_OPTIMIZATION, 197);
         $container->addCompilerPass(new TestPublisherPass());
         $container->addCompilerPass(new TestCachePurgerPass());
         $container->addCompilerPass(new TestServerErrorsPass());

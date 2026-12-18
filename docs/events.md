@@ -588,6 +588,131 @@ While the next page loads, the current page sends no more events. A second click
 
 A redirect from a page in a modal to the page under it closes the modal instead, and the events fire on the page under it right away (see [Open a Page in a Modal](pages.md#open-a-page-in-a-modal)).
 
+## Update Other Components With Events
+
+A handler often changes data that a component far away in the tree shows. "Add to cart" in a product card changes the cart counter in the header. Dispatch a domain event from the handler, and add `#[On]` to the components that show the data:
+
+```php
+use App\Cart\CartChanged;
+use Phem\Attribute\{Component, On, Prop, State};
+use Phem\{Node, Reply};
+use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
+
+#[Component]
+final class ProductCard
+{
+    #[Prop] public Product $product;
+
+    public function add(Cart $cart, EventDispatcherInterface $events): void
+    {
+        $cart->add($this->product);
+        $events->dispatch(new CartChanged($cart->id));
+    }
+
+    public function render(): Node
+    {
+        return <button onClick={{ add }}>Add to cart</button>;
+    }
+}
+
+#[Component]
+final class CartCounter
+{
+    #[State] public int $count = 0;
+
+    public function mount(Cart $cart): void
+    {
+        $this->count = $cart->count();
+    }
+
+    #[On(CartChanged::class)]
+    public function reload(CartChanged $event, Cart $cart, Reply $reply): void
+    {
+        $this->count = $cart->count();
+        $reply->announce(\sprintf('%d items in your cart', $this->count));
+    }
+
+    public function render(): Node
+    {
+        return <a href="/cart">Cart ({{ count }})</a>;
+    }
+}
+```
+
+`CartChanged` is a plain object. One click sends one request, and its answer morphs the counter in the header. The two components don't know each other, and no state has to go up through the layout.
+
+After the handler returns, Phem runs `reload()` on each `CartCounter` of the page, then renders the counter again. A listener method takes arguments like a handler: the heard object by its type, `Reply`, the `Event` of the click, services, and `#[CurrentUser]`. The handler middleware runs around it too, so `#[IsGranted]` and `#[Transactional]` work, and it can return a `RedirectTo`.
+
+When the component only needs to render again, because `mount()` already reads fresh data, put `#[On]` on the class instead of a method:
+
+```php
+#[Component, On(CartChanged::class)]
+final class CartTotal
+{
+    public string $total = '0.00';
+
+    public function mount(Cart $cart): void
+    {
+        $this->total = $cart->total();
+    }
+
+    public function render(): Node
+    {
+        return <span>{{ total }}</span>;
+    }
+}
+```
+
+A class-level `#[On]` needs a component that mounts on each render: one with a `mount()` and no `#[State]`. A component with state keeps it between events, so it needs a method that changes it. A function component can't listen, because it gets only its props, not the services it would need to read fresh data.
+
+### Publish Events With Messenger
+
+Domain events often go through a Messenger bus, published by a command handler once its transaction commits. Components hear the messages of a bus with the same `#[On]`:
+
+```php
+public function add(MessageBusInterface $commandBus): void
+{
+    $commandBus->dispatch(new AddToCart($this->product->id));
+}
+```
+
+```php
+#[AsMessageHandler(bus: 'command.bus')]
+final class AddToCartHandler
+{
+    public function __construct(
+        #[Target('event.bus')] private readonly MessageBusInterface $eventBus,
+    ) {
+    }
+
+    public function __invoke(AddToCart $command): void
+    {
+        // ... change the cart, the doctrine_transaction middleware commits
+        $this->eventBus->dispatch(new CartChanged($cartId), [new DispatchAfterCurrentBusStamp()]);
+    }
+}
+```
+
+`CartCounter` doesn't change. Phem adds a middleware to each bus, right after `dispatch_after_current_bus`, so it's outside your `doctrine_transaction` and hears a delayed message when it really runs. It hears a message after the bus returns without an error.
+
+A message that a transport sends to a worker isn't heard: it runs later, and the database doesn't have its changes yet when the answer goes back. To update the pages from the worker, use [`#[Broadcast]` and `Streams`](real-time.md).
+
+### Know What a Listener Hears
+
+- `#[On(CartChanged::class)]` hears an instance of the class, so a parent class or an interface works too, as Messenger routes it, also when the EventDispatcher dispatches it with another name. For an event that you only know by its name, use the name: `#[On('cart.cleared')]`. `#[On]` is repeatable, and a union type gets the event of each: `reload(CartChanged|CartCleared $event)`.
+- Phem hears events only while a handler or a listener of an event request runs. A render, `mount()`, a page load, a command or a worker dispatches nothing to the components.
+- The listeners run after the whole handler returns, after the commit of `#[Transactional]`. A handler that throws, or a commit that fails, drops its events, so a listener never sees a change that didn't commit.
+- Phem hears an EventDispatcher event after all its listeners ran, whatever its name. A listener that stops the propagation stops it for the components too.
+- Only the components on the page after the handler hear the event. A component that the handler removed doesn't hear it, and a component that shows later reads fresh data in `mount()`.
+- The listeners run in the order of the events, then of the components on the page, then of the methods. A listener that dispatches an event starts another round. More than 10 rounds throws a `LogicException`: a listener hears its own event, directly or through other listeners.
+- The browser never names a listener. Phem finds the listening components in the page's signed state, so the client can't call a listener directly.
+
+These are server events: the browser never sees them. To send an event to the JavaScript on the page, use [`$reply->dispatch()`](#send-events-to-your-javascript).
+
+The events stay on the page of the event. To update other tabs and other users, add [`#[Broadcast]`](real-time.md) to the components that show the data.
+
+To test a listener on its own, give it the event with [`hear()`](testing.md#test-a-listener).
+
 ## Send Events to Your JavaScript
 
 Call `$reply->dispatch()` to send an event to the JavaScript on the page:

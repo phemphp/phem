@@ -585,5 +585,6 @@ Phem's PHP attributes live in the `Phem\Attribute` namespace:
 | `#[Id]` | a property or a parameter | Gives the instance a stable id for `for` and `aria-*` links. See [Stable ids](components.md#link-elements-with-stable-ids) |
 | `#[Validated]` | a handler | Validates the state before the handler runs. See [Live validation](forms.md#validate-a-form-while-the-user-types) |
 | `#[MapForm]` | a handler parameter | Gives the handler the submitted form as an object. See [Map a form to an object](forms.md#map-a-form-to-an-object) |
+| `#[On]` | a component method or class | Runs the method, or renders the component again, when a handler dispatches the event. See [Update other components with events](events.md#update-other-components-with-events) |
 | `#[Transactional]` | a class or a handler | Runs the handler in a transaction. See [Transactions](resilience.md#save-handler-changes-in-a-transaction) |
 | `#[Broadcast]`, `#[BroadcastKey]` | a page, a component, a handler, a prop or a property | Sends real-time updates. `on:` refreshes after an entity changes. See [Real-time updates](real-time.md) |

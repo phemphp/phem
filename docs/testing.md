@@ -88,6 +88,7 @@ Each action finds an element by CSS selector and sends its event the way the bro
 | `load($selector)` | The load of a `<Suspense>` boundary | `->load()`, `->load('#report')` |
 | `visit($uri, $cookies)` | None: opens a page in the same browser | `$customer->visit('/bag')` |
 | `receive()` | Pushes from other requests | `$other->receive()->assertSee('Hi')` |
+| `hear($event)` | The `#[On]` listeners of a `mount()` test (see [Test a Listener](#test-a-listener)) | `->hear(new CartChanged(1))` |
 
 An action fails the test when it couldn't work in a browser either: no element matches, the element is disabled, no handler gets the event (a form with no `onSubmit` handler is fine: it goes to its `action`), the form has no such field or the select no such option, or there's nothing to `load()` or `receive()`.
 
@@ -228,6 +229,19 @@ $this->mount(ChatBox::class)
 ```
 
 It applies to the next event only.
+
+### Test a Listener
+
+A component with [`#[On]`](events.md#update-other-components-with-events) changes when another component's handler dispatches an event. In a `mount()` test, give it the event with `hear()`. The listeners run as after a handler that dispatched it:
+
+```php
+$counter = $this->mount(CartCounter::class)->assertSee('Cart (0)');
+$cart->add($book);
+
+$counter->hear(new CartChanged($cart->id))->assertSee('Cart (1)');
+```
+
+In a `visit()` test, click the button whose handler dispatches the event, and check the whole page: `hear()` throws a `LogicException` there.
 
 ## Test Real-Time Updates
 

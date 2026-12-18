@@ -88,8 +88,26 @@ final class SubscriptionTest extends TestCase
         $tree->fiber('phem1', static fn (): Fiber => new Fiber('phem1', '0', BroadcastingComponent::class))->begin($tree->pass);
         $tree->fiber('phem2', static fn (): Fiber => new Fiber('phem2', '1', Scientist::class))->begin($tree->pass);
 
-        self::assertSame([BroadcastingComponent::class], $subscription->rendered($tree, [BroadcastingComponent::class, 'Phem\Tests\Fixtures\BroadcastingWidget']));
-        self::assertSame([], $subscription->rendered($tree, []), 'only the components of the signed state');
+        self::assertSame([BroadcastingComponent::class], $subscription->rendered([BroadcastingComponent::class, 'Phem\Tests\Fixtures\BroadcastingWidget'], $tree));
+        self::assertSame([], $subscription->rendered([], $tree), 'only the components of the signed state');
+    }
+
+    /**
+     * The trees of the rounds of listeners after a handler (see Phem\Listener\ListenerRounds): a
+     * component that rendered in the round of the handler renews, also when it does not render in
+     * the last round.
+     */
+    public function testAnEventRenewsTheComponentsOfEachRound(): void
+    {
+        $subscription = new Subscription(new Topics());
+        $handlers = new Tree(Scientist::class);
+        $handlers->begin();
+        $handlers->fiber('phem1', static fn (): Fiber => new Fiber('phem1', '0', BroadcastingComponent::class))->begin($handlers->pass);
+        $listeners = new Tree(Scientist::class);
+        $listeners->begin();
+        $listeners->fiber('phem2', static fn (): Fiber => new Fiber('phem2', '1', Scientist::class))->begin($listeners->pass);
+
+        self::assertSame([BroadcastingComponent::class], $subscription->rendered([BroadcastingComponent::class], $handlers, $listeners));
     }
 
     public function testTheTokenKeepsTheTopicsOfTheCookieOfAnotherTab(): void

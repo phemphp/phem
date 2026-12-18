@@ -13,12 +13,16 @@ declare(strict_types=1);
 
 namespace Phem\Rendering;
 
+use Phem\Argument\HeardEventValueResolver;
 use Phem\Attribute\Streamed;
 use Phem\BrowserEventDispatcher;
 use Phem\BrowserHistory;
 use Phem\Event;
 use Phem\Handler\HandlerAttributes;
 use Phem\Handler\HandlerCall;
+use Phem\Listener\HeardEvent;
+use Phem\Listener\ListenerRound;
+use Phem\Listener\ListenerRounds;
 use Phem\Metadata\ComponentMetadata;
 use Phem\Node;
 use Phem\Reply;
@@ -37,7 +41,8 @@ use Symfony\Component\HttpFoundation\Request;
  * Runs an event on a tree: the first pass renders the paths to the handler (see PathScope), the
  * handler runs, and the second pass renders the dirty fibers (see UpdateScope). prepare() and
  * finish() split it before the handlers: the response of a #[Streamed] handler sends its headers
- * there (see Phem\Http\EventStream).
+ * there (see Phem\Http\EventStream). Then the listeners of the events of the handlers run in
+ * rounds, each one with its two passes (see Phem\Listener\ListenerRounds).
  */
 final class EventRenderer
 {
@@ -55,6 +60,7 @@ final class EventRenderer
         private readonly ?LoggerInterface $logger = null,
         private readonly ?SenderRefreshes $refreshes = null,
         private readonly HandlerAttributes $attributes = new HandlerAttributes(),
+        private readonly ?ListenerRounds $rounds = null,
     ) {
     }
 
@@ -98,7 +104,8 @@ final class EventRenderer
     }
 
     /**
-     * The handlers and the second pass of the event: it renders the dirty fibers.
+     * The handlers and the second pass of the event: it renders the dirty fibers. Then the rounds
+     * of listeners (see listen()).
      *
      * @param StreamOutput|null $output where the chunks of a #[Streamed] handler go
      *
@@ -110,7 +117,59 @@ final class EventRenderer
             throw new \LogicException('A #[Streamed] handler needs an output for its chunks.');
         }
 
-        return $this->guard(fn (): EventOutcome => $this->secondPhase($prepared, $output));
+        $outcome = $this->guard(fn (): EventOutcome => $this->secondPhase($prepared, $output));
+
+        return $this->listen($prepared, $outcome);
+    }
+
+    /**
+     * The rounds of listeners after the handlers: each round runs the #[On] of the components for
+     * the events of the round before, on the page after it, until a round dispatches no event that
+     * a component of the page listens to (see Phem\Listener\ListenerRounds).
+     */
+    private function listen(PreparedEvent $prepared, EventOutcome $outcome): EventOutcome
+    {
+        if (null === $this->rounds) {
+            return $outcome;
+        }
+
+        $tree = $prepared->tree;
+
+        try {
+            for ($n = 2; !$outcome->reload && null === $outcome->redirect && null !== $round = $this->rounds->next($tree, $n); ++$n) {
+                $next = $this->guard(fn (): PreparedEvent => $this->roundPhase($round, $prepared));
+                if ($next instanceof EventOutcome) {
+                    return $next;
+                }
+
+                $tree = $round->tree;
+                $outcome = $outcome->then($tree, $this->guard(fn (): EventOutcome => $this->secondPhase($next, null)));
+            }
+        } finally {
+            // A reload, a redirect or an error ends the event: its other events go nowhere.
+            $this->rounds->forget();
+        }
+
+        return $outcome;
+    }
+
+    /**
+     * The first pass of a round of listeners: it renders the paths to the listening fibers, and
+     * finds their calls. Each call gets its event (see HeardEventValueResolver).
+     */
+    private function roundPhase(ListenerRound $round, PreparedEvent $prepared): PreparedEvent
+    {
+        $tree = $round->tree;
+        // The browser events of the rounds before stay, not the ones of this render.
+        $keep = \count($prepared->dispatcher->dispatched());
+
+        $scope = PathScope::to($tree->shape, $round->fibers);
+        $this->renderer->render($tree, $scope);
+
+        [$closures, $events] = $this->rounds?->calls($round) ?? [[], []];
+        $requests = array_map(static fn (HeardEvent $heard): Request => HeardEventValueResolver::with($prepared->request, $heard->event), $events);
+
+        return new PreparedEvent($tree, $closures, [], $this->states($tree), $this->copies->objects($tree), [], null !== $scope, $prepared->dispatcher, $prepared->event, $prepared->request, keep: $keep, requests: $requests, headers: $prepared->headersSent());
     }
 
     /**
@@ -186,8 +245,9 @@ final class EventRenderer
         $tree = $prepared->tree;
         $before = $prepared->before;
 
-        // Only the handlers send browser events: not the render before them.
-        $prepared->dispatcher->reset();
+        // Only the handlers send browser events: not the render before them. A round of
+        // listeners keeps the ones of the rounds before.
+        $prepared->dispatcher->truncate($prepared->keep);
 
         $refresh = !$prepared->scoped || $prepared->full;
         $clearFiles = false;
@@ -196,8 +256,8 @@ final class EventRenderer
         foreach ($prepared->closures as $handler => $closure) {
             // All the handlers get the same event. Each handler call has its own reply.
             $e ??= ($prepared->event)();
-            $reply = new Reply($prepared->dispatcher, $this->history, $this->stream($tree, $handler, $closure, \in_array($handler, $prepared->streamed, true) ? $output : null, $prepared->streams()));
-            $result = $this->renderer->dispatch($tree, $closure, $e, $reply, $prepared->request);
+            $reply = new Reply($prepared->dispatcher, $this->history, $this->stream($tree, $handler, $closure, \in_array($handler, $prepared->streamed, true) ? $output : null, $prepared->headersSent()));
+            $result = $this->renderer->dispatch($tree, $closure, $e, $reply, $prepared->requests[$handler] ?? $prepared->request);
             if ($result instanceof RedirectResponse) {
                 return EventOutcome::redirect($result);
             }

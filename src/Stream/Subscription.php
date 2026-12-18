@@ -68,16 +68,23 @@ final class Subscription
     }
 
     /**
-     * The components with #[Broadcast] of the first render that rendered again in an event. Only
-     * they passed the access rules of the request: the topics of the others keep their expiry.
+     * The components with #[Broadcast] of the first render that rendered again in an event, in
+     * one of its trees (the trees of its rounds of listeners, see Phem\Listener\ListenerRounds).
+     * Only they passed the access rules of the request: the topics of the others keep their
+     * expiry.
      *
      * @param list<string> $subscribed the components of the signed state (see PageState::$subscribed)
      *
      * @return list<string>
      */
-    public function rendered(Tree $tree, array $subscribed): array
+    public function rendered(array $subscribed, Tree ...$trees): array
     {
-        return array_values(array_intersect($subscribed, $this->components($tree)));
+        $rendered = [];
+        foreach ($trees as $tree) {
+            $rendered = [...$rendered, ...$this->components($tree)];
+        }
+
+        return array_values(array_intersect($subscribed, $rendered));
     }
 
     /**

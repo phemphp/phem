@@ -16,6 +16,7 @@ namespace Symfony\Component\DependencyInjection\Loader\Configurator;
 use Phem\Announcements;
 use Phem\Argument\CallableArguments;
 use Phem\Argument\CallValueResolver;
+use Phem\Argument\HeardEventValueResolver;
 use Phem\Argument\MappedArgumentValueResolver;
 use Phem\Argument\PathValueResolver;
 use Phem\Argument\RequestAttributeValueResolver;
@@ -29,6 +30,7 @@ use Phem\Command\RenderCommand;
 use Phem\Command\WarmupCommand;
 use Phem\Controller\EventController;
 use Phem\Controller\PageController;
+use Phem\DependencyInjection\ListenerPass;
 use Phem\Detail\DetailMapper;
 use Phem\Dom\ClassAttribute;
 use Phem\Dom\ClassMerger;
@@ -75,6 +77,12 @@ use Phem\Http\TurboStreams;
 use Phem\Image\ImageAssets;
 use Phem\Image\ImageTags;
 use Phem\Image\Srcset;
+use Phem\Listener\HeardEvents;
+use Phem\Listener\HeardEventsMiddleware;
+use Phem\Listener\HeardMessagesMiddleware;
+use Phem\Listener\HearingEventDispatcher;
+use Phem\Listener\ListenerMetadata;
+use Phem\Listener\ListenerRounds;
 use Phem\Manifest\Manifest;
 use Phem\Manifest\PreloadWarmer;
 use Phem\Manifest\SourceMap;
@@ -152,6 +160,7 @@ use Phem\Upload\UploadToken;
 use Symfony\Component\AssetMapper\AssetMapperInterface;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\HttpClient\HttpClient;
+use Symfony\Component\Messenger\Middleware\MiddlewareInterface;
 
 return static function (ContainerConfigurator $container): void {
     $services = $container->services();
@@ -204,7 +213,7 @@ return static function (ContainerConfigurator $container): void {
         ->tag('phem.state_type', ['priority' => -100]);
 
     $services->set('phem.state_accessor', StateAccessor::class)
-        ->args([service('phem.metadata'), tagged_iterator('phem.state_type')]);
+        ->args([service('phem.metadata'), tagged_iterator('phem.state_type'), service('phem.listener_metadata')]);
 
     $services->set('phem.bound_values', BoundValues::class)
         ->args([service('phem.metadata'), service('phem.state_objects')]);
@@ -266,6 +275,10 @@ return static function (ContainerConfigurator $container): void {
         ->args([Reply::class, CallableArguments::REPLY])
         ->tag('controller.argument_value_resolver', ['priority' => 150, 'name' => 'phem.argument_resolver.reply']);
 
+    // The event of a listener (see Phem\Attribute\On), by its type.
+    $services->set('phem.argument_resolver.heard_event', HeardEventValueResolver::class)
+        ->tag('controller.argument_value_resolver', ['priority' => 150, 'name' => HeardEventValueResolver::class]);
+
     // The values of the mapped parameters that the mapped_arguments middleware mapped and validated.
     $services->set('phem.argument_resolver.mapped', MappedArgumentValueResolver::class)
         ->args([tagged_iterator('phem.argument_mapper')])
@@ -313,6 +326,12 @@ return static function (ContainerConfigurator $container): void {
         ->args([service('phem.streams')])
         ->tag('phem.handler_middleware', ['priority' => 0]);
 
+    // Outside the transaction: a commit that fails drops the events of the handler, so no
+    // component hears of a change that did not commit (see Phem\Listener\HeardEvents).
+    $services->set('phem.handler_middleware.heard_events', HeardEventsMiddleware::class)
+        ->args([service('phem.heard_events')])
+        ->tag('phem.handler_middleware', ['priority' => 0]);
+
     // Before the transaction: a component with errors opens no transaction.
     $services->set('phem.handler_middleware.validation', ValidationMiddleware::class)
         ->args([service('phem.state_validator')])
@@ -340,6 +359,27 @@ return static function (ContainerConfigurator $container): void {
             service('phem.metadata'),
         ])
         ->tag('phem.handler_middleware', ['priority' => -1000]);
+
+    /*
+     * Component events: the #[On] of the components hear the events of the handlers, from the
+     * EventDispatcher and the Messenger buses (see ListenerPass), and run in rounds after them.
+     */
+
+    $services->set('phem.heard_events', HeardEvents::class)
+        ->tag('kernel.reset', ['method' => 'reset']);
+    // Every event of the EventDispatcher, by its object: an #[On] of an interface hears it too.
+    $services->set('phem.hearing_event_dispatcher', HearingEventDispatcher::class)
+        ->decorate('event_dispatcher', null, 0, ContainerInterface::IGNORE_ON_INVALID_REFERENCE)
+        ->args([service('.inner'), service('phem.heard_events')]);
+    if (interface_exists(MiddlewareInterface::class)) {
+        $services->set(ListenerPass::MIDDLEWARE, HeardMessagesMiddleware::class)
+            ->args([service('phem.heard_events')]);
+    }
+
+    $services->set('phem.listener_metadata', ListenerMetadata::class)
+        ->args([service('phem.metadata')]);
+    $services->set('phem.listener_rounds', ListenerRounds::class)
+        ->args([service('phem.heard_events'), service('phem.state_accessor'), service('phem.listener_metadata')]);
 
     /*
      * Browser events, toasts and announcements
@@ -843,7 +883,8 @@ return static function (ContainerConfigurator $container): void {
             service('phem.browser_history'),
             service('logger')->nullOnInvalid(),
             service('phem.sender_refreshes'),
-        ]);
+        ])
+        ->arg('$rounds', service('phem.listener_rounds'));
     $services->alias(EventRenderer::class, 'phem.event_renderer');
 
     $services->set('phem.event_body', EventBody::class)
