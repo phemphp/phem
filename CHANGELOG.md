@@ -8,6 +8,15 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- New `Breadcrumb` component in `Phem\Ui`, with the anatomy of shadcn/ui: `BreadcrumbList`,
+  `BreadcrumbItem`, `BreadcrumbLink`, `BreadcrumbPage`, `BreadcrumbSeparator` and
+  `BreadcrumbEllipsis`. It renders native elements and needs no controller. A `MenuTrigger` in a
+  `Breadcrumb` has the look of a link of the breadcrumb, for a dropdown of levels. The new
+  `DotsIcon` is the icon of the ellipsis. See "Names" in `docs/ui.md`.
+- The items of a `Menu` of `Phem\Ui` start on the right in a right-to-left text (`dir="rtl"`):
+  the padding and the alignment of `MenuItem`, `MenuLinkItem`, `MenuCheckboxItem`, `MenuRadioItem`
+  and `MenuSubmenuTrigger` follow the direction of the text, in a `Menubar` too, and the caret of
+  a `MenuSubmenuTrigger` points to the left. See "Right-to-Left Text" in `docs/ui.md`.
 - A `Skeleton` component in the Base UI components (`Phem\Ui\Skeleton`): a placeholder that
   shows while content loads, for example in the fallback of a `<Suspense>`. Base UI has none, so
   it follows the Skeleton of shadcn/ui: one `<div data-slot="skeleton">` with

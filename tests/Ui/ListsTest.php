@@ -70,6 +70,14 @@ final class ListsTest extends UiTestCase
             ->assertSelectorNotExists('button[data-phem-menu-target="trigger"] svg');
     }
 
+    public function testTheItemsOfAMenubarMenuFollowTheDirectionOfTheText(): void
+    {
+        $this->mount(self::APP.'MenubarDemo')
+            ->assertSelectorCount(2, '[data-slot="menu-item"][class~="ps-4"][class~="pe-4"][class~="text-start"]')
+            ->assertSelectorExists('[data-slot="menu-checkbox-item"][class~="ps-2.5"][class~="pe-4"][class~="text-start"]')
+            ->assertSelectorNotExists('[role^="menuitem"][class~="text-left"]');
+    }
+
     public function testOnlyAMenuOfAMenubarStopsTheAnimationOfAnInstantOpen(): void
     {
         $this->mount(self::APP.'MenubarDemo')

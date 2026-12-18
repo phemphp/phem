@@ -145,7 +145,7 @@ class MenuSubmenu extends Menu
 /**
  * The button that opens the menu. It has a caret, unless `caret` is false. In a Menubar, it has the
  * look of the bar and no caret. In a Toolbar, it is an item of the toolbar, with the look of a
- * ToolbarButton.
+ * ToolbarButton. In a Breadcrumb, it has the look of a link of the breadcrumb.
  *
  * With a `handle`, it is a detached trigger of the Menu with the same `handle`: it can be anywhere
  * in the page. The `payload` selects the MenuPayload that the MenuViewport shows while this
@@ -156,6 +156,7 @@ function MenuTrigger(
     #[Context] ?Menu $menu = null,
     #[Context] ?Menubar $menubar = null,
     #[Context] ?Toolbar $toolbar = null,
+    #[Context] ?Breadcrumb $breadcrumb = null,
     ?string $handle = null,
     ?string $payload = null,
     bool $disabled = false,
@@ -195,6 +196,24 @@ function MenuTrigger(
         );
     }
 
+    // In a Breadcrumb, the trigger has the look of a link of the breadcrumb.
+    if (null !== $breadcrumb) {
+        return (
+            <button
+                data-slot="menu-trigger"
+                type="button"
+                disabled={{ disabled }}
+                data-disabled={{ disabled ? '' : null }}
+                className={{ classes('flex items-center gap-1 rounded-control border-0 bg-transparent p-0 font-[inherit] text-sm font-normal text-inherit select-none hover:text-foreground data-pressed:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring data-disabled:text-disabled-foreground data-disabled:opacity-(--disabled-opacity) data-disabled:pointer-events-none [&>svg]:size-3.5') }}
+                {{ ...target }}
+                {{ ...rest }}
+            >
+                {{ children }}
+                {{ caretIcon }}
+            </button>
+        );
+    }
+
     return (
         <Button data-slot="menu-trigger" disabled={{ disabled }} className={{ classes('gap-1.5 data-pressed:bg-accent', padding) }} {{ ...target }} {{ ...rest }}>
             {{ children }}
@@ -203,7 +222,10 @@ function MenuTrigger(
     );
 }
 
-/** The item of a menu that opens a MenuSubmenu. It has a caret on the side of the submenu. */
+/**
+ * The item of a menu that opens a MenuSubmenu. It has a caret on the side of the submenu: the
+ * caret points to the left in a right-to-left text.
+ */
 #[Component]
 function MenuSubmenuTrigger(#[Context] Menu $menu, bool $disabled = false, ?Html $children = null, mixed ...$rest): Node
 {
@@ -222,7 +244,7 @@ function MenuSubmenuTrigger(#[Context] Menu $menu, bool $disabled = false, ?Html
             {{ ...rest }}
         >
             {{ children }}
-            <CaretRightIcon />
+            <CaretRightIcon className="rtl:rotate-180" />
         </button>
     );
 }

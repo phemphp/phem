@@ -173,6 +173,19 @@ final class OverlaysTest extends UiTestCase
             ->assertSelectorNotExists('[data-phem-menu-target="popup"][class*="data-instant"]');
     }
 
+    public function testTheItemsOfAMenuFollowTheDirectionOfTheText(): void
+    {
+        // Logical padding and alignment: the start is the right side in a right-to-left text.
+        $this->mount(self::APP.'MenuDemo')
+            ->assertSelectorExists('[data-slot="menu-item"][class~="ps-4"][class~="pe-8"][class~="text-start"]')
+            ->assertSelectorExists('[data-slot="menu-checkbox-item"][class~="ps-2.5"][class~="pe-8"][class~="text-start"]')
+            ->assertSelectorExists('[data-slot="menu-radio-item"][class~="ps-2.5"][class~="pe-8"][class~="text-start"]')
+            ->assertSelectorExists('[data-slot="menu-submenu-trigger"][class~="ps-4"][class~="pe-2"][class~="text-start"]')
+            ->assertSelectorNotExists('[role^="menuitem"][class~="text-left"]')
+            // The caret of a submenu points to the submenu.
+            ->assertSelectorExists('[data-slot="menu-submenu-trigger"] > svg[class~="rtl:rotate-180"]');
+    }
+
     public function testAMenuHasDetachedTriggersAViewportAndAFilter(): void
     {
         $this->mount(self::APP.'MenuDetachedDemo')

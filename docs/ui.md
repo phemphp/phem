@@ -440,6 +440,24 @@ Pass your own `data-slot` to rename a part: `<Button data-slot="save">`. Icons h
 > [!NOTE]
 > Don't style the `data-phem-*-target` attributes. They're the controllers' API, not a styling hook.
 
+### Right-to-Left Text
+
+Set `dir="rtl"` on the page or on a parent, and a `Menu` follows it. Its items start on the right, the popup aligns with the right edge of its trigger, and a submenu opens to the left, with the caret of its `MenuSubmenuTrigger` pointing that way:
+
+```php
+<div dir="rtl" lang="ar">
+    <Menu>
+        <MenuTrigger>المكونات</MenuTrigger>
+        <MenuPopup>
+            <MenuItem>التوثيق</MenuItem>
+            <MenuCheckboxItem><MenuItemIndicator /><MenuItemLabel>السمات</MenuItemLabel></MenuCheckboxItem>
+        </MenuPopup>
+    </Menu>
+</div>
+```
+
+The items use logical classes (`ps-4 pe-8 text-start`), so override them with logical classes too.
+
 ## Names
 
 The components follow Base UI's anatomy. `X.Root` is the `X` tag and each part is `X<Part>`: `Dialog`, `DialogTrigger`, `DialogPopup`, `DialogTitle`… A root that shares its props with its parts is a class with `#[Provide]`, so import it with `use`. Parts are function components, imported with `use function`. A part that shares props with its own children is also a class, like `AccordionItem` and `MenuRadioGroup`.
@@ -451,7 +469,39 @@ All 37 Base UI components are included, with a few differences:
 - **Ids** come from a `value` (or the root's `id`), because the morph needs ids that come from the server render.
 - **Switch**'s root is `SwitchRoot`, because `switch` is a reserved word in PHP.
 
-Base UI has no table and no pagination, so `Table` and `Pagination` follow the anatomy of [shadcn/ui](https://ui.shadcn.com/docs/components/table) instead: `Table`, `TableCaption`, `TableHeader`, `TableBody`, `TableFooter`, `TableRow`, `TableHead`, `TableCell` and `TableEmpty`, and `Pagination`, `PaginationList`, `PaginationItem`, `PaginationLink`, `PaginationEllipsis`, `PaginationPrevious` and `PaginationNext`. They render native elements and need no controller.
+Base UI has no table, no pagination and no breadcrumb, so `Table`, `Pagination` and `Breadcrumb` follow the anatomy of [shadcn/ui](https://ui.shadcn.com/docs/components/table) instead:
+
+- `Table`, `TableCaption`, `TableHeader`, `TableBody`, `TableFooter`, `TableRow`, `TableHead`, `TableCell` and `TableEmpty`.
+- `Pagination`, `PaginationList`, `PaginationItem`, `PaginationLink`, `PaginationEllipsis`, `PaginationPrevious` and `PaginationNext`.
+- `Breadcrumb`, `BreadcrumbList`, `BreadcrumbItem`, `BreadcrumbLink`, `BreadcrumbPage`, `BreadcrumbSeparator` and `BreadcrumbEllipsis`.
+
+They render native elements and need no controller.
+
+shadcn's `render` prop has no equivalent here, and `Breadcrumb` doesn't need one. `BreadcrumbLink` renders an `<a>` that Turbo follows, so pass it an `href` (from `path()` for a route) and any other attribute of a link. For a dropdown, put a `Menu` in a `BreadcrumbItem`: inside a `Breadcrumb`, `MenuTrigger` looks like one of its links instead of a button. The kit has no built-in text, so label the `Breadcrumb` yourself:
+
+```php
+<Breadcrumb aria-label="Breadcrumb">
+    <BreadcrumbList>
+        <BreadcrumbItem>
+            <BreadcrumbLink href={{ path('home') }}>Home</BreadcrumbLink>
+        </BreadcrumbItem>
+        <BreadcrumbSeparator />
+        <BreadcrumbItem>
+            <Menu>
+                <MenuTrigger>Components</MenuTrigger>
+                <MenuPopup>
+                    <MenuLinkItem href={{ path('docs') }}>Documentation</MenuLinkItem>
+                    <MenuLinkItem href={{ path('themes') }}>Themes</MenuLinkItem>
+                </MenuPopup>
+            </Menu>
+        </BreadcrumbItem>
+        <BreadcrumbSeparator />
+        <BreadcrumbItem>
+            <BreadcrumbPage>Breadcrumb</BreadcrumbPage>
+        </BreadcrumbItem>
+    </BreadcrumbList>
+</Breadcrumb>
+```
 
 Base UI has no skeleton either, so `Skeleton` follows [shadcn/ui](https://ui.shadcn.com/docs/components/base/skeleton) too. It's a single tag with no parts and no controller (see [Show a Skeleton While Content Loads](#show-a-skeleton-while-content-loads)).
 

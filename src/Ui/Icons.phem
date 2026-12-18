@@ -78,3 +78,10 @@ function WarningIcon(mixed ...$rest): Node
 {
     return <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linejoin="round" className={{ classes('block') }} {{ ...rest }}><path d="M8 1.5 15 14H1zM8 6v4m0 1.5v1" /></svg>;
 }
+
+/** An icon: three dots in a row, for more items. It inherits the color of the text (`currentColor`). */
+#[Component]
+function DotsIcon(mixed ...$rest): Node
+{
+    return <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="currentColor" className={{ classes('block') }} {{ ...rest }}><path d="M2 7h2v2H2zm5 0h2v2H7zm5 0h2v2h-2z" /></svg>;
+}
