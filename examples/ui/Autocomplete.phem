@@ -329,7 +329,7 @@ final class AutocompleteAsyncDemo
 
     public function search(Event $e): void
     {
-        $this->query = trim((string) $e->value);
+        $this->query = $e->value()->toString()->trim()->toString();
         $this->movies = $this->repository->search($this->query);
     }
 
