@@ -298,19 +298,41 @@ describe("phem-calendar: a day out of the grid", () => {
     expect(calls).toEqual([{ day: "2026-11-02" }, { day: "2026-10-02" }])
   })
 
-  it("keeps the tab stop when the render does not show the day", async () => {
-    await mount(calendar("2026-12"))
+  it("keeps the tab stop when the event ends and no render shows the day", async () => {
+    const handler = 'data-phem-on-call="c1.reach"'
+    await mount(calendar("2026-12", {}, handler))
+    // The root of the app sends the phem:call events (as the phem controller of a page does).
+    const root = document.getElementById("phem-root")
+    root.setAttribute("data-action", `${root.getAttribute("data-action")} phem:call->phem#dispatch:capture`)
+    await new Promise((resolve) => setTimeout(resolve, 0))
     focus("2026-12-20")
 
+    respond(calendar("2026-12", {}, handler))
+    const done = nextDone()
     press("PageUp")
-    await render(calendar("2026-12"))
+    await done
+    await Promise.resolve()
 
     expect(focused()).toBe("2026-12-20")
     expect(tabStops()).toEqual(["d-2026-12-20"])
 
     // The move does not wait any more.
-    await render(calendar("2026-11"))
+    await render(calendar("2026-11", {}, handler))
     expect(tabStops()).toEqual(["d-2026-11-01"])
+  })
+
+  it("waits for a later render of the month, until the event ends", async () => {
+    await mount(calendar("2026-12"))
+    focus("2026-12-20")
+
+    // The answer of an event can render in steps: the first one does not show the month.
+    press("PageUp")
+    await render(calendar("2026-12"))
+    expect(focused()).toBe("2026-12-20")
+
+    await render(calendar("2026-11"))
+    expect(focused()).toBe("2026-11-20")
+    expect(tabStops()).toEqual(["d-2026-11-20"])
   })
 
   it("does not take the focus that the user moved out of the calendar", async () => {

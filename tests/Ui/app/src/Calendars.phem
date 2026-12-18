@@ -52,6 +52,27 @@ function OwnCalendarDemo(
     );
 }
 
+// A calendar whose parent owns the month: the server shows the months.
+#[Component]
+final class MonthCalendarDemo
+{
+    #[Prop] public ?string $min = null;
+    #[Prop] public ?string $max = null;
+    #[Prop] public int $months = 1;
+    #[Prop] public CaptionLayout $captionLayout = CaptionLayout::Label;
+    #[State] public string $month = '2026-12';
+
+    public function show(string $month): void
+    {
+        $this->month = $month;
+    }
+
+    public function render(): Node
+    {
+        return <Calendar today="2026-12-18" month={{ month }} onMonth={{ show }} min={{ min }} max={{ max }} months={{ months }} captionLayout={{ captionLayout }} />;
+    }
+}
+
 // A calendar whose parent owns the selection and the month.
 #[Component]
 final class OwnedCalendarDemo

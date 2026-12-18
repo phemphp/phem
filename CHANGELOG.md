@@ -9,14 +9,16 @@ that break the code of an application start with **Breaking**.
 ## Unreleased
 
 - A `Calendar` in the Base UI components (`Phem\Ui\Calendar`), with the anatomy and the sizes of
-  the Calendar of shadcn/ui (React DayPicker), and no JS dependency. The server renders the
-  months, and the browser selects the days: a click sends no request. A day is a string
-  (`2026-12-18`). It is a form component: `defaultSelected` is the first selection, `name` adds
-  the hidden inputs of a form, and `phem:bind` links the selection to a state (a string for a
-  day, a list for a range), which gets it with the next event. With `selected` and `onSelect`,
-  the server owns the selection: a click shows the choice at once, calls the handler, and the
-  render after it wins. The month is a state of the calendar (`defaultMonth`), or of the parent
-  (`month` with `onMonth`). Its props are `mode` (`single` or `range`), `months`,
+  the Calendar of shadcn/ui (React DayPicker), and no JS dependency. The server renders the first
+  months, and the browser does the rest: a click selects a day, and the buttons, the selects and
+  the keys show the other months, with no request. A calendar with no handler of its own has no
+  server handler at all. A day is a string (`2026-12-18`). It is a form component:
+  `defaultSelected` is the first selection, `name` adds the hidden inputs of a form, and
+  `phem:bind` links the selection to a state (a string for a day, a list for a range), which gets
+  it with the next event. With `selected` and `onSelect`, the server owns the selection: a click
+  shows the choice at once, calls the handler, and the render after it wins. `defaultMonth` is the
+  first month. With `month` and `onMonth` (the parent owns the month), or with children (your own
+  days), the server shows the months. Its props are `mode` (`single` or `range`), `months`,
   `captionLayout="dropdown"`, `showOutsideDays`, `fixedWeeks`, `showWeekNumber`, `weekStartsOn`,
   `required`, `min`, `max`, `disabled`, `modifiers` (`{booked: days}` gives the cells
   `data-booked`), `today` and `locale` (it needs the `intl` extension), and `--cell-size` sets the
@@ -25,15 +27,19 @@ that break the code of an application start with **Breaking**.
   `CalendarDay`) and `MonthGrid::of()` write a custom month, for example a price under each day.
   It runs on the new `phem-calendar` controller (the `calendar` key of
   `assets/controllers.json`). Its values are `selected`, `mode`, `required`, `optimistic`, `min`,
-  `max` and `weekStartsOn`, its parts are `day`, `hiddenInput`, `from` and `to`, and it
-  dispatches `phem-calendar:change` (`value`, `from`, `to`, `source`). It also gives the days the
-  keyboard of React DayPicker: one tab stop, the arrow keys (a day, a week), Home and End (the
-  ends of the week), PageUp and PageDown (a month, and a year with Shift). A move goes over the
-  disabled days and stops at `min` and `max`. For a day that is not in the grid, it calls the
-  `onCall` handler of its element with `{ day }`, and focuses the day after the render. See
-  "Select Days in a Calendar" in `docs/controllers.md`. The calendar is Gregorian only. Its page
-  has the examples of shadcn: basic, range, month and year selector, presets, date and time
-  picker, booked dates, custom cell size, week numbers and RTL. See "Names" in `docs/ui.md`.
+  `max`, `weekStartsOn`, `month`, `today`, `disabled`, `modifiers`, `outsideDays`, `fixedWeeks`
+  and `locale`. Its parts are `day`, `hiddenInput`, `from`, `to`, `month`, `weeks`, `weekNumber`,
+  `title`, `grid`, `previous`, `next`, `monthSelect`, `yearSelect`, `monthName` and `yearName`,
+  and it dispatches `phem-calendar:change` (`value`, `from`, `to`, `source`). With the `month`
+  value, it builds the weeks of a new month from a copy of a week and of a day of the server
+  render. It also gives the days the keyboard of React DayPicker: one tab stop, the arrow keys (a
+  day, a week), Home and End (the ends of the week), PageUp and PageDown (a month, and a year
+  with Shift). A move goes over the disabled days and stops at `min` and `max`. With no `month`
+  value, it calls the `onCall` handler of its element with `{ day }` for a day that is not in the
+  grid, and focuses the day when a render shows it. See "Select Days in a Calendar" in
+  `docs/controllers.md`. The calendar is Gregorian only. Its page has the examples of shadcn:
+  basic, range, month and year selector, presets, date and time picker, booked dates, custom cell
+  size, week numbers and RTL. See "Names" in `docs/ui.md`.
 - New `Breadcrumb` component in `Phem\Ui`, with the anatomy of shadcn/ui: `BreadcrumbList`,
   `BreadcrumbItem`, `BreadcrumbLink`, `BreadcrumbPage`, `BreadcrumbSeparator` and
   `BreadcrumbEllipsis`. It renders native elements and needs no controller. A `MenuTrigger` in a

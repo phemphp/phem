@@ -549,7 +549,7 @@ A vertical carousel needs a height, or all its slides show in one column and the
 The `className` of `CarouselContent` goes to the track that holds the slides (`data-slot="carousel-track"`), as in shadcn, not to the element that scrolls around it.
 
 `index` is the slide the server wants to show (from 0). A render with a new `index` scrolls there, and a render with the same `index` leaves the user's slide alone. `loop` wraps around: "next" on the last slide scrolls back to the first one, rather than looping endlessly as Embla does. The kit has no built-in text, so give the two buttons an `aria-label`. At the ends of a carousel without `loop`, they're `aria-disabled` and keep the focus.
-Base UI has no calendar either, so `Calendar` follows [shadcn/ui](https://ui.shadcn.com/docs/components/base/calendar), which wraps React DayPicker. Here the server renders the months, and the [`phem-calendar`](controllers.md#select-days-in-a-calendar) controller selects the days in the browser: a click sends no request, and there's no JS dependency. A day is a string (`2026-12-18`), and so is a month (`2026-12`):
+Base UI has no calendar either, so `Calendar` follows [shadcn/ui](https://ui.shadcn.com/docs/components/base/calendar), which wraps React DayPicker. Here the server renders the first months, and the [`phem-calendar`](controllers.md#select-days-in-a-calendar) controller does the rest in the browser: it selects the days and shows the other months, with no request and no JS dependency. A day is a string (`2026-12-18`), and so is a month (`2026-12`):
 
 ```php
 <Calendar className="rounded-popup border border-border" />
@@ -557,7 +557,7 @@ Base UI has no calendar either, so `Calendar` follows [shadcn/ui](https://ui.sha
 <Calendar mode="range" months={{ 2 }} defaultSelected={{ ['2026-01-12', '2026-02-11'] }} name="stay" />
 ```
 
-`Calendar` is a form component: the browser keeps the selection while the user works. `defaultSelected` sets the first one, and `name` adds a hidden input for a form: `due`, or `stay[from]` and `stay[to]` for a range. To read the selection in your component, bind it to state. The state gets it with the next event, as with any [bound component](#bind-a-component-to-state):
+None of these three calendars has a server handler. `Calendar` is a form component: the browser keeps the selection while the user works. `defaultSelected` sets the first one, and `name` adds a hidden input for a form: `due`, or `stay[from]` and `stay[to]` for a range. To read the selection in your component, bind it to state. The state gets it with the next event, as with any [bound component](#bind-a-component-to-state):
 
 ```php
 #[State] public string $date = '';
@@ -573,9 +573,14 @@ A day binds to a string, and an empty string is no day. A range binds to a list 
 
 A click on the selected day clears it, unless you set `required`. With `mode="range"`, the first click starts the range, and a later click moves the start (a day before the range) or the end (any other day). A click on the start or the end keeps only that day.
 
-A change of the month is the one thing that needs the server, because the server renders the months. The calendar keeps the first month in its own state, from `defaultMonth`. To own it, pass `month` and `onMonth`, which lets a button outside of the calendar jump to a date. The selection of the browser stays through these renders.
+`defaultMonth` sets the first month, and the browser keeps the month from there. Two calendars ask the server for their months instead:
 
-To run a handler on each choice instead, pass `selected` and `onSelect`. The server then owns the selection: a click shows the choice at once, calls `onSelect` with the new selection (a day or `null`, or the list of a range), and the render after it wins. If the handler keeps another day, the calendar goes back to it:
+- A calendar with `month` and `onMonth`: the parent owns the month, which lets a button outside of the calendar jump to a date.
+- A calendar with children: only your PHP can render them, for example a price under each day.
+
+The selection of the browser stays through these renders.
+
+To run a handler on each choice, pass `selected` and `onSelect`. The server then owns the selection: a click shows the choice at once, calls `onSelect` with the new selection (a day or `null`, or the list of a range), and the render after it wins. If the handler keeps another day, the calendar goes back to it:
 
 ```php
 <Calendar selected={{ date }} onSelect={{ select }} />

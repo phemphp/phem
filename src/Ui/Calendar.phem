@@ -9,9 +9,9 @@ use Phem\{Bound, Event, Html, Node};
 /**
  * A calendar that selects a day or a range of days. Base UI has no calendar: the anatomy and the
  * look come from shadcn/ui (React DayPicker), on the `phem-calendar` controller. The server
- * renders the months, and the controller selects the days in the browser: a click sends no
- * request. It also adds the keyboard of the days: one tab stop, the arrow keys, Home, End, PageUp
- * and PageDown.
+ * renders the first months, and the controller does the rest in the browser, with no request: it
+ * selects the days, shows the other months, and adds the keyboard of the days (one tab stop, the
+ * arrow keys, Home, End, PageUp and PageDown).
  *
  * A day is a string (`2026-12-18`), and a month too (`2026-12`). With `mode="range"`, the
  * selection is a list of two days (`[from, to]`, see DateRange), and an empty list is no range.
@@ -23,9 +23,9 @@ use Phem\{Bound, Event, Html, Node};
  * `selected` is the selection, a click shows the choice at once and calls `onSelect` with the new
  * one (a day or `null`, or the list of a range), and the render after it wins.
  *
- * The calendar keeps the first month in its own state: `defaultMonth` sets it. With `onMonth`,
+ * `defaultMonth` is the first month, and the browser keeps the month from there. With `onMonth`,
  * the parent owns the month: `month` is the first month, and the buttons call `onMonth` with the
- * new one. A change of the month is a request: the server renders the new months.
+ * new one. The server shows the months of this calendar, and of a calendar with children.
  *
  * `months` shows more than one month, `captionLayout="dropdown"` shows a select for the month
  * and a select for the year, `showWeekNumber` adds the numbers of the weeks, and `fixedWeeks`
@@ -94,6 +94,16 @@ class Calendar
     {
         $this->now = date('Y-m-d');
         $this->shown = IsoDate::month($this->defaultMonth) ?? substr($this->selection()[0] ?? $this->today(), 0, 7);
+    }
+
+    /**
+     * Whether the browser shows the months: the `phem-calendar` controller builds the weeks of a
+     * new month, with no request. The server shows them for a parent that owns the month
+     * (`onMonth`), and for children, which only PHP can render.
+     */
+    public function inBrowser(): bool
+    {
+        return null === $this->onMonth && null === $this->children;
     }
 
     /** A button of the navigation, or a select of the caption, shows a month. */
@@ -360,6 +370,21 @@ class Calendar
         $last = IsoDate::day($this->max);
         $weekStart = $this->firstWeekday();
 
+        // The values of the months of the browser.
+        $browser = $this->inBrowser();
+        $months = [];
+        if ($browser) {
+            $months = array_filter([
+                'data-phem-calendar-month-value' => $this->firstMonth(),
+                'data-phem-calendar-today-value' => $this->today(),
+                'data-phem-calendar-fixed-weeks-value' => $this->fixedWeeks ? 'true' : null,
+                'data-phem-calendar-outside-days-value' => $this->showOutsideDays ? null : 'false',
+                'data-phem-calendar-locale-value' => $this->locale,
+                'data-phem-calendar-disabled-value' => [] === $this->disabled ? null : json_encode(array_values($this->disabled)),
+                'data-phem-calendar-modifiers-value' => [] === $this->modifiers ? null : json_encode($this->modifiers),
+            ], static fn (?string $each): bool => null !== $each);
+        }
+
         return (
             <div
                 data-slot="calendar"
@@ -372,7 +397,8 @@ class Calendar
                 data-phem-calendar-min-value={{ first }}
                 data-phem-calendar-max-value={{ last }}
                 data-phem-calendar-week-starts-on-value={{ weekStart > 0 ? weekStart : null }}
-                onCall={{ reach }}
+                {{ ...months }}
+                onCall={{ browser ? null : reach }}
                 className={{ classes('group/calendar w-fit bg-background p-2 [--cell-radius:var(--radius-control)] [--cell-size:--spacing(7)] in-data-[slot=popover-popup]:bg-transparent') }}
                 {{ ...attrs }}
             >
@@ -470,23 +496,26 @@ function CalendarNav(?Html $children = null, mixed ...$rest): Node
 
 /**
  * The button of the previous month, with `previousLabel` as its name. At `min`, it is
- * `aria-disabled` and calls no handler: it keeps the focus.
+ * `aria-disabled` and shows no month: it keeps the focus.
  */
 #[Component]
 function CalendarPrevious(#[Context] Calendar $calendar, ?Html $children = null, mixed ...$rest): Node
 {
     $month = $calendar->previousMonth();
+    $disabled = null === $month;
+    $look = 'flex size-(--cell-size) items-center justify-center rounded-(--cell-radius) border border-transparent bg-transparent p-0 text-foreground select-none not-data-disabled:hover:bg-accent not-data-disabled:active:bg-accent-active focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-ring data-disabled:text-disabled-foreground data-disabled:opacity-(--disabled-opacity)';
 
-    if (null !== $month) {
+    // The server shows the month: the button calls the handler.
+    if (!$disabled && !$calendar->inBrowser()) {
         return (
-            <button data-slot="calendar-previous" type="button" aria-label={{ calendar.previousLabel }} onClick={{ calendar.show(month) }} phem:lock className={{ classes('flex size-(--cell-size) items-center justify-center rounded-(--cell-radius) border border-transparent bg-transparent p-0 text-foreground select-none hover:bg-accent active:bg-accent-active focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-ring') }} {{ ...rest }}>
+            <button data-slot="calendar-previous" type="button" aria-label={{ calendar.previousLabel }} onClick={{ calendar.show(month) }} phem:lock className={{ classes(look) }} {{ ...rest }}>
                 {% if children is not null %}{{ children }}{% else %}<CaretLeftIcon className="rtl:rotate-180" />{% endif %}
             </button>
         );
     }
 
     return (
-        <button data-slot="calendar-previous" type="button" aria-label={{ calendar.previousLabel }} aria-disabled="true" data-disabled className={{ classes('flex size-(--cell-size) items-center justify-center rounded-(--cell-radius) border border-transparent bg-transparent p-0 text-disabled-foreground opacity-(--disabled-opacity) select-none focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-ring') }} {{ ...rest }}>
+        <button data-slot="calendar-previous" type="button" data-phem-calendar-target="previous" aria-label={{ calendar.previousLabel }} aria-disabled={{ disabled ? 'true' : null }} data-disabled={{ disabled ? '' : null }} className={{ classes(look) }} {{ ...rest }}>
             {% if children is not null %}{{ children }}{% else %}<CaretLeftIcon className="rtl:rotate-180" />{% endif %}
         </button>
     );
@@ -494,23 +523,26 @@ function CalendarPrevious(#[Context] Calendar $calendar, ?Html $children = null,
 
 /**
  * The button of the next month, with `nextLabel` as its name. At `max`, it is `aria-disabled`
- * and calls no handler: it keeps the focus.
+ * and shows no month: it keeps the focus.
  */
 #[Component]
 function CalendarNext(#[Context] Calendar $calendar, ?Html $children = null, mixed ...$rest): Node
 {
     $month = $calendar->nextMonth();
+    $disabled = null === $month;
+    $look = 'flex size-(--cell-size) items-center justify-center rounded-(--cell-radius) border border-transparent bg-transparent p-0 text-foreground select-none not-data-disabled:hover:bg-accent not-data-disabled:active:bg-accent-active focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-ring data-disabled:text-disabled-foreground data-disabled:opacity-(--disabled-opacity)';
 
-    if (null !== $month) {
+    // The server shows the month: the button calls the handler.
+    if (!$disabled && !$calendar->inBrowser()) {
         return (
-            <button data-slot="calendar-next" type="button" aria-label={{ calendar.nextLabel }} onClick={{ calendar.show(month) }} phem:lock className={{ classes('flex size-(--cell-size) items-center justify-center rounded-(--cell-radius) border border-transparent bg-transparent p-0 text-foreground select-none hover:bg-accent active:bg-accent-active focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-ring') }} {{ ...rest }}>
+            <button data-slot="calendar-next" type="button" aria-label={{ calendar.nextLabel }} onClick={{ calendar.show(month) }} phem:lock className={{ classes(look) }} {{ ...rest }}>
                 {% if children is not null %}{{ children }}{% else %}<CaretRightIcon className="rtl:rotate-180" />{% endif %}
             </button>
         );
     }
 
     return (
-        <button data-slot="calendar-next" type="button" aria-label={{ calendar.nextLabel }} aria-disabled="true" data-disabled className={{ classes('flex size-(--cell-size) items-center justify-center rounded-(--cell-radius) border border-transparent bg-transparent p-0 text-disabled-foreground opacity-(--disabled-opacity) select-none focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-ring') }} {{ ...rest }}>
+        <button data-slot="calendar-next" type="button" data-phem-calendar-target="next" aria-label={{ calendar.nextLabel }} aria-disabled={{ disabled ? 'true' : null }} data-disabled={{ disabled ? '' : null }} className={{ classes(look) }} {{ ...rest }}>
             {% if children is not null %}{{ children }}{% else %}<CaretRightIcon className="rtl:rotate-180" />{% endif %}
         </button>
     );
@@ -542,7 +574,7 @@ class CalendarMonth
     public function render(): Node
     {
         return (
-            <div data-slot="calendar-month" data-month={{ month }} className={{ classes('flex w-full flex-col gap-4') }} {{ ...attrs }}>
+            <div data-slot="calendar-month" data-month={{ month }} data-phem-calendar-target="month" className={{ classes('flex w-full flex-col gap-4') }} {{ ...attrs }}>
                 {% if children is not null %}
                     {{ children }}
                 {% else %}
@@ -569,7 +601,7 @@ function CalendarCaption(#[Context] CalendarMonth $month, bool $longMonths = fal
     if (CaptionLayout::Label === $calendar->captionLayout) {
         return (
             <div data-slot="calendar-caption" className={{ classes('flex h-(--cell-size) w-full items-center justify-center px-(--cell-size)') }} {{ ...rest }}>
-                <span data-slot="calendar-caption-label" role="status" aria-live="polite" className="text-sm font-medium select-none">{{ title }}</span>
+                <span data-slot="calendar-caption-label" role="status" aria-live="polite" data-phem-calendar-target="title" className="text-sm font-medium select-none">{{ title }}</span>
             </div>
         );
     }
@@ -578,27 +610,44 @@ function CalendarCaption(#[Context] CalendarMonth $month, bool $longMonths = fal
     $monthName = $calendar->format()->month((int) substr($month->month, 5, 2), $longMonths);
     $years = $calendar->years($month->month);
     $year = (int) substr($month->month, 0, 4);
+    $browser = $calendar->inBrowser();
 
     return (
         <div data-slot="calendar-caption" className={{ classes('flex h-(--cell-size) w-full items-center justify-center px-(--cell-size)') }} {{ ...rest }}>
             <div data-slot="calendar-dropdowns" className="flex h-(--cell-size) w-full items-center justify-center gap-1.5 text-sm font-medium">
                 <span data-slot="calendar-dropdown" className="relative rounded-(--cell-radius) has-focus-visible:outline-2 has-focus-visible:outline-offset-1 has-focus-visible:outline-ring">
-                    <select aria-label={{ calendar.monthLabel }} onChange={{ calendar.showMonth(index) }} className="absolute inset-0 bg-popover text-popover-foreground opacity-0">
-                        {% for option in monthOptions %}
-                            <option key={{ option.value }} value={{ option.value }} selected={{ option.selected }} disabled={{ option.disabled }}>{{ option.label }}</option>
-                        {% endfor %}
-                    </select>
-                    <span data-slot="calendar-caption-label" aria-hidden="true" className="flex items-center gap-1 rounded-(--cell-radius) text-sm font-medium select-none">{{ monthName }}<CaretDownIcon className="size-3.5 text-muted-foreground" /></span>
+                    {% if browser %}
+                        <select aria-label={{ calendar.monthLabel }} data-phem-calendar-target="monthSelect" className="absolute inset-0 bg-popover text-popover-foreground opacity-0">
+                            {% for option in monthOptions %}
+                                <option key={{ option.value }} value={{ option.value }} selected={{ option.selected }} disabled={{ option.disabled }}>{{ option.label }}</option>
+                            {% endfor %}
+                        </select>
+                    {% else %}
+                        <select aria-label={{ calendar.monthLabel }} onChange={{ calendar.showMonth(index) }} className="absolute inset-0 bg-popover text-popover-foreground opacity-0">
+                            {% for option in monthOptions %}
+                                <option key={{ option.value }} value={{ option.value }} selected={{ option.selected }} disabled={{ option.disabled }}>{{ option.label }}</option>
+                            {% endfor %}
+                        </select>
+                    {% endif %}
+                    <span data-slot="calendar-caption-label" aria-hidden="true" className="flex items-center gap-1 rounded-(--cell-radius) text-sm font-medium select-none"><span data-phem-calendar-target="monthName">{{ monthName }}</span><CaretDownIcon className="size-3.5 text-muted-foreground" /></span>
                 </span>
                 <span data-slot="calendar-dropdown" className="relative rounded-(--cell-radius) has-focus-visible:outline-2 has-focus-visible:outline-offset-1 has-focus-visible:outline-ring">
-                    <select aria-label={{ calendar.yearLabel }} onChange={{ calendar.showYear(index) }} className="absolute inset-0 bg-popover text-popover-foreground opacity-0">
-                        {% for option in years %}
-                            <option key={{ option }} value={{ option }} selected={{ option == year }}>{{ option }}</option>
-                        {% endfor %}
-                    </select>
-                    <span data-slot="calendar-caption-label" aria-hidden="true" className="flex items-center gap-1 rounded-(--cell-radius) text-sm font-medium select-none">{{ year }}<CaretDownIcon className="size-3.5 text-muted-foreground" /></span>
+                    {% if browser %}
+                        <select aria-label={{ calendar.yearLabel }} data-phem-calendar-target="yearSelect" className="absolute inset-0 bg-popover text-popover-foreground opacity-0">
+                            {% for option in years %}
+                                <option key={{ option }} value={{ option }} selected={{ option == year }}>{{ option }}</option>
+                            {% endfor %}
+                        </select>
+                    {% else %}
+                        <select aria-label={{ calendar.yearLabel }} onChange={{ calendar.showYear(index) }} className="absolute inset-0 bg-popover text-popover-foreground opacity-0">
+                            {% for option in years %}
+                                <option key={{ option }} value={{ option }} selected={{ option == year }}>{{ option }}</option>
+                            {% endfor %}
+                        </select>
+                    {% endif %}
+                    <span data-slot="calendar-caption-label" aria-hidden="true" className="flex items-center gap-1 rounded-(--cell-radius) text-sm font-medium select-none"><span data-phem-calendar-target="yearName">{{ year }}</span><CaretDownIcon className="size-3.5 text-muted-foreground" /></span>
                 </span>
-                <span role="status" aria-live="polite" className="sr-only">{{ title }}</span>
+                <span role="status" aria-live="polite" data-phem-calendar-target="title" className="sr-only">{{ title }}</span>
             </div>
         </div>
     );
@@ -615,7 +664,7 @@ function CalendarGrid(#[Context] CalendarMonth $month, ?Html $children = null, m
     $multiple = SelectionMode::Range === $month->calendar->mode;
 
     return (
-        <table data-slot="calendar-grid" role="grid" aria-label={{ title }} aria-multiselectable={{ multiple ? 'true' : 'false' }} className={{ classes('w-full border-collapse') }} {{ ...rest }}>
+        <table data-slot="calendar-grid" role="grid" data-phem-calendar-target="grid" aria-label={{ title }} aria-multiselectable={{ multiple ? 'true' : 'false' }} className={{ classes('w-full border-collapse') }} {{ ...rest }}>
             {% if children is not null %}
                 {{ children }}
             {% else %}
@@ -659,7 +708,7 @@ function CalendarWeeks(#[Context] CalendarMonth $month, ?Html $children = null, 
     $weeks = $month->calendar->weeks($month->month);
 
     return (
-        <tbody data-slot="calendar-weeks" {{ ...rest }}>
+        <tbody data-slot="calendar-weeks" data-phem-calendar-target="weeks" {{ ...rest }}>
             {% if children is not null %}
                 {{ children }}
             {% else %}
@@ -685,7 +734,7 @@ function CalendarWeek(#[Context] Calendar $calendar, array $week, ?Html $childre
         <tr data-slot="calendar-week" className={{ classes('mt-2 flex w-full') }} {{ ...rest }}>
             {% if number is not null %}
                 <td data-slot="calendar-week-number" role="rowheader" className="text-[0.8rem] text-muted-foreground select-none">
-                    <div className="flex size-(--cell-size) items-center justify-center text-center">{{ number }}</div>
+                    <div data-phem-calendar-target="weekNumber" className="flex size-(--cell-size) items-center justify-center text-center">{{ number }}</div>
                 </td>
             {% endif %}
             {% if children is not null %}
@@ -711,14 +760,20 @@ function CalendarDay(#[Context] CalendarMonth $month, string $date, ?Html $child
 {
     $calendar = $month->calendar;
     $outside = $month->isOutside($date);
+    $hidden = $outside && !$calendar->showOutsideDays;
 
     // The first and the last selected days of a week have round corners on their free side.
     $edges = $calendar->showWeekNumber
         ? '[&:last-child[data-selected]_button]:rounded-e-(--cell-radius) [&:nth-child(2)[data-selected]_button]:rounded-s-(--cell-radius)'
         : '[&:last-child[data-selected]_button]:rounded-e-(--cell-radius) [&:first-child[data-selected]_button]:rounded-s-(--cell-radius)';
 
-    if ($outside && !$calendar->showOutsideDays) {
-        return <td data-slot="calendar-day" role="gridcell" data-day={{ date }} data-outside data-hidden className={{ classes('invisible relative aspect-square h-full w-full p-0') }} {{ ...rest }}></td>;
+    // The cell and the button have the same classes for each state of a day, so the browser can
+    // make the day of another month from a copy of them.
+    $box = 'group/day relative aspect-square h-full w-full rounded-(--cell-radius) p-0 text-center select-none data-hidden:invisible data-today:bg-muted data-today:text-foreground data-today:data-selected:rounded-none data-outside:text-muted-foreground data-disabled:text-disabled-foreground data-disabled:opacity-(--disabled-opacity) data-range-start:isolate data-range-start:z-0 data-range-start:rounded-s-(--cell-radius) data-range-start:bg-muted data-range-start:after:absolute data-range-start:after:inset-y-0 data-range-start:after:end-0 data-range-start:after:w-4 data-range-start:after:bg-muted data-range-middle:rounded-none data-range-end:isolate data-range-end:z-0 data-range-end:rounded-e-(--cell-radius) data-range-end:bg-muted data-range-end:after:absolute data-range-end:after:inset-y-0 data-range-end:after:start-0 data-range-end:after:w-4 data-range-end:after:bg-muted';
+    $look = 'relative isolate z-10 flex aspect-square size-auto w-full min-w-(--cell-size) flex-col items-center justify-center gap-1 rounded-(--cell-radius) border-0 bg-transparent p-0 text-sm leading-none font-normal whitespace-nowrap select-none enabled:hover:bg-accent enabled:hover:text-foreground enabled:active:bg-accent-active focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-ring group-data-[mode=single]/calendar:data-selected:bg-primary group-data-[mode=single]/calendar:data-selected:text-primary-foreground data-range-start:rounded-(--cell-radius) data-range-start:rounded-s-(--cell-radius) data-range-start:bg-primary data-range-start:text-primary-foreground data-range-middle:rounded-none data-range-middle:bg-muted data-range-middle:text-foreground data-range-end:rounded-(--cell-radius) data-range-end:rounded-e-(--cell-radius) data-range-end:bg-primary data-range-end:text-primary-foreground [&>span]:text-xs [&>span]:opacity-70';
+
+    if ($hidden) {
+        return <td data-slot="calendar-day" role="gridcell" data-day={{ date }} data-outside data-hidden className={{ classes(box, edges) }} {{ ...rest }}></td>;
     }
 
     $selected = $calendar->isSelected($date);
@@ -728,49 +783,10 @@ function CalendarDay(#[Context] CalendarMonth $month, string $date, ?Html $child
     $start = \in_array('start', $parts, true);
     $middle = \in_array('middle', $parts, true);
     $end = \in_array('end', $parts, true);
-    $picks = null !== $calendar->onSelect;
-    $look = 'relative isolate z-10 flex aspect-square size-auto w-full min-w-(--cell-size) flex-col items-center justify-center gap-1 rounded-(--cell-radius) border-0 bg-transparent p-0 text-sm leading-none font-normal whitespace-nowrap select-none hover:bg-accent hover:text-foreground active:bg-accent-active focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-ring group-data-[mode=single]/calendar:data-selected:bg-primary group-data-[mode=single]/calendar:data-selected:text-primary-foreground data-range-start:rounded-(--cell-radius) data-range-start:rounded-s-(--cell-radius) data-range-start:bg-primary data-range-start:text-primary-foreground data-range-middle:rounded-none data-range-middle:bg-muted data-range-middle:text-foreground data-range-end:rounded-(--cell-radius) data-range-end:rounded-e-(--cell-radius) data-range-end:bg-primary data-range-end:text-primary-foreground [&>span]:text-xs [&>span]:opacity-70';
+    $picks = null !== $calendar->onSelect && !$disabled;
     $marks = $calendar->marks($date);
     $label = $calendar->format()->day($date);
     $number = $calendar->format()->dayNumber($date);
-
-    if ($disabled) {
-        return (
-            <td
-                data-slot="calendar-day"
-                role="gridcell"
-                data-day={{ date }}
-                aria-selected={{ selected ? 'true' : null }}
-                data-selected={{ selected ? '' : null }}
-                data-today={{ today ? '' : null }}
-                data-outside={{ outside ? '' : null }}
-                data-disabled
-                data-range-start={{ start ? '' : null }}
-                data-range-middle={{ middle ? '' : null }}
-                data-range-end={{ end ? '' : null }}
-                {{ ...marks }}
-                className={{ classes("group/day relative aspect-square h-full w-full rounded-(--cell-radius) p-0 text-center select-none data-today:bg-muted data-today:text-foreground data-today:data-selected:rounded-none data-outside:text-muted-foreground data-disabled:text-disabled-foreground data-disabled:opacity-(--disabled-opacity) data-range-start:isolate data-range-start:z-0 data-range-start:rounded-s-(--cell-radius) data-range-start:bg-muted data-range-start:after:absolute data-range-start:after:inset-y-0 data-range-start:after:end-0 data-range-start:after:w-4 data-range-start:after:bg-muted data-range-middle:rounded-none data-range-end:isolate data-range-end:z-0 data-range-end:rounded-e-(--cell-radius) data-range-end:bg-muted data-range-end:after:absolute data-range-end:after:inset-y-0 data-range-end:after:start-0 data-range-end:after:w-4 data-range-end:after:bg-muted", edges) }}
-                {{ ...rest }}
-            >
-                <button
-                    type="button"
-                    data-phem-calendar-target="day"
-                    data-phem-calendar-date={{ date }}
-                    disabled
-                    data-disabled
-                    aria-label={{ label }}
-                    aria-current={{ today ? 'date' : null }}
-                    data-selected={{ selected ? '' : null }}
-                    data-range-start={{ start ? '' : null }}
-                    data-range-middle={{ middle ? '' : null }}
-                    data-range-end={{ end ? '' : null }}
-                    className="relative isolate z-10 flex aspect-square size-auto w-full min-w-(--cell-size) flex-col items-center justify-center gap-1 rounded-(--cell-radius) border-0 bg-transparent p-0 text-sm leading-none font-normal whitespace-nowrap select-none group-data-[mode=single]/calendar:data-selected:bg-primary group-data-[mode=single]/calendar:data-selected:text-primary-foreground data-range-start:rounded-(--cell-radius) data-range-start:rounded-s-(--cell-radius) data-range-start:bg-primary data-range-start:text-primary-foreground data-range-middle:rounded-none data-range-middle:bg-muted data-range-middle:text-foreground data-range-end:rounded-(--cell-radius) data-range-end:rounded-e-(--cell-radius) data-range-end:bg-primary data-range-end:text-primary-foreground [&>span]:text-xs [&>span]:opacity-70"
-                >
-                    {{ children ?? number }}
-                </button>
-            </td>
-        );
-    }
 
     return (
         <td
@@ -781,11 +797,12 @@ function CalendarDay(#[Context] CalendarMonth $month, string $date, ?Html $child
             data-selected={{ selected ? '' : null }}
             data-today={{ today ? '' : null }}
             data-outside={{ outside ? '' : null }}
+            data-disabled={{ disabled ? '' : null }}
             data-range-start={{ start ? '' : null }}
             data-range-middle={{ middle ? '' : null }}
             data-range-end={{ end ? '' : null }}
             {{ ...marks }}
-            className={{ classes("group/day relative aspect-square h-full w-full rounded-(--cell-radius) p-0 text-center select-none data-today:bg-muted data-today:text-foreground data-today:data-selected:rounded-none data-outside:text-muted-foreground data-range-start:isolate data-range-start:z-0 data-range-start:rounded-s-(--cell-radius) data-range-start:bg-muted data-range-start:after:absolute data-range-start:after:inset-y-0 data-range-start:after:end-0 data-range-start:after:w-4 data-range-start:after:bg-muted data-range-middle:rounded-none data-range-end:isolate data-range-end:z-0 data-range-end:rounded-e-(--cell-radius) data-range-end:bg-muted data-range-end:after:absolute data-range-end:after:inset-y-0 data-range-end:after:start-0 data-range-end:after:w-4 data-range-end:after:bg-muted", edges) }}
+            className={{ classes(box, edges) }}
             {{ ...rest }}
         >
             {% if picks %}
@@ -810,6 +827,8 @@ function CalendarDay(#[Context] CalendarMonth $month, string $date, ?Html $child
                     type="button"
                     data-phem-calendar-target="day"
                     data-phem-calendar-date={{ date }}
+                    disabled={{ disabled }}
+                    data-disabled={{ disabled ? '' : null }}
                     aria-label={{ label }}
                     aria-current={{ today ? 'date' : null }}
                     data-selected={{ selected ? '' : null }}

@@ -11,31 +11,23 @@ use function Phem\Ui\{Button, CalendarCaption, CalendarDay, CalendarGrid, Calend
 /**
  * A calendar that lets the user select a date or a range of dates.
  *
- * A click selects a day in the browser: it sends no request. `phem:bind` links the selection to a
- * state, which gets the day with the next event. A day is a string, such as `2026-12-18`, and an
- * empty string is no day.
+ * The calendar works in the browser: a click selects a day, and the buttons show the other
+ * months, with no request. `defaultSelected` is the first selection. A day is a string, such as
+ * `2026-12-18`.
  */
 #[Component]
-final class CalendarHeroDemo
+function CalendarHeroDemo(): Node
 {
-    #[State] public string $date = '';
+    $today = date('Y-m-d');
 
-    public function mount(): void
-    {
-        $this->date = date('Y-m-d');
-    }
-
-    public function render(): Node
-    {
-        return <Calendar phem:bind={{ date }} captionLayout="dropdown" className="rounded-popup border border-border" />;
-    }
+    return <Calendar defaultSelected={{ today }} captionLayout="dropdown" className="rounded-popup border border-border" />;
 }
 
 /**
  * Basic.
  *
- * A calendar with no props keeps its selection in the browser, and its month in its own state. A
- * `className` gives it a border: `rounded-popup border border-border`.
+ * A calendar with no props keeps its selection and its month in the browser. A `className` gives
+ * it a border: `rounded-popup border border-border`.
  */
 #[Component]
 function CalendarBasicDemo(): Node
@@ -46,26 +38,16 @@ function CalendarBasicDemo(): Node
 /**
  * Range calendar.
  *
- * Use `mode="range"` to select a range. The selection is a list of two days: `phem:bind` links it
- * to a list state. `months` shows two months side by side.
+ * Use `mode="range"` to select a range. The selection is a list of two days, and `months` shows
+ * two months side by side.
  */
 #[Component]
-final class CalendarRangeDemo
+function CalendarRangeDemo(): Node
 {
-    /** @var list<string> */
-    #[State] public array $range = [];
+    $from = date('Y').'-01-12';
+    $range = [$from, IsoDate::addDays($from, 30)];
 
-    public function mount(): void
-    {
-        $from = date('Y').'-01-12';
-
-        $this->range = [$from, IsoDate::addDays($from, 30)];
-    }
-
-    public function render(): Node
-    {
-        return <Calendar mode="range" phem:bind={{ range }} months={{ 2 }} className="rounded-popup border border-border" />;
-    }
+    return <Calendar mode="range" defaultSelected={{ range }} months={{ 2 }} className="rounded-popup border border-border" />;
 }
 
 /**
@@ -82,8 +64,9 @@ function CalendarCaptionDemo(): Node
 /**
  * Presets.
  *
- * The day is bound to a state and the parent owns the month, so the handler of a button can set
- * the two of them. `fixedWeeks` keeps the height of the calendar when the month changes.
+ * `phem:bind` links the day to a state, and the parent owns the month (`month` and `onMonth`), so
+ * the handler of a button can set the two of them. The server shows the months of this calendar.
+ * `fixedWeeks` keeps the height of the calendar when the month changes.
  */
 #[Component]
 final class CalendarPresetsDemo
@@ -208,7 +191,7 @@ final class CalendarBookedDatesDemo
  * Set `--cell-size` in the `className` to change the size of the days, with a breakpoint for
  * each screen. To add a text under the number of each day, write the months with the parts:
  * `MonthGrid::of()` gives the weeks of the month, and a `<span>` in a `CalendarDay` is the small
- * text.
+ * text. Only PHP can render these days, so the server shows the months of this calendar.
  */
 #[Component]
 final class CalendarCustomDaysDemo

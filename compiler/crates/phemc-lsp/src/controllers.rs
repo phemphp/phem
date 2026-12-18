@@ -183,10 +183,10 @@ pub const BUILT_IN: &[BuiltIn] = &[
     },
     BuiltIn {
         name: "phem-calendar",
-        summary: "selects a day or a range of days in a grid of days of the server, and moves between the days with the arrow keys",
+        summary: "selects a day or a range of days in a grid of days, shows the other months in the browser, and moves between the days with the arrow keys",
         doc: "controllers#select-days-in-a-calendar",
-        targets: &["day", "hiddenInput", "from", "to"],
-        values: &[("selected", "String"), ("mode", "String"), ("required", "Boolean"), ("optimistic", "Boolean"), ("min", "String"), ("max", "String"), ("week-starts-on", "Number")],
+        targets: &["day", "hiddenInput", "from", "to", "month", "weeks", "weekNumber", "title", "grid", "previous", "next", "monthSelect", "yearSelect", "monthName", "yearName"],
+        values: &[("selected", "String"), ("mode", "String"), ("required", "Boolean"), ("optimistic", "Boolean"), ("min", "String"), ("max", "String"), ("week-starts-on", "Number"), ("month", "String"), ("fixed-weeks", "Boolean"), ("outside-days", "Boolean"), ("today", "String"), ("disabled", "Array"), ("modifiers", "Object"), ("locale", "String")],
     },
     BuiltIn {
         name: "phem-carousel",

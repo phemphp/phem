@@ -19,8 +19,9 @@ use Playwright\Locator\LocatorInterface;
 use function Playwright\Testing\expect;
 
 /**
- * Calendar: the browser selects the days (the `phem-calendar` controller), and the server shows
- * the months. The examples use the days of the current year, as the examples of shadcn/ui.
+ * Calendar: the browser selects the days and shows the months (the `phem-calendar` controller).
+ * The server shows the months of a calendar whose parent owns the month, or that has its own
+ * days. The examples use the days of the current year, as the examples of shadcn/ui.
  */
 final class CalendarTest extends BaseUiTestCase
 {
@@ -50,14 +51,14 @@ final class CalendarTest extends BaseUiTestCase
         expect($button)->toBeFocused();
         self::assertSame(0, $page->evaluate('() => window.sends'));
 
-        // The selection of the browser stays when the server shows another month and comes back.
+        // The browser shows another month and comes back: the selection stays, with no request.
         $button->click();
         $demo->getByRole('button', ['name' => 'Next month'])->click();
         expect($demo->locator('[data-slot="calendar-day"][data-selected]:not([data-outside])'))->toHaveCount(0);
         $demo->getByRole('button', ['name' => 'Previous month'])->click();
         expect($this->cell($demo, $other))->toHaveAttribute('aria-selected', 'true');
         expect($demo->locator('[data-slot="calendar-day"][data-selected]'))->toHaveCount(1);
-        self::assertSame(2, $page->evaluate('() => window.sends'));
+        self::assertSame(0, $page->evaluate('() => window.sends'));
     }
 
     public function testTheButtonsShowTheNextAndThePreviousMonths(): void
@@ -281,6 +282,22 @@ final class CalendarTest extends BaseUiTestCase
         $day = IsoDate::addDays($before.'-15', -21);
         expect($basic->getByRole('grid'))->toHaveAttribute('aria-label', $this->title(substr($day, 0, 7)));
         expect($this->day($basic, $day))->toBeFocused();
+    }
+
+    public function testAKeyAsksTheServerForTheMonthOfACalendarWithItsOwnDays(): void
+    {
+        $page = $this->visitComponent('calendar');
+        $region = $page->getByRole('region', ['name' => 'Custom cell size']);
+        $month = date('Y').'-12';
+
+        // Only PHP renders the price of each day: the server shows the next month.
+        $this->day($region, $month.'-15')->focus();
+        $page->keyboard()->press('PageDown');
+
+        $next = IsoDate::addMonths($month, 1);
+        expect($region->getByRole('grid'))->toHaveAttribute('aria-label', $this->title($next));
+        expect($this->day($region, $next.'-15'))->toBeFocused();
+        expect($this->day($region, $next.'-15')->locator('span'))->toHaveText('$100');
     }
 
     public function testTheArrowKeysGoOverTheBookedDaysAndTurnInARightToLeftCalendar(): void
