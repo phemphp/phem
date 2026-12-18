@@ -1,0 +1,140 @@
+<?phem
+
+namespace Phem\Tests\Ui\App;
+
+use Phem\Attribute\{Component, Prop, State};
+use Phem\Node;
+use Phem\Ui\{Calendar, CalendarMonth, CaptionLayout, MonthGrid, SelectionMode};
+
+use function Phem\Ui\{CalendarCaption, CalendarDay, CalendarGrid, CalendarMonths, CalendarNav, CalendarWeek, CalendarWeekdays, CalendarWeeks};
+
+// A calendar that keeps its selection and its month in its own state.
+#[Component]
+function OwnCalendarDemo(
+    SelectionMode $mode = SelectionMode::Single,
+    string|array|null $defaultSelected = null,
+    ?string $defaultMonth = null,
+    int $months = 1,
+    CaptionLayout $captionLayout = CaptionLayout::Label,
+    bool $showOutsideDays = true,
+    bool $fixedWeeks = false,
+    bool $showWeekNumber = false,
+    bool $required = false,
+    ?string $min = null,
+    ?string $max = null,
+    array $disabled = [],
+    array $modifiers = [],
+    ?string $locale = null,
+    ?int $weekStartsOn = null,
+    ?string $name = null,
+): Node {
+    return (
+        <Calendar
+            today="2026-12-18"
+            mode={{ mode }}
+            defaultSelected={{ defaultSelected }}
+            defaultMonth={{ defaultMonth }}
+            months={{ months }}
+            captionLayout={{ captionLayout }}
+            showOutsideDays={{ showOutsideDays }}
+            fixedWeeks={{ fixedWeeks }}
+            showWeekNumber={{ showWeekNumber }}
+            required={{ required }}
+            min={{ min }}
+            max={{ max }}
+            disabled={{ disabled }}
+            modifiers={{ modifiers }}
+            locale={{ locale }}
+            weekStartsOn={{ weekStartsOn }}
+            name={{ name }}
+            className="border"
+        />
+    );
+}
+
+// A calendar whose parent owns the selection and the month.
+#[Component]
+final class OwnedCalendarDemo
+{
+    #[State] public ?string $date = '2026-12-10';
+    #[State] public string $month = '2026-12';
+
+    public function select(?string $date): void
+    {
+        $this->date = $date;
+    }
+
+    public function show(string $month): void
+    {
+        $this->month = $month;
+    }
+
+    public function tomorrow(): void
+    {
+        $this->date = '2027-01-05';
+        $this->month = '2027-01';
+    }
+
+    public function render(): Node
+    {
+        return (
+            <div>
+                <Calendar today="2026-12-18" selected={{ date }} onSelect={{ select }} month={{ month }} onMonth={{ show }} captionLayout="dropdown" />
+                <button id="preset" onClick={{ tomorrow }}>Preset</button>
+                <output>{{ date ?? 'none' }}</output>
+            </div>
+        );
+    }
+}
+
+// A range that the parent owns: the list of its two days.
+#[Component]
+final class RangeCalendarDemo
+{
+    #[State] public array $range = ['2026-01-12', '2026-02-11'];
+
+    public function select(array $range): void
+    {
+        $this->range = $range;
+    }
+
+    public function render(): Node
+    {
+        return <Calendar today="2026-12-18" mode="range" selected={{ range }} onSelect={{ select }} months={{ 2 }} />;
+    }
+}
+
+// Your own months, with a text under the number of each day.
+#[Component]
+final class CustomCalendarDemo
+{
+    #[Prop] public string $month = '2026-12';
+
+    public function render(): Node
+    {
+        $weeks = MonthGrid::of($this->month);
+
+        return (
+            <Calendar today="2026-12-18" defaultMonth={{ month }}>
+                <CalendarMonths>
+                    <CalendarNav />
+                    <CalendarMonth month={{ month }}>
+                        <CalendarCaption />
+                        <CalendarGrid>
+                            <CalendarWeekdays />
+                            <CalendarWeeks>
+                                {% for week in weeks %}
+                                    <CalendarWeek key={{ week[0] }} week={{ week }}>
+                                        {% for day in week %}
+                                            <CalendarDay key={{ day }} date={{ day }}>{{ day|slice(8, 2) }}<span>$1</span></CalendarDay>
+                                        {% endfor %}
+                                    </CalendarWeek>
+                                {% endfor %}
+                            </CalendarWeeks>
+                        </CalendarGrid>
+                    </CalendarMonth>
+                </CalendarMonths>
+            </Calendar>
+        );
+    }
+}

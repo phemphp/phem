@@ -1,0 +1,364 @@
+<?phem
+
+namespace Phem\Ui\Examples;
+
+use Phem\Attribute\{Component, State};
+use Phem\Node;
+use Phem\Ui\{Calendar, CalendarMonth, Field, IsoDate, MonthGrid};
+
+use function Phem\Ui\{Button, CalendarCaption, CalendarDay, CalendarGrid, CalendarMonths, CalendarNav, CalendarWeek, CalendarWeekdays, CalendarWeeks, FieldControl, FieldLabel};
+
+/**
+ * A calendar that lets the user select a date or a range of dates.
+ *
+ * The parent owns the selection: `selected` is the day, and `onSelect` gets the new day, or
+ * `null` when a click clears it. A day is a string, such as `2026-12-18`.
+ */
+#[Component]
+final class CalendarHeroDemo
+{
+    #[State] public ?string $date = null;
+
+    public function mount(): void
+    {
+        $this->date = date('Y-m-d');
+    }
+
+    public function select(?string $date): void
+    {
+        $this->date = $date;
+    }
+
+    public function render(): Node
+    {
+        return <Calendar selected={{ date }} onSelect={{ select }} captionLayout="dropdown" className="rounded-popup border border-border" />;
+    }
+}
+
+/**
+ * Basic.
+ *
+ * A calendar with no props keeps its selection and its month in its own state. A `className`
+ * gives it a border: `rounded-popup border border-border`.
+ */
+#[Component]
+function CalendarBasicDemo(): Node
+{
+    return <Calendar className="rounded-popup border border-border" />;
+}
+
+/**
+ * Range calendar.
+ *
+ * Use `mode="range"` to select a range. The selection is a list of two days, and `months` shows
+ * two months side by side.
+ */
+#[Component]
+final class CalendarRangeDemo
+{
+    /** @var list<string> */
+    #[State] public array $range = [];
+
+    public function mount(): void
+    {
+        $from = date('Y').'-01-12';
+
+        $this->range = [$from, IsoDate::addDays($from, 30)];
+    }
+
+    /** @param list<string> $range */
+    public function select(array $range): void
+    {
+        $this->range = $range;
+    }
+
+    public function render(): Node
+    {
+        return <Calendar mode="range" selected={{ range }} onSelect={{ select }} months={{ 2 }} className="rounded-popup border border-border" />;
+    }
+}
+
+/**
+ * Month and year selector.
+ *
+ * Use `captionLayout="dropdown"` to show a select for the month and a select for the year.
+ */
+#[Component]
+function CalendarCaptionDemo(): Node
+{
+    return <Calendar captionLayout="dropdown" className="rounded-popup border border-border" />;
+}
+
+/**
+ * Presets.
+ *
+ * The parent owns the day and the month, so a button can set the two of them. `fixedWeeks` keeps
+ * the height of the calendar when the month changes.
+ */
+#[Component]
+final class CalendarPresetsDemo
+{
+    #[State] public ?string $date = null;
+    #[State] public string $month = '';
+
+    public function mount(): void
+    {
+        $this->date = date('Y').'-02-12';
+        $this->month = date('Y-m');
+    }
+
+    public function select(?string $date): void
+    {
+        $this->date = $date;
+    }
+
+    public function show(string $month): void
+    {
+        $this->month = $month;
+    }
+
+    public function preset(int $days): void
+    {
+        $this->date = IsoDate::addDays(date('Y-m-d'), $days);
+        $this->month = substr($this->date, 0, 7);
+    }
+
+    public function render(): Node
+    {
+        return (
+            <div className="mx-auto w-fit max-w-[300px] rounded-popup bg-popover text-sm text-popover-foreground ring-1 ring-border">
+                <div className="p-3">
+                    <Calendar selected={{ date }} onSelect={{ select }} month={{ month }} onMonth={{ show }} fixedWeeks className="bg-transparent p-0 [--cell-size:--spacing(9.5)]" />
+                </div>
+                <div className="flex flex-wrap gap-2 border-t border-border p-3">
+                    <Button className="flex-1" onClick={{ preset(0) }}>Today</Button>
+                    <Button className="flex-1" onClick={{ preset(1) }}>Tomorrow</Button>
+                    <Button className="flex-1" onClick={{ preset(3) }}>In 3 days</Button>
+                    <Button className="flex-1" onClick={{ preset(7) }}>In a week</Button>
+                    <Button className="flex-1" onClick={{ preset(14) }}>In 2 weeks</Button>
+                </div>
+            </div>
+        );
+    }
+}
+
+/**
+ * Date and time picker.
+ *
+ * Put the calendar above two time fields. `p-0` removes the padding of the calendar, so the box
+ * around it gives the space.
+ */
+#[Component]
+final class CalendarTimeDemo
+{
+    #[State] public ?string $date = null;
+
+    public function mount(): void
+    {
+        $this->date = date('Y-m').'-12';
+    }
+
+    public function select(?string $date): void
+    {
+        $this->date = $date;
+    }
+
+    public function render(): Node
+    {
+        return (
+            <div className="mx-auto w-fit rounded-popup bg-popover text-sm text-popover-foreground ring-1 ring-border">
+                <div className="p-3">
+                    <Calendar selected={{ date }} onSelect={{ select }} className="bg-transparent p-0" />
+                </div>
+                <div className="flex flex-col gap-3 border-t border-border p-3">
+                    <Field id="time-from">
+                        <FieldLabel>Start Time</FieldLabel>
+                        <div className="relative self-stretch">
+                            <FieldControl type="time" step="1" defaultValue="10:30:00" className="w-full appearance-none pe-8 [&::-webkit-calendar-picker-indicator]:hidden" />
+                            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" className="pointer-events-none absolute end-2 top-1/2 -translate-y-1/2 text-muted-foreground"><circle cx="8" cy="8" r="6.5" /><path d="M8 4.5V8l2 1.5" /></svg>
+                        </div>
+                    </Field>
+                    <Field id="time-to">
+                        <FieldLabel>End Time</FieldLabel>
+                        <div className="relative self-stretch">
+                            <FieldControl type="time" step="1" defaultValue="12:30:00" className="w-full appearance-none pe-8 [&::-webkit-calendar-picker-indicator]:hidden" />
+                            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" className="pointer-events-none absolute end-2 top-1/2 -translate-y-1/2 text-muted-foreground"><circle cx="8" cy="8" r="6.5" /><path d="M8 4.5V8l2 1.5" /></svg>
+                        </div>
+                    </Field>
+                </div>
+            </div>
+        );
+    }
+}
+
+/**
+ * Booked dates.
+ *
+ * `disabled` takes the days that the user can't select. `modifiers` marks them, and each of their
+ * cells gets `data-booked`: style it from the `className` of the calendar.
+ */
+#[Component]
+final class CalendarBookedDatesDemo
+{
+    #[State] public ?string $date = null;
+    /** @var list<string> */
+    #[State] public array $booked = [];
+
+    public function mount(): void
+    {
+        $year = date('Y');
+
+        $this->date = $year.'-01-06';
+        $this->booked = array_map(static fn (int $day): string => IsoDate::addDays($year.'-01-12', $day), range(0, 14));
+    }
+
+    public function select(?string $date): void
+    {
+        $this->date = $date;
+    }
+
+    public function render(): Node
+    {
+        return (
+            <div className="mx-auto w-fit rounded-popup bg-popover text-sm text-popover-foreground ring-1 ring-border">
+                <Calendar selected={{ date }} onSelect={{ select }} disabled={{ booked }} modifiers={{ {booked: booked} }} className="bg-transparent [&_[data-booked]]:opacity-100 [&_[data-booked]>button]:line-through" />
+            </div>
+        );
+    }
+}
+
+/**
+ * Custom cell size.
+ *
+ * Set `--cell-size` in the `className` to change the size of the days, with a breakpoint for
+ * each screen. To add a text under the number of each day, write the months with the parts:
+ * `MonthGrid::of()` gives the weeks of the month, and a `<span>` in a `CalendarDay` is the small
+ * text.
+ */
+#[Component]
+final class CalendarCustomDaysDemo
+{
+    /** @var list<string> */
+    #[State] public array $range = [];
+    #[State] public string $month = '';
+
+    public function mount(): void
+    {
+        $from = date('Y').'-12-08';
+
+        $this->range = [$from, IsoDate::addDays($from, 10)];
+        $this->month = substr($from, 0, 7);
+    }
+
+    /** @param list<string> $range */
+    public function select(array $range): void
+    {
+        $this->range = $range;
+    }
+
+    public function show(string $month): void
+    {
+        $this->month = $month;
+    }
+
+    public function render(): Node
+    {
+        $weeks = MonthGrid::of($this->month);
+
+        // The price of each day of the month: more on Saturday and on Sunday.
+        $prices = [];
+        foreach (array_merge(...$weeks) as $day) {
+            if (str_starts_with($day, $this->month)) {
+                $prices[$day] = \in_array(IsoDate::weekday($day), [0, 6], true) ? '$120' : '$100';
+            }
+        }
+
+        return (
+            <div className="mx-auto w-fit rounded-popup bg-popover text-sm text-popover-foreground ring-1 ring-border">
+                <Calendar mode="range" selected={{ range }} onSelect={{ select }} month={{ month }} onMonth={{ show }} captionLayout="dropdown" className="bg-transparent [--cell-size:--spacing(10)] md:[--cell-size:--spacing(12)]">
+                    <CalendarMonths>
+                        <CalendarNav />
+                        <CalendarMonth month={{ month }}>
+                            <CalendarCaption longMonths />
+                            <CalendarGrid>
+                                <CalendarWeekdays />
+                                <CalendarWeeks>
+                                    {% for week in weeks %}
+                                        <CalendarWeek key={{ week[0] }} week={{ week }}>
+                                            {% for day in week %}
+                                                <CalendarDay key={{ day }} date={{ day }}>
+                                                    {{ day|date('j') }}
+                                                    {% if prices[day] is defined %}
+                                                        <span>{{ prices[day] }}</span>
+                                                    {% endif %}
+                                                </CalendarDay>
+                                            {% endfor %}
+                                        </CalendarWeek>
+                                    {% endfor %}
+                                </CalendarWeeks>
+                            </CalendarGrid>
+                        </CalendarMonth>
+                    </CalendarMonths>
+                </Calendar>
+            </div>
+        );
+    }
+}
+
+/**
+ * Week numbers.
+ *
+ * Use `showWeekNumber` to show the number of each week.
+ */
+#[Component]
+final class CalendarWeekNumbersDemo
+{
+    #[State] public ?string $date = null;
+
+    public function mount(): void
+    {
+        $this->date = date('Y').'-01-12';
+    }
+
+    public function select(?string $date): void
+    {
+        $this->date = $date;
+    }
+
+    public function render(): Node
+    {
+        return (
+            <div className="mx-auto w-fit rounded-popup bg-popover text-sm text-popover-foreground ring-1 ring-border">
+                <Calendar selected={{ date }} onSelect={{ select }} showWeekNumber className="bg-transparent" />
+            </div>
+        );
+    }
+}
+
+/**
+ * RTL.
+ *
+ * Give the calendar `dir="rtl"`: the months go from right to left, and the two buttons of the
+ * navigation change sides. Add a `locale` (`ar-SA`, `he`) for the names of the months and of the
+ * days, and for the first day of the week: it needs the intl extension of PHP.
+ */
+#[Component]
+final class CalendarRtlDemo
+{
+    #[State] public ?string $date = null;
+
+    public function mount(): void
+    {
+        $this->date = date('Y-m-d');
+    }
+
+    public function select(?string $date): void
+    {
+        $this->date = $date;
+    }
+
+    public function render(): Node
+    {
+        return <Calendar dir="rtl" selected={{ date }} onSelect={{ select }} captionLayout="dropdown" className="rounded-popup border border-border [--cell-size:--spacing(9)]" />;
+    }
+}

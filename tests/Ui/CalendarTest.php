@@ -1,0 +1,326 @@
+<?php
+
+/*
+ * This file is part of the Phem package.
+ *
+ * (c) Yonel Ceruto <open@yceruto.dev>
+ *
+ * For the full copyright and license information, please view the LICENSE
+ * file that was distributed with this source code.
+ */
+
+declare(strict_types=1);
+
+namespace Phem\Tests\Ui;
+
+use Phem\Test\InteractsWithPhem;
+use PHPUnit\Framework\Attributes\RequiresPhpExtension;
+
+/**
+ * Calendar: the months, the selection of a day and of a range, and the navigation.
+ */
+final class CalendarTest extends UiTestCase
+{
+    use InteractsWithPhem;
+
+    private const string APP = 'Phem\Tests\Ui\App\\';
+
+    public function testTheCalendarHasItsParts(): void
+    {
+        $this->mount(self::APP.'OwnCalendarDemo')
+            ->assertSelectorExists('div[data-slot="calendar"][data-mode="single"][class~="p-2"][class~="border"] > div[data-slot="calendar-months"] > nav[data-slot="calendar-nav"]')
+            ->assertSelectorExists('nav > button[data-slot="calendar-previous"][type="button"][aria-label="Previous month"][data-phem-on-click][data-phem-lock]')
+            ->assertSelectorExists('nav > button[data-slot="calendar-next"][aria-label="Next month"][data-phem-on-click]')
+            ->assertSelectorExists('div[data-slot="calendar-month"][data-month="2026-12"] > div[data-slot="calendar-caption"] > span[data-slot="calendar-caption-label"][role="status"]')
+            ->assertSelectorTextContains('[data-slot="calendar-caption-label"]', 'December 2026')
+            ->assertSelectorExists('table[data-slot="calendar-grid"][role="grid"][aria-label="December 2026"][aria-multiselectable="false"] > thead[data-slot="calendar-weekdays"][aria-hidden="true"] > tr[data-slot="calendar-weekdays-row"]')
+            ->assertSelectorCount(7, 'th[data-slot="calendar-weekday"][scope="col"]')
+            ->assertSelectorExists('th[data-slot="calendar-weekday"][aria-label="Sunday"]:first-child')
+            ->assertSelectorTextContains('th[data-slot="calendar-weekday"]:first-child', 'Su')
+            // December 2026 starts on a Tuesday: 5 weeks, from November 29 to January 2.
+            ->assertSelectorCount(5, 'tbody[data-slot="calendar-weeks"] > tr[data-slot="calendar-week"]')
+            ->assertSelectorCount(35, 'td[data-slot="calendar-day"][role="gridcell"] > button[type="button"][data-phem-on-click]')
+            ->assertSelectorExists('tr:first-child > td[data-day="2026-11-29"][data-outside]:first-child')
+            ->assertSelectorExists('tr:last-child > td[data-day="2027-01-02"][data-outside]:last-child')
+            ->assertSelectorCount(4, 'td[data-outside]')
+            ->assertSelectorExists('td[data-day="2026-12-18"][data-today]:not([data-outside]) > button[aria-label="Friday, December 18, 2026"][aria-current="date"]')
+            ->assertSelectorCount(1, 'td[data-today]')
+            ->assertSelectorNotExists('td[data-selected], input');
+    }
+
+    public function testAClickSelectsADayAndAClickOnItClearsIt(): void
+    {
+        $this->mount(self::APP.'OwnCalendarDemo', ['name' => 'date'])
+            ->assertSelectorExists('input[type="hidden"][name="date"][value=""]')
+            ->click('td[data-day="2026-12-24"] > button')
+            ->assertState('picked', ['2026-12-24'], in: '[data-slot="calendar"]')
+            ->assertSelectorExists('td[data-day="2026-12-24"][data-selected][aria-selected="true"] > button[data-selected-single]')
+            ->assertSelectorCount(1, 'td[data-selected]')
+            ->assertSelectorExists('input[type="hidden"][name="date"][value="2026-12-24"]')
+            ->click('td[data-day="2026-12-25"] > button')
+            ->assertSelectorExists('td[data-day="2026-12-25"][data-selected]')
+            ->assertSelectorCount(1, 'td[data-selected]')
+            ->click('td[data-day="2026-12-25"] > button')
+            ->assertState('picked', [], in: '[data-slot="calendar"]')
+            ->assertSelectorNotExists('td[data-selected]');
+    }
+
+    public function testARequiredSelectionStays(): void
+    {
+        $this->mount(self::APP.'OwnCalendarDemo', ['defaultSelected' => '2026-12-24', 'required' => true])
+            ->click('td[data-day="2026-12-24"] > button')
+            ->assertSelectorExists('td[data-day="2026-12-24"][data-selected]');
+    }
+
+    public function testTheFirstMonthIsTheMonthOfTheSelection(): void
+    {
+        $this->mount(self::APP.'OwnCalendarDemo', ['defaultSelected' => '2025-06-12'])
+            ->assertSelectorExists('[data-slot="calendar-month"][data-month="2025-06"] td[data-day="2025-06-12"][data-selected]');
+
+        $this->mount(self::APP.'OwnCalendarDemo', ['defaultSelected' => '2025-06-12', 'defaultMonth' => '2025-02'])
+            ->assertSelectorExists('[data-slot="calendar-month"][data-month="2025-02"]')
+            ->assertSelectorNotExists('td[data-selected]');
+
+        // A value that is not a day is no selection.
+        $this->mount(self::APP.'OwnCalendarDemo', ['defaultSelected' => '2025-02-30'])
+            ->assertSelectorExists('[data-slot="calendar-month"][data-month="2026-12"]')
+            ->assertSelectorNotExists('td[data-selected]');
+    }
+
+    public function testTheButtonsShowThePreviousAndTheNextMonths(): void
+    {
+        $this->mount(self::APP.'OwnCalendarDemo')
+            ->click('button[data-slot="calendar-next"]')
+            ->assertState('shown', '2027-01', in: '[data-slot="calendar"]')
+            ->assertSelectorTextContains('[data-slot="calendar-caption-label"]', 'January 2027')
+            ->assertSelectorExists('table[aria-label="January 2027"] td[data-day="2027-01-01"]:not([data-outside])')
+            ->click('button[data-slot="calendar-previous"]')
+            ->click('button[data-slot="calendar-previous"]')
+            ->assertSelectorTextContains('[data-slot="calendar-caption-label"]', 'November 2026');
+    }
+
+    public function testMinAndMaxStopTheButtonsAndDisableTheDays(): void
+    {
+        $this->mount(self::APP.'OwnCalendarDemo', ['min' => '2026-12-10', 'max' => '2027-01-20'])
+            // On the month of `min`, Previous keeps the focus: it is aria-disabled, not disabled.
+            ->assertSelectorExists('button[data-slot="calendar-previous"][aria-disabled="true"][data-disabled]:not([disabled]):not([data-phem-on-click])')
+            ->assertSelectorExists('td[data-day="2026-12-09"][data-disabled] > button[disabled]:not([data-phem-on-click])')
+            ->assertSelectorExists('td[data-day="2026-12-10"]:not([data-disabled]) > button[data-phem-on-click]')
+            ->click('button[data-slot="calendar-next"]')
+            ->assertSelectorExists('button[data-slot="calendar-next"][aria-disabled="true"]:not([data-phem-on-click])')
+            ->assertSelectorExists('td[data-day="2027-01-21"][data-disabled]')
+            ->assertSelectorExists('button[data-slot="calendar-previous"][data-phem-on-click]');
+    }
+
+    public function testTheDaysAreThePartsOfTheKeyboardController(): void
+    {
+        $this->mount(self::APP.'OwnCalendarDemo')
+            ->assertSelectorExists('div[data-slot="calendar"][data-controller="phem-calendar"][data-phem-on-call]:not([data-phem-calendar-min-value]):not([data-phem-calendar-max-value]):not([data-phem-calendar-week-starts-on-value])')
+            ->assertSelectorCount(35, 'td[data-slot="calendar-day"] > button[data-phem-calendar-target="day"][data-phem-calendar-date]')
+            ->assertSelectorExists('td[data-day="2026-12-18"] > button[data-phem-calendar-date="2026-12-18"]');
+
+        $this->mount(self::APP.'OwnCalendarDemo', ['min' => '2026-12-10', 'max' => '2027-01-20', 'weekStartsOn' => 1, 'disabled' => ['2026-12-24']])
+            ->assertSelectorExists('div[data-slot="calendar"][data-phem-calendar-min-value="2026-12-10"][data-phem-calendar-max-value="2027-01-20"][data-phem-calendar-week-starts-on-value="1"]')
+            ->assertSelectorExists('td[data-day="2026-12-24"] > button[disabled][data-phem-calendar-target="day"][data-phem-calendar-date="2026-12-24"]');
+    }
+
+    public function testAKeyShowsTheMonthOfADayOutOfTheMonths(): void
+    {
+        $this->mount(self::APP.'OwnCalendarDemo', ['max' => '2027-02-10'])
+            ->call('[data-slot="calendar"]', ['day' => '2027-01-18'])
+            ->assertState('shown', '2027-01', in: '[data-slot="calendar"]')
+            ->assertSelectorExists('table[aria-label="January 2027"] td[data-day="2027-01-18"]:not([data-outside])')
+            // The browser makes the detail: a wrong day changes nothing.
+            ->call('[data-slot="calendar"]', ['day' => '2027-13-40'])
+            ->call('[data-slot="calendar"]', ['month' => '2027-02'])
+            ->call('[data-slot="calendar"]', 'tomorrow')
+            ->assertState('shown', '2027-01', in: '[data-slot="calendar"]')
+            // A day after `max` shows the month of `max`.
+            ->call('[data-slot="calendar"]', ['day' => '2028-01-18'])
+            ->assertSelectorTextContains('[data-slot="calendar-caption-label"]', 'February 2027');
+    }
+
+    public function testADisabledDayAndAModifierMarkTheirCells(): void
+    {
+        $this->mount(self::APP.'OwnCalendarDemo', ['disabled' => ['2026-12-24'], 'modifiers' => ['booked' => ['2026-12-24', '2026-12-25']]])
+            ->assertSelectorExists('td[data-day="2026-12-24"][data-disabled][data-booked] > button[disabled][data-disabled]')
+            ->assertSelectorExists('td[data-day="2026-12-25"][data-booked]:not([data-disabled]) > button[data-phem-on-click]')
+            ->assertSelectorCount(2, 'td[data-booked]')
+            ->assertSelectorCount(1, 'td[data-disabled]');
+    }
+
+    public function testTheWeeksOfTheMonth(): void
+    {
+        // February 2026 starts on a Sunday: 4 weeks, and 6 with fixedWeeks.
+        $this->mount(self::APP.'OwnCalendarDemo', ['defaultMonth' => '2026-02'])
+            ->assertSelectorCount(4, 'tr[data-slot="calendar-week"]')
+            ->assertSelectorNotExists('td[data-outside]');
+
+        $this->mount(self::APP.'OwnCalendarDemo', ['defaultMonth' => '2026-02', 'fixedWeeks' => true])
+            ->assertSelectorCount(6, 'tr[data-slot="calendar-week"]')
+            ->assertSelectorCount(14, 'td[data-outside]');
+
+        // With Monday as the first day, its first week starts in January.
+        $this->mount(self::APP.'OwnCalendarDemo', ['defaultMonth' => '2026-02', 'weekStartsOn' => 1])
+            ->assertSelectorCount(5, 'tr[data-slot="calendar-week"]')
+            ->assertSelectorExists('th[data-slot="calendar-weekday"][aria-label="Monday"]:first-child')
+            ->assertSelectorExists('tr:first-child > td[data-day="2026-01-26"]:first-child');
+    }
+
+    public function testTheDaysOfTheOtherMonthsCanHide(): void
+    {
+        $this->mount(self::APP.'OwnCalendarDemo', ['showOutsideDays' => false])
+            ->assertSelectorCount(4, 'td[data-outside][data-hidden][class~="invisible"]:empty')
+            ->assertSelectorCount(31, 'td[data-slot="calendar-day"] > button');
+    }
+
+    public function testTheNumbersOfTheWeeks(): void
+    {
+        $this->mount(self::APP.'OwnCalendarDemo', ['defaultMonth' => '2026-01', 'showWeekNumber' => true])
+            ->assertSelectorExists('tr[data-slot="calendar-weekdays-row"] > th[data-slot="calendar-week-number-header"]:first-child')
+            ->assertSelectorCount(5, 'tr[data-slot="calendar-week"] > td[data-slot="calendar-week-number"][role="rowheader"]:first-child')
+            // The week of January 1 is week 1, with its days of December.
+            ->assertSelectorTextContains('tr[data-slot="calendar-week"]:first-child > td[data-slot="calendar-week-number"]', '01')
+            ->assertSelectorTextContains('tr[data-slot="calendar-week"]:last-child > td[data-slot="calendar-week-number"]', '05')
+            ->assertSelectorExists('td[data-slot="calendar-day"][class~="[&:nth-child(2)[data-selected]_button]:rounded-s-(--cell-radius)"]');
+    }
+
+    public function testTheDropdownsShowAMonthAndAYear(): void
+    {
+        $this->mount(self::APP.'OwnCalendarDemo', ['captionLayout' => 'dropdown'])
+            ->assertSelectorExists('[data-slot="calendar-caption"] > [data-slot="calendar-dropdowns"] > span[data-slot="calendar-dropdown"] > select[aria-label="Month"][data-phem-on-change]')
+            ->assertSelectorCount(12, 'select[aria-label="Month"] > option')
+            ->assertSelectorExists('select[aria-label="Month"] > option[value="12"][selected]')
+            ->assertSelectorTextContains('select[aria-label="Month"] + [data-slot="calendar-caption-label"][aria-hidden="true"]', 'Dec')
+            // The last 100 years, to the year of today.
+            ->assertSelectorCount(101, 'select[aria-label="Year"] > option')
+            ->assertSelectorExists('select[aria-label="Year"] > option[value="1926"]:first-child')
+            ->assertSelectorExists('select[aria-label="Year"] > option[value="2026"][selected]:last-child')
+            ->assertSelectorTextContains('[data-slot="calendar-dropdowns"] > [role="status"]', 'December 2026')
+            ->change('select[aria-label="Month"]', '3')
+            ->assertState('shown', '2026-03', in: '[data-slot="calendar"]')
+            ->assertSelectorExists('select[aria-label="Month"] > option[value="3"][selected]')
+            ->change('select[aria-label="Year"]', '1999')
+            ->assertState('shown', '1999-03', in: '[data-slot="calendar"]')
+            ->assertSelectorExists('table[aria-label="March 1999"]');
+    }
+
+    public function testTheDropdownsHaveTheRangeOfMinAndMax(): void
+    {
+        $this->mount(self::APP.'OwnCalendarDemo', ['captionLayout' => 'dropdown', 'min' => '2026-11-15', 'max' => '2028-02-10'])
+            ->assertSelectorCount(3, 'select[aria-label="Year"] > option')
+            ->assertSelectorExists('select[aria-label="Month"] > option[value="10"][disabled]')
+            ->assertSelectorExists('select[aria-label="Month"] > option[value="11"]:not([disabled])')
+            // A month before `min` shows the month of `min`.
+            ->change('select[aria-label="Month"]', '1')
+            ->assertSelectorExists('[data-slot="calendar-month"][data-month="2026-11"]');
+    }
+
+    public function testTwoMonthsAreSideBySide(): void
+    {
+        $this->mount(self::APP.'OwnCalendarDemo', ['months' => 2, 'captionLayout' => 'dropdown'])
+            ->assertSelectorCount(2, '[data-slot="calendar-months"] > [data-slot="calendar-month"]')
+            ->assertSelectorCount(1, '[data-slot="calendar-nav"]')
+            ->assertSelectorExists('[data-slot="calendar-month"][data-month="2026-12"] + [data-slot="calendar-month"][data-month="2027-01"]')
+            // The select of the second month keeps the first month before it.
+            ->change('[data-month="2027-01"] select[aria-label="Month"]', '6')
+            ->assertSelectorExists('[data-slot="calendar-month"][data-month="2027-05"] + [data-slot="calendar-month"][data-month="2027-06"]');
+    }
+
+    public function testTheParentOwnsTheSelectionAndTheMonth(): void
+    {
+        $this->mount(self::APP.'OwnedCalendarDemo')
+            ->assertSelectorExists('td[data-day="2026-12-10"][data-selected]')
+            ->click('td[data-day="2026-12-24"] > button')
+            ->assertState('date', '2026-12-24')
+            ->assertState('picked', [], in: '[data-slot="calendar"]')
+            ->assertSelectorExists('td[data-day="2026-12-24"][data-selected]')
+            ->assertSelectorTextContains('output', '2026-12-24')
+            ->click('td[data-day="2026-12-24"] > button')
+            ->assertState('date', null)
+            ->assertSelectorNotExists('td[data-selected]')
+            ->assertSelectorTextContains('output', 'none')
+            ->click('button[data-slot="calendar-next"]')
+            ->assertState('month', '2027-01')
+            ->assertSelectorExists('[data-slot="calendar-month"][data-month="2027-01"]')
+            ->change('select[aria-label="Month"]', '4')
+            ->assertState('month', '2027-04')
+            // A handler of the parent sets the day and the month.
+            ->click('#preset')
+            ->assertSelectorExists('[data-slot="calendar-month"][data-month="2027-01"] td[data-day="2027-01-05"][data-selected]');
+    }
+
+    public function testARangeHasAStartAMiddleAndAnEnd(): void
+    {
+        $this->mount(self::APP.'RangeCalendarDemo')
+            ->assertSelectorExists('div[data-slot="calendar"][data-mode="range"] table[aria-multiselectable="true"]')
+            ->assertSelectorExists('[data-month="2026-01"] td[data-day="2026-01-12"][data-selected][data-range-start]:not([data-range-end]) > button[data-range-start]:not([data-selected-single])')
+            ->assertSelectorExists('[data-month="2026-01"] td[data-day="2026-01-13"][data-selected][data-range-middle] > button[data-range-middle]')
+            ->assertSelectorExists('[data-month="2026-02"] td[data-day="2026-02-11"][data-selected][data-range-end] > button[data-range-end]')
+            ->assertSelectorNotExists('[data-month="2026-02"] td[data-day="2026-02-12"][data-selected]');
+
+        // The days of November in the grid of December are in the range too.
+        $this->mount(self::APP.'OwnCalendarDemo', ['mode' => 'range', 'defaultSelected' => ['2026-11-28', '2026-12-03'], 'defaultMonth' => '2026-12'])
+            ->assertSelectorExists('td[data-day="2026-11-29"][data-outside][data-range-middle]')
+            ->assertSelectorExists('td[data-day="2026-12-03"][data-range-end]');
+    }
+
+    public function testAClickMovesAnEndOfTheRange(): void
+    {
+        $this->mount(self::APP.'RangeCalendarDemo')
+            // A day after the start moves the end.
+            ->click('[data-month="2026-01"] td[data-day="2026-01-20"] > button')
+            ->assertState('range', ['2026-01-12', '2026-01-20'])
+            // A day before the start moves the start.
+            ->click('[data-month="2026-01"] td[data-day="2026-01-05"] > button')
+            ->assertState('range', ['2026-01-05', '2026-01-20'])
+            // An end keeps only its day: the start and the end of the range.
+            ->click('[data-month="2026-01"] td[data-day="2026-01-20"] > button')
+            ->assertState('range', ['2026-01-20', '2026-01-20'])
+            ->assertSelectorExists('[data-month="2026-01"] td[data-day="2026-01-20"][data-range-start][data-range-end]')
+            // The day of a range of one day clears the range.
+            ->click('[data-month="2026-01"] td[data-day="2026-01-20"] > button')
+            ->assertState('range', [])
+            ->assertSelectorNotExists('td[data-selected]')
+            ->click('[data-month="2026-01"] td[data-day="2026-01-08"] > button')
+            ->assertState('range', ['2026-01-08', '2026-01-08']);
+    }
+
+    public function testARangeOfTheCalendarHasTwoInputs(): void
+    {
+        $this->mount(self::APP.'OwnCalendarDemo', ['mode' => 'range', 'defaultSelected' => ['2026-12-20', '2026-12-08'], 'name' => 'stay'])
+            ->assertSelectorExists('input[type="hidden"][name="stay[from]"][value="2026-12-08"]')
+            ->assertSelectorExists('input[type="hidden"][name="stay[to]"][value="2026-12-20"]')
+            ->click('td[data-day="2026-12-22"] > button')
+            ->assertState('picked', ['2026-12-08', '2026-12-22'], in: '[data-slot="calendar"]')
+            ->assertSelectorExists('input[name="stay[to]"][value="2026-12-22"]');
+    }
+
+    public function testYourOwnMonthsUseTheParts(): void
+    {
+        $this->mount(self::APP.'CustomCalendarDemo')
+            ->assertSelectorCount(35, 'td[data-slot="calendar-day"] > button > span')
+            ->assertSelectorTextContains('td[data-day="2026-12-18"][data-today] > button', '18')
+            ->assertSelectorExists('[data-slot="calendar-nav"] > [data-slot="calendar-previous"]')
+            ->assertSelectorTextContains('[data-slot="calendar-caption-label"]', 'December 2026')
+            ->click('td[data-day="2026-12-24"] > button')
+            ->assertSelectorExists('td[data-day="2026-12-24"][data-selected]');
+    }
+
+    #[RequiresPhpExtension('intl')]
+    public function testALocaleGivesTheNamesAndTheFirstDayOfTheWeek(): void
+    {
+        $this->mount(self::APP.'OwnCalendarDemo', ['locale' => 'fr', 'captionLayout' => 'dropdown'])
+            ->assertSelectorExists('table[aria-label="décembre 2026"]')
+            ->assertSelectorExists('th[data-slot="calendar-weekday"][aria-label="lundi"]:first-child')
+            ->assertSelectorExists('td[data-day="2026-12-18"] > button[aria-label="vendredi 18 décembre 2026"]')
+            ->assertSelectorTextContains('select[aria-label="Month"] > option[value="12"]', 'déc.')
+            // Monday is the first day: the first week starts on November 30.
+            ->assertSelectorExists('tr[data-slot="calendar-week"]:first-child > td[data-day="2026-11-30"]:first-child');
+
+        // The digits 0 to 9, also in a locale with other digits.
+        $this->mount(self::APP.'OwnCalendarDemo', ['locale' => 'ar-SA'])
+            ->assertSelectorTextContains('td[data-day="2026-12-18"] > button', '18')
+            ->assertSelectorExists('table[aria-label="ديسمبر 2026"]');
+    }
+}

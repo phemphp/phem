@@ -2368,6 +2368,78 @@ To show the scrollbars only while hovering or scrolling:
 }
 ```
 
+## Move Between the Days of a Calendar With the Keyboard
+
+`phem-calendar` adds the keyboard of a date picker to a grid of days that the server renders. The days have one tab stop, and the arrow keys move the focus between them. The server still renders the months and selects the days:
+
+```html
+<div data-controller="phem-calendar" data-phem-calendar-min-value="2026-01-01">
+    <table role="grid" aria-label="December 2026">
+        <tr>
+            <td role="gridcell" data-outside>
+                <button type="button" data-phem-calendar-target="day" data-phem-calendar-date="2026-11-29">29</button>
+            </td>
+            <td role="gridcell" data-outside>
+                <button type="button" data-phem-calendar-target="day" data-phem-calendar-date="2026-11-30">30</button>
+            </td>
+            <td role="gridcell" aria-selected="true">
+                <button type="button" data-phem-calendar-target="day" data-phem-calendar-date="2026-12-01">1</button>
+            </td>
+            <td role="gridcell">
+                <button type="button" data-phem-calendar-target="day" data-phem-calendar-date="2026-12-02" disabled>2</button>
+            </td>
+            ...
+        </tr>
+        ...
+    </table>
+</div>
+```
+
+Each `day` part is a button with its day in `data-phem-calendar-date`, as `2026-12-18`. Only one day is in the tab order. It's the day that had the focus last, else the day in a cell with `aria-selected="true"`, else the day with `aria-current="date"`, else the first day of the month. A day with the `disabled` attribute never gets the focus.
+
+| Key | Moves the focus |
+| --- | --- |
+| ArrowLeft, ArrowRight | One day back or forward, and the other way in a right-to-left calendar |
+| ArrowUp, ArrowDown | One week back or forward |
+| Home, End | To the first or the last day of the week |
+| PageUp, PageDown | One month back or forward |
+| Shift+PageUp, Shift+PageDown | One year back or forward |
+
+A move that lands on a disabled day goes on in the same direction until it finds an enabled one. A move of a month keeps the day of the month, or takes the last day of a shorter month.
+
+| Value | Default | Description |
+| --- | --- | --- |
+| `min` | none | The first day of the calendar. A move stops there |
+| `max` | none | The last day of the calendar. A move stops there |
+| `weekStartsOn` | `0` | The first day of the week, for Home and End: `0` is Sunday, `1` is Monday |
+
+When the grid shows a day twice, as the last days of one month and the first cells of the next, the focus goes to the one that isn't in a `data-outside` cell.
+
+### Show the Month of a Day That Is Not in the Grid
+
+A key can move to a day the grid doesn't show, like PageDown or ArrowDown on the last week. The controller then calls the element's [`onCall` handler](events.md#call-a-handler-from-your-javascript) with the day in the detail, and waits for the render:
+
+```twig
+<div data-controller="phem-calendar" onCall={{ reach }}>
+```
+
+```php
+public function reach(Event $e): void
+{
+    // The browser makes the detail: check it.
+    $day = $e->detail['day'] ?? null;
+    if (!\is_string($day) || 1 !== preg_match('/^\d{4}-\d{2}-\d{2}$/', $day)) {
+        return;
+    }
+
+    $this->month = substr($day, 0, 7);
+}
+```
+
+After the render, the controller focuses the day. If the render shows it disabled, the move goes on from it. If the render doesn't show it at all, the focus stays where it was. The focus also stays put when the user moved it out of the calendar while the request was in flight.
+
+The `Calendar` [Base UI component](ui.md) renders this markup and has this handler.
+
 ## Select a Value From a List
 
 `phem-select` is a button that opens a list of options, like a native `<select>` you can style:
@@ -3262,6 +3334,7 @@ Each controller has its own key in `assets/controllers.json`, under `@phem/phem`
 | `autofocus` | `phem-autofocus` | [Focus after an event](#focus-a-field-after-an-event) |
 | `avatar` | `phem-avatar` | [Avatar](#show-an-avatar-with-a-fallback) |
 | `button` | `phem-button` | [Button keyboard](#give-an-element-the-keyboard-of-a-button) |
+| `calendar` | `phem-calendar` | [Calendar keyboard](#move-between-the-days-of-a-calendar-with-the-keyboard) |
 | `checkbox-group` | `phem-checkbox-group` | [Select all](#select-all-the-rows) |
 | `clipboard` | `phem-clipboard` | [Clipboard](#copy-text-to-the-clipboard) |
 | `collapsible` | `phem-collapsible` | [Show and hide](#show-and-hide-a-section) |

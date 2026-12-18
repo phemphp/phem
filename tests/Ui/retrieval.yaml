@@ -116,3 +116,7 @@
   expect: [Phem\Ui\Examples\TableSelectionDemo]
 - query: bind a checkbox group to a list state
   expect: [Phem\Ui\Examples\CheckboxGroupBoundDemo]
+- query: pick a range of dates in a calendar
+  expect: [Phem\Ui\Examples\CalendarRangeDemo]
+- query: calendar with booked days that the user cannot select
+  expect: [Phem\Ui\Examples\CalendarBookedDatesDemo]

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.24.0
+
+- Completion and hover docs for the `phem-calendar` controller: its part and its values.
+
 ## 0.23.0
 
 - Completion, hover docs and an import fix for the built-in `<Image>` (`Phem\Image`): an `<img>`

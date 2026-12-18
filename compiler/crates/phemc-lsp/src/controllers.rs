@@ -182,6 +182,13 @@ pub const BUILT_IN: &[BuiltIn] = &[
         values: &[],
     },
     BuiltIn {
+        name: "phem-calendar",
+        summary: "moves the focus between the days of a calendar with the arrow keys, with one tab stop",
+        doc: "controllers#move-between-the-days-of-a-calendar-with-the-keyboard",
+        targets: &["day"],
+        values: &[("min", "String"), ("max", "String"), ("week-starts-on", "Number")],
+    },
+    BuiltIn {
         name: "phem-checkbox-group",
         summary: "gives one state to a group of checkboxes, and adds a parent checkbox that checks and unchecks the items",
         doc: "controllers#select-all-the-rows",
@@ -549,7 +556,7 @@ mod tests {
         // In the order of the names, and no other controller.
         names.sort();
         assert_eq!(BUILT_IN.iter().map(|c| c.name).collect::<Vec<_>>(), names);
-        assert_eq!(BUILT_IN.len(), 41);
+        assert_eq!(BUILT_IN.len(), 42);
     }
 
     /// The anchor of a heading, as the website makes it: lowercase letters and digits, with `-`

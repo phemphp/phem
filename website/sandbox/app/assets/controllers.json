@@ -171,6 +171,10 @@
             "drawer-provider": {
                 "enabled": true,
                 "fetch": "lazy"
+            },
+            "calendar": {
+                "enabled": true,
+                "fetch": "lazy"
             }
         }
     },

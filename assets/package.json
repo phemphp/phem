@@ -263,6 +263,12 @@
                 "main": "dist/phem_drawer_provider_controller.js",
                 "fetch": "lazy",
                 "enabled": false
+            },
+            "calendar": {
+                "name": "phem-calendar",
+                "main": "dist/phem_calendar_controller.js",
+                "fetch": "lazy",
+                "enabled": false
             }
         },
         "importmap": {

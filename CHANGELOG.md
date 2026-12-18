@@ -8,6 +8,28 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- A `Calendar` in the Base UI components (`Phem\Ui\Calendar`), with the anatomy and the sizes of
+  the Calendar of shadcn/ui (React DayPicker). The server renders the months and a click on a day
+  is a handler, so it has no JS dependency. A day is a string (`2026-12-18`).
+  It keeps the selection and the month in its own state (`defaultSelected`, `defaultMonth`, and
+  `name` for the hidden inputs of a form), or the parent owns them (`selected` with `onSelect`,
+  `month` with `onMonth`). Its props are `mode` (`single` or `range`), `months`,
+  `captionLayout="dropdown"`, `showOutsideDays`, `fixedWeeks`, `showWeekNumber`, `weekStartsOn`,
+  `required`, `min`, `max`, `disabled`, `modifiers` (`{booked: days}` gives the cells
+  `data-booked`), `today` and `locale` (it needs the `intl` extension), and `--cell-size` sets the
+  size of the days. Its parts (`CalendarMonths`, `CalendarNav`, `CalendarMonth`,
+  `CalendarCaption`, `CalendarGrid`, `CalendarWeekdays`, `CalendarWeeks`, `CalendarWeek`,
+  `CalendarDay`) and `MonthGrid::of()` write a custom month, for example a price under each day.
+  The new `phem-calendar` controller (the `calendar` key of `assets/controllers.json`) gives the
+  days the keyboard of React DayPicker: one tab stop, the arrow keys (a day, a week), Home and
+  End (the ends of the week), PageUp and PageDown (a month, and a year with Shift). A move goes
+  over the disabled days and stops at its `min` and `max` values. For a day that is not in the
+  grid, it calls the `onCall` handler of its element with `{ day }`, and focuses the day after
+  the render. See "Move Between the Days of a Calendar With the Keyboard" in
+  `docs/controllers.md`. The calendar is Gregorian only. Its page has
+  the examples of shadcn: basic, range, month and year selector, presets, date and time picker,
+  booked dates, custom cell size, week numbers and RTL. See "Names" in `docs/ui.md`.
+
 ## 0.29.0 (2026-12-18)
 
 - A built-in `<Image>` (`Phem\Image`) renders an `<img>` with everything a fast page needs (#68).
