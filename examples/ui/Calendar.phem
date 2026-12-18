@@ -11,35 +11,31 @@ use function Phem\Ui\{Button, CalendarCaption, CalendarDay, CalendarGrid, Calend
 /**
  * A calendar that lets the user select a date or a range of dates.
  *
- * The parent owns the selection: `selected` is the day, and `onSelect` gets the new day, or
- * `null` when a click clears it. A day is a string, such as `2026-12-18`.
+ * A click selects a day in the browser: it sends no request. `phem:bind` links the selection to a
+ * state, which gets the day with the next event. A day is a string, such as `2026-12-18`, and an
+ * empty string is no day.
  */
 #[Component]
 final class CalendarHeroDemo
 {
-    #[State] public ?string $date = null;
+    #[State] public string $date = '';
 
     public function mount(): void
     {
         $this->date = date('Y-m-d');
     }
 
-    public function select(?string $date): void
-    {
-        $this->date = $date;
-    }
-
     public function render(): Node
     {
-        return <Calendar selected={{ date }} onSelect={{ select }} captionLayout="dropdown" className="rounded-popup border border-border" />;
+        return <Calendar phem:bind={{ date }} captionLayout="dropdown" className="rounded-popup border border-border" />;
     }
 }
 
 /**
  * Basic.
  *
- * A calendar with no props keeps its selection and its month in its own state. A `className`
- * gives it a border: `rounded-popup border border-border`.
+ * A calendar with no props keeps its selection in the browser, and its month in its own state. A
+ * `className` gives it a border: `rounded-popup border border-border`.
  */
 #[Component]
 function CalendarBasicDemo(): Node
@@ -50,8 +46,8 @@ function CalendarBasicDemo(): Node
 /**
  * Range calendar.
  *
- * Use `mode="range"` to select a range. The selection is a list of two days, and `months` shows
- * two months side by side.
+ * Use `mode="range"` to select a range. The selection is a list of two days: `phem:bind` links it
+ * to a list state. `months` shows two months side by side.
  */
 #[Component]
 final class CalendarRangeDemo
@@ -66,15 +62,9 @@ final class CalendarRangeDemo
         $this->range = [$from, IsoDate::addDays($from, 30)];
     }
 
-    /** @param list<string> $range */
-    public function select(array $range): void
-    {
-        $this->range = $range;
-    }
-
     public function render(): Node
     {
-        return <Calendar mode="range" selected={{ range }} onSelect={{ select }} months={{ 2 }} className="rounded-popup border border-border" />;
+        return <Calendar mode="range" phem:bind={{ range }} months={{ 2 }} className="rounded-popup border border-border" />;
     }
 }
 
@@ -92,24 +82,19 @@ function CalendarCaptionDemo(): Node
 /**
  * Presets.
  *
- * The parent owns the day and the month, so a button can set the two of them. `fixedWeeks` keeps
- * the height of the calendar when the month changes.
+ * The day is bound to a state and the parent owns the month, so the handler of a button can set
+ * the two of them. `fixedWeeks` keeps the height of the calendar when the month changes.
  */
 #[Component]
 final class CalendarPresetsDemo
 {
-    #[State] public ?string $date = null;
+    #[State] public string $date = '';
     #[State] public string $month = '';
 
     public function mount(): void
     {
         $this->date = date('Y').'-02-12';
         $this->month = date('Y-m');
-    }
-
-    public function select(?string $date): void
-    {
-        $this->date = $date;
     }
 
     public function show(string $month): void
@@ -128,7 +113,7 @@ final class CalendarPresetsDemo
         return (
             <div className="mx-auto w-fit max-w-[300px] rounded-popup bg-popover text-sm text-popover-foreground ring-1 ring-border">
                 <div className="p-3">
-                    <Calendar selected={{ date }} onSelect={{ select }} month={{ month }} onMonth={{ show }} fixedWeeks className="bg-transparent p-0 [--cell-size:--spacing(9.5)]" />
+                    <Calendar phem:bind={{ date }} month={{ month }} onMonth={{ show }} fixedWeeks className="bg-transparent p-0 [--cell-size:--spacing(9.5)]" />
                 </div>
                 <div className="flex flex-wrap gap-2 border-t border-border p-3">
                     <Button className="flex-1" onClick={{ preset(0) }}>Today</Button>
@@ -151,16 +136,11 @@ final class CalendarPresetsDemo
 #[Component]
 final class CalendarTimeDemo
 {
-    #[State] public ?string $date = null;
+    #[State] public string $date = '';
 
     public function mount(): void
     {
         $this->date = date('Y-m').'-12';
-    }
-
-    public function select(?string $date): void
-    {
-        $this->date = $date;
     }
 
     public function render(): Node
@@ -168,7 +148,7 @@ final class CalendarTimeDemo
         return (
             <div className="mx-auto w-fit rounded-popup bg-popover text-sm text-popover-foreground ring-1 ring-border">
                 <div className="p-3">
-                    <Calendar selected={{ date }} onSelect={{ select }} className="bg-transparent p-0" />
+                    <Calendar defaultSelected={{ date }} className="bg-transparent p-0" />
                 </div>
                 <div className="flex flex-col gap-3 border-t border-border p-3">
                     <Field id="time-from">
@@ -200,7 +180,7 @@ final class CalendarTimeDemo
 #[Component]
 final class CalendarBookedDatesDemo
 {
-    #[State] public ?string $date = null;
+    #[State] public string $date = '';
     /** @var list<string> */
     #[State] public array $booked = [];
 
@@ -212,16 +192,11 @@ final class CalendarBookedDatesDemo
         $this->booked = array_map(static fn (int $day): string => IsoDate::addDays($year.'-01-12', $day), range(0, 14));
     }
 
-    public function select(?string $date): void
-    {
-        $this->date = $date;
-    }
-
     public function render(): Node
     {
         return (
             <div className="mx-auto w-fit rounded-popup bg-popover text-sm text-popover-foreground ring-1 ring-border">
-                <Calendar selected={{ date }} onSelect={{ select }} disabled={{ booked }} modifiers={{ {booked: booked} }} className="bg-transparent [&_[data-booked]]:opacity-100 [&_[data-booked]>button]:line-through" />
+                <Calendar defaultSelected={{ date }} disabled={{ booked }} modifiers={{ {booked: booked} }} className="bg-transparent [&_[data-booked]]:opacity-100 [&_[data-booked]>button]:line-through" />
             </div>
         );
     }
@@ -250,12 +225,6 @@ final class CalendarCustomDaysDemo
         $this->month = substr($from, 0, 7);
     }
 
-    /** @param list<string> $range */
-    public function select(array $range): void
-    {
-        $this->range = $range;
-    }
-
     public function show(string $month): void
     {
         $this->month = $month;
@@ -275,7 +244,7 @@ final class CalendarCustomDaysDemo
 
         return (
             <div className="mx-auto w-fit rounded-popup bg-popover text-sm text-popover-foreground ring-1 ring-border">
-                <Calendar mode="range" selected={{ range }} onSelect={{ select }} month={{ month }} onMonth={{ show }} captionLayout="dropdown" className="bg-transparent [--cell-size:--spacing(10)] md:[--cell-size:--spacing(12)]">
+                <Calendar mode="range" phem:bind={{ range }} month={{ month }} onMonth={{ show }} captionLayout="dropdown" className="bg-transparent [--cell-size:--spacing(10)] md:[--cell-size:--spacing(12)]">
                     <CalendarMonths>
                         <CalendarNav />
                         <CalendarMonth month={{ month }}>
@@ -313,23 +282,18 @@ final class CalendarCustomDaysDemo
 #[Component]
 final class CalendarWeekNumbersDemo
 {
-    #[State] public ?string $date = null;
+    #[State] public string $date = '';
 
     public function mount(): void
     {
         $this->date = date('Y').'-01-12';
     }
 
-    public function select(?string $date): void
-    {
-        $this->date = $date;
-    }
-
     public function render(): Node
     {
         return (
             <div className="mx-auto w-fit rounded-popup bg-popover text-sm text-popover-foreground ring-1 ring-border">
-                <Calendar selected={{ date }} onSelect={{ select }} showWeekNumber className="bg-transparent" />
+                <Calendar defaultSelected={{ date }} showWeekNumber className="bg-transparent" />
             </div>
         );
     }
@@ -345,20 +309,15 @@ final class CalendarWeekNumbersDemo
 #[Component]
 final class CalendarRtlDemo
 {
-    #[State] public ?string $date = null;
+    #[State] public string $date = '';
 
     public function mount(): void
     {
         $this->date = date('Y-m-d');
     }
 
-    public function select(?string $date): void
-    {
-        $this->date = $date;
-    }
-
     public function render(): Node
     {
-        return <Calendar dir="rtl" selected={{ date }} onSelect={{ select }} captionLayout="dropdown" className="rounded-popup border border-border [--cell-size:--spacing(9)]" />;
+        return <Calendar dir="rtl" defaultSelected={{ date }} captionLayout="dropdown" className="rounded-popup border border-border [--cell-size:--spacing(9)]" />;
     }
 }

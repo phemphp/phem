@@ -183,10 +183,10 @@ pub const BUILT_IN: &[BuiltIn] = &[
     },
     BuiltIn {
         name: "phem-calendar",
-        summary: "moves the focus between the days of a calendar with the arrow keys, with one tab stop",
-        doc: "controllers#move-between-the-days-of-a-calendar-with-the-keyboard",
-        targets: &["day"],
-        values: &[("min", "String"), ("max", "String"), ("week-starts-on", "Number")],
+        summary: "selects a day or a range of days in a grid of days of the server, and moves between the days with the arrow keys",
+        doc: "controllers#select-days-in-a-calendar",
+        targets: &["day", "hiddenInput", "from", "to"],
+        values: &[("selected", "String"), ("mode", "String"), ("required", "Boolean"), ("optimistic", "Boolean"), ("min", "String"), ("max", "String"), ("week-starts-on", "Number")],
     },
     BuiltIn {
         name: "phem-carousel",

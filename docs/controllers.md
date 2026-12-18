@@ -2470,22 +2470,19 @@ document.addEventListener('phem-carousel:select', (event) => {
 ```
 
 A script can call `previous()`, `next()` and `scrollTo(index)` on the controller.
-## Move Between the Days of a Calendar With the Keyboard
+## Select Days in a Calendar
 
-`phem-calendar` adds the keyboard of a date picker to a grid of days that the server renders. The days have one tab stop, and the arrow keys move the focus between them. The server still renders the months and selects the days:
+`phem-calendar` turns a grid of days that the server renders into a date picker. A click selects a day in the browser, with no request, and the keyboard moves between the days. The server only renders the months:
 
 ```html
-<div data-controller="phem-calendar" data-phem-calendar-min-value="2026-01-01">
+<div data-controller="phem-calendar" data-phem-calendar-selected-value="2026-12-01">
     <table role="grid" aria-label="December 2026">
         <tr>
             <td role="gridcell" data-outside>
-                <button type="button" data-phem-calendar-target="day" data-phem-calendar-date="2026-11-29">29</button>
-            </td>
-            <td role="gridcell" data-outside>
                 <button type="button" data-phem-calendar-target="day" data-phem-calendar-date="2026-11-30">30</button>
             </td>
-            <td role="gridcell" aria-selected="true">
-                <button type="button" data-phem-calendar-target="day" data-phem-calendar-date="2026-12-01">1</button>
+            <td role="gridcell" aria-selected="true" data-selected>
+                <button type="button" data-phem-calendar-target="day" data-phem-calendar-date="2026-12-01" data-selected>1</button>
             </td>
             <td role="gridcell">
                 <button type="button" data-phem-calendar-target="day" data-phem-calendar-date="2026-12-02" disabled>2</button>
@@ -2494,10 +2491,67 @@ A script can call `previous()`, `next()` and `scrollTo(index)` on the controller
         </tr>
         ...
     </table>
+    <input type="hidden" name="date" value="2026-12-01" data-phem-calendar-target="hiddenInput" />
 </div>
 ```
 
-Each `day` part is a button with its day in `data-phem-calendar-date`, as `2026-12-18`. Only one day is in the tab order. It's the day that had the focus last, else the day in a cell with `aria-selected="true"`, else the day with `aria-current="date"`, else the first day of the month. A day with the `disabled` attribute never gets the focus.
+Each `day` part is a button with its day in `data-phem-calendar-date`, as `2026-12-18`. A click selects the day, and a click on the selected day clears it. A day with the `disabled` attribute can't be selected and never gets the focus.
+
+The selected day and its cell, the element with `role="gridcell"` around it, get `data-selected`, and the cell gets `aria-selected="true"`. Render the same attributes on the server for the first selection, so nothing changes when the controller starts.
+
+| Value | Default | Description |
+| --- | --- | --- |
+| `selected` | none | The selection: a day, or the two days of a range with a `/` between them (`2026-12-08/2026-12-18`) |
+| `mode` | `single` | `single` or `range` |
+| `required` | `false` | A click never clears the selection |
+| `optimistic` | `false` | The server owns the selection, see [Save Each Choice on the Server](#save-each-choice-on-the-server) |
+| `min` | none | The first day of the calendar. A move of the keyboard stops there |
+| `max` | none | The last day of the calendar. A move of the keyboard stops there |
+| `weekStartsOn` | `0` | The first day of the week, for Home and End: `0` is Sunday, `1` is Monday |
+
+The selection belongs to the browser, like the value of a field. The morph of an event keeps it, so the server can show another month and the user's day stays selected when it comes back into view. A render with a new `selected` value sets it.
+
+### Select a Range
+
+With `data-phem-calendar-mode-value="range"`, the first click starts a range of one day. A later click moves the start when the day is before the range, and the end otherwise. A click on the start or on the end keeps only that day, and a click on a range of one day clears it.
+
+The days of the range and their cells also get `data-range-start`, `data-range-end` or `data-range-middle`. A range of one day has both `data-range-start` and `data-range-end`.
+
+### Send the Selection to the Server
+
+The `hiddenInput` part keeps the selection in a field, for a form or for [`phem:bind`](forms.md#bind-a-field-to-state-without-a-handler). An `<input>` gets the text of the `selected` value. For a range, use a `<select multiple>` to bind a list, or two inputs with the `from` and `to` parts:
+
+```php
+<input type="hidden" phem:bind={{ date }} data-phem-calendar-target="hiddenInput" />
+
+<select multiple hidden phem:bind={{ range }} data-phem-calendar-target="hiddenInput"></select>
+
+<input type="hidden" name="stay[from]" data-phem-calendar-target="from" />
+<input type="hidden" name="stay[to]" data-phem-calendar-target="to" />
+```
+
+A bound field sends the selection with the next event, like any bound field. Each change also dispatches `phem-calendar:change` on the root, with `value` (the `selected` text), `from`, `to` and `source` in its detail, and sends `input` and `change` on the fields:
+
+```js
+document.addEventListener('phem-calendar:change', (event) => {
+    console.log(event.detail.from, event.detail.to, event.detail.source) // "2026-12-08" "2026-12-18" "mouse"
+})
+```
+
+### Save Each Choice on the Server
+
+To run a handler on each choice, put an `onClick` handler on the days and add `data-phem-calendar-optimistic-value="true"`. The selection then belongs to the server. A click shows the choice at once and sends the event, and the render after it wins: the server can accept the day, or keep its own. If the event fails or is never sent, the choice is undone.
+
+```php
+<div data-controller="phem-calendar" data-phem-calendar-optimistic-value="true" data-phem-calendar-selected-value={{ date }}>
+    ...
+    <button type="button" data-phem-calendar-target="day" data-phem-calendar-date={{ day }} onClick={{ pick(day) }}>...</button>
+</div>
+```
+
+### Calendar Keyboard
+
+Only one day is in the tab order. It's the day that had the focus last, else the selected day, else the day with `aria-current="date"`, else the first day of the month.
 
 | Key | Moves the focus |
 | --- | --- |
@@ -2507,21 +2561,13 @@ Each `day` part is a button with its day in `data-phem-calendar-date`, as `2026-
 | PageUp, PageDown | One month back or forward |
 | Shift+PageUp, Shift+PageDown | One year back or forward |
 
-A move that lands on a disabled day goes on in the same direction until it finds an enabled one. A move of a month keeps the day of the month, or takes the last day of a shorter month.
-
-| Value | Default | Description |
-| --- | --- | --- |
-| `min` | none | The first day of the calendar. A move stops there |
-| `max` | none | The last day of the calendar. A move stops there |
-| `weekStartsOn` | `0` | The first day of the week, for Home and End: `0` is Sunday, `1` is Monday |
-
-When the grid shows a day twice, as the last days of one month and the first cells of the next, the focus goes to the one that isn't in a `data-outside` cell.
+Enter and Space select the day, as a click does. A move that lands on a disabled day goes on in the same direction until it finds an enabled one. A move of a month keeps the day of the month, or takes the last day of a shorter month. When the grid shows a day twice, as the last days of one month and the first cells of the next, the focus goes to the one that isn't in a `data-outside` cell.
 
 ### Show the Month of a Day That Is Not in the Grid
 
 A key can move to a day the grid doesn't show, like PageDown or ArrowDown on the last week. The controller then calls the element's [`onCall` handler](events.md#call-a-handler-from-your-javascript) with the day in the detail, and waits for the render:
 
-```twig
+```php
 <div data-controller="phem-calendar" onCall={{ reach }}>
 ```
 
@@ -3436,7 +3482,7 @@ Each controller has its own key in `assets/controllers.json`, under `@phem/phem`
 | `autofocus` | `phem-autofocus` | [Focus after an event](#focus-a-field-after-an-event) |
 | `avatar` | `phem-avatar` | [Avatar](#show-an-avatar-with-a-fallback) |
 | `button` | `phem-button` | [Button keyboard](#give-an-element-the-keyboard-of-a-button) |
-| `calendar` | `phem-calendar` | [Calendar keyboard](#move-between-the-days-of-a-calendar-with-the-keyboard) |
+| `calendar` | `phem-calendar` | [Calendar](#select-days-in-a-calendar) |
 | `carousel` | `phem-carousel` | [Carousel](#scroll-through-slides-in-a-carousel) |
 | `checkbox-group` | `phem-checkbox-group` | [Select all](#select-all-the-rows) |
 | `clipboard` | `phem-clipboard` | [Clipboard](#copy-text-to-the-clipboard) |

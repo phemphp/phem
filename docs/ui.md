@@ -99,6 +99,7 @@ The form components take `phem:bind`, like a plain field: the browser keeps the 
 <Slider phem:bind={{ price }}>…two SliderThumb parts…</Slider>
 <Combobox id="labels" multiple filter="contains" phem:bind={{ labels }}>…</Combobox>
 <CheckboxGroup phem:bind={{ apples }}>…a Checkbox for each apple…</CheckboxGroup>
+<Calendar phem:bind={{ date }} />
 ```
 
 A bound component sends its value with the next event. To send each choice right away, as `phem:live` does on a field, give a `Select` the `live` prop. That's what a filter needs:
@@ -452,7 +453,7 @@ A vertical carousel needs a height, or all its slides show in one column and the
 The `className` of `CarouselContent` goes to the track that holds the slides (`data-slot="carousel-track"`), as in shadcn, not to the element that scrolls around it.
 
 `index` is the slide the server wants to show (from 0). A render with a new `index` scrolls there, and a render with the same `index` leaves the user's slide alone. `loop` wraps around: "next" on the last slide scrolls back to the first one, rather than looping endlessly as Embla does. The kit has no built-in text, so give the two buttons an `aria-label`. At the ends of a carousel without `loop`, they're `aria-disabled` and keep the focus.
-Base UI has no calendar either, so `Calendar` follows [shadcn/ui](https://ui.shadcn.com/docs/components/base/calendar), which wraps React DayPicker. Here the server renders the months, and a click on a day or on a button is a handler of the component, so there's no JS dependency. The `calendar` controller only adds the keyboard of the days. A day is a string (`2026-12-18`), and so is a month (`2026-12`):
+Base UI has no calendar either, so `Calendar` follows [shadcn/ui](https://ui.shadcn.com/docs/components/base/calendar), which wraps React DayPicker. Here the server renders the months, and the [`phem-calendar`](controllers.md#select-days-in-a-calendar) controller selects the days in the browser: a click sends no request, and there's no JS dependency. A day is a string (`2026-12-18`), and so is a month (`2026-12`):
 
 ```php
 <Calendar className="rounded-popup border border-border" />
@@ -460,29 +461,37 @@ Base UI has no calendar either, so `Calendar` follows [shadcn/ui](https://ui.sha
 <Calendar mode="range" months={{ 2 }} defaultSelected={{ ['2026-01-12', '2026-02-11'] }} name="stay" />
 ```
 
-On its own, `Calendar` keeps the selection and the month in its state. `defaultSelected` and `defaultMonth` set the first values, and `name` adds a hidden input for a form: `due`, or `stay[from]` and `stay[to]` for a range. To own the selection in your component, pass `selected` and `onSelect`. A click calls `onSelect` with the new selection and changes nothing else, so the calendar shows what you give it back:
+`Calendar` is a form component: the browser keeps the selection while the user works. `defaultSelected` sets the first one, and `name` adds a hidden input for a form: `due`, or `stay[from]` and `stay[to]` for a range. To read the selection in your component, bind it to state. The state gets it with the next event, as with any [bound component](#bind-a-component-to-state):
 
 ```php
-#[State] public ?string $date = null;
-
-public function select(?string $date): void
-{
-    $this->date = $date;
-}
+#[State] public string $date = '';
+#[State] public array $stay = [];
 ```
+
+```php
+<Calendar phem:bind={{ date }} />
+<Calendar mode="range" phem:bind={{ stay }} />
+```
+
+A day binds to a string, and an empty string is no day. A range binds to a list of two days, and an empty list is no range. When a handler changes the bound state, the calendar shows the new selection, which is how a "Today" button works.
+
+A click on the selected day clears it, unless you set `required`. With `mode="range"`, the first click starts the range, and a later click moves the start (a day before the range) or the end (any other day). A click on the start or the end keeps only that day.
+
+A change of the month is the one thing that needs the server, because the server renders the months. The calendar keeps the first month in its own state, from `defaultMonth`. To own it, pass `month` and `onMonth`, which lets a button outside of the calendar jump to a date. The selection of the browser stays through these renders.
+
+To run a handler on each choice instead, pass `selected` and `onSelect`. The server then owns the selection: a click shows the choice at once, calls `onSelect` with the new selection (a day or `null`, or the list of a range), and the render after it wins. If the handler keeps another day, the calendar goes back to it:
 
 ```php
 <Calendar selected={{ date }} onSelect={{ select }} />
 ```
-
-A click on the selected day clears it and calls `onSelect` with `null`, unless you set `required`. With `mode="range"`, the selection is a list of two days, and an empty list when there's no range: the first click starts the range, and a later click moves the start (a day before the range) or the end (any other day). A click on the start or the end keeps only that day. `month` and `onMonth` work the same way for the month the calendar shows, which lets a button outside of the calendar jump to a date.
 
 shadcn passes DayPicker's props through. Here they're props of `Calendar`:
 
 | shadcn / DayPicker | Phem |
 |---|---|
 | `mode="single"`, `mode="range"` | the same, or `mode={{ SelectionMode.Range }}` |
-| `selected`, `onSelect`, `required` | the same, with strings in place of `Date` objects |
+| `selected`, `onSelect` | `phem:bind`, or the same with strings in place of `Date` objects |
+| `required` | the same |
 | `month`, `defaultMonth`, `onMonthChange` | `month`, `defaultMonth`, `onMonth` |
 | `numberOfMonths={2}` | `months={{ 2 }}` |
 | `captionLayout="dropdown"` | the same, or `captionLayout={{ CaptionLayout.Dropdown }}` |
@@ -501,7 +510,7 @@ A disabled day renders a `disabled` button, and the Previous and Next buttons ar
 To change what a day shows, write the months yourself with the parts: `CalendarMonths`, `CalendarNav` (or `CalendarPrevious` and `CalendarNext`), `CalendarMonth`, `CalendarCaption`, `CalendarGrid`, `CalendarWeekdays`, `CalendarWeeks`, `CalendarWeek` and `CalendarDay`. A part without children renders its default content, so you only write down to the level you change. `MonthGrid::of()` returns the weeks of a month:
 
 ```php
-<Calendar mode="range" selected={{ range }} onSelect={{ select }} month={{ month }} onMonth={{ show }} className="[--cell-size:--spacing(12)]">
+<Calendar mode="range" phem:bind={{ range }} month={{ month }} onMonth={{ show }} className="[--cell-size:--spacing(12)]">
     <CalendarMonths>
         <CalendarNav />
         <CalendarMonth month={{ month }}>
@@ -526,7 +535,7 @@ To change what a day shows, write the months yourself with the parts: `CalendarM
 </Calendar>
 ```
 
-The keyboard is the one of DayPicker, from [`phem-calendar`](controllers.md#move-between-the-days-of-a-calendar-with-the-keyboard). The days have one tab stop: the day that had the focus last, else the selected day, else today. The arrow keys move by a day or a week, <kbd>Home</kbd> and <kbd>End</kbd> go to the ends of the week, and <kbd>PageUp</kbd> and <kbd>PageDown</kbd> move by a month, or by a year with <kbd>Shift</kbd>. A move skips the disabled days and stops at `min` and `max`. When it leaves the months on screen, the calendar shows the month of the new day (through `onMonth` when you own the month) and focuses the day. In your own months, `CalendarDay` renders the parts the controller needs.
+The keyboard is the one of DayPicker, from the same controller. The days have one tab stop: the day that had the focus last, else the selected day, else today. The arrow keys move by a day or a week, <kbd>Home</kbd> and <kbd>End</kbd> go to the ends of the week, and <kbd>PageUp</kbd> and <kbd>PageDown</kbd> move by a month, or by a year with <kbd>Shift</kbd>. A move skips the disabled days and stops at `min` and `max`. When it leaves the months on screen, the calendar shows the month of the new day (through `onMonth` when you own the month) and focuses the day. In your own months, `CalendarDay` renders the parts the controller needs.
 
 One thing DayPicker does isn't here: the calendar is Gregorian only, so shadcn's Persian example has no equivalent.
 

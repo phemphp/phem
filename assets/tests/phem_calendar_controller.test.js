@@ -36,7 +36,7 @@ function iso(date) {
 
 // The grid of a month (`2026-12`), as the server renders it: 6 weeks from Sunday, with the days
 // of the other months in `data-outside` cells.
-function month(name, { selected = null, today = null, disabled = [], prefix = "d" } = {}) {
+function month(name, { selected = null, today = null, disabled = [], prefix = "d", handler = false } = {}) {
   const [year, number] = name.split("-").map(Number)
   const first = new Date(Date.UTC(year, number - 1, 1))
   const start = new Date(first)
@@ -51,8 +51,9 @@ function month(name, { selected = null, today = null, disabled = [], prefix = "d
       const date = iso(at)
       const outside = !date.startsWith(name)
 
-      cells += `<td role="gridcell" ${outside ? "data-outside" : ""} ${date === selected ? 'aria-selected="true"' : ""}>
+      cells += `<td role="gridcell" ${outside ? "data-outside" : ""} ${date === selected ? 'aria-selected="true" data-selected' : ""}>
           <button id="${outside ? "o" : prefix}-${date}" type="button" data-phem-calendar-target="day" data-phem-calendar-date="${date}"
+            ${date === selected ? "data-selected" : ""} ${handler ? `data-phem-on-click="c1.pick" data-phem-args='["${date}"]'` : ""}
             ${date === today ? 'aria-current="date"' : ""} ${disabled.includes(date) ? "disabled" : ""}>${at.getUTCDate()}</button>
         </td>`
     }
@@ -64,8 +65,10 @@ function month(name, { selected = null, today = null, disabled = [], prefix = "d
 }
 
 // A calendar of one month, and a "Save" button out of it that sends an event.
-function calendar(name, options = {}, attributes = "") {
-  return `<div id="calendar" data-controller="phem-calendar" ${attributes}>${month(name, options)}</div>
+function calendar(name, options = {}, attributes = "", fields = "") {
+  const selected = options.selected ? `data-phem-calendar-selected-value="${options.selected}"` : ""
+
+  return `<div id="calendar" data-controller="phem-calendar" ${selected} ${attributes}>${month(name, options)}${fields}</div>
     <button id="save" data-phem-on-click="c1.save">Save</button>`
 }
 
@@ -319,5 +322,219 @@ describe("phem-calendar: a day out of the grid", () => {
     await render(calendar("2026-11"))
 
     expect(document.activeElement.id).toBe("save")
+  })
+})
+
+// The dates of the days and of the cells with an attribute.
+function marked(attribute) {
+  const dates = (selector) => [...document.querySelectorAll(selector)].map((el) => el.getAttribute("data-phem-calendar-date") ?? el.firstElementChild.getAttribute("data-phem-calendar-date"))
+
+  return { days: dates(`#calendar button[${attribute}]`), cells: dates(`#calendar td[${attribute}]`) }
+}
+
+function pick(date) {
+  document.getElementById(`d-${date}`).click()
+}
+
+function selection() {
+  return document.getElementById("calendar").getAttribute("data-phem-calendar-selected-value")
+}
+
+const RANGE = 'data-phem-calendar-mode-value="range"'
+
+describe("phem-calendar: the selection of a day", () => {
+  it("selects a day with a click, with no request", async () => {
+    await mount(calendar("2026-12", {}, "", '<input id="field" type="hidden" name="date" value="" data-phem-calendar-target="hiddenInput">'))
+    const changes = []
+    document.getElementById("calendar").addEventListener("phem-calendar:change", (event) => changes.push(event.detail))
+    const sent = []
+    document.getElementById("field").addEventListener("change", (event) => sent.push(event.target.value))
+
+    pick("2026-12-10")
+
+    expect(selection()).toBe("2026-12-10")
+    expect(marked("data-selected")).toEqual({ days: ["2026-12-10"], cells: ["2026-12-10"] })
+    expect(document.getElementById("d-2026-12-10").parentElement.getAttribute("aria-selected")).toBe("true")
+    expect(marked("data-range-start").days).toEqual([])
+    expect(document.getElementById("field").value).toBe("2026-12-10")
+    expect(sent).toEqual(["2026-12-10"])
+    expect(changes).toEqual([{ value: "2026-12-10", from: "2026-12-10", to: "2026-12-10", source: "programmatic" }])
+    expect(fetch).not.toHaveBeenCalled()
+
+    pick("2026-12-11")
+    expect(marked("data-selected").cells).toEqual(["2026-12-11"])
+    expect(document.querySelectorAll('#calendar [aria-selected="true"]').length).toBe(1)
+  })
+
+  it("clears the selected day with a click, unless it is required", async () => {
+    await mount(calendar("2026-12", { selected: "2026-12-10" }))
+    pick("2026-12-10")
+    expect(selection()).toBe("")
+    expect(marked("data-selected")).toEqual({ days: [], cells: [] })
+    expect(document.querySelectorAll("#calendar [aria-selected]").length).toBe(0)
+
+    await mount(calendar("2026-12", { selected: "2026-12-10" }, 'data-phem-calendar-required-value="true"'))
+    pick("2026-12-10")
+    expect(selection()).toBe("2026-12-10")
+    expect(marked("data-selected").days).toEqual(["2026-12-10"])
+  })
+
+  it("does not select a disabled day", async () => {
+    await mount(calendar("2026-12", { disabled: ["2026-12-10"] }))
+
+    document.getElementById("d-2026-12-10").dispatchEvent(new MouseEvent("click", { bubbles: true }))
+
+    expect(selection()).toBe(null)
+    expect(marked("data-selected").days).toEqual([])
+  })
+
+  it("makes the day of a click the tab stop", async () => {
+    await mount(calendar("2026-12", { today: "2026-12-18" }))
+    pick("2026-12-10")
+
+    await render(calendar("2026-12", { today: "2026-12-18" }))
+
+    expect(tabStops()).toEqual(["d-2026-12-10"])
+  })
+})
+
+describe("phem-calendar: the selection of a range", () => {
+  const fields = `<select id="list" multiple hidden data-phem-calendar-target="hiddenInput"></select>
+    <input id="from" type="hidden" name="stay[from]" value="" data-phem-calendar-target="from">
+    <input id="to" type="hidden" name="stay[to]" value="" data-phem-calendar-target="to">`
+
+  it("starts a range, then moves its start or its end", async () => {
+    await mount(calendar("2026-12", {}, RANGE, fields))
+
+    pick("2026-12-10")
+    expect(selection()).toBe("2026-12-10/2026-12-10")
+    expect(marked("data-range-start").cells).toEqual(["2026-12-10"])
+    expect(marked("data-range-end").cells).toEqual(["2026-12-10"])
+
+    // A day after the start moves the end.
+    pick("2026-12-14")
+    expect(selection()).toBe("2026-12-10/2026-12-14")
+    expect(marked("data-selected").days).toEqual(["2026-12-10", "2026-12-11", "2026-12-12", "2026-12-13", "2026-12-14"])
+    expect(marked("data-range-start")).toEqual({ days: ["2026-12-10"], cells: ["2026-12-10"] })
+    expect(marked("data-range-middle").days).toEqual(["2026-12-11", "2026-12-12", "2026-12-13"])
+    expect(marked("data-range-end")).toEqual({ days: ["2026-12-14"], cells: ["2026-12-14"] })
+    expect(document.getElementById("from").value).toBe("2026-12-10")
+    expect(document.getElementById("to").value).toBe("2026-12-14")
+    expect([...document.getElementById("list").selectedOptions].map((option) => option.value)).toEqual(["2026-12-10", "2026-12-14"])
+
+    // A day before the start moves the start, and a day in the range moves the end.
+    pick("2026-12-08")
+    expect(selection()).toBe("2026-12-08/2026-12-14")
+    pick("2026-12-12")
+    expect(selection()).toBe("2026-12-08/2026-12-12")
+
+    // An end keeps only its day, and the day of a range of one day clears the range.
+    pick("2026-12-12")
+    expect(selection()).toBe("2026-12-12/2026-12-12")
+    pick("2026-12-12")
+    expect(selection()).toBe("")
+    expect(marked("data-selected").days).toEqual([])
+    expect(document.getElementById("from").value).toBe("")
+    expect([...document.getElementById("list").selectedOptions]).toEqual([])
+  })
+
+  it("keeps a required range of one day", async () => {
+    await mount(calendar("2026-12", {}, `${RANGE} data-phem-calendar-selected-value="2026-12-12/2026-12-12" data-phem-calendar-required-value="true"`))
+
+    pick("2026-12-12")
+
+    expect(selection()).toBe("2026-12-12/2026-12-12")
+    expect(marked("data-selected").days).toEqual(["2026-12-12"])
+  })
+
+  it("marks the days of the range of the server render", async () => {
+    await mount(calendar("2026-12", {}, `${RANGE} data-phem-calendar-selected-value="2026-11-28/2026-12-02"`))
+
+    expect(marked("data-selected").days).toEqual(["2026-11-29", "2026-11-30", "2026-12-01", "2026-12-02"])
+    expect(marked("data-range-middle").days).toEqual(["2026-11-29", "2026-11-30", "2026-12-01"])
+    expect(marked("data-range-end").cells).toEqual(["2026-12-02"])
+  })
+})
+
+describe("phem-calendar: the selection and the server", () => {
+  it("keeps the selection of the browser after the morph of an event", async () => {
+    const field = (value) => `<input id="field" type="hidden" name="date" value="${value}" data-phem-calendar-target="hiddenInput">`
+    await mount(calendar("2026-12", { selected: "2026-12-10" }, "", field("2026-12-10")))
+    pick("2026-12-15")
+
+    // The server shows another month: it does not know the day of the browser.
+    await render(calendar("2026-11", { selected: "2026-12-10" }, "", field("2026-12-10")))
+    expect(selection()).toBe("2026-12-15")
+    expect(marked("data-selected").days).toEqual([])
+    expect(document.getElementById("field").value).toBe("2026-12-15")
+
+    await render(calendar("2026-12", { selected: "2026-12-10" }, "", field("2026-12-10")))
+    expect(marked("data-selected")).toEqual({ days: ["2026-12-15"], cells: ["2026-12-15"] })
+    expect(document.querySelectorAll('#calendar [aria-selected="true"]').length).toBe(1)
+  })
+
+  it("takes a new selection of the server render", async () => {
+    await mount(calendar("2026-12", { selected: "2026-12-10" }))
+    pick("2026-12-15")
+
+    await render(calendar("2026-12", { selected: "2026-12-20" }))
+
+    expect(selection()).toBe("2026-12-20")
+    expect(marked("data-selected")).toEqual({ days: ["2026-12-20"], cells: ["2026-12-20"] })
+  })
+
+  it("takes the value of a bound field that the server did not accept", async () => {
+    await mount(calendar("2026-12", { selected: "2026-12-10" }, "", '<input id="field" type="hidden" value="2026-12-10" data-phem-calendar-target="hiddenInput">'))
+    pick("2026-12-15")
+
+    const field = document.getElementById("field")
+    field.value = "2026-12-10"
+    field.dispatchEvent(new Event("phem:reset", { bubbles: true }))
+
+    expect(selection()).toBe("2026-12-10")
+    expect(marked("data-selected").days).toEqual(["2026-12-10"])
+  })
+})
+
+describe("phem-calendar: the optimistic value", () => {
+  const OPTIMISTIC = 'data-phem-calendar-optimistic-value="true"'
+
+  it("shows the choice before the answer, and the server render wins", async () => {
+    await mount(calendar("2026-12", { selected: "2026-12-10", handler: true }, OPTIMISTIC))
+
+    // The server takes the day.
+    respond(calendar("2026-12", { selected: "2026-12-15", handler: true }, OPTIMISTIC))
+    let done = nextDone()
+    pick("2026-12-15")
+    expect(marked("data-selected").days).toEqual(["2026-12-15"])
+    await done
+    await Promise.resolve()
+    expect(fetch).toHaveBeenCalledTimes(1)
+    expect(selection()).toBe("2026-12-15")
+    expect(marked("data-selected").days).toEqual(["2026-12-15"])
+
+    // The server keeps its day: the choice is undone.
+    respond(calendar("2026-12", { selected: "2026-12-15", handler: true }, OPTIMISTIC))
+    done = nextDone()
+    pick("2026-12-20")
+    expect(marked("data-selected").days).toEqual(["2026-12-20"])
+    await done
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(selection()).toBe("2026-12-15")
+    expect(marked("data-selected")).toEqual({ days: ["2026-12-15"], cells: ["2026-12-15"] })
+  })
+
+  it("undoes the choice of an event that fails", async () => {
+    await mount(calendar("2026-12", { selected: "2026-12-10", handler: true }, OPTIMISTIC))
+    vi.spyOn(console, "error").mockImplementation(() => {})
+
+    fetch.mockResolvedValueOnce(new Response("", { status: 500 }))
+    const done = nextDone()
+    pick("2026-12-15")
+    expect(marked("data-selected").days).toEqual(["2026-12-15"])
+    await done
+
+    expect(selection()).toBe("2026-12-10")
+    expect(marked("data-selected").days).toEqual(["2026-12-10"])
   })
 })

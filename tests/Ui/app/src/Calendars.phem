@@ -8,7 +8,7 @@ use Phem\Ui\{Calendar, CalendarMonth, CaptionLayout, MonthGrid, SelectionMode};
 
 use function Phem\Ui\{CalendarCaption, CalendarDay, CalendarGrid, CalendarMonths, CalendarNav, CalendarWeek, CalendarWeekdays, CalendarWeeks};
 
-// A calendar that keeps its selection and its month in its own state.
+// A calendar that keeps its selection in the browser, and its month in its own state.
 #[Component]
 function OwnCalendarDemo(
     SelectionMode $mode = SelectionMode::Single,
@@ -82,6 +82,34 @@ final class OwnedCalendarDemo
                 <Calendar today="2026-12-18" selected={{ date }} onSelect={{ select }} month={{ month }} onMonth={{ show }} captionLayout="dropdown" />
                 <button id="preset" onClick={{ tomorrow }}>Preset</button>
                 <output>{{ date ?? 'none' }}</output>
+            </div>
+        );
+    }
+}
+
+// A calendar whose selection is bound to a state: a day, or the list of the two days of a range.
+#[Component]
+final class BoundCalendarDemo
+{
+    #[Prop] public bool $range = false;
+    #[State] public string $date = '2026-12-10';
+    #[State] public array $days = ['2026-12-08', '2026-12-20'];
+
+    public function preset(): void
+    {
+        $this->date = '2026-12-24';
+    }
+
+    public function render(): Node
+    {
+        return (
+            <div>
+                {% if range %}
+                    <Calendar today="2026-12-18" mode="range" phem:bind={{ days }} />
+                {% else %}
+                    <Calendar today="2026-12-18" phem:bind={{ date }} />
+                {% endif %}
+                <button id="preset" onClick={{ preset }}>Preset</button>
             </div>
         );
     }

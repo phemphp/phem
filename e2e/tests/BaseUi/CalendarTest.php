@@ -19,8 +19,8 @@ use Playwright\Locator\LocatorInterface;
 use function Playwright\Testing\expect;
 
 /**
- * Calendar: the server selects the days and shows the months. The examples use the days of the
- * current year, as the examples of shadcn/ui.
+ * Calendar: the browser selects the days (the `phem-calendar` controller), and the server shows
+ * the months. The examples use the days of the current year, as the examples of shadcn/ui.
  */
 final class CalendarTest extends BaseUiTestCase
 {
@@ -34,6 +34,9 @@ final class CalendarTest extends BaseUiTestCase
         expect($this->cell($demo, $today))->toHaveAttribute('aria-selected', 'true');
         expect($this->day($demo, $today))->toHaveAttribute('aria-current', 'date');
 
+        // A click selects the day in the browser: no request.
+        $page->evaluate('() => { window.sends = 0; document.addEventListener("phem:send", () => window.sends++) }');
+
         $button = $this->day($demo, $other);
         $button->click();
         expect($this->cell($demo, $other))->toHaveAttribute('aria-selected', 'true');
@@ -45,6 +48,16 @@ final class CalendarTest extends BaseUiTestCase
         $page->keyboard()->press('Enter');
         expect($demo->locator('[data-slot="calendar-day"][data-selected]'))->toHaveCount(0);
         expect($button)->toBeFocused();
+        self::assertSame(0, $page->evaluate('() => window.sends'));
+
+        // The selection of the browser stays when the server shows another month and comes back.
+        $button->click();
+        $demo->getByRole('button', ['name' => 'Next month'])->click();
+        expect($demo->locator('[data-slot="calendar-day"][data-selected]:not([data-outside])'))->toHaveCount(0);
+        $demo->getByRole('button', ['name' => 'Previous month'])->click();
+        expect($this->cell($demo, $other))->toHaveAttribute('aria-selected', 'true');
+        expect($demo->locator('[data-slot="calendar-day"][data-selected]'))->toHaveCount(1);
+        self::assertSame(2, $page->evaluate('() => window.sends'));
     }
 
     public function testTheButtonsShowTheNextAndThePreviousMonths(): void
