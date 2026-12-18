@@ -13,7 +13,10 @@ declare(strict_types=1);
 
 namespace Phem\Ui;
 
-/** The alignment of a popup on the other axis of its side. */
+/**
+ * The alignment of a popup on the other axis of its side, and the place where a slide of a
+ * carousel stops in its viewport.
+ */
 enum Align: string
 {
     case Start = 'start';

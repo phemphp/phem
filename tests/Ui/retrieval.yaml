@@ -58,6 +58,8 @@
   expect: [Phem\Ui\Pagination]
 - query: loading placeholder
   expect: [Phem\Ui\Skeleton]
+- query: carousel of slides
+  expect: [Phem\Ui\Carousel]
 
 # The examples.
 - query: open a dialog from a menu item
@@ -118,3 +120,7 @@
   expect: [Phem\Ui\Examples\TableSelectionDemo]
 - query: bind a checkbox group to a list state
   expect: [Phem\Ui\Examples\CheckboxGroupBoundDemo]
+- query: image slideshow with autoplay
+  expect: [Phem\Ui\Examples\CarouselAutoplayDemo]
+- query: vertical carousel
+  expect: [Phem\Ui\Examples\CarouselOrientationDemo]

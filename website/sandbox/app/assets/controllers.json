@@ -171,6 +171,10 @@
             "drawer-provider": {
                 "enabled": true,
                 "fetch": "lazy"
+            },
+            "carousel": {
+                "enabled": true,
+                "fetch": "lazy"
             }
         }
     },
