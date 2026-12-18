@@ -28,6 +28,40 @@ final class BasicsTest extends BaseUiTestCase
         expect($button)->toBeFocused();
     }
 
+    public function testBreadcrumbShowsThePathToTheCurrentPage(): void
+    {
+        $page = $this->visitComponent('breadcrumb');
+        $nav = $page->getByRole('navigation', ['name' => 'Basic breadcrumb']);
+
+        // The separators are not items for a screen reader.
+        expect($nav->getByRole('listitem'))->toHaveCount(3);
+        expect($nav->getByRole('link', ['name' => 'Home']))->toHaveAttribute('href', '#');
+
+        // The current page is not a link of the page: no keyboard focus.
+        $current = $nav->getByRole('link', ['name' => 'Breadcrumb', 'exact' => true]);
+        expect($current)->toHaveAttribute('aria-current', 'page');
+        expect($current)->toHaveAttribute('aria-disabled', 'true');
+        self::assertSame('SPAN', $current->evaluate('el => el.tagName'));
+
+        $caret = $nav->locator('[data-slot="breadcrumb-separator"] svg')->first();
+        self::assertSame(14, $caret->evaluate('el => el.getBoundingClientRect().width'));
+        self::assertSame('none', $caret->evaluate('el => getComputedStyle(el).rotate'));
+    }
+
+    public function testBreadcrumbCaretPointsToTheLeftInARightToLeftText(): void
+    {
+        $page = $this->visitComponent('breadcrumb');
+        $nav = $page->getByRole('region', ['name' => 'RTL', 'exact' => true])->getByRole('navigation');
+
+        expect($nav)->toHaveAttribute('dir', 'rtl');
+        self::assertSame('180deg', $nav->locator('[data-slot="breadcrumb-separator"] svg')->first()->evaluate('el => getComputedStyle(el).rotate'));
+
+        // The first item is on the right.
+        $first = $nav->getByRole('listitem')->first()->evaluate('el => el.getBoundingClientRect().left');
+        $last = $nav->getByRole('listitem')->last()->evaluate('el => el.getBoundingClientRect().left');
+        self::assertGreaterThan($last, $first);
+    }
+
     public function testButtonRenderedAsAnotherTag(): void
     {
         $page = $this->visitComponent('button');
