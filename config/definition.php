@@ -14,6 +14,8 @@ declare(strict_types=1);
 namespace Symfony\Component\Config\Definition\Configurator;
 
 use Phem\DependencyInjection\TailwindTheme;
+use Phem\Image\ImageTags;
+use Phem\Image\Srcset;
 use Phem\Pwa\WebAppManifest;
 use Phem\ToastType;
 use Symfony\Component\HttpClient\HttpClient;
@@ -227,6 +229,41 @@ return static function (DefinitionConfigurator $definition): void {
                             ->end()
                         ->end()
                     ->end()
+                ->end()
+            ->end()
+            ->arrayNode('images')
+                ->info('The <Image> tag (see Phem\\Image): where the copies of an image at each width come from, for its srcset')
+                ->addDefaultsIfNotSet()
+                ->children()
+                    ->scalarNode('url')
+                        ->info('A URL template of a CDN or an image server, with {src} (the public URL of the asset), {width} and {quality}. Null: no srcset, unless "urls" is set.')
+                        ->example('/cdn-cgi/image/width={width},quality={quality},format=auto{src}')
+                        ->defaultNull()
+                        ->validate()
+                            ->ifTrue(static fn (mixed $url): bool => \is_string($url) && (!str_contains($url, '{src}') || !str_contains($url, '{width}')))
+                            ->thenInvalid('The image URL template %s needs "{src}" and "{width}".')
+                        ->end()
+                    ->end()
+                    ->scalarNode('urls')
+                        ->info('The id of a Phem\\Image\\ImageUrls service that gives the URL of an image at a width (LiipImagine, Glide, a signed CDN). Null: the "url" template, or no srcset.')
+                        ->defaultNull()
+                    ->end()
+                    ->arrayNode('widths')
+                        ->info('The widths of the screens, in pixels: the srcset of a full-width image, and of a constrained image on a smaller screen')
+                        ->integerPrototype()->min(1)->end()
+                        ->defaultValue(Srcset::WIDTHS)
+                        ->requiresAtLeastOneElement()
+                    ->end()
+                    ->integerNode('quality')
+                        ->info('The quality of the copies, from 1 to 100, when an <Image> gives none')
+                        ->defaultValue(ImageTags::QUALITY)
+                        ->min(1)
+                        ->max(100)
+                    ->end()
+                ->end()
+                ->validate()
+                    ->ifTrue(static fn (array $images): bool => null !== $images['url'] && null !== $images['urls'])
+                    ->thenInvalid('Set phem.images.url or phem.images.urls, not both.')
                 ->end()
             ->end()
             ->arrayNode('toast')

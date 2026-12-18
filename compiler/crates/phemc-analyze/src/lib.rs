@@ -92,6 +92,14 @@ pub const DYNAMIC: &str = "Phem\\Dynamic";
 /// `phem_head` filter in the template of its parent, and the document prints the tags with
 /// `{{ head() }}`.
 pub const HEAD: &str = "Phem\\Head";
+/// The built-in image: `<Image src="images/hero.jpg" alt="…" priority />`. phemc compiles it to
+/// `phem_image()` and an `<img>` in the template of its parent: the runtime gives the size, the
+/// `srcset`, the lazy loading and the preload (see `Phem\Image`).
+pub const IMAGE: &str = "Phem\\Image";
+/// The props of `<Image>`. The other attributes go to the `<img>`.
+pub const IMAGE_PROPS: [&str; 8] = ["src", "alt", "width", "height", "layout", "sizes", "quality", "priority"];
+/// The values of the `layout` prop of `<Image>` (see `Phem\ImageLayout`).
+pub const IMAGE_LAYOUTS: [&str; 3] = ["constrained", "fixed", "full-width"];
 /// The type of a prop that takes a #[State] property of the parent: `<TextField phem:bind={{ query }} />`.
 pub const BOUND: &str = "Phem\\Bound";
 /// The type of a property whose items live only in the browser: `<ul phem:feed={{ messages }}>`.
@@ -897,6 +905,26 @@ pub fn builtins() -> Vec<ComponentDef> {
         decl: 0,
         inputs: vec![],
     }, ComponentDef {
+        fqcn: IMAGE.into(),
+        kind: Kind::Function,
+        file: String::new(),
+        path: String::new(),
+        template: None,
+        props: IMAGE_PROPS.iter().map(|p| p.to_string()).collect(),
+        slots: Vec::new(),
+        required: vec!["src".into(), "alt".into()],
+        rest: true,
+        open: false,
+        bound: Vec::new(),
+        types: BTreeMap::new(),
+        contexts: Vec::new(),
+        provides: Vec::new(),
+        page: false,
+        routed: false,
+        replaces: None,
+        decl: 0,
+        inputs: vec![],
+    }, ComponentDef {
         fqcn: HEAD.into(),
         kind: Kind::Function,
         file: String::new(),
@@ -921,13 +949,13 @@ pub fn builtins() -> Vec<ComponentDef> {
 
 /// Whether a component is a built-in component of Phem (see `builtins()`).
 pub fn is_builtin(fqcn: &str) -> bool {
-    fqcn == ROOT || fqcn == SUSPENSE || fqcn == ERROR_BOUNDARY || fqcn == DYNAMIC || fqcn == HEAD
+    fqcn == ROOT || fqcn == SUSPENSE || fqcn == ERROR_BOUNDARY || fqcn == DYNAMIC || fqcn == HEAD || fqcn == IMAGE
 }
 
-/// Whether a built-in component compiles in the template of its parent (`<Dynamic>`, `<Head>`):
-/// the runtime does not know it.
+/// Whether a built-in component compiles in the template of its parent (`<Dynamic>`, `<Head>`,
+/// `<Image>`): the runtime does not know it.
 pub fn is_inline(fqcn: &str) -> bool {
-    fqcn == DYNAMIC || fqcn == HEAD
+    fqcn == DYNAMIC || fqcn == HEAD || fqcn == IMAGE
 }
 
 pub fn registry<'a>(files: impl IntoIterator<Item = &'a FileInfo>) -> (Registry, Vec<(String, Diagnostic)>) {

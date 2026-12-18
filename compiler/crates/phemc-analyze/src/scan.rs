@@ -94,7 +94,7 @@ impl FileInfo {
         Some(self.resolve_class(t))
     }
 
-    /// Whether a component tag is `<Dynamic>` or `<Head>`: phemc compiles it in the template of
+    /// Whether a component tag is `<Dynamic>`, `<Head>` or `<Image>`: phemc compiles it in the template of
     /// its parent, so its children are in the markup of its parent, not in a slot.
     pub fn is_inline(&self, name: &str) -> bool {
         crate::is_inline(&self.resolve_component(name))

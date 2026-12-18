@@ -45,6 +45,8 @@ pub struct Lowerer<'a> {
     bound_select: Option<String>,
     /// The number of `<Dynamic>` elements with children: each one captures them in its own variable.
     dynamics: usize,
+    /// The `<Image>` tags of the file: the number of the next `_phem_image_N` variable.
+    images: usize,
     /// The number of elements with `phem:error`: each one keeps its error in its own variable.
     errors: usize,
     /// The Twig code of the `key` of the last element whose attributes lowered (see key_scope()).
@@ -85,7 +87,7 @@ pub struct Lowerer<'a> {
 
 impl<'a> Lowerer<'a> {
     pub fn new(info: &'a FileInfo, reg: &'a Registry, enums: &'a Enums, replacements: &'a Replacements) -> Self {
-        Self { info, reg, enums, replacements, classes: ClassNames::new(info, reg, enums), owner: None, diags: vec![], slots: vec![], slots_defined: HashSet::new(), title_scopes: 0, in_head: false, components: 0, class: None, scope_text: "", params: &[], bound_select: None, dynamics: 0, errors: 0, last_key: None, key_site: key_site(&info.rel), key_sites: 0, skip_described_by: false, skip_owned: None, twig_bound: vec![], loops: 0, in_feed_item: false, feeds: HashSet::new(), calls_methods: false, in_handler: false, handler_off: String::new(), off_vars: HashMap::new(), offs: 0, control_attrs: false }
+        Self { info, reg, enums, replacements, classes: ClassNames::new(info, reg, enums), owner: None, diags: vec![], slots: vec![], slots_defined: HashSet::new(), title_scopes: 0, in_head: false, components: 0, class: None, scope_text: "", params: &[], bound_select: None, dynamics: 0, images: 0, errors: 0, last_key: None, key_site: key_site(&info.rel), key_sites: 0, skip_described_by: false, skip_owned: None, twig_bound: vec![], loops: 0, in_feed_item: false, feeds: HashSet::new(), calls_methods: false, in_handler: false, handler_off: String::new(), off_vars: HashMap::new(), offs: 0, control_attrs: false }
     }
 
     pub fn lower_root(&mut self, node: &Node, slots: Vec<String>) -> String {
@@ -2040,6 +2042,11 @@ impl<'a> Lowerer<'a> {
             return;
         }
 
+        if fqcn == phemc_analyze::IMAGE {
+            self.image(e, out);
+            return;
+        }
+
         // A page renders at its URL, with its document: it has no props, and it is not a tag.
         if def.page {
             self.error(codes::PAGE_AS_TAG, format!("`<{}>` is a page, and a page cannot be a tag", e.name), e.name_span).help =
@@ -2361,6 +2368,123 @@ impl<'a> Lowerer<'a> {
                 Node::Block(b) => b.branches.iter().for_each(|branch| self.head_components(&branch.children)),
                 _ => {}
             }
+        }
+    }
+
+    /// `<Image src="images/hero.jpg" alt="…" priority />`: an `<img>` with the size, the
+    /// `srcset`, the lazy loading and the preload that the runtime gives (see `Phem\Image`). It is
+    /// an element in the template, not a component with a fiber, so the id of its component goes
+    /// on it, as on a static element. Its props go to phem_image(), and the other attributes go
+    /// to phem_attrs() after the attributes of the runtime: they win.
+    ///
+    /// `{% set _phem_image_0 = phem_image({'src': …, 'alt': …}) %}{{ _phem_image_0.preload }}<img {{ phem_attrs(_phem_image_0.attributes, {…}) }}>`
+    fn image(&mut self, e: &Element, out: &mut String) {
+        let mut props = Vec::new();
+        let mut given: HashMap<String, Span> = HashMap::new();
+        let mut attrs = Vec::new();
+        let mut url: Option<Span> = None;
+        for a in &e.attrs {
+            match &a.kind {
+                AttrKind::Plain { name, name_span, .. } if name == BIND => {
+                    self.error(codes::INVALID_BIND, "`phem:bind` is for a form field, not an `<Image>`", *name_span).help = Some("remove it".into());
+                }
+                AttrKind::Plain { name, name_span, .. } if name == ERROR => {
+                    self.error(codes::INVALID_ERROR, "`phem:error` is not supported on an `<Image>`", *name_span).help = Some("remove it".into());
+                }
+                AttrKind::Plain { name, name_span, .. } if name == FEED => {
+                    self.error(codes::INVALID_FEED, "`phem:feed` is not supported on an `<Image>`", *name_span).help = Some("remove it".into());
+                }
+                AttrKind::Plain { name, name_span, value } if phemc_analyze::IMAGE_PROPS.contains(&name.as_str()) => {
+                    if given.insert(name.clone(), *name_span).is_some() {
+                        self.error(codes::BAD_ATTRIBUTE, format!("`<{}>` has two `{name}` attributes", e.name), *name_span).help = Some(format!("keep one `{name}`"));
+                        continue;
+                    }
+
+                    // `priority` is a flag, and the other props take a value.
+                    match (name.as_str(), value) {
+                        ("priority", AttrValue::Quoted { .. }) => {
+                            self.error(codes::BAD_ATTRIBUTE, format!("the `priority` of `<{}>` takes no text", e.name), a.span).help =
+                                Some("write `priority`, or `priority={{ isFirst }}`".into());
+                        }
+                        (_, AttrValue::None) if name != "priority" => {
+                            self.error(codes::BAD_ATTRIBUTE, format!("the `{name}` of `<{}>` needs a value", e.name), a.span).help = Some(format!("write `{name}=\"…\"` or `{name}={{{{ … }}}}`"));
+                        }
+                        _ => {}
+                    }
+
+                    let literal = match value {
+                        AttrValue::Quoted { parts, .. } if !has_expr(parts) => Some(parts.iter().map(|p| if let StrPart::Lit(s) = p { s.as_str() } else { "" }).collect::<String>()),
+                        _ => None,
+                    };
+
+                    if let Some(text) = &literal {
+                        self.check_image_literal(&e.name, name, text, a.span);
+                        if name == "src" && is_image_url(text) {
+                            url = Some(a.span);
+                        }
+                    }
+
+                    let v = match value {
+                        AttrValue::None => "true".to_string(),
+                        AttrValue::Expr(x) => format!("({})", self.expr_code(x)),
+                        AttrValue::Quoted { parts, .. } => self.quoted_expr(parts, a.span),
+                    };
+
+                    props.push(format!("{}: {v}", php_str(name)));
+                }
+                _ => attrs.push(a.clone()),
+            }
+        }
+
+        for name in ["src", "alt"] {
+            if !given.contains_key(name) {
+                let help = if name == "alt" { "describe the image: `alt=\"Our team at the summit\"`, or `alt=\"\"` for a decorative image" } else { "give the logical path of an asset, or a URL: `src=\"images/hero.jpg\"`" };
+                self.error(codes::UNKNOWN_PROP, format!("`<{}>` needs the prop `{name}`", e.name), e.name_span).help = Some(help.into());
+            }
+        }
+
+        // The runtime reads the size of the file of an asset only: a URL needs both.
+        if let Some(span) = url.filter(|_| !given.contains_key("width") || !given.contains_key("height")) {
+            self.error(codes::BAD_ATTRIBUTE, format!("`<{}>` with a URL needs `width` and `height`", e.name), span).help =
+                Some("give the size of the image: `width={{ 48 }} height={{ 48 }}`, or use the logical path of an AssetMapper asset".into());
+        }
+
+        if let Some(child) = e.children.iter().find(|c| !c.is_blank() && !matches!(c, Node::TwigComment(_))) {
+            self.error(codes::BAD_ATTRIBUTE, format!("`<{}>` is an `<img>`: it has no children", e.name), child.span()).help = Some(format!("close it: `<{} ... />`", e.name));
+        }
+
+        self.check_modifiers(e);
+
+        let var = format!("_phem_image_{}", self.images);
+        self.images += 1;
+        out.push_str(&format!("{{% set {var} = phem_image({{{}}}) %}}{{{{ {var}.preload }}}}<img", props.join(", ")));
+
+        // The attributes of the runtime first: the attributes of the markup replace them.
+        let runtime = format!("{var}.attributes");
+        if attrs.is_empty() {
+            out.push_str(&format!(" {{{{ phem_attrs({runtime}) }}}}"));
+        } else {
+            let mut attrs_out = String::new();
+            self.merged_attrs(&attrs, &[], &mut attrs_out);
+            out.push_str(&attrs_out.replacen("phem_attrs(", &format!("phem_attrs({runtime}, "), 1));
+        }
+
+        out.push('>');
+    }
+
+    /// The checks of a literal prop of `<Image>`: a size, a quality and a layout.
+    fn check_image_literal(&mut self, tag: &str, name: &str, text: &str, span: Span) {
+        match name {
+            "width" | "height" | "quality" if !text.bytes().all(|b| b.is_ascii_digit()) || text.is_empty() || text.trim_start_matches('0').is_empty() => {
+                self.error(codes::BAD_ATTRIBUTE, format!("the `{name}` of `<{tag}>` is a positive integer, `{text}` given"), span).help = Some(format!("write `{name}={{{{ 400 }}}}`"));
+            }
+            "quality" if text.parse::<u32>().is_ok_and(|q| q > 100) => {
+                self.error(codes::BAD_ATTRIBUTE, format!("the `quality` of `<{tag}>` is from 1 to 100, `{text}` given"), span).help = Some("write `quality={{ 75 }}`".into());
+            }
+            "layout" if !phemc_analyze::IMAGE_LAYOUTS.contains(&text) => {
+                self.error(codes::UNKNOWN_ENUM_VALUE, format!("`<{tag}>` has no layout `{text}`"), span).help = Some(format!("its values are: {}", phemc_analyze::IMAGE_LAYOUTS.join(", ")));
+            }
+            _ => {}
         }
     }
 
@@ -3158,6 +3282,17 @@ fn plain(a: &Attr) -> Option<(&str, &AttrValue)> {
 /// Their handlers get the value of `disabled` (see `handler_off()` and PhemRuntime::controlAttrs()).
 fn is_control(tag: &str) -> bool {
     matches!(tag.to_ascii_lowercase().as_str(), "button" | "input" | "select" | "textarea")
+}
+
+/// Whether the `src` of an `<Image>` is a URL, not the logical path of an asset (see
+/// `Phem\Image\ImageTags::isUrl()`).
+fn is_image_url(src: &str) -> bool {
+    if src.starts_with('/') {
+        return true;
+    }
+
+    let scheme = src.split(':').next().unwrap_or("");
+    src.contains(':') && scheme.chars().next().is_some_and(|c| c.is_ascii_alphabetic()) && scheme.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '+' | '.' | '-'))
 }
 
 /// `onclick`, `ONLOAD`: an HTML event attribute with inline script, not a handler (`onClick`).

@@ -255,7 +255,7 @@ A few rules to keep in mind:
 
 ### Preload Resources
 
-A font, a hero image or a CDN that a component needs is found late: the browser sees it only when it reads the CSS or reaches the tag. Put a `<link rel="preload">` or `<link rel="preconnect">` in the component's `<Head>`, and the browser starts loading it from the page's `<head>`:
+A font, a hero image or a CDN that a component needs is found late: the browser sees it only when it reads the CSS or reaches the tag. Put a `<link rel="preload">` or `<link rel="preconnect">` in the component's `<Head>`, and the browser starts loading it from the page's `<head>`. For the main image of a page, use [`<Image priority>`](images.md#load-the-main-image-first), which writes the preload for you:
 
 ```php
 use Phem\Attribute\Component;

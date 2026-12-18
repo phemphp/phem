@@ -1446,6 +1446,30 @@ pub fn builtin_components() -> Vec<Component> {
         error_pages: vec![],
         signature: "final class Head\n{\n    public ?Html $children = null;\n}".into(),
         doc: Some("The `<title>`, `<meta>` and `<link>` tags of the page. It renders a `<template data-phem-head>` where it stands, and the document prints the winning tags with `{{ head() }}`. The deepest `<title>` wins, and so does the deepest `<meta>` with the same `name`, `property`, `http-equiv` or `charset`. An event that renders it again updates the tags in the browser."),
+    }, Component {
+        kind: ComponentKind::Class,
+        name: "Image".into(),
+        fqn: "Phem\\Image".into(),
+        page: false,
+        props: vec![
+            Prop { name: "src".into(), ty: "string".into(), default: None, required: true },
+            Prop { name: "alt".into(), ty: "string".into(), default: None, required: true },
+            Prop { name: "width".into(), ty: "?int".into(), default: Some("null".into()), required: false },
+            Prop { name: "height".into(), ty: "?int".into(), default: Some("null".into()), required: false },
+            Prop { name: "layout".into(), ty: "ImageLayout".into(), default: Some("ImageLayout::Constrained".into()), required: false },
+            Prop { name: "sizes".into(), ty: "?string".into(), default: Some("null".into()), required: false },
+            Prop { name: "quality".into(), ty: "?int".into(), default: Some("null".into()), required: false },
+            Prop { name: "priority".into(), ty: "bool".into(), default: Some("false".into()), required: false },
+        ],
+        slots: vec![],
+        children: false,
+        rest: true,
+        offset: None,
+        span: None,
+        replaces: None,
+        error_pages: vec![],
+        signature: "final class Image\n{\n    public string $src;\n    public string $alt;\n    public ?int $width = null;\n    public ?int $height = null;\n    public ImageLayout $layout = ImageLayout::Constrained;\n    public ?string $sizes = null;\n    public ?int $quality = null;\n    public bool $priority = false;\n}".into(),
+        doc: Some("An `<img>` with its size, `srcset`, `sizes`, lazy loading and async decoding. `src` is the logical path of an AssetMapper asset (Phem reads its size from the file) or a URL with `width` and `height`. `layout` is `constrained` (at most `width`), `fixed` or `full-width`. `priority` marks the LCP image: it loads first, with a preload in the `<head>`, the `Link` header and the 103 Early Hints. The `srcset` needs `phem.images.url` or `phem.images.urls`. The other attributes go to the `<img>`."),
     }]
 }
 

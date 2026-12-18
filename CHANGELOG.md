@@ -8,6 +8,22 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- A built-in `<Image>` (`Phem\Image`) renders an `<img>` with everything a fast page needs (#68).
+  For an AssetMapper asset (`src="images/hero.jpg"`), Phem reads the `width` and `height` from the
+  file (cached in the `cache.phem.images` pool, and swapped for a JPEG that its EXIF orientation
+  turns sideways), so the page doesn't shift when the image loads; a URL needs both sizes. The URL
+  of an asset is the URL of `asset()` when symfony/asset is installed. Every image gets
+  `loading="lazy"` and `decoding="async"`. With `priority`, the image loads eagerly with
+  `fetchpriority="high"`, and a `<link rel="preload" as="image">` goes in the page's `<head>`, its
+  `Link` header and the `103 Early Hints` of its route. Set `phem.images.url` to a URL template of a
+  CDN or an image server (`/cdn-cgi/image/width={width},quality={quality},format=auto{src}`), or
+  `phem.images.urls` to your own `Phem\Image\ImageUrls` service, and each image also gets a `srcset`
+  and a `sizes` from its `layout` (`constrained`, `fixed` or `full-width`, see `Phem\ImageLayout`),
+  with `phem.images.widths` and `phem.images.quality`. An SVG gets no `srcset`, and a `data:` image
+  no preload. phemc compiles the tag to an `<img>` in the template of its parent, and reports a
+  missing `src` or `alt` (E011), a `layout` that doesn't exist (E018), and a literal URL without
+  both sizes, a size that isn't a positive integer, a quoted `priority`, a prop with no value, or
+  children (E032).
 - `#[On]` updates other components of the page after a handler (#67). A handler dispatches a
   domain event, with the Symfony EventDispatcher or a Messenger bus, and each component of the
   page with `#[On(CartChanged::class)]` hears it in the same request: the method runs, then the

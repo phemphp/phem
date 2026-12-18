@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.29.0
+
+- Completion, hover docs and an import fix for the built-in `<Image>` (`Phem\Image`): an `<img>`
+  with the size of its asset, lazy loading, a `srcset` and, with `priority`, a preload.
+- The language server reports a missing `src` or `alt` of `<Image>` (E011), a `layout` that isn't
+  `constrained`, `fixed` or `full-width` (E018), and a literal URL without `width` and `height`, a
+  size that isn't a positive integer, a quoted `priority`, a prop with no value, or children
+  (E032).
+
 ## 0.28.0
 
 - Completion and hover docs for `phem:stream="name"` and `phem:cancel={{ handler }}`, the target

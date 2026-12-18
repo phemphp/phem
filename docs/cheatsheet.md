@@ -73,6 +73,7 @@ function CounterPage(): Node
 | `<a href={{ path(PhotoPage, {id: 42}) }} phem:modal>` | Opens the linked page in a modal and updates the URL |
 | `<a href={{ path(CheckoutPage) }} phem:prefetch="mount">` | Loads the linked page when the link shows. `{{ false }}` turns the prefetch on hover off |
 | `{{ path(AboutPage) }}`, `{{ OrderStatus.Paid }}` | A class name in markup. Import it with `use` |
+| `<Image src="images/hero.jpg" alt="Hero" priority />` | An `<img>` with the size of the asset, lazy loading and a `srcset`. `priority` preloads the main image of the page |
 | `<Head><title>Home</title></Head>`, `{{ head() }}` | A page's title and meta tags. The document prints them with `{{ head() }}` in `<head>`, and the deepest tag wins |
 
 ## Follow the Rules

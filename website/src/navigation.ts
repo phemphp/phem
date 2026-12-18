@@ -33,6 +33,7 @@ export const navigation: NavGroup[] = [
             { slug: 'forms', label: 'Forms' },
             { slug: 'feeds', label: 'Feeds' },
             { slug: 'styling', label: 'Styling' },
+            { slug: 'images', label: 'Images' },
             { slug: 'client-side', label: 'Client-Side' },
             { slug: 'controllers', label: 'Controllers' },
             { slug: 'real-time', label: 'Real-Time' },
