@@ -1,0 +1,21 @@
+<?phem
+
+namespace Phem\Ui;
+
+use Phem\Attribute\Component;
+use Phem\{Html, Node};
+
+/**
+ * A placeholder that shows while content loads: the Skeleton of shadcn/ui (Base UI has none).
+ * Give it the size and the shape of the content with `className`.
+ *
+ * It renders a `<div>`: do not put it in a `<p>`, because the browser moves a `<div>` out of a
+ * paragraph. The pulse stops for a user who prefers reduced motion.
+ *
+ * @aliases loading placeholder, content loader, shimmer
+ */
+#[Component]
+function Skeleton(?Html $children = null, mixed ...$rest): Node
+{
+    return <div data-slot="skeleton" className={{ classes('animate-pulse rounded-control bg-muted motion-reduce:animate-none') }} {{ ...rest }}>{{ children }}</div>;
+}
