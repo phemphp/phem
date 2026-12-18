@@ -263,6 +263,12 @@
                 "main": "dist/phem_drawer_provider_controller.js",
                 "fetch": "lazy",
                 "enabled": false
+            },
+            "carousel": {
+                "name": "phem-carousel",
+                "main": "dist/phem_carousel_controller.js",
+                "fetch": "lazy",
+                "enabled": false
             }
         },
         "importmap": {

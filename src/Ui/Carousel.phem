@@ -1,0 +1,200 @@
+<?phem
+
+namespace Phem\Ui;
+
+use Phem\Attribute\{Component, Context, Prop, Provide};
+use Phem\{Html, Node};
+
+/**
+ * Slides that scroll one at a time, with a swipe, buttons and the arrow keys. Base UI has no
+ * carousel: the anatomy and the look come from shadcn/ui, on the `phem-carousel` controller
+ * (a native scroll container with CSS scroll snap, in place of Embla).
+ *
+ * The size of a slide is a `basis-*` class on its CarouselItem. The space between the slides is
+ * the `--carousel-gap` variable (`className="[--carousel-gap:0.25rem]"`). Give the buttons an
+ * `aria-label`. For a right-to-left carousel, set `dir="rtl"`.
+ *
+ * @aliases slider, slideshow, gallery, image slider, swiper
+ */
+#[Component, Provide]
+class Carousel
+{
+    #[Prop] public Orientation $orientation = Orientation::Horizontal;
+    /** Where a slide stops in the viewport: Embla `align`. */
+    #[Prop] public Align $align = Align::Center;
+    /** "Next" on the last slide goes to the first slide, and "previous" on the first to the last. */
+    #[Prop] public bool $loop = false;
+    /** The selected slide (from 0). A render with a new value scrolls to it. */
+    #[Prop] public int $index = 0;
+    /** The time (ms) between two slides. 0 is no autoplay. */
+    #[Prop] public int $autoplay = 0;
+    #[Prop] public ?Html $children = null;
+    #[Prop(rest: true)] public array $attrs = [];
+
+    public function vertical(): bool
+    {
+        return Orientation::Vertical === $this->orientation;
+    }
+
+    /** Whether the server render shows the "previous" button as disabled. */
+    public function atStart(): bool
+    {
+        return !$this->loop && $this->index <= 0;
+    }
+
+    public function render(): Node
+    {
+        $vertical = $this->vertical();
+        $center = Align::Center === $this->align;
+
+        // `loop` is the variable of a `for` loop in the markup.
+        $wraps = $this->loop;
+
+        return (
+            <div
+                data-slot="carousel"
+                role="region"
+                aria-roledescription="carousel"
+                data-controller="phem-carousel"
+                data-orientation={{ orientation.value }}
+                data-phem-carousel-index-value={{ index > 0 ? index : null }}
+                data-phem-carousel-orientation-value={{ vertical ? orientation.value : null }}
+                data-phem-carousel-align-value={{ center ? null : align.value }}
+                data-phem-carousel-loop-value={{ wraps ? 'true' : null }}
+                data-phem-carousel-autoplay-value={{ autoplay > 0 ? autoplay : null }}
+                className={{ classes('relative [--carousel-gap:1rem]') }}
+                {{ ...attrs }}
+            >
+                {{ children }}
+            </div>
+        );
+    }
+}
+
+/**
+ * The element that scrolls, with the slides. `className` and the other attributes go to the
+ * element in it that holds the CarouselItem parts, as in shadcn/ui: give a vertical carousel its
+ * height there (`className="h-[270px]"`).
+ */
+#[Component]
+function CarouselContent(#[Context] Carousel $carousel, ?Html $children = null, mixed ...$rest): Node
+{
+    $vertical = $carousel->vertical();
+
+    return (
+        <div
+            data-slot="carousel-content"
+            data-phem-carousel-target="viewport"
+            className={{ classes('snap-mandatory scroll-smooth motion-reduce:scroll-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden data-dragging:cursor-grabbing data-dragging:snap-none data-dragging:scroll-auto data-dragging:select-none', vertical ? 'snap-y overflow-x-hidden overflow-y-auto' : 'snap-x overflow-x-auto overflow-y-hidden') }}
+        >
+            <div data-slot="carousel-track" className={{ classes('flex', vertical ? '-mt-(--carousel-gap) flex-col' : '-ms-(--carousel-gap)') }} {{ ...rest }}>{{ children }}</div>
+        </div>
+    );
+}
+
+/** A slide. Set its size with a `basis-*` class: `basis-full` is the default. */
+#[Component]
+function CarouselItem(#[Context] Carousel $carousel, ?Html $children = null, mixed ...$rest): Node
+{
+    $snap = match ($carousel->align) {
+        Align::Start => 'snap-start',
+        Align::Center => 'snap-center',
+        Align::End => 'snap-end',
+    };
+
+    // The negative `scroll-margin` takes the padding out of the snap area: the content of the
+    // slide stops at the edge of the viewport.
+    $gap = $carousel->vertical() ? 'pt-(--carousel-gap) -scroll-mt-(--carousel-gap)' : 'ps-(--carousel-gap) -scroll-ms-(--carousel-gap)';
+
+    return (
+        <div
+            data-slot="carousel-item"
+            data-phem-carousel-target="item"
+            role="group"
+            aria-roledescription="slide"
+            className={{ classes('min-w-0 shrink-0 grow-0 basis-full', snap, gap) }}
+            {{ ...rest }}
+        >
+            {{ children }}
+        </div>
+    );
+}
+
+/**
+ * The button of the previous slide: a Button with a caret, or your children. Give it an
+ * `aria-label`. On the first slide of a carousel with no `loop`, it is `aria-disabled` and
+ * keeps the focus.
+ */
+#[Component]
+function CarouselPrevious(#[Context] Carousel $carousel, ?Html $children = null, mixed ...$rest): Node
+{
+    $vertical = $carousel->vertical();
+    $disabled = $carousel->atStart();
+
+    return (
+        <Button
+            data-slot="carousel-previous"
+            data-phem-carousel-target="previous"
+            aria-disabled={{ disabled ? 'true' : null }}
+            data-disabled={{ disabled ? '' : null }}
+            className={{ classes('absolute size-control rounded-full p-0 touch-manipulation', vertical ? 'inset-x-0 -top-12 mx-auto' : 'inset-y-0 -start-12 my-auto') }}
+            {{ ...rest }}
+        >
+            {% if children is not null %}
+                {{ children }}
+            {% elseif vertical %}
+                <CaretUpIcon />
+            {% else %}
+                <CaretLeftIcon className="rtl:rotate-180" />
+            {% endif %}
+        </Button>
+    );
+}
+
+/**
+ * The button of the next slide: a Button with a caret, or your children. Give it an
+ * `aria-label`. On the last slide of a carousel with no `loop`, the controller makes it
+ * `aria-disabled`.
+ */
+#[Component]
+function CarouselNext(#[Context] Carousel $carousel, ?Html $children = null, mixed ...$rest): Node
+{
+    $vertical = $carousel->vertical();
+
+    return (
+        <Button
+            data-slot="carousel-next"
+            data-phem-carousel-target="next"
+            className={{ classes('absolute size-control rounded-full p-0 touch-manipulation', vertical ? 'inset-x-0 -bottom-12 mx-auto' : 'inset-y-0 -end-12 my-auto') }}
+            {{ ...rest }}
+        >
+            {% if children is not null %}
+                {{ children }}
+            {% elseif vertical %}
+                <CaretDownIcon />
+            {% else %}
+                <CaretRightIcon className="rtl:rotate-180" />
+            {% endif %}
+        </Button>
+    );
+}
+
+/** The number of the selected slide (from 1), for a status text as "Slide 2 of 5". */
+#[Component]
+function CarouselCurrent(#[Context] Carousel $carousel, mixed ...$rest): Node
+{
+    $number = max(0, $carousel->index) + 1;
+
+    return <span data-slot="carousel-current" data-phem-carousel-target="current" className={{ classes('tabular-nums') }} {{ ...rest }}>{{ number }}</span>;
+}
+
+/**
+ * The number of slides, for a status text. Give the number as the child, for the server render:
+ * the controller writes the number of stops (the slides that show together at the end are one
+ * stop).
+ */
+#[Component]
+function CarouselCount(?Html $children = null, mixed ...$rest): Node
+{
+    return <span data-slot="carousel-count" data-phem-carousel-target="count" className={{ classes('tabular-nums') }} {{ ...rest }}>{{ children }}</span>;
+}

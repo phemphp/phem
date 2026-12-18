@@ -1,0 +1,227 @@
+<?phem
+
+namespace Phem\Ui\Examples;
+
+use Phem\Attribute\Component;
+use Phem\Node;
+use Phem\Ui\{Align, Carousel, Orientation};
+
+use function Phem\Ui\{CarouselContent, CarouselCount, CarouselCurrent, CarouselItem, CarouselNext, CarouselPrevious};
+
+/**
+ * A carousel with motion and swipe.
+ */
+#[Component]
+function CarouselHeroDemo(): Node
+{
+    return (
+        <Carousel className="w-full max-w-[12rem] sm:max-w-xs" aria-label="Slides">
+            <CarouselContent>
+                {% for i in 1..5 %}
+                    <CarouselItem key={{ i }}>
+                        <div className="p-1">
+                            <div className="flex aspect-square items-center justify-center border border-border bg-background p-6 text-4xl font-semibold text-foreground">{{ i }}</div>
+                        </div>
+                    </CarouselItem>
+                {% endfor %}
+            </CarouselContent>
+            <CarouselPrevious aria-label="Previous slide" />
+            <CarouselNext aria-label="Next slide" />
+        </Carousel>
+    );
+}
+
+/**
+ * Sizes: set the size of the slides.
+ *
+ * Use a `basis-*` class on each `CarouselItem`: `basis-1/3` is a third of the carousel, and
+ * `basis-1/2 lg:basis-1/3` is a half on small screens and a third on larger screens. The slides
+ * that show together at the end are one stop.
+ */
+#[Component]
+function CarouselSizesDemo(): Node
+{
+    return (
+        <Carousel align={{ Align.Start }} className="w-full max-w-[12rem] sm:max-w-xs md:max-w-sm" aria-label="Slides of three sizes">
+            <CarouselContent>
+                {% for i in 1..5 %}
+                    <CarouselItem key={{ i }} className="basis-1/2 lg:basis-1/3">
+                        <div className="p-1">
+                            <div className="flex aspect-square items-center justify-center border border-border bg-background p-6 text-3xl font-semibold text-foreground">{{ i }}</div>
+                        </div>
+                    </CarouselItem>
+                {% endfor %}
+            </CarouselContent>
+            <CarouselPrevious aria-label="Previous slide" />
+            <CarouselNext aria-label="Next slide" />
+        </Carousel>
+    );
+}
+
+/**
+ * Spacing: set the space between the slides.
+ *
+ * Set the `--carousel-gap` variable on the `Carousel`: `[--carousel-gap:0.25rem]`, or
+ * `[--carousel-gap:0.5rem] md:[--carousel-gap:1rem]` for a space that grows with the screen. The
+ * default is `1rem`.
+ */
+#[Component]
+function CarouselSpacingDemo(): Node
+{
+    return (
+        <Carousel className="w-full max-w-[12rem] [--carousel-gap:0.25rem] sm:max-w-xs md:max-w-sm" aria-label="Slides with a small space">
+            <CarouselContent>
+                {% for i in 1..5 %}
+                    <CarouselItem key={{ i }} className="basis-1/2 lg:basis-1/3">
+                        <div className="p-1">
+                            <div className="flex aspect-square items-center justify-center border border-border bg-background p-6 text-2xl font-semibold text-foreground">{{ i }}</div>
+                        </div>
+                    </CarouselItem>
+                {% endfor %}
+            </CarouselContent>
+            <CarouselPrevious aria-label="Previous slide" />
+            <CarouselNext aria-label="Next slide" />
+        </Carousel>
+    );
+}
+
+/**
+ * Orientation: a vertical carousel.
+ *
+ * Use the `orientation` prop to set the orientation of the carousel, and give the
+ * `CarouselContent` a height. The ArrowUp and ArrowDown keys move a vertical carousel.
+ */
+#[Component]
+function CarouselOrientationDemo(): Node
+{
+    return (
+        <Carousel orientation={{ Orientation.Vertical }} align={{ Align.Start }} className="w-full max-w-xs [--carousel-gap:0.25rem]" aria-label="Vertical slides">
+            <CarouselContent className="h-[270px]">
+                {% for i in 1..5 %}
+                    <CarouselItem key={{ i }} className="basis-1/2">
+                        <div className="h-full p-1">
+                            <div className="flex h-full items-center justify-center border border-border bg-background p-6 text-3xl font-semibold text-foreground">{{ i }}</div>
+                        </div>
+                    </CarouselItem>
+                {% endfor %}
+            </CarouselContent>
+            <CarouselPrevious aria-label="Previous slide" />
+            <CarouselNext aria-label="Next slide" />
+        </Carousel>
+    );
+}
+
+/**
+ * Options: the alignment and the loop.
+ *
+ * `align` sets where a slide stops in the carousel: `Align.Start`, `Align.Center` (the default)
+ * or `Align.End`. With `loop`, "next" on the last slide goes back to the first slide, and
+ * "previous" on the first slide goes to the last.
+ */
+#[Component]
+function CarouselOptionsDemo(): Node
+{
+    return (
+        <Carousel align={{ Align.Start }} loop className="w-full max-w-[12rem] sm:max-w-xs" aria-label="Slides in a loop">
+            <CarouselContent>
+                {% for i in 1..5 %}
+                    <CarouselItem key={{ i }}>
+                        <div className="p-1">
+                            <div className="flex aspect-square items-center justify-center border border-border bg-background p-6 text-4xl font-semibold text-foreground">{{ i }}</div>
+                        </div>
+                    </CarouselItem>
+                {% endfor %}
+            </CarouselContent>
+            <CarouselPrevious aria-label="Previous slide" />
+            <CarouselNext aria-label="Next slide" />
+        </Carousel>
+    );
+}
+
+/**
+ * API: show the selected slide.
+ *
+ * `CarouselCurrent` shows the number of the selected slide and `CarouselCount` the number of
+ * slides, with no script: put them in the `Carousel`. A script can listen for the
+ * `phem-carousel:select` event (its detail has `index`, `count` and `source`), and call
+ * `previous()`, `next()` and `scrollTo(index)` on the controller. On the server, the `index` prop
+ * sets the selected slide.
+ */
+#[Component]
+function CarouselApiDemo(): Node
+{
+    return (
+        <div className="mx-auto w-full max-w-[10rem] pb-9 sm:max-w-xs">
+            <Carousel className="w-full max-w-xs" aria-label="Slides with a status">
+                <CarouselContent>
+                    {% for i in 1..5 %}
+                        <CarouselItem key={{ i }}>
+                            <div className="m-px flex aspect-square items-center justify-center border border-border bg-background p-6 text-4xl font-semibold text-foreground">{{ i }}</div>
+                        </CarouselItem>
+                    {% endfor %}
+                </CarouselContent>
+                <CarouselPrevious aria-label="Previous slide" />
+                <CarouselNext aria-label="Next slide" />
+                <div className="absolute inset-x-0 top-full py-2 text-center text-sm text-muted-foreground">
+                    Slide <CarouselCurrent /> of <CarouselCount>5</CarouselCount>
+                </div>
+            </Carousel>
+        </div>
+    );
+}
+
+/**
+ * Autoplay: play the slides.
+ *
+ * `autoplay` is the time between two slides, in milliseconds. The carousel waits while the
+ * pointer is over it and while the focus is in it, and it stops when the user moves a slide. It
+ * doesn't play for a user who asks for reduced motion.
+ */
+#[Component]
+function CarouselAutoplayDemo(): Node
+{
+    return (
+        <Carousel autoplay={{ 2000 }} className="w-full max-w-[10rem] sm:max-w-xs" aria-label="Slides that play">
+            <CarouselContent>
+                {% for i in 1..5 %}
+                    <CarouselItem key={{ i }}>
+                        <div className="p-1">
+                            <div className="flex aspect-square items-center justify-center border border-border bg-background p-6 text-4xl font-semibold text-foreground">{{ i }}</div>
+                        </div>
+                    </CarouselItem>
+                {% endfor %}
+            </CarouselContent>
+            <CarouselPrevious aria-label="Previous slide" />
+            <CarouselNext aria-label="Next slide" />
+        </Carousel>
+    );
+}
+
+/**
+ * RTL: a right-to-left carousel.
+ *
+ * Set `dir="rtl"` on the `Carousel`: the slides go from right to left, the buttons swap their
+ * sides and their carets, and the ArrowLeft key goes to the next slide. There is no direction
+ * option to set.
+ */
+#[Component]
+function CarouselRtlDemo(): Node
+{
+    $numerals = ['١', '٢', '٣', '٤', '٥'];
+
+    return (
+        <Carousel dir="rtl" lang="ar" className="w-full max-w-[12rem] sm:max-w-xs" aria-label="الشرائح">
+            <CarouselContent>
+                {% for numeral in numerals %}
+                    <CarouselItem key={{ loop.index }}>
+                        <div className="p-1">
+                            <div className="flex aspect-square items-center justify-center border border-border bg-background p-6 text-4xl font-semibold text-foreground">{{ numeral }}</div>
+                        </div>
+                    </CarouselItem>
+                {% endfor %}
+            </CarouselContent>
+            <CarouselPrevious aria-label="الشريحة السابقة" />
+            <CarouselNext aria-label="الشريحة التالية" />
+        </Carousel>
+    );
+}
