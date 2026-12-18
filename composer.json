@@ -21,6 +21,7 @@
         "symfony/http-kernel": "^7.4|^8.0",
         "symfony/routing": "^7.4|^8.0",
         "symfony/stimulus-bundle": "^3.6",
+        "symfony/string": "^7.4|^8.0",
         "symfony/twig-bundle": "^7.4|^8.0",
         "tales-from-a-dev/tailwind-merge-php": "^0.5",
         "twig/twig": "^3.31.1|^4.0"

@@ -952,7 +952,7 @@ final class ReviewerField
 
     public function search(Event $e): void
     {
-        $this->query = trim($e->value);
+        $this->query = $e->value()->toString()->trim()->toString();
         $this->people = $this->repository->search($this->query);
     }
 
@@ -1021,7 +1021,7 @@ final class ReviewersField
 
     public function search(Event $e): void
     {
-        $this->query = trim($e->value);
+        $this->query = $e->value()->toString()->trim()->toString();
         $this->people = $this->repository->search($this->query);
     }
 

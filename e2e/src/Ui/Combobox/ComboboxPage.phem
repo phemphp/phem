@@ -44,7 +44,7 @@ final class ComboboxPage
 
     public function searchPeople(Event $e): void
     {
-        $text = strtolower(trim((string) $e->value));
+        $text = $e->value()->toString()->trim()->lower()->toString();
 
         $this->people = [];
         if ('' === $text) {
