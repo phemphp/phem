@@ -263,6 +263,50 @@ The browser checks the rows without a round trip, so the server only learns the 
 
 While an event runs, Phem sets `aria-busy="true"` on the component after 200 ms, and `TableBody` dims until the new rows arrive. To show a message, add an element with `phem:loading={{ handler }}`. Put a `TableEmpty` with the number of columns in the `{% else %}` of the loop, for a search with no rows.
 
+## Show a Skeleton While Content Loads
+
+`Skeleton` is a muted block that pulses where content is about to appear. It has no size of its own, so give it the size and the shape of the content it stands in for with `className`:
+
+```php
+use function Phem\Ui\Skeleton;
+
+<Skeleton className="h-4 w-[250px]" />
+<Skeleton className="size-12 rounded-full" />
+```
+
+```html
+<div data-slot="skeleton" class="animate-pulse rounded-control bg-muted motion-reduce:animate-none h-4 w-[250px]"></div>
+<div data-slot="skeleton" class="animate-pulse bg-muted motion-reduce:animate-none size-12 rounded-full"></div>
+```
+
+Your `rounded-full` takes the place of `rounded-control`, like any class you pass (see [Add Classes](#add-classes)), and any other attribute goes to the `<div>`. The pulse stops for a user who prefers reduced motion.
+
+A skeleton doesn't know when the content is ready. Put it in the `fallback` slot of a [`<Suspense>`](resilience.md#load-slow-content-after-the-page): the page sends the skeleton right away, and the content takes its place when it's ready:
+
+```php
+use Phem\Suspense;
+
+<Suspense>
+    <Suspense.fallback>
+        <div className="flex items-center gap-4">
+            <Skeleton className="size-12 rounded-full" />
+            <div className="grid gap-2">
+                <Skeleton className="h-4 w-[250px]" />
+                <Skeleton className="h-4 w-[200px]" />
+            </div>
+            <span className="sr-only">Loading the author…</span>
+        </div>
+    </Suspense.fallback>
+    <AuthorCard author={{ author }} />
+</Suspense>
+```
+
+To show a skeleton only while a handler runs, wrap it in an element with [`phem:loading`](events.md#show-a-loading-state).
+
+An empty skeleton says nothing to a screen reader, so add a visually hidden text next to it, like the `sr-only` one above. A skeleton can also wrap text and take its size: `<Skeleton className="w-fit text-transparent">Loading the name</Skeleton>`.
+
+It renders a `<div>`, so keep it out of a `<p>`: the browser moves a `<div>` out of a paragraph.
+
 ## Let an AI Agent Use Them
 
 The [agent bridge](agents-in-the-page.md) reads the components through their controllers: an agent sees a `Select` as a select with its items, a `SwitchRoot` as a switch, and `Tabs` as tabs, and changes them with actions like `setValue`. Mark what needs a person with `data-agent-confirm`, and keep things away from the agent with `data-agent-hidden` and `data-agent-secret`. The components pass these attributes to their root element like any other:
@@ -459,6 +503,8 @@ shadcn's `render` prop has no equivalent here, and `Breadcrumb` doesn't need one
 </Breadcrumb>
 ```
 
+Base UI has no skeleton either, so `Skeleton` follows [shadcn/ui](https://ui.shadcn.com/docs/components/base/skeleton) too. It's a single tag with no parts and no controller (see [Show a Skeleton While Content Loads](#show-a-skeleton-while-content-loads)).
+
 Base UI has no carousel, so `Carousel` follows [shadcn/ui](https://ui.shadcn.com/docs/components/base/carousel) as well: `Carousel`, `CarouselContent`, `CarouselItem`, `CarouselPrevious` and `CarouselNext`, plus `CarouselCurrent` and `CarouselCount` for a "Slide 2 of 5" status. Unlike the others it needs a controller, `carousel`. shadcn builds on Embla; here the slides sit in a native scroll container with CSS scroll snap, and [`phem-carousel`](controllers.md#scroll-through-slides-in-a-carousel) adds the buttons, the arrow keys, the mouse drag and the autoplay:
 
 ```php
@@ -530,7 +576,7 @@ The shadcn variables:
 | `--popover`, `--popover-foreground` | a popup's box and text: popover, menu, select, dialog, drawer, toast |
 | `--primary`, `--primary-foreground` | a checked, pressed or filled part: checkbox, switch, radio, toggle, slider, progress, meter |
 | `--accent`, `--accent-foreground` | hover and open states |
-| `--muted`, `--muted-foreground` | a track (avatar, meter, progress, scroll area); descriptions, placeholders, disabled text |
+| `--muted`, `--muted-foreground` | a track (avatar, meter, progress, scroll area) and a skeleton; descriptions, placeholders, disabled text |
 | `--border` | borders of popups and frames (accordion, fieldset), and separators in popups |
 | `--input` | a control's border: button, input, select, checkbox, switch |
 | `--ring` | the focus outline |

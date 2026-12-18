@@ -1,0 +1,135 @@
+<?phem
+
+namespace Phem\Ui\Examples;
+
+use Phem\Attribute\Component;
+use Phem\Node;
+
+use function Phem\Ui\Skeleton;
+
+/**
+ * Use to show a placeholder while content is loading.
+ */
+#[Component]
+function SkeletonHeroDemo(): Node
+{
+    return (
+        <div className="flex items-center gap-4">
+            <Skeleton className="h-12 w-12 rounded-full" />
+            <div className="space-y-2">
+                <Skeleton className="h-4 w-[250px]" />
+                <Skeleton className="h-4 w-[200px]" />
+            </div>
+        </div>
+    );
+}
+
+/**
+ * Avatar: a circle and two lines, for the picture and the name of a user.
+ */
+#[Component]
+function SkeletonAvatarDemo(): Node
+{
+    return (
+        <div className="flex w-fit items-center gap-4">
+            <Skeleton className="size-10 shrink-0 rounded-full" />
+            <div className="grid gap-2">
+                <Skeleton className="h-4 w-[150px]" />
+                <Skeleton className="h-4 w-[100px]" />
+            </div>
+        </div>
+    );
+}
+
+/**
+ * Card: the two lines of a title and a 16:9 image, in the frame of a card.
+ */
+#[Component]
+function SkeletonCardDemo(): Node
+{
+    return (
+        <div className="flex w-full max-w-xs flex-col gap-4 overflow-hidden rounded-popup bg-popover py-4 text-sm text-popover-foreground ring-1 ring-border">
+            <div className="grid auto-rows-min items-start gap-1 px-4">
+                <Skeleton className="h-4 w-2/3" />
+                <Skeleton className="h-4 w-1/2" />
+            </div>
+            <div className="px-4">
+                <Skeleton className="aspect-video w-full" />
+            </div>
+        </div>
+    );
+}
+
+/**
+ * Text: the lines of a paragraph, with a shorter last line.
+ */
+#[Component]
+function SkeletonTextDemo(): Node
+{
+    return (
+        <div className="flex w-full max-w-xs flex-col gap-2">
+            <Skeleton className="h-4 w-full" />
+            <Skeleton className="h-4 w-full" />
+            <Skeleton className="h-4 w-3/4" />
+        </div>
+    );
+}
+
+/**
+ * Form: two fields with their labels, and a button.
+ */
+#[Component]
+function SkeletonFormDemo(): Node
+{
+    return (
+        <div className="flex w-full max-w-xs flex-col gap-7">
+            <div className="flex flex-col gap-3">
+                <Skeleton className="h-4 w-20" />
+                <Skeleton className="h-8 w-full" />
+            </div>
+            <div className="flex flex-col gap-3">
+                <Skeleton className="h-4 w-24" />
+                <Skeleton className="h-8 w-full" />
+            </div>
+            <Skeleton className="h-8 w-24" />
+        </div>
+    );
+}
+
+/**
+ * Table: five rows of three columns.
+ */
+#[Component]
+function SkeletonTableDemo(): Node
+{
+    $rows = range(1, 5);
+
+    return (
+        <div className="flex w-full max-w-sm flex-col gap-2">
+            {% for row in rows %}
+                <div className="flex gap-4">
+                    <Skeleton className="h-4 flex-1" />
+                    <Skeleton className="h-4 w-24" />
+                    <Skeleton className="h-4 w-20" />
+                </div>
+            {% endfor %}
+        </div>
+    );
+}
+
+/**
+ * RTL: in a right-to-left text (`dir`), the circle is on the right of the lines.
+ */
+#[Component]
+function SkeletonRtlDemo(): Node
+{
+    return (
+        <div dir="rtl" className="flex items-center gap-4">
+            <Skeleton className="h-12 w-12 rounded-full" />
+            <div className="space-y-2">
+                <Skeleton className="h-4 w-[250px]" />
+                <Skeleton className="h-4 w-[200px]" />
+            </div>
+        </div>
+    );
+}

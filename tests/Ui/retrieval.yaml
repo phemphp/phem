@@ -58,6 +58,8 @@
   expect: [Phem\Ui\Pagination]
 - query: breadcrumbs of the current page
   expect: [Phem\Ui\Breadcrumb]
+- query: loading placeholder
+  expect: [Phem\Ui\Skeleton]
 - query: carousel of slides
   expect: [Phem\Ui\Carousel]
 
