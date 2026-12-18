@@ -33,6 +33,11 @@ final class Event
     private const DATA_TRANSFERS = ['drop', 'paste'];
 
     /**
+     * @param mixed                   $value  the `value` of the element: a string, a number
+     *                                        (`<progress>`, `<li>`), or null. A `<select
+     *                                        multiple>` gives its first selected option only.
+     *                                        The browser makes it: value() gives it in a checked
+     *                                        type
      * @param array<string, mixed>    $form   the fields of the form of the element: name => value,
      *                                        or the list of values of a name
      * @param array<array-key, mixed> $files  the files of the form, for `submit`: name => an
@@ -54,6 +59,16 @@ final class Event
         public readonly ?string $text = null,
         public readonly mixed $detail = null,
     ) {
+    }
+
+    /**
+     * The value in the type that the handler expects: `$e->value()->toInt()`,
+     * `$e->value()->toString()->trim()` (see EventValue). `$value` is the value as the browser
+     * sent it.
+     */
+    public function value(): EventValue
+    {
+        return new EventValue($this->value);
     }
 
     /**

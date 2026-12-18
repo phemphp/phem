@@ -558,7 +558,7 @@ final class ComboboxAsyncSingleDemo
 
     public function search(Event $e): void
     {
-        $this->query = trim((string) $e->value);
+        $this->query = $e->value()->toString()->trim()->toString();
         $this->people = $this->repository->search($this->query);
     }
 
@@ -640,7 +640,7 @@ final class ComboboxAsyncMultipleDemo
 
     public function search(Event $e): void
     {
-        $this->query = trim((string) $e->value);
+        $this->query = $e->value()->toString()->trim()->toString();
         $this->people = $this->repository->search($this->query);
     }
 
@@ -742,13 +742,13 @@ final class ComboboxAsyncFormDemo
 
     public function searchOwners(Event $e): void
     {
-        $this->ownerQuery = trim((string) $e->value);
+        $this->ownerQuery = $e->value()->toString()->trim()->toString();
         $this->owners = $this->repository->search($this->ownerQuery);
     }
 
     public function searchReviewers(Event $e): void
     {
-        $this->reviewersQuery = trim((string) $e->value);
+        $this->reviewersQuery = $e->value()->toString()->trim()->toString();
         $this->reviewers = $this->repository->search($this->reviewersQuery);
     }
 

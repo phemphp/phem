@@ -43,6 +43,52 @@ public function search(Event $e): void
 
 `$e->value` is the element's value, `$e->checked` tells whether a checkbox is checked, and `$e->key` is the pressed key. The [reference](#event-and-reply-reference) lists them all.
 
+### Read the Value in a Type
+
+`$e->value` is the element's `value` as the browser sent it: a string for a form field, a number for a few elements such as `<progress>`, or `null` for an element that has none. Call `$e->value()` to read it in the type your handler needs:
+
+```php
+public function search(Event $e): void
+{
+    $this->query = $e->value()->toString()->trim()->lower()->toString();
+}
+
+public function setQuantity(Event $e): void
+{
+    $this->quantity = $e->value()->toInt(default: 1);
+}
+
+public function setDue(Event $e): void
+{
+    $this->due = $e->value()->toDateTime();
+}
+```
+
+`toString()` returns a Symfony [`UnicodeString`](https://symfony.com/doc/current/string.html), so you can chain `trim()`, `lower()`, `truncate()` and the rest before the last `toString()` gives you a plain string. `toInt()`, `toFloat()` and `toBool()` return the native type.
+
+`toDateTime()` returns a `DateTimeImmutable`. It reads the value of a `date`, `datetime-local`, `month`, `week` or `time` input, or takes a format for anything else, such as `toDateTime('d/m/Y')`. The parts the value doesn't have are zero, so a date is at midnight. A second argument sets the time zone.
+
+A user can clear a field, so an empty value isn't an error. It gives the default: `''`, `0`, `0.0` or `false`, or the one you pass. `toDateTime()` gives `null`. Use `$e->value()->isEmpty()` when you need to tell an empty field from a `0`.
+
+A value of the wrong type is another matter. A real browser doesn't send `abc` from a number input, so a conversion that fails throws `Phem\InvalidValue` and the event gets a 400, before the rest of your handler runs. That makes the conversion a check too: after `toInt()`, you hold an integer. Whether that integer is allowed, such as a quantity in stock, is still yours to check.
+
+> [!WARNING]
+> A checkbox's value isn't its state: it's `on` whether the box is checked or not, so `toBool()` refuses it. Read `$e->checked` instead. A `<select multiple>` sends only its first selected option as the value: [bind the field](forms.md#bind-a-field-to-state-without-a-handler) to get them all.
+
+#### Read Text the User Typed
+
+Those conversions fit controls where the browser builds the value: a number input, a date picker, a select. In a plain text field the user builds it, and a typo isn't a bad request. Use the `OrNull` methods there. They return `null` for an empty value and for one that doesn't fit, and they never throw:
+
+```php
+public function setDue(Event $e): void
+{
+    $this->due = $e->value()->toDateTimeOrNull('d/m/Y');
+    $this->dueError = null === $this->due && !$e->value()->isEmpty() ? 'Use the format dd/mm/yyyy.' : null;
+}
+```
+
+`toIntOrNull()`, `toFloatOrNull()` and `toBoolOrNull()` work the same way. With `Y` in the format, the year needs its four digits: `24/12/26` doesn't fit `d/m/Y`.
+
 On a text field, `onChange` waits until the user stops typing for 150 ms, so you don't get one request per key. [Change the wait](#control-when-typing-sends-an-event) if you need to.
 
 ## Reply to the Browser
@@ -1097,12 +1143,28 @@ The default is 0, outside the transaction. To run inside it, set a priority betw
 |---|---|
 | `$e->type` | The DOM event type, such as `click`, `change` or `submit`, or `visible`, `poll` or `call` for events the browser makes itself |
 | `$e->value` | The element's value. A controller can show different text in a field: the `phem-combobox` input gives the user's text, not the selected label (see [Select one item of a list of the server](controllers.md#select-one-item-of-a-list-of-the-server)) |
+| `$e->value()` | The value in a checked type (see [`Phem\EventValue`](#phemeventvalue)) |
 | `$e->checked` | Whether a checkbox is checked |
 | `$e->key` | The key of a key event |
 | `$e->form` | The form's fields by name, sent by a submit, a change or a click (see [Map a form to an object](forms.md#map-a-form-to-an-object)) |
 | `$e->files` | The form's files, or the list of dropped or pasted files (see [Accept file uploads](forms.md#accept-file-uploads)) |
 | `$e->text` | The text of a drop or a paste, or `null` for other events |
 | `$e->detail` | The detail of a `phem:call` event (`onCall`), or `null`. The browser builds it, so validate it, or map it with `#[MapDetail]` (see [Map the Detail to an Object](#map-the-detail-to-an-object)) |
+
+### `Phem\EventValue`
+
+`$e->value()` returns it (see [Read the Value in a Type](#read-the-value-in-a-type)). Each `to...()` conversion throws `Phem\InvalidValue`, a 400, when the value isn't of the type.
+
+| Method | Returns |
+|---|---|
+| `toString(string $default = '')` | A Symfony `UnicodeString` of a string or a number. The default is for `null` and for an empty string. A string of spaces stays as it is |
+| `toInt(int $default = 0)` | An `int`. A number with no fraction counts, as a number input sends it: `05`, `5.0`, `1e3`. `1.5` and `12abc` aren't integers |
+| `toFloat(float $default = 0.0)` | A `float`, with a dot as the decimal separator |
+| `toBool(bool $default = false)` | `true` for `1` and `true`, `false` for `0` and `false`. Not for a checkbox: its value is always `on`, so read `$e->checked` |
+| `toDateTime(?string $format = null, ?DateTimeZone $timezone = null)` | A `DateTimeImmutable`, or `null` for an empty value. With no format, the value of an HTML input: a `date`, a `datetime-local`, a `month` (its first day), a `week` (its Monday) or a `time` (on 1970-01-01). The parts the value doesn't have are zero. A local time that a daylight saving change skips moves forward an hour |
+| `toIntOrNull()`, `toFloatOrNull()`, `toBoolOrNull()`, `toDateTimeOrNull(...)` | The same value, or `null` for an empty value and for one that isn't of the type. They never throw |
+| `isEmpty()` | Whether the value is `null`, an empty or blank string, or an empty list |
+| `raw` | The value as the browser sent it, the same as `$e->value` |
 
 ### `Phem\Reply`
 

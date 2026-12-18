@@ -8,6 +8,17 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- `$e->value()` gives the value of an event in the type that the handler expects
+  (`Phem\EventValue`): `toString()` (a `UnicodeString` of symfony/string, so
+  `$e->value()->toString()->trim()` works), `toInt()`, `toFloat()`, `toBool()` and `toDateTime()`
+  (a `DateTimeImmutable` from the value of a `date`, `datetime-local`, `month`, `week` or `time`
+  input, or from a format). An empty value gives the default (`toInt(default: 1)`), or `null` for
+  `toDateTime()`, and `isEmpty()` tells it. A value that is not of the type throws
+  `Phem\InvalidValue`, so the event gets a 400. For the text that a user types, `toIntOrNull()`,
+  `toFloatOrNull()`, `toBoolOrNull()` and `toDateTimeOrNull()` give `null` and do not throw.
+  `$e->value` stays the value as the browser sent it. `symfony/string` is now a requirement. See
+  "Read the Value in a Type" in `docs/events.md`.
+
 - New `Breadcrumb` component in `Phem\Ui`, with the anatomy of shadcn/ui: `BreadcrumbList`,
   `BreadcrumbItem`, `BreadcrumbLink`, `BreadcrumbPage`, `BreadcrumbSeparator` and
   `BreadcrumbEllipsis`. It renders native elements and needs no controller. A `MenuTrigger` in a
