@@ -8,6 +8,8 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+## 0.29.0 (2026-12-18)
+
 - A built-in `<Image>` (`Phem\Image`) renders an `<img>` with everything a fast page needs (#68).
   For an AssetMapper asset (`src="images/hero.jpg"`), Phem reads the `width` and `height` from the
   file (cached in the `cache.phem.images` pool, and swapped for a JPEG that its EXIF orientation
