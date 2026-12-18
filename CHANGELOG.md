@@ -8,6 +8,8 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+## 0.30.0 (2026-12-18)
+
 - A `Calendar` in the Base UI components (`Phem\Ui\Calendar`), with the anatomy and the sizes of
   the Calendar of shadcn/ui (React DayPicker), and no JS dependency. The server renders the first
   months, and the browser does the rest: a click selects a day, and the buttons, the selects and
