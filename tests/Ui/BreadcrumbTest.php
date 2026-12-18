@@ -31,7 +31,9 @@ final class BreadcrumbTest extends UiTestCase
             ->assertSelectorExists('nav[data-slot="breadcrumb"][aria-label="Breadcrumb"][class~="mb-4"] > ol[data-slot="breadcrumb-list"] > li[data-slot="breadcrumb-item"]')
             ->assertSelectorCount(4, 'ol > li[data-slot="breadcrumb-item"]')
             ->assertSelectorCount(3, 'ol > li[data-slot="breadcrumb-separator"][role="presentation"][aria-hidden="true"]')
-            ->assertSelectorExists('li[data-slot="breadcrumb-item"][class~="inline-flex"][class~="font-medium"]');
+            ->assertSelectorExists('li[data-slot="breadcrumb-item"][class~="inline-flex"][class~="font-medium"]')
+            // One gap for every width: the items do not move when the frame of a preview grows.
+            ->assertSelectorExists('ol[data-slot="breadcrumb-list"][class~="gap-2.5"]:not([class*="sm:"])');
     }
 
     public function testALinkIsAnAnchorWithItsAttributes(): void

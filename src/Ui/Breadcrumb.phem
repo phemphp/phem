@@ -34,7 +34,7 @@ class Breadcrumb
 #[Component]
 function BreadcrumbList(?Html $children = null, mixed ...$rest): Node
 {
-    return <ol data-slot="breadcrumb-list" className={{ classes('m-0 flex list-none flex-wrap items-center gap-1.5 p-0 text-sm wrap-break-word text-muted-foreground sm:gap-2.5') }} {{ ...rest }}>{{ children }}</ol>;
+    return <ol data-slot="breadcrumb-list" className={{ classes('m-0 flex list-none flex-wrap items-center gap-2.5 p-0 text-sm wrap-break-word text-muted-foreground') }} {{ ...rest }}>{{ children }}</ol>;
 }
 
 /** A level of the path (`<li>`): a BreadcrumbLink, a BreadcrumbPage, a BreadcrumbEllipsis or a Menu. */
