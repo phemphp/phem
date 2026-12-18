@@ -56,6 +56,8 @@
   expect: [Phem\Ui\Table]
 - query: pagination
   expect: [Phem\Ui\Pagination]
+- query: loading placeholder
+  expect: [Phem\Ui\Skeleton]
 
 # The examples.
 - query: open a dialog from a menu item

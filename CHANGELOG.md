@@ -8,6 +8,15 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- A `Skeleton` component in the Base UI components (`Phem\Ui\Skeleton`): a placeholder that
+  shows while content loads, for example in the fallback of a `<Suspense>`. Base UI has none, so
+  it follows the Skeleton of shadcn/ui: one `<div data-slot="skeleton">` with
+  `animate-pulse rounded-control bg-muted`, sized with `className`
+  (`<Skeleton className="h-4 w-[250px]" />`, or `size-12 rounded-full` for an avatar). Unlike
+  shadcn/ui, the pulse stops for a user who prefers reduced motion (`motion-reduce:animate-none`).
+  Its page has the examples of shadcn: avatar, card, text, form, table and RTL. See "Show a
+  Skeleton While Content Loads" in `docs/ui.md`.
+
 ## 0.29.0 (2026-12-18)
 
 - A built-in `<Image>` (`Phem\Image`) renders an `<img>` with everything a fast page needs (#68).
