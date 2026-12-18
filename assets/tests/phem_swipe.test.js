@@ -23,6 +23,20 @@ describe("swipe", () => {
     expect(moves).toEqual([{ x: 20, y: 30 }])
   })
 
+  it("starts only after a move in a direction of the list with strict", () => {
+    const moves = []
+    const stop = swipe(pointer("pointerdown", 100, 100), ["left", "right"], { strict: true, move: (movement) => moves.push(movement), release: () => {} })
+
+    // 25px down is 5px with the resistance: not a swipe.
+    pointer("pointermove", 100, 125)
+    expect(moves).toEqual([])
+
+    pointer("pointermove", 94, 125)
+    stop()
+
+    expect(moves).toEqual([{ x: -6, y: 5 }])
+  })
+
   it("keeps the axis of the first move with lockAxis, and gives the locked direction", () => {
     const moves = []
     const stop = swipe(pointer("pointerdown", 100, 100), ["down", "right"], { lockAxis: true, move: (movement, direction) => moves.push([movement, direction]), release: () => {} })

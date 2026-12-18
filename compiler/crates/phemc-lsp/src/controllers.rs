@@ -182,6 +182,13 @@ pub const BUILT_IN: &[BuiltIn] = &[
         values: &[],
     },
     BuiltIn {
+        name: "phem-carousel",
+        summary: "scrolls a row of slides one snap at a time, with buttons, the arrow keys, a drag of the mouse and an autoplay",
+        doc: "controllers#scroll-through-slides-in-a-carousel",
+        targets: &["viewport", "item", "previous", "next", "current", "count"],
+        values: &[("index", "Number"), ("orientation", "String"), ("align", "String"), ("loop", "Boolean"), ("autoplay", "Number")],
+    },
+    BuiltIn {
         name: "phem-checkbox-group",
         summary: "gives one state to a group of checkboxes, and adds a parent checkbox that checks and unchecks the items",
         doc: "controllers#select-all-the-rows",
@@ -549,7 +556,7 @@ mod tests {
         // In the order of the names, and no other controller.
         names.sort();
         assert_eq!(BUILT_IN.iter().map(|c| c.name).collect::<Vec<_>>(), names);
-        assert_eq!(BUILT_IN.len(), 41);
+        assert_eq!(BUILT_IN.len(), 42);
     }
 
     /// The anchor of a heading, as the website makes it: lowercase letters and digits, with `-`
