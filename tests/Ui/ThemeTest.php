@@ -85,7 +85,7 @@ final class ThemeTest extends TestCase
     {
         $theme = self::themeNames((string) file_get_contents(\dirname(__DIR__, 2).'/assets/ui/theme.css'));
 
-        foreach (['background', 'foreground', 'popover', 'popover-foreground', 'primary', 'primary-foreground', 'muted', 'muted-foreground', 'accent', 'accent-foreground', 'destructive', 'border', 'input', 'ring'] as $name) {
+        foreach (['background', 'foreground', 'popover', 'popover-foreground', 'primary', 'primary-foreground', 'secondary', 'secondary-foreground', 'muted', 'muted-foreground', 'accent', 'accent-foreground', 'destructive', 'border', 'input', 'ring'] as $name) {
             self::assertContains($name, $theme['color'], \sprintf('The theme has no --color-%s.', $name));
         }
     }

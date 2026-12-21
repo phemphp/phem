@@ -1,0 +1,110 @@
+# TODO: shadcn/ui components for Phem UI
+
+This file tracks the shadcn/ui components that Phem UI (`src/Ui/`) does not have.
+The source list is <https://ui.shadcn.com/docs/components> (66 components, read on 2026-12-21).
+
+## How to use this file
+
+- Do one component in one session. Use the order below: it goes from simple to complex.
+- Use one worktree for each session: `.claude/worktrees/<slug>`, branch `claude/<slug>`.
+- Start each session with the shadcn page of the component:
+  `https://ui.shadcn.com/docs/components/base/<slug>`. Read its anatomy, variants and examples.
+- Show the `.phem` usage and the rendered HTML before you write the component.
+- Mark the item `[x]` when the session is merged. Add the PR link after the name.
+- If we decide not to add a component, move it to "Not planned" with the reason.
+
+### Checklist for each session
+
+Each component is done when all these parts are in the same change:
+
+1. `src/Ui/<Name>.phem`: the component and its parts (`data-slot`, `className`, theme variables).
+2. `assets/ui/theme.css`: new variables, only if the component needs them.
+3. `examples/ui/<Name>.phem`: the examples (inline `className`, no constants).
+4. `tests/Ui/`: the render tests.
+5. `e2e/tests/BaseUi/`: a browser test, only if a real browser must check the behavior.
+6. `docs/ui.md`: the "Names" section (anatomy and differences from shadcn) and the component count.
+7. The Components pages of the website (`website/src/ui.ts`).
+8. `CHANGELOG.md`: an entry at the top of `## Unreleased`.
+9. Run `make test-ui`, `make docs-build`, and `make test-e2e ARGS="tests/BaseUi"` if step 5 applies.
+
+A missing behavior goes into the core (a controller in `assets/`), not into `src/Ui/`.
+Then the session also changes `docs/controllers.md` and runs `make test`.
+
+## Progress
+
+1 of 26 done. The 3 items of "To decide" are not in this count.
+
+## Phase 1: static components (no controller)
+
+These components render native elements with classes. Each one is a short session.
+
+- [x] **Badge** (`badge`): a label for a status or a count. Variants: default, secondary, destructive, outline. Must also work as a link.
+- [ ] **Kbd** (`kbd`): a keyboard key, and `KbdGroup` for a shortcut.
+- [ ] **Spinner** (`spinner`): a loading indicator. Add the icon to `Icons.phem`. Check if `ComboboxSpinner` can use it.
+- [ ] **Label** (`label`): a `<label>` for a control outside a `Field`. Share the classes with `FieldLabel`.
+- [ ] **Textarea** (`textarea`): a multi-line input. Must work in a `Field` and with `phem:bind`.
+- [ ] **Alert** (`alert`): `Alert`, `AlertTitle`, `AlertDescription`, with an icon slot and a destructive variant.
+- [ ] **Card** (`card`): `Card`, `CardHeader`, `CardTitle`, `CardDescription`, `CardAction`, `CardContent`, `CardFooter`.
+- [ ] **Aspect Ratio** (`aspect-ratio`): a box with a fixed ratio (CSS `aspect-ratio`).
+- [ ] **Empty** (`empty`): an empty state: `Empty`, header, media, title, description, content. Compare with `TableEmpty`.
+- [ ] **Item** (`item`): a generic row: media, content, title, description, actions, group, separator.
+- [ ] **Native Select** (`native-select`): a styled `<select>` with `<option>` and `<optgroup>` parts.
+- [ ] **Button Group** (`button-group`): buttons that share their borders, with a separator and a text part. Must accept `Input`, `Select` and `Menu` as children.
+- [ ] **Input Group** (`input-group`): an input with addons (icon, text, button) at the start or at the end. Compare with `ComboboxInputGroup` and `NumberFieldGroup`.
+- [ ] **Marker** (`marker`): a highlight for text or for an item. Read the shadcn page first: the anatomy is new.
+
+## Phase 2: compositions of existing components
+
+These components use components that Phem UI has. They need examples and docs more than new code.
+
+- [ ] **Date Picker** (`date-picker`): `Popover` + `Calendar` + a trigger that shows the date. Decide: a `DatePicker` component, or a documented recipe as in shadcn. Includes the range picker and the picker with an input.
+- [ ] **Command** (`command`): a command palette. Base: the filter of `Autocomplete`/`Menu` (`MenuInput`, `MenuEmpty`) in a `Dialog`. Parts: input, list, empty, group, item, shortcut, separator. A missing filter behavior goes into the core.
+- [ ] **Sidebar** (`sidebar`): the app sidebar: provider, header, content, groups, menu, submenu, rail, trigger, inset. Collapses to icons, and becomes a `Drawer` on a small screen. The largest session of this phase: split it in two if necessary (layout first, then collapse and mobile).
+
+## Phase 3: components that need a new controller
+
+Each of these needs new behavior in the core (`assets/`), with JS tests and e2e tests.
+
+- [ ] **Resizable** (`resizable`): panel groups with a drag handle. shadcn uses `react-resizable-panels`. Here: a new `phem-resizable` controller (pointer drag, arrow keys, `role="separator"`, min and max sizes, horizontal and vertical).
+- [ ] **Code Block** (`code-block`): a code display with a copy button. Decide where the syntax highlight runs (server or browser) before the session. The copy button needs a clipboard behavior in the core.
+- [ ] **Chart** (`chart`): shadcn wraps Recharts. Decide the approach first: server-rendered SVG, or a controller around a JS chart library. Plan a design session before the build session.
+
+## Phase 4: chat and AI components
+
+These are new in shadcn. Read each page first, because the anatomy can change. They depend on each other, so use this order.
+
+- [ ] **Bubble** (`bubble`): a chat message bubble.
+- [ ] **Attachment** (`attachment`): a file attached to a message or a form.
+- [ ] **Message** (`message`): a chat message (avatar, content, actions). Uses `Bubble`, `Avatar` and `Attachment`.
+- [ ] **Message Scroller** (`message-scroller`): a message list that stays at the bottom when new messages come. Needs a controller, and must work with the morph and the Mercure pushes.
+- [ ] **Trace** (`trace`): the steps of an agent run (a timeline). Check if `Collapsible` covers the open and close behavior.
+- [ ] **Questionnaire** (`questionnaire`): a form with many questions, one step at a time. Uses `RadioGroup`, `Checkbox` and `Field`.
+
+## To decide
+
+These items are in the shadcn list, but they are possibly not components for Phem UI.
+
+- [ ] **Typography** (`typography`): shadcn gives only classes, no component. Option: a "Typography" section in `docs/ui.md` with the classes.
+- [ ] **Direction** (`direction`): a React provider for RTL. Phem UI uses the native `dir` attribute (`Menu`, `Carousel`, `Calendar`). Option: check that all components follow `dir="rtl"`, and document it.
+- [ ] **Sheet** (`sheet`): `Drawer` has the alias "sheet" and a `swipeDirection` for each edge. Option: document `Drawer` as the Sheet, with one example for each side.
+
+## Already in Phem UI
+
+These shadcn components have a Phem UI component with a different name. No work is necessary.
+
+| shadcn | Phem UI |
+|---|---|
+| Dropdown Menu | `Menu` |
+| Hover Card | `PreviewCard` |
+| Input OTP | `OTPField` |
+| Data Table | `Table` + `Pagination` + `CheckboxGroup` (see "Build a Data Table" in `docs/ui.md`) |
+| Toggle Group | `ToggleGroup` (in `Toggle.phem`) |
+
+The other 32 shadcn components have the same name in Phem UI: Accordion, Alert Dialog, Avatar,
+Breadcrumb, Button, Calendar, Carousel, Checkbox, Collapsible, Combobox, Context Menu, Dialog,
+Drawer, Field, Input, Menubar, Navigation Menu, Pagination, Popover, Progress, Radio Group,
+Scroll Area, Select, Separator, Skeleton, Slider, Switch, Table, Tabs, Toast, Toggle, Tooltip.
+
+## Not planned
+
+No items.
