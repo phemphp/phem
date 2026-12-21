@@ -527,6 +527,32 @@ A badge is a `<span>`. shadcn turns it into a link with its `render` prop; here 
 
 Two more things differ from shadcn. There are no `ghost` and `link` variants. And the radius is `rounded-control`, so a badge is square with the default theme and rounded with a shadcn theme. Add `rounded-full` for a pill, as in `<Badge className="h-5 min-w-5 rounded-full px-1 tabular-nums">8</Badge>` for a count.
 
+Base UI has no keyboard key either, so `Kbd` follows [shadcn/ui](https://ui.shadcn.com/docs/components/base/kbd): `Kbd` is one key, and `KbdGroup` holds the keys of a shortcut. Neither needs a controller.
+
+```php
+use function Phem\Ui\{Kbd, KbdGroup};
+
+<Kbd>Esc</Kbd>
+<KbdGroup>
+    <Kbd>Ctrl</Kbd>
+    <span>+</span>
+    <Kbd>K</Kbd>
+</KbdGroup>
+```
+
+```html
+<kbd data-slot="kbd" class="pointer-events-none inline-flex h-5 w-fit min-w-5 … rounded-control bg-muted px-1 font-[family-name:inherit] text-xs font-medium text-foreground select-none …">Esc</kbd>
+<kbd data-slot="kbd-group" class="inline-flex items-center gap-1 font-[family-name:inherit]">
+    <kbd data-slot="kbd" class="…">Ctrl</kbd>
+    <span>+</span>
+    <kbd data-slot="kbd" class="…">K</kbd>
+</kbd>
+```
+
+Both render a `<kbd>`: in HTML, a `<kbd>` that contains other `<kbd>` elements is one input made of several keys. A key ignores the pointer, so when you put one in a `Button` or at the end of an `Input`, a click on the key goes to the control behind it. A `KbdGroup` doesn't do that, so add `pointer-events-none` to a group that sits on top of an input. An `<svg>` in a key gets the size of the text, unless you give it a `size-*` class. A key with only an icon needs a text for screen readers, and an `aria-label` won't do because a `<kbd>` has no role, so put a `<span className="sr-only">Arrow up</span>` in the key.
+
+A few things differ from shadcn. The radius is `rounded-control`, like `Badge`. The text is `text-foreground`, not `text-muted-foreground`: with the default theme, the muted text is too faint to read on the muted background. A key and a group keep the font of the text around them (`font-[family-name:inherit]`) where shadcn sets `font-sans` on the key. And there are no tooltip colors: shadcn inverts a key inside its dark tooltip, but a `TooltipPopup` here has the popover colors, so the key already reads well on it.
+
 Base UI has no carousel, so `Carousel` follows [shadcn/ui](https://ui.shadcn.com/docs/components/base/carousel) as well: `Carousel`, `CarouselContent`, `CarouselItem`, `CarouselPrevious` and `CarouselNext`, plus `CarouselCurrent` and `CarouselCount` for a "Slide 2 of 5" status. Unlike the others it needs a controller, `carousel`. shadcn builds on Embla; here the slides sit in a native scroll container with CSS scroll snap, and [`phem-carousel`](controllers.md#scroll-through-slides-in-a-carousel) adds the buttons, the arrow keys, the mouse drag and the autoplay:
 
 ```php
@@ -689,7 +715,7 @@ The shadcn variables:
 | `--primary`, `--primary-foreground` | a checked, pressed or filled part: checkbox, switch, radio, toggle, slider, progress, meter, and the selected day of a calendar; a badge |
 | `--secondary`, `--secondary-foreground` | a secondary badge |
 | `--accent`, `--accent-foreground` | hover and open states |
-| `--muted`, `--muted-foreground` | a track (avatar, meter, progress, scroll area), a skeleton, and today and the days inside a range in a calendar; descriptions, placeholders, disabled text |
+| `--muted`, `--muted-foreground` | a track (avatar, meter, progress, scroll area), a skeleton, the box of a keyboard key, and today and the days inside a range in a calendar; descriptions, placeholders, disabled text |
 | `--border` | borders of popups and frames (accordion, fieldset), and separators in popups; the border of an outline badge |
 | `--input` | a control's border: button, input, select, checkbox, switch |
 | `--ring` | the focus outline |

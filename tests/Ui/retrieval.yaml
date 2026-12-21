@@ -62,6 +62,8 @@
   expect: [Phem\Ui\Skeleton]
 - query: status label or count
   expect: [Phem\Ui\Badge]
+- query: keyboard shortcut key
+  expect: [Phem\Ui\Kbd]
 - query: carousel of slides
   expect: [Phem\Ui\Carousel]
 
