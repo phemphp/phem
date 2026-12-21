@@ -1,0 +1,135 @@
+<?phem
+
+namespace Phem\Ui\Examples;
+
+use Phem\Attribute\Component;
+use Phem\Node;
+
+use function Phem\Ui\Badge;
+use function Phem\Ui\CaretRightIcon;
+use function Phem\Ui\CheckIcon;
+use function Phem\Ui\WarningIcon;
+
+/**
+ * Use to show a status or a count next to a title, an item or a link.
+ */
+#[Component]
+function BadgeHeroDemo(): Node
+{
+    return (
+        <div className="flex flex-wrap gap-2">
+            <Badge>Badge</Badge>
+            <Badge variant="secondary">Secondary</Badge>
+            <Badge variant="destructive">Destructive</Badge>
+            <Badge variant="outline">Outline</Badge>
+        </div>
+    );
+}
+
+/**
+ * Variants: `variant` gives the colors of the badge. `default` is the strongest, and `outline`
+ * has a border and no background.
+ */
+#[Component]
+function BadgeVariantsDemo(): Node
+{
+    return (
+        <div className="flex flex-wrap gap-2">
+            <Badge variant="default">Default</Badge>
+            <Badge variant="secondary">Secondary</Badge>
+            <Badge variant="destructive">Destructive</Badge>
+            <Badge variant="outline">Outline</Badge>
+        </div>
+    );
+}
+
+/**
+ * With an icon: put the icon before or after the text. The badge gives it its size.
+ */
+#[Component]
+function BadgeIconDemo(): Node
+{
+    return (
+        <div className="flex flex-wrap gap-2">
+            <Badge variant="secondary">
+                <CheckIcon />
+                Verified
+            </Badge>
+            <Badge variant="destructive">
+                <WarningIcon />
+                Failed
+            </Badge>
+            <Badge variant="outline">
+                Next
+                <CaretRightIcon />
+            </Badge>
+        </div>
+    );
+}
+
+/**
+ * Link: with `tag="a"` and `href`, the badge is a link. It has a hover color and it takes the
+ * keyboard focus.
+ */
+#[Component]
+function BadgeLinkDemo(): Node
+{
+    return (
+        <Badge tag="a" href="#link">
+            Open link
+            <CaretRightIcon />
+        </Badge>
+    );
+}
+
+/**
+ * Count: a round badge for a number. `min-w-5` keeps one digit in a circle, and `tabular-nums`
+ * gives each digit the same width.
+ */
+#[Component]
+function BadgeCountDemo(): Node
+{
+    return (
+        <div className="flex flex-wrap items-center gap-2">
+            <Badge className="h-5 min-w-5 rounded-full px-1 tabular-nums">8</Badge>
+            <Badge variant="destructive" className="h-5 min-w-5 rounded-full px-1 tabular-nums">99</Badge>
+            <Badge variant="outline" className="h-5 min-w-5 rounded-full px-1 tabular-nums">20+</Badge>
+        </div>
+    );
+}
+
+/**
+ * Custom colors: `className` replaces the colors of the variant. Give the dark colors too. A
+ * link badge keeps the hover color of its variant: give a `hover:` color too.
+ */
+#[Component]
+function BadgeCustomColorsDemo(): Node
+{
+    return (
+        <div className="flex flex-wrap gap-2">
+            <Badge className="bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-300">Blue</Badge>
+            <Badge className="bg-green-50 text-green-700 dark:bg-green-950 dark:text-green-300">Green</Badge>
+            <Badge className="bg-purple-50 text-purple-700 dark:bg-purple-950 dark:text-purple-300">Purple</Badge>
+        </div>
+    );
+}
+
+/**
+ * RTL: in a right-to-left text (`dir`), the badges start on the right, and an icon before the
+ * text is on its right.
+ */
+#[Component]
+function BadgeRtlDemo(): Node
+{
+    return (
+        <div dir="rtl" className="flex flex-wrap gap-2">
+            <Badge>شارة</Badge>
+            <Badge variant="secondary">ثانوي</Badge>
+            <Badge variant="destructive">خطر</Badge>
+            <Badge variant="outline">
+                <CheckIcon />
+                موثق
+            </Badge>
+        </div>
+    );
+}

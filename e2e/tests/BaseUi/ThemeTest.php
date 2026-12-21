@@ -40,7 +40,7 @@ final class ThemeTest extends BaseUiTestCase
         '--background', '--foreground', '--popover', '--popover-foreground', '--primary', '--primary-foreground',
         '--muted', '--muted-foreground', '--accent', '--accent-foreground', '--destructive', '--border', '--input',
         '--ring', '--highlight', '--highlight-foreground', '--separator', '--overlay', '--drawer-overlay',
-        '--link', '--match', '--disabled-foreground', '--disabled-border',
+        '--link', '--match', '--disabled-foreground', '--disabled-border', '--secondary', '--secondary-foreground',
     ];
 
     /**
@@ -101,9 +101,11 @@ final class ThemeTest extends BaseUiTestCase
      */
     public function testEachPartFollowsTheTheme(): void
     {
+        $step = intdiv(360, \count(self::TOKENS));
+
         $rules = [];
         foreach (self::TOKENS as $index => $token) {
-            $rules[] = \sprintf('%s: oklch(0.6 0.15 %d);', $token, 10 + $index * 15);
+            $rules[] = \sprintf('%s: oklch(0.6 0.15 %d);', $token, 10 + $index * $step);
         }
 
         $css = ':root[data-palette="test"] { '.implode(' ', $rules).' }';
@@ -141,13 +143,19 @@ final class ThemeTest extends BaseUiTestCase
 
     /**
      * The colors of the theme on the page, and transparent. `--accent-active` is a mix of
-     * `--accent` and `--foreground`.
+     * `--accent` and `--foreground`. A destructive badge has 10% of `--destructive`
+     * (`bg-destructive/10`).
      *
      * @return list<string>
      */
     private static function allowed(PageInterface $page): array
     {
-        $colors = ['rgba(0, 0, 0, 0)', $page->evaluate(self::PROBE, 'color-mix(in oklab, var(--accent), var(--foreground) 10%)')];
+        $colors = [
+            'rgba(0, 0, 0, 0)',
+            $page->evaluate(self::PROBE, 'color-mix(in oklab, var(--accent), var(--foreground) 10%)'),
+            $page->evaluate(self::PROBE, 'color-mix(in oklab, var(--destructive) 10%, transparent)'),
+        ];
+
         foreach (self::TOKENS as $token) {
             $colors[] = $page->evaluate(self::PROBE, $token);
         }

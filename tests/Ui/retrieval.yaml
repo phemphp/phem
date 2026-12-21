@@ -60,6 +60,8 @@
   expect: [Phem\Ui\Breadcrumb]
 - query: loading placeholder
   expect: [Phem\Ui\Skeleton]
+- query: status label or count
+  expect: [Phem\Ui\Badge]
 - query: carousel of slides
   expect: [Phem\Ui\Carousel]
 
