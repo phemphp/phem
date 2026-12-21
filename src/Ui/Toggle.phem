@@ -12,6 +12,11 @@ use Phem\{Html, Node};
  * an item of the toolbar. In a Tooltip, it is a trigger of the tooltip. Show the state with the `data-pressed` variant, for example
  * `group-data-pressed:block` on an icon in it.
  *
+ * @param bool $defaultPressed Renders the toggle pressed, when it is not in a ToggleGroup.
+ * @param bool $disabled Disables the toggle: a press does not change it.
+ * @param ?string $value The name of the toggle in a ToggleGroup, for the `defaultValue` of the
+ *                       group.
+ * @param ?Html $children The content of the button.
  * @aliases toggle button, pressed button, on off button
  */
 #[Component]
@@ -60,19 +65,33 @@ function Toggle(
 
 /**
  * A group of toggle buttons with one state: Base UI ToggleGroup, on the `phem-toggle-group`
- * controller. `defaultValue` lists the values of the pressed toggles. Give it an `aria-label`.
+ * controller. Give it an `aria-label`.
  *
  * @aliases segmented buttons, button group
  */
 #[Component, Provide]
 class ToggleGroup
 {
-    /** @var list<string> */
+    /**
+     * The first pressed toggles, when the browser keeps them: the list of their `value`.
+     *
+     * @var list<string>
+     */
     #[Prop] public array $defaultValue = [];
+    /**
+     * The user can press several toggles: by default, a press of one toggle releases the others.
+     */
     #[Prop] public bool $multiple = false;
+    /**
+     * The direction of the group, and the arrow keys that move the focus between the toggles: left
+     * and right (`horizontal`), or up and down (`vertical`).
+     */
     #[Prop] public Orientation $orientation = Orientation::Horizontal;
+    /** The arrow keys go from the last toggle to the first one. */
     #[Prop] public bool $loopFocus = true;
+    /** No toggle of the group changes. */
     #[Prop] public bool $disabled = false;
+    /** The Toggle buttons of the group: give each one a `value`. */
     #[Prop] public ?Html $children = null;
     #[Prop(rest: true)] public array $attrs = [];
     #[Context] public ?Toolbar $toolbar = null;

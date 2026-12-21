@@ -16,70 +16,112 @@ use Phem\{Bound, Event, Html, Node};
  * A day is a string (`2026-12-18`), and a month too (`2026-12`). With `mode="range"`, the
  * selection is a list of two days (`[from, to]`, see DateRange), and an empty list is no range.
  *
- * `defaultSelected` is the first selection. Bind the selection to a state of the app with
- * `phem:bind`: a string for a day, or a list for a range. A hidden field keeps the selection, and
- * the state gets it with the next event. `name` adds hidden inputs for a form (`name`, or
- * `name[from]` and `name[to]` for a range). With `onSelect`, the server owns the selection:
- * `selected` is the selection, a click shows the choice at once and calls `onSelect` with the new
- * one (a day or `null`, or the list of a range), and the render after it wins.
+ * The browser keeps the selection, and `defaultSelected` is the first one. Bind it to a state of
+ * the app with `phem:bind`: a hidden field keeps the selection, and the state gets it with the
+ * next event. With `selected` and `onSelect`, the server owns the selection: a click shows the
+ * choice at once and calls `onSelect`, and the render after it wins.
  *
- * `defaultMonth` is the first month, and the browser keeps the month from there. With `onMonth`,
- * the parent owns the month: `month` is the first month, and the buttons call `onMonth` with the
- * new one. The server shows the months of this calendar, and of a calendar with children.
- *
- * `months` shows more than one month, `captionLayout="dropdown"` shows a select for the month
- * and a select for the year, `showWeekNumber` adds the numbers of the weeks, and `fixedWeeks`
- * always shows 6 weeks. `min`, `max` and `disabled` (a list of days) disable days, and `min` and
- * `max` stop the buttons too. `modifiers` marks days: `{booked: days}` gives each cell
- * `data-booked`. `today` is the day of the user, when it is not the day of the server.
- *
- * With a `locale`, the names and the first day of the week come from the intl extension of PHP.
- * Set `--cell-size` in `className` to change the size of the days.
+ * The browser keeps the month too, and `defaultMonth` is the first one. The server shows the
+ * months of a calendar with `onMonth`, and of a calendar with children.
  *
  * With children, it renders them in place of its months: write your own months with the parts
- * and `MonthGrid::of()`.
+ * and `MonthGrid::of()`. Set `--cell-size` in `className` to change the size of the days.
  *
  * @aliases date picker, datepicker, day picker, date range, month view
  */
 #[Component, Provide]
 class Calendar
 {
+    /** Selects one day (`single`), or a range of days (`range`). */
     #[Prop] public SelectionMode $mode = SelectionMode::Single;
-    /** @var string|list<string>|null */
+    /**
+     * The selection, when the server owns it with `onSelect`: a day, or the list of a range.
+     *
+     * @var string|list<string>|null
+     */
     #[Prop] public string|array|null $selected = null;
-    /** @var string|list<string>|null */
+    /**
+     * The first selection, when the browser keeps it: a day, or the list of a range.
+     *
+     * @var string|list<string>|null
+     */
     #[Prop] public string|array|null $defaultSelected = null;
+    /**
+     * The handler of a click on a day: it gets the new selection (a day or `null`, or the list of a
+     * range).
+     */
     #[Prop] public ?Closure $onSelect = null;
     /**
      * The selection, bound to a state with `phem:bind`: a string for a day, or a list for a range.
      * A null value shows `defaultSelected`.
      */
     #[Prop] public ?Bound $value = null;
+    /** The first month (`2026-12`), when the parent owns the month with `onMonth`. */
     #[Prop] public ?string $month = null;
+    /**
+     * The first month, when the browser keeps the month: by default, the month of the selection, or
+     * of today.
+     */
     #[Prop] public ?string $defaultMonth = null;
+    /** The handler of the buttons and the selects of the months: it gets the new first month. */
     #[Prop] public ?Closure $onMonth = null;
+    /** The number of months that the calendar shows. */
     #[Prop] public int $months = 1;
+    /**
+     * The title of a month: a text (`label`), or a select for the month and a select for the year
+     * (`dropdown`).
+     */
     #[Prop] public CaptionLayout $captionLayout = CaptionLayout::Label;
+    /** Shows the days of the other months in the first week and in the last week of a month. */
     #[Prop] public bool $showOutsideDays = true;
+    /** Always shows 6 weeks, so the calendar keeps its height when the month changes. */
     #[Prop] public bool $fixedWeeks = false;
+    /** Shows the number of each week. */
     #[Prop] public bool $showWeekNumber = false;
     /** A click on the selected day keeps it. */
     #[Prop] public bool $required = false;
+    /**
+     * The first day that the user can select: the button of the previous month and the selects stop
+     * there.
+     */
     #[Prop] public ?string $min = null;
+    /**
+     * The last day that the user can select: the button of the next month and the selects stop
+     * there.
+     */
     #[Prop] public ?string $max = null;
-    /** @var list<string> */
+    /**
+     * The days that the user can't select.
+     *
+     * @var list<string>
+     */
     #[Prop] public array $disabled = [];
-    /** @var array<string, list<string>> */
+    /**
+     * Lists of days by name: `{booked: days}` gives the cell of each of these days `data-booked`.
+     *
+     * @var array<string, list<string>>
+     */
     #[Prop] public array $modifiers = [];
+    /** The day of the user, when it is not the day of the server. */
     #[Prop] public ?string $today = null;
+    /**
+     * The locale of the names and of the first day of the week (`ar-SA`, `he`): it needs the intl
+     * extension of PHP.
+     */
     #[Prop] public ?string $locale = null;
-    /** The first day of the week: 0 is Sunday. By default, the first day of the `locale`. */
+    /** The first day of the week, where 0 is Sunday: by default, the first day of the `locale`. */
     #[Prop] public ?int $weekStartsOn = null;
+    /** Adds hidden inputs for a form: `name`, or `name[from]` and `name[to]` for a range. */
     #[Prop] public ?string $name = null;
+    /** The name of the button of the previous month, for a screen reader. */
     #[Prop] public string $previousLabel = 'Previous month';
+    /** The name of the button of the next month, for a screen reader. */
     #[Prop] public string $nextLabel = 'Next month';
+    /** The name of the select of the months, for a screen reader. */
     #[Prop] public string $monthLabel = 'Month';
+    /** The name of the select of the years, for a screen reader. */
     #[Prop] public string $yearLabel = 'Year';
+    /** Your own months, in place of the months of the calendar. */
     #[Prop] public ?Html $children = null;
     #[Prop(rest: true)] public array $attrs = [];
 
@@ -468,7 +510,11 @@ class Calendar
     }
 }
 
-/** The row of the months. On a narrow screen, the months are in a column. */
+/**
+ * The row of the months. On a narrow screen, the months are in a column.
+ *
+ * @param ?Html $children The CalendarNav, and a CalendarMonth for each month.
+ */
 #[Component]
 function CalendarMonths(?Html $children = null, mixed ...$rest): Node
 {
@@ -477,7 +523,9 @@ function CalendarMonths(?Html $children = null, mixed ...$rest): Node
 
 /**
  * The navigation: the buttons of the previous and the next months, at the two ends of the title
- * of the first month. With children, it renders them in place of the two buttons.
+ * of the first month.
+ *
+ * @param ?Html $children Your own buttons, in place of the CalendarPrevious and the CalendarNext.
  */
 #[Component]
 function CalendarNav(?Html $children = null, mixed ...$rest): Node
@@ -497,6 +545,8 @@ function CalendarNav(?Html $children = null, mixed ...$rest): Node
 /**
  * The button of the previous month, with `previousLabel` as its name. At `min`, it is
  * `aria-disabled` and shows no month: it keeps the focus.
+ *
+ * @param ?Html $children Your own icon, in place of the caret.
  */
 #[Component]
 function CalendarPrevious(#[Context] Calendar $calendar, ?Html $children = null, mixed ...$rest): Node
@@ -524,6 +574,8 @@ function CalendarPrevious(#[Context] Calendar $calendar, ?Html $children = null,
 /**
  * The button of the next month, with `nextLabel` as its name. At `max`, it is `aria-disabled`
  * and shows no month: it keeps the focus.
+ *
+ * @param ?Html $children Your own icon, in place of the caret.
  */
 #[Component]
 function CalendarNext(#[Context] Calendar $calendar, ?Html $children = null, mixed ...$rest): Node
@@ -549,13 +601,15 @@ function CalendarNext(#[Context] Calendar $calendar, ?Html $children = null, mix
 }
 
 /**
- * A month: its title and its grid. `month` is the month (`2026-12`). With children, it renders
- * them in place of its CalendarCaption and its CalendarGrid.
+ * A month: its title and its grid. With children, it renders them in place of its
+ * CalendarCaption and its CalendarGrid.
  */
 #[Component, Provide]
 class CalendarMonth
 {
+    /** The month to show (`2026-12`). */
     #[Prop] public string $month;
+    /** Your own content, in place of the CalendarCaption and the CalendarGrid of the month. */
     #[Prop] public ?Html $children = null;
     #[Prop(rest: true)] public array $attrs = [];
     #[Context] public Calendar $calendar;
@@ -588,8 +642,10 @@ class CalendarMonth
 
 /**
  * The title of the month. With `captionLayout="dropdown"`, it is a select for the month and a
- * select for the year, with `monthLabel` and `yearLabel` as their names. `longMonths` shows the
- * full names of the months in the select.
+ * select for the year, with `monthLabel` and `yearLabel` as their names.
+ *
+ * @param bool $longMonths Shows the full names of the months in the select of the months
+ *                         (`captionLayout="dropdown"`).
  */
 #[Component]
 function CalendarCaption(#[Context] CalendarMonth $month, bool $longMonths = false, mixed ...$rest): Node
@@ -655,7 +711,10 @@ function CalendarCaption(#[Context] CalendarMonth $month, bool $longMonths = fal
 
 /**
  * The grid of the days of the month (`<table role="grid">`), with the title of the month as its
- * name. With children, it renders them in place of its CalendarWeekdays and its CalendarWeeks.
+ * name.
+ *
+ * @param ?Html $children Your own content, in place of the CalendarWeekdays and the CalendarWeeks
+ *                        of the grid.
  */
 #[Component]
 function CalendarGrid(#[Context] CalendarMonth $month, ?Html $children = null, mixed ...$rest): Node
@@ -699,8 +758,10 @@ function CalendarWeekdays(#[Context] Calendar $calendar, mixed ...$rest): Node
 }
 
 /**
- * The weeks of the month (`<tbody>`). With children, it renders them in place of its weeks: a
- * CalendarWeek for each week of `MonthGrid::of()`.
+ * The weeks of the month (`<tbody>`).
+ *
+ * @param ?Html $children Your own weeks, in place of the weeks of the month: a CalendarWeek for
+ *                        each week of `MonthGrid::of()`.
  */
 #[Component]
 function CalendarWeeks(#[Context] CalendarMonth $month, ?Html $children = null, mixed ...$rest): Node
@@ -721,9 +782,11 @@ function CalendarWeeks(#[Context] CalendarMonth $month, ?Html $children = null, 
 }
 
 /**
- * A week (`<tr>`): `week` is the list of its 7 days. With `showWeekNumber`, its first cell is the
- * number of the week. With children, it renders them in place of its days: a CalendarDay for each
- * day.
+ * A week (`<tr>`). With `showWeekNumber`, its first cell is the number of the week.
+ *
+ * @param array $week The list of the 7 days of the week (`2026-12-18`).
+ * @param ?Html $children Your own days, in place of the days of the week: a CalendarDay for each
+ *                        day.
  */
 #[Component]
 function CalendarWeek(#[Context] Calendar $calendar, array $week, ?Html $children = null, mixed ...$rest): Node
@@ -749,11 +812,14 @@ function CalendarWeek(#[Context] Calendar $calendar, array $week, ?Html $childre
 }
 
 /**
- * A day: a cell with a button. `date` is the day (`2026-12-18`). A click selects the day in the
- * browser, and with `onSelect` it also calls the handler. The cell has `data-selected`, `data-today`, `data-outside` (a day of another month),
- * `data-disabled`, `data-range-start`, `data-range-middle` and `data-range-end`, and a
- * `data-<name>` for each of the `modifiers` of the day. With children, the button shows them in
- * place of the number of the day: a `<span>` in them is a small text under the number.
+ * A day: a cell with a button. A click selects the day in the browser, and with `onSelect` it
+ * also calls the handler. The cell has `data-selected`, `data-today`, `data-outside` (a day of
+ * another month), `data-disabled`, `data-range-start`, `data-range-middle` and `data-range-end`,
+ * and a `data-<name>` for each of the `modifiers` of the day.
+ *
+ * @param string $date The day (`2026-12-18`).
+ * @param ?Html $children The content of the button, in place of the number of the day: a `<span>`
+ *                        in it is a small text.
  */
 #[Component]
 function CalendarDay(#[Context] CalendarMonth $month, string $date, ?Html $children = null, mixed ...$rest): Node

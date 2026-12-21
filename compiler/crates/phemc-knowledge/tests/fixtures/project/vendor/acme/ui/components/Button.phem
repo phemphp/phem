@@ -9,6 +9,10 @@ use Phem\{Html, Node};
  * A button.
  *
  * Give it `type="submit"` to submit a form.
+ *
+ * @param Variant $variant The look of the button.
+ * @param bool $disabled The user can't press the button: it stays in the
+ *                       focus order. It has `aria-disabled`.
  */
 #[Component]
 function Button(Variant $variant = Variant::Primary, bool $disabled = false, ?Html $children = null, mixed ...$rest): Node

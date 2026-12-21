@@ -8,40 +8,38 @@ use Phem\{Bound, Html, Node};
 /**
  * A text field with a list of suggestions: Base UI Combobox.Root, on the `phem-combobox` controller.
  *
- * The browser filters a list that the server renders one time, as in Base UI: set `filter` to
- * `contains`, `starts-with` or `fuzzy` (the characters of the text in the same order, as
- * match-sorter). A choice writes the label of the item in the input. With `multiple`,
- * the browser also keeps the chosen items: render a ComboboxChip with a `value` for each item, and
- * the chips of the chosen items show. For a long list,
- * the server filters: bind the input to a state (`phem:bind`), filter the items in the render, and
- * choose an item in the handler of its `onClick`. The server marks the chosen items with
- * `selected`. For the Async search of Base UI, search in the `onChange` handler of the input, and
- * bind the root to a state with `phem:bind`: the browser selects one item (`selectionMode` is
- * `single`), and keeps the selected item in the list. With `multiple`, the browser keeps the items
- * of the chips (a ComboboxChip with a `value`). A ComboboxStatus shows the state of the search.
+ * With `filter`, the browser filters a list that the server renders one time, as in Base UI. A
+ * choice writes the label of the item in the input. With `multiple`, the browser also keeps the
+ * chosen items: render a ComboboxChip with a `value` for each item, and the chips of the chosen
+ * items show.
+ *
+ * For a long list, the server filters: bind the input to a state (`phem:bind`), filter the items
+ * in the render, and choose an item in the handler of its `onClick`. The server marks the chosen
+ * items with `selected`. For the Async search of Base UI, search in the `onChange` handler of the
+ * input, and bind the root to a state with `phem:bind`: the browser selects one item
+ * (`selectionMode` is `single`), and keeps the selected item in the list. With `multiple`, the
+ * browser keeps the items of the chips (a ComboboxChip with a `value`). A ComboboxStatus shows the
+ * state of the search.
+ *
  * With `multiple`, `phem:bind` binds the list of the chosen values (`list<string>`): the browser
  * keeps the choices (`selectionMode` is `multiple`), a hidden `<select multiple>` keeps the values,
  * and the state gets them with the next event. Render a chip for each bound value. A bound list
  * keeps the choices in the browser: a choice shows no pending chip while an `onClick` handler of
  * the item runs, so do not bind a combobox whose handlers save each choice.
+ *
  * An item with an `onClick` handler shows its choice before the server answers: with `multiple`,
  * a ComboboxChipTemplate gives the chip. While the handler runs, the ComboboxChipRemove of the
  * chip (or the ComboboxClear) shows a spinner. When the handler fails, it shows a warning, and
- * after one second the choice goes. In a form that sends the choice on submit, give the root a
- * `name` and a `selectionMode` (`single`, or `multiple` with `multiple`), and the items no
- * handler: the browser keeps the selection, also with a list of the server. With `multiple`, a
- * ComboboxChipTemplate gives the chips of the choices.
- * Give an `id`: the ids of the input and the items start with it, so the highlight stays on its
- * item through the morph.
+ * after one second the choice goes.
  *
- * `mode` is the `aria-autocomplete` of the input (`list`, `both`, `inline`, `none`).
+ * In a form that sends the choice on submit, give the root a `name` and a `selectionMode`
+ * (`single`, or `multiple` with `multiple`), and the items no handler: the browser keeps the
+ * selection, also with a list of the server. With `multiple`, a ComboboxChipTemplate gives the
+ * chips of the choices.
  *
- * `autoHighlight` gives the highlight to the first item when the user types; `'always'` gives an
- * open list a highlight at all times. `keepHighlight` keeps the highlight when the pointer leaves
- * the items, and `highlightItemOnHover: false` stops the highlight on hover. With no ComboboxPopup,
- * the ComboboxList is inline and always open (a command palette). `grid` makes the list a grid:
- * put the items in ComboboxRow parts. With `filter`, the visible items fill the rows again after
- * each filter, and a row with no visible item hides.
+ * With no ComboboxPopup, the ComboboxList is inline and always open (a command palette). With
+ * `grid` and `filter`, the visible items fill the rows again after each filter, and a row with no
+ * visible item hides.
  *
  * The props of the Base UI Positioner are props of the root. The popup goes in the top layer
  * (`popover="manual"`), so it needs no Portal.
@@ -51,15 +49,37 @@ use Phem\{Bound, Html, Node};
 #[Component, Provide]
 class Combobox
 {
+    /**
+     * The start of the ids of the input and the items, so the highlight stays on its item through
+     * the morph.
+     */
     #[Prop] public string $id;
+    /** Lets the user choose several items: a ComboboxChip shows each chosen item. */
     #[Prop] public bool $multiple = false;
+    /**
+     * The filter of the browser, for a list that the server renders one time: `contains`,
+     * `starts-with` or `fuzzy` (the characters of the text in the same order, as match-sorter).
+     */
     #[Prop] public ?string $filter = null;
+    /**
+     * The `aria-autocomplete` of the input (`list`, `both`, `inline` or `none`): with `both` and
+     * `inline`, the arrow keys show the label of the highlighted item in the input.
+     */
     #[Prop] public ?string $mode = null;
+    /** The maximum number of matches that the filter of the browser shows. */
     #[Prop] public ?int $limit = null;
+    /** The locale of the filter of the browser (`fr_FR`): by default, the language of the page. */
     #[Prop] public ?string $locale = null;
+    /**
+     * Gives the highlight to the first item when the user types, or with `always`, to an open list
+     * at all times.
+     */
     #[Prop] public bool|string $autoHighlight = false;
+    /** Keeps the highlight when the pointer leaves the items. */
     #[Prop] public bool $keepHighlight = false;
+    /** The pointer moves the highlight to the item under it. */
     #[Prop] public bool $highlightItemOnHover = true;
+    /** Makes the list a grid: put the items in ComboboxRow parts. */
     #[Prop] public bool $grid = false;
     /**
      * The id of a text field (an input or a textarea): a choice inserts the `value` of the item
@@ -67,11 +87,20 @@ class Combobox
      * input gets no text, and the field gets the focus. The choice selects no item.
      */
     #[Prop] public ?string $insertInto = null;
+    /** Past the last item, the arrow keys return the highlight to the input. */
     #[Prop] public bool $loopFocus = true;
+    /**
+     * The side of the anchor where the popup goes: `top`, `bottom`, `left`, `right`, `inline-start`
+     * or `inline-end`.
+     */
     #[Prop] public Side $side = Side::Bottom;
+    /** The alignment of the popup on the other axis of its side: `start`, `center` or `end`. */
     #[Prop] public Align $align = Align::Start;
+    /** The distance (px) between the popup and the anchor. */
     #[Prop] public int $sideOffset = 4;
+    /** The shift (px) of the popup on the axis of `align`. */
     #[Prop] public int $alignOffset = 0;
+    /** The space (px) to keep between the popup and the edges of the viewport. */
     #[Prop] public int $collisionPadding = 5;
     /**
      * The name of the selected value in a form: a hidden input gets the `value` of the selected
@@ -86,9 +115,15 @@ class Combobox
      * selection mode).
      */
     #[Prop] public ?Bound $value = null;
-    /** The `value` of the item that is selected at first (a list with `multiple`): Base UI `defaultValue`. */
+    /**
+     * The `value` of the item that is selected at first (a list with `multiple`): Base UI
+     * `defaultValue`.
+     */
     #[Prop] public string|array|null $defaultValue = null;
-    /** The text of the input at first, for example the label of `defaultValue`: Base UI `defaultInputValue`. */
+    /**
+     * The text of the input at first, for example the label of `defaultValue`: Base UI
+     * `defaultInputValue`.
+     */
     #[Prop] public ?string $defaultInputValue = null;
     /**
      * `single` (one selected item, no free text), `multiple` (the browser keeps the chosen items) or
@@ -98,6 +133,10 @@ class Combobox
     #[Prop] public ?string $selectionMode = null;
     /** A click on the input opens the popup. Null gives the Base UI default of the component. */
     #[Prop] public ?bool $openOnInputClick = null;
+    /**
+     * The parts of the combobox: a ComboboxInput, and a ComboboxPopup with a ComboboxList of
+     * ComboboxItem parts.
+     */
     #[Prop] public ?Html $children = null;
     #[Prop(rest: true)] public array $attrs = [];
 
@@ -211,7 +250,11 @@ class Combobox
     }
 }
 
-/** The label of the input. */
+/**
+ * The label of the input.
+ *
+ * @param ?Html $children The text of the label.
+ */
 #[Component]
 function ComboboxLabel(#[Context] Combobox $combobox, ?Html $children = null, mixed ...$rest): Node
 {
@@ -225,6 +268,9 @@ function ComboboxLabel(#[Context] Combobox $combobox, ?Html $children = null, mi
  * input. A press on the group out of the input and the buttons gives the focus to the input. The
  * input fills the group: give the group its width. With `multiple`, put the ComboboxChips in it:
  * the chips are the box.
+ *
+ * @param ?Html $children The parts of the group: a ComboboxInput (or a ComboboxChips with
+ *                        `multiple`) and a ComboboxActions.
  */
 #[Component]
 function ComboboxInputGroup(?Html $children = null, mixed ...$rest): Node
@@ -249,9 +295,12 @@ function ComboboxInputGroup(?Html $children = null, mixed ...$rest): Node
  * The input has its own border, also in a ComboboxInputGroup. In the ComboboxChips, the chips are
  * the box: put the input directly in the ComboboxChips, and it has no border.
  *
- * With `multiple` and a list of the browser, the `placeholder` shows only when no item is chosen,
- * and `selectedDescription` is the `aria-description` while an item is chosen: `{count}` is the
- * number of the chosen items.
+ * With `multiple` and a list of the browser, the `placeholder` shows only when no item is chosen.
+ *
+ * @param ?Bound $value The text of the input, bound to a state with `phem:bind`.
+ * @param ?string $selectedDescription The `aria-description` of the input while an item is chosen,
+ *                                     with `multiple` and a list of the browser: `{count}` is the
+ *                                     number of the chosen items.
  */
 #[Component]
 function ComboboxInput(#[Context] Combobox $combobox, ?Bound $value = null, ?string $selectedDescription = null, mixed ...$rest): Node
@@ -274,14 +323,23 @@ function ComboboxInput(#[Context] Combobox $combobox, ?Bound $value = null, ?str
     );
 }
 
-/** The buttons at the end of the input group: put a ComboboxClear and a ComboboxTrigger in it. */
+/**
+ * The buttons at the end of the input group: put a ComboboxClear and a ComboboxTrigger in it.
+ *
+ * @param ?Html $children The buttons: a ComboboxClear and a ComboboxTrigger.
+ */
 #[Component]
 function ComboboxActions(?Html $children = null, mixed ...$rest): Node
 {
     return <div data-slot="combobox-actions" className={{ classes('absolute right-0 bottom-0 flex h-full items-center justify-center text-muted-foreground') }} {{ ...rest }}>{{ children }}</div>;
 }
 
-/** The button that opens and closes the popup. Give it an `aria-label`. */
+/**
+ * The button that opens and closes the popup. Give it an `aria-label`.
+ *
+ * @param ?Html $children The content of the button, in place of the caret: your own icon, or a
+ *                        ComboboxValue and a ComboboxIcon.
+ */
 #[Component]
 function ComboboxTrigger(?Html $children = null, mixed ...$rest): Node
 {
@@ -302,6 +360,8 @@ function ComboboxTrigger(?Html $children = null, mixed ...$rest): Node
 /**
  * The label of the selected item, or the `placeholder`, in a trigger: for a combobox with its
  * input in the popup.
+ *
+ * @param ?string $placeholder The text that shows while no item is selected.
  */
 #[Component]
 function ComboboxValue(?string $placeholder = null, mixed ...$rest): Node
@@ -309,7 +369,11 @@ function ComboboxValue(?string $placeholder = null, mixed ...$rest): Node
     return <span data-slot="combobox-value" data-phem-combobox-target="value" placeholder={{ placeholder }} data-placeholder={{ placeholder ? '' : null }} className={{ classes('data-placeholder:text-muted-foreground') }} {{ ...rest }}>{{ placeholder }}</span>;
 }
 
-/** The icon of a trigger that shows the value. */
+/**
+ * The icon of a trigger that shows the value.
+ *
+ * @param ?Html $children Your own icon, in place of the caret.
+ */
 #[Component]
 function ComboboxIcon(?Html $children = null, mixed ...$rest): Node
 {
@@ -320,6 +384,8 @@ function ComboboxIcon(?Html $children = null, mixed ...$rest): Node
  * The button that clears the input. Give it an `aria-label`. While the handler of the selected
  * item runs, it shows a spinner (`data-pending`), and a warning when the handler fails
  * (`data-failed`).
+ *
+ * @param ?Html $children Your own icon, in place of the X.
  */
 #[Component]
 function ComboboxClear(?Html $children = null, mixed ...$rest): Node
@@ -350,7 +416,12 @@ function ComboboxSpinner(mixed ...$rest): Node
     return <span data-slot="combobox-spinner" aria-hidden="true" className={{ classes('hidden size-3 animate-spin rounded-full border border-current border-r-transparent') }} {{ ...rest }}></span>;
 }
 
-/** The popup of the list. In an Autocomplete it has no animation, as in Base UI. */
+/**
+ * The popup of the list. In an Autocomplete it has no animation, as in Base UI.
+ *
+ * @param ?Html $children The parts of the popup: a ComboboxList, and a ComboboxEmpty or a
+ *                        ComboboxStatus when the combobox has one.
+ */
 #[Component]
 function ComboboxPopup(#[Context] Combobox $combobox, ?Html $children = null, mixed ...$rest): Node
 {
@@ -373,6 +444,9 @@ function ComboboxPopup(#[Context] Combobox $combobox, ?Html $children = null, mi
 /**
  * The list of the items in the popup (`listbox`). The browser filters its ComboboxItem parts while
  * the user types.
+ *
+ * @param ?Html $children The items of the list: ComboboxItem parts, in ComboboxGroup or ComboboxRow
+ *                        parts when the list has them.
  */
 #[Component]
 function ComboboxList(?Html $children = null, mixed ...$rest): Node
@@ -390,7 +464,11 @@ function ComboboxList(?Html $children = null, mixed ...$rest): Node
     );
 }
 
-/** A row of items in a list with `grid`. Put the ComboboxItem parts directly in the row. */
+/**
+ * A row of items in a list with `grid`. Put the ComboboxItem parts directly in the row.
+ *
+ * @param ?Html $children The ComboboxItem parts of the row.
+ */
 #[Component]
 function ComboboxRow(?Html $children = null, mixed ...$rest): Node
 {
@@ -398,19 +476,27 @@ function ComboboxRow(?Html $children = null, mixed ...$rest): Node
 }
 
 /**
- * A suggestion. `value` gives its id, and the value of the selection.
+ * A suggestion.
  *
  * With a list of the browser (`filter` on the root), a click selects the item in the browser (with
  * `multiple`, it adds or removes the item): it needs no handler, and the items with the
- * `defaultValue` of the root are selected at first. With a
- * list of the server, a click runs its `onClick` handler, which chooses it, and the server gives
- * `selected` to the chosen items. With a list of the server and the `single` selection mode, a
- * click selects the item in the browser, and the item with the bound `value` of the root is
- * selected. `label` is the text of the item for the input and the filter, when it is not the text
- * of the item. `keywords` are more texts that the filter of the browser finds the item with, for
- * example `['citrus', 'sour']`: each keyword matches alone, and the label still fills the input.
+ * `defaultValue` of the root are selected at first. With a list of the server, a click runs its
+ * `onClick` handler, which chooses it, and the server gives `selected` to the chosen items. With a
+ * list of the server and the `single` selection mode, a click selects the item in the browser, and
+ * the item with the bound `value` of the root is selected.
  *
- * @param list<string> $keywords
+ * @param string $value The value of the item for the selection, and the end of its id
+ *                      (`<id>-item-<value>`).
+ * @param ?string $label The text of the item for the input and the filter, when it is not the text
+ *                       of the item.
+ * @param list<string> $keywords More texts that the filter of the browser finds the item with
+ *                               (`['citrus', 'sour']`): each keyword matches alone, and the label
+ *                               still fills the input.
+ * @param bool $selected Marks the item as chosen, with a list of the server: the item gets
+ *                       `data-selected`.
+ * @param bool $disabled The user can't choose the item, and it gets `data-disabled`.
+ * @param ?Html $children The content of the item, such as a ComboboxItemIndicator and a
+ *                        ComboboxItemLabel.
  */
 #[Component]
 function ComboboxItem(#[Context] Combobox $combobox, string $value, ?string $label = null, array $keywords = [], bool $selected = false, bool $disabled = false, ?Html $children = null, mixed ...$rest): Node
@@ -439,14 +525,22 @@ function ComboboxItem(#[Context] Combobox $combobox, string $value, ?string $lab
     );
 }
 
-/** The check of a chosen item. */
+/**
+ * The check of a chosen item.
+ *
+ * @param ?Html $children Your own icon, in place of the check.
+ */
 #[Component]
 function ComboboxItemIndicator(?Html $children = null, mixed ...$rest): Node
 {
     return <span data-slot="combobox-item-indicator" aria-hidden="true" className={{ classes('col-start-1 hidden group-data-selected:block') }} {{ ...rest }}>{{ children ? children : <CheckIcon /> }}</span>;
 }
 
-/** The label of an item, in the column after the indicator. */
+/**
+ * The label of an item, in the column after the indicator.
+ *
+ * @param ?Html $children The text of the label.
+ */
 #[Component]
 function ComboboxItemLabel(?Html $children = null, mixed ...$rest): Node
 {
@@ -456,7 +550,10 @@ function ComboboxItemLabel(?Html $children = null, mixed ...$rest): Node
 /**
  * The text of an item, with the text of the user in a `mark` element, as the `highlightText` of
  * the Base UI demos. The browser marks the parts of the text that are the text of the input (the
- * case and the accents do not count). `markClassName` is the class of the `mark` elements.
+ * case and the accents do not count).
+ *
+ * @param string $markClassName The class of the `mark` elements.
+ * @param ?Html $children The text of the item.
  */
 #[Component]
 function ComboboxHighlight(string $markClassName = 'bg-transparent font-bold text-match', ?Html $children = null, mixed ...$rest): Node
@@ -467,8 +564,9 @@ function ComboboxHighlight(string $markClassName = 'bg-transparent font-bold tex
 /**
  * The text that shows when the list has no item.
  *
- * `text` is a template that the browser fills at each render: `{query}` is the text of the input,
- * for example `No results found for "{query}"`.
+ * @param ?string $text A template that the browser fills at each render: `{query}` is the text of
+ *                      the input, as in `No results found for "{query}"`.
+ * @param ?Html $children The content of the part, after the `text`.
  */
 #[Component]
 function ComboboxEmpty(?string $text = null, ?Html $children = null, mixed ...$rest): Node
@@ -484,16 +582,24 @@ function ComboboxEmpty(?string $text = null, ?Html $children = null, mixed ...$r
 /**
  * A text for screen readers, such as the number of results (`role="status"`).
  *
- * For a search of the server, give the texts of its states: `pending` shows with a spinner while
- * the search runs, `error` when the search fails (the handler of the input throws), `idle` when the
- * input has no text and the list has no item, `empty` when no item matches the text, and
- * `results` when items show (the server renders the text, for example "3 results found"). The
- * browser shows one of them, and the content always shows. With no text to show, the status hides,
- * and it does not open the popup.
+ * For a search of the server, give the texts of its states (`idle`, `pending`, `empty`, `error` and
+ * `results`). The browser shows one of them, and the content always shows. With no text to show,
+ * the status hides, and it does not open the popup.
  *
- * `more` shows with `results` when the `limit` of the root hides matches of the filter of the
- * browser. It is a template: `{count}` is the number of hidden matches, for example
+ * `more` is a template, for example
  * `Hiding {count} results (type a more specific query to narrow results)`.
+ *
+ * @param ?string $idle The text that shows when the input has no text and the list has no item.
+ * @param ?string $pending The text that shows with a spinner while the search runs.
+ * @param ?string $empty The text that shows when no item matches the text of the input.
+ * @param ?string $error The text that shows when the search fails (the handler of the input
+ *                       throws).
+ * @param ?string $results The text that shows when items show: the server renders it, for example
+ *                         "3 results found".
+ * @param ?string $more The text that shows with `results` when the `limit` of the root hides
+ *                      matches of the filter of the browser: `{count}` is the number of hidden
+ *                      matches.
+ * @param ?Html $children The content that always shows, after the texts of the states.
  */
 #[Component]
 function ComboboxStatus(?string $idle = null, ?string $pending = null, ?string $empty = null, ?string $error = null, ?string $results = null, ?string $more = null, ?Html $children = null, mixed ...$rest): Node
@@ -522,14 +628,22 @@ function ComboboxStatus(?string $idle = null, ?string $pending = null, ?string $
     );
 }
 
-/** A group of items in the list, with a ComboboxGroupLabel. */
+/**
+ * A group of items in the list, with a ComboboxGroupLabel.
+ *
+ * @param ?Html $children A ComboboxGroupLabel and the items of the group.
+ */
 #[Component]
 function ComboboxGroup(?Html $children = null, mixed ...$rest): Node
 {
     return <div data-slot="combobox-group" role="group" data-phem-combobox-target="group" {{ ...rest }}>{{ children }}</div>;
 }
 
-/** The label of a ComboboxGroup. */
+/**
+ * The label of a ComboboxGroup.
+ *
+ * @param ?Html $children The text of the label.
+ */
 #[Component]
 function ComboboxGroupLabel(?Html $children = null, mixed ...$rest): Node
 {
@@ -548,6 +662,9 @@ function ComboboxSeparator(mixed ...$rest): Node
  * the chips. Put it in a ComboboxInputGroup, and put the ComboboxInput directly in it. It gets
  * `role="toolbar"` while a chip shows. With a list of the browser, its `aria-label` shows only
  * when an item is chosen.
+ *
+ * @param ?Html $children The ComboboxChip parts, a ComboboxChipTemplate when the combobox needs
+ *                        one, and the ComboboxInput.
  */
 #[Component]
 function ComboboxChips(?Html $children = null, mixed ...$rest): Node
@@ -572,6 +689,10 @@ function ComboboxChips(?Html $children = null, mixed ...$rest): Node
  * root, the chip has a hidden input with its `value`, so a form sends the chosen values. The chip
  * of a ComboboxChipTemplate also has it: its input gets the value of the item. A chip with no
  * `value` out of a template has no input.
+ *
+ * @param ?string $value The `value` of the item of the chip: when the browser keeps the choices,
+ *                       the chip shows only while its item is chosen.
+ * @param ?Html $children The content of the chip: the label of the item and a ComboboxChipRemove.
  */
 #[Component]
 function ComboboxChip(#[Context] Combobox $combobox, #[Context] ?ComboboxChipTemplate $template = null, ?string $value = null, ?Html $children = null, mixed ...$rest): Node
@@ -607,6 +728,7 @@ function ComboboxChip(#[Context] Combobox $combobox, #[Context] ?ComboboxChipTem
 #[Component, Provide]
 class ComboboxChipTemplate
 {
+    /** A ComboboxChip with no `value`: the chip of the template. */
     #[Prop] public ?Html $children = null;
 
     public function render(): Node
@@ -617,8 +739,11 @@ class ComboboxChipTemplate
 
 /**
  * The button that removes a chip. Give it an `aria-label`. With a list of the browser, a click
- * removes the chosen item. Else give it an `onClick` handler. On the chip of a ComboboxChipTemplate,
- * it shows a spinner while the handler of the item runs, and a warning when the handler fails.
+ * removes the chosen item. Else give it an `onClick` handler. On the chip of a
+ * ComboboxChipTemplate, it shows a spinner while the handler of the item runs, and a warning when
+ * the handler fails.
+ *
+ * @param ?Html $children Your own icon, in place of the X.
  */
 #[Component]
 function ComboboxChipRemove(?Html $children = null, mixed ...$rest): Node

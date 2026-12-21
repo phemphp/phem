@@ -8,31 +8,64 @@ use Phem\{Bound, Html, Node};
 /**
  * A button that opens a list of options: Base UI Select.Root, on the `phem-select` controller.
  *
- * `defaultValue` is the value of the selected item (a list with `multiple`). With a `name` (or
- * `phem:bind`), a hidden input keeps the value for the form. By default the popup goes over the
- * trigger (`alignItemWithTrigger`). Give an `id` to label the trigger with its SelectLabel.
+ * The browser keeps the value: an input keeps it for a form, and `phem:bind` binds it to a state
+ * of the app. In a Toolbar, the trigger is an item of the toolbar.
  *
  * @aliases dropdown, picker, listbox, choice
  */
 #[Component, Provide]
 class Select
 {
+    /** The value of the item that is selected at first: a list with `multiple`. */
     #[Prop] public string|array|null $defaultValue = null;
+    /**
+     * The user can select several items: a click on an item toggles it, and the popup stays open.
+     */
     #[Prop] public bool $multiple = false;
+    /**
+     * The name of the input that keeps the value for a form: with `multiple`, commas separate the
+     * values.
+     */
     #[Prop] public ?string $name = null;
+    /** The start of the id of the SelectLabel (`<id>-label`), which names the trigger. */
     #[Prop] public ?string $id = null;
+    /**
+     * Opens the popup over the trigger: it opens next to the trigger when there is no room, or
+     * after a touch.
+     */
     #[Prop] public bool $alignItemWithTrigger = true;
+    /**
+     * While the popup is open, the page does not scroll and only the popup reacts to the pointer.
+     */
     #[Prop] public bool $modal = true;
+    /** The select does not open, and the trigger and the input are disabled. */
     #[Prop] public bool $disabled = false;
+    /** The select does not open, and the value does not change. */
     #[Prop] public bool $readOnly = false;
+    /** Gives the input `required`, for the validation of the browser. */
     #[Prop] public bool $required = false;
+    /** The arrow keys go from the last item to the first one. */
     #[Prop] public bool $loopFocus = false;
+    /**
+     * The side of the trigger where the popup goes, when it opens next to the trigger: `top`,
+     * `bottom`, `left`, `right`, `inline-start` or `inline-end`.
+     */
     #[Prop] public Side $side = Side::Bottom;
+    /** The alignment of the popup on the other axis of its side: `start`, `center` or `end`. */
     #[Prop] public Align $align = Align::Start;
+    /** The distance (px) between the popup and the trigger. */
     #[Prop] public int $sideOffset = 0;
+    /** The selected value, bound to a state with `phem:bind`. */
     #[Prop] public ?Bound $value = null;
-    /** With `phem:bind`, each choice sends the value to the state right away, as `phem:live` on a field. */
+    /**
+     * With `phem:bind`, each choice sends the value to the state right away, as `phem:live` on a
+     * field.
+     */
     #[Prop] public bool $live = false;
+    /**
+     * The parts of the select: a SelectTrigger, and a SelectPopup with a SelectList of SelectItem
+     * parts.
+     */
     #[Prop] public ?Html $children = null;
     #[Prop(rest: true)] public array $attrs = [];
     #[Context] public ?Toolbar $toolbar = null;
@@ -85,7 +118,11 @@ class Select
     }
 }
 
-/** The label of the select. It names the trigger (`aria-labelledby`). */
+/**
+ * The label of the select. It names the trigger (`aria-labelledby`).
+ *
+ * @param ?Html $children The text of the label.
+ */
 #[Component]
 function SelectLabel(#[Context] Select $select, ?Html $children = null, mixed ...$rest): Node
 {
@@ -94,7 +131,11 @@ function SelectLabel(#[Context] Select $select, ?Html $children = null, mixed ..
     return <div data-slot="select-label" id={{ id }} data-phem-select-target="label" className={{ classes('cursor-default text-sm font-bold text-foreground') }} {{ ...rest }}>{{ children }}</div>;
 }
 
-/** The button that opens the popup. In a Toolbar, it is an item of the toolbar. */
+/**
+ * The button that opens the popup. In a Toolbar, it is an item of the toolbar.
+ *
+ * @param ?Html $children The content of the button: a SelectValue and a SelectIcon.
+ */
 #[Component]
 function SelectTrigger(#[Context] Select $select, ?Html $children = null, mixed ...$rest): Node
 {
@@ -127,9 +168,14 @@ function SelectTrigger(#[Context] Select $select, ?Html $children = null, mixed 
 }
 
 /**
- * The label of the selected item, or the `placeholder`. The controller writes its text. `template`
- * gives the text of two values or more (`{first} (+{others} more)`), and `markup` shows a copy of
- * the markup of the item text.
+ * The label of the selected item, or the `placeholder`. The controller writes its text.
+ *
+ * @param ?string $placeholder The text that shows while no item is selected.
+ * @param ?string $template The text for two values or more (`{first} (+{others} more)`): `{first}`
+ *                          is the first label, `{others}` the number of other values, `{count}` the
+ *                          number of values and `{labels}` all the labels.
+ * @param bool $markup Shows a copy of the markup of the SelectItemText of the selected item, for
+ *                     items with more than text.
  */
 #[Component]
 function SelectValue(#[Context] Select $select, ?string $placeholder = null, ?string $template = null, bool $markup = false, mixed ...$rest): Node
@@ -150,7 +196,11 @@ function SelectValue(#[Context] Select $select, ?string $placeholder = null, ?st
     );
 }
 
-/** The icon of the trigger, a caret by default. */
+/**
+ * The icon of the trigger, a caret by default.
+ *
+ * @param ?Html $children Your own icon, in place of the caret.
+ */
 #[Component]
 function SelectIcon(?Html $children = null, mixed ...$rest): Node
 {
@@ -159,6 +209,9 @@ function SelectIcon(?Html $children = null, mixed ...$rest): Node
 
 /**
  * The box of the select, with the list of the items. The controller places it next to the trigger.
+ *
+ * @param ?Html $children The parts of the popup: a SelectList, with a SelectScrollUpArrow and a
+ *                        SelectScrollDownArrow for a long list.
  */
 #[Component]
 function SelectPopup(?Html $children = null, mixed ...$rest): Node
@@ -180,6 +233,9 @@ function SelectPopup(?Html $children = null, mixed ...$rest): Node
 /**
  * The list of the items in the popup (`listbox`). It scrolls when the items are higher than the
  * screen.
+ *
+ * @param ?Html $children The items of the list: SelectItem parts, with SelectGroup and
+ *                        SelectSeparator parts when the list has them.
  */
 #[Component]
 function SelectList(?Html $children = null, mixed ...$rest): Node
@@ -187,7 +243,11 @@ function SelectList(?Html $children = null, mixed ...$rest): Node
     return <div data-slot="select-list" data-phem-select-target="list" className={{ classes('relative py-1 scroll-py-6 overflow-y-auto max-h-[var(--available-height)]') }} {{ ...rest }}>{{ children }}</div>;
 }
 
-/** An arrow at the top of the popup: a hover scrolls the list up. */
+/**
+ * An arrow at the top of the popup: a hover scrolls the list up.
+ *
+ * @param ?Html $children Your own icon, in place of the caret.
+ */
 #[Component]
 function SelectScrollUpArrow(?Html $children = null, mixed ...$rest): Node
 {
@@ -198,7 +258,11 @@ function SelectScrollUpArrow(?Html $children = null, mixed ...$rest): Node
     );
 }
 
-/** An arrow at the bottom of the popup: a hover scrolls the list down. */
+/**
+ * An arrow at the bottom of the popup: a hover scrolls the list down.
+ *
+ * @param ?Html $children Your own icon, in place of the caret.
+ */
 #[Component]
 function SelectScrollDownArrow(?Html $children = null, mixed ...$rest): Node
 {
@@ -209,7 +273,13 @@ function SelectScrollDownArrow(?Html $children = null, mixed ...$rest): Node
     );
 }
 
-/** An option. `value` is its value. */
+/**
+ * An option.
+ *
+ * @param string $value The value of the item: the select keeps it when the user selects the item.
+ * @param bool $disabled The user can't select the item, and it gets `data-disabled`.
+ * @param ?Html $children The content of the item: a SelectItemIndicator and a SelectItemText.
+ */
 #[Component]
 function SelectItem(#[Context] Select $select, string $value, bool $disabled = false, ?Html $children = null, mixed ...$rest): Node
 {
@@ -231,28 +301,44 @@ function SelectItem(#[Context] Select $select, string $value, bool $disabled = f
     );
 }
 
-/** The check of the selected item. */
+/**
+ * The check of the selected item.
+ *
+ * @param ?Html $children Your own icon, in place of the check.
+ */
 #[Component]
 function SelectItemIndicator(?Html $children = null, mixed ...$rest): Node
 {
     return <span data-slot="select-item-indicator" data-phem-select-target="itemIndicator" aria-hidden="true" className={{ classes('col-start-1 [&[hidden]]:hidden') }} {{ ...rest }}>{{ children ? children : <CheckIcon /> }}</span>;
 }
 
-/** The text of an item: the label that the value part shows. */
+/**
+ * The text of an item: the label that the value part shows.
+ *
+ * @param ?Html $children The text of the item.
+ */
 #[Component]
 function SelectItemText(?Html $children = null, mixed ...$rest): Node
 {
     return <span data-slot="select-item-text" data-phem-select-target="itemText" className={{ classes('col-start-2') }} {{ ...rest }}>{{ children }}</span>;
 }
 
-/** A group of items of the list, with a SelectGroupLabel. */
+/**
+ * A group of items of the list, with a SelectGroupLabel.
+ *
+ * @param ?Html $children A SelectGroupLabel and the items of the group.
+ */
 #[Component]
 function SelectGroup(?Html $children = null, mixed ...$rest): Node
 {
     return <div data-slot="select-group" data-phem-select-target="group" {{ ...rest }}>{{ children }}</div>;
 }
 
-/** The label of a SelectGroup. */
+/**
+ * The label of a SelectGroup.
+ *
+ * @param ?Html $children The text of the label.
+ */
 #[Component]
 function SelectGroupLabel(?Html $children = null, mixed ...$rest): Node
 {

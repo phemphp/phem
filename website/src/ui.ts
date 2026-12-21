@@ -13,6 +13,8 @@ export interface Prop {
     required: boolean;
     values?: string[];
     rest?: boolean;
+    // The first sentence of the docblock of the property, when it has one.
+    doc?: string;
 }
 
 export interface Part {
@@ -95,6 +97,36 @@ export function headings(family: Family): MarkdownHeading[] {
     }
 
     return list;
+}
+
+// The `use` statements of a family, one on each line. A group that is longer than the code block
+// gets its names on lines of their own, so the reader sees all of them with no scroll.
+export function imports(code: string, width = 56): string {
+    return code
+        .split('; ')
+        .map((statement, index, all) => (index < all.length - 1 ? `${statement};` : statement))
+        .map((statement) => {
+            const group = /^(.+\{)(.+)\};$/.exec(statement);
+
+            if (statement.length <= width || null === group) {
+                return statement;
+            }
+
+            const lines: string[] = [];
+
+            for (const name of group[2].split(', ')) {
+                const last = lines.length - 1;
+
+                if (last >= 0 && `${lines[last]} ${name},`.length <= width) {
+                    lines[last] += ` ${name},`;
+                } else {
+                    lines.push(`    ${name},`);
+                }
+            }
+
+            return [group[1], ...lines, '};'].join('\n');
+        })
+        .join('\n');
 }
 
 // A paragraph of a docblock as HTML: the text is escaped, and `code` becomes <code>.

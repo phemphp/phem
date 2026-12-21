@@ -101,6 +101,12 @@ impl Knowledge {
             let props: Vec<&str> = c.props.iter().map(|p| p.name.as_str()).collect();
             let mut text = format!("{}\n\nProps: {}\n\nAlso called: {}", c.doc.join("\n\n"), props.join(", "), c.aliases.join(", "));
 
+            // The description of a prop is a part of the doc of the component: a search for what
+            // a prop does finds the component.
+            for p in c.props.iter().filter(|p| !p.doc.is_empty()) {
+                text.push_str(&format!("\n\n{}: {}", p.name, p.doc));
+            }
+
             // A root is the whole family: a search for the family finds it before its parts.
             if c.is_root() {
                 let parts: Vec<&str> = self.catalog.family_of(c).filter(|p| !p.is_root()).map(|p| p.name.as_str()).collect();

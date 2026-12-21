@@ -8,38 +8,64 @@ use Phem\{Bound, Html, Node};
 /**
  * A value, or a range, on a track: Base UI Slider.Root, on the `phem-slider` controller.
  *
- * `defaultValue` is a number for one thumb, or a list for a range: put one SliderThumb for each
+ * The value is a number for one thumb, or a list for a range: put one SliderThumb for each
  * value, with its `index`. The server render places the thumbs, so they do not move when the
- * controller starts. Bind it to a state of the app with `phem:bind`: a number for one thumb, or a
- * list of numbers for a range (bind a range to an array: the field of a number keeps only the
- * first value). A hidden field keeps the value, and the state gets it with the next event.
+ * controller starts.
+ *
+ * The browser keeps the value, and `defaultValue` is the first one. Bind it to a state of the app
+ * with `phem:bind`: a number for one thumb, or a list of numbers for a range (bind a range to an
+ * array: the field of a number keeps only the first value). A hidden field keeps the value, and
+ * the state gets it with the next event.
  *
  * @aliases range, range input, range slider
  */
 #[Component, Provide]
 class Slider
 {
+    /**
+     * The first value, when the browser keeps it: a number for one thumb, or a list of numbers for
+     * a range.
+     */
     #[Prop] public float|array $defaultValue = 0;
+    /** The lowest value. */
     #[Prop] public float $min = 0;
+    /** The highest value. */
     #[Prop] public float $max = 100;
+    /** The step between two values, from `min`. */
     #[Prop] public float $step = 1;
+    /** The step of the arrow keys with Shift, and of PageUp and PageDown. */
     #[Prop] public float $largeStep = 10;
+    /** The minimum number of steps between two thumbs of a range. */
     #[Prop] public float $minStepsBetweenValues = 0;
+    /** The direction of the track: `horizontal` or `vertical`. */
     #[Prop] public Orientation $orientation = Orientation::Horizontal;
+    /** The slider ignores the user, and the inputs of its thumbs are disabled. */
     #[Prop] public bool $disabled = false;
-    /** The name of the inputs of the thumbs in a form. A thumb can have its own `name`. */
+    /** The name of the inputs of the thumbs in a form: a SliderThumb can have its own `name`. */
     #[Prop] public ?string $name = null;
     /**
      * The value, bound to a state with `phem:bind`: a number (`int` or `float`) for one thumb, or a
      * list for a range (the state gets a list of strings). A null value shows `defaultValue`.
      */
     #[Prop] public ?Bound $value = null;
-    /** `center` (the center of a thumb at `min` and `max` is on the edge) or `edge` (the thumb stays in the control). */
+    /**
+     * The place of a thumb at `min` and at `max`: its center is on the edge of the control
+     * (`center`), or the thumb stays in the control (`edge`).
+     */
     #[Prop] public string $thumbAlignment = 'center';
-    /** What a thumb does when it meets another thumb during a drag: `push`, `swap` or `none`. */
+    /**
+     * What a thumb does when it meets another thumb during a drag: it pushes it (`push`), they swap
+     * places (`swap`), or it stops (`none`).
+     */
     #[Prop] public string $thumbCollisionBehavior = 'push';
+    /**
+     * The `Intl.NumberFormat` options of the text of the values: the browser uses them for the
+     * SliderValue and for the `aria-valuetext` of the thumbs.
+     */
     #[Prop] public ?array $format = null;
+    /** The locale of the `format` (`pt_BR`): by default, the locale of the browser. */
     #[Prop] public ?string $locale = null;
+    /** The parts of the slider: the SliderLabel, the SliderValue and the SliderControl. */
     #[Prop] public ?Html $children = null;
     #[Prop(rest: true)] public array $attrs = [];
 
@@ -119,7 +145,11 @@ class Slider
     }
 }
 
-/** The label of the slider. */
+/**
+ * The label of the slider.
+ *
+ * @param ?Html $children The text of the label.
+ */
 #[Component]
 function SliderLabel(?Html $children = null, mixed ...$rest): Node
 {
@@ -135,7 +165,11 @@ function SliderValue(#[Context] Slider $slider, mixed ...$rest): Node
     return <output data-slot="slider-value" data-phem-slider-target="value" className={{ classes('text-right text-sm text-foreground') }} {{ ...rest }}>{{ text }}</output>;
 }
 
-/** The area that takes the presses and the drags. */
+/**
+ * The area that takes the presses and the drags.
+ *
+ * @param ?Html $children The SliderTrack.
+ */
 #[Component]
 function SliderControl(#[Context] Slider $slider, ?Html $children = null, mixed ...$rest): Node
 {
@@ -144,7 +178,11 @@ function SliderControl(#[Context] Slider $slider, ?Html $children = null, mixed 
     return <div data-slot="slider-control" data-phem-slider-target="control" className={{ classes('col-span-2 flex touch-none items-center select-none', vertical ? 'h-56 flex-col px-3' : 'w-56 py-3') }} {{ ...rest }}>{{ children }}</div>;
 }
 
-/** The bar of the slider: it holds the SliderIndicator and the SliderThumb parts. */
+/**
+ * The bar of the slider: it holds the SliderIndicator and the SliderThumb parts.
+ *
+ * @param ?Html $children The SliderIndicator, and a SliderThumb for each value.
+ */
 #[Component]
 function SliderTrack(#[Context] Slider $slider, ?Html $children = null, mixed ...$rest): Node
 {
@@ -170,6 +208,10 @@ function SliderIndicator(#[Context] Slider $slider, mixed ...$rest): Node
 /**
  * A thumb, with a native range input for the keyboard, the ARIA and the form. Give it an
  * `aria-label`.
+ *
+ * @param int $index The place of the value of the thumb in the list of a range, from 0.
+ * @param ?string $name The name of the input of the thumb in a form: by default, the `name` of
+ *                      the Slider.
  */
 #[Component]
 function SliderThumb(#[Context] Slider $slider, int $index = 0, ?string $name = null, mixed ...$rest): Node

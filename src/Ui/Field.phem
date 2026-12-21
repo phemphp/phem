@@ -23,11 +23,25 @@ use Phem\{Bound, Html, Node};
 #[Component, Provide]
 class Field
 {
+    /**
+     * When the browser validates the control: `onSubmit`, `onBlur` or `onChange` (by default, the
+     * mode of the Form, else `onSubmit`).
+     */
     #[Prop] public ?string $validationMode = null;
+    /**
+     * The time (ms) to wait after the last change before the validation, with the `onChange`
+     * mode.
+     */
     #[Prop] public int $validationDebounceTime = 0;
+    /** Disables the controls of the field, and gives the parts `data-disabled`. */
     #[Prop] public bool $disabled = false;
+    /**
+     * The start of the ids of the parts (`<id>-control`, `<id>-description`, `<id>-error`): by
+     * default, the stable id of the field.
+     */
     #[Prop] public ?string $id = null;
     #[Id] public string $stableId;
+    /** The parts of the field: a FieldLabel, a control, a FieldDescription and FieldError parts. */
     #[Prop] public ?Html $children = null;
     #[Prop(rest: true)] public array $attrs = [];
 
@@ -56,7 +70,11 @@ class Field
     }
 }
 
-/** The label of the control of the Field. It points to the control (`for`). */
+/**
+ * The label of the control of the Field. It points to the control (`for`).
+ *
+ * @param ?Html $children The text of the label.
+ */
 #[Component]
 function FieldLabel(#[Context] ?Field $field = null, ?Html $children = null, mixed ...$rest): Node
 {
@@ -67,8 +85,9 @@ function FieldLabel(#[Context] ?Field $field = null, ?Html $children = null, mix
 }
 
 /**
- * The control of the field: an Input with the width of the field. Bind it to a state of the app
- * with `phem:bind`, as an Input.
+ * The control of the field: an Input with the width of the field.
+ *
+ * @param ?Bound $value The value of the input, bound to a state with `phem:bind`.
  */
 #[Component]
 function FieldControl(?Bound $value = null, mixed ...$rest): Node
@@ -76,7 +95,11 @@ function FieldControl(?Bound $value = null, mixed ...$rest): Node
     return <Input data-slot="field-control" phem:bind={{ value }} className="w-auto self-stretch" {{ ...rest }} />;
 }
 
-/** The help text of the Field. The control gets it as its `aria-describedby`. */
+/**
+ * The help text of the Field. The control gets it as its `aria-describedby`.
+ *
+ * @param ?Html $children The help text.
+ */
 #[Component]
 function FieldDescription(#[Context] ?Field $field = null, ?Html $children = null, mixed ...$rest): Node
 {
@@ -86,8 +109,12 @@ function FieldDescription(#[Context] ?Field $field = null, ?Html $children = nul
 }
 
 /**
- * An error message. With `match` (a `ValidityState` key, such as `valueMissing`), it shows for this
- * error only. With no text, it shows the message of the browser.
+ * An error message.
+ *
+ * @param ?string $match A `ValidityState` key, such as `valueMissing`: the message shows for this
+ *                       error only.
+ * @param ?Html $children The text of the message: with no text, it shows the message of the
+ *                        browser.
  */
 #[Component]
 function FieldError(#[Context] ?Field $field = null, ?string $match = null, ?Html $children = null, mixed ...$rest): Node
@@ -112,6 +139,8 @@ function FieldError(#[Context] ?Field $field = null, ?string $match = null, ?Htm
 /**
  * A control of a group of choices in a field, such as a checkbox with its label: Base UI
  * Field.Item.
+ *
+ * @param ?Html $children The control and its label.
  */
 #[Component]
 function FieldItem(?Html $children = null, mixed ...$rest): Node
@@ -123,6 +152,9 @@ function FieldItem(?Html $children = null, mixed ...$rest): Node
  * A form that validates its fields before its submit: Base UI Form, on the `phem-form` controller.
  * An invalid form does not send its `onSubmit` event, and the first invalid control gets the focus.
  *
+ * @param ?string $validationMode When the browser validates the fields that do not set their own
+ *                                mode: `onSubmit` (the default), `onBlur` or `onChange`.
+ * @param ?Html $children The fields of the form, and its submit button.
  * @aliases form validation, server errors, submit
  */
 #[Component]

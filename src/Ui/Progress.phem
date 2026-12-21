@@ -20,13 +20,24 @@ use Phem\{Html, Node};
 #[Component, Provide]
 class Progress
 {
+    /** The progress, in the range of `min` and `max`: `null` is an indeterminate progress. */
     #[Prop] public ?float $value = null;
+    /** The lowest value of the range. */
     #[Prop] public float $min = 0;
+    /** The highest value of the range: the progress is complete at this value. */
     #[Prop] public float $max = 100;
+    /** The id of the bar: with it, the ProgressLabel names the bar (`aria-labelledby`). */
     #[Prop] public ?string $id = null;
-    /** @var array{style?: string, currency?: string, minimumFractionDigits?: int, maximumFractionDigits?: int} */
+    /**
+     * The options of the text of the value: `style` (`percent`, `decimal` or `currency`),
+     * `currency`, `minimumFractionDigits` and `maximumFractionDigits`.
+     *
+     * @var array{style?: string, currency?: string, minimumFractionDigits?: int, maximumFractionDigits?: int}
+     */
     #[Prop] public array $format = [];
+    /** The locale of the text of the value (`pt_BR`): by default, the default locale of PHP. */
     #[Prop] public ?string $locale = null;
+    /** The parts of the bar: the ProgressLabel, the ProgressValue and the ProgressTrack. */
     #[Prop] public ?Html $children = null;
     #[Prop(rest: true)] public array $attrs = [];
 
@@ -87,7 +98,11 @@ class Progress
     }
 }
 
-/** The label of the progress bar. It names the progress bar (`aria-labelledby`). */
+/**
+ * The label of the progress bar. It names the progress bar (`aria-labelledby`).
+ *
+ * @param ?Html $children The text of the label.
+ */
 #[Component]
 function ProgressLabel(#[Context] Progress $progress, ?Html $children = null, mixed ...$rest): Node
 {
@@ -97,7 +112,11 @@ function ProgressLabel(#[Context] Progress $progress, ?Html $children = null, mi
     return <span data-slot="progress-label" id={{ id }} className={{ classes('text-sm font-normal text-foreground') }} {{ ...state }} {{ ...rest }}>{{ children }}</span>;
 }
 
-/** The text of the value. Its children replace the default text (a percent). */
+/**
+ * The text of the value.
+ *
+ * @param ?Html $children Your own text, in place of the text of the value (a percent by default).
+ */
 #[Component]
 function ProgressValue(#[Context] Progress $progress, ?Html $children = null, mixed ...$rest): Node
 {
@@ -107,7 +126,11 @@ function ProgressValue(#[Context] Progress $progress, ?Html $children = null, mi
     return <span data-slot="progress-value" aria-hidden="true" className={{ classes('text-right text-sm text-foreground') }} {{ ...state }} {{ ...rest }}>{{ children ?? text }}</span>;
 }
 
-/** The bar of the progress: it holds the ProgressIndicator. */
+/**
+ * The bar of the progress: it holds the ProgressIndicator.
+ *
+ * @param ?Html $children The ProgressIndicator.
+ */
 #[Component]
 function ProgressTrack(#[Context] Progress $progress, ?Html $children = null, mixed ...$rest): Node
 {

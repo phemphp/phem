@@ -18,13 +18,24 @@ use Phem\{Html, Node};
 #[Component, Provide]
 class Meter
 {
+    /** The value to show, in the range of `min` and `max`. */
     #[Prop] public float $value = 0;
+    /** The lowest value of the range. */
     #[Prop] public float $min = 0;
+    /** The highest value of the range. */
     #[Prop] public float $max = 100;
+    /** The id of the meter: with it, the MeterLabel names the meter (`aria-labelledby`). */
     #[Prop] public ?string $id = null;
-    /** @var array{style?: string, currency?: string, minimumFractionDigits?: int, maximumFractionDigits?: int} */
+    /**
+     * The options of the text of the value: `style` (`percent`, `decimal` or `currency`),
+     * `currency`, `minimumFractionDigits` and `maximumFractionDigits`.
+     *
+     * @var array{style?: string, currency?: string, minimumFractionDigits?: int, maximumFractionDigits?: int}
+     */
     #[Prop] public array $format = [];
+    /** The locale of the text of the value (`pt_BR`): by default, the default locale of PHP. */
     #[Prop] public ?string $locale = null;
+    /** The parts of the meter: the MeterLabel, the MeterValue and the MeterTrack. */
     #[Prop] public ?Html $children = null;
     #[Prop(rest: true)] public array $attrs = [];
 
@@ -65,7 +76,11 @@ class Meter
     }
 }
 
-/** The label of the meter. It names the meter (`aria-labelledby`). */
+/**
+ * The label of the meter. It names the meter (`aria-labelledby`).
+ *
+ * @param ?Html $children The text of the label.
+ */
 #[Component]
 function MeterLabel(#[Context] Meter $meter, ?Html $children = null, mixed ...$rest): Node
 {
@@ -74,7 +89,11 @@ function MeterLabel(#[Context] Meter $meter, ?Html $children = null, mixed ...$r
     return <span data-slot="meter-label" id={{ id }} className={{ classes('text-sm font-normal text-foreground') }} {{ ...rest }}>{{ children }}</span>;
 }
 
-/** The value of the meter as a text, for example `24%`. Its children replace the text. */
+/**
+ * The value of the meter as a text, for example `24%`.
+ *
+ * @param ?Html $children Your own text, in place of the text of the value.
+ */
 #[Component]
 function MeterValue(#[Context] Meter $meter, ?Html $children = null, mixed ...$rest): Node
 {
@@ -83,7 +102,11 @@ function MeterValue(#[Context] Meter $meter, ?Html $children = null, mixed ...$r
     return <span data-slot="meter-value" aria-hidden="true" className={{ classes('text-right text-sm text-foreground') }} {{ ...rest }}>{{ children ?? text }}</span>;
 }
 
-/** The bar of the meter: it holds the MeterIndicator. */
+/**
+ * The bar of the meter: it holds the MeterIndicator.
+ *
+ * @param ?Html $children The MeterIndicator.
+ */
 #[Component]
 function MeterTrack(?Html $children = null, mixed ...$rest): Node
 {

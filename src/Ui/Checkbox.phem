@@ -8,27 +8,51 @@ use Phem\{Bound, Dynamic, Html, Node};
 /**
  * A box that the user checks and unchecks: Base UI Checkbox.Root, on the `phem-toggle` controller.
  *
- * Put it in a `<label>` with its text. A hidden checkbox keeps the state for a form (`name`, `value`).
- * Bind it to a bool state with `phem:bind`. With `nativeButton`, it is a `<button>` for a sibling
- * `<label for>` (give it an `id`), and a hidden input keeps the state (a hidden checkbox when it is
- * bound). In a CheckboxGroup, the group owns the state: give the checkbox a `value`,
- * and `parent` to the checkbox that checks all the items.
+ * Put it in a `<label>` with its text. A hidden checkbox keeps the state for a form. Bind it to a
+ * bool state with `phem:bind`. With `nativeButton`, a hidden input keeps the state (a hidden
+ * checkbox when it is bound). In a CheckboxGroup, the group owns the state: give the checkbox a
+ * `value`, and `parent` to the checkbox that checks all the items.
  *
  * @aliases check box, tick, checkmark
  */
 #[Component, Provide]
 class Checkbox
 {
+    /** Checks the checkbox at first, when the browser keeps the state. */
     #[Prop] public bool $defaultChecked = false;
+    /**
+     * Shows the mixed state (`aria-checked="mixed"`, `data-indeterminate`) while the checkbox is
+     * not checked: a click checks it.
+     */
     #[Prop] public bool $indeterminate = false;
+    /**
+     * The user can't change the checkbox, and it gets `data-disabled`: a checkbox in a disabled
+     * CheckboxGroup is disabled too.
+     */
     #[Prop] public bool $disabled = false;
+    /** The user can't change the checkbox, and it gets `data-readonly`. */
     #[Prop] public bool $readOnly = false;
+    /** Gives the checkbox `aria-required`, and its input `required`. */
     #[Prop] public bool $required = false;
+    /**
+     * In a CheckboxGroup, the checkbox that checks all the items: it is checked when all the
+     * `allValues` of the group are checked, and indeterminate when some are.
+     */
     #[Prop] public bool $parent = false;
+    /**
+     * Renders a `<button>` in place of a `<span>`, for a sibling `<label for>`: give it an `id`.
+     */
     #[Prop] public bool $nativeButton = false;
+    /** The name of the hidden input, for a form. */
     #[Prop] public ?string $name = null;
+    /**
+     * The value that the form gets when the checkbox is checked (`on` by default), and the value of
+     * the checkbox in a CheckboxGroup.
+     */
     #[Prop] public ?string $value = null;
+    /** The state, bound to a bool state with `phem:bind`. */
     #[Prop] public ?Bound $checked = null;
+    /** The content of the box: a CheckboxIndicator. */
     #[Prop] public ?Html $children = null;
     #[Prop(rest: true)] public array $attrs = [];
     #[Context] public ?CheckboxGroup $group = null;
@@ -107,6 +131,8 @@ class Checkbox
 
 /**
  * The check mark. It shows only when the checkbox is checked, or a dash when it is indeterminate.
+ *
+ * @param ?Html $children Your own icon, in place of the check mark and the dash.
  */
 #[Component]
 function CheckboxIndicator(#[Context] Checkbox $checkbox, ?Html $children = null, mixed ...$rest): Node
@@ -132,10 +158,8 @@ function CheckboxIndicator(#[Context] Checkbox $checkbox, ?Html $children = null
 
 /**
  * A group of checkboxes with one state: Base UI CheckboxGroup, on the `phem-checkbox-group`
- * controller. `defaultValue` lists the values of the checked checkboxes, and `allValues` the values
- * that a `parent` checkbox checks. Label it with `aria-labelledby`. With `disabled`, all its
- * checkboxes are disabled. With a `value`, a group in a group is an item of the outer group: the
- * outer parent checks all its checkboxes.
+ * controller. Label it with `aria-labelledby`. With a `value`, a group in a group is an item of
+ * the outer group: the outer parent checks all its checkboxes.
  *
  * Bind the list of the checked values to an array state with `phem:bind`, as for the rows of a
  * Table. A bound value with no checkbox in the group (a row of another page) stays in the list.
@@ -145,14 +169,25 @@ function CheckboxIndicator(#[Context] Checkbox $checkbox, ?Html $children = null
 #[Component, Provide]
 class CheckboxGroup
 {
-    /** @var list<string> */
+    /**
+     * The first checked values, when the browser keeps them.
+     *
+     * @var list<string>
+     */
     #[Prop] public array $defaultValue = [];
-    /** @var list<string> */
+    /**
+     * The values of all the checkboxes of the group: a `parent` checkbox checks them.
+     *
+     * @var list<string>
+     */
     #[Prop] public array $allValues = [];
+    /** The value of a group in a group: the inner group is an item of the outer group. */
     #[Prop] public ?string $value = null;
+    /** Disables all the checkboxes of the group. */
     #[Prop] public bool $disabled = false;
     /** The list of the checked values, bound to an array state with `phem:bind`. */
     #[Prop] public ?Bound $checked = null;
+    /** The checkboxes of the group. */
     #[Prop] public ?Html $children = null;
     #[Prop(rest: true)] public array $attrs = [];
 

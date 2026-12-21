@@ -24,19 +24,42 @@ class NavigationMenu
 {
     /** The menu that has this menu in a content. */
     #[Context] public ?NavigationMenu $parent = null;
+    /** The first open item, when the browser keeps it: the `value` of a NavigationMenuItem. */
     #[Prop] public ?string $defaultValue = null;
+    /** The time (ms) that the pointer rests on a trigger before its content opens. */
     #[Prop] public int $delay = 50;
+    /** The time (ms) that the pointer is out of the menu before it closes. */
     #[Prop] public int $closeDelay = 50;
+    /**
+     * The arrow keys that move the focus in the list: left and right (`horizontal`), or up and down
+     * (`vertical`).
+     */
     #[Prop] public Orientation $orientation = Orientation::Horizontal;
+    /**
+     * The side of the open trigger where the popup goes: `top`, `bottom`, `left`, `right`,
+     * `inline-start` or `inline-end`.
+     */
     #[Prop] public Side $side = Side::Bottom;
+    /** The alignment of the popup on the other axis of its side: `start`, `center` or `end`. */
     #[Prop] public Align $align = Align::Center;
+    /** The distance (px) between the popup and the open trigger. */
     #[Prop] public int $sideOffset = 10;
+    /** The shift (px) of the popup on the axis of `align`. */
     #[Prop] public int $alignOffset = 0;
+    /** The space (px) to keep between the popup and the edges of the viewport. */
     #[Prop] public int $collisionPadding = 5;
-    /** The space to keep from the left and the right edges, when it is not `collisionPadding`. */
+    /**
+     * The space (px) to keep from the left and the right edges, when it is not `collisionPadding`.
+     */
     #[Prop] public ?int $collisionPaddingInline = null;
-    /** `false` keeps the popup on its side: Base UI `collisionAvoidance={{ side: 'none' }}`. */
+    /**
+     * Moves the popup to the other side when it does not fit: `false` keeps it on its side, as Base
+     * UI `collisionAvoidance={{ side: 'none' }}`.
+     */
     #[Prop] public bool $flip = true;
+    /**
+     * The parts of the menu: a NavigationMenuList, then a NavigationMenuPositioner with the popup.
+     */
     #[Prop] public ?Html $children = null;
     #[Prop(rest: true)] public array $attrs = [];
 
@@ -68,14 +91,24 @@ class NavigationMenu
     }
 }
 
-/** The list of the items of the navigation menu (`<ul>`). */
+/**
+ * The list of the items of the navigation menu (`<ul>`).
+ *
+ * @param ?Html $children The NavigationMenuItem parts of the list.
+ */
 #[Component]
 function NavigationMenuList(?Html $children = null, mixed ...$rest): Node
 {
     return <ul data-slot="navigation-menu-list" data-phem-navigation-menu-target="list" className={{ classes('relative m-0 flex list-none gap-px p-0') }} {{ ...rest }}>{{ children }}</ul>;
 }
 
-/** An item: a trigger with a content, or a link. `value` names the item. */
+/**
+ * An item: a trigger with a content, or a link.
+ *
+ * @param ?string $value The name of the item, for the `defaultValue` of the NavigationMenu.
+ * @param ?Html $children The parts of the item: a NavigationMenuTrigger with a
+ *                        NavigationMenuContent, or a NavigationMenuLink.
+ */
 #[Component]
 function NavigationMenuItem(?string $value = null, ?Html $children = null, mixed ...$rest): Node
 {
@@ -84,7 +117,11 @@ function NavigationMenuItem(?string $value = null, ?Html $children = null, mixed
 
 /**
  * The button that opens the content of its item. In the list, it has the look of a link of the
- * list. In a content (a nested menu), it is a card: give it the `card` prop.
+ * list.
+ *
+ * @param bool $card Gives the trigger the look of a card, for a trigger in a content (a nested
+ *                   menu).
+ * @param ?Html $children The content of the button.
  */
 #[Component]
 function NavigationMenuTrigger(bool $card = false, ?Html $children = null, mixed ...$rest): Node
@@ -106,14 +143,22 @@ function NavigationMenuTrigger(bool $card = false, ?Html $children = null, mixed
     );
 }
 
-/** The caret of a trigger. It turns when its content is open. */
+/**
+ * The caret of a trigger. It turns when its content is open.
+ *
+ * @param ?Html $children Your own icon, in place of the caret.
+ */
 #[Component]
 function NavigationMenuIcon(?Html $children = null, mixed ...$rest): Node
 {
     return <span data-slot="navigation-menu-icon" data-phem-navigation-menu-target="icon" className={{ classes('transition-transform duration-200 ease-[ease] data-popup-open:rotate-180') }} {{ ...rest }}>{{ children ? children : <CaretDownIcon /> }}</span>;
 }
 
-/** The panel of an item. It moves into the viewport while it is open. */
+/**
+ * The panel of an item. It moves into the viewport while it is open.
+ *
+ * @param ?Html $children The content of the panel.
+ */
 #[Component]
 function NavigationMenuContent(?Html $children = null, mixed ...$rest): Node
 {
@@ -131,9 +176,12 @@ function NavigationMenuContent(?Html $children = null, mixed ...$rest): Node
 }
 
 /**
- * A link. In the list, it has the look of a trigger. In a content, it is a card: give it the
- * `card` prop. Give the link of the current page `aria-current="page"`. It renders an `<a>`, so
- * Turbo opens its page with client-side routing.
+ * A link. In the list, it has the look of a trigger. Give the link of the current page
+ * `aria-current="page"`. It renders an `<a>`, so Turbo opens its page with client-side routing.
+ *
+ * @param string $href The URL of the link.
+ * @param bool $card Gives the link the look of a card, for a link in a content.
+ * @param ?Html $children The content of the link.
  */
 #[Component]
 function NavigationMenuLink(string $href, bool $card = false, ?Html $children = null, mixed ...$rest): Node
@@ -155,6 +203,8 @@ function NavigationMenuBackdrop(mixed ...$rest): Node
 /**
  * The box that goes next to the trigger of the open item. It shows in the top layer
  * (`popover="manual"`): no `overflow` of an element around the menu cuts it.
+ *
+ * @param ?Html $children The NavigationMenuPopup.
  */
 #[Component]
 function NavigationMenuPositioner(?Html $children = null, mixed ...$rest): Node
@@ -175,6 +225,9 @@ function NavigationMenuPositioner(?Html $children = null, mixed ...$rest): Node
 
 /**
  * The box of the content. Its size animates between the items (`--popup-width`, `--popup-height`).
+ *
+ * @param ?Html $children The parts of the popup: a NavigationMenuViewport, and a
+ *                        NavigationMenuArrow when it has one.
  */
 #[Component]
 function NavigationMenuPopup(?Html $children = null, mixed ...$rest): Node

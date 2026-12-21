@@ -82,6 +82,20 @@
 .ui-demo .ph-code { margin: 0; border-radius: 0; }
 .ui-demo .ph-code pre { max-height: 560px; }
 .ui-example, .ui-part { scroll-margin-top: var(--space-16); }
+/* The blocks of an example and of a part: .ph-prose spaces only its own children, so the heading,
+   the paragraphs and the table of a section get their space here. A part is further from the part
+   before it than from its own text. */
+.ph-prose > :is(.ui-example, .ui-part) { margin-top: var(--space-8); }
+.ph-prose > .ui-part + .ui-part { margin-top: var(--space-12); }
+.ph-prose :is(.ui-example, .ui-part) > * + * { margin-top: var(--space-4); }
+.ph-prose :is(.ui-example, .ui-part) > h3 + * { margin-top: var(--space-3); }
+.ph-prose .ui-part > .ph-table-wrap { margin-top: var(--space-6); }
+/* The description of a prop is a row of its own under the prop. It has the width of the box of
+   the table, not of the table: it wraps and stays in view when a wide table scrolls. */
+.ui-props { container-type: inline-size; }
+.ph-prose .ph-table .ui-prop--described > td { padding-bottom: var(--space-1); }
+.ph-prose .ph-table .ui-prop__doc > td { padding-top: 0; color: var(--ink-muted); }
+.ui-prop__doc > td > div { position: sticky; left: var(--space-4); width: max-content; max-width: calc(100cqw - 2 * var(--space-4)); }
 .ui-required { color: var(--ink-muted); font-size: 13px; }
 .ui-source { color: var(--ink-muted); }
 /* An example that sends events (UiExample.astro): its static preview is inert until php-wasm runs

@@ -14,10 +14,20 @@ use Phem\{Html, Node};
 #[Component, Provide]
 class Menubar
 {
+    /**
+     * The direction of the bar, and the arrow keys that move the focus between the triggers: left
+     * and right (`horizontal`), or up and down (`vertical`).
+     */
     #[Prop] public Orientation $orientation = Orientation::Horizontal;
+    /** The arrow keys go from the last trigger to the first one. */
     #[Prop] public bool $loopFocus = true;
+    /**
+     * While a menu is open, the page does not scroll and only the menubar reacts to the pointer.
+     */
     #[Prop] public bool $modal = true;
+    /** No menu of the bar opens. */
     #[Prop] public bool $disabled = false;
+    /** The menus of the bar: a Menu for each one. */
     #[Prop] public ?Html $children = null;
     #[Prop(rest: true)] public array $attrs = [];
 

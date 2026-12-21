@@ -16,3 +16,4 @@ Guide: `phemc docs acme/ui` (`acme/ui#install`, `acme/ui#naming`)
 
 - `Button` A button.
 - `Dialog` A modal dialog. Parts: DialogTrigger, DialogPopup, DialogViewport, DialogTitle.
+- `Sheet` A panel that slides from an edge of the page.

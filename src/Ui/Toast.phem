@@ -23,11 +23,10 @@ enum ToastPosition: string
  * ToastAction (removed when the toast has no `action`) and ToastClose. Give your own parts as the
  * children for another template.
  *
- * `position` places the stack: at the bottom right (the default), or at the top center (a swipe up
- * closes a toast). With `anchored`, each toast shows next to the element of its `anchor`, as Base
- * UI Toast.Positioner, on the `side` with the `sideOffset`. Its default template has no arrow, as
- * the Base UI demo: put a ToastArrow in your template to point to the anchor. A `name` takes only
- * the toasts with this `viewport`:
+ * With `anchored`, each toast shows next to the element of its `anchor`, on the `side` with the
+ * `sideOffset`. The default template of an anchored toast has no arrow, as the Base UI demo: put a
+ * ToastArrow in your template to point to the anchor. A viewport with a `name` takes only the
+ * toasts with this `viewport`:
  * `$reply->toast->show('Copied', anchor: 'copy', viewport: 'anchored')`.
  *
  * @aliases toast, notification, snackbar, flash message
@@ -35,14 +34,29 @@ enum ToastPosition: string
 #[Component, Provide]
 class ToastViewport
 {
+    /** The name of the viewport: it takes only the toasts with this `viewport`. */
     #[Prop] public ?string $name = null;
+    /**
+     * The place of the stack: at the bottom right (`bottom-right`), or at the top center
+     * (`top-center`), where a swipe up closes a toast.
+     */
     #[Prop] public ToastPosition $position = ToastPosition::BottomRight;
+    /** Shows each toast next to the element of its `anchor`, as Base UI Toast.Positioner. */
     #[Prop] public bool $anchored = false;
+    /**
+     * The side of the anchor where an anchored toast shows: `top`, `bottom`, `left`, `right`,
+     * `inline-start` or `inline-end`.
+     */
     #[Prop] public Side $side = Side::Top;
+    /** The distance (px) between an anchored toast and its anchor. */
     #[Prop] public int $sideOffset = 0;
+    /** The number of toasts that show at once: the older ones get `data-limited`. */
     #[Prop] public int $limit = 3;
+    /** The time (ms) that a toast shows, when the toast gives no duration. */
     #[Prop] public int $duration = 5000;
+    /** The label of the close button of a toast. */
     #[Prop] public string $closeLabel = 'Dismiss';
+    /** Your own template of a toast, in place of the default parts. */
     #[Prop] public ?Html $children = null;
     #[Prop(rest: true)] public array $attrs = [];
 
@@ -98,6 +112,8 @@ class ToastViewport
 
 /**
  * A toast: Base UI Toast.Root. Its look follows the `position` and the `anchored` of the viewport.
+ *
+ * @param ?Html $children The parts of the toast, for example a ToastContent.
  */
 #[Component]
 function ToastRoot(#[Context] ?ToastViewport $viewport = null, ?Html $children = null, mixed ...$rest): Node
@@ -111,7 +127,12 @@ function ToastRoot(#[Context] ?ToastViewport $viewport = null, ?Html $children =
     return <div data-slot="toast" className={{ classes(base) }} {{ ...rest }}>{{ children }}</div>;
 }
 
-/** The content of a toast: its text hides behind the newest toast, until the stack expands. */
+/**
+ * The content of a toast: its text hides behind the newest toast, until the stack expands.
+ *
+ * @param ?Html $children The parts of the content, for example a ToastTitle, a ToastDescription and
+ *                        a ToastClose.
+ */
 #[Component]
 function ToastContent(#[Context] ?ToastViewport $viewport = null, ?Html $children = null, mixed ...$rest): Node
 {
@@ -144,7 +165,11 @@ function ToastAction(mixed ...$rest): Node
     return <Button data-slot="toast-action" data-phem-toast-action className={{ classes('shrink-0 py-0 font-[inherit]') }} {{ ...rest }}></Button>;
 }
 
-/** The button that closes the toast. */
+/**
+ * The button that closes the toast.
+ *
+ * @param ?Html $children The label of the button.
+ */
 #[Component]
 function ToastClose(?Html $children = null, mixed ...$rest): Node
 {
@@ -160,7 +185,11 @@ function ToastArrow(mixed ...$rest): Node
     return <span data-slot="toast-arrow" data-phem-toast-arrow className={{ classes(base) }} {{ ...rest }}></span>;
 }
 
-/** The text of the `data` field `name` of the toast. With no value, the controller removes it. */
+/**
+ * The text of the `data` field `name` of the toast. With no value, the controller removes it.
+ *
+ * @param string $name The name of the `data` field of the toast that this part shows.
+ */
 #[Component]
 function ToastData(string $name, mixed ...$rest): Node
 {
