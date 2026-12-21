@@ -13,8 +13,11 @@ use Phem\{Html, Node};
 #[Component, Provide]
 class Collapsible
 {
+    /** Shows the panel open on load. */
     #[Prop] public bool $defaultOpen = false;
+    /** Disables the trigger: the panel doesn't open or close. */
     #[Prop] public bool $disabled = false;
+    /** The CollapsibleTrigger and the CollapsiblePanel. */
     #[Prop] public ?Html $children = null;
     #[Prop(rest: true)] public array $attrs = [];
 
@@ -37,7 +40,11 @@ class Collapsible
     }
 }
 
-/** The button that opens and closes the panel. It has a caret that turns when the panel is open. */
+/**
+ * The button that opens and closes the panel. It has a caret that turns when the panel is open.
+ *
+ * @param ?Html $children The label of the button, before the caret.
+ */
 #[Component]
 function CollapsibleTrigger(#[Context] Collapsible $collapsible, ?Html $children = null, mixed ...$rest): Node
 {
@@ -61,9 +68,11 @@ function CollapsibleTrigger(#[Context] Collapsible $collapsible, ?Html $children
 }
 
 /**
- * The panel. Its height animates with `--collapsible-panel-height`. With `hiddenUntilFound`, the
- * closed panel has `hidden="until-found"`: the search of the browser (Ctrl+F) finds its text and
- * opens it.
+ * The panel. Its height animates with `--collapsible-panel-height`.
+ *
+ * @param bool $hiddenUntilFound Gives the closed panel `hidden="until-found"`: the search of the
+ *                               browser (Ctrl+F) finds its text and opens it.
+ * @param ?Html $children The content of the panel.
  */
 #[Component]
 function CollapsiblePanel(#[Context] Collapsible $collapsible, bool $hiddenUntilFound = false, ?Html $children = null, mixed ...$rest): Node

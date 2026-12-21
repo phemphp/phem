@@ -8,28 +8,40 @@ use Phem\{Bound, Dynamic, Html, Node};
 /**
  * A control that turns a setting on and off: Base UI Switch.Root (`switch` is a reserved word in PHP), on the `phem-toggle` controller.
  *
- * Put it in a `<label>` with its text. A hidden checkbox keeps the state for a form (`name`, `value`).
- * Bind it to a bool state of the app with `phem:bind`: the checkbox gets the bound value, also with
- * `nativeButton` or `uncheckedValue` (a bound switch sends no `uncheckedValue`).
+ * Put it in a `<label>` with its text. The browser keeps the state, and `defaultChecked` is the
+ * first one. A hidden checkbox keeps the state for a form (`name`, `value`). Bind it to a bool
+ * state of the app with `phem:bind`: the checkbox gets the bound value, also with `nativeButton`
+ * or `uncheckedValue` (a bound switch sends no `uncheckedValue`).
  *
  * @aliases switch, toggle switch, on off
  */
 #[Component, Provide]
 class SwitchRoot
 {
+    /** The first state, when the browser keeps it: `true` is on. */
     #[Prop] public bool $defaultChecked = false;
+    /** The user can't change the switch: it has `aria-disabled` and `data-disabled`. */
     #[Prop] public bool $disabled = false;
+    /** The user can't change the switch: it has `aria-readonly` and `data-readonly`. */
     #[Prop] public bool $readOnly = false;
+    /** Marks the switch as required: it has `aria-required`, and its input is `required`. */
     #[Prop] public bool $required = false;
+    /** The name of the input of the switch, for a form. */
     #[Prop] public ?string $name = null;
+    /** The value that the form sends when the switch is on: by default, `on`. */
     #[Prop] public ?string $value = null;
-    /** The value of the form when the switch is off. With no `uncheckedValue`, the form does not send the switch. */
+    /**
+     * The value that the form sends when the switch is off: with no `uncheckedValue`, the form does
+     * not send the switch.
+     */
     #[Prop] public ?string $uncheckedValue = null;
     /** The id of the form of the switch, for a switch outside its form. */
     #[Prop] public ?string $form = null;
     /** A `<button>` in place of a `<span>`, for a sibling `<label for>` (give it an `id`). */
     #[Prop] public bool $nativeButton = false;
+    /** The state, bound to a state with `phem:bind`: a bool, where `true` is on. */
     #[Prop] public ?Bound $checked = null;
+    /** The SwitchThumb of the switch. */
     #[Prop] public ?Html $children = null;
     #[Prop(rest: true)] public array $attrs = [];
 

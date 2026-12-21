@@ -8,26 +8,45 @@ use Phem\{Html, Node};
 /**
  * A list of sections that open and close: Base UI Accordion.Root, on the `phem-accordion` controller.
  *
- * `defaultValue` lists the values of the open items. Give an `id` when the page has more than one
- * accordion with the same item values: the ids of the triggers and the panels start with it.
+ * Tab moves between the triggers. With `rovingFocus`, the arrow keys, Home and End move between
+ * them too: it is off by default, as in Base UI. `orientation` and `loopFocus` have no effect
+ * without `rovingFocus`.
  *
  * @aliases collapsible sections, expander, disclosure, faq
  */
 #[Component, Provide]
 class Accordion
 {
-    /** @var list<string> */
+    /**
+     * The values of the items that are open on load.
+     *
+     * @var list<string>
+     */
     #[Prop] public array $defaultValue = [];
+    /** Lets several items stay open at the same time. */
     #[Prop] public bool $multiple = false;
+    /** Disables the triggers of all the items: they don't open or close. */
     #[Prop] public bool $disabled = false;
+    /**
+     * Gives the closed panels `hidden="until-found"`: the search of the browser (Ctrl+F) finds
+     * their text and opens the item.
+     */
     #[Prop] public bool $hiddenUntilFound = false;
-    /** The arrow keys of `rovingFocus`: ArrowDown and ArrowUp, or ArrowRight and ArrowLeft. No effect without `rovingFocus`. */
+    /**
+     * The arrow keys of `rovingFocus`: ArrowDown and ArrowUp (`vertical`), or ArrowRight and
+     * ArrowLeft (`horizontal`).
+     */
     #[Prop] public Orientation $orientation = Orientation::Vertical;
-    /** With `rovingFocus`, an arrow key goes from the last trigger to the first one. No effect without `rovingFocus`. */
+    /** With `rovingFocus`, an arrow key goes from the last trigger to the first one. */
     #[Prop] public bool $loopFocus = true;
-    /** The arrow keys, Home and End move the focus between the triggers. Off by default, as in Base UI. */
+    /** The arrow keys, Home and End move the focus between the triggers. */
     #[Prop] public bool $rovingFocus = false;
+    /**
+     * The start of the ids of the triggers and the panels: give one when the page has more than one
+     * accordion with the same item values.
+     */
     #[Prop] public ?string $id = null;
+    /** The AccordionItem parts. */
     #[Prop] public ?Html $children = null;
     #[Prop(rest: true)] public array $attrs = [];
 
@@ -68,14 +87,19 @@ class Accordion
 }
 
 /**
- * An item: a header with a trigger, and a panel. `value` names the item, and gives the ids of its
- * parts.
+ * An item: a header with a trigger, and a panel.
  */
 #[Component, Provide]
 class AccordionItem
 {
+    /**
+     * The name of the item: it is in the `defaultValue` of the Accordion when the item is open, and
+     * in the ids of the parts of the item.
+     */
     #[Prop] public string $value;
+    /** Disables the trigger of the item: it doesn't open or close. */
     #[Prop] public bool $disabled = false;
+    /** The AccordionHeader and the AccordionPanel of the item. */
     #[Prop] public ?Html $children = null;
     #[Prop(rest: true)] public array $attrs = [];
     #[Context] public Accordion $accordion;
@@ -112,7 +136,11 @@ class AccordionItem
     }
 }
 
-/** The heading of an accordion item: an `<h3>` around its AccordionTrigger. */
+/**
+ * The heading of an accordion item: an `<h3>` around its AccordionTrigger.
+ *
+ * @param ?Html $children The AccordionTrigger of the item.
+ */
 #[Component]
 function AccordionHeader(#[Context] AccordionItem $item, ?Html $children = null, mixed ...$rest): Node
 {
@@ -124,6 +152,8 @@ function AccordionHeader(#[Context] AccordionItem $item, ?Html $children = null,
 
 /**
  * The button that opens and closes the item. It has a plus icon that turns when the item is open.
+ *
+ * @param ?Html $children The title of the item, before the plus icon.
  */
 #[Component]
 function AccordionTrigger(#[Context] AccordionItem $item, ?Html $children = null, mixed ...$rest): Node
@@ -156,8 +186,11 @@ function AccordionTrigger(#[Context] AccordionItem $item, ?Html $children = null
 }
 
 /**
- * The panel of the item. Its height animates with `--accordion-panel-height`. With
- * `hiddenUntilFound`, this closed panel has `hidden="until-found"`, as with the prop of the root.
+ * The panel of the item. Its height animates with `--accordion-panel-height`.
+ *
+ * @param bool $hiddenUntilFound Gives this closed panel `hidden="until-found"`, as
+ *                               `hiddenUntilFound` of the Accordion does for all the panels.
+ * @param ?Html $children The content of the item.
  */
 #[Component]
 function AccordionPanel(#[Context] AccordionItem $item, bool $hiddenUntilFound = false, ?Html $children = null, mixed ...$rest): Node

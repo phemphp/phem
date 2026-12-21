@@ -9,6 +9,7 @@ use Phem\{Html, Node};
  * An image of a user with a fallback, such as the initials: Base UI Avatar.Root, on the
  * `phem-avatar` controller. The fallback shows while the image is not loaded.
  *
+ * @param ?Html $children The parts of the avatar: the AvatarImage and the AvatarFallback.
  * @aliases profile picture, user image, initials
  */
 #[Component]
@@ -26,7 +27,12 @@ function Avatar(?Html $children = null, mixed ...$rest): Node
     );
 }
 
-/** The image. It shows only when it loads. */
+/**
+ * The image. It shows only when it loads.
+ *
+ * @param string $src The URL of the image.
+ * @param string $alt The text alternative of the image.
+ */
 #[Component]
 function AvatarImage(string $src, string $alt = '', mixed ...$rest): Node
 {
@@ -34,8 +40,11 @@ function AvatarImage(string $src, string $alt = '', mixed ...$rest): Node
 }
 
 /**
- * The text that shows while the image is not loaded. With a `delay` (in ms), it shows only after
- * this time, so a fast image does not show it: the server render has it hidden.
+ * The text that shows while the image is not loaded. With a `delay`, the server render has it
+ * hidden.
+ *
+ * @param int $delay The time (ms) before the fallback shows, so a fast image does not show it.
+ * @param ?Html $children The text of the fallback, such as the initials.
  */
 #[Component]
 function AvatarFallback(int $delay = 0, ?Html $children = null, mixed ...$rest): Node

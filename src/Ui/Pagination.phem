@@ -10,12 +10,10 @@ use Phem\{Html, Node};
  * The page numbers of a list, with buttons that go to a page on the server. Base UI has no
  * pagination: the anatomy and the look come from shadcn/ui. It has no controller.
  *
- * `page` is the current page (from 1), and `pages` the number of pages. Each button calls
- * `onPage` with its page: keep the page in a `#[State, Url]` property. Give the texts of the
- * buttons of the previous and the next pages in the `previous` and `next` slots, and the
- * `aria-label` of the page buttons in `label` (`Page {page}`). Label the navigation with
- * `aria-label`. `siblings` sets the pages on each side of the current page, and `boundaries`
- * the pages at the start and at the end.
+ * Each button calls `onPage` with its page: keep the page in a `#[State, Url]` property. The
+ * component has no text of its own: give the texts of the buttons of the previous and the next
+ * pages in the `previous` and `next` slots, and the name of the page buttons in `label`. Label
+ * the navigation with `aria-label`.
  *
  * With children, it renders them in place of its list: write your own list with the parts and
  * `PageRange::of()`.
@@ -25,14 +23,31 @@ use Phem\{Html, Node};
 #[Component, Provide]
 class Pagination
 {
+    /** The current page, from 1: a page out of the range shows as the nearest page. */
     #[Prop] public int $page = 1;
+    /** The number of pages. */
     #[Prop] public int $pages = 1;
+    /** The handler of a click on a button: it gets the page of the button. */
     #[Prop] public ?Closure $onPage = null;
+    /** The number of pages on each side of the current page. */
     #[Prop] public int $siblings = 1;
+    /** The number of pages at the start and at the end of the list. */
     #[Prop] public int $boundaries = 1;
+    /**
+     * The `aria-label` of each page button, where `{page}` is the number of the page
+     * (`Page {page}`).
+     */
     #[Prop] public ?string $label = null;
+    /**
+     * The content of the button of the previous page: with no `previous`, the list has no such
+     * button.
+     */
     #[Prop] public ?Html $previous = null;
+    /**
+     * The content of the button of the next page: with no `next`, the list has no such button.
+     */
     #[Prop] public ?Html $next = null;
+    /** Your own list, in place of the list of the pagination. */
     #[Prop] public ?Html $children = null;
     #[Prop(rest: true)] public array $attrs = [];
 
@@ -88,14 +103,23 @@ class Pagination
     }
 }
 
-/** The list of the items (`<ul>`). */
+/**
+ * The list of the items (`<ul>`).
+ *
+ * @param ?Html $children The items of the list: PaginationItem parts.
+ */
 #[Component]
 function PaginationList(?Html $children = null, mixed ...$rest): Node
 {
     return <ul data-slot="pagination-list" className={{ classes('flex flex-row items-center gap-1') }} {{ ...rest }}>{{ children }}</ul>;
 }
 
-/** An item of the list (`<li>`): a PaginationLink, PaginationPrevious, PaginationNext or PaginationEllipsis. */
+/**
+ * An item of the list (`<li>`): a PaginationLink, PaginationPrevious, PaginationNext or
+ * PaginationEllipsis.
+ *
+ * @param ?Html $children The button or the ellipsis of the item.
+ */
 #[Component]
 function PaginationItem(?Html $children = null, mixed ...$rest): Node
 {
@@ -105,6 +129,9 @@ function PaginationItem(?Html $children = null, mixed ...$rest): Node
 /**
  * The button of a page: its number, or your children. The button of the current page has
  * `aria-current="page"` and calls no handler.
+ *
+ * @param int $page The page of the button: a click calls the `onPage` of the Pagination with it.
+ * @param ?Html $children Your own content, in place of the number of the page.
  */
 #[Component]
 function PaginationLink(#[Context] Pagination $pagination, int $page, ?Html $children = null, mixed ...$rest): Node
@@ -122,6 +149,8 @@ function PaginationLink(#[Context] Pagination $pagination, int $page, ?Html $chi
 /**
  * The button of the previous page, with your text. On the first page, it is `aria-disabled` and
  * calls no handler: it keeps the focus.
+ *
+ * @param ?Html $children The text of the button, after the caret.
  */
 #[Component]
 function PaginationPrevious(#[Context] Pagination $pagination, ?Html $children = null, mixed ...$rest): Node
@@ -139,6 +168,8 @@ function PaginationPrevious(#[Context] Pagination $pagination, ?Html $children =
 /**
  * The button of the next page, with your text. On the last page, it is `aria-disabled` and calls
  * no handler: it keeps the focus.
+ *
+ * @param ?Html $children The text of the button, before the caret.
  */
 #[Component]
 function PaginationNext(#[Context] Pagination $pagination, ?Html $children = null, mixed ...$rest): Node

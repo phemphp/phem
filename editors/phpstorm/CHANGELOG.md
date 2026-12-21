@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.24.1
+
+- A `@param` tag with a callable type that names its parameters
+  (`@param \Closure(string $value): void $onChange`) gives its type to the right parameter
+  (`$onChange`), not to the `$value` of the type.
+
 ## 0.24.0
 
 - Completion and hover docs for the `phem-carousel` controller: its parts and its values.

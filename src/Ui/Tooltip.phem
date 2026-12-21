@@ -17,27 +17,44 @@ use Phem\{Html, Node};
  * example a toggle of a ToggleGroup in a Toolbar.
  *
  * A `handle` links the root to detached triggers: a TooltipTrigger with the same `handle`, anywhere
- * in the page, opens this tooltip. The root then gets the handle as its `id`. One tooltip can have
- * several triggers, and the `payload` of each trigger goes in the TooltipViewport. `open` and
- * `triggerId` are the state: a render with new values opens the tooltip next to the trigger with
- * that `id`, or closes it.
+ * in the page, opens this tooltip. One tooltip can have several triggers, and the `payload` of each
+ * trigger goes in the TooltipViewport. `open` and `triggerId` are the state: a render with new
+ * values opens the tooltip next to the trigger with that `id`, or closes it.
  *
  * @aliases hint, hover text, title
  */
 #[Component, Provide]
 class Tooltip
 {
+    /**
+     * The `id` of the root, which links it to detached triggers: a TooltipTrigger with the same
+     * `handle` opens this tooltip.
+     */
     #[Prop] public ?string $handle = null;
+    /** Opens the tooltip from the server: a render with a new value opens it or closes it. */
     #[Prop] public bool $open = false;
+    /** The `id` of the trigger that the open tooltip is next to. */
     #[Prop] public ?string $triggerId = null;
+    /** The time (ms) that the pointer rests on the trigger before the tooltip opens. */
     #[Prop] public int $delay = 600;
+    /** The time (ms) before the tooltip closes, after the pointer leaves the trigger. */
     #[Prop] public int $closeDelay = 0;
+    /** The pointer can move onto the popup of the tooltip. */
     #[Prop] public bool $hoverable = true;
+    /** A press of the trigger closes the tooltip. */
     #[Prop] public bool $closeOnClick = true;
+    /**
+     * The side of the trigger where the popup goes: `top`, `bottom`, `left`, `right`,
+     * `inline-start` or `inline-end`.
+     */
     #[Prop] public Side $side = Side::Top;
+    /** The alignment of the popup on the other axis of its side: `start`, `center` or `end`. */
     #[Prop] public Align $align = Align::Center;
+    /** The distance (px) between the popup and the trigger. */
     #[Prop] public int $sideOffset = 0;
+    /** The shift (px) of the popup on the axis of `align`. */
     #[Prop] public int $alignOffset = 0;
+    /** The parts of the tooltip: a trigger, and a TooltipPopup with the text. */
     #[Prop] public ?Html $children = null;
     #[Prop(rest: true)] public array $attrs = [];
 
@@ -71,8 +88,7 @@ class Tooltip
  * The element that shows the tooltip. Give it its own label (`aria-label`): a touch shows no tooltip.
  *
  * With a `handle`, it is a detached trigger of the Tooltip with the same `handle`: it can be
- * anywhere in the page. The `payload` is the text of the TooltipViewport while this trigger is
- * active.
+ * anywhere in the page.
  *
  * In a group with one border around the triggers (a toolbar), the trigger has no border. A trigger
  * alone has its own border: give it the `bordered` prop. A bordered trigger has the radius on the
@@ -80,6 +96,13 @@ class Tooltip
  * corners when it is the only trigger, and the outer corners of a row of joined triggers
  * (`border-s-0` after the first one). The `Tooltip` and the `TooltipPopup` next to it do not count.
  * To change these corners, use the same variants: `first-of-type:rounded-s-none`.
+ *
+ * @param ?string $handle The `handle` of the Tooltip that this trigger opens, for a detached
+ *                        trigger.
+ * @param ?string $payload The text that the TooltipViewport shows while this trigger is active.
+ * @param bool $bordered Gives the trigger its own border, for a trigger that is not in a group with
+ *                       one border.
+ * @param ?Html $children The content of the button.
  */
 #[Component]
 function TooltipTrigger(
@@ -112,7 +135,12 @@ function TooltipTrigger(
     );
 }
 
-/** The box of the tooltip, with its text. The controller places it next to the trigger. */
+/**
+ * The box of the tooltip, with its text. The controller places it next to the trigger.
+ *
+ * @param ?Html $children The content of the popup: the text of the tooltip or a TooltipViewport,
+ *                        and a TooltipArrow when it has one.
+ */
 #[Component]
 function TooltipPopup(?Html $children = null, mixed ...$rest): Node
 {
@@ -143,6 +171,8 @@ function TooltipArrow(mixed ...$rest): Node
  * The content of a tooltip with several triggers: the `payload` of the active trigger, or its
  * children. When the active trigger changes, the old content gets `data-previous` and the new
  * content `data-current`, and the viewport gets `data-activation-direction`, for an animation.
+ *
+ * @param ?Html $children The content that shows in place of a `payload`.
  */
 #[Component]
 function TooltipViewport(?Html $children = null, mixed ...$rest): Node

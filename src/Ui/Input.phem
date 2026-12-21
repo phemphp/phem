@@ -6,9 +6,12 @@ use Phem\Attribute\{Component, Context};
 use Phem\{Bound, Node};
 
 /**
- * A native text input: Base UI Input. In a Field, it is the control of the field. Bind it to a state
- * of the app with `phem:bind`, or give its first value in `defaultValue`.
+ * A native text input: Base UI Input. In a Field, it is the control of the field. Bind it to a
+ * state of the app with `phem:bind`, or give its first value in `defaultValue`.
  *
+ * @param ?Bound $value The value of the input, bound to a state with `phem:bind`.
+ * @param ?string $defaultValue The value of the input at first.
+ * @param bool $disabled Disables the input, and gives it `data-disabled`.
  * @aliases text field, text input, textbox
  */
 #[Component]

@@ -12,6 +12,7 @@ use Phem\{Html, Node};
  * It renders a `<div>`: do not put it in a `<p>`, because the browser moves a `<div>` out of a
  * paragraph. The pulse stops for a user who prefers reduced motion.
  *
+ * @param ?Html $children The content of the placeholder, when it needs one.
  * @aliases loading placeholder, content loader, shimmer
  */
 #[Component]

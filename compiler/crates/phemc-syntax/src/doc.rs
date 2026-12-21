@@ -79,6 +79,9 @@ pub struct DocTags {
     pub var: String,
     pub ret: String,
     pub params: Vec<(String, String)>,
+    /// The text after the name of each `@param` tag, in one line (`@param int $page The page.`
+    /// gives `The page.`). It can go on the next lines, up to an empty line or the next tag.
+    pub param_docs: Vec<(String, String)>,
     pub vars: Vec<(String, String)>,
     pub properties: Vec<DocProperty>,
     pub methods: Vec<DocMethod>,
@@ -93,6 +96,12 @@ pub struct DocTags {
 impl DocTags {
     pub fn param(&self, name: &str) -> Option<&str> {
         self.params.iter().rev().find(|(n, _)| n == name).map(|(_, t)| t.as_str())
+    }
+
+    /// The text of the `@param` tag of a parameter, or empty. A later tag with no text
+    /// (`@phpstan-param list<Item> $items`) gives only a type: the text of the first tag stays.
+    pub fn param_doc(&self, name: &str) -> &str {
+        self.param_docs.iter().rev().find(|(n, d)| n == name && !d.is_empty()).map_or("", |(_, d)| d.as_str())
     }
 
     pub fn var_of(&self, name: &str) -> Option<&str> {
@@ -116,6 +125,28 @@ fn dollar_name(s: &str) -> Option<(usize, &str)> {
     None
 }
 
+/// The name of a `@param` tag and its offset: the first `$name` that is not in the type, so the
+/// `$value` of `\\Closure(string $value): void $onChange` is not the name.
+fn param_name(s: &str) -> Option<(usize, &str)> {
+    let mut depth = 0i32;
+
+    for (i, c) in s.char_indices() {
+        match c {
+            '<' | '(' | '{' => depth += 1,
+            '>' | ')' | '}' => depth -= 1,
+            '$' if depth == 0 => {
+                let len = s[i + 1..].chars().take_while(|c| c.is_alphanumeric() || *c == '_').map(char::len_utf8).sum::<usize>();
+                if len > 0 {
+                    return Some((i, &s[i + 1..i + 1 + len]));
+                }
+            }
+            _ => {}
+        }
+    }
+
+    None
+}
+
 /// Reads the tags of a docblock. The offsets are relative to the start of the docblock.
 pub fn doc_tags(doc: &str) -> DocTags {
     let mut tags = DocTags::default();
@@ -126,6 +157,8 @@ pub fn doc_tags(doc: &str) -> DocTags {
     let mut summary = Vec::new();
     let mut paragraph: Vec<String> = Vec::new();
     let mut in_tags = false;
+    // The `@param` tag that the next lines continue.
+    let mut param: Option<usize> = None;
     let mut line_start = 0;
     for raw in doc.split('\n') {
         let start = line_start;
@@ -150,7 +183,23 @@ pub fn doc_tags(doc: &str) -> DocTags {
         let line = line.trim_end();
         let line = line.strip_suffix("*/").unwrap_or(line).trim_end();
         let Some(tag) = line.strip_prefix('@') else {
-            if in_tags || line == "/**" || line == "*/" {
+            if in_tags {
+                match param.filter(|_| !line.is_empty()) {
+                    Some(i) => {
+                        let doc = &mut tags.param_docs[i].1;
+                        if !doc.is_empty() {
+                            doc.push(' ');
+                        }
+
+                        doc.push_str(line.trim_start());
+                    }
+                    None => param = None,
+                }
+
+                continue;
+            }
+
+            if line == "/**" || line == "*/" {
                 continue;
             }
 
@@ -164,6 +213,7 @@ pub fn doc_tags(doc: &str) -> DocTags {
         };
 
         in_tags = true;
+        param = None;
         end_paragraph(&mut tags.paragraphs, &mut paragraph);
         let name_len = tag.chars().take_while(|c| c.is_alphanumeric() || *c == '_' || *c == '-').count();
         let name = &tag[..name_len];
@@ -184,10 +234,13 @@ pub fn doc_tags(doc: &str) -> DocTags {
             }
             "return" => tags.ret = ty,
             "param" => {
-                if let Some((_, v)) = dollar_name(rest) {
+                if let Some((at, v)) = param_name(rest) {
                     if !ty.starts_with('$') {
                         tags.params.push((v.to_string(), ty));
                     }
+
+                    param = Some(tags.param_docs.len());
+                    tags.param_docs.push((v.to_string(), rest[at + 1 + v.len()..].trim().to_string()));
                 }
             }
             "property" | "property-read" | "property-write" => {
@@ -337,6 +390,40 @@ mod tests {
         assert_eq!(&doc[m.offset..m.offset + 5], "make(");
         assert_eq!(doc_tags("/** @var Foo $x */").var_of("x"), Some("Foo"));
         assert_eq!(doc_tags("/** The name. */").summary, "The name.");
+    }
+
+    #[test]
+    fn reads_the_text_of_the_param_tags() {
+        let doc = "/**\n * A day.\n *\n * @param string $date The day (`2026-12-18`): a click\n *                     selects it.\n * @param $label\n *\n * Not of a tag.\n * @param ?Html ...$rest\n * @return Node the node\n * of the day\n */";
+        let tags = doc_tags(doc);
+
+        assert_eq!(tags.param_doc("date"), "The day (`2026-12-18`): a click selects it.");
+        assert_eq!(tags.param_doc("label"), "");
+        assert_eq!(tags.param_doc("rest"), "");
+        assert_eq!(tags.param_doc("other"), "");
+        assert_eq!(tags.param("date"), Some("string"));
+        assert_eq!(tags.param("label"), None);
+        assert_eq!(tags.paragraphs, ["A day."]);
+    }
+
+    #[test]
+    fn the_name_of_a_param_tag_is_after_its_type() {
+        let doc = "/**\n * @param ?string $value The value.\n * @param \\Closure(string $value): void $onChange Called on change.\n * @param array{at: int} $point The point.\n */";
+        let tags = doc_tags(doc);
+
+        assert_eq!(tags.param_doc("value"), "The value.");
+        assert_eq!(tags.param_doc("onChange"), "Called on change.");
+        assert_eq!(tags.param("value"), Some("?string"));
+        assert_eq!(tags.param_doc("point"), "The point.");
+    }
+
+    #[test]
+    fn a_param_tag_with_no_text_keeps_the_text_of_the_tag_before_it() {
+        let doc = "/**\n * @param array $items The items of the list.\n * @phpstan-param list<Item> $items\n */";
+        let tags = doc_tags(doc);
+
+        assert_eq!(tags.param_doc("items"), "The items of the list.");
+        assert_eq!(tags.param("items"), Some("list<Item>"));
     }
 
     #[test]

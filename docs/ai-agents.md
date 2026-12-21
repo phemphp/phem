@@ -193,9 +193,11 @@ Other parts: DialogTrigger, DialogTitle
 - `Acme\Ui\Examples\DialogFormDemo` Dialog with a form.
 ```
 
+The Description column is the first sentence of the prop's docblock: the docblock of a `#[Prop]` property (also when a parent class or a trait declares it), or the `@param` tag of a function component's parameter.
+
 ### Search Output
 
-`phemc search` is a lexical (BM25) search. It reads each text with its context: a doc section's title and headings, or a component's family. It splits `DialogPopup` into `dialog` and `popup`, keeps codes like `E042` whole, and matches a component's `@aliases`:
+`phemc search` is a lexical (BM25) search. It reads each text with its context: a doc section's title and headings, or a component's family. It splits `DialogPopup` into `dialog` and `popup`, keeps codes like `E042` whole, and matches a component's `@aliases` and its props' descriptions:
 
 ```text
 $ phemc search "dialog with a form"

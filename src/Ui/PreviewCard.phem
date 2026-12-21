@@ -13,8 +13,22 @@ use Phem\{Html, Node};
  * A `handle` links the root to detached links: a PreviewCardTrigger with the same `handle`,
  * anywhere in the page, shows this card. One card can have several links, and the
  * PreviewCardViewport shows the PreviewCardPayload of the link under the pointer or with the
- * focus. `triggerId` is the `id` of the link of the open card.
+ * focus.
  *
+ * @param ?string $handle The `id` of the root, which links it to detached links: a
+ *                        PreviewCardTrigger with the same `handle` shows this card.
+ * @param bool $defaultOpen Renders the card open.
+ * @param ?string $triggerId The `id` of the link of the open card: the card opens next to it.
+ * @param int $delay The time (ms) that the pointer rests on the link before the card opens.
+ * @param int $closeDelay The time (ms) before the card closes, after the pointer leaves the link
+ *                        and the popup.
+ * @param Side $side The side of the link where the popup goes: `top`, `bottom`, `left`, `right`,
+ *                   `inline-start` or `inline-end`.
+ * @param Align $align The alignment of the popup on the other axis of its side: `start`, `center`
+ *                     or `end`.
+ * @param int $sideOffset The distance (px) between the popup and the link.
+ * @param ?Html $children The parts of the card: a PreviewCardTrigger, and a PreviewCardPopup with
+ *                        the preview.
  * @aliases hover card, link preview
  */
 #[Component]
@@ -40,8 +54,12 @@ function PreviewCard(
 /**
  * The link that shows the card. No whitespace goes around its text: the underline would include it.
  *
- * With a `handle`, it is a detached link of the PreviewCard with the same `handle`. The `payload`
- * is the name of the PreviewCardPayload that the card shows for this link.
+ * With a `handle`, it is a detached link of the PreviewCard with the same `handle`.
+ *
+ * @param string $href The URL of the link.
+ * @param ?string $handle The `handle` of the PreviewCard that this link shows, for a detached link.
+ * @param ?string $payload The `name` of the PreviewCardPayload that the card shows for this link.
+ * @param ?Html $children The text of the link.
  */
 #[Component]
 function PreviewCardTrigger(string $href, ?string $handle = null, ?string $payload = null, ?Html $children = null, mixed ...$rest): Node
@@ -64,6 +82,8 @@ function PreviewCardTrigger(string $href, ?string $handle = null, ?string $paylo
 /**
  * The box of the preview card, with the preview of the link. The controller places it next to
  * the link.
+ *
+ * @param ?Html $children The preview of the link.
  */
 #[Component]
 function PreviewCardPopup(?Html $children = null, mixed ...$rest): Node
@@ -89,14 +109,23 @@ function PreviewCardArrow(mixed ...$rest): Node
     return <PopoverArrow data-slot="preview-card-arrow" {{ ...rest }} />;
 }
 
-/** The content of a card with several links: the PreviewCardPayload of the active link. */
+/**
+ * The content of a card with several links: the PreviewCardPayload of the active link.
+ *
+ * @param ?Html $children The PreviewCardPayload parts, one for each `payload` of the links.
+ */
 #[Component]
 function PreviewCardViewport(?Html $children = null, mixed ...$rest): Node
 {
     return <PopoverViewport data-slot="preview-card-viewport" {{ ...rest }}>{{ children }}</PopoverViewport>;
 }
 
-/** The content that the card shows for the links with this `payload`. */
+/**
+ * The content that the card shows for the links with this `payload`.
+ *
+ * @param string $name The `payload` of the links that show this content.
+ * @param ?Html $children The content that the card shows for these links.
+ */
 #[Component]
 function PreviewCardPayload(string $name, ?Html $children = null): Node
 {

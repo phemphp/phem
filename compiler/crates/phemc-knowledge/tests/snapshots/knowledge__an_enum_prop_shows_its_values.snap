@@ -29,6 +29,7 @@ expression: "serde_json::to_string_pretty(&k.catalog.detail_json(button,\n&k.exa
   "props": [
     {
       "default": "Variant::Primary",
+      "doc": "The look of the button.",
       "name": "variant",
       "required": false,
       "type": "Variant",
@@ -39,6 +40,7 @@ expression: "serde_json::to_string_pretty(&k.catalog.detail_json(button,\n&k.exa
     },
     {
       "default": "false",
+      "doc": "The user can't press the button: it stays in the focus order.",
       "name": "disabled",
       "required": false,
       "type": "bool"

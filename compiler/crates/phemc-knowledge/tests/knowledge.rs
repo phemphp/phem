@@ -44,6 +44,35 @@ fn an_enum_prop_shows_its_values() {
 }
 
 #[test]
+fn a_parameter_of_a_function_has_the_text_of_its_param_tag() {
+    let k = knowledge();
+    let button = k.catalog.find("Button", None)[0];
+    let doc = |name: &str| button.props.iter().find(|p| p.name == name).unwrap().doc.as_str();
+
+    assert_eq!(doc("variant"), "The look of the button.");
+    assert_eq!(doc("disabled"), "The user can't press the button: it stays in the focus order.");
+    assert_eq!(doc("children"), "");
+}
+
+#[test]
+fn an_inherited_prop_has_the_docblock_of_its_parent() {
+    let k = knowledge();
+    let sheet = k.catalog.find("Sheet", None)[0];
+    let doc = |name: &str| sheet.props.iter().find(|p| p.name == name).unwrap().doc.as_str();
+
+    assert_eq!(doc("side"), "The edge that the panel slides from.");
+    assert_eq!(doc("defaultOpen"), "The dialog is open on the first render.");
+    assert_eq!(doc("title"), "");
+}
+
+#[test]
+fn a_search_finds_a_component_by_the_description_of_a_prop() {
+    let hits = knowledge().index().search("stays in the focus order", 5);
+
+    assert_eq!(hits[0].key, "Acme\\Ui\\Button");
+}
+
+#[test]
 fn an_example_shows_its_code() {
     let k = knowledge();
     let names: Vec<_> = k.examples.iter().map(|e| e.key.as_str()).collect();

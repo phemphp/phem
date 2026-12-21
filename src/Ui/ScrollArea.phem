@@ -10,6 +10,11 @@ use Phem\{Html, Node};
  * `phem-scroll-area` controller. The scrollbars show while the pointer is over the area, or while
  * the user scrolls.
  *
+ * @param int|array $overflowEdgeThreshold The distance (px) from an edge where its
+ *                                         `data-overflow-*` attribute appears: a number, or an
+ *                                         array with `xStart`, `xEnd`, `yStart` and `yEnd`.
+ * @param ?Html $children The parts of the scroll area: the ScrollAreaViewport, a
+ *                        ScrollAreaScrollbar for each axis and the ScrollAreaCorner.
  * @aliases scrollbar, scrollable, overflow
  */
 #[Component]
@@ -31,7 +36,11 @@ function ScrollArea(int|array $overflowEdgeThreshold = 0, ?Html $children = null
     );
 }
 
-/** The element that scrolls. */
+/**
+ * The element that scrolls.
+ *
+ * @param ?Html $children The ScrollAreaContent.
+ */
 #[Component]
 function ScrollAreaViewport(?Html $children = null, mixed ...$rest): Node
 {
@@ -47,14 +56,23 @@ function ScrollAreaViewport(?Html $children = null, mixed ...$rest): Node
     );
 }
 
-/** The content of the scroll area, in the ScrollAreaViewport. */
+/**
+ * The content of the scroll area, in the ScrollAreaViewport.
+ *
+ * @param ?Html $children The content that scrolls.
+ */
 #[Component]
 function ScrollAreaContent(?Html $children = null, mixed ...$rest): Node
 {
     return <div data-slot="scroll-area-content" data-phem-scroll-area-target="content" role="presentation" className={{ classes('flex flex-col gap-4 py-2 pr-5 pl-3 text-sm leading-[1.375rem] text-foreground') }} {{ ...rest }}>{{ children }}</div>;
 }
 
-/** A scrollbar on one axis. It gets `hidden` when its axis has no overflow. */
+/**
+ * A scrollbar on one axis. It gets `hidden` when its axis has no overflow.
+ *
+ * @param Orientation $orientation The axis of the scrollbar: `horizontal` or `vertical`.
+ * @param ?Html $children The ScrollAreaThumb.
+ */
 #[Component]
 function ScrollAreaScrollbar(Orientation $orientation = Orientation::Vertical, ?Html $children = null, mixed ...$rest): Node
 {

@@ -1,0 +1,13 @@
+<?phem
+
+namespace Acme\Ui;
+
+use Phem\Attribute\{Component, Prop, Provide};
+
+/** A panel that slides from an edge of the page. */
+#[Component, Provide]
+class Sheet extends Dialog
+{
+    /** The edge that the panel slides from. */
+    #[Prop] public string $side = 'right';
+}

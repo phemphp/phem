@@ -9,9 +9,8 @@ use Phem\{Html, Node};
 /**
  * A button: Base UI Button.
  *
- * With `focusableWhenDisabled`, a disabled button keeps the focus (for a loading state): it gets
- * `aria-disabled` in place of `disabled`. A button with `aria-disabled="true"` has the disabled
- * look, also when `phem:lock` locks it while its event runs.
+ * A button with `aria-disabled="true"` has the disabled look, also when `phem:lock` locks it
+ * while its event runs.
  *
  * A button with another tag (`tag="div"`), and a button with `focusableWhenDisabled`, use the
  * `phem-button` controller: Enter and Space click the button, and a disabled button does nothing.
@@ -23,6 +22,12 @@ use Phem\{Html, Node};
  * can take the semantics of a button. Style the `<a>` element directly when a link must look like
  * a button.
  *
+ * @param bool $disabled The button ignores the user, and has the disabled look.
+ * @param bool $focusableWhenDisabled A disabled button keeps the focus (for a loading state): it
+ *                                    gets `aria-disabled` in place of `disabled`.
+ * @param string $tag The tag of the element (`div`): another tag than `button` gets
+ *                    `role="button"` and the `phem-button` controller.
+ * @param ?Html $children The content of the button.
  * @aliases submit, action, link button
  */
 #[Component]

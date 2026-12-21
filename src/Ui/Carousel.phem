@@ -19,15 +19,17 @@ use Phem\{Html, Node};
 #[Component, Provide]
 class Carousel
 {
+    /** The axis of the scroll and of the arrow keys (`horizontal` or `vertical`). */
     #[Prop] public Orientation $orientation = Orientation::Horizontal;
-    /** Where a slide stops in the viewport: Embla `align`. */
+    /** Where a slide stops in the viewport (`start`, `center` or `end`): Embla `align`. */
     #[Prop] public Align $align = Align::Center;
     /** "Next" on the last slide goes to the first slide, and "previous" on the first to the last. */
     #[Prop] public bool $loop = false;
-    /** The selected slide (from 0). A render with a new value scrolls to it. */
+    /** The selected slide (from 0): a render with a new value scrolls to it. */
     #[Prop] public int $index = 0;
-    /** The time (ms) between two slides. 0 is no autoplay. */
+    /** The time (ms) between two slides: 0 is no autoplay. */
     #[Prop] public int $autoplay = 0;
+    /** The CarouselContent with the slides, and the buttons. */
     #[Prop] public ?Html $children = null;
     #[Prop(rest: true)] public array $attrs = [];
 
@@ -75,6 +77,8 @@ class Carousel
  * The element that scrolls, with the slides. `className` and the other attributes go to the
  * element in it that holds the CarouselItem parts, as in shadcn/ui: give a vertical carousel its
  * height there (`className="h-[270px]"`).
+ *
+ * @param ?Html $children The CarouselItem parts.
  */
 #[Component]
 function CarouselContent(#[Context] Carousel $carousel, ?Html $children = null, mixed ...$rest): Node
@@ -92,7 +96,11 @@ function CarouselContent(#[Context] Carousel $carousel, ?Html $children = null, 
     );
 }
 
-/** A slide. Set its size with a `basis-*` class: `basis-full` is the default. */
+/**
+ * A slide. Set its size with a `basis-*` class: `basis-full` is the default.
+ *
+ * @param ?Html $children The content of the slide.
+ */
 #[Component]
 function CarouselItem(#[Context] Carousel $carousel, ?Html $children = null, mixed ...$rest): Node
 {
@@ -124,6 +132,8 @@ function CarouselItem(#[Context] Carousel $carousel, ?Html $children = null, mix
  * The button of the previous slide: a Button with a caret, or your children. Give it an
  * `aria-label`. On the first slide of a carousel with no `loop`, it is `aria-disabled` and
  * keeps the focus.
+ *
+ * @param ?Html $children Your own icon, in place of the caret.
  */
 #[Component]
 function CarouselPrevious(#[Context] Carousel $carousel, ?Html $children = null, mixed ...$rest): Node
@@ -155,6 +165,8 @@ function CarouselPrevious(#[Context] Carousel $carousel, ?Html $children = null,
  * The button of the next slide: a Button with a caret, or your children. Give it an
  * `aria-label`. On the last slide of a carousel with no `loop`, the controller makes it
  * `aria-disabled`.
+ *
+ * @param ?Html $children Your own icon, in place of the caret.
  */
 #[Component]
 function CarouselNext(#[Context] Carousel $carousel, ?Html $children = null, mixed ...$rest): Node
@@ -189,9 +201,10 @@ function CarouselCurrent(#[Context] Carousel $carousel, mixed ...$rest): Node
 }
 
 /**
- * The number of slides, for a status text. Give the number as the child, for the server render:
- * the controller writes the number of stops (the slides that show together at the end are one
- * stop).
+ * The number of slides, for a status text. The controller writes the number of stops (the slides
+ * that show together at the end are one stop).
+ *
+ * @param ?Html $children The number of slides, for the server render.
  */
 #[Component]
 function CarouselCount(?Html $children = null, mixed ...$rest): Node

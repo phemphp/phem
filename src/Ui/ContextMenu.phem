@@ -18,7 +18,9 @@ use Phem\{Html, Node};
 class ContextMenu extends Menu
 {
     // The offsets of Base UI: the corner of the popup is under the pointer.
+    /** The distance (px) between the popup and the point of the pointer. */
     #[Prop] public int $sideOffset = -5;
+    /** The shift (px) of the popup on the axis of `align`. */
     #[Prop] public int $alignOffset = 2;
 
     public function controller(): string
@@ -32,7 +34,11 @@ class ContextMenu extends Menu
     }
 }
 
-/** The area of the page that opens the menu on a right click. */
+/**
+ * The area of the page that opens the menu on a right click.
+ *
+ * @param ?Html $children The content of the area.
+ */
 #[Component]
 function ContextMenuTrigger(#[Context] Menu $menu, ?Html $children = null, mixed ...$rest): Node
 {

@@ -10,6 +10,8 @@ use Phem\{Html, Node};
  * the fields and after the legend: a `<legend>` is not a flex item, so it gets the space as a
  * margin. Change the space with the variable, for example `className="[--fieldset-gap:0.5rem]"`.
  *
+ * @param bool $disabled Disables the controls of the fieldset, and gives it `data-disabled`.
+ * @param ?Html $children A FieldsetLegend and the fields of the group.
  * @aliases group of fields, legend, form section
  */
 #[Component]
@@ -31,6 +33,8 @@ function Fieldset(bool $disabled = false, ?Html $children = null, mixed ...$rest
 /**
  * The legend of a fieldset: Base UI Fieldset.Legend. It is a `<legend>`, so the browser names the
  * group with it.
+ *
+ * @param ?Html $children The text of the legend.
  */
 #[Component]
 function FieldsetLegend(?Html $children = null, mixed ...$rest): Node

@@ -8,6 +8,7 @@ use Phem\Node;
 /**
  * A separator: Base UI Separator.
  *
+ * @param Orientation $orientation The direction of the line: `horizontal` or `vertical`.
  * @aliases divider, rule, line
  */
 #[Component]

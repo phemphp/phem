@@ -7,11 +7,11 @@
 
 use crate::markdown::sentence;
 use crate::scanned::Scanned;
-use phemc_analyze::{ComponentDef, EnumDecl, Kind};
+use phemc_analyze::{Class, ComponentDef, EnumDecl, Kind};
 use phemc_syntax::doc::{doc_before, doc_tags};
 use serde::Serialize;
 use serde_json::{json, Value};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet, VecDeque};
 
 /// A component of the catalog.
 #[derive(Clone, Debug, Serialize)]
@@ -59,7 +59,9 @@ pub struct Prop {
     /// The rest prop: it takes the other attributes.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub rest: bool,
-    /// The summary of the docblock of a `#[Prop]` property.
+    /// The description of the prop, in one sentence: the docblock of a `#[Prop]` property (of the
+    /// class, or of the parent class or the trait that declares it), or the `@param` tag of a
+    /// parameter of a function component.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub doc: String,
 }
@@ -73,18 +75,19 @@ pub struct ContextUse {
 }
 
 impl Component {
-    fn new(def: &ComponentDef, file: &Scanned, enums: &HashMap<String, EnumDecl>) -> Self {
+    fn new(def: &ComponentDef, file: &Scanned, enums: &HashMap<String, EnumDecl>, declared: &Declared) -> Self {
         let tags = doc_tags(&doc_before(&file.input.text, def.decl));
         let props = def
             .inputs
             .iter()
             .map(|p| {
                 let values = def.types.get(&p.name).and_then(|t| enums.get(&t.to_ascii_lowercase())).map_or_else(Vec::new, |e| e.values.clone().unwrap_or_else(|| e.cases.clone()));
-                // A property has its own docblock. The docblock before a parameter is the one of
-                // its function.
-                let doc = match def.kind == Kind::Class && !p.span.is_empty() {
-                    true => sentence(&doc_tags(&doc_before(&file.input.text, p.span.start)).summary),
-                    false => String::new(),
+                // A property has its own docblock: an inherited one has no span here. The docblock
+                // before a parameter is the one of its function, with a `@param` tag.
+                let doc = match def.kind {
+                    Kind::Class if p.span.is_empty() => declared.prop_doc(&def.fqcn, &p.name),
+                    Kind::Class => prop_doc(file, p.span.start),
+                    _ => sentence(tags.param_doc(&p.name)),
                 };
 
                 Prop { name: p.name.clone(), ty: p.ty.clone(), default: p.default.clone(), required: def.required.contains(&p.name), values, rest: p.rest, doc }
@@ -125,6 +128,44 @@ impl Component {
     }
 }
 
+/// The first sentence of the docblock of the property at an offset of a file.
+fn prop_doc(file: &Scanned, offset: usize) -> String {
+    sentence(&doc_tags(&doc_before(&file.input.text, offset)).summary)
+}
+
+/// The classes and the traits of the sources, by lowercase FQCN, with their files: a class
+/// inherits the docblock of a `#[Prop]` property with the property.
+struct Declared<'a>(HashMap<String, (&'a Scanned, &'a Class)>);
+
+impl<'a> Declared<'a> {
+    fn new(files: &'a [Scanned]) -> Self {
+        Declared(files.iter().flat_map(|f| f.info.classes.iter().map(move |c| (c.fqn.to_ascii_lowercase(), (f, c)))).collect())
+    }
+
+    /// The description of a prop that a class inherits: the docblock of the property in the
+    /// nearest trait or parent class that declares it, in the order of
+    /// `phemc_analyze::resolve_inheritance()`.
+    fn prop_doc(&self, fqcn: &str, prop: &str) -> String {
+        let bases = |c: &'a Class| c.traits.iter().chain(c.parent.iter()).map(|b| b.to_ascii_lowercase());
+        let mut queue: VecDeque<String> = self.0.get(&fqcn.to_ascii_lowercase()).map(|(_, c)| bases(c).collect()).unwrap_or_default();
+        let mut seen = HashSet::new();
+
+        while let Some(name) = queue.pop_front() {
+            let Some((file, class)) = self.0.get(&name).filter(|_| seen.insert(name.clone())) else {
+                continue;
+            };
+
+            if let Some(p) = class.props.iter().find(|p| p.name == prop) {
+                return prop_doc(file, p.span.start);
+            }
+
+            queue.extend(bases(class));
+        }
+
+        String::new()
+    }
+}
+
 /// The last segment of a FQCN.
 pub fn short(fqcn: &str) -> &str {
     fqcn.rsplit('\\').next().unwrap_or(fqcn)
@@ -140,9 +181,11 @@ impl Catalog {
     /// The components of the files that are not examples. A page is not a component of the
     /// catalog.
     pub fn build(files: &[Scanned], enums: &HashMap<String, EnumDecl>) -> Self {
+        let declared = Declared::new(files);
         let mut components = Vec::new();
+
         for file in files.iter().filter(|f| !f.example) {
-            let mut family: Vec<Component> = phemc_analyze::components(&file.info).iter().filter(|d| !d.page).map(|d| Component::new(d, file, enums)).collect();
+            let mut family: Vec<Component> = phemc_analyze::components(&file.info).iter().filter(|d| !d.page).map(|d| Component::new(d, file, enums, &declared)).collect();
             family.sort_by_key(|c| def_offset(file, &c.fqcn));
 
             let stem = file.input.rel.rsplit('/').next().unwrap_or_default().trim_end_matches(".phem");
