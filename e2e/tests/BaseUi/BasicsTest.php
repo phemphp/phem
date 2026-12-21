@@ -176,6 +176,38 @@ final class BasicsTest extends BaseUiTestCase
         self::assertGreaterThan($line, $circle);
     }
 
+    public function testBadge(): void
+    {
+        $page = $this->visitComponent('badge');
+
+        // The four variants, with the height of the shadcn/ui badge.
+        $demo = $page->getByRole('region', ['name' => 'Demo'])->locator('[data-slot="badge"]');
+        expect($demo)->toHaveCount(4);
+        expect($demo->nth(0))->toHaveCSS('height', '20px');
+        expect($demo->nth(0))->toHaveCSS('font-size', '12px');
+
+        // Tailwind generates the colors of each variant from the theme.
+        $transparent = 'rgba(0, 0, 0, 0)';
+        expect($demo->nth(0))->not()->toHaveCSS('background-color', $transparent);
+        expect($demo->nth(1))->toHaveAttribute('data-variant', 'secondary');
+        expect($demo->nth(1))->not()->toHaveCSS('background-color', $transparent);
+        expect($demo->nth(2))->not()->toHaveCSS('background-color', $transparent);
+        expect($demo->nth(3))->toHaveCSS('background-color', $transparent);
+        expect($demo->nth(3))->not()->toHaveCSS('border-top-color', $transparent);
+
+        // An icon has the size of the badge, not its own size.
+        $icon = $page->getByRole('region', ['name' => 'With an icon', 'exact' => true])->locator('[data-slot="badge"] > svg');
+        expect($icon->nth(0))->toHaveCSS('width', '12px');
+        expect($icon->nth(0))->toHaveCSS('height', '12px');
+
+        // A badge that is a link has a hover color.
+        $link = $page->getByRole('region', ['name' => 'Link', 'exact' => true])->getByRole('link', ['name' => 'Open link']);
+        expect($link)->toHaveAttribute('data-slot', 'badge');
+        $color = $link->evaluate('el => getComputedStyle(el).backgroundColor');
+        $link->hover();
+        expect($link)->not()->toHaveCSS('background-color', $color);
+    }
+
     public function testFieldset(): void
     {
         $page = $this->visitComponent('fieldset');

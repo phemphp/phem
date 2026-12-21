@@ -25,6 +25,15 @@ that break the code of an application start with **Breaking**.
   `use function` imports is on lines that fit the code block. Each prop of a class
   component of `Phem\Ui` has a description (the docblock of its property), also in
   `phemc components <name>`, and the docblocks of these components are shorter.
+- A `Badge` component in the Base UI components (`Phem\Ui\Badge`): a label for a status or a
+  count. Base UI has none, so it follows the Badge of shadcn/ui: one
+  `<span data-slot="badge" data-variant="…">` with the `variant` prop (`default`, `secondary`,
+  `destructive`, `outline`). `tag="a"` with `href` renders a link with a hover color, in place of
+  the `render` prop of shadcn (`<Badge tag="a" href="/orders" variant="outline">Orders</Badge>`).
+  The radius is `rounded-control`: add `rounded-full` for a pill. The theme
+  (`assets/ui/theme.css`) gets the shadcn variables `--secondary` and `--secondary-foreground`.
+  Its page has the examples of shadcn: variants, icon, link, count, custom colors and RTL. See
+  "Names" in `docs/ui.md`.
 
 ## 0.30.0 (2026-12-18)
 

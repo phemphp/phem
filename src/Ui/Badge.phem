@@ -1,0 +1,64 @@
+<?phem
+
+namespace Phem\Ui;
+
+use Phem\Attribute\Component;
+use Phem\Dynamic;
+use Phem\{Html, Node};
+
+/** The colors of a badge. */
+enum BadgeVariant: string
+{
+    case Default = 'default';
+    case Secondary = 'secondary';
+    case Destructive = 'destructive';
+    case Outline = 'outline';
+
+    /** The colors of the variant. A badge that is a link (`<a>`) also has a hover color. */
+    public function classes(): string
+    {
+        return match ($this) {
+            self::Default => 'bg-primary text-primary-foreground [a&]:hover:bg-primary/80',
+            self::Secondary => 'bg-secondary text-secondary-foreground [a&]:hover:bg-secondary/80',
+            self::Destructive => 'bg-destructive/10 text-destructive [a&]:hover:bg-destructive/20',
+            self::Outline => 'border-border text-foreground [a&]:hover:bg-accent [a&]:hover:text-accent-foreground',
+        };
+    }
+}
+
+/**
+ * A label for a status or a count: the Badge of shadcn/ui (Base UI has none).
+ *
+ * `variant` gives the colors: `default`, `secondary`, `destructive` or `outline`.
+ *
+ * It renders a `<span>`. For a badge that is a link, use `tag="a"` with `href`: the link then
+ * has a hover color.
+ *
+ * An icon is a direct `<svg>` child, before or after the text: it gets the size of the text
+ * (`size-3`).
+ *
+ * @param BadgeVariant $variant The colors of the badge: `default`, `secondary`, `destructive` or
+ *                              `outline`.
+ * @param string $tag The element of the badge: `span`, or `a` for a badge that is a link.
+ * @param ?Html $children The text of the badge, with an `<svg>` icon when it has one.
+ * @aliases tag, label, status, count, pill, chip
+ */
+#[Component]
+function Badge(
+    BadgeVariant $variant = BadgeVariant::Default,
+    string $tag = 'span',
+    ?Html $children = null,
+    mixed ...$rest,
+): Node {
+    return (
+        <Dynamic
+            data-slot="badge"
+            tag={{ tag }}
+            data-variant={{ variant.value }}
+            className={{ classes('inline-flex h-5 w-fit shrink-0 items-center justify-center gap-1 overflow-hidden rounded-control border border-transparent px-2 py-0.5 text-xs font-medium whitespace-nowrap no-underline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring [&>svg]:pointer-events-none [&>svg]:size-3', variant.classes()) }}
+            {{ ...rest }}
+        >
+            {{ children }}
+        </Dynamic>
+    );
+}
