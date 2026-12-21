@@ -1,0 +1,57 @@
+<?phem
+
+namespace Phem\Ui;
+
+use Phem\Attribute\Component;
+use Phem\{Html, Node};
+
+/**
+ * A keyboard key: the Kbd of shadcn/ui (Base UI has none).
+ *
+ * It renders a `<kbd>` with the text or the symbol of the key (`Ctrl`, `⌘`, `Enter`). It takes no
+ * pointer events, so a click on a key inside a button or a trigger goes to that button.
+ *
+ * An icon is an `<svg>` child: it gets the size of the text (`size-3`), unless it has a `size-*`
+ * class. A key with only an icon needs a text for a screen reader: put a `sr-only` text in the
+ * key. An `aria-label` does not work, because a `<kbd>` has no role.
+ *
+ * The key has the font of the text around it, not the monospace font of a `<kbd>`.
+ *
+ * For a shortcut of more than one key, put the keys in a `KbdGroup`.
+ *
+ * @param ?Html $children The text or the symbol of the key, or an `<svg>` icon with a `sr-only`
+ *                        text.
+ * @aliases keyboard, key, shortcut, hotkey, keybinding
+ */
+#[Component]
+function Kbd(?Html $children = null, mixed ...$rest): Node
+{
+    return (
+        <kbd
+            data-slot="kbd"
+            className={{ classes("pointer-events-none inline-flex h-5 w-fit min-w-5 items-center justify-center gap-1 rounded-control bg-muted px-1 font-[family-name:inherit] text-xs font-medium text-foreground select-none [&_svg:not([class*='size-'])]:size-3") }}
+            {{ ...rest }}
+        >
+            {{ children }}
+        </kbd>
+    );
+}
+
+/**
+ * The keys of one shortcut: it puts the `Kbd` parts, and a text between them (`+`), in a row.
+ *
+ * It renders a `<kbd>` too: in HTML, a `<kbd>` that contains `<kbd>` elements is one input of
+ * many keys. As a key, it has the font of the text around it.
+ *
+ * @param ?Html $children The `Kbd` parts of the shortcut, with a text between them when it has
+ *                        one.
+ */
+#[Component]
+function KbdGroup(?Html $children = null, mixed ...$rest): Node
+{
+    return (
+        <kbd data-slot="kbd-group" className={{ classes('inline-flex items-center gap-1 font-[family-name:inherit]') }} {{ ...rest }}>
+            {{ children }}
+        </kbd>
+    );
+}

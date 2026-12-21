@@ -1,0 +1,171 @@
+<?phem
+
+namespace Phem\Ui\Examples;
+
+use Phem\Attribute\Component;
+use Phem\Node;
+use Phem\Ui\Input;
+use Phem\Ui\Tooltip;
+
+use function Phem\Ui\{Button, Kbd, KbdGroup, TooltipArrow, TooltipPopup, TooltipTrigger};
+
+/**
+ * Use to show a key of the keyboard, or the keys of a shortcut.
+ */
+#[Component]
+function KbdHeroDemo(): Node
+{
+    return (
+        <div className="flex flex-col items-center gap-4 text-sm text-neutral-600 dark:text-neutral-400">
+            <KbdGroup>
+                <Kbd>⌘</Kbd>
+                <Kbd>⇧</Kbd>
+                <Kbd>⌥</Kbd>
+                <Kbd>⌃</Kbd>
+            </KbdGroup>
+            <KbdGroup>
+                <Kbd>Ctrl</Kbd>
+                <span>+</span>
+                <Kbd>B</Kbd>
+            </KbdGroup>
+        </div>
+    );
+}
+
+/**
+ * Group: `KbdGroup` keeps the keys of one shortcut together, also in a sentence.
+ */
+#[Component]
+function KbdGroupDemo(): Node
+{
+    return (
+        <p className="text-sm text-neutral-600 dark:text-neutral-400">
+            Use
+            {{ ' ' }}
+            <KbdGroup>
+                <Kbd>Ctrl</Kbd>
+                <span>+</span>
+                <Kbd>K</Kbd>
+            </KbdGroup>
+            {{ ' ' }}
+            to open the command palette.
+        </p>
+    );
+}
+
+/**
+ * Button: a key in a button shows the shortcut of the button. The key takes no pointer events,
+ * so a click on it clicks the button.
+ */
+#[Component]
+function KbdButtonDemo(): Node
+{
+    return (
+        <div className="flex flex-wrap items-center gap-2">
+            <Button className="pr-2">
+                Accept
+                <Kbd>⏎</Kbd>
+            </Button>
+            <Button className="pr-2">
+                Cancel
+                <Kbd>Esc</Kbd>
+            </Button>
+        </div>
+    );
+}
+
+/**
+ * Tooltip: a tooltip shows the shortcut of its trigger after the label.
+ */
+#[Component]
+function KbdTooltipDemo(): Node
+{
+    return (
+        <div className="flex">
+            <Tooltip sideOffset={{ 11 }}>
+                <TooltipTrigger bordered className="w-auto px-3 text-sm">Save</TooltipTrigger>
+                <TooltipPopup className="flex-row items-center gap-2">
+                    <TooltipArrow />
+                    Save changes
+                    <Kbd>S</Kbd>
+                </TooltipPopup>
+            </Tooltip>
+            <Tooltip sideOffset={{ 11 }}>
+                <TooltipTrigger bordered className="w-auto px-3 text-sm">Print</TooltipTrigger>
+                <TooltipPopup className="flex-row items-center gap-2">
+                    <TooltipArrow />
+                    Print document
+                    <KbdGroup>
+                        <Kbd>Ctrl</Kbd>
+                        <Kbd>P</Kbd>
+                    </KbdGroup>
+                </TooltipPopup>
+            </Tooltip>
+        </div>
+    );
+}
+
+/**
+ * Input: put the keys at the end of an input to show the shortcut that focuses it. A key takes no
+ * pointer events, but a `KbdGroup` does: give it `pointer-events-none`, so that a click on the
+ * keys focuses the input.
+ */
+#[Component]
+function KbdInputDemo(): Node
+{
+    return (
+        <div className="relative w-64">
+            <Input aria-label="Search" placeholder="Search…" className="w-full pr-12" />
+            <KbdGroup className="pointer-events-none absolute inset-y-0 right-2 my-auto h-5">
+                <Kbd>⌘</Kbd>
+                <Kbd>K</Kbd>
+            </KbdGroup>
+        </div>
+    );
+}
+
+/**
+ * With an icon: an `<svg>` in a key gets the size of the text. A screen reader does not read the
+ * icon, so put a `sr-only` text in the key.
+ */
+#[Component]
+function KbdIconDemo(): Node
+{
+    return (
+        <KbdGroup>
+            <Kbd>
+                <span className="sr-only">Arrow up</span>
+                <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M8 13V3M3.5 7.5 8 3l4.5 4.5" />
+                </svg>
+            </Kbd>
+            <Kbd>
+                <span className="sr-only">Arrow down</span>
+                <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M8 3v10M3.5 8.5 8 13l4.5-4.5" />
+                </svg>
+            </Kbd>
+        </KbdGroup>
+    );
+}
+
+/**
+ * RTL: in a right-to-left text (`dir`), the keys of a group start on the right.
+ */
+#[Component]
+function KbdRtlDemo(): Node
+{
+    return (
+        <p dir="rtl" className="text-sm text-neutral-600 dark:text-neutral-400">
+            استخدم
+            {{ ' ' }}
+            <KbdGroup>
+                <Kbd>Ctrl</Kbd>
+                <span>+</span>
+                <Kbd>K</Kbd>
+            </KbdGroup>
+            {{ ' ' }}
+            لفتح لوحة الأوامر
+        </p>
+    );
+}

@@ -208,6 +208,46 @@ final class BasicsTest extends BaseUiTestCase
         expect($link)->not()->toHaveCSS('background-color', $color);
     }
 
+    public function testKbd(): void
+    {
+        $page = $this->visitComponent('kbd');
+
+        // The keys of the hero, with the size of the shadcn/ui key and the muted background.
+        $keys = $page->getByRole('region', ['name' => 'Demo'])->locator('[data-slot="kbd"]');
+        expect($keys)->toHaveCount(6);
+        expect($keys->nth(0))->toHaveCSS('height', '20px');
+        expect($keys->nth(0))->toHaveCSS('min-width', '20px');
+        expect($keys->nth(0))->toHaveCSS('font-size', '12px');
+        expect($keys->nth(0))->not()->toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+
+        // A key and its group have the font of the text around them, not the monospace font of a <kbd>.
+        self::assertTrue($keys->nth(0)->evaluate('el => getComputedStyle(el).fontFamily === getComputedStyle(el.closest("[data-slot=kbd-group]").parentElement).fontFamily'));
+        self::assertTrue($keys->nth(0)->evaluate('el => !getComputedStyle(el).fontFamily.includes("monospace")'));
+
+        // A group puts its keys in one row.
+        $group = $page->getByRole('region', ['name' => 'Demo'])->locator('[data-slot="kbd-group"]')->nth(1);
+        $first = $group->locator('[data-slot="kbd"]')->nth(0)->boundingBox();
+        $last = $group->locator('[data-slot="kbd"]')->nth(1)->boundingBox();
+        self::assertNotNull($first);
+        self::assertNotNull($last);
+        self::assertSame($first['y'], $last['y']);
+        self::assertGreaterThan($first['x'], $last['x']);
+
+        // An icon has the size of the text of the key.
+        $icon = $page->getByRole('region', ['name' => 'With an icon', 'exact' => true])->locator('[data-slot="kbd"] svg');
+        expect($icon->nth(0))->toHaveCSS('width', '12px');
+        expect($icon->nth(0))->toHaveCSS('height', '12px');
+
+        // A key takes no pointer events: a click on the key of an input focuses the input.
+        $region = $page->getByRole('region', ['name' => 'Input', 'exact' => true]);
+        $key = $region->locator('[data-slot="kbd"]')->nth(0);
+        $key->scrollIntoViewIfNeeded();
+        $box = $key->boundingBox();
+        self::assertNotNull($box);
+        $page->mouse()->click($box['x'] + $box['width'] / 2, $box['y'] + $box['height'] / 2);
+        expect($region->getByRole('textbox', ['name' => 'Search']))->toBeFocused();
+    }
+
     public function testFieldset(): void
     {
         $page = $this->visitComponent('fieldset');

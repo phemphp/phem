@@ -8,6 +8,16 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- A `Kbd` component in the Base UI components (`Phem\Ui\Kbd`): a keyboard key, with `KbdGroup`
+  for the keys of a shortcut. Base UI has none, so they follow the Kbd of shadcn/ui: a
+  `<kbd data-slot="kbd">` with a muted background, and a `<kbd data-slot="kbd-group">` around the
+  keys (`<KbdGroup><Kbd>Ctrl</Kbd><span>+</span><Kbd>K</Kbd></KbdGroup>`). A key takes no pointer
+  events, so a click on a key in a `Button` clicks the button. Three things differ from shadcn:
+  the radius is `rounded-control`, the text is `text-foreground` (the muted text is too faint on
+  the muted background of the default theme), and a key and a group have the font of the text
+  around them (`font-[family-name:inherit]`, not `font-sans`). There are no tooltip colors: a key
+  keeps its colors in a `TooltipPopup`. Its page has the examples group, button, tooltip, input,
+  icon and RTL. See "Names" in `docs/ui.md`.
 - `phemc components` (and the `phem_component` tool of the MCP server) shows a description for
   two more kinds of props. A parameter of a function component takes the first sentence of its
   `@param` tag (`@param bool $disabled The user can't press the button.`). A prop that a class
