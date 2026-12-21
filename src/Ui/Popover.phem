@@ -13,11 +13,30 @@ use Phem\{Html, Node};
  * (`popover="manual"`), so it needs no Portal.
  *
  * A `handle` links the root to detached triggers: a PopoverTrigger with the same `handle`, anywhere
- * in the page, opens this popover. The root then gets the handle as its `id`. One popover can have
- * several triggers, and the PopoverViewport shows the `payload` of the trigger that opened it.
- * `defaultOpen` and `triggerId` are the state: a render with new values opens the popover next to
- * the trigger with that `id`.
+ * in the page, opens this popover. One popover can have several triggers, and the PopoverViewport
+ * shows the `payload` of the trigger that opened it. `defaultOpen` and `triggerId` are the state:
+ * a render with new values opens the popover next to the trigger with that `id`.
  *
+ * @param ?string $handle The `id` of the root, which links it to detached triggers: a
+ *                        PopoverTrigger with the same `handle` opens this popover.
+ * @param bool $defaultOpen Renders the popover open.
+ * @param ?string $triggerId The `id` of the trigger that opened the popover: the popover opens next
+ *                           to it.
+ * @param bool $openOnHover Opens the popover when the pointer rests on the trigger for `delay`.
+ * @param int $delay The time (ms) that the pointer rests on the trigger before a popover with
+ *                   `openOnHover` opens.
+ * @param int $closeDelay The time (ms) before a popover with `openOnHover` closes, after the
+ *                        pointer leaves the trigger and the popup.
+ * @param Side $side The side of the trigger where the popup goes: `top`, `bottom`, `left`, `right`,
+ *                   `inline-start` or `inline-end`.
+ * @param Align $align The alignment of the popup on the other axis of its side: `start`, `center`
+ *                     or `end`.
+ * @param int $sideOffset The distance (px) between the popup and the trigger.
+ * @param int $alignOffset The shift (px) of the popup on the axis of `align`.
+ * @param int $collisionPadding The space (px) to keep between the popup and the edges of the
+ *                              viewport.
+ * @param ?Html $children The parts of the popover: a PopoverTrigger, and a PopoverPopup with the
+ *                        content.
  * @aliases popup, floating panel, flyout
  */
 #[Component]
@@ -61,8 +80,14 @@ function Popover(
 
 /**
  * The button that opens the popover. With a `handle`, it is a detached trigger of the Popover with
- * the same `handle`: it can be anywhere in the page. The `payload` is the name of a PopoverPayload
- * (or a text) that the PopoverViewport shows while this trigger is active.
+ * the same `handle`: it can be anywhere in the page.
+ *
+ * @param ?string $handle The `handle` of the Popover that this trigger opens, for a detached
+ *                        trigger.
+ * @param ?string $payload The `name` of a PopoverPayload, or a text, that the PopoverViewport shows
+ *                         while this trigger is active.
+ * @param bool $disabled Disables the button: it does not open the popover.
+ * @param ?Html $children The content of the button.
  */
 #[Component]
 function PopoverTrigger(
@@ -103,7 +128,11 @@ function PopoverTrigger(
     );
 }
 
-/** The box of the popover, with its content. The controller places it next to the trigger. */
+/**
+ * The box of the popover, with its content. The controller places it next to the trigger.
+ *
+ * @param ?Html $children The content of the popover.
+ */
 #[Component]
 function PopoverPopup(?Html $children = null, mixed ...$rest): Node
 {
@@ -130,14 +159,22 @@ function PopoverArrow(mixed ...$rest): Node
     return <div data-slot="popover-arrow" data-phem-popover-target="arrow" aria-hidden="true" className={{ classes(base) }} {{ ...rest }} />;
 }
 
-/** The heading of the popover. It names the popup (`aria-labelledby`). */
+/**
+ * The heading of the popover. It names the popup (`aria-labelledby`).
+ *
+ * @param ?Html $children The text of the title.
+ */
 #[Component]
 function PopoverTitle(?Html $children = null, mixed ...$rest): Node
 {
     return <h2 data-slot="popover-title" data-phem-popover-target="title" className={{ classes('text-sm font-bold') }} {{ ...rest }}>{{ children }}</h2>;
 }
 
-/** The text that describes the popover (`aria-describedby`). */
+/**
+ * The text that describes the popover (`aria-describedby`).
+ *
+ * @param ?Html $children The text of the description.
+ */
 #[Component]
 function PopoverDescription(?Html $children = null, mixed ...$rest): Node
 {
@@ -146,7 +183,11 @@ function PopoverDescription(?Html $children = null, mixed ...$rest): Node
     return <p data-slot="popover-description" data-phem-popover-target="description" className={{ classes(base) }} {{ ...rest }}>{{ children }}</p>;
 }
 
-/** A button that closes the popover. */
+/**
+ * A button that closes the popover.
+ *
+ * @param ?Html $children The content of the button.
+ */
 #[Component]
 function PopoverClose(?Html $children = null, mixed ...$rest): Node
 {
@@ -157,6 +198,8 @@ function PopoverClose(?Html $children = null, mixed ...$rest): Node
  * The content of a popover with several triggers: the PopoverPayload of the active trigger, or its
  * other children. When the active trigger changes, the old content gets `data-previous` and the
  * new content `data-current`, and the viewport gets `data-activation-direction`, for an animation.
+ *
+ * @param ?Html $children The PopoverPayload parts, one for each `payload` of the triggers.
  */
 #[Component]
 function PopoverViewport(?Html $children = null, mixed ...$rest): Node
@@ -168,7 +211,12 @@ function PopoverViewport(?Html $children = null, mixed ...$rest): Node
     );
 }
 
-/** The content that the PopoverViewport shows for the triggers with this `payload`. */
+/**
+ * The content that the PopoverViewport shows for the triggers with this `payload`.
+ *
+ * @param string $name The `payload` of the triggers that show this content.
+ * @param ?Html $children The content that the PopoverViewport shows for these triggers.
+ */
 #[Component]
 function PopoverPayload(string $name, ?Html $children = null): Node
 {

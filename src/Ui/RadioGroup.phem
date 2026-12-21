@@ -8,22 +8,37 @@ use Phem\{Bound, Dynamic, Html, Node};
 /**
  * A group of radio buttons: Base UI RadioGroup, on the `phem-radio-group` controller.
  *
- * `defaultValue` is the value of the checked radio. A hidden input keeps the value for a form
- * (`name`). Bind it to a state of the app with `phem:bind`. Label the group with `aria-labelledby`.
- * With `required`, a group with no checked radio stops the submit of its form, and the focus goes
- * to the radio of the tab stop.
+ * The value of the group is the `value` of the checked radio. The browser keeps it, and
+ * `defaultValue` is the first one. A hidden input keeps the value for a form (`name`). Bind it to
+ * a state of the app with `phem:bind`. Label the group with `aria-labelledby`.
+ *
+ * The radios share one tab stop: the checked radio, or the first enabled one. The arrow keys check
+ * the next or the previous radio, and Space checks the radio with the focus.
  *
  * @aliases radio buttons, options, single choice
  */
 #[Component, Provide]
 class RadioGroup
 {
+    /** The first value, when the browser keeps it: the `value` of the checked radio. */
     #[Prop] public ?string $defaultValue = null;
+    /** The name of the hidden input of the group, for a form. */
     #[Prop] public ?string $name = null;
+    /** Disables all the radios: the user can't check a radio. */
     #[Prop] public bool $disabled = false;
+    /** The arrow keys move the focus, but the user can't check a radio. */
     #[Prop] public bool $readOnly = false;
+    /**
+     * A group with no checked radio stops the submit of its form, and the focus goes to the radio
+     * of the tab stop.
+     */
     #[Prop] public bool $required = false;
+    /**
+     * The value, bound to a state with `phem:bind`: the `value` of the checked radio, or `null`
+     * for no checked radio.
+     */
     #[Prop] public ?Bound $value = null;
+    /** The radios of the group: a Radio in a `<label>` for each choice. */
     #[Prop] public ?Html $children = null;
     #[Prop(rest: true)] public array $attrs = [];
 
@@ -66,10 +81,13 @@ class RadioGroup
 #[Component, Provide]
 class Radio
 {
+    /** The value that the group gets when the user checks the radio. */
     #[Prop] public string $value;
+    /** The user can't check the radio, and the arrow keys skip it. */
     #[Prop] public bool $disabled = false;
     /** A `<button>` in place of a `<span>`, for a sibling `<label for>` (give it an `id`). */
     #[Prop] public bool $nativeButton = false;
+    /** The RadioIndicator of the radio. */
     #[Prop] public ?Html $children = null;
     #[Prop(rest: true)] public array $attrs = [];
     #[Context] public RadioGroup $group;

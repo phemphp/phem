@@ -14,11 +14,27 @@ that break the code of an application start with **Breaking**.
   keys (`<KbdGroup><Kbd>Ctrl</Kbd><span>+</span><Kbd>K</Kbd></KbdGroup>`). A key takes no pointer
   events, so a click on a key in a `Button` clicks the button. Three things differ from shadcn:
   the radius is `rounded-control`, the text is `text-foreground` (the muted text is too faint on
-  the muted background of the default theme), and a key and a group have the font of the text around them
-  (`font-[family-name:inherit]`, not `font-sans`). There are no tooltip colors: a key keeps its colors in a
-  `TooltipPopup`. Its page has the examples group, button, tooltip, input, icon and RTL. See
-  "Names" in `docs/ui.md`.
-
+  the muted background of the default theme), and a key and a group have the font of the text
+  around them (`font-[family-name:inherit]`, not `font-sans`). There are no tooltip colors: a key
+  keeps its colors in a `TooltipPopup`. Its page has the examples group, button, tooltip, input,
+  icon and RTL. See "Names" in `docs/ui.md`.
+- `phemc components` (and the `phem_component` tool of the MCP server) shows a description for
+  two more kinds of props. A parameter of a function component takes the first sentence of its
+  `@param` tag (`@param bool $disabled The user can't press the button.`). A prop that a class
+  inherits from a parent class or a trait takes the docblock of the property there. The function
+  components of `Phem\Ui` have these tags, so the Components pages of the docs website show a
+  description below each of their props.
+- `phemc search` (and the `phem_search` tool of the MCP server) also reads the descriptions of the
+  props of a component, so a search for what a prop does finds the component.
+- A `@param` tag with a callable type that names its parameters
+  (`@param \Closure(string $value): void $onChange`) gives its type and its text to the right
+  parameter (`$onChange`), in `phemc components` and in the language server.
+- The Components pages of the docs website are easier to read. The heading, the paragraphs and
+  the table of each example and of each part have space between them. The props table shows the
+  description of a prop (the docblock of its property) on a line below the prop. A long group of
+  `use function` imports is on lines that fit the code block. Each prop of a class
+  component of `Phem\Ui` has a description (the docblock of its property), also in
+  `phemc components <name>`, and the docblocks of these components are shorter.
 - A `Badge` component in the Base UI components (`Phem\Ui\Badge`): a label for a status or a
   count. Base UI has none, so it follows the Badge of shadcn/ui: one
   `<span data-slot="badge" data-variant="…">` with the `variant` prop (`default`, `secondary`,

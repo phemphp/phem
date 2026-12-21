@@ -443,7 +443,7 @@ Require `symfony/config`, `symfony/dependency-injection` and `symfony/http-kerne
 
 Coding agents learn a package's components through `phemc components`, `phemc examples` and `phemc search` (see [Command reference](ai-agents.md#command-reference)). These read the installed sources in `vendor/`, so the agent always sees the installed version's API. Here's what feeds them:
 
-- **Docblocks.** A component's docblock is its API doc. The first paragraph is a one-sentence summary; the rest says when and how to use it. A `#[Prop]` property's docblock describes the prop. Real types, defaults and enums (for closed lists) all show up in the catalog.
+- **Docblocks.** A component's docblock is its API doc. The first paragraph is a one-sentence summary; the rest says when and how to use it. Each prop gets a one-sentence description: the docblock of its `#[Prop]` property in a class, or its `@param` tag in the docblock of a function component (`@param bool $disabled The user can't press the button.`). `phemc components` shows the first sentence, and a class that extends another component inherits the descriptions with the props. Real types, defaults and enums (for closed lists) all show up in the catalog.
 - **Families.** Put a root and its parts in one file named after the root (`Dialog.phem`). Parts that take a `#[Context]` of the root or another part show up as the root's anatomy.
 - **Aliases.** List other names in an `@aliases` tag, so a search for `modal` finds `Dialog`.
 - **Examples.** Put examples of real use cases in the directory that `extra.phem.examples` points to.

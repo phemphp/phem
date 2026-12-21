@@ -19,6 +19,8 @@ use Phem\{Html, Node};
  *
  * For a shortcut of more than one key, put the keys in a `KbdGroup`.
  *
+ * @param ?Html $children The text or the symbol of the key, or an `<svg>` icon with a `sr-only`
+ *                        text.
  * @aliases keyboard, key, shortcut, hotkey, keybinding
  */
 #[Component]
@@ -40,6 +42,9 @@ function Kbd(?Html $children = null, mixed ...$rest): Node
  *
  * It renders a `<kbd>` too: in HTML, a `<kbd>` that contains `<kbd>` elements is one input of
  * many keys. As a key, it has the font of the text around it.
+ *
+ * @param ?Html $children The `Kbd` parts of the shortcut, with a text between them when it has
+ *                        one.
  */
 #[Component]
 function KbdGroup(?Html $children = null, mixed ...$rest): Node

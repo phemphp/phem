@@ -14,6 +14,9 @@ use Phem\{Html, Node};
  * AlertDialogTrigger with the same `handle`), and `triggerId` is the `id` of the trigger that
  * opened it.
  *
+ * @param bool $defaultOpen Opens the alert dialog from the server: a state of the app can set it.
+ * @param ?Html $children The parts of the alert dialog: its AlertDialogTrigger and its
+ *                        AlertDialogPopup.
  * @aliases confirm, confirmation, destructive action, are you sure
  */
 #[Component]
@@ -25,6 +28,8 @@ function AlertDialog(bool $defaultOpen = false, ?Html $children = null, mixed ..
 /**
  * The button that opens the alert dialog. With a `handle`, it is a detached trigger: it can be
  * anywhere in the page.
+ *
+ * @param ?Html $children The label of the button.
  */
 #[Component]
 function AlertDialogTrigger(?Html $children = null, mixed ...$rest): Node
@@ -35,6 +40,9 @@ function AlertDialogTrigger(?Html $children = null, mixed ...$rest): Node
 /**
  * The box of the alert dialog: a DialogPopup with the `alertdialog` role. A press outside does not
  * close it.
+ *
+ * @param ?Html $children The content of the alert dialog, for example an AlertDialogTitle, an
+ *                        AlertDialogDescription and an AlertDialogClose.
  */
 #[Component]
 function AlertDialogPopup(?Html $children = null, mixed ...$rest): Node
@@ -42,35 +50,55 @@ function AlertDialogPopup(?Html $children = null, mixed ...$rest): Node
     return <DialogPopup data-slot="alert-dialog-popup" role="alertdialog" {{ ...rest }}>{{ children }}</DialogPopup>;
 }
 
-/** The heading of the alert dialog. It names the alert dialog (`aria-labelledby`). */
+/**
+ * The heading of the alert dialog. It names the alert dialog (`aria-labelledby`).
+ *
+ * @param ?Html $children The text of the title.
+ */
 #[Component]
 function AlertDialogTitle(?Html $children = null, mixed ...$rest): Node
 {
     return <DialogTitle data-slot="alert-dialog-title" {{ ...rest }}>{{ children }}</DialogTitle>;
 }
 
-/** The text that describes the alert dialog (`aria-describedby`). */
+/**
+ * The text that describes the alert dialog (`aria-describedby`).
+ *
+ * @param ?Html $children The text of the description.
+ */
 #[Component]
 function AlertDialogDescription(?Html $children = null, mixed ...$rest): Node
 {
     return <DialogDescription data-slot="alert-dialog-description" {{ ...rest }}>{{ children }}</DialogDescription>;
 }
 
-/** A button that closes the alert dialog, for example "Cancel" or the button of the action. */
+/**
+ * A button that closes the alert dialog, for example "Cancel" or the button of the action.
+ *
+ * @param ?Html $children The label of the button.
+ */
 #[Component]
 function AlertDialogClose(?Html $children = null, mixed ...$rest): Node
 {
     return <DialogClose data-slot="alert-dialog-close" {{ ...rest }}>{{ children }}</DialogClose>;
 }
 
-/** The container that places the popup, as the Viewport of Base UI (see DialogViewport). */
+/**
+ * The container that places the popup, as the Viewport of Base UI (see DialogViewport).
+ *
+ * @param ?Html $children The AlertDialogPopup that the viewport places.
+ */
 #[Component]
 function AlertDialogViewport(?Html $children = null, mixed ...$rest): Node
 {
     return <DialogViewport data-slot="alert-dialog-viewport" {{ ...rest }}>{{ children }}</DialogViewport>;
 }
 
-/** The text of the `payload` of the trigger that opened the alert dialog, or its children. */
+/**
+ * The text of the `payload` of the trigger that opened the alert dialog, or its children.
+ *
+ * @param ?Html $children The text that shows when the trigger has no `payload`.
+ */
 #[Component]
 function AlertDialogPayload(?Html $children = null, mixed ...$rest): Node
 {

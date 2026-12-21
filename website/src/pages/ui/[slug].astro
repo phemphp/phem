@@ -12,7 +12,7 @@ import UiExample from '../../components/UiExample.astro';
 import Base from '../../layouts/Base.astro';
 import { highlight } from '../../shiki/highlight';
 import { repository } from '../../site';
-import { anchor, families, headings, inline, navigation } from '../../ui';
+import { anchor, families, headings, imports, inline, navigation } from '../../ui';
 
 export function getStaticPaths() {
     return families().map((family) => ({ params: { slug: family.slug }, props: { family } }));
@@ -54,24 +54,27 @@ const nav = navigation();
 
                     <h2 id="api-reference">API reference<HeadingAnchor id="api-reference" /></h2>
                     <p>Import the components of the family:</p>
-                    <Fragment set:html={await highlight(family.import.replace(/; /g, ';\n'))} />
+                    <Fragment set:html={await highlight(imports(family.import))} />
                     {family.parts.map((part) => (
                         <section class="ui-part" aria-labelledby={`${anchor(part.name)}--label`}>
                             <h3 id={anchor(part.name)}><code id={`${anchor(part.name)}--label`}>{part.name}</code><HeadingAnchor id={anchor(part.name)} /></h3>
                             {part.doc.map((paragraph) => <p set:html={inline(paragraph)} />)}
                             {part.props.length > 0 && (
-                                <div class="ph-table-wrap">
+                                <div class="ph-table-wrap ui-props">
                                     <table class="ph-table">
                                         <thead>
                                             <tr><th scope="col">Prop</th><th scope="col">Type</th><th scope="col">Default</th></tr>
                                         </thead>
                                         <tbody>
                                             {part.props.map((prop) => (
-                                                <tr>
+                                                <Fragment>
+                                                <tr class:list={{ 'ui-prop--described': prop.doc }}>
                                                     <td><code>{prop.rest ? `...${prop.name}` : prop.name}</code>{prop.required && <span class="ui-required"> (required)</span>}</td>
                                                     <td><code>{prop.values?.length ? prop.values.map((value) => `'${value}'`).join(' | ') : prop.type}</code></td>
                                                     <td>{null === prop.default ? '—' : <code>{prop.default}</code>}</td>
                                                 </tr>
+                                                {prop.doc && <tr class="ui-prop__doc"><td colspan="3"><div set:html={inline(prop.doc)} /></td></tr>}
+                                                </Fragment>
                                             ))}
                                         </tbody>
                                     </table>

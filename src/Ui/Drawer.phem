@@ -49,13 +49,10 @@ enum SwipeDirection: string
  * A panel that slides in from an edge of the viewport, and closes with a swipe: Base UI
  * Drawer.Root, on the `phem-dialog` controller with a `swipe-direction`.
  *
- * The props of Dialog work the same: `handle` links detached triggers (a DrawerTrigger with the
- * same `handle`), `triggerId` is the `id` of the trigger that opened it, `confirmClose` is the
- * `handle` of an AlertDialog that asks before the close, and `finalFocus` is the selector of the
- * element that gets the focus after the close. With `modal={{ false }}`, the page stays active and
- * the focus is not trapped. With `disablePointerDismissal`, a press outside does not close it.
- * With `virtualKeyboard` (Base UI Drawer.VirtualKeyboardProvider), the popup gets
- * `--drawer-keyboard-inset` while the keyboard of the device is open.
+ * The props of Dialog work the same: a DrawerTrigger with the same `handle` is a detached
+ * trigger, and `confirmClose` asks before the close. With `modal={{ false }}`, the page stays
+ * active and the focus is not trapped. `virtualKeyboard` is Base UI
+ * Drawer.VirtualKeyboardProvider.
  *
  * Animate the open, the close, the swipes and the stack with CSS: the popup gets
  * `data-starting-style` when it starts to open and `data-ending-style` when it starts to close.
@@ -73,19 +70,60 @@ enum SwipeDirection: string
 #[Component, Provide]
 class Drawer
 {
+    /**
+     * The edge of the viewport where the drawer goes (`up`, `down`, `left` or `right`): a swipe
+     * toward this edge closes it.
+     */
     #[Prop] public SwipeDirection $swipeDirection = SwipeDirection::Down;
+    /**
+     * The `id` of the drawer, for detached triggers: a DrawerTrigger with the same `handle`,
+     * anywhere in the page, opens this drawer.
+     */
     #[Prop] public ?string $handle = null;
+    /** Opens the drawer from the server: a state of the app can set it. */
     #[Prop] public bool $defaultOpen = false;
+    /**
+     * The `id` of the trigger that opened the drawer: with `defaultOpen`, the server opens the
+     * drawer for this trigger.
+     */
     #[Prop] public ?string $triggerId = null;
+    /** Escape and a click on the backdrop close the drawer. */
     #[Prop] public bool $dismissible = true;
+    /**
+     * A click on the backdrop, or a press outside a drawer that is not modal, does not close the
+     * drawer.
+     */
     #[Prop] public bool $disablePointerDismissal = false;
+    /**
+     * Makes the rest of the page inert while the drawer is open: with `false`, the page stays
+     * active, and Escape or a press outside closes the drawer.
+     */
     #[Prop] public bool $modal = true;
+    /**
+     * The `handle` of an AlertDialog in the popup: a request to close opens it when the user
+     * changed a field.
+     */
     #[Prop] public ?string $confirmClose = null;
+    /**
+     * A CSS selector of the element that gets the focus after the close: by default, the element
+     * that had the focus before the open.
+     */
     #[Prop] public ?string $finalFocus = null;
+    /**
+     * Gives the popup `--drawer-keyboard-inset` while the keyboard of the device is open, and
+     * scrolls the focused field into view.
+     */
     #[Prop] public bool $virtualKeyboard = false;
-    /** @var list<float|int|string> the heights where a bottom sheet stops: a part of the viewport (0 to 1), px, or a string with `px` or `rem` */
+    /**
+     * The heights where a bottom sheet stops: a part of the viewport (0 to 1), px, or a string with
+     * `px` or `rem`.
+     *
+     * @var list<float|int|string>
+     */
     #[Prop] public array $snapPoints = [];
+    /** A fast swipe does not skip a snap point. */
     #[Prop] public bool $snapToSequentialPoints = false;
+    /** The parts of the drawer: its DrawerTrigger and its DrawerPopup. */
     #[Prop] public ?Html $children = null;
     #[Prop(rest: true)] public array $attrs = [];
 
@@ -119,6 +157,8 @@ class Drawer
 /**
  * The button that opens the drawer. With a `handle`, it is a detached trigger of the Drawer with
  * the same `handle`, and its `payload` is the text of the DrawerPayload.
+ *
+ * @param ?Html $children The label of the button.
  */
 #[Component]
 function DrawerTrigger(?Html $children = null, mixed ...$rest): Node
@@ -130,6 +170,8 @@ function DrawerTrigger(?Html $children = null, mixed ...$rest): Node
  * The panel. Its `::backdrop` is the Backdrop of Base UI: it fades with the swipe. In a
  * DrawerViewport, it is a `div`, and the viewport has the `::backdrop`. A drawer that is not modal
  * is not in the top layer: `z-50` puts it above the page, as the Portal of Base UI.
+ *
+ * @param ?Html $children The content of the panel, for example a DrawerContent.
  */
 #[Component]
 function DrawerPopup(#[Context] Drawer $drawer, #[Context] ?DrawerViewport $viewport = null, ?Html $children = null, mixed ...$rest): Node
@@ -156,6 +198,8 @@ function DrawerPopup(#[Context] Drawer $drawer, #[Context] ?DrawerViewport $view
 /**
  * The content of the panel: a centered column. A mouse press in it selects its text, and does not
  * start a swipe.
+ *
+ * @param ?Html $children The content of the column.
  */
 #[Component]
 function DrawerContent(?Html $children = null, mixed ...$rest): Node
@@ -163,28 +207,44 @@ function DrawerContent(?Html $children = null, mixed ...$rest): Node
     return <div data-slot="drawer-content" data-phem-dialog-target="content" className={{ classes('mx-auto w-full max-w-[32rem]') }} {{ ...rest }}>{{ children }}</div>;
 }
 
-/** The heading of the drawer. It names the drawer (`aria-labelledby`). */
+/**
+ * The heading of the drawer. It names the drawer (`aria-labelledby`).
+ *
+ * @param ?Html $children The text of the title.
+ */
 #[Component]
 function DrawerTitle(?Html $children = null, mixed ...$rest): Node
 {
     return <DialogTitle data-slot="drawer-title" className={{ classes('mb-1') }} {{ ...rest }}>{{ children }}</DialogTitle>;
 }
 
-/** The text that describes the drawer (`aria-describedby`). */
+/**
+ * The text that describes the drawer (`aria-describedby`).
+ *
+ * @param ?Html $children The text of the description.
+ */
 #[Component]
 function DrawerDescription(?Html $children = null, mixed ...$rest): Node
 {
     return <DialogDescription data-slot="drawer-description" className={{ classes('mb-6') }} {{ ...rest }}>{{ children }}</DialogDescription>;
 }
 
-/** A button that closes the drawer. */
+/**
+ * A button that closes the drawer.
+ *
+ * @param ?Html $children The label of the button.
+ */
 #[Component]
 function DrawerClose(?Html $children = null, mixed ...$rest): Node
 {
     return <DialogClose data-slot="drawer-close" {{ ...rest }}>{{ children }}</DialogClose>;
 }
 
-/** The text of the `payload` of the trigger that opened the drawer, or its children. */
+/**
+ * The text of the `payload` of the trigger that opened the drawer, or its children.
+ *
+ * @param ?Html $children The text that shows when the trigger has no `payload`.
+ */
 #[Component]
 function DrawerPayload(?Html $children = null, mixed ...$rest): Node
 {
@@ -202,6 +262,7 @@ class DrawerViewport
 {
     /** The drawer of the viewport. */
     #[Context] public ?Drawer $drawer = null;
+    /** The DrawerPopup that the viewport places. */
     #[Prop] public ?Html $children = null;
     #[Prop(rest: true)] public array $attrs = [];
 
@@ -232,7 +293,11 @@ function DrawerBackdrop(mixed ...$rest): Node
     return <div data-slot="drawer-backdrop" data-phem-dialog-target="backdrop" hidden className={{ classes('fixed inset-0 min-h-dvh bg-drawer-overlay opacity-[calc(1-var(--drawer-swipe-progress,0))] transition-opacity duration-[450ms] ease-[cubic-bezier(0.32,0.72,0,1)] data-ending-style:opacity-0 data-starting-style:opacity-0 data-ending-style:duration-[calc(var(--drawer-swipe-strength,1)*400ms)]') }} {{ ...rest }} />;
 }
 
-/** An area at the edge of the screen: a swipe away from the edge opens the drawer. */
+/**
+ * An area at the edge of the screen: a swipe away from the edge opens the drawer.
+ *
+ * @param ?Html $children The content of the area.
+ */
 #[Component]
 function DrawerSwipeArea(?Html $children = null, mixed ...$rest): Node
 {
@@ -243,6 +308,8 @@ function DrawerSwipeArea(?Html $children = null, mixed ...$rest): Node
  * The part of the page that the drawers indent, as the Provider of Base UI: put the
  * DrawerIndentBackground and the DrawerIndent in it. While a drawer in it is open, the two parts
  * get `data-active`, and `--drawer-swipe-progress` during its swipe.
+ *
+ * @param ?Html $children The DrawerIndentBackground and the DrawerIndent.
  */
 #[Component]
 function DrawerProvider(?Html $children = null, mixed ...$rest): Node
@@ -257,7 +324,11 @@ function DrawerIndentBackground(mixed ...$rest): Node
     return <div data-slot="drawer-indent-background" data-phem-drawer-provider-target="background" {{ ...rest }} />;
 }
 
-/** The page that gets smaller while a drawer is open: style it with `data-active`. */
+/**
+ * The page that gets smaller while a drawer is open: style it with `data-active`.
+ *
+ * @param ?Html $children The content of the page.
+ */
 #[Component]
 function DrawerIndent(?Html $children = null, mixed ...$rest): Node
 {

@@ -11,26 +11,51 @@ use Phem\{Html, Node};
  * The popup is a native `<dialog>` in the top layer, so it needs no Portal. Its `::backdrop` is the
  * Backdrop of Base UI: the DialogPopup classes style it with the `backdrop:` variant.
  *
- * A `handle` links the root to detached triggers: a DialogTrigger with the same `handle`, anywhere
- * in the page, opens this dialog. The DialogPayload shows the `payload` of the trigger that opened
- * it, and `triggerId` is the `id` of this trigger. `confirmClose` is the `handle` of an
- * AlertDialog in the popup: a request to close opens it when the user changed a field. Its
- * DialogDiscard closes the two dialogs. `finalFocus` is a CSS selector of the element that gets
- * the focus after the close. For the first focus, give a field the `autofocus` attribute.
+ * A `handle` links the root to detached triggers: a DialogTrigger with the same `handle`. The
+ * DialogPayload shows the `payload` of the trigger that opened the dialog. With `confirmClose`, the
+ * DialogDiscard of the AlertDialog closes the two dialogs. For the first focus, give a field the
+ * `autofocus` attribute.
  *
  * @aliases modal, lightbox, popup window, overlay
  */
 #[Component, Provide]
 class Dialog
 {
+    /**
+     * The `id` of the dialog, for detached triggers: a DialogTrigger with the same `handle`,
+     * anywhere in the page, opens this dialog.
+     */
     #[Prop] public ?string $handle = null;
+    /** Opens the dialog from the server: a state of the app can set it. */
     #[Prop] public bool $defaultOpen = false;
+    /**
+     * The `id` of the trigger that opened the dialog: with `defaultOpen`, the server opens the
+     * dialog for this trigger.
+     */
     #[Prop] public ?string $triggerId = null;
+    /** Escape and a click on the backdrop close the dialog. */
     #[Prop] public bool $dismissible = true;
+    /**
+     * A click on the backdrop, or a press outside a dialog that is not modal, does not close the
+     * dialog.
+     */
     #[Prop] public bool $disablePointerDismissal = false;
+    /**
+     * Makes the rest of the page inert while the dialog is open: with `false`, the page stays
+     * active, and Escape or a press outside closes the dialog.
+     */
     #[Prop] public bool $modal = true;
+    /**
+     * The `handle` of an AlertDialog in the popup: a request to close opens it when the user
+     * changed a field.
+     */
     #[Prop] public ?string $confirmClose = null;
+    /**
+     * A CSS selector of the element that gets the focus after the close: by default, the element
+     * that had the focus before the open.
+     */
     #[Prop] public ?string $finalFocus = null;
+    /** The parts of the dialog: its DialogTrigger and its DialogPopup. */
     #[Prop] public ?Html $children = null;
     #[Prop(rest: true)] public array $attrs = [];
 
@@ -58,9 +83,14 @@ class Dialog
 }
 
 /**
- * The button that opens the dialog. With a `handle`, it is a detached trigger of the Dialog with
- * the same `handle`: it can be anywhere in the page. The `payload` is the text of the
- * DialogPayload while this trigger opened the dialog.
+ * The button that opens the dialog.
+ *
+ * @param ?string $handle The `handle` of the Dialog that this detached trigger opens: the trigger
+ *                        can be anywhere in the page.
+ * @param ?string $payload The text that the DialogPayload shows while this trigger opened the
+ *                         dialog.
+ * @param bool $disabled Disables the button: it does not open the dialog.
+ * @param ?Html $children The label of the button.
  */
 #[Component]
 function DialogTrigger(
@@ -104,6 +134,9 @@ function DialogTrigger(
 /**
  * The box of the dialog. In a DialogViewport, it is a `div` with the same border and background,
  * and the classes of the caller place it.
+ *
+ * @param ?Html $children The content of the dialog, for example a DialogTitle, a DialogDescription
+ *                        and a DialogClose.
  */
 #[Component]
 function DialogPopup(#[Context] ?Dialog $dialog = null, #[Context] ?DialogViewport $viewport = null, ?Html $children = null, mixed ...$rest): Node
@@ -120,7 +153,11 @@ function DialogPopup(#[Context] ?Dialog $dialog = null, #[Context] ?DialogViewpo
     return <dialog data-slot="dialog-popup" data-phem-dialog-target="popup" className={{ classes(base) }} {{ ...rest }}>{{ children }}</dialog>;
 }
 
-/** The heading of the dialog. It names the dialog (`aria-labelledby`). */
+/**
+ * The heading of the dialog. It names the dialog (`aria-labelledby`).
+ *
+ * @param ?Html $children The text of the title.
+ */
 #[Component]
 function DialogTitle(?Html $children = null, mixed ...$rest): Node
 {
@@ -129,7 +166,11 @@ function DialogTitle(?Html $children = null, mixed ...$rest): Node
     return <h2 data-slot="dialog-title" data-phem-dialog-target="title" className={{ classes(base) }} {{ ...rest }}>{{ children }}</h2>;
 }
 
-/** The text that describes the dialog (`aria-describedby`). */
+/**
+ * The text that describes the dialog (`aria-describedby`).
+ *
+ * @param ?Html $children The text of the description.
+ */
 #[Component]
 function DialogDescription(?Html $children = null, mixed ...$rest): Node
 {
@@ -138,7 +179,12 @@ function DialogDescription(?Html $children = null, mixed ...$rest): Node
     return <p data-slot="dialog-description" data-phem-dialog-target="description" className={{ classes(base) }} {{ ...rest }}>{{ children }}</p>;
 }
 
-/** A button that closes the dialog. */
+/**
+ * A button that closes the dialog.
+ *
+ * @param bool $disabled Disables the button: it does not close the dialog.
+ * @param ?Html $children The label of the button.
+ */
 #[Component]
 function DialogClose(bool $disabled = false, ?Html $children = null, mixed ...$rest): Node
 {
@@ -159,6 +205,7 @@ class DialogViewport
 {
     /** The dialog of the viewport. */
     #[Context] public ?Dialog $dialog = null;
+    /** The DialogPopup that the viewport places. */
     #[Prop] public ?Html $children = null;
     #[Prop(rest: true)] public array $attrs = [];
 
@@ -177,7 +224,11 @@ class DialogViewport
     }
 }
 
-/** The text of the `payload` of the trigger that opened the dialog, or its children. */
+/**
+ * The text of the `payload` of the trigger that opened the dialog, or its children.
+ *
+ * @param ?Html $children The text that shows when the trigger has no `payload`.
+ */
 #[Component]
 function DialogPayload(?Html $children = null, mixed ...$rest): Node
 {
@@ -187,6 +238,8 @@ function DialogPayload(?Html $children = null, mixed ...$rest): Node
 /**
  * A button of the AlertDialog of the `confirmClose` of a Dialog: it closes the two dialogs, and
  * the fields of the Dialog get their first values.
+ *
+ * @param ?Html $children The label of the button.
  */
 #[Component]
 function DialogDiscard(?Html $children = null, mixed ...$rest): Node

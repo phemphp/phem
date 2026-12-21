@@ -15,9 +15,16 @@ use Phem\{Html, Node};
 #[Component, Provide]
 class Toolbar
 {
+    /**
+     * The direction of the toolbar, and the arrow keys that move the focus between the items: left
+     * and right (`horizontal`), or up and down (`vertical`).
+     */
     #[Prop] public Orientation $orientation = Orientation::Horizontal;
+    /** The arrow keys go from the last item to the first one. */
     #[Prop] public bool $loopFocus = true;
+    /** Disables all the items: they stay in the focus order, but a click does nothing. */
     #[Prop] public bool $disabled = false;
+    /** The items of the toolbar: buttons, links, inputs, groups and separators. */
     #[Prop] public ?Html $children = null;
     #[Prop(rest: true)] public array $attrs = [];
 
@@ -43,7 +50,13 @@ class Toolbar
     }
 }
 
-/** A button of the toolbar. With `disabled`, it stays in the focus order (`aria-disabled`). */
+/**
+ * A button of the toolbar.
+ *
+ * @param bool $disabled Disables the button: it stays in the focus order (`aria-disabled`), but a
+ *                       click does nothing.
+ * @param ?Html $children The content of the button.
+ */
 #[Component]
 function ToolbarButton(#[Context] ?Tooltip $tooltip = null, bool $disabled = false, ?Html $children = null, mixed ...$rest): Node
 {
@@ -66,7 +79,12 @@ function ToolbarButton(#[Context] ?Tooltip $tooltip = null, bool $disabled = fal
     );
 }
 
-/** A link in the toolbar. The arrow keys move the focus to it, as to the other items. */
+/**
+ * A link in the toolbar. The arrow keys move the focus to it, as to the other items.
+ *
+ * @param string $href The URL of the link.
+ * @param ?Html $children The content of the link.
+ */
 #[Component]
 function ToolbarLink(string $href, ?Html $children = null, mixed ...$rest): Node
 {
@@ -99,7 +117,13 @@ function ToolbarInput(mixed ...$rest): Node
     );
 }
 
-/** A group of items. Give it an `aria-label`. */
+/**
+ * A group of items. Give it an `aria-label`.
+ *
+ * @param bool $disabled Disables the items of the group: they stay in the focus order, but a click
+ *                       does nothing.
+ * @param ?Html $children The items of the group.
+ */
 #[Component]
 function ToolbarGroup(bool $disabled = false, ?Html $children = null, mixed ...$rest): Node
 {

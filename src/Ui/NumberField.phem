@@ -7,9 +7,30 @@ use Phem\{Bound, Html, Node};
 
 /**
  * A text input for a number, with steppers and a scrub area: Base UI NumberField.Root, on the
- * `phem-number-field` controller. With a `name` (or `phem:bind`), a hidden input keeps the raw value
- * for the form. `format` takes the options of `Intl.NumberFormat`.
+ * `phem-number-field` controller. With a `name` (or `phem:bind`), a hidden input keeps the raw
+ * value for the form.
  *
+ * @param ?float $defaultValue The number that the field has at first.
+ * @param ?float $min The lowest value: the steps always stay inside the limits.
+ * @param ?float $max The highest value: the steps always stay inside the limits.
+ * @param float $step The step of the arrow keys, the buttons, the wheel and the scrub area.
+ * @param float $smallStep The step with the Alt key.
+ * @param float $largeStep The step with the Shift key.
+ * @param bool $allowOutOfRange A typed value outside `min` and `max` stays on blur, in place of the
+ *                              nearest limit.
+ * @param bool $snapOnStep The steps snap to a multiple of `step`, from `min` (or 0).
+ * @param bool $allowWheelScrub The mouse wheel changes the value while the input has the focus.
+ * @param ?array $format The options of `Intl.NumberFormat` for the text of the input, such as
+ *                       `['style' => 'currency', 'currency' => 'EUR']`.
+ * @param ?string $locale The locale of the format and of the typed text (`de-DE`, or a Symfony
+ *                        locale such as `pt_BR`): by default, the locale of the browser.
+ * @param bool $disabled Disables the field, and gives all the parts `data-disabled`.
+ * @param bool $readOnly The user can't change the value, and all the parts get `data-readonly`.
+ * @param bool $required Makes the field required, and gives all the parts `data-required`.
+ * @param ?string $name The name of the hidden input, which keeps the raw value for a form.
+ * @param ?Bound $value The number, bound to a state with `phem:bind`.
+ * @param ?Html $children The parts of the field: a NumberFieldScrubArea with the label, and a
+ *                        NumberFieldGroup with the input and its buttons.
  * @aliases number input, stepper, spinner, quantity
  */
 #[Component]
@@ -63,14 +84,23 @@ function NumberField(
     );
 }
 
-/** An area that changes the value when the user drags in it, such as the label. */
+/**
+ * An area that changes the value when the user drags in it, such as the label.
+ *
+ * @param ?Html $children The content of the area, such as the label and a
+ *                        NumberFieldScrubAreaCursor.
+ */
 #[Component]
 function NumberFieldScrubArea(?Html $children = null, mixed ...$rest): Node
 {
     return <span data-slot="number-field-scrub-area" data-phem-number-field-target="scrubArea" className={{ classes('cursor-ew-resize font-bold select-none') }} {{ ...rest }}>{{ children }}</span>;
 }
 
-/** The virtual cursor that shows while the user drags in the scrub area. */
+/**
+ * The virtual cursor that shows while the user drags in the scrub area.
+ *
+ * @param ?Html $children Your own cursor, in place of the arrow with two heads.
+ */
 #[Component]
 function NumberFieldScrubAreaCursor(?Html $children = null, mixed ...$rest): Node
 {
@@ -81,7 +111,11 @@ function NumberFieldScrubAreaCursor(?Html $children = null, mixed ...$rest): Nod
     );
 }
 
-/** The group of the input and its two buttons. */
+/**
+ * The group of the input and its two buttons.
+ *
+ * @param ?Html $children The NumberFieldInput and its two buttons.
+ */
 #[Component]
 function NumberFieldGroup(?Html $children = null, mixed ...$rest): Node
 {
@@ -103,7 +137,11 @@ function NumberFieldInput(#[Context] ?Toolbar $toolbar = null, mixed ...$rest): 
     return <input data-slot="number-field-input" data-phem-number-field-target="input" data-phem-toolbar-target={{ item }} className={{ classes('h-full w-[7ch] border border-input first:rounded-s-control last:rounded-e-control bg-background px-2 text-left text-sm font-normal text-foreground tabular-nums any-pointer-coarse:text-base focus:z-1 focus:outline-2 focus:-outline-offset-1 focus:outline-ring') }} {{ ...rest }} />;
 }
 
-/** The button that takes a step from the value. A press that stays repeats it. */
+/**
+ * The button that takes a step from the value. A press that stays repeats it.
+ *
+ * @param ?Html $children Your own icon, in place of the minus.
+ */
 #[Component]
 function NumberFieldDecrement(?Html $children = null, mixed ...$rest): Node
 {
@@ -114,7 +152,11 @@ function NumberFieldDecrement(?Html $children = null, mixed ...$rest): Node
     );
 }
 
-/** The button that adds a step to the value. A press that stays repeats it. */
+/**
+ * The button that adds a step to the value. A press that stays repeats it.
+ *
+ * @param ?Html $children Your own icon, in place of the plus.
+ */
 #[Component]
 function NumberFieldIncrement(?Html $children = null, mixed ...$rest): Node
 {

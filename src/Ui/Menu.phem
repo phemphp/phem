@@ -13,40 +13,75 @@ use Phem\{Html, Node};
  * a ContextMenu and in a MenuSubmenu.
  *
  * As in Base UI, the menu is modal by default: the page does not scroll while it is open. A menu
- * with `openOnHover` and a menu in a Menubar are not modal. With `disabled`, the trigger does not
- * open it.
+ * with `openOnHover` and a menu in a Menubar are not modal.
  *
  * A `handle` links the root to detached triggers: a MenuTrigger with the same `handle`, anywhere
  * in the page, opens this menu. The MenuViewport shows the MenuPayload of the `payload` of the
  * trigger that opened it, and `triggerId` is the `id` of this trigger.
  *
- * A MenuInput in the popup filters the items of the MenuList, as the FilterProvider of Base UI.
- * `autoHighlight` highlights the first match while the query is not empty (`'always'`: also when
- * it is empty). With `filter={{ false }}`, the browser hides no item: an `onInput` handler on the
- * MenuInput renders the items of the query.
+ * A MenuInput in the popup filters the items of the MenuList, as the FilterProvider of Base UI:
+ * see `autoHighlight` and `filter`.
  *
  * @aliases dropdown, dropdown menu, actions menu, kebab menu, overflow menu
  */
 #[Component, Provide]
 class Menu
 {
+    /**
+     * The `id` of the root, which links it to detached triggers: a MenuTrigger with the same
+     * `handle` opens this menu.
+     */
     #[Prop] public ?string $handle = null;
+    /** Renders the menu open. */
     #[Prop] public bool $defaultOpen = false;
+    /** The `id` of the trigger that opened the menu: the menu opens next to it. */
     #[Prop] public ?string $triggerId = null;
+    /** Disables the MenuTrigger in the menu: it does not open the menu. */
     #[Prop] public bool $disabled = false;
+    /**
+     * Highlights the first match of a MenuInput while the query is not empty (`true`), or also when
+     * it is empty (`'always'`).
+     */
     #[Prop] public bool|string $autoHighlight = false;
+    /**
+     * The browser hides the items that do not match the query of a MenuInput: with `false`, it
+     * hides no item, and an `onInput` handler on the MenuInput renders the items of the query.
+     */
     #[Prop] public bool $filter = true;
+    /**
+     * While the menu is open, the page does not scroll and nothing outside the menu reacts to the
+     * pointer: a menu with `openOnHover` and a menu in a Menubar are not modal.
+     */
     #[Prop] public bool $modal = true;
+    /** Opens the menu when the pointer rests on the trigger for `delay`. */
     #[Prop] public bool $openOnHover = false;
+    /**
+     * The time (ms) that the pointer rests on the trigger before a menu with `openOnHover` opens.
+     */
     #[Prop] public int $delay = 100;
+    /** The arrow keys go from the last item to the first one. */
     #[Prop] public bool $loopFocus = true;
+    /** The pointer highlights the item under it. */
     #[Prop] public bool $highlightItemOnHover = true;
+    /**
+     * The arrow keys that move the focus between the items: up and down (`vertical`), or left and
+     * right (`horizontal`).
+     */
     #[Prop] public Orientation $orientation = Orientation::Vertical;
+    /**
+     * The side of the trigger where the popup goes: `top`, `bottom`, `left`, `right`,
+     * `inline-start` or `inline-end`.
+     */
     #[Prop] public Side $side = Side::Bottom;
+    /** The alignment of the popup on the other axis of its side: `start`, `center` or `end`. */
     #[Prop] public Align $align = Align::Start;
+    /** The distance (px) between the popup and the trigger. */
     #[Prop] public int $sideOffset = 0;
+    /** The shift (px) of the popup on the axis of `align`. */
     #[Prop] public int $alignOffset = 0;
+    /** The space (px) to keep between the popup and the edges of the viewport. */
     #[Prop] public int $collisionPadding = 5;
+    /** The parts of the menu: a MenuTrigger, and a MenuPopup with the items. */
     #[Prop] public ?Html $children = null;
     #[Prop(rest: true)] public array $attrs = [];
     #[Context] public ?Menubar $menubar = null;
@@ -133,7 +168,15 @@ class Menu
 #[Component]
 class MenuSubmenu extends Menu
 {
+    /**
+     * Opens the submenu when the pointer rests on its trigger for `delay`: with `false`, only a
+     * click or a key opens it.
+     */
     #[Prop] public bool $openOnHover = true;
+    /**
+     * The side of the trigger where the popup goes: `top`, `bottom`, `left`, `right`,
+     * `inline-start` or `inline-end`.
+     */
     #[Prop] public Side $side = Side::InlineEnd;
 
     public function dataSlot(): string
@@ -143,13 +186,19 @@ class MenuSubmenu extends Menu
 }
 
 /**
- * The button that opens the menu. It has a caret, unless `caret` is false. In a Menubar, it has the
- * look of the bar and no caret. In a Toolbar, it is an item of the toolbar, with the look of a
- * ToolbarButton. In a Breadcrumb, it has the look of a link of the breadcrumb.
+ * The button that opens the menu. It has a caret. In a Menubar, it has the look of the bar and no
+ * caret. In a Toolbar, it is an item of the toolbar, with the look of a ToolbarButton. In a
+ * Breadcrumb, it has the look of a link of the breadcrumb.
  *
  * With a `handle`, it is a detached trigger of the Menu with the same `handle`: it can be anywhere
- * in the page. The `payload` selects the MenuPayload that the MenuViewport shows while this
- * trigger opened the menu.
+ * in the page.
+ *
+ * @param ?string $handle The `handle` of the Menu that this trigger opens, for a detached trigger.
+ * @param ?string $payload The `name` of the MenuPayload that the MenuViewport shows while this
+ *                         trigger opened the menu.
+ * @param bool $disabled Disables the button: it does not open the menu.
+ * @param bool $caret Shows the caret after the content: a trigger in a Menubar has no caret.
+ * @param ?Html $children The content of the button.
  */
 #[Component]
 function MenuTrigger(
@@ -225,6 +274,9 @@ function MenuTrigger(
 /**
  * The item of a menu that opens a MenuSubmenu. It has a caret on the side of the submenu: the
  * caret points to the left in a right-to-left text.
+ *
+ * @param bool $disabled Disables the item: it does not open the submenu.
+ * @param ?Html $children The content of the item, before the caret.
  */
 #[Component]
 function MenuSubmenuTrigger(#[Context] Menu $menu, bool $disabled = false, ?Html $children = null, mixed ...$rest): Node
@@ -249,7 +301,11 @@ function MenuSubmenuTrigger(#[Context] Menu $menu, bool $disabled = false, ?Html
     );
 }
 
-/** The box of the menu, with its items. The controller places it next to the trigger. */
+/**
+ * The box of the menu, with its items. The controller places it next to the trigger.
+ *
+ * @param ?Html $children The items of the menu.
+ */
 #[Component]
 function MenuPopup(#[Context] Menu $menu, ?Html $children = null, mixed ...$rest): Node
 {
@@ -270,9 +326,13 @@ function MenuArrow(#[Context] Menu $menu, mixed ...$rest): Node
 }
 
 /**
- * An action of the menu. A click runs its handler (`onClick`) and closes the menu. With
- * `closeOnClick={{ false }}`, the menu stays open. The `label` replaces the text of the item for
- * the filter of a MenuInput.
+ * An action of the menu. A click runs its handler (`onClick`) and closes the menu.
+ *
+ * @param bool $disabled Disables the item: it can get the focus, but a click does nothing.
+ * @param bool $closeOnClick A click closes the menu: with `false`, the menu stays open.
+ * @param ?string $label The text of the item for the filter of a MenuInput, in place of its
+ *                       content.
+ * @param ?Html $children The content of the item.
  */
 #[Component]
 function MenuItem(#[Context] Menu $menu, #[Context] ?Menubar $menubar = null, bool $disabled = false, bool $closeOnClick = true, ?string $label = null, ?Html $children = null, mixed ...$rest): Node
@@ -299,7 +359,12 @@ function MenuItem(#[Context] Menu $menu, #[Context] ?Menubar $menubar = null, bo
     );
 }
 
-/** A link of the menu: Base UI Menu.LinkItem. */
+/**
+ * A link of the menu: Base UI Menu.LinkItem.
+ *
+ * @param string $href The URL of the link.
+ * @param ?Html $children The content of the link.
+ */
 #[Component]
 function MenuLinkItem(#[Context] Menu $menu, string $href, ?Html $children = null, mixed ...$rest): Node
 {
@@ -318,7 +383,11 @@ function MenuSeparator(#[Context] Menu $menu, mixed ...$rest): Node
     return <div data-slot="menu-separator" role="separator" aria-orientation="horizontal" data-orientation="horizontal" className={{ classes('mx-1 my-1 h-px bg-border') }} {{ ...target }} {{ ...rest }} />;
 }
 
-/** A group of items of the menu, with a MenuGroupLabel. */
+/**
+ * A group of items of the menu, with a MenuGroupLabel.
+ *
+ * @param ?Html $children The items of the group, with a MenuGroupLabel.
+ */
 #[Component]
 function MenuGroup(#[Context] Menu $menu, ?Html $children = null, mixed ...$rest): Node
 {
@@ -327,7 +396,11 @@ function MenuGroup(#[Context] Menu $menu, ?Html $children = null, mixed ...$rest
     return <div data-slot="menu-group" {{ ...target }} {{ ...rest }}>{{ children }}</div>;
 }
 
-/** The label of a MenuGroup. */
+/**
+ * The label of a MenuGroup.
+ *
+ * @param ?Html $children The text of the label.
+ */
 #[Component]
 function MenuGroupLabel(#[Context] Menu $menu, ?Html $children = null, mixed ...$rest): Node
 {
@@ -343,6 +416,14 @@ function MenuGroupLabel(#[Context] Menu $menu, ?Html $children = null, mixed ...
  * the `phem-menu:change` browser event after a change, with `checked` in its detail. With
  * `checked` and an `onClick` handler, the server keeps the state: the handler changes it. A
  * `checked` prop wins over `defaultChecked`.
+ *
+ * @param ?bool $checked The state of the item, when the server keeps it with an `onClick` handler:
+ *                       it wins over `defaultChecked`.
+ * @param bool $defaultChecked Renders the item checked, when the browser keeps the state.
+ * @param bool $disabled Disables the item: it can get the focus, but a click does nothing.
+ * @param bool $closeOnClick A click closes the menu: by default, the menu stays open.
+ * @param ?Html $children The content of the item, for example a MenuItemIndicator and a
+ *                        MenuItemLabel.
  */
 #[Component]
 function MenuCheckboxItem(#[Context] Menu $menu, ?bool $checked = null, bool $defaultChecked = false, bool $disabled = false, bool $closeOnClick = false, ?Html $children = null, mixed ...$rest): Node
@@ -353,14 +434,22 @@ function MenuCheckboxItem(#[Context] Menu $menu, ?bool $checked = null, bool $de
     return <button data-slot="menu-checkbox-item" type="button" className={{ classes('group', base) }} {{ ...item }} {{ ...rest }}>{{ children }}</button>;
 }
 
-/** The check of a checkbox item or a radio item. It shows only when the item is checked. */
+/**
+ * The check of a checkbox item or a radio item. It shows only when the item is checked.
+ *
+ * @param ?Html $children Your own icon, in place of the check.
+ */
 #[Component]
 function MenuItemIndicator(?Html $children = null, mixed ...$rest): Node
 {
     return <span data-slot="menu-item-indicator" aria-hidden="true" className={{ classes('col-start-1 hidden group-data-checked:block') }} {{ ...rest }}>{{ children ? children : <CheckIcon /> }}</span>;
 }
 
-/** The label of a checkbox item or a radio item, in the column after the indicator. */
+/**
+ * The label of a checkbox item or a radio item, in the column after the indicator.
+ *
+ * @param ?Html $children The text of the label.
+ */
 #[Component]
 function MenuItemLabel(?Html $children = null, mixed ...$rest): Node
 {
@@ -378,8 +467,14 @@ function MenuItemLabel(?Html $children = null, mixed ...$rest): Node
 #[Component, Provide]
 class MenuRadioGroup
 {
+    /**
+     * The value of the checked item, when the server keeps the state with an `onClick` handler on
+     * each item.
+     */
     #[Prop] public ?string $value = null;
+    /** The first checked value, when the browser keeps it: the `value` of a MenuRadioItem. */
     #[Prop] public ?string $defaultValue = null;
+    /** The MenuRadioItem parts of the group. */
     #[Prop] public ?Html $children = null;
     #[Prop(rest: true)] public array $attrs = [];
     #[Context] public Menu $menu;
@@ -404,6 +499,14 @@ class MenuRadioGroup
  * In a MenuRadioGroup with a value, the item is checked when its `value` is the value of the
  * group. With no group, or in a group with no value, the `checked` prop gives the state. A group
  * of a menu around a submenu is not the group of an item of the submenu.
+ *
+ * @param ?string $value The value of the item: the item is checked when it is the value of its
+ *                       MenuRadioGroup.
+ * @param bool $checked The state of the item with no group, or in a group with no value.
+ * @param bool $disabled Disables the item: it can get the focus, but a click does nothing.
+ * @param bool $closeOnClick A click closes the menu: by default, the menu stays open.
+ * @param ?Html $children The content of the item, for example a MenuItemIndicator and a
+ *                        MenuItemLabel.
  */
 #[Component]
 function MenuRadioItem(#[Context] Menu $menu, #[Context] ?MenuRadioGroup $group = null, ?string $value = null, bool $checked = false, bool $disabled = false, bool $closeOnClick = false, ?Html $children = null, mixed ...$rest): Node
@@ -420,6 +523,8 @@ function MenuRadioItem(#[Context] Menu $menu, #[Context] ?MenuRadioGroup $group 
  * MenuPayload of the `payload` of the active trigger, and animates the change: the content is in
  * a `div` with `data-current`, the old content in a `div` with `data-previous`, and the viewport
  * gets `data-activation-direction`.
+ *
+ * @param ?Html $children The MenuPayload parts, one for each `payload` of the triggers.
  */
 #[Component]
 function MenuViewport(#[Context] Menu $menu, ?Html $children = null, mixed ...$rest): Node
@@ -429,7 +534,12 @@ function MenuViewport(#[Context] Menu $menu, ?Html $children = null, mixed ...$r
     return <div data-slot="menu-viewport" {{ ...target }} {{ ...rest }}>{{ children }}</div>;
 }
 
-/** The content that the MenuViewport shows for the triggers with this `payload`. */
+/**
+ * The content that the MenuViewport shows for the triggers with this `payload`.
+ *
+ * @param string $name The `payload` of the triggers that show this content.
+ * @param ?Html $children The content that the MenuViewport shows for these triggers.
+ */
 #[Component]
 function MenuPayload(string $name, ?Html $children = null): Node
 {
@@ -456,7 +566,11 @@ function MenuInput(#[Context] Menu $menu, mixed ...$rest): Node
     );
 }
 
-/** A button that empties the MenuInput. */
+/**
+ * A button that empties the MenuInput.
+ *
+ * @param ?Html $children The content of the button.
+ */
 #[Component]
 function MenuClear(#[Context] Menu $menu, ?Html $children = null, mixed ...$rest): Node
 {
@@ -476,7 +590,11 @@ function MenuClear(#[Context] Menu $menu, ?Html $children = null, mixed ...$rest
     );
 }
 
-/** The text that shows when no item matches the query of the MenuInput. */
+/**
+ * The text that shows when no item matches the query of the MenuInput.
+ *
+ * @param ?Html $children The text that shows when no item matches.
+ */
 #[Component]
 function MenuEmpty(#[Context] Menu $menu, ?Html $children = null, mixed ...$rest): Node
 {
@@ -485,7 +603,11 @@ function MenuEmpty(#[Context] Menu $menu, ?Html $children = null, mixed ...$rest
     return <div data-slot="menu-empty" hidden className={{ classes('p-3 text-sm text-muted-foreground') }} {{ ...target }} {{ ...rest }}>{{ children }}</div>;
 }
 
-/** The items that the MenuInput filters: the `menu` of a popup with a filter. */
+/**
+ * The items that the MenuInput filters: the `menu` of a popup with a filter.
+ *
+ * @param ?Html $children The items that the MenuInput filters.
+ */
 #[Component]
 function MenuList(#[Context] Menu $menu, ?Html $children = null, mixed ...$rest): Node
 {

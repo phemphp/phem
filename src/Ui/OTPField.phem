@@ -6,10 +6,23 @@ use Phem\Attribute\{Component, Context};
 use Phem\{Bound, Html, Node};
 
 /**
- * One input for each character of a code: Base UI OTPField.Root, on the `phem-otp-field` controller.
- * Put one OTPFieldInput in it for each character. With a `name` (or `phem:bind`), a hidden input
- * keeps the full code for the form.
+ * One input for each character of a code: Base UI OTPField.Root, on the `phem-otp-field`
+ * controller. Put one OTPFieldInput in it for each character. With a `name` (or `phem:bind`), a
+ * hidden input keeps the full code for the form.
  *
+ * @param ?string $defaultValue The code that the field has at first.
+ * @param string $validationType The characters that the inputs take: `numeric` (digits), `alpha` (A
+ *                               to Z), `alphanumeric` or `none` (anything but spaces).
+ * @param ?string $normalize Changes the case of the characters: `uppercase` or `lowercase`.
+ * @param bool $mask Hides the characters: the inputs get `type="password"`.
+ * @param bool $autoSubmit Submits the form when every input is filled.
+ * @param bool $disabled Disables the inputs and the hidden input.
+ * @param bool $readOnly The user can't change the code.
+ * @param bool $required Makes the inputs `required`.
+ * @param ?string $name The name of the hidden input, which keeps the full code for a form.
+ * @param ?Bound $value The code, bound to a state with `phem:bind`.
+ * @param ?Html $children The parts of the field: one OTPFieldInput for each character, and
+ *                        OTPFieldSeparator parts between the groups.
  * @aliases one-time code, verification code, pin input, two-factor
  */
 #[Component]
@@ -62,7 +75,11 @@ function OTPFieldInput(#[Context] ?Field $field = null, mixed ...$rest): Node
     return <input data-slot="otp-field-input" data-phem-otp-field-target="input" data-phem-field-target={{ control }} className={{ classes('m-0 size-[calc(var(--spacing-control)+0.5rem)] rounded-control border border-input bg-background text-center font-inherit text-base font-normal text-foreground focus:outline-2 focus:-outline-offset-1 focus:outline-ring') }} {{ ...rest }} />;
 }
 
-/** A mark between two groups of the slots of the code, `–` by default. */
+/**
+ * A mark between two groups of the slots of the code, `–` by default.
+ *
+ * @param ?Html $children Your own mark, in place of the `–`.
+ */
 #[Component]
 function OTPFieldSeparator(?Html $children = null, mixed ...$rest): Node
 {

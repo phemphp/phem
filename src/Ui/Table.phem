@@ -22,8 +22,17 @@ use Phem\{Dynamic, Html, Node};
 #[Component, Provide]
 class Table
 {
+    /** The current sort, as one string: `total` sorts by `total` up, and `-total` down. */
     #[Prop] public string $sort = '';
+    /**
+     * The handler of a click on a TableHead with a `sortKey`: it gets the next sort (`total`, then
+     * `-total`).
+     */
     #[Prop] public ?Closure $onSort = null;
+    /**
+     * The parts of the table: the TableCaption, the TableHeader, the TableBody and the
+     * TableFooter.
+     */
     #[Prop] public ?Html $children = null;
     #[Prop(rest: true)] public array $attrs = [];
 
@@ -51,14 +60,22 @@ class Table
     }
 }
 
-/** The text that names the table (`<caption>`). Hide it with `className="sr-only"`. */
+/**
+ * The text that names the table (`<caption>`). Hide it with `className="sr-only"`.
+ *
+ * @param ?Html $children The text of the caption.
+ */
 #[Component]
 function TableCaption(?Html $children = null, mixed ...$rest): Node
 {
     return <caption data-slot="table-caption" className={{ classes('mt-4 text-sm text-muted-foreground') }} {{ ...rest }}>{{ children }}</caption>;
 }
 
-/** The rows of the heads (`<thead>`). */
+/**
+ * The rows of the heads (`<thead>`).
+ *
+ * @param ?Html $children The TableRow parts of the heads.
+ */
 #[Component]
 function TableHeader(?Html $children = null, mixed ...$rest): Node
 {
@@ -68,6 +85,8 @@ function TableHeader(?Html $children = null, mixed ...$rest): Node
 /**
  * The rows of the data (`<tbody>`). It dims while an event of its component runs
  * (`aria-busy`), and colors a row with a checked Checkbox.
+ *
+ * @param ?Html $children The TableRow parts of the data.
  */
 #[Component]
 function TableBody(?Html $children = null, mixed ...$rest): Node
@@ -75,14 +94,22 @@ function TableBody(?Html $children = null, mixed ...$rest): Node
     return <tbody data-slot="table-body" className={{ classes('transition-opacity in-aria-busy:opacity-60 [&_tr:last-child]:border-0 [&_tr:has([data-slot=checkbox][data-checked])]:bg-muted') }} {{ ...rest }}>{{ children }}</tbody>;
 }
 
-/** The rows of the totals (`<tfoot>`). */
+/**
+ * The rows of the totals (`<tfoot>`).
+ *
+ * @param ?Html $children The TableRow parts of the totals.
+ */
 #[Component]
 function TableFooter(?Html $children = null, mixed ...$rest): Node
 {
     return <tfoot data-slot="table-footer" className={{ classes('border-t border-border bg-muted font-medium [&>tr]:last:border-b-0') }} {{ ...rest }}>{{ children }}</tfoot>;
 }
 
-/** A row (`<tr>`). Give it a `key` in a loop, so the morph keeps it. */
+/**
+ * A row (`<tr>`). Give it a `key` in a loop, so the morph keeps it.
+ *
+ * @param ?Html $children The cells of the row: TableHead or TableCell parts.
+ */
 #[Component]
 function TableRow(?Html $children = null, mixed ...$rest): Node
 {
@@ -92,7 +119,11 @@ function TableRow(?Html $children = null, mixed ...$rest): Node
 /**
  * The head of a column (`<th scope="col">`). With a `sortKey` and the `onSort` of the Table, it
  * is a button that sorts by its key: the head of the sorted column has `aria-sort`, and a caret
- * shows the direction. `align="end"` puts numbers on the right.
+ * shows the direction.
+ *
+ * @param ?string $sortKey The key that the column sorts by, as in the `sort` of the Table.
+ * @param Align $align The alignment of the text (`start`, `center` or `end`): use `end` for numbers.
+ * @param ?Html $children The text of the head.
  */
 #[Component]
 function TableHead(#[Context] Table $table, ?string $sortKey = null, Align $align = Align::Start, ?Html $children = null, mixed ...$rest): Node
@@ -141,8 +172,11 @@ function TableHead(#[Context] Table $table, ?string $sortKey = null, Align $alig
 }
 
 /**
- * A cell (`<td>`). With `header`, it is the header of its row (`<th scope="row">`) with the look
- * of a cell. `align="end"` puts numbers on the right.
+ * A cell (`<td>`).
+ *
+ * @param bool $header Renders the header of the row (`<th scope="row">`), with the look of a cell.
+ * @param Align $align The alignment of the text (`start`, `center` or `end`): use `end` for numbers.
+ * @param ?Html $children The content of the cell.
  */
 #[Component]
 function TableCell(bool $header = false, Align $align = Align::Start, ?Html $children = null, mixed ...$rest): Node
@@ -167,8 +201,10 @@ function TableCell(bool $header = false, Align $align = Align::Start, ?Html $chi
 }
 
 /**
- * The row that shows when the table has no rows: put it in the `{% else %}` of the loop. Give it
- * the number of columns (`colSpan`) and the message.
+ * The row that shows when the table has no rows: put it in the `{% else %}` of the loop.
+ *
+ * @param int $colSpan The number of columns of the table: the cell of the message spans them.
+ * @param ?Html $children The message.
  */
 #[Component]
 function TableEmpty(int $colSpan, ?Html $children = null, mixed ...$rest): Node

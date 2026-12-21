@@ -37,6 +37,10 @@ enum BadgeVariant: string
  * An icon is a direct `<svg>` child, before or after the text: it gets the size of the text
  * (`size-3`).
  *
+ * @param BadgeVariant $variant The colors of the badge: `default`, `secondary`, `destructive` or
+ *                              `outline`.
+ * @param string $tag The element of the badge: `span`, or `a` for a badge that is a link.
+ * @param ?Html $children The text of the badge, with an `<svg>` icon when it has one.
  * @aliases tag, label, status, count, pill, chip
  */
 #[Component]

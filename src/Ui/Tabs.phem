@@ -8,22 +8,35 @@ use Phem\{Html, Node};
 /**
  * Tabs and their panels: Base UI Tabs.Root, on the `phem-tabs` controller.
  *
- * `defaultValue` selects a tab on load: the `value` of a tab. Each tab shows the panel with the same
- * `value`. With no `defaultValue`, the first tab that is not disabled is selected. With
- * `hiddenUntilFound`, a hidden panel has `hidden="until-found"`: the search of the browser finds its
- * text and selects its tab. A tab is not a link: for links to pages, use a `<nav>` with
- * `aria-current="page"`, or NavigationMenu.
+ * Each tab shows the panel with the same `value`. The arrow keys, Home and End move the focus
+ * between the tabs, and Enter or Space selects the focused tab. A tab is not a link: for links to
+ * pages, use a `<nav>` with `aria-current="page"`, or NavigationMenu.
  *
  * @aliases tab bar, tabbed panels, segmented control
  */
 #[Component, Provide]
 class Tabs
 {
+    /**
+     * The `value` of the tab that is selected on load: by default, the first tab that is not
+     * disabled.
+     */
     #[Prop] public ?string $defaultValue = null;
+    /**
+     * The arrow keys that move the focus between the tabs: ArrowLeft and ArrowRight (`horizontal`),
+     * or ArrowUp and ArrowDown (`vertical`).
+     */
     #[Prop] public Orientation $orientation = Orientation::Horizontal;
+    /** The focus on a tab selects it: by default, Enter or Space selects the focused tab. */
     #[Prop] public bool $activateOnFocus = false;
+    /** An arrow key goes from the last tab to the first one. */
     #[Prop] public bool $loopFocus = true;
+    /**
+     * Gives the hidden panels `hidden="until-found"`: the search of the browser finds their text
+     * and selects their tab.
+     */
     #[Prop] public bool $hiddenUntilFound = false;
+    /** The TabsList and the TabsPanel parts. */
     #[Prop] public ?Html $children = null;
     #[Prop(rest: true)] public array $attrs = [];
 
@@ -54,14 +67,24 @@ class Tabs
     }
 }
 
-/** The row of the TabsTab buttons (`tablist`), with an optional TabsIndicator. */
+/**
+ * The row of the TabsTab buttons (`tablist`), with an optional TabsIndicator.
+ *
+ * @param ?Html $children The TabsTab parts, and an optional TabsIndicator.
+ */
 #[Component]
 function TabsList(?Html $children = null, mixed ...$rest): Node
 {
     return <div data-slot="tabs-list" data-phem-tabs-target="list" className={{ classes('relative z-1 -mb-px flex gap-1') }} {{ ...rest }}>{{ children }}</div>;
 }
 
-/** A tab: a button that selects its panel. */
+/**
+ * A tab: a button that selects its panel.
+ *
+ * @param string $value The name of the tab: it shows the TabsPanel with the same `value`.
+ * @param bool $disabled Disables the tab: the user cannot select it.
+ * @param ?Html $children The label of the tab.
+ */
 #[Component]
 function TabsTab(string $value, #[Context] Tabs $tabs, bool $disabled = false, ?Html $children = null, mixed ...$rest): Node
 {
@@ -97,8 +120,12 @@ function TabsIndicator(mixed ...$rest): Node
 }
 
 /**
- * The content of one tab: it shows when the TabsTab with the same `value` is active. With
- * `hiddenUntilFound`, this hidden panel has `hidden="until-found"`, as with the prop of the root.
+ * The content of one tab: it shows when the TabsTab with the same `value` is active.
+ *
+ * @param string $value The `value` of the TabsTab that shows this panel.
+ * @param bool $hiddenUntilFound Gives this hidden panel `hidden="until-found"`, as
+ *                               `hiddenUntilFound` of the Tabs does for all the panels.
+ * @param ?Html $children The content of the panel.
  */
 #[Component]
 function TabsPanel(string $value, #[Context] Tabs $tabs, bool $hiddenUntilFound = false, ?Html $children = null, mixed ...$rest): Node
