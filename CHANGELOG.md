@@ -8,6 +8,10 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- Fix: the fallback of an avatar with a delay (`phem-avatar`, and `Avatar` in the Base UI
+  components) always shows after its delay. When the timer fired a little before the clock showed
+  the full delay, the fallback stayed hidden. A fallback that connects later with its own
+  `data-phem-avatar-delay` also shows now, after the delay from the connection of the controller.
 - A `Kbd` component in the Base UI components (`Phem\Ui\Kbd`): a keyboard key, with `KbdGroup`
   for the keys of a shortcut. Base UI has none, so they follow the Kbd of shadcn/ui: a
   `<kbd data-slot="kbd">` with a muted background, and a `<kbd data-slot="kbd-group">` around the
