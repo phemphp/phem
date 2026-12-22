@@ -1,0 +1,24 @@
+<?phem
+
+namespace Phem\Ui;
+
+use Phem\Attribute\Component;
+use Phem\Node;
+
+/**
+ * A loading indicator: the Spinner of shadcn/ui (Base UI has none).
+ *
+ * It renders one `<svg>` that turns, with the color of the text around it. Give it another size
+ * with a `size-*` class.
+ *
+ * It has `role="status"` and the name "Loading" for a screen reader. Give another name with
+ * `aria-label`. When a text next to it already says what loads, add `aria-hidden="true"`: else a
+ * screen reader reads the two.
+ *
+ * @aliases loader, loading indicator, busy, progress circle
+ */
+#[Component]
+function Spinner(mixed ...$rest): Node
+{
+    return <SpinnerIcon data-slot="spinner" role="status" aria-label="Loading" aria-hidden={{ null }} className={{ classes('size-4 shrink-0 animate-spin') }} {{ ...rest }} />;
+}

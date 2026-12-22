@@ -400,7 +400,7 @@ function ComboboxClear(?Html $children = null, mixed ...$rest): Node
             {{ ...rest }}
         >
             <span className="contents group-data-pending/clear:hidden group-data-failed/clear:hidden">{{ children ? children : <XIcon /> }}</span>
-            <ComboboxSpinner className="group-data-pending/clear:inline-block" />
+            <ComboboxSpinner className="group-data-pending/clear:block" />
             <WarningIcon className="hidden text-destructive group-data-failed/clear:block" />
         </button>
     );
@@ -413,7 +413,7 @@ function ComboboxClear(?Html $children = null, mixed ...$rest): Node
 #[Component]
 function ComboboxSpinner(mixed ...$rest): Node
 {
-    return <span data-slot="combobox-spinner" aria-hidden="true" className={{ classes('hidden size-3 animate-spin rounded-full border border-current border-r-transparent') }} {{ ...rest }}></span>;
+    return <SpinnerIcon data-slot="combobox-spinner" className={{ classes('hidden size-3 animate-spin') }} {{ ...rest }} />;
 }
 
 /**
@@ -614,7 +614,7 @@ function ComboboxStatus(?string $idle = null, ?string $pending = null, ?string $
         <div data-slot="combobox-status" data-phem-combobox-target="status" className={{ classes('py-1 pr-5 pl-2 text-sm leading-5 font-normal text-muted-foreground [&:not(:has(>:not([hidden]):not(:empty)))]:hidden') }} {{ ...rest }}>
             {% if pending is not null %}
                 <span data-phem-combobox-status="pending" hidden className={{ part }}>
-                    <span aria-hidden="true" className="inline-block size-3 animate-spin rounded-full border border-current border-r-transparent"></span>
+                    <SpinnerIcon className="size-3 shrink-0 animate-spin" />
                     {{ pending }}
                 </span>
             {% endif %}
@@ -757,7 +757,7 @@ function ComboboxChipRemove(?Html $children = null, mixed ...$rest): Node
             {{ ...rest }}
         >
             <span className="contents group-data-pending:hidden group-data-failed:hidden">{{ children ? children : <XIcon /> }}</span>
-            <ComboboxSpinner className="group-data-pending:inline-block" />
+            <ComboboxSpinner className="group-data-pending:block" />
             <WarningIcon className="hidden text-destructive group-data-failed:block" />
         </button>
     );

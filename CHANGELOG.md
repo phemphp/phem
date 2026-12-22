@@ -8,6 +8,14 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- A `Spinner` component in the Base UI components (`Phem\Ui\Spinner`): a loading indicator. Base
+  UI has none, so it follows the Spinner of shadcn/ui: one `<svg data-slot="spinner">` that turns,
+  with `role="status"` and the name "Loading". It has the color of the text around it, and a
+  `size-*` class changes its size. Next to a text that says what loads, give it
+  `aria-hidden="true"`. Its page has the examples size, color, button, event, badge, input and
+  RTL. Its icon is the new `SpinnerIcon`, and the spinners of `ComboboxClear`,
+  `ComboboxChipRemove` and `ComboboxStatus` use this icon too: they are an `<svg>` now, not a
+  `<span>` with a border. See "Names" in `docs/ui.md`.
 - A `Kbd` component in the Base UI components (`Phem\Ui\Kbd`): a keyboard key, with `KbdGroup`
   for the keys of a shortcut. Base UI has none, so they follow the Kbd of shadcn/ui: a
   `<kbd data-slot="kbd">` with a muted background, and a `<kbd data-slot="kbd-group">` around the

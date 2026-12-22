@@ -1,0 +1,149 @@
+<?phem
+
+namespace Phem\Ui\Examples;
+
+use Phem\Attribute\Component;
+use Phem\Node;
+use Phem\Ui\Input;
+
+use function Phem\Ui\{Badge, Button, Spinner};
+
+/**
+ * Use to show that something loads, when you do not know how long it takes.
+ */
+#[Component]
+function SpinnerHeroDemo(): Node
+{
+    return <Spinner />;
+}
+
+/**
+ * Size: a `size-*` class replaces the default size (`size-4`).
+ */
+#[Component]
+function SpinnerSizeDemo(): Node
+{
+    return (
+        <div className="flex items-center gap-6">
+            <Spinner className="size-3" />
+            <Spinner className="size-4" />
+            <Spinner className="size-6" />
+            <Spinner className="size-8" />
+        </div>
+    );
+}
+
+/**
+ * Color: a spinner has the color of the text. Change it with a `text-*` class.
+ */
+#[Component]
+function SpinnerColorDemo(): Node
+{
+    return (
+        <div className="flex items-center gap-6">
+            <Spinner className="text-muted-foreground" />
+            <Spinner className="text-destructive" />
+        </div>
+    );
+}
+
+/**
+ * Button: put the spinner before or after the text. The text already says that the button waits,
+ * so hide the spinner from a screen reader with `aria-hidden`.
+ */
+#[Component]
+function SpinnerButtonDemo(): Node
+{
+    return (
+        <div className="flex flex-wrap items-center gap-2">
+            <Button disabled>
+                <Spinner aria-hidden="true" />
+                Please wait
+            </Button>
+            <Button disabled>
+                Processing
+                <Spinner aria-hidden="true" />
+            </Button>
+        </div>
+    );
+}
+
+/**
+ * While an event runs: `phem:lock` gives the button `aria-disabled` until the server answers, and
+ * the `not-in-aria-disabled:hidden` class shows the spinner only then.
+ */
+#[Component]
+final class SpinnerEventDemo
+{
+    public function save(): void
+    {
+        // Simulate a request that ends after 2 seconds.
+        sleep(2);
+    }
+
+    public function render(): Node
+    {
+        return (
+            <Button focusableWhenDisabled aria-labelledby="spinner-save-label" onClick={{ save }} phem:lock>
+                <Spinner aria-hidden="true" className="not-in-aria-disabled:hidden" />
+                <span id="spinner-save-label">
+                    <span className="in-aria-disabled:hidden">Save</span>
+                    <span className="not-in-aria-disabled:hidden">Saving</span>
+                </span>
+            </Button>
+        );
+    }
+}
+
+/**
+ * Badge: the badge gives the spinner the size of its text.
+ */
+#[Component]
+function SpinnerBadgeDemo(): Node
+{
+    return (
+        <div className="flex flex-wrap items-center gap-2">
+            <Badge>
+                <Spinner aria-hidden="true" />
+                Syncing
+            </Badge>
+            <Badge variant="secondary">
+                <Spinner aria-hidden="true" />
+                Updating
+            </Badge>
+            <Badge variant="outline">
+                <Spinner aria-hidden="true" />
+                Processing
+            </Badge>
+        </div>
+    );
+}
+
+/**
+ * Input: put the spinner at the end of an input while the server checks the value. No text says
+ * it here, so give the spinner a name with `aria-label`.
+ */
+#[Component]
+function SpinnerInputDemo(): Node
+{
+    return (
+        <div className="relative w-64">
+            <Input aria-label="Username" defaultValue="phem" className="w-full pr-8" />
+            <Spinner aria-label="Checking the username" className="pointer-events-none absolute inset-y-0 right-2 my-auto text-muted-foreground" />
+        </div>
+    );
+}
+
+/**
+ * RTL: in a right-to-left text (`dir`), a spinner before the text is on the right.
+ */
+#[Component]
+function SpinnerRtlDemo(): Node
+{
+    return (
+        <p dir="rtl" className="flex items-center gap-2 text-sm text-neutral-600 dark:text-neutral-400">
+            <Spinner aria-hidden="true" />
+            جارٍ معالجة الدفع
+        </p>
+    );
+}

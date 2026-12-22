@@ -265,7 +265,7 @@ final class PickersTest extends BaseUiTestCase
                 const record = () => {
                     for (const el of document.querySelectorAll('[data-pending], [data-failed]')) {
                         const spinner = el.querySelector('.animate-spin')?.checkVisibility() ? 'spinner' : ''
-                        const warning = el.querySelector('svg.hidden')?.checkVisibility() ? 'warning' : ''
+                        const warning = el.querySelector('svg.hidden:not(.animate-spin)')?.checkVisibility() ? 'warning' : ''
                         const state = `${el.hasAttribute('data-pending') ? 'pending' : 'failed'} ${el.getAttribute('aria-label')} ${spinner}${warning}`
                         if (!window.choices.includes(state)) window.choices.push(state)
                     }
