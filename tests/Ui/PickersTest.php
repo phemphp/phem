@@ -142,7 +142,7 @@ final class PickersTest extends UiTestCase
         self::assertStringContainsString('aria-label="Remove {label}"', $template);
         self::assertStringContainsString('group-data-pending:hidden group-data-failed:hidden', $template);
         self::assertStringContainsString('animate-spin', $template);
-        self::assertStringContainsString('group-data-pending:inline-block', $template);
+        self::assertStringContainsString('group-data-pending:block', $template);
         self::assertStringContainsString('group-data-failed:block', $template);
     }
 

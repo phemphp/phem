@@ -60,6 +60,8 @@
   expect: [Phem\Ui\Breadcrumb]
 - query: loading placeholder
   expect: [Phem\Ui\Skeleton]
+- query: loading indicator
+  expect: [Phem\Ui\Spinner]
 - query: status label or count
   expect: [Phem\Ui\Badge]
 - query: keyboard shortcut key
