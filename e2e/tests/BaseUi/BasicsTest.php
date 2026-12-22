@@ -248,6 +248,40 @@ final class BasicsTest extends BaseUiTestCase
         expect($region->getByRole('textbox', ['name' => 'Search']))->toBeFocused();
     }
 
+    public function testSpinner(): void
+    {
+        $page = $this->visitComponent('spinner');
+
+        // The spinner turns, and it has a name for a screen reader.
+        $spinner = $page->getByRole('region', ['name' => 'Demo'])->getByRole('status', ['name' => 'Loading']);
+        expect($spinner)->toBeVisible();
+        expect($spinner)->toHaveCSS('width', '16px');
+        expect($spinner)->toHaveCSS('animation-name', 'spin');
+
+        // The ring and its line fill the box of the icon: a small spinner stays easy to see.
+        $ring = $spinner->evaluate('el => el.querySelector("path").getBBox().width + parseFloat(getComputedStyle(el).strokeWidth)');
+        self::assertEqualsWithDelta($spinner->evaluate('el => el.viewBox.baseVal.width'), $ring, 0.1);
+
+        // The size of the caller, and the size of a badge.
+        $sizes = $page->getByRole('region', ['name' => 'Size', 'exact' => true])->locator('[data-slot="spinner"]');
+        expect($sizes->nth(0))->toHaveCSS('width', '12px');
+        expect($sizes->nth(3))->toHaveCSS('width', '32px');
+        $badge = $page->getByRole('region', ['name' => 'Badge', 'exact' => true])->locator('[data-slot="spinner"]');
+        expect($badge->nth(0))->toHaveCSS('width', '12px');
+
+        // The name of a button is its text only: the spinner in it is hidden from a screen reader.
+        expect($page->getByRole('button', ['name' => 'Please wait', 'exact' => true]))->toBeVisible();
+
+        // The spinner shows at the click, and it hides when the server answers.
+        $region = $page->getByRole('region', ['name' => 'While an event runs']);
+        $button = $region->getByRole('button');
+        expect($region->locator('[data-slot="spinner"]'))->toBeHidden();
+        $shown = $button->evaluate('(el) => { el.click(); return el.querySelector("[data-slot=spinner]").checkVisibility() }');
+        self::assertTrue($shown);
+        expect($region->getByRole('button', ['name' => 'Save', 'exact' => true]))->withTimeout(10_000)->toBeVisible();
+        expect($region->locator('[data-slot="spinner"]'))->toBeHidden();
+    }
+
     public function testFieldset(): void
     {
         $page = $this->visitComponent('fieldset');

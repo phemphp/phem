@@ -553,6 +553,31 @@ Both render a `<kbd>`: in HTML, a `<kbd>` that contains other `<kbd>` elements i
 
 A few things differ from shadcn. The radius is `rounded-control`, like `Badge`. The text is `text-foreground`, not `text-muted-foreground`: with the default theme, the muted text is too faint to read on the muted background. A key and a group keep the font of the text around them (`font-[family-name:inherit]`) where shadcn sets `font-sans` on the key. And there are no tooltip colors: shadcn inverts a key inside its dark tooltip, but a `TooltipPopup` here has the popover colors, so the key already reads well on it.
 
+Base UI has no spinner, so `Spinner` follows [shadcn/ui](https://ui.shadcn.com/docs/components/base/spinner). It's a single tag with no parts and no controller:
+
+```php
+use function Phem\Ui\{Button, Spinner};
+
+<Spinner />
+<Spinner className="size-6 text-muted-foreground" />
+<Button disabled>
+    <Spinner aria-hidden="true" />
+    Please wait
+</Button>
+```
+
+The first one renders:
+
+```html
+<svg data-slot="spinner" role="status" aria-label="Loading" class="block size-4 shrink-0 animate-spin" …>…</svg>
+```
+
+A spinner takes the color of the text around it, and a `size-*` class changes its size. A screen reader calls it "Loading", or whatever you pass as `aria-label`. When a text next to it already says what's happening, as in the button above, add `aria-hidden="true"` so the reader doesn't hear it twice.
+
+To show a spinner only while a handler runs, wrap it in an element with [`phem:loading`](events.md#show-a-loading-state): `<span phem:loading={{ save }}><Spinner /></span>`. When you know the size and the shape of what's coming, a [`Skeleton`](#show-a-skeleton-while-content-loads) is a better fit, and `Progress` is the one to use when you know how far along the work is.
+
+The icon is a ring with a gap where shadcn uses the spokes of Lucide's loader. It's also available on its own as `SpinnerIcon`, which is decorative and doesn't turn.
+
 Base UI has no carousel, so `Carousel` follows [shadcn/ui](https://ui.shadcn.com/docs/components/base/carousel) as well: `Carousel`, `CarouselContent`, `CarouselItem`, `CarouselPrevious` and `CarouselNext`, plus `CarouselCurrent` and `CarouselCount` for a "Slide 2 of 5" status. Unlike the others it needs a controller, `carousel`. shadcn builds on Embla; here the slides sit in a native scroll container with CSS scroll snap, and [`phem-carousel`](controllers.md#scroll-through-slides-in-a-carousel) adds the buttons, the arrow keys, the mouse drag and the autoplay:
 
 ```php
