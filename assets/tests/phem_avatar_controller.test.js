@@ -146,6 +146,32 @@ describe("phem-avatar", () => {
     expect(fallback().hidden).toBe(false)
   })
 
+  it("shows the fallback when its timer ends before the clock shows the delay", async () => {
+    // Only the timers are fake: the clock stays behind them, as when a timer fires a little early.
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] })
+    document.body.innerHTML = avatar('data-phem-avatar-delay-value="600"')
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(fallback().hidden).toBe(true)
+
+    await vi.advanceTimersByTimeAsync(600)
+    expect(fallback().hidden).toBe(false)
+  })
+
+  it("shows a fallback that connects later after its own delay", async () => {
+    vi.useFakeTimers()
+    document.body.innerHTML = avatar()
+    await vi.advanceTimersByTimeAsync(100)
+
+    // The delay counts from the connection of the controller.
+    fallback().outerHTML = '<span id="fallback" data-phem-avatar-target="fallback" data-phem-avatar-delay="600" hidden>AL</span>'
+    await vi.advanceTimersByTimeAsync(499)
+    expect(fallback().hidden).toBe(true)
+
+    await vi.advanceTimersByTimeAsync(1)
+    expect(fallback().hidden).toBe(false)
+  })
+
   it("does not show the fallback when the image loads before the delay", async () => {
     vi.useFakeTimers()
     document.body.innerHTML = avatar('data-phem-avatar-delay-value="600"')

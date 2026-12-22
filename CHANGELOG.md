@@ -8,6 +8,10 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- Fix: the fallback of an avatar with a delay (`phem-avatar`, and `Avatar` in the Base UI
+  components) always shows after its delay. When the timer fired a little before the clock showed
+  the full delay, the fallback stayed hidden. A fallback that connects later with its own
+  `data-phem-avatar-delay` also shows now, after the delay from the connection of the controller.
 - A `Spinner` component in the Base UI components (`Phem\Ui\Spinner`): a loading indicator. Base
   UI has none, so it follows the Spinner of shadcn/ui: one `<svg data-slot="spinner">` that turns,
   with `role="status"` and the name "Loading". It has the color of the text around it, and a

@@ -32,7 +32,10 @@ export default class PhemAvatarController extends Controller {
 
   connect() {
     this.status = "idle"
-    this.started = Date.now()
+    this.started = performance.now()
+    // delay => its timer, and the delays that ended.
+    this.timers = new Map()
+    this.ended = new Set()
     this.state = new ClientState(this, {
       owns: (el, name) => this.#owns(el, name),
       morphed: () => this.#render({ animate: false }),
@@ -51,10 +54,6 @@ export default class PhemAvatarController extends Controller {
       if (records.some((record) => this.imageTargets.includes(record.target))) this.#probe()
     })
     this.observer.observe(this.element, { subtree: true, attributes: true, attributeFilter: ["src", "srcset"] })
-
-    // Each delay of a fallback shows it again when it ends.
-    const delays = new Set([this.delayValue, ...this.fallbackTargets.map((fallback) => this.#delayOf(fallback))])
-    this.timers = [...delays].filter((delay) => delay > 0).map((delay) => setTimeout(() => this.#render({ animate: false }), delay))
 
     this.#probe()
   }
@@ -117,8 +116,25 @@ export default class PhemAvatarController extends Controller {
       else render(image, shown)
     }
 
-    const elapsed = Date.now() - this.started
-    for (const fallback of this.fallbackTargets) render(fallback, !loaded && elapsed >= this.#delayOf(fallback))
+    for (const fallback of this.fallbackTargets) render(fallback, !loaded && this.#hasEnded(this.#delayOf(fallback)))
+  }
+
+  // Whether a delay from the connection ended. If not, its timer renders again at the end. The end
+  // of the timer is the proof: a timer can fire before the clock shows the full delay.
+  #hasEnded(delay) {
+    if (delay <= 0 || this.ended.has(delay)) return true
+    // The targets also disconnect after the controller: no new timer then.
+    if (this.timers.has(delay) || this.listening.signal.aborted) return false
+
+    const left = this.started + delay - performance.now()
+    if (left <= 0) return true
+
+    this.timers.set(delay, setTimeout(() => {
+      this.ended.add(delay)
+      this.#render({ animate: false })
+    }, left))
+
+    return false
   }
 
   // The delay of a fallback: its `data-phem-avatar-delay` attribute, else the `delay` value.

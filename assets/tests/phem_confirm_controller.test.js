@@ -654,6 +654,8 @@ describe("phem-confirm before its controller connects", () => {
     const confirm = stubConfirm(true)
     const dropped = vi.fn()
     window.addEventListener("phem:drop", dropped)
+    const done = vi.fn()
+    window.addEventListener("phem:done", done)
 
     click("#first")
     click("#second")
@@ -661,10 +663,13 @@ describe("phem-confirm before its controller connects", () => {
     expect(dropped).not.toHaveBeenCalled()
 
     await load()
-    await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(2))
+    // The two answers, not only the two requests: a late answer would morph the next test.
+    await vi.waitFor(() => expect(done).toHaveBeenCalledTimes(2))
     window.removeEventListener("phem:drop", dropped)
+    window.removeEventListener("phem:done", done)
 
     expect(confirm).toHaveBeenCalledTimes(2)
+    expect(fetch).toHaveBeenCalledTimes(2)
     expect(dropped).not.toHaveBeenCalled()
     expect(fetch.mock.calls.map((call) => JSON.parse(call[1].body).handler)).toEqual(["c1.remove(1)", "c1.remove(2)"])
   })
