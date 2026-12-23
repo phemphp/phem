@@ -1,10 +1,10 @@
 # Contribute to Phem
 
-This guide is for working on Phem itself: the runtime, the Base UI components, the compiler and the editor support. To publish a version, see [Release a version](releasing.md). To use Phem in an app, start with the [README](../README.md).
+Use this guide to work on Phem's runtime, Base UI components, compiler or editor integrations. To build an app, start with the [quickstart](quickstart.md). To publish a version, see the [release guide](releasing.md).
 
 ## Run the Tests
 
-You only need Docker. Run these commands from the root of the repository:
+Run `make test` from the repository root for the full suite. The tests run in Docker. For a smaller change, choose the target that covers it.
 
 ```sh
 make test      # the JS tests, the e2e tests (with the browser tests of the Base UI examples), the checks of the Base UI components, the Claude Code plugin tests, the grammar tests, cargo test and PHPUnit
@@ -19,7 +19,7 @@ make vscode    # the VS Code extension for .phem files (editors/vscode/phem-<ver
 make phpstorm  # the PhpStorm plugin for .phem files (needs Java 21 and Gradle)
 ```
 
-The dev image lives in `docker/` and has FrankenPHP (PHP 8.5), Composer and the Rust toolchain. Its entrypoint builds `phemc` from the mounted `compiler/` before each command. For a faster PHPUnit run while you work:
+The development image in `docker/` includes FrankenPHP (PHP 8.5), Composer and Rust. It rebuilds `phemc` from `compiler/` before each command. To run just PHPUnit, use the following command.
 
 ```sh
 docker compose -f docker/compose.yaml run --rm dev vendor/bin/phpunit
@@ -27,9 +27,11 @@ docker compose -f docker/compose.yaml run --rm dev vendor/bin/phpunit
 
 ### What CI Runs
 
-The `Tests` workflow (`.github/workflows/tests.yaml`) runs PHPUnit three times: on PHP 8.5 with Twig 3, on PHP 8.5 with Twig 4, and on PHP 8.6 with Symfony 8.2. PHPUnit shows Symfony's deprecations too (`ignoreSuppressionOfDeprecations` in `phpunit.xml.dist`), and the Symfony 8.2 run fails on any deprecation (`--fail-on-deprecation`).
+The [Tests workflow](../.github/workflows/tests.yaml) runs PHPUnit on PHP 8.5 with Twig 3 and Twig 4, and on PHP 8.6 with Symfony 8.2.
 
-To run PHPUnit with Twig 4 locally, install it in the dev image first:
+PHPUnit reports Symfony deprecations through `ignoreSuppressionOfDeprecations` in `phpunit.xml.dist`. The Symfony 8.2 job also uses `--fail-on-deprecation`, so a single deprecation fails that run.
+
+To test with Twig 4 locally, run this command inside the development image.
 
 ```sh
 composer require --no-update "twig/twig:^4.0@beta" && composer update twig/twig -W
@@ -39,7 +41,9 @@ Don't commit that change to `composer.json`.
 
 ## Test in a Real Browser
 
-The e2e tests check the client and the server together in Chromium: events, the morph and Mercure pushes. They use [Playwright PHP for Symfony](https://github.com/playwright-php/playwright-symfony), so the specs are PHPUnit tests. Playwright routes the browser's requests to the e2e app's kernel inside the PHPUnit process, so there's no web server. Only the Mercure hub runs as a server, because an `EventSource` needs a long response. `PwaTest` is the exception: it uses the e2e app on port 8001 (see `e2e/Caddyfile`), because the browser fetches a service worker script outside Playwright's routing.
+The end-to-end tests exercise events, DOM updates and Mercure pushes in Chromium. They use [Playwright PHP for Symfony](https://github.com/playwright-php/playwright-symfony), so you write them as PHPUnit tests.
+
+Playwright routes requests directly to the test app's kernel inside PHPUnit. The Mercure hub runs separately for long-lived `EventSource` connections. `PwaTest` also runs the app on port 8001 because the browser fetches service workers outside Playwright's routing. See `e2e/Caddyfile`.
 
 ```sh
 make test-e2e

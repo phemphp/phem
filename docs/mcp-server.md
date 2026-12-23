@@ -1,12 +1,12 @@
 # Connect a Coding Agent to the MCP Server
 
-`phemc mcp` is Phem's Model Context Protocol (MCP) server. A coding agent like Claude Code, Cursor, VS Code or Codex calls its tools to read the docs of your installed Phem version, find the components and examples of your installed packages, and check its `.phem` code with the compiler.
+Connect a coding agent to `vendor/bin/phemc mcp` to search your installed documentation, inspect components and check `.phem` files. Phem includes the Model Context Protocol (MCP) server.
 
-Every app that installs `phem/phem` already has it as `vendor/bin/phemc mcp`. It runs locally on stdin and stdout and needs no network or API key. For the workflow the agent follows, see [Use Phem with coding agents](ai-agents.md).
+The server communicates over standard input and output. It runs locally without a network connection or API key. See [how coding agents use Phem](ai-agents.md) for a walkthrough.
 
 ## Know the Tools
 
-The server has six tools. Each returns the same text as a `phemc` command:
+Each tool returns the same text as its command-line equivalent.
 
 | Tool | What the agent gets | Same as |
 |---|---|---|
@@ -17,20 +17,22 @@ The server has six tools. Each returns the same text as a `phemc` command:
 | `phem_examples` | The examples of the packages, as complete files | `phemc examples <name>` |
 | `phem_check` | The errors and the warnings of a file or of a draft | `phemc check <file>` |
 
-When the agent connects, the server sends it the workflow in its `instructions`: search, read the best keys, start from an example, then check each file. The tools read the project fresh on every call and never write anything. The arguments are in the [Tool Reference](#tool-reference).
+The server tells the agent to search, read relevant results, adapt an example and check each file. The tools read the current project on every call and never write files. See the [tool reference](#tool-reference) for arguments.
 
 ## Prepare the Project
 
-The server needs `phem/phem` installed (`composer require phem/phem` gives you `vendor/bin/phemc`) and PHP on the agent's machine, because `vendor/bin/phemc` is a PHP script that starts the binary for your platform.
+Install PHP and run `composer require phem/phem` in your Symfony project. The PHP launcher at `vendor/bin/phemc` starts the compiler for your platform.
 
-It reads `composer.json`, `vendor/` and the source directories from its working directory. If the agent starts it somewhere else, pass the project root with `--project`. The server finds your source directories in `autoload.psr-4` of `composer.json`, so an app with one directory per kernel works as is: `phem_check` compiles a file with the components of its own directory, and `phem_components` and `phem_search` list the components of all of them (see [Find the Source Root](compiler.md#find-the-source-root)). To use one directory only, pass `--src` (relative to the project root):
+Start the server from the directory containing `composer.json` and `vendor/`, or pass that directory with `--project`. Phem [finds source directories](compiler.md#find-the-source-root) through `autoload.psr-4`.
+
+If the app has several source directories, `phem_search` and `phem_components` cover all of them. `phem_check` uses the directory that contains the file being checked. To limit the server to one directory, pass `--src` relative to the project root.
 
 ```sh
 vendor/bin/phemc mcp                                  # in the project root
 vendor/bin/phemc mcp --project /path/to/app --src app # from another directory
 ```
 
-Commit the agent's config file, so everyone on the project gets the server.
+To share the setup with your team, commit the project's agent configuration.
 
 ## Add the Server to the Agent
 

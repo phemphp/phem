@@ -1,6 +1,6 @@
 # Configuration Reference
 
-Phem works without a config file: the defaults match the layout of the Flex recipe (see [Install and configure Phem](installation.md)). When you need to change an option, put it under the `phem` key in `config/packages/phem.yaml`:
+The [Flex recipe](installation.md) works with Phem's defaults. To override a setting, add it under `phem` in `config/packages/phem.yaml`. This example lets state stay valid for two hours and raises the upload limit to 16 MiB.
 
 ```yaml
 # config/packages/phem.yaml
@@ -11,7 +11,7 @@ phem:
 
 ## The Full Tree
 
-Every option, with its default:
+Use this list to look up defaults. Your own file only needs the options you want to change.
 
 ```yaml
 # config/packages/phem.yaml
@@ -89,12 +89,12 @@ phem:
 
 | Option | Default | What it does |
 |---|---|---|
-| `build_dir` | `%kernel.project_dir%/var/phem` | Where `phemc` writes its output. It must match the `--out` of `phemc build`. See [Build directory configuration](compiler.md#build-directory-configuration) |
+| `build_dir` | `%kernel.project_dir%/var/phem` | Where Phem reads compiled files. Match this path to [`phemc build --out`](compiler.md#build-directory-configuration). |
 | `secret` | `%kernel.secret%` | The key that signs state, Mercure topics, broadcast keys and feed items. See [Build for production](deployment.md#build-for-production) |
-| `state_max_age` | `3600` | How many seconds a signed state stays valid. `0` means no limit. An expired state reloads the page. See [The page reloads after an event](failed-events.md#the-page-reloads-after-an-event) |
-| `state_bind_session` | `true` | Signs the session id into the state, so one session's state isn't valid in another. Logging in or out reloads open pages on their next event. See [Keep security decisions out of the state](security.md#keep-security-decisions-out-of-the-state) |
-| `state_cache` | `true` | Stores each signed state in the `cache.phem.state` pool, so an event can send just the signature. See [An event makes two requests](failed-events.md#an-event-makes-two-requests) |
-| `state_cache_min_size` | `4096` | The smallest state, in bytes, that the pool stores. `0` stores every state |
+| `state_max_age` | `3600` | How long a signature stays valid, in seconds. Use `0` for no expiry. [Expired state triggers a reload](failed-events.md#the-page-reloads-after-an-event). |
+| `state_bind_session` | `true` | Binds signed state to an existing session. See [when session binding applies](security.md#keep-security-decisions-out-of-the-state). |
+| `state_cache` | `true` | Caches large states in `cache.phem.state` so the browser can send [only the signature](failed-events.md#an-event-makes-two-requests). |
+| `state_cache_min_size` | `4096` | Minimum size in bytes for caching state. Set `0` to cache every state when caching is enabled. |
 
 ## Events and Rendering
 

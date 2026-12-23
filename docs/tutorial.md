@@ -1,27 +1,14 @@
 # Build a Task List With Phem
 
-Let's build a small task list, one Phem idea at a time: a page, a component with props, a list, state and events, a form, and a test. It takes about 20 minutes.
+Build a page where you can add tasks, check them off and see how many are left. Then test both actions with PHPUnit.
 
 ## Before You Begin
 
-Start from the app in [Create your first Phem app](quickstart.md), with `symfony serve` running. The `phemc` watcher recompiles your `.phem` files on save, so you can reload the browser after each step.
-
-Here's the page you'll have at `/tasks` when you're done:
-
-```text
-My tasks
-
-[ A new task          ] [Add]
-
-[x] Read the tutorial
-[ ] Build a page
-
-1 left
-```
+Start with the app from the [quickstart](quickstart.md). Leave `symfony serve` running so Phem rebuilds your files when you save.
 
 ## Create the Tasks Page
 
-Start with a page that shows two fixed tasks. Create `src/Ui/Task/TasksPage.phem`:
+Create `src/Ui/Task/TasksPage.phem` with two tasks. Start with plain list items so you can check the route before adding any behavior.
 
 ```php title="src/Ui/Task/TasksPage.phem"
 <?phem
@@ -48,20 +35,16 @@ function TasksPage(): Node
 }
 ```
 
-Save the file and open `/tasks`. You'll see the heading and the two tasks.
+Open `/tasks`. You should see **My tasks** and two items. The `#[Page('/tasks')]` attribute registers the route, and [`Document`](pages.md#wrap-the-pages-in-a-document) gives the browser tab the title **Tasks**.
 
-`#[Page('/tasks')]` is the route, so there's no controller or routes file to add. The page has no state, so it's a function. Its markup must close every tag (`<br />`) and have a single root element. The parentheses around multi-line markup are optional, but they help readability.
-
-`Document` is your app's HTML document from `src/Ui/Layout/Document.phem`, and its `title` prop sets the page's title (see [Wrap the pages in a document](pages.md#wrap-the-pages-in-a-document)). A page and its components share one directory per feature, here `src/Ui/Task/`.
+The page doesn't need to remember anything yet, so a function is enough.
 
 > [!TIP]
 > Run `bin/console phem:render /tasks` to print a page's HTML in the terminal, without a browser.
 
 ## Extract a Task Component
 
-Move one task's markup into its own component. Only the tasks page uses it, so it goes in the same directory. A function component receives its props as parameters.
-
-Create `src/Ui/Task/TaskItem.phem`:
+Both tasks use the same markup. Move it into `src/Ui/Task/TaskItem.phem` next to the page. Each function parameter is a prop the page can pass to `TaskItem`.
 
 ```php title="src/Ui/Task/TaskItem.phem"
 <?phem
@@ -82,13 +65,13 @@ function TaskItem(string $title, bool $done = false): Node
 }
 ```
 
-The markup is Twig, so `{{ title }}` prints the prop without a `$`. `className` sets the `class` attribute, and the default value makes `$done` optional.
+Use `<TaskItem title="Read the tutorial" done={{ true }} />` to render a completed task. You can omit `done` for an unfinished task because it defaults to `false`.
 
-You use a component as a tag: `<TaskItem title="Read the tutorial" done={{ true }} />`. A string prop can use quotes; any other value goes inside `{{ }}`.
+Twig reads `$title` as `{{ title }}`. When `done` is true, `className` adds the CSS class `done`.
 
 ## Render the Tasks as a List
 
-Put the tasks in an array and render a `TaskItem` for each one. In `src/Ui/Task/TasksPage.phem`, replace the `TasksPage()` function:
+In `TasksPage.phem`, replace the page function and its `#[Page]` attribute with this version. Keep the namespace and imports.
 
 ```php title="src/Ui/Task/TasksPage.phem"
 #[Page('/tasks')]
@@ -112,9 +95,7 @@ function TasksPage(): Node
 }
 ```
 
-The markup can read the function's local variables, so `tasks` is `$tasks`. `TaskItem` lives in the same namespace, so you don't import it.
-
-Reload the page, and the list renders as:
+The page loops over `$tasks` and passes each row to `TaskItem`. Both components share a namespace, so there's nothing to import. Inspect the list in your browser to see the keys and the `done` class.
 
 ```html
 <ul>
@@ -123,15 +104,15 @@ Reload the page, and the list renders as:
 </ul>
 ```
 
-Give every list item a `key`. After an event, the browser uses it to match each item with its new HTML.
+Use the task ID as the `key`. If the order changes, Phem can still match each row to the same task.
 
 ## Toggle a Task
 
-Now let the user check off a task. Data that changes is state, and a component with state is a class.
+The checkbox and the number of unfinished tasks both depend on the same list. Keep that list in one component so the two stay in sync.
 
 ### Add a Checkbox to the Task
 
-Give `TaskItem` a checkbox and an `onToggle` prop. An event handler prop has the `Closure` type. Replace `src/Ui/Task/TaskItem.phem`:
+Replace `TaskItem.phem` with this version. Each item displays the checkbox and calls the `onToggle` handler supplied by the list. You'll connect the list to the page in the next two steps.
 
 ```php title="src/Ui/Task/TaskItem.phem"
 <?phem
@@ -158,7 +139,7 @@ function TaskItem(string $title, bool $done, Closure $onToggle): Node
 
 ### Create the Task List Component
 
-The `TaskList` class owns the tasks, and its `toggle()` method flips one task's `done` flag. Create `src/Ui/Task/TaskList.phem`:
+Create `src/Ui/Task/TaskList.phem`. The list needs to remember changes between clicks, so use a class with a `#[State]` property.
 
 ```php title="src/Ui/Task/TaskList.phem"
 <?phem
@@ -188,7 +169,7 @@ final class TaskList
 }
 ```
 
-Then add a `render()` method after `toggle()`:
+Inside `TaskList`, add `render()` after `toggle()`, before the class's closing brace.
 
 ```php title="src/Ui/Task/TaskList.phem"
 public function render(): Node
@@ -208,16 +189,13 @@ public function render(): Node
 }
 ```
 
-The markup reads `#[State]` properties by name, so `tasks` is `$this->tasks`. PHP computes `$left`, and the markup only prints it.
+`tasks` refers to `$this->tasks`. Each time the list renders, PHP counts the unfinished tasks and Twig displays the result as `{{ left }}`.
 
-`toggle(task.id)` doesn't run during the render. It hands `onToggle` the `toggle()` handler bound to that task's id, so clicking the second checkbox runs `toggle(2)`.
-
-> [!NOTE]
-> Phem calls `render()` for you. A class component can also have a constructor for services and a `mount()` method for first values, but `TaskList` doesn't need them because its tasks have defaults. `mount` and `render` are reserved, so the compiler rejects a handler with either name. See [Methods that Phem calls for you](introduction.md#methods-that-phem-calls-for-you).
+`onToggle={{ toggle(task.id) }}` tells Phem which task to change later. Checking the second box calls `toggle(2)`. Rendering the list alone never toggles a task.
 
 ### Show the Task List on the Page
 
-The page still has no state of its own, so it stays a function. Replace `TasksPage()`:
+Replace the function and its attribute in `TasksPage.phem`. The page can stay a function because `TaskList` now owns the state.
 
 ```php title="src/Ui/Task/TasksPage.phem"
 #[Page('/tasks')]
@@ -232,18 +210,13 @@ function TasksPage(): Node
 }
 ```
 
-Reload the page and click the second checkbox. The counter changes to "0 left".
+Open `/tasks`. You should see **1 left**. Check **Build a page** and the count drops to **0 left**. Uncheck it and the count returns to **1 left**.
 
-The click sent the component's state to the server along with the event. The server ran `toggle(2)`, rendered `TaskList` again, and sent back only the HTML that changed, which the browser morphed into the page.
-
-> [!NOTE]
-> The browser keeps the state, and the server signs it so nobody can change it. Use state for UI, and keep data you must trust in your database.
+The browser sends the change to Symfony. Phem restores the list, runs `toggle(2)` and renders the new checkbox and count. The browser updates the list in place.
 
 ## Add Tasks With a Form
 
-Next, add a field to create tasks. `phem:bind` links a field to a `#[State]` property. Typing doesn't send a request: the next event, here the form submit, carries the field's value, and the server sets the property before it runs the handler.
-
-Add a `title` state and an `add()` handler to `TaskList`:
+Add a `$title` property and an `add()` method to `TaskList`. The method ignores blank titles and clears the field after adding a task.
 
 ```php title="src/Ui/Task/TaskList.phem"
 #[State]
@@ -263,7 +236,7 @@ public function add(): void
 }
 ```
 
-In `render()`, add the form at the top of the `<section>`:
+In `render()`, keep the line that calculates `$left` and replace the `return` statement. The form binds the field to `$title` and calls `add()` on submit.
 
 ```php title="src/Ui/Task/TaskList.phem"
 return (
@@ -282,14 +255,15 @@ return (
 );
 ```
 
-Type a title and press Enter. The task appears in the list, and the field clears because `add()` resets `$this->title`.
+Type **Write a test** and press Enter. The task appears, the count increases by one and the field clears.
 
-> [!TIP]
-> To save tasks for real, inject a Doctrine repository into the `TaskList` constructor and use it in the handlers. Every component is a Symfony service. See [Use services in a component](components.md#use-services-in-a-component).
+`phem:bind` collects what you type without sending a request for each keystroke. When you submit the form, Phem sets `$this->title` before it calls `add()`.
+
+These changes last only for the current page. Reloading starts with the original two tasks. To keep them across visits, [inject a repository](components.md#use-services-in-a-component) and save changes in the handlers.
 
 ## Test the Task List
 
-Phem tests components without a browser: a test clicks, types and submits, then checks the HTML and the state. If your app doesn't have PHPUnit yet, install it:
+You can test these interactions without opening a browser. Install PHPUnit if your app doesn't have it yet.
 
 ```sh
 composer require --dev phpunit/phpunit
@@ -362,22 +336,10 @@ vendor/bin/phemc build src
 vendor/bin/phpunit tests/Ui
 ```
 
-All three tests pass:
-
-```text
-OK (3 tests, 10 assertions)
-```
+You should see three passing tests. Each test starts with a fresh list, so adding a task takes the count from **1 left** to **2 left**.
 
 ## Next Steps
 
-You've used Phem's main ideas. Go deeper with:
-
-- [Philosophy and conventions](principles.md): the rules to keep in mind when you design components
-- [The `.phem` syntax](syntax.md): markup, props, slots, lists, directives and attributes
-- [Components and state](components.md): state, `mount()`, context and URL state
-- [Pages and routes](pages.md): the document, routes, route values and redirects
-- [Handle events](events.md) and [Handle forms](forms.md)
-- [Client-side behavior](client-side.md): Stimulus and the built-in controllers
-- [Security](security.md): access rules, state reuse and rate limits
-- [Testing components and pages](testing.md): every test helper
-- [Deployment](deployment.md): build for production and package a Docker image
+- [Share state between components](components.md#share-state-between-two-components) if you want to display the count elsewhere on the page.
+- [Validate form input](forms.md) to show a message when the title is empty.
+- [Test components and pages](testing.md) to check more interactions.

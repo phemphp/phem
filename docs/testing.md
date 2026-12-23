@@ -1,6 +1,6 @@
 # Test Components and Pages
 
-Phem's PHPUnit helpers test a component or a page without a browser. Your test clicks, types and submits forms, then checks the HTML and the state:
+Use Phem's PHPUnit helpers to click a button, submit a form and check the result without a browser. This example tests a counter on its own and then on a page.
 
 ```php
 use Phem\Test\InteractsWithPhem;
@@ -29,16 +29,16 @@ final class CounterTest extends KernelTestCase
 
 ## Set Up the Test Helpers
 
-1. Install PHPUnit: `composer require --dev phpunit/phpunit`.
-2. Set `framework.test: true` in the `test` environment. The Symfony recipe does this for you.
-3. Run `phemc build` before the tests, because they use the compiled `.phem` files.
-4. Use the `InteractsWithPhem` trait in a `KernelTestCase` or a `WebTestCase`.
+1. Install PHPUnit with `composer require --dev phpunit/phpunit`.
+2. Check that the `test` environment sets `framework.test: true`. The Symfony recipe does this for you.
+3. Run `vendor/bin/phemc build src` before the tests so they use the latest compiled components.
+4. Add `InteractsWithPhem` to a `KernelTestCase` or `WebTestCase`.
 
-To test a Composer package of components, which has no app, use `Phem\Test\TestKernel` with a small test app (see [Test a package](package-authoring.md#test-a-package)).
+For a component package without its own Symfony app, use [`Phem\Test\TestKernel`](package-authoring.md#test-a-package).
 
 ## Choose Between mount() and visit()
 
-Use `mount()` to unit-test one component. Use `visit()` to test a whole page, including its security:
+Use `mount()` for component behavior. Use `visit()` when routing, page security or the surrounding document matters.
 
 | | `mount(Component::class, $props)` | `visit('/url')` |
 |---|---|---|
@@ -50,11 +50,9 @@ Use `mount()` to unit-test one component. Use `visit()` to test a whole page, in
 | Signed-in user | `mount(..., user: $user)` signs them in for the first render and every event | `visit(..., user: $user)` starts the browser with the user's session |
 | Redirect from a handler | `assertRedirect()` | `assertRedirect()`, then `followRedirect()` |
 
-In both cases the state is signed and checked, as in the browser. A server error during `visit()` or one of its events throws its exception in the test.
+Both helpers sign and verify state as they would in a browser. During `visit()`, server exceptions propagate to your test.
 
-Under `mount()`, each component keeps its own signed-in user for all its events, the way its own browser's session would. See [Sign a User In](#sign-a-user-in).
-
-`mount()` takes the component's props. Pass a slot like `children` as a `Phem\Html` value:
+With `mount()`, each component keeps its own [signed-in user](#sign-a-user-in) across events. Pass props as the second argument. Use `Phem\Html` for slots such as `children`.
 
 ```php
 $this->mount(Card::class, ['title' => 'Hello', 'children' => new Html('<p>Body</p>')]);
@@ -62,11 +60,11 @@ $this->mount(Card::class, ['title' => 'Hello', 'children' => new Html('<p>Body</
 
 For a function component, pass the function's name, for example `'App\Ui\Common\Badge'`.
 
-When a component's own `mount()` takes the `Request`, it gets a `GET` request for `/` on the first render of `$this->mount()`, and a `POST` request during the events of the test.
+If the component's `mount()` method accepts a `Request`, it receives a `GET` for `/` on the first render and a `POST` during test events.
 
 ## Simulate User Actions
 
-Each action finds an element by CSS selector and sends its event the way the browser would. The element's handler (or its closest ancestor's) runs, and the components that changed are morphed:
+Target an element with a CSS selector. The helper sends the event to the nearest matching handler and updates the HTML before the next assertion.
 
 | Action | Event | Example |
 |---|---|---|
@@ -103,7 +101,13 @@ An action fails the test when it couldn't work in a browser either: no element m
 
 `submit()` takes a form, or the button that submits it, and sets the field values first. For a group of checkboxes (`tags[]`), pass the list of values to check.
 
-A form with no `onSubmit` handler, such as a Symfony `form_login`, goes to its `action` with its `method`, the way a browser sends it. The fields, the submit button and the hidden inputs (a `_csrf_token`, say) go in the query string of a `GET` or the body of a `POST`. A `POST` sends the selected files only with `enctype="multipart/form-data"`; any other form sends just each file's name, as the browser does. `enctype="text/plain"` sends one `name=value` line per field, line breaks in values go as CRLF, and an image button sends `name.x` and `name.y`. The submit button's `formaction`, `formmethod` and `formenctype` win over the form's. The response is the next page, so `submit()` returns a new tester for it, and you chain `assertRedirect()` or `followRedirect()` on that:
+For a form without `onSubmit`, such as Symfony's `form_login`, `submit()` sends a regular request to the form's `action`. The submit button can override the destination, method or encoding with `formaction`, `formmethod` or `formenctype`.
+
+- A `GET` puts the fields in the query string. A `POST` sends them in the body. Both include hidden inputs such as `_csrf_token` and the submit button.
+- File uploads require a `POST` with `enctype="multipart/form-data"`. Other submissions send only the filenames.
+- With `enctype="text/plain"`, each field uses a `name=value` line with CRLF line breaks. An image button sends `name.x` and `name.y`.
+
+`submit()` returns a new tester for the response. Chain `assertRedirect()` or `followRedirect()` on that tester.
 
 ```php
 $this->visit('/search')
@@ -485,7 +489,11 @@ $this->mount(AddOrderLine::class, ['order' => $order])
 
 A new entity that has no identifier yet, a value that isn't an entity, and an entity that your test removed stay the same object.
 
-The signed-in user gets the same treatment: before each event, the tester loads them again with the user provider of their firewall (or all your providers when that firewall names none), as at the start of a request. That's the `firewall:` you passed to `mount()`, or the firewall of a user that a handler signed in. So a voter that compares users with `===` sees the same object as the entities your handler loads. A user that no provider knows (a test user that isn't in the database) and a new user entity you didn't save stay as you gave them, and the roles of `user:` stay too. A `firewall:` that your app doesn't have fails at the first event.
+Before each event, the tester reloads the signed-in user through the firewall's user provider. This lets voters compare users with `===` even when a handler loads an entity again.
+
+The tester uses the `firewall:` passed to `mount()` or the firewall that signed the user in. If the firewall names no provider, the tester tries all providers. An unknown firewall fails on the first event.
+
+Users that no provider recognizes and new, unsaved user entities stay as you supplied them. The tester also preserves roles passed through `user:`.
 
 ## Test With a Real Browser
 

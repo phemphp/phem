@@ -1,10 +1,10 @@
 # Cache Pages in an HTTP Cache
 
-A shared HTTP cache, such as FrankenPHP's Souin module or a CDN, can serve a page again without running PHP. Phem tells the cache which responses to keep, and purges them when the data they show changes.
+If every visitor sees the same page, a shared cache such as Souin or a CDN can serve it without running PHP. Choose how long to keep a copy and which changes should invalidate it.
 
 ## Add `#[Cache]` to a Page
 
-Add `#[Cache]` to a page class or function. `maxAge` is how many seconds the shared cache keeps the response, and `on:` lists the entities the page shows:
+Add `Phem\Attribute\Cache` to a page class or function. Here the cache can keep a post for 30 minutes (`maxAge: 1800`). The `on` list identifies the entities that can make the page stale.
 
 ```php
 use App\Entity\{Comment, Post};
@@ -36,7 +36,7 @@ final class PostPage
 }
 ```
 
-The response to `GET /posts/hello-world` gets two headers:
+For example, a successful `GET /posts/hello-world` includes these headers.
 
 ```http
 HTTP/1.1 200 OK
@@ -44,13 +44,17 @@ Cache-Control: public, s-maxage=1800
 Surrogate-Key: phem:Xq3o0R4aYc1vB2nK8mTzLw, phem:4bJd8e2FAc9bD1e2f3A4bQ
 ```
 
-The second header holds the response's cache tags. They're HMACs of the page's Mercure topics (see [Push Updates to Other Browsers](real-time.md)): one for all the page's URLs, one for this URL, and one for each component in the render that has `#[Broadcast]`. The header name comes from `phem.cache.tags_header`.
+`Cache-Control` tells the shared cache how long it may reuse the response. `Surrogate-Key` identifies which copies to purge. Change the header name with `phem.cache.tags_header`.
+
+Phem derives each tag from a [Mercure topic](real-time.md) using an HMAC. There is one tag for all URLs of the page, one for this URL and one for each rendered component with `#[Broadcast]`.
 
 Only `200` responses to `GET` and `HEAD` get these headers. Redirects, error pages and event responses don't.
 
 ### Symfony's `#[Cache]` on a Page
 
-Phem's `#[Cache]` isn't Symfony's `Symfony\Component\HttpKernel\Attribute\Cache`. Symfony's attribute skips the checks in [Know the Limits](#know-the-limits), and the page's state stays bound to the visitor's session cookie, so a shared cache would keep one visitor's state and serve it to the next one. That's why Symfony's `#[Cache]` on a page is an error when it lets a shared cache keep the page: with `public: true`, `smaxage` or `target` (which sends `CDN-Cache-Control`). `phemc` reports E070:
+For shared caching, import `Phem\Attribute\Cache`. Symfony's `Symfony\Component\HttpKernel\Attribute\Cache` skips [Phem's checks](#know-the-limits) and leaves the state bound to the visitor's session. A shared cache could then serve that visitor's state to someone else.
+
+The compiler reports E070 if Symfony's attribute enables shared caching through `public: true`, `smaxage` or `target` (which sends `CDN-Cache-Control`).
 
 ```php
 use Phem\Attribute\Page;

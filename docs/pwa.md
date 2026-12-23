@@ -1,10 +1,10 @@
 # Make Your App a Progressive Web App
 
-A Progressive Web App (PWA) can be installed on the user's device and can show something useful when the network is down. Phem serves the web app manifest, the service worker and the head tags for you, with no extra PHP package. It's off by default.
+Enable Progressive Web App (PWA) support so visitors can install your app and open an offline page when they lose their connection. Phem includes the manifest and service worker.
 
 ## Turn On the PWA
 
-Give your app a name and icons in `phem.pwa`:
+PWA support is off by default. Set the name, icons and offline URL under `phem.pwa` in `config/packages/phem.yaml`.
 
 ```yaml
 # config/packages/phem.yaml
@@ -21,9 +21,9 @@ phem:
         offline_page: '/offline'
 ```
 
-Phem adds two routes, so there's no routes file to import: `GET /manifest.webmanifest` serves the manifest built from these options, and `GET /sw.js` serves the service worker. Both come before your app's routes, so a catch-all page like `/{slug}` doesn't hide them.
+Phem registers `GET /manifest.webmanifest` for the manifest and `GET /sw.js` for the service worker. Both routes take precedence over a catch-all route like `/{slug}`.
 
-Then add `pwa_head()` to your document's `<head>`:
+Add `pwa_head()` inside your document's `<head>`.
 
 ```php
 <html lang="en">
@@ -43,7 +43,7 @@ Then add `pwa_head()` to your document's `<head>`:
 </html>
 ```
 
-It renders the manifest link, the theme color, the Apple touch icon, and a small script that registers the service worker:
+The helper adds the manifest link, theme color and Apple touch icon. It also registers the service worker with a short script.
 
 ```html
 <link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials">
@@ -133,7 +133,11 @@ A copy holds what the response held. When the browser loads a `<Suspense>` with 
 
 ### Keep Private Data Out of the Cache
 
-Copies stay in the browser, so on a shared computer the next person could see them while offline. Phem decides per request: when the request used the session (a logged-in user, a flash message, a CSRF token), it sends `X-Phem-Pwa-Cache: no`, and the worker doesn't keep the page. If it already had a copy, it removes it, so the user sees the offline page instead of an earlier visit. A `no-store` response leaves an older copy in place. A page that shows toasts when it loads (the toasts of a [`mount()` redirect](pages.md#show-a-toast-on-the-target-page), of a flash, or of [its own `mount()`](pages.md#show-a-toast-when-the-page-loads)) is never kept either, even with `#[Page(offline: true)]`.
+On a shared device, another person may be able to read a saved page offline. Phem checks each response before the service worker keeps it.
+
+- If the request used the session, for example for a signed-in user, a flash message or a CSRF token, Phem sends `X-Phem-Pwa-Cache: no`. The worker removes any previous copy and shows the offline page when disconnected.
+- A `no-store` response alone leaves an older copy in place.
+- The worker skips pages that show toasts on load, even with `#[Page(offline: true)]`. This includes flashes, [redirect messages](pages.md#show-a-toast-on-the-target-page) and [toasts from `mount()`](pages.md#show-a-toast-when-the-page-loads).
 
 ```http
 GET /account

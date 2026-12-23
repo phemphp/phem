@@ -1,10 +1,10 @@
 # Let an AI Agent Use the Page
 
-The agent bridge lets an AI agent in the browser read your page and change it through the components themselves, not through clicks and screenshots. The agent asks for a short list of the fields, buttons and widgets with their names and values, then calls actions like `setValue` on a select or `press` on a button. The server gets each change as if a person had made it.
+Phem's agent bridge lets a browser agent read the controls on a page and use them by name. For example, it can select a region, turn on notifications and press **Save**.
 
 ## Load the Bridge
 
-The bridge ships in the `phem/phem` client, but it isn't loaded by default. Add it to `importmap.php`:
+The Phem client includes the bridge. To enable it, add this entry to `importmap.php`.
 
 ```php
 '@phem/phem/agent' => [
@@ -12,7 +12,7 @@ The bridge ships in the `phem/phem` client, but it isn't loaded by default. Add 
 ],
 ```
 
-Then create an agent in your JavaScript:
+Import `createAgent` in your JavaScript and call it once.
 
 ```js
 import { createAgent } from '@phem/phem/agent'
@@ -20,11 +20,11 @@ import { createAgent } from '@phem/phem/agent'
 const agent = createAgent()
 ```
 
-There's no option in `phem.yaml`: a page that never imports the bridge doesn't pay for it.
+Only pages that import the bridge load it. You don't need to change `phem.yaml`.
 
 ## Read the Page
 
-Take this settings page, built with the [Base UI components](ui.md):
+This settings page uses [Base UI components](ui.md) for a region selector and a notification switch.
 
 ```php
 #[Page('/settings')]
@@ -63,7 +63,7 @@ final class SettingsPage
 }
 ```
 
-`agent.snapshot()` returns what a person can see and use:
+Call `agent.snapshot()` to list the controls, their current values and the actions available on each one.
 
 ```json
 [
@@ -75,15 +75,17 @@ final class SettingsPage
 ]
 ```
 
-Each entry has a `ref`, the kind of `component`, its accessible `label` (from its `<label>`, `aria-labelledby`, `aria-label` or its text), its state, and the actions it takes right now. A ref belongs to its element: it stays the same while the element stays in the page, and the morph keeps the elements it can.
+Each control has a `ref` that stays valid while the same element remains on the page. Its accessible label comes from `<label>`, `aria-labelledby`, `aria-label` or the element's text.
 
-The snapshot skips anything a person can't see: an element that's `hidden`, `display: none` or `aria-hidden`, the content of a closed `<details>`, dialog or popover, and the fields of an inactive tab. A component in an `inert` region, or behind an open modal dialog, shows up with `"disabled": true` and no actions. An invalid field (`aria-invalid="true"`, which `phem:bind` and `phem-field` set) gets `"invalid": true` and its `error`.
+- Hidden elements, closed panels and inactive tabs are omitted. This includes `hidden`, `display: none` and `aria-hidden`.
+- Controls behind a modal or inside an `inert` region appear with `"disabled": true` and no actions.
+- Fields marked `aria-invalid="true"` include `"invalid": true` and the error message.
 
-A list with more than 10 items shows only its count in `more`. The snapshot lists up to 100 components.
+A snapshot includes up to 100 components. For lists with more than 10 items, `more` gives the count.
 
 ## Change the Page
 
-`agent.act()` runs steps in order. A step names a component by its ref or by its label, an action, and the action's arguments:
+Use `agent.act()` to run steps in order. Identify each control by its label or `ref`. This example selects North America, turns on notifications and saves the changes.
 
 ```js
 const result = await agent.act({ steps: [
@@ -105,7 +107,11 @@ const result = await agent.act({ steps: [
 }
 ```
 
-An action takes the same path as a person: the select picks the item as a click on it would, so the bound input fires its `input` and `change` events, `phem:bind` keeps the value, and pressing Save sends both values to the server with the event. When a step sends an event, `act()` waits for the server's answer and the morph before it runs the next step, so `values` always shows the page after the server ran. That includes an event a controller sends right after the step, like the search a combobox sends with the picked label. A field with `phem:debounce="blur"` gets a `focusout` after the step, as if the person had left it, so its event goes out too.
+Selecting a region triggers the same `input` and `change` events as a click. Pressing **Save** sends both bound values to the server.
+
+When a step sends an event, `act()` waits for the response and page update before starting the next step. The returned `values` reflect the server's changes. This includes follow-up events, such as a combobox search for the selected label.
+
+For a field with `phem:debounce="blur"`, the bridge triggers `focusout` after the step so the pending event runs.
 
 For a list whose choices are fixed (a select, a radio group, tabs, an accordion, a menu), the agent can pass an item's label or its value: `'North America'` and `'north-america'` both work. Labels match without case, accents or punctuation.
 
@@ -274,7 +280,18 @@ const unsubscribe = agent.subscribe((changes) => {
 })
 ```
 
-Each change has the state keys that changed, with their old values in `before` and their new values in `changed`, and the `source`: `keyboard`, `mouse`, `touch` or `pen` for a person, `server` for the server's render (the answer to a person's event, or a push such as a Mercure update), and `programmatic` for a script. A key that went away, like the `error` of a field that's valid again, is `null` in `changed`. The bridge compares the components after each key, click or field change, and after each event's answer, so a change shows up in the next task. A click on a component that updates its own bound input, like a switch or a radio group, keeps the person's source. You can subscribe as soon as the page loads: a component whose controller connects later still reports its first change. Secret values stay `"[redacted]"`. Pass `{ agent: true }` to get the agent's own steps too, with the source `agent`, which includes the server's answer to the events of those steps. While the agent waits for an `allow` or the server, a person can keep working: their changes keep the person's source.
+Each change includes the previous values in `before`, the new values in `changed` and a `source`. A removed key appears as `null` in `changed`. For example, correcting a field clears its `error`. Secret values stay `"[redacted]"`.
+
+| Source | What caused the change |
+|---|---|
+| `keyboard`, `mouse`, `touch` or `pen` | A person used a control, including a switch or radio group that updates its own bound input. |
+| `server` | A server response or a push such as a Mercure update. |
+| `programmatic` | A script updated the page. |
+| `agent` | The agent ran a step or received its response. Pass `{ agent: true }` to include these changes. |
+
+Subscribe as soon as the page loads. The bridge compares components after each key press, click, field change and server response. It reports changes in the next task, even for controllers that connected after you subscribed.
+
+A user can keep working while the agent waits for `allow` or a server response. Those changes keep the user's source.
 
 A component keeps its ref while it stays on the page. Give it an `id` and it also keeps its ref when a morph replaces its element, so a change and its undo still find it. Another component that reuses the id later (a different kind or label) gets a new ref.
 
@@ -295,7 +312,12 @@ await history.undoSource('agent')
 
 `undoSource('agent')` puts back the agent's changes, newest first. When the person changed the same part of that component afterward, say its value, the person's change stays; only opening and closing it doesn't count. `undo()` puts back the last change, whatever its source, and `seek(index)` goes back to the state right after the change at `index` in `history.list()` (`-1` for before all of them; a lower index rejects with a `RangeError`).
 
-An undo runs through `act()`: the old `value` goes back with `setValue` (or `clear`, or a `toggle` of each item of a multiple combobox), `checked` with `setChecked`, `open` with `setOpen`, and so on. A native radio goes back by checking the old radio. So the bridge's `allow` approves it, and the change events carry the source `agent`. An undo only changes the page: when the server already got a change (a field with its own `onChange` handler, a pressed button), undoing sends the old value but doesn't undo what the handler did. The history only records what an action can put back: not a secret value (the bridge never sees it), not an error, not an indeterminate checkbox (it follows its group's items), and not a radio group going back to no choice. The history keeps the last 100 changes; pass `{ limit }` to change that, and call `history.stop()` when you're done.
+Undo restores controls through `act()`, so `allow` still applies and changes have the `agent` source. The bridge uses `setValue` or `clear` for values, `setChecked` for checkboxes and `setOpen` for open panels. It toggles individual choices in a multiple combobox and rechecks the previous native radio.
+
+> [!WARNING]
+> Undo restores the page. If a handler already saved a change, sending the old field value doesn't reverse the handler's side effects.
+
+History skips values it can't restore, including secrets, errors, indeterminate checkboxes and a radio group with no previous selection. It keeps the last 100 changes by default. Pass `{ limit }` to change that number and call `history.stop()` when you're done.
 
 ## Preview Changes Before Keeping Them
 
@@ -313,7 +335,12 @@ stage.changes()
 await stage.revert() // or stage.commit()
 ```
 
-A staged component gets `data-agent-staged`, so you can highlight it with CSS (`[data-agent-staged] { outline: 2px dashed gold }`). `commit()` keeps the changes and removes the mark. `revert()` puts each component back the same way an undo does; a component whose step fails, say because `allow` refused it, stays staged, and a component the person changed after the agent keeps the person's change and leaves the stage. A staged step can't `press` anything, because the server would get the press at once: commit or revert first. Staging fits bound fields best, since their values stay in the browser until the next event.
+Use staging for bound fields that stay in the browser until the next event. Highlight pending changes with `[data-agent-staged]` in your CSS.
+
+- `commit()` keeps the changes and removes the marker.
+- `revert()` restores each field through the same actions as undo. A failed step stays staged. If a user edited the field after the agent did, the bridge keeps the user's value and removes the marker.
+
+A button press would reach the server immediately. Commit or revert staged changes before calling `press`.
 
 ## Tell Agent Changes Apart
 

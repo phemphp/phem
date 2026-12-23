@@ -1,14 +1,19 @@
 # Push Updates to Other Browsers
 
-When one user changes something, everyone else with the page open can see it right away, without waiting for their next event. Phem sends these updates through a Mercure hub.
+When someone signs a guestbook, other visitors can see the new entry without refreshing the page. Phem sends these updates through a Mercure hub.
 
-To show a handler's progress only in the browser that sent the event, such as an AI answer as it's written, you don't need a hub: [stream the handler's output](events.md#stream-a-handlers-output) instead.
+Choose how to send an update based on who needs to see it.
 
-To update other components of the same page after a handler, such as the cart counter in the header after "Add to cart", you don't need a hub either: [dispatch an event that they listen to](events.md#update-other-components-with-events). Add `#[Broadcast]` to those components when other users must see the change too.
+| Audience | What to use |
+|---|---|
+| The person waiting for a long-running handler | [Stream the handler's output](events.md#stream-a-handlers-output) |
+| Another component on the same page, like a cart count in the header | [Dispatch an event and listen with `#[On]`](events.md#update-other-components-with-events) |
+| Other tabs in the same browser | [Sync tabs](#sync-the-tabs-of-one-browser-without-a-hub) |
+| Other visitors | [Set up Mercure](#set-up-the-mercure-hub-in-frankenphp) and use `#[Broadcast]` |
 
 ## Push Changes From a Handler
 
-Add `#[Broadcast]` to a page so it receives updates from other requests:
+Add `#[Broadcast]` to the guestbook page so it can receive updates from other requests.
 
 ```php
 use Phem\Attribute\{Broadcast, Component, Page, State, Transactional};
@@ -22,7 +27,7 @@ final class GuestbookPage
 }
 ```
 
-Then a handler pushes changes with `Phem\Stream\Streams`. This form signs the guestbook and updates every open guestbook page:
+Use `Phem\Stream\Streams` in the form handler to update every open guestbook.
 
 ```php
 #[Component]
@@ -50,7 +55,7 @@ final class SignForm
 }
 ```
 
-Every other browser on `/guestbook` gets the new entry at the top of the list and re-renders the stats. The streams go out after the transaction commits, and Phem drops them if the handler throws.
+After the transaction commits, other visitors see the entry at the top of the list and the updated stats. If the handler throws, Phem discards the pending updates.
 
 ### Choose Which Pages Get the Update
 
@@ -64,7 +69,7 @@ Every other browser on `/guestbook` gets the new entry at the top of the list an
 
 For a function page or component, pass its first-class callable: `toPage(GuestbookPage(...))`, `toComponent(Inbox(...))`.
 
-To target one URL, give a value for each `#[Path]` property. Pass a `#[Path]` entity as the entity itself, not its id; then every route of the page gets the update, so `/orders/{order}`, `/orders/{id:order}` and `/o/{slug:order}` all match the same order. If you only have the id, use a Doctrine reference:
+To target one URL, supply every `#[Path]` value. If the property holds an entity, pass the entity itself. This matches the same order across routes such as `/orders/{order}`, `/orders/{id:order}` and `/o/{slug:order}`. If you have only the ID, use a Doctrine reference.
 
 ```php
 $this->streams->toPage(OrderPage::class, ['order' => $entityManager->getReference(Order::class, 42)])->refresh();
@@ -72,14 +77,16 @@ $this->streams->toPage(OrderPage::class, ['order' => $entityManager->getReferenc
 
 ### Change the Page With Stream Actions
 
-The actions are Turbo Stream's: `append`, `prepend`, `before`, `after`, `replace`, `update` and `remove`. Each takes the target element's `id`. To tell other viewers what changed, push a toast instead (see [Show a Toast in Other Browsers](#show-a-toast-in-other-browsers)). `replace()` and `update()` morph the target by default, so focus and fields the user is editing survive. Pass `false` as the third argument to swap the target without morphing: `->replace('cart', <Cart />, false)`.
+Target an element by ID with `append`, `prepend`, `before`, `after`, `replace`, `update` or `remove`. To send a message, [show a toast](#show-a-toast-in-other-browsers).
+
+By default, `replace()` and `update()` preserve focus and edits by updating the DOM in place. To replace the element outright, pass `false` as the third argument, as in `->replace('cart', <Cart />, false)`.
 
 > [!WARNING]
-> Pushed markup goes to every viewer as-is. Don't push data meant for one user. Use `refresh($target)` instead: each browser then re-renders the component around the target itself, with its own access rules.
+> Every viewer receives the same markup. For personalized content, use `refresh($target)` so each browser requests the component with its own access rules.
 
 ### Keep Pushed Content in the Server Render
 
-Pushed content must also be part of the normal render, so load it in `mount()`; otherwise the next event removes it. Give each pushed item an `id`, so the user who made the change doesn't see it twice.
+Load the same content in `mount()` so it survives the next server render. Give each item a stable `id` to prevent duplicates in the browser that made the change.
 
 For long lists, use a feed instead: the browser keeps the items, and `->feed('messages')->append($entry)` pushes a new item that each browser renders with its own handlers (see [Show Long Lists With Feeds](feeds.md#push-changes-to-other-browsers)).
 
@@ -158,7 +165,7 @@ The same rules purge pages with `#[Cache]` from a shared HTTP cache (see [Purge 
 
 ## Skip the Refresh in the Browser That Sent the Event
 
-The browser that sent an event already has the result, so it doesn't render the same thing twice or send a second request for it. When a handler refreshes its own page, or a component that the event rendered on the way to the handler (the component that owns the handler, or one around it), the event renders it right away, with all its children, the same way the refresh would. That browser gets it in the event's answer, while every other viewer renders it from the push:
+When a handler refreshes its own page, its component or an ancestor, Phem includes that update and its children in the original response. Other viewers get the push. The initiating browser avoids an extra request.
 
 ```php
 #[Page('/orders/{id:order}'), Broadcast(on: Order::class)]
@@ -175,9 +182,9 @@ final class OrderPage
 }
 ```
 
-Other viewers re-render the page. The browser that clicked "Ship" gets the whole page, layout count included, in the answer to its click, and doesn't refresh it again. The same goes for `Streams::toComponent()`: the event renders the instances of the refreshed key that are on its page.
+Click **Ship** and the response includes the updated page and the count in the layout. With `Streams::toComponent()`, the response includes matching instances on the page.
 
-This covers refreshes published while the handlers run, from the handler itself, its flush, or a service such as a Doctrine listener. Every refresh of an event request also carries that event's token. For any other refresh, such as one of a component elsewhere on the page, of an element id (`refresh('stats')`), or one published after the handlers, the browser that sent the event skips the components its event rendered, along with all their children, and sends a refresh for the rest.
+This applies to refreshes sent by the handler, a flush or a service such as a Doctrine listener while the handler runs. Phem tags each refresh with the event's token. For other targets, such as `refresh('stats')`, or for a later refresh, the browser skips the components the event already rendered and their children. It requests a refresh for the rest.
 
 ## Show a Toast in Other Browsers
 

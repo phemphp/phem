@@ -1,18 +1,16 @@
 # Show Long Lists With Feeds
 
-A feed is a list whose items stay in the browser: a chat, an activity feed, a log, or a list that loads more on demand. Events only send the items that changed, so the list can grow to thousands of items.
+Use a feed for a chat, activity log or list that grows as you scroll. Phem sends new and changed items while the browser keeps the rest of the list.
 
 ## Know When to Use a Feed
 
-A `#[State]` list travels to the browser and back with each event, and a component without state loads its list again on every render. Both are fine for a short list. For a long one, use a `Phem\Feed`:
+For a short list, keep the items in `#[State]` or load them when the component renders. A long list can make the state large or require repeated queries.
 
-- The items aren't in the state, so it stays small.
-- An event doesn't reload the list. The server renders only the items it adds or changes.
-- The browser keeps the other items, with their focus and any client-side changes.
+A `Phem\Feed` keeps items out of component state. An event can add a message without reloading the chat history. Existing rows keep their focus and any changes the user made in the browser.
 
 ## Show a Feed
 
-Add a public `Feed` property to a class component, with no attribute. Add the first items in `mount()`, and show the feed with `phem:feed`:
+Declare a public `Feed` property without an attribute. This chat loads the latest 50 messages in `mount()` and displays them in a list marked with `phem:feed`.
 
 ```php
 use Phem\Attribute\{Component, Prop, State};
@@ -56,7 +54,7 @@ final class ChatRoom
 }
 ```
 
-The feed element holds one `{% for %}` loop over the feed, and the loop renders one element per item (`phemc` checks this: E065, E066). Phem gives each element an id and a signed copy of the item:
+Inside `phem:feed`, use a single `{% for %}` loop that renders one element per item. The compiler checks both rules (E065 and E066). Phem gives each element an ID and a signed copy of its item.
 
 ```html
 <ul id="phem12c0dd1e70d1-messages" data-phem-feed>

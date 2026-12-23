@@ -1,10 +1,10 @@
 # Handle Slow and Failing Work on the Server
 
-Some handlers need to save several changes at once, some components are slow, and some can fail. This page shows how to keep each of those from breaking the page. To push changes to other browsers, see [Push Updates to Other Browsers](real-time.md).
+Use a transaction to save related changes together, `<Suspense>` to load slow content later and `<ErrorBoundary>` to show a fallback if a component fails.
 
 ## Save Handler Changes in a Transaction
 
-Add `#[Transactional]` to a handler method to run it in a Doctrine transaction, or to the class to cover every handler. Phem flushes and commits when the handler returns and rolls back when it throws, so you don't call `flush()` yourself:
+Add `#[Transactional]` to a handler to run it in a Doctrine transaction. Put the attribute on the class to cover all its handlers. Phem flushes and commits when the handler returns and rolls back if it throws.
 
 ```php
 use Doctrine\ORM\EntityManagerInterface;
@@ -45,11 +45,11 @@ final class TodoItem
 }
 ```
 
-The transaction only wraps the handler; `render()` and `mount()` run outside it. A handler that a parent passes down as a prop follows the parent's attribute.
+Only the handler runs inside the transaction. `mount()` and `render()` run outside it. If a parent passes a handler to a child, the parent's attribute applies.
 
 ## Load Slow Content After the Page
 
-One slow component delays the whole page. Wrap it in `<Suspense>`, and the page sends the `fallback` slot right away and the slow content when it's ready:
+Wrap a slow report in `<Suspense>` so visitors can use the rest of the page while it loads. Phem shows the `fallback` slot first, then replaces it with the report.
 
 ```php
 use Phem\Suspense;

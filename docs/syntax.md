@@ -1,12 +1,12 @@
 # `.phem` Syntax Reference
 
-A `.phem` file is PHP with markup literals in it. The `phemc` compiler turns each markup literal into a Twig template and leaves the PHP as it is, so all the parsing happens at build time.
+Write PHP and Twig markup in the same `.phem` file. At build time, `phemc` turns each block of markup into a Twig template.
 
-This page covers the syntax. For what each feature does at runtime, see the guides: [Components and state](components.md), [Pages and routes](pages.md), [Events](events.md), [Forms](forms.md), [Client-side behavior](client-side.md), [Styling](styling.md), [Server features](resilience.md) and [Errors and limits](failed-events.md).
+For working examples, see [components](components.md), [pages](pages.md), [events](events.md) and [forms](forms.md).
 
 ## File Structure and Open Tag
 
-A `.phem` file opens with `<?phem`. The rest is ordinary PHP: a namespace, `use` imports, functions and classes.
+Start every file with `<?phem`. Declare namespaces, imports, functions and classes as you would in PHP.
 
 ```php
 <?phem
@@ -22,13 +22,11 @@ function MyButton(): Node
 }
 ```
 
-Any other open tag (`<?php`, or the old `<?phpm`) is an error (E006).
-
-Phem needs PHP 8.4 or later. PHP 8.5 syntax, like the `|>` operator, works only when your app runs on PHP 8.5.
+Other opening tags, including `<?php` and `<?phpm`, cause error E006. Phem requires PHP 8.4 or later. To use newer syntax, such as PHP 8.5's `|>` operator, run the app on a PHP version that supports it.
 
 ## Component Declarations
 
-A component is a function or a class with `#[Component]`. A function component returns `Phem\Node`, and a class component returns its markup from `render()`:
+Add `#[Component]` to a function or class. A function returns a `Phem\Node` directly. A class returns it from `render()`.
 
 ```php
 #[Component]
@@ -49,13 +47,16 @@ final class Counter
 }
 ```
 
-Render a component with a tag: `<MyButton />` or `<Counter label="Clicks" />`. The compiler resolves the tag name the way PHP does: a `use function` import first, then a `use` import, then the current namespace. Qualified names work too. `<Common\Card />` resolves its first segment through a `use` import or the current namespace, and `<\App\Ui\Card />` is fully qualified.
+Render a component with a tag like `<Counter label="Clicks" />`. The compiler checks `use function` imports first, then `use` imports, then the current namespace. For `<Common\Card />`, it resolves `Common` through an import or the current namespace. Use `<\App\Ui\Card />` for a fully qualified name.
 
-A function without `#[Component]` is a plain PHP function. PHP code can call it, but a tag can't (E010).
+A function without `#[Component]` is a PHP helper. Calling it as a tag causes error E010.
 
-Inside a class's markup, a name resolves to a local variable, then a property, then a method, including those inherited from a parent class or a trait. Calling a name calls the class's method during the render: `aria-valuetext={{ text(value) }}` calls `$this->text($value)`, and so does `{% if canEdit() %}`. The method must be public (E067). A method hides a Twig function of the same name, except `render()`, which stays Symfony's function.
+In class markup, Phem looks for a local variable, then a property, then a method. Inherited members and traits count too. Methods must be public (E067). A method takes precedence over a Twig function with the same name, except `render()`, which remains Symfony's Twig function.
 
-In an event attribute, a call means something different: `onClick={{ remove(item) }}` calls `remove()` when the user clicks, not during the render. For when to pick a class, see [Components and state](components.md).
+The attribute determines when a method runs.
+
+- `aria-valuetext={{ text(value) }}` calls `$this->text($value)` while rendering the markup. The same applies to `{% if canEdit() %}`.
+- `onClick={{ remove(item) }}` waits until the user clicks. See [passing arguments to handlers](events.md#pass-arguments-to-a-handler).
 
 ## Markup Literals
 

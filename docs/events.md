@@ -1,10 +1,10 @@
 # Handle Events
 
-When someone clicks a button or types in a field, Phem runs a PHP method on the server and updates the page with the result. Forms have [their own guide](forms.md), and the syntax of the `on*` attributes and `phem:*` directives is in [The `.phem` syntax](syntax.md).
+Connect a browser event to a PHP method with an attribute like `onClick` or `onChange`. Phem calls the method on the server and updates the page with the result.
 
 ## Respond to a Click, a Key or a Change
 
-Pass a method to an `on*` attribute:
+This button calls `like()` each time you click it.
 
 ```php title="src/Ui/LikeButton.phem"
 #[Component]
@@ -24,15 +24,15 @@ final class LikeButton
 }
 ```
 
-Each click sends a request. Phem runs `like()`, renders the component again, and morphs the new HTML into the page, so focus and scroll position don't move.
+Click the heart and the number goes up by one. Phem renders `LikeButton` again and updates the button in place, keeping focus and scroll position.
 
-Only the components that can change render again: the handler's component, the components whose state changed, and children that get new props. If a handler changes something that another component shows, such as a form that adds a row to a list elsewhere, call `$reply->refresh()` to render the whole page.
+Phem also renders components whose state changed and children that received new props or slots. If another component reads the same data from the database, [notify it with an event](#update-other-components-with-events) or use `$reply->refresh()` to render the whole page.
 
-A disabled control has no handler. With `<button onClick={{ publish }} disabled={{ not ready }}>`, the server doesn't register `publish` while `ready` is false, so a forged click or a click that waited in the queue can't run it (see [A disabled element has no handler](security.md#a-disabled-element-has-no-handler)).
+A [disabled control has no handler](security.md#a-disabled-element-has-no-handler). With `<button onClick={{ publish }} disabled={{ not ready }}>`, Phem only registers `publish` when `ready` is true.
 
 ## Read the Event
 
-Add a `Phem\Event` parameter when the handler needs to know what happened:
+To read the value the user typed, add a `Phem\Event` parameter to your handler.
 
 ```php
 public function search(Event $e): void
@@ -41,11 +41,11 @@ public function search(Event $e): void
 }
 ```
 
-`$e->value` is the element's value, `$e->checked` tells whether a checkbox is checked, and `$e->key` is the pressed key. The [reference](#event-and-reply-reference) lists them all.
+Read `$e->value` for a field's value, `$e->checked` for a checkbox and `$e->key` for a key press. See the [event reference](#event-and-reply-reference) for the other properties.
 
 ### Read the Value in a Type
 
-`$e->value` is the element's `value` as the browser sent it: a string for a form field, a number for a few elements such as `<progress>`, or `null` for an element that has none. Call `$e->value()` to read it in the type your handler needs:
+Use `$e->value` for the raw value the browser sent. Most fields send strings, some elements such as `<progress>` send numbers, and elements without a value send `null`. Call `$e->value()` to convert it.
 
 ```php
 public function search(Event $e): void
@@ -64,20 +64,19 @@ public function setDue(Event $e): void
 }
 ```
 
-`toString()` returns a Symfony [`UnicodeString`](https://symfony.com/doc/current/string.html), so you can chain `trim()`, `lower()`, `truncate()` and the rest before the last `toString()` gives you a plain string. `toInt()`, `toFloat()` and `toBool()` return the native type.
+The first `toString()` returns a Symfony [`UnicodeString`](https://symfony.com/doc/current/string.html). Call `trim()`, `lower()` or `truncate()` on it, then use `toString()` again to get a PHP string. `toInt()`, `toFloat()` and `toBool()` return native PHP values.
 
-`toDateTime()` returns a `DateTimeImmutable`. It reads the value of a `date`, `datetime-local`, `month`, `week` or `time` input, or takes a format for anything else, such as `toDateTime('d/m/Y')`. The parts the value doesn't have are zero, so a date is at midnight. A second argument sets the time zone.
+`toDateTime()` returns a `DateTimeImmutable`. It understands `date`, `datetime-local`, `month`, `week` and `time` inputs. A date without a time starts at midnight. For other formats, use `toDateTime('d/m/Y')`. The second argument sets the time zone.
 
-A user can clear a field, so an empty value isn't an error. It gives the default: `''`, `0`, `0.0` or `false`, or the one you pass. `toDateTime()` gives `null`. Use `$e->value()->isEmpty()` when you need to tell an empty field from a `0`.
-
-A value of the wrong type is another matter. A real browser doesn't send `abc` from a number input, so a conversion that fails throws `Phem\InvalidValue` and the event gets a 400, before the rest of your handler runs. That makes the conversion a check too: after `toInt()`, you hold an integer. Whether that integer is allowed, such as a quantity in stock, is still yours to check.
+- An empty field returns the default you supply, or `''`, `0`, `0.0` or `false` for the corresponding type. `toDateTime()` returns `null`. Use `isEmpty()` to distinguish a blank field from zero.
+- An invalid value throws `Phem\InvalidValue` and stops the handler with HTTP 400. A successful conversion only checks the type. Your handler still needs to check whether the requested quantity is in stock.
 
 > [!WARNING]
-> A checkbox's value isn't its state: it's `on` whether the box is checked or not, so `toBool()` refuses it. Read `$e->checked` instead. A `<select multiple>` sends only its first selected option as the value: [bind the field](forms.md#bind-a-field-to-state-without-a-handler) to get them all.
+> Read a checkbox's state from `$e->checked`. Its value defaults to `on` even when unchecked. For `<select multiple>`, `$e->value` gives you only the first selected option. [Bind the field](forms.md#bind-a-field-to-state-without-a-handler) to get all selections.
 
 #### Read Text the User Typed
 
-Those conversions fit controls where the browser builds the value: a number input, a date picker, a select. In a plain text field the user builds it, and a typo isn't a bad request. Use the `OrNull` methods there. They return `null` for an empty value and for one that doesn't fit, and they never throw:
+When someone types a date by hand, a typo should give them a chance to correct it. Use an `OrNull` method to get `null` for blank or invalid input without throwing an exception.
 
 ```php
 public function setDue(Event $e): void
@@ -177,7 +176,7 @@ To validate the files first, give the handler a [`#[MapUploadedFile]` parameter]
 
 ## Pass Arguments to a Handler
 
-Call the handler in the `on*` attribute to pass it values from the render. The call doesn't run during the render: Phem keeps the handler and its arguments, and runs them on click.
+Pass an argument in the `on*` attribute to identify the item the user clicked. Phem saves the argument during rendering and calls the method when the event occurs.
 
 ```php
 enum CancelReason: string
@@ -300,7 +299,7 @@ help: put the parameters of the arguments first: `remove(…, Reply $reply)`
 
 ## Get Services and the User in a Handler
 
-A handler resolves its parameters the way a Symfony controller action does. Besides the event and the reply, a class method can take the `Request`, services, `#[CurrentUser]` and any other value resolver:
+Symfony resolves handler arguments just as it does for controller actions. A class method can request the `Request`, services, the current user through `#[CurrentUser]` or values from other argument resolvers.
 
 ```php
 public function save(Event $e, Reply $reply, NoteRepository $notes, #[CurrentUser] User $user): void
@@ -316,22 +315,20 @@ A class component's `mount()` gets the same parameters, except the event and the
 
 ## Show a Loading State
 
-While an event runs, the element that sent it and its component get `aria-busy="true"` and the `phem-loading` class after 200 ms. Style them with CSS.
-
-To show an element only while a handler runs, pass the handler to `phem:loading`:
+To show **Saving…** while a save is in progress, put `phem:loading={{ save }}` on the message.
 
 ```html
 <button onClick={{ save }}>Save</button>
 <span phem:loading={{ save }} className="spinner">Saving…</span>
 ```
 
-The span renders `hidden` and shows while a `save` event of this component runs. With a call, it shows only for those arguments: `<span phem:loading={{ remove(row.id) }}>` shows in the row the user clicked. To show a component, wrap it: `<span phem:loading={{ save }}><Spinner /></span>`.
+The message starts hidden and appears only while this component's `save` handler runs. To show a spinner on just the row being removed, include the argument, as in `<span phem:loading={{ remove(row.id) }}><Spinner /></span>`.
 
-Set `data-phem-loading-delay-value` on the `<Root>` element to change the delay.
+After 200 ms, the element that sent the event and its component also get `aria-busy="true"` and the `phem-loading` class. Set `data-phem-loading-delay-value` on `<Root>` to change the delay.
 
 ### Disable the Element While Its Event Runs
 
-Add `phem:lock` to the element with the handler. On the event, it gets `aria-disabled="true"` right away, before the request goes out, and loses it when the answer arrives:
+To prevent a second click, add `phem:lock` to the button. Phem sets `aria-disabled="true"` immediately and removes it when the response arrives.
 
 ```php
 #[Component]
@@ -362,7 +359,7 @@ While locked, the element sends no other event, so a double click sends one even
 
 ## Stream a Handler's Output
 
-A handler usually answers once, when it returns. For an AI answer or a long import, you'd rather show the output while the handler still runs. Add `#[Streamed]` to the handler, and send each piece with `$reply->stream`:
+To display an AI response as it arrives or show progress during a long import, add `#[Streamed]` to the handler. Send each update through `$reply->stream`.
 
 ```php
 use Phem\Attribute\{Component, State, Streamed};
@@ -479,7 +476,7 @@ The browser doesn't read the answer of a stopped event, so the page keeps its st
 
 ## Filter Keys and Stop Events
 
-`onKeyDown` and `onKeyUp` send every key. Add `phem:key` to send only some. Other keys send nothing and keep working, so the user can still type:
+By default, `onKeyDown` and `onKeyUp` send every key press. Use `phem:key` to send only the combinations you want to handle.
 
 ```php
 #[Component]
@@ -504,7 +501,11 @@ final class Composer
 }
 ```
 
-Separate keys with spaces. A key is the browser event's `key`: a character like `s` or `?`, or a name like `Enter`, `Escape`, `Tab`, `ArrowUp` or `Space` (case doesn't matter). Prefix modifiers with `ctrl+`, `shift+`, `alt+`, `meta+` (Command on a Mac) or `mod+` (Command on Apple devices, Ctrl elsewhere). Modifiers must match exactly, so `Enter` doesn't fire on Shift+Enter and the user can still add a new line. Shift doesn't count for a character that isn't a letter, such as `?`, because some keyboards need Shift to type it: write `phem:key="?"`, not `shift+?`. A value from an expression works too: `phem:key={{ shortcut }}`.
+Separate shortcuts with spaces. Use a character (`s`, `?`) or a key name (`Enter`, `Escape`, `Tab`, `ArrowUp`, `Space`). Names are case-insensitive. You can also pass an expression such as `phem:key={{ shortcut }}`.
+
+- Prefix a key with `ctrl+`, `shift+`, `alt+` or `meta+` (Command on a Mac). Use `mod+` for Command on Apple devices and Ctrl elsewhere.
+- Modifiers must match exactly. `Enter` leaves Shift+Enter free to insert a new line.
+- For punctuation, write `phem:key="?"`. Phem ignores Shift for nonletters because some keyboards need it to type the character.
 
 Keys pressed while an input method composes a word, as for Japanese, Chinese or Korean, never send `onKeyDown` or `onKeyUp`. The Enter that picks a word stays in the field and doesn't send the message.
 
@@ -534,7 +535,7 @@ Add `phem:prevent` to cancel the event's default action. This link runs `add` in
 
 ## Add Keyboard Shortcuts
 
-Add `phem:shortcut` to the element that runs an action, and the key works wherever the focus is on the page. The shortcut clicks the element the way a user would: it runs its `onClick`, follows its link, or opens its popup. On a field, it moves focus there.
+Add `phem:shortcut` to a button, link or field to make it accessible from anywhere on the page. The shortcut clicks the element or, for a field, moves focus to it.
 
 ```php
 #[Component]
@@ -583,7 +584,7 @@ Phem doesn't display the shortcut. Add a `<kbd>` to the label, and `aria-keyshor
 
 ## Control When Typing Sends an Event
 
-A text field's `onChange` and `onInput` wait until the user stops typing for 150 ms. Other events don't wait. Change this per element:
+For text fields, `onChange` and `onInput` wait until the user pauses for 150 ms. To change that delay for one field, choose one of these options.
 
 ```html
 <input onChange={{ search }} phem:debounce={{ 300 }} />
@@ -636,7 +637,7 @@ A redirect from a page in a modal to the page under it closes the modal instead,
 
 ## Update Other Components With Events
 
-A handler often changes data that a component far away in the tree shows. "Add to cart" in a product card changes the cart counter in the header. Dispatch a domain event from the handler, and add `#[On]` to the components that show the data:
+When someone clicks **Add to cart** on a product card, the count in the header should change too. Dispatch `CartChanged` from the card's handler and listen for it with `#[On]` in the components that display the cart.
 
 ```php
 use App\Cart\CartChanged;
@@ -869,7 +870,7 @@ The text is what a screen reader would read, so hidden content doesn't count. A 
 
 ## Call a Handler From Your JavaScript
 
-A JavaScript library, like a sortable list, a rich text editor or a map, can call a handler with its own data. Put an `onCall` handler on an element, and dispatch a `phem:call` event on it or inside it. The handler gets the event's detail in `$e->detail`:
+To send data from a JavaScript editor, map or sortable list, put `onCall` on an element. Dispatch `phem:call` from that element or one of its children. The PHP handler receives the data in `$e->detail`.
 
 ```php
 #[Component]
@@ -991,7 +992,7 @@ A `mount()` test runs the events in the test process, so the same call throws th
 
 ## Load More When an Element Comes Into View
 
-Put an `onVisible` handler on an element, and the browser sends the event when the element scrolls into view. Place it after the last item for an infinite scroll, and remove it when there's nothing left:
+To load the next page of a list as the user scrolls, put `onVisible` on an element after the last row. The browser sends the event when that element comes into view. Remove the element when there are no more rows.
 
 ```php
 #[Component]
@@ -1034,7 +1035,7 @@ For a long list whose items stay in the browser, use a feed (see [Load older ite
 
 ## Poll the Server
 
-Put an `onPoll` handler and a `phem:poll` interval in milliseconds on an element, and the browser sends the event at that interval. Use it for a status or a "last seen" value when the app has no Mercure hub (see [Real-time updates](real-time.md)):
+To refresh a status periodically without a [Mercure hub](real-time.md), set `onPoll` to the handler and `phem:poll` to the interval in milliseconds.
 
 ```php
 #[Component]

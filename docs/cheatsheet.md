@@ -1,10 +1,10 @@
 # Phem Cheatsheet
 
-The `.phem` syntax and the rules that are easy to break, on one short page. A coding agent can read it before each task with `phemc docs cheatsheet`. For the full syntax, see [The `.phem` syntax](syntax.md), and for the reasons behind the rules, see [Design components that fit how Phem works](principles.md).
+Look up common `.phem` patterns here or run `phemc docs cheatsheet` in your terminal. See the [syntax reference](syntax.md) for all the rules and [component design](principles.md) for when to use each pattern.
 
 ## Write a File
 
-A `.phem` file opens with `<?phem` and is PHP with markup literals. Pick the smallest form that does the job:
+Start with `<?phem`. Use a function for markup, a class for state and handlers, and `#[Page]` for a URL.
 
 ```php
 <?phem
@@ -56,15 +56,15 @@ function CounterPage(): Node
 |---|---|
 | `<div>`, `<Card />`, `<Ui\Card />` | A lowercase tag is HTML. A capitalized or qualified tag is a component |
 | `<br />`, `<img ... />` | Close every tag, void elements included |
-| `<>...</>` | A fragment: markup returns one root |
-| `return (<div>...</div>);` | Wrap multi-line markup in parentheses |
+| `<>...</>` | Group siblings in a fragment to return a single root |
+| `return (<div>...</div>);` | Parentheses are optional and help group multiline markup |
 | `className`, `htmlFor` | The `class` and `for` attributes |
-| `{{ user.name }}` | Twig. `$user` in PHP is `user` in markup |
+| `{{ user.name }}` | Read `$user` as `user` in Twig |
 | `attr={{ expr }}` | The value. `null` and `false` remove the attribute |
 | `attr="text {{ expr }}"` | A string with the value in it |
 | `{{ ...rest }}` | Spreads a hash of attributes. A later attribute replaces an earlier one |
 | `{% if x %}...{% endif %}`, `{{ x and <A /> }}`, `{{ x ? <A /> : <B /> }}` | Conditions |
-| `{% for i in items %}<li key={{ i.id }}>...</li>{% endfor %}` | A list. Give each item a `key` |
+| `{% for i in items %}<li key={{ i.id }}>...</li>{% endfor %}` | Use a stable key so Phem can match each item after the list changes |
 | `<Card.footer>...</Card.footer>` or `footer={{ <em>...</em> }}` | A named slot: an `Html` prop |
 | `onClick={{ save }}`, `onClick={{ remove(item) }}` | A server handler. A call runs on the click, not during the render |
 | `phem:bind={{ query }}` | Binds a field to a `#[State]` property or a `Bound` prop |
