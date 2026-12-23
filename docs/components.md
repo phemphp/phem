@@ -588,7 +588,7 @@ The property can be a string, int, float, bool, backed enum, or an array of them
 
 The query string comes from the user, so don't trust it. A value that doesn't fit the type is ignored, and the property keeps its value. That includes text that isn't valid UTF-8 and a number too large for a float, like `?min=1e999`. Phem throws a `LogicException` for a `#[Url]` property that isn't `#[State]`, for an invalid key or type, for an `except` value that doesn't fit the type, and for two properties with the same key.
 
-For a list that sorts, searches and pages with `#[Url]` state, see [Build a Data Table](ui.md#build-a-data-table).
+The [Table example](https://phem.dev/ui/table/#server-data) uses `#[Url]` to keep the sort order, search query, and current page in the URL.
 
 ## Give a Component Variants
 
