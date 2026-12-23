@@ -1,0 +1,116 @@
+<?phem
+
+namespace Phem\Ui\Examples;
+
+use Phem\Attribute\Component;
+use Phem\Node;
+use Phem\Ui\{Checkbox, Field, Input};
+
+use function Phem\Ui\{CheckboxIndicator, FieldControl, FieldLabel, Label};
+
+/**
+ * Renders an accessible label associated with controls. Give it the `id` of the control in
+ * `htmlFor`.
+ */
+#[Component]
+function LabelHeroDemo(): Node
+{
+    return (
+        <div className="flex w-64 flex-col gap-1">
+            <Label htmlFor="label-email">Your email address</Label>
+            <Input id="label-email" type="email" placeholder="you@example.com" />
+        </div>
+    );
+}
+
+/**
+ * Checkbox: put the checkbox in the label. A click on the text checks it, with no `id`.
+ */
+#[Component]
+function LabelCheckboxDemo(): Node
+{
+    return (
+        <Label className="font-normal">
+            <Checkbox name="terms">
+                <CheckboxIndicator />
+            </Checkbox>
+            Accept terms and conditions
+        </Label>
+    );
+}
+
+/**
+ * Sibling control: a checkbox next to its label needs `nativeButton` and an `id`.
+ */
+#[Component]
+function LabelSiblingDemo(): Node
+{
+    return (
+        <div className="flex items-center gap-2">
+            <Checkbox id="label-updates" nativeButton>
+                <CheckboxIndicator />
+            </Checkbox>
+            <Label htmlFor="label-updates" className="font-normal">Send me product updates</Label>
+        </div>
+    );
+}
+
+/**
+ * Disabled: a label around a disabled control looks disabled. For a control before the label, add
+ * the `peer` class to the control. For a control after the label, add the `group` class and
+ * `data-disabled` to their parent.
+ */
+#[Component]
+function LabelDisabledDemo(): Node
+{
+    return (
+        <div className="flex w-64 flex-col gap-4">
+            <Label className="font-normal">
+                <Checkbox disabled>
+                    <CheckboxIndicator />
+                </Checkbox>
+                Around the control
+            </Label>
+            <div className="flex items-center gap-2">
+                <Checkbox id="label-disabled-before" nativeButton disabled className="peer">
+                    <CheckboxIndicator />
+                </Checkbox>
+                <Label htmlFor="label-disabled-before" className="font-normal">After the control</Label>
+            </div>
+            <div data-disabled="" className="group flex flex-col gap-1">
+                <Label htmlFor="label-disabled-after">Before the control</Label>
+                <Input id="label-disabled-after" disabled />
+            </div>
+        </div>
+    );
+}
+
+/**
+ * In a field: use `FieldLabel`. The field links it to the control, and it needs no `htmlFor`.
+ */
+#[Component]
+function LabelFieldDemo(): Node
+{
+    return (
+        <Field id="label-name">
+            <FieldLabel>Full name</FieldLabel>
+            <FieldControl placeholder="Ada Lovelace" />
+        </Field>
+    );
+}
+
+/**
+ * RTL: in a right-to-left text (`dir`), the checkbox is on the right of its text.
+ */
+#[Component]
+function LabelRtlDemo(): Node
+{
+    return (
+        <Label dir="rtl" className="font-normal">
+            <Checkbox>
+                <CheckboxIndicator />
+            </Checkbox>
+            قبول الشروط والأحكام
+        </Label>
+    );
+}

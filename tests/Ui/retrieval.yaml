@@ -62,6 +62,8 @@
   expect: [Phem\Ui\Skeleton]
 - query: loading indicator
   expect: [Phem\Ui\Spinner]
+- query: label for a control outside a field
+  expect: [Phem\Ui\Label]
 - query: status label or count
   expect: [Phem\Ui\Badge]
 - query: keyboard shortcut key

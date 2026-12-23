@@ -8,6 +8,13 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- A `Label` component in the Base UI components (`Phem\Ui\Label`): a label for a control outside a
+  `Field`. Base UI has none, so it follows the Label of shadcn/ui: a native
+  `<label data-slot="label">`, with the `id` of the control in `htmlFor` or with the control in it.
+  It looks disabled with a disabled control directly in it, after a disabled control with the `peer` class, and
+  in a parent with the `group` class and `data-disabled`. It shares its text classes with
+  `FieldLabel` (`Style::LABEL`), and the HTML of `FieldLabel` does not change. Its page has the
+  examples checkbox, sibling control, disabled, in a field and RTL. See "Names" in `docs/ui.md`.
 - Fix: the fallback of an avatar with a delay (`phem-avatar`, and `Avatar` in the Base UI
   components) always shows after its delay. When the timer fired a little before the clock showed
   the full delay, the fallback stayed hidden. A fallback that connects later with its own
