@@ -8,6 +8,8 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+## 0.31.0 (2026-12-23)
+
 - A `Label` component in the Base UI components (`Phem\Ui\Label`): a label for a control outside a
   `Field`. Base UI has none, so it follows the Label of shadcn/ui: a native
   `<label data-slot="label">`, with the `id` of the control in `htmlFor` or with the control in it.
