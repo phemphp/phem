@@ -2,11 +2,11 @@
 
 namespace Phem\Tests\Ui\App;
 
-use Phem\Attribute\{Component, State};
+use Phem\Attribute\{Component, Prop, State};
 use Phem\Node;
 
 use function Phem\Ui\{FieldControl, FieldDescription, FieldError, FieldLabel, Form, NumberField, NumberFieldDecrement, NumberFieldGroup, NumberFieldIncrement, NumberFieldInput, NumberFieldScrubArea, OTPField, OTPFieldInput, SliderControl, SliderIndicator, SliderThumb, SliderTrack, SliderValue};
-use Phem\Ui\{Field, Input, Slider};
+use Phem\Ui\{Field, Input, Slider, Textarea};
 
 #[Component]
 function FieldDemo(): Node
@@ -57,6 +57,62 @@ final class BoundInputDemo
     {
         return <Input phem:bind={{ name }} />;
     }
+}
+
+#[Component]
+final class BoundTextareaDemo
+{
+    #[State] public string $bio = '';
+    #[Prop] public string $text = 'Grace';
+
+    public function mount(): void
+    {
+        $this->bio = $this->text;
+    }
+
+    public function render(): Node
+    {
+        return <Textarea phem:bind={{ bio }} defaultValue="Ada" />;
+    }
+}
+
+#[Component]
+final class BoundTextareaFieldDemo
+{
+    #[State] public string $bio = 'Grace';
+
+    public function render(): Node
+    {
+        return (
+            <Field id="bio">
+                <FieldLabel>Bio</FieldLabel>
+                <Textarea id="own" phem:bind={{ bio }} />
+            </Field>
+        );
+    }
+}
+
+#[Component]
+function TextareaFieldDemo(): Node
+{
+    return (
+        <Field id="message">
+            <FieldLabel>Message</FieldLabel>
+            <Textarea name="message" defaultValue="Hello" />
+            <FieldDescription>We answer in one day.</FieldDescription>
+        </Field>
+    );
+}
+
+#[Component]
+function TextareaFieldWithNoIdDemo(): Node
+{
+    return (
+        <Field>
+            <FieldLabel>Message</FieldLabel>
+            <Textarea id="own" />
+        </Field>
+    );
 }
 
 #[Component]

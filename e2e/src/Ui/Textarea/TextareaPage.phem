@@ -1,0 +1,46 @@
+<?phem
+
+namespace App\Ui\Textarea;
+
+use Phem\Attribute\{Page, State};
+use Phem\{Head, Node};
+use Phem\Ui\Textarea;
+
+use function App\Ui\Layout\Document;
+
+// Textareas with a value that starts with a line break: the HTML parser removes a line break
+// directly after the start tag, so the value must keep its own.
+#[Page('/textarea')]
+final class TextareaPage
+{
+    #[State] public string $message = "\nGrace";
+    #[State] public int $saves = 0;
+
+    public function save(): void
+    {
+        ++$this->saves;
+    }
+
+    public function replace(): void
+    {
+        $this->message = "\nHopper";
+        ++$this->saves;
+    }
+
+    public function render(): Node
+    {
+        $default = "\nAda";
+
+        return (
+            <Document>
+                <Head><title>Textarea</title></Head>
+                <Textarea id="free" aria-label="Free" defaultValue={{ default }} />
+                <Textarea id="bound" aria-label="Bound" phem:bind={{ message }} />
+                <button id="save" onClick={{ save }}>Save</button>
+                <button id="replace" onClick={{ replace }}>Replace</button>
+                <output id="saves">{{ saves }}</output>
+                <output id="message">{{ message|json_encode }}</output>
+            </Document>
+        );
+    }
+}

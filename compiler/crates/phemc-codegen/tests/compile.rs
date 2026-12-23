@@ -1979,6 +1979,38 @@ fn an_optional_bound_prop_can_have_its_own_value() {
 }
 
 #[test]
+fn an_optional_bound_prop_can_have_its_own_textarea_text() {
+    let field = |ty: &str, text: &str| format!("<?phem\n#[\\Phem\\Attribute\\Component]\nfunction Field({ty} $value = null, string $initial = '') {{ return <textarea phem:bind={{{{ value }}}}>{text}</textarea>; }}\n");
+    let twig = |text: &str| {
+        let (out, diags) = compile(vec![SourceInput::app("Field.phem", field("?\\Phem\\Bound", text))]);
+        assert!(diags.iter().all(|f| f.diags.is_empty()), "unexpected diagnostics");
+
+        out.expect("output").files[0].templates[0].content.clone()
+    };
+
+    // The line break is before the `{% if %}`: Twig removes a line break directly after a tag.
+    let expr = twig("{{ initial }}");
+    assert!(expr.contains(">\n{% if value is null %}{{ initial }}{% else %}{{ phem_bind_value(value) }}{% endif %}</textarea>"), "{expr}");
+
+    let text = twig("Hello");
+    assert!(text.contains(">\n{% if value is null %}Hello{% else %}{{ phem_bind_value(value) }}{% endif %}</textarea>"), "{text}");
+
+    for blank in ["", " ", "\n    "] {
+        let twig = twig(blank);
+        assert!(twig.contains(">\n{{ phem_bind_value(value) }}</textarea>"), "{twig}");
+        assert!(!twig.contains("{% if"), "no text, so no default: {twig}");
+    }
+
+    // A class component has the same rule.
+    let class = |ty: &str| format!("<?phem\n#[\\Phem\\Attribute\\Component]\nfinal class Field {{\n    #[\\Phem\\Attribute\\Prop] public {ty} $value;\n    public function render() {{ return <textarea phem:bind={{{{ value }}}}>Hello</textarea>; }}\n}}\n");
+    assert_eq!(codes(&class("?\\Phem\\Bound")), Vec::<&str>::new());
+    assert_eq!(codes(&class("\\Phem\\Bound")), ["E033"]);
+
+    // A Bound prop that is not optional always binds: the property gives the text.
+    assert_eq!(codes(&field("\\Phem\\Bound", "{{ initial }}").replace(" = null", "")), ["E033"]);
+}
+
+#[test]
 fn a_class_or_a_function_with_a_reserved_name_is_an_error() {
     let class = "<?phem\nnamespace App;\nuse Phem\\Attribute\\Component;\n#[Component]\nfinal class Switch {\n    public function render() { return <button>On</button>; }\n}\n";
     assert_eq!(codes(class), ["E068"]);

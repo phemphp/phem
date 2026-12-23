@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.31.0
+
+- A bound `<textarea>` can have a text when its `Bound` prop is optional (`?Bound $value = null`):
+  the language server reports E033 only for the other bound textareas, and its help says how to
+  give a default text.
+
 ## 0.30.1
 
 - A `@param` tag with a callable type that names its parameters

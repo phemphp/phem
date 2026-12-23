@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace Phem\Tests\Runtime;
 
+use Dom\HTMLDocument;
 use Phem\Attribute\State;
 use Phem\Bound;
 use Phem\Dom\Attributes;
@@ -392,6 +393,14 @@ final class BindTest extends TestCase
         self::assertMatchesRegularExpression('/<input type="checkbox" name="agree"\s+checked>/', $html, 'a null Bound prop: its own checked');
         self::assertDoesNotMatchRegularExpression('/name="search"[^>]*value="all"/', $html, 'a bound field ignores its own value');
         self::assertSame($fiber.'.note', self::bindKey($html, 'search'), 'an optional Bound prop with `phem:bind`');
+
+        // The text of a textarea is its default. HTML removes the line break after the start tag, so
+        // a value that starts with a line break keeps its own.
+        self::assertMatchesRegularExpression('/<textarea name="freeBio"\s*>\nAbout me<\/textarea>/', $html, 'a null Bound prop: its own text');
+        self::assertMatchesRegularExpression('/<textarea name="boundBio"[^>]*>\n\nHi<\/textarea>/', $html, 'a bound textarea ignores its own text');
+        self::assertSame($fiber.'.bio', self::bindKey($html, 'boundBio'));
+        $document = HTMLDocument::createFromString($html, \LIBXML_NOERROR);
+        self::assertSame("\nHi", $document->querySelector('textarea[name="boundBio"]')?->textContent);
 
         $response = $this->event('/bind-child', ['state' => $state, 'signature' => $signature, 'handler' => $save, 'event' => ['type' => 'submit'], 'bound' => [
             $email => 'ada@example.com',
