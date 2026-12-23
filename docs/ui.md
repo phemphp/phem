@@ -578,6 +578,54 @@ To show a spinner only while a handler runs, wrap it in an element with [`phem:l
 
 The icon is a ring with a gap where shadcn uses the spokes of Lucide's loader. It's also available on its own as `SpinnerIcon`, which is decorative and doesn't turn.
 
+Base UI has no label outside a field, so `Label` follows [shadcn/ui](https://ui.shadcn.com/docs/components/base/label). It's a native `<label>` with no controller. Pass the `id` of the control as `htmlFor`, or put the control inside the label:
+
+```php
+use Phem\Ui\{Checkbox, Input};
+use function Phem\Ui\{CheckboxIndicator, Label};
+
+<Label htmlFor="email">Your email address</Label>
+<Input id="email" type="email" />
+
+<Label className="font-normal">
+    <Checkbox name="terms"><CheckboxIndicator /></Checkbox>
+    Accept terms and conditions
+</Label>
+```
+
+The first label renders:
+
+```html
+<label data-slot="label" class="text-sm font-bold text-foreground data-disabled:text-disabled-foreground data-disabled:opacity-(--disabled-opacity) flex items-center gap-2 select-none has-[&gt;[data-disabled]]:text-[color-mix(in_oklab,var(--disabled-foreground,var(--muted-foreground))_calc(var(--disabled-opacity,1)*100%),transparent)] peer-data-disabled:text-disabled-foreground peer-data-disabled:opacity-(--disabled-opacity) group-data-disabled:text-disabled-foreground group-data-disabled:opacity-(--disabled-opacity)" for="email">Your email address</label>
+```
+
+A click on the first label focuses the input, and a click on the second one checks the checkbox. In a `Field`, use `FieldLabel` instead: the field links it to the control for you.
+
+A `Checkbox`, a `Radio` or a `SwitchRoot` renders a `<span>`, which `htmlFor` can't point to. When the label sits next to one of them rather than around it, give the control `nativeButton` and an `id`:
+
+```php
+<Checkbox id="updates" nativeButton><CheckboxIndicator /></Checkbox>
+<Label htmlFor="updates" className="font-normal">Send me product updates</Label>
+```
+
+A label looks disabled on its own when the disabled control is directly inside it. When they're siblings, CSS needs a hint, and it depends on which comes first. If the control does, add `peer` to it. If the label does, add `group` and `data-disabled` to their parent:
+
+```php
+<div className="flex items-center gap-2">
+    <Checkbox id="updates" nativeButton disabled className="peer"><CheckboxIndicator /></Checkbox>
+    <Label htmlFor="updates" className="font-normal">Send me product updates</Label>
+</div>
+
+<div data-disabled="" className="group flex flex-col gap-1">
+    <Label htmlFor="email">Your email address</Label>
+    <Input id="email" disabled />
+</div>
+```
+
+These hints only change how the label looks. The control still needs its own `disabled`.
+
+Three things differ from shadcn. The text is bold, like `FieldLabel`, so add `font-normal` next to a checkbox or a switch. The disabled look follows `data-disabled` instead of `:disabled`, which never matches a `<span>`. And no control has the `peer` class by default, so you add it where you need it.
+
 Base UI has no carousel, so `Carousel` follows [shadcn/ui](https://ui.shadcn.com/docs/components/base/carousel) as well: `Carousel`, `CarouselContent`, `CarouselItem`, `CarouselPrevious` and `CarouselNext`, plus `CarouselCurrent` and `CarouselCount` for a "Slide 2 of 5" status. Unlike the others it needs a controller, `carousel`. shadcn builds on Embla; here the slides sit in a native scroll container with CSS scroll snap, and [`phem-carousel`](controllers.md#scroll-through-slides-in-a-carousel) adds the buttons, the arrow keys, the mouse drag and the autoplay:
 
 ```php

@@ -1,0 +1,29 @@
+<?phem
+
+namespace Phem\Ui;
+
+use Phem\Attribute\Component;
+use Phem\{Html, Node};
+
+/**
+ * A label for a control outside a Field: the Label of shadcn/ui (Base UI has none). In a Field,
+ * use FieldLabel.
+ *
+ * Give it the `id` of the control in `htmlFor`, or put the control in it. A Checkbox, a Radio or a
+ * Switch next to its label needs `nativeButton` and an `id`.
+ *
+ * A label looks disabled when a direct child is a disabled control. For a control before the label,
+ * add the `peer` class to the control. For a control after the label, add the `group` class and
+ * `data-disabled` to their parent.
+ *
+ * @param ?Html $children The text of the label, and the control when the label is around it.
+ * @aliases caption, control label, input label
+ */
+#[Component]
+function Label(?Html $children = null, mixed ...$rest): Node
+{
+    // Around a control, only the text is dimmed: an opacity here would also dim the control.
+    $base = Style::LABEL.' flex items-center gap-2 select-none has-[>[data-disabled]]:text-[color-mix(in_oklab,var(--disabled-foreground,var(--muted-foreground))_calc(var(--disabled-opacity,1)*100%),transparent)] peer-data-disabled:text-disabled-foreground peer-data-disabled:opacity-(--disabled-opacity) group-data-disabled:text-disabled-foreground group-data-disabled:opacity-(--disabled-opacity)';
+
+    return <label data-slot="label" className={{ classes(base) }} {{ ...rest }}>{{ children }}</label>;
+}

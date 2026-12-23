@@ -32,7 +32,7 @@ Then the session also changes `docs/controllers.md` and runs `make test`.
 
 ## Progress
 
-3 of 26 done. The 3 items of "To decide" are not in this count.
+4 of 26 done. The 3 items of "To decide" are not in this count.
 
 ## Phase 1: static components (no controller)
 
@@ -41,7 +41,7 @@ These components render native elements with classes. Each one is a short sessio
 - [x] **Badge** (`badge`): a label for a status or a count. Variants: default, secondary, destructive, outline. Must also work as a link.
 - [x] **Kbd** (`kbd`): a keyboard key, and `KbdGroup` for a shortcut.
 - [x] **Spinner** (`spinner`): a loading indicator. Add the icon to `Icons.phem`. Check if `ComboboxSpinner` can use it.
-- [ ] **Label** (`label`): a `<label>` for a control outside a `Field`. Share the classes with `FieldLabel`.
+- [x] **Label** (`label`): a `<label>` for a control outside a `Field`. Share the classes with `FieldLabel`.
 - [ ] **Textarea** (`textarea`): a multi-line input. Must work in a `Field` and with `phem:bind`.
 - [ ] **Alert** (`alert`): `Alert`, `AlertTitle`, `AlertDescription`, with an icon slot and a destructive variant.
 - [ ] **Card** (`card`): `Card`, `CardHeader`, `CardTitle`, `CardDescription`, `CardAction`, `CardContent`, `CardFooter`.

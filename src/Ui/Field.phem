@@ -80,8 +80,9 @@ function FieldLabel(#[Context] ?Field $field = null, ?Html $children = null, mix
 {
     // With the stable id, the controller gives the `for` when the field has a control.
     $for = null !== $field?->id ? $field->partId('control') : null;
+    $base = Style::LABEL;
 
-    return <label data-slot="field-label" htmlFor={{ for }} data-phem-field-target="label" className={{ classes('text-sm font-bold text-foreground data-disabled:text-disabled-foreground data-disabled:opacity-(--disabled-opacity)') }} {{ ...rest }}>{{ children }}</label>;
+    return <label data-slot="field-label" htmlFor={{ for }} data-phem-field-target="label" className={{ classes(base) }} {{ ...rest }}>{{ children }}</label>;
 }
 
 /**

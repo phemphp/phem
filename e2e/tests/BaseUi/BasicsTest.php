@@ -282,6 +282,94 @@ final class BasicsTest extends BaseUiTestCase
         expect($region->locator('[data-slot="spinner"]'))->toBeHidden();
     }
 
+    public function testLabel(): void
+    {
+        $page = $this->visitComponent('label');
+
+        // A click on the text gives the focus to the control, and the text is its name.
+        $demo = $page->getByRole('region', ['name' => 'Demo']);
+        $text = $demo->getByText('Your email address');
+        $text->click();
+        expect($demo->getByRole('textbox', ['name' => 'Your email address']))->toBeFocused();
+
+        // A checkbox in the label, and a checkbox next to the label.
+        $around = $page->getByRole('region', ['name' => 'Checkbox', 'exact' => true]);
+        $around->getByText('Accept terms and conditions')->click();
+        expect($around->getByRole('checkbox', ['name' => 'Accept terms and conditions']))->toHaveAttribute('aria-checked', 'true');
+
+        $sibling = $page->getByRole('region', ['name' => 'Sibling control', 'exact' => true]);
+        $sibling->getByText('Send me product updates')->click();
+        expect($sibling->getByRole('checkbox', ['name' => 'Send me product updates']))->toHaveAttribute('aria-checked', 'true');
+
+        // The label of a disabled control looks disabled: around, after and before the control.
+        $disabled = $page->getByRole('region', ['name' => 'Disabled', 'exact' => true]);
+        // The pixel of a color: the browser writes the same color in more than one format.
+        $pixel = <<<'JS'
+            el => {
+                const context = document.createElement('canvas').getContext('2d')
+                context.fillStyle = getComputedStyle(el).color
+                context.fillRect(0, 0, 1, 1)
+
+                return [...context.getImageData(0, 0, 1, 1).data].join()
+            }
+            JS;
+        $color = $disabled->evaluate(<<<JS
+            el => {
+                const probe = el.appendChild(document.createElement('span'))
+                probe.style.color = 'var(--disabled-foreground, var(--muted-foreground))'
+                const color = ({$pixel})(probe)
+                probe.remove()
+
+                return color
+            }
+            JS);
+        self::assertNotSame($color, $text->evaluate($pixel));
+
+        foreach (['Around the control', 'After the control', 'Before the control'] as $label) {
+            self::assertSame($color, $disabled->getByText($label)->evaluate($pixel), $label);
+        }
+
+        // With an opacity in the theme, the label dims its text but not the control in it, which
+        // has its own opacity.
+        $disabled->evaluate("el => el.style.setProperty('--disabled-opacity', '0.5')");
+        $label = $disabled->getByText('Around the control');
+        expect($label)->toHaveCSS('opacity', '1');
+        self::assertMatchesRegularExpression('/,12[78]$/', $label->evaluate($pixel));
+        expect($disabled->getByText('After the control'))->toHaveCSS('opacity', '0.5');
+        expect($disabled->getByText('Before the control'))->toHaveCSS('opacity', '0.5');
+
+        // A disabled part of an enabled control, for example an item of a select, changes nothing.
+        $enabled = $around->getByText('Accept terms and conditions');
+        $before = $enabled->evaluate($pixel);
+        $enabled->evaluate("el => el.querySelector('[role=checkbox]').appendChild(document.createElement('span')).setAttribute('data-disabled', '')");
+        self::assertSame($before, $enabled->evaluate($pixel));
+
+        // A click on the label of a disabled checkbox does not check it. The enabled
+        // checkbox changes after these clicks: the browser is done with them.
+        $disabled->getByText('Around the control')->click(['force' => true]);
+        $disabled->getByText('After the control')->click(['force' => true]);
+        $around->getByText('Accept terms and conditions')->click();
+        expect($around->getByRole('checkbox'))->toHaveAttribute('aria-checked', 'false');
+        expect($disabled->getByRole('checkbox', ['name' => 'Around the control']))->toHaveAttribute('aria-checked', 'false');
+        expect($disabled->getByRole('checkbox', ['name' => 'After the control']))->toHaveAttribute('aria-checked', 'false');
+
+        // The field links its label to its control.
+        $field = $page->getByRole('region', ['name' => 'In a field', 'exact' => true]);
+        $field->getByText('Full name')->click();
+        expect($field->getByRole('textbox', ['name' => 'Full name']))->toBeFocused();
+
+        // In a right-to-left text, the checkbox is on the right of its text.
+        $rtl = $page->getByRole('region', ['name' => 'RTL', 'exact' => true])->locator('[data-slot="label"]');
+        self::assertTrue($rtl->evaluate(<<<'JS'
+            el => {
+                const range = document.createRange()
+                range.selectNodeContents([...el.childNodes].findLast(node => node.nodeType === Node.TEXT_NODE && node.data.trim()))
+
+                return el.querySelector('[role="checkbox"]').getBoundingClientRect().left >= range.getBoundingClientRect().right
+            }
+            JS));
+    }
+
     public function testFieldset(): void
     {
         $page = $this->visitComponent('fieldset');
