@@ -1,14 +1,14 @@
 # Show Custom Error Pages
 
-When a request fails with a 404 or a 500, Symfony renders an error page. Add `#[ErrorPage]` to a function, and Phem renders that page instead, with your components and your app's document.
+Use `#[ErrorPage]` to show your own layout and components when a request fails with an HTTP error such as 404 or 500.
 
-Error pages are for requests that fail. When one part of a page fails, use an [`<ErrorBoundary>`](resilience.md#show-a-fallback-when-part-of-the-page-fails). When an event fails, see [Failed events](failed-events.md#an-event-fails-and-the-page-doesnt-change).
+For example, if a page or component throws `NotFoundHttpException` in `mount()`, Symfony [returns HTTP 404](pages.md#fail-a-page-with-an-http-status) and Phem displays the matching error page.
 
-An HTTP exception that the page or any of its components throws in `mount()`, such as a `NotFoundHttpException`, fails the request with its status, so the error page of that status shows (see [Fail a page with an HTTP status](pages.md#fail-a-page-with-an-http-status)).
+If only one component fails, [show a fallback with `<ErrorBoundary>`](resilience.md#show-a-fallback-when-part-of-the-page-fails). If a click or submission fails on an open page, see [failed events](failed-events.md#an-event-fails-and-the-page-doesnt-change).
 
 ## Add One Page for Every Error
 
-Add `#[ErrorPage]` to a function in a `.phem` file. Like a `#[Page]` function, it doesn't need `#[Component]`:
+Add `#[ErrorPage]` to a function in a `.phem` file. You can omit `#[Component]`.
 
 ```php
 <?phem

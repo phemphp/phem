@@ -1,12 +1,12 @@
 # Troubleshoot Failed Events and Limits
 
-Find the symptom you see below: each section explains the likely cause and how to fix it. For the page the browser shows when a whole request fails with a 404 or a 500, see [Error pages](error-pages.md).
+Start with the failed request in your browser's Network tab. Check its status code and whether the browser retried the event or reloaded the page.
 
 ## An Event Fails and the Page Doesn't Change
 
-When the server answers an event with an error status, like a `500` or a `403`, the browser keeps the page as it was and shows a message at the bottom: "Something went wrong. Please try again." Clicking the message closes it.
+If an event returns an error such as `500` or `403`, the page stays as it was. A message appears at the bottom of the page. Click **Something went wrong. Please try again.** to dismiss it.
 
-To find out why the handler failed, check the server log. The browser console also logs each failure as `[phem] event failed`, with the status and the response body.
+Look for `[phem] event failed` in the browser console to see the status and response body. Check the server log for the exception. If the initial page request failed, see [error pages](error-pages.md).
 
 ### Change the Default Error Message
 
@@ -37,15 +37,17 @@ The built-in [toasts](controllers.md#show-toast-messages) listen to `phem:error`
 
 ## An Event Fails on an Unstable Network
 
-A network error, a `502` or a `503` can be temporary, so the browser retries the event before it reports a failure. It tries up to 3 more times, waiting 500 ms, 1 s, then 2 s, or longer if the response has a `Retry-After` header. A `Retry-After` of more than 30 seconds, like a maintenance page, fails the event right away instead. While the browser is offline, it waits for the connection to come back, and that wait doesn't count as a try. When the last try fails, you get `phem:error`.
+The browser retries network errors, `502` and `503` responses up to three times. It waits 500 ms, then 1 second, then 2 seconds. A longer `Retry-After` takes precedence. If the header asks for more than 30 seconds, the event fails immediately.
 
-Events run one at a time, so a server that never answers would hold up every event after it. The browser stops waiting after 30 seconds and the event fails with `phem:error`. It doesn't retry it, because the server may still be running the handler. If a handler needs longer, raise the limit on `<Root>`, or set it to `0` to wait as long as it takes:
+Time spent offline doesn't count as a retry. The browser waits for the connection to return. If the final attempt fails, it dispatches `phem:error`.
+
+A request that times out is different. After 30 seconds, the browser stops waiting and reports `phem:error` so the next event can run. It doesn't retry because the handler may still be running. To allow two minutes, set the timeout on `<Root>` in milliseconds. Use `0` to disable the timeout.
 
 ```html
 <Root data-phem-timeout-value={{ 120000 }}>
 ```
 
-An event that sends files has no time limit, since a large upload on a slow connection can take minutes. For a [`#[Streamed]` handler](events.md#stream-a-handlers-output), the limit is the longest wait for the next chunk, so a long stream doesn't time out as long as it keeps sending.
+File uploads have no event timeout. For [streamed handlers](events.md#stream-a-handlers-output), the timeout applies between chunks. The stream can run longer as long as it keeps sending data.
 
 To change the number of retries or the first wait, set these values on `<Root>`:
 
@@ -57,9 +59,9 @@ With these values, the browser tries 5 more times and waits 1 s, 2 s, 4 s, 8 s, 
 
 ### A Handler Runs Two Times
 
-If the connection drops while the response is on its way back, the handler has already run, but the browser can't tell that apart from a request that never arrived. It retries, and the handler runs a second time.
+If the connection drops after the handler saves a change, the browser never sees the response. A retry can then apply the same change twice.
 
-Make handlers safe to run again: check whether the change is already done before you make it. If you can't, turn the retries off for the page:
+Check whether the change has already been saved before applying it again. If you can't make the handler safe to repeat, turn off retries for the page.
 
 ```html
 <Root data-phem-retries-value={{ 0 }}>
@@ -134,18 +136,18 @@ Keep these limits in mind:
 
 ## The Page Reloads After an Event
 
-When the server can't use the state the browser sent, it answers `409` and the browser reloads the page. That reload is the fix, so there's no `phem:error`. The usual causes:
+When Phem can't restore the page state, it returns `409`. The browser reloads to get fresh state without dispatching `phem:error`. Check for these causes.
 
-- **You deployed or changed `phem.secret`**, so the state's signature isn't valid any more.
+- **The signing key changed.** Check that every server uses the same `phem.secret` after a deploy.
 - **The state is too old.** It's older than `phem.state_max_age` (one hour by default).
 - **The session changed** since the page loaded, for example after a login or logout (`phem.state_bind_session`, on by default).
 - **The state belongs to another URL** of the same page, like `/items/3` instead of `/items/4`.
 - **An entity of the route was deleted**, so the reload shows the 404 page.
 - **The page's component tree changed**, for example after a deploy.
-- **A component's properties changed** in a deploy, and the old state doesn't fit them any more, for example a value whose enum case you removed. Phem logs a warning with the cause. If every event of a page reloads it, check that log: a state that your own code can't restore (a `#[State]` object the serializer can't rebuild) gives the same reload.
+- **The component can no longer read its state.** You may have removed an enum case or changed a property type. If the page reloads on every event, check the server log for a warning about a value the Serializer can't restore.
 - **The handler isn't on the page any more**, for example a row that another user removed, or a feed item that's gone.
 
-A reload loses anything the user typed and didn't save. If users leave pages open for a long time, raise `phem.state_max_age`, or set it to `0` for no limit:
+Reloading discards unsaved edits. If the state is expiring while users work, increase `phem.state_max_age`. The example allows seven days. A value of `0` disables expiry.
 
 ```yaml
 # config/packages/phem.yaml
@@ -165,7 +167,7 @@ The event body is larger than `phem.max_event_size` (1 MB by default, `0` for no
 
 Every event must be able to carry the full state, in case the [state cache](#an-event-makes-two-requests) has lost it. When the state can't fit, Phem throws a `LogicException` in debug mode and logs an error in production. The message names the page, the state's size, and its largest entry.
 
-Keep less in `#[State]`: store an id and load the rows in `render()`. If the state really must be large, raise the limit:
+Start with the largest entry. Keep an ID in `#[State]` and load the records you need in `mount()` or a handler. For long lists, consider a [feed](feeds.md). If the state still needs more room, increase the limit.
 
 ```yaml
 # config/packages/phem.yaml
@@ -179,11 +181,11 @@ Uploaded files have their own limit, `phem.max_upload_size` (8 MB by default), a
 
 ## An Event Makes Two Requests
 
-You see a `409` in the network tab, then the same event again. That's a state cache miss, and it's expected.
+A `409` followed by a successful retry usually means the server couldn't find the cached state. The handler still runs only once.
 
-For a state of 4 KB or more (`phem.state_cache_min_size`), the server keeps the state in the `cache.phem.state` pool, and events send only its signature. If the pool has dropped the state, the server answers `409` before the handler runs, and the browser resends the event with the full state. The handler still runs once.
+By default, Phem caches state of 4,096 bytes or more (`phem.state_cache_min_size`) in `cache.phem.state`. The browser can then send just the signature. If the entry is missing, Phem returns `409` before calling the handler, and the browser retries with the full state.
 
-The pool loses states when it evicts entries, when the server restarts, or when the event reaches another server. Use a pool like Redis or APCu, and with more than one server, one that they all share:
+Entries can disappear after eviction or a restart. If requests can reach different servers, use a shared cache such as Redis.
 
 ```yaml
 # config/packages/cache.yaml
@@ -203,26 +205,26 @@ A `#[RateLimit]` on the page or the handler dropped the event: the handler didn'
 
 ## An Event Fails With a 400, 403, 405 or 415
 
-Phem's browser client doesn't send these. Look for a proxy, a script or a test that sends events with a different body or headers:
+Check the request headers, payload and server log. A proxy, a custom client or a test can change the request. For a `403`, also check the [page and handler permissions](security.md).
 
 | Status | Cause |
 | --- | --- |
 | `400` | The body isn't valid: not JSON, nested deeper than 8 levels, no handler, broken gzip, or files with no state. Also more than 100 stale components, 100 boundaries in one load or 100 feed items, or a feed item longer than 1024 bytes. Also a `#[MapDetail]` detail that isn't valid (see [Map the Detail to an Object](events.md#map-the-detail-to-an-object)) |
-| `403` | The event comes from another origin |
+| `403` | The event comes from another origin or the user lacks permission |
 | `405` | A `POST` to the page has no `X-Phem-Event` header, and the page's route doesn't accept `POST` |
 | `415` | The `Content-Type` isn't JSON or `multipart/form-data`, or the `Content-Encoding` isn't `gzip`. A body with files can't use `gzip` |
 
 ## Events Feel Slow
 
-Each event is a round trip: about 1 ms on the server, plus the network. For interactions that must respond instantly, like a menu that opens or a character counter, use a Stimulus controller (see [Client-side behavior](client-side.md)).
+A server event includes network and rendering time. Use the [Symfony profiler](debugging.md#inspect-requests-in-the-symfony-profiler) to see where the time goes. For menus and character counters, [handle the interaction in the browser](client-side.md).
 
 ### A Click in a Long List Is Slow
 
-An event renders every component on the path to its handler again, so a click on one row renders the whole list. The browser keeps the rows that didn't change, but the server still goes through all of them: on 5000 rows, a click takes about 46 ms. Paginate long lists.
+Phem may need to render the list around a clicked row even when only one row changes in the browser. Paginate the list or use a [feed](feeds.md) for a list that grows over time.
 
 ### A Deep Component Tree Is Slow
 
-Render time grows faster than the depth of the tree: 200 nested components take about 5 ms, 800 take about 45 ms. Real pages rarely go past 50 levels, where the cost is under 1 ms.
+Check the component tree in the profiler. If a click passes through many nested components, look for wrappers you can remove or simplify. Compare render times before and after the change.
 
 ## Limits Reference
 

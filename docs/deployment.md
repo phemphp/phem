@@ -1,36 +1,36 @@
 # Deploy a Phem App
 
-A compiled Phem app is a regular Symfony app, so you can serve it with [FrankenPHP](https://frankenphp.dev) or PHP-FPM. This page starts from an app made with [Getting started](quickstart.md), and every command runs from the app's root.
+Compile your `.phem` files and deploy the app with [FrankenPHP](https://frankenphp.dev) or PHP-FPM. Run the commands below from the root of your [Symfony project](quickstart.md).
 
 ## Serve the App
 
-With FrankenPHP, run this in the project directory:
+If your project has a `Caddyfile`, start FrankenPHP from the project directory.
 
 ```sh
 frankenphp run --config Caddyfile
 ```
 
-FrankenPHP runs `public/index.php` in worker mode: Symfony Runtime boots the kernel once and passes it many requests, resetting services (`kernel.reset`) between them. Caddy serves the files of `public/` at `/`. With PHP-FPM, use `public/index.php` as the front controller, as in any Symfony app.
+In worker mode, FrankenPHP runs `public/index.php` and boots Symfony once per worker. Between requests, Symfony resets services tagged with `kernel.reset`. Caddy serves static files from `public/`. For PHP-FPM, use `public/index.php` as the front controller.
 
-FrankenPHP also sends the `103 Early Hints` of the pages that [preload resources](pages.md#preload-resources), over HTTP/2 and HTTP/3, when `framework.trusted_hosts` is set. PHP-FPM doesn't send them, but the pages still have their `Link` header.
+For pages that [preload resources](pages.md#preload-resources), FrankenPHP can send `103 Early Hints` over HTTP/2 or HTTP/3 when `framework.trusted_hosts` is set. With PHP-FPM, the response still includes the `Link` header.
 
 `FRANKENPHP_WORKER_CONFIG` adds options to the worker. For example, `watch ./src/**/*.php` restarts the workers when a PHP class changes. For a loop that also rebuilds the `.phem` files, see [`phemc watch`](compiler.md#phemc-watch).
 
-Create the database before the first run, for example with `bin/console doctrine:schema:create` and `bin/console doctrine:fixtures:load`. In Docker, do it in the entrypoint, and only when the database doesn't exist yet.
+If your app uses a database, initialize it before serving requests. In Docker, run first-time setup in the entrypoint only when the database doesn't already exist.
 
 ### Turn Off Buffering for Streams
 
-A [`<Suspense>` page](resilience.md#load-slow-content-after-the-page) and a [`#[Streamed]` handler](events.md#stream-a-handlers-output) send their output in parts. Anything that buffers the response between PHP and the browser holds the parts back until the end, so the page shows them all at once:
+If a [`<Suspense>` page](resilience.md#load-slow-content-after-the-page) or [`#[Streamed]` handler](events.md#stream-a-handlers-output) delivers everything at once, check each layer between PHP and the browser for buffering.
 
 - PHP's `output_buffering` setting. Set it to `0` (or `Off`), or keep it small, as the parts flush it anyway.
 - A compression layer. Caddy's `encode` and FrankenPHP flush each part, but some proxies and CDNs compress the whole response first. Turn compression off for `text/event-stream` there.
 - nginx. Phem sends `X-Accel-Buffering: no` with its streams, so `proxy_buffering` and `fastcgi_buffering` don't hold them.
 
-A `#[Streamed]` handler can run for minutes. PHP's `max_execution_time` restarts at each chunk, but a proxy timeout such as nginx's `proxy_read_timeout` (60 seconds by default) counts the time between two parts, so keep it longer than the slowest gap between two chunks. The session stays locked while it runs, unless its handler doesn't lock (see [Stream a handler's output](events.md#stream-a-handlers-output)).
+For long streams, set proxy timeouts such as nginx's `proxy_read_timeout` above the longest gap between chunks. PHP resets `max_execution_time` for each chunk. If your session handler uses locking, the session stays locked while the stream runs. See [streaming a handler's output](events.md#stream-a-handlers-output).
 
 ## Build for Production
 
-In production, Symfony doesn't check its cache for changes, so rebuild the cache after every `phemc build`:
+Rebuild Symfony's production cache after each `phemc build`. Symfony skips file change checks in production.
 
 ```sh
 export APP_ENV=prod APP_DEBUG=0

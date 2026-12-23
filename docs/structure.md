@@ -1,10 +1,10 @@
 # Organize Your Project
 
-A Phem project is a regular Symfony app with `.phem` files in its source root. Here's what goes where, and how to arrange your pages and components in `src/Ui/`.
+Keep each page next to the components it uses. In a typical Symfony app, that means one folder per feature under `src/Ui/`.
 
 ## Project Layout
 
-The compiler only needs a source root (`src/` here), and the bundle only needs the output directory and the routes:
+By default, `phemc` reads `.phem` files from `src/` and writes compiled files to `var/phem/`. A project that uses FrankenPHP might look like this.
 
 ```text
 my-app/
@@ -29,7 +29,7 @@ my-app/
 
 If you use Doctrine, add DoctrineBundle to `config/bundles.php`. You'll need it for transactions, `#[Path]` entities and `#[Broadcast(on: …)]` entity refreshes.
 
-Your PHP classes live in the source root next to the `.phem` files:
+Your PHP classes and `.phem` files share the same source directory.
 
 ```text
 src/
@@ -46,11 +46,11 @@ src/
         └── Counter.phem       a component of the page
 ```
 
-These directories are only a convention. Any class with `#[Page]` and a `render()` method, or any function with `#[Page]`, is a page, in whatever `.phem` file under the source root. For the document component and its `<Root>`, see [The document of the pages](pages.md#wrap-the-pages-in-a-document). For the routes file, see [Route loading](pages.md#load-the-routes-of-the-pages).
+The directory names are conventions. Phem finds `#[Page]` functions and classes anywhere under the source root. See [how to wrap pages in a document](pages.md#wrap-the-pages-in-a-document) and [how Symfony loads page routes](pages.md#load-the-routes-of-the-pages).
 
 ## Organize the UI
 
-Put your `.phem` files in `src/Ui/` and group them by context (scientists, admin, checkout), not into `Component/` and `Page/` directories. The namespace follows the directory, so `src/Ui/Scientist/` is `App\Ui\Scientist`:
+Group pages by feature, such as scientists, administration or checkout. Match the namespace to the directory. For example, `src/Ui/Scientist/` maps to `App\Ui\Scientist`.
 
 ```text
 src/Ui/                      App\Ui
@@ -70,13 +70,12 @@ src/Ui/                      App\Ui
         └── UserForm.phem
 ```
 
-- **Pages** end with `Page` (`HomePage`, `ScientistPage`) and go in their context's directory. A page without a context, like the home page, stays in `src/Ui/`.
-- **A page's components** sit next to the page, in the same namespace. Their names have no suffix (`ScientistCard`, not `ScientistCardComponent`).
-- **Common components** used by more than one context, like a button or a badge, go in `src/Ui/Common/`.
-- **The layout**, the HTML document that wraps your pages, goes in `src/Ui/Layout/` (`Document`).
-- **Subcontexts** get their own directory when a context grows (`src/Ui/Admin/User/`).
+- End page names with `Page`. Keep `HomePage` in `src/Ui/` and put `ScientistPage` in `src/Ui/Scientist/`.
+- Give components short names like `ScientistCard`. Keep them alongside the pages that use them.
+- Put the shared `Document` in `src/Ui/Layout/` and reusable components like `Badge` in `src/Ui/Common/`.
+- Split a large feature into smaller directories as it grows, as in `Admin/User/`.
 
-Since a page and its components share a namespace, the page uses them without a `use` import. It only imports common and layout components. Here, `ScientistCard` resolves to `App\Ui\Scientist\ScientistCard`, and `Document` comes from `App\Ui\Layout`:
+`ScientistPage` can use `ScientistCard` directly because they share a namespace. It imports `Document` from `App\Ui\Layout`.
 
 ```php
 <?phem
@@ -104,5 +103,3 @@ final class ScientistPage
     }
 }
 ```
-
-When a second context starts using one of a page's components, move it to `src/Ui/Common/`.

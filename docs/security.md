@@ -1,10 +1,10 @@
 # Secure Events and State
 
-An event is just an HTTP request to your app, and a page's state comes back from the browser. So treat both the way you'd treat any request: check access on the server, and don't trust what the browser sends.
+Check permissions on the server for every event. Treat form values as user input and remember that a browser can resend an earlier copy of signed state.
 
 ## Protect Events With Your Access Rules
 
-An event is a `POST` request to its page's URL, so the page's access rules cover its events too: the firewall, `access_control` and `#[IsGranted]`. Each event also carries the page's route name (`_route`), so a rule on a route name works as well:
+Phem sends events as `POST` requests to the page's URL. The firewall, `access_control` and page-level `#[IsGranted]` rules apply. Each event also carries the page's `_route`, so you can protect a group of pages by route name.
 
 ```yaml
 # config/packages/security.yaml
@@ -13,13 +13,13 @@ security:
         - { route: '^admin_', roles: ROLE_ADMIN } # admin pages and their events
 ```
 
-This holds for pages imported with a prefix, a host or a name prefix, localized or not, and for pages in your route files (see [Route a page from a route file](pages.md#route-a-page-from-a-route-file)). Phem adds the event routes after all imports, with their final names.
+Phem registers event routes after Symfony has imported the page routes. Rules use the final route names, including prefixes and locales. This also works for routes with a host and [pages declared in route files](pages.md#route-a-page-from-a-route-file).
 
 Phem only accepts events from the same origin, so another site can't send one.
 
 ## Protect One Handler With `#[IsGranted]`
 
-A page's `#[IsGranted]` protects the page and all its events. To protect a single handler, put Symfony's `#[IsGranted]` on the method, as you would on a controller action:
+Put `#[IsGranted]` on a handler when only some visitors can use it. Here, anyone with access to the page can like a post, only editors can delete it, and a voter decides who can rename it.
 
 ```php
 use Symfony\Component\Security\Http\Attribute\IsGranted;
@@ -120,9 +120,13 @@ final class BoardPage
 }
 ```
 
-The URL `/p/acme` gives the voter the `Project` with the key `acme`, not the string. A user the voter accepts sees the board; anyone else gets a 403, or goes to the login page when they aren't logged in. The board's events get the same check, so a click on a project you can't see never reaches its handler. If no project has that key, the page is a 404 and the voter isn't called. An event of a page whose project was deleted gets no check either: the page reloads and shows its 404 (see [The Page Reloads After an Event](failed-events.md#the-page-reloads-after-an-event)).
+For `/p/acme`, the voter receives the `Project` identified by `acme`. It checks access to the page and its events before any handler runs. Denied users receive a 403 or a redirect to sign in. If the project is missing, Symfony returns a 404 without calling the voter. If it disappears after the page loads, [the next event reloads the page](failed-events.md#the-page-reloads-after-an-event).
 
-On a function page, the subject names a parameter with a route value (`function BoardPage(Project $project)`). The other properties of a page don't have their values yet when the check runs, so a subject can't name a `#[State]` or `#[Prop]` property; that's an error. A name that isn't a `#[Path]` or `#[Header]` property falls back to the controller's arguments (`request`) and then to the request attributes, as for a controller. An `Expression` or a closure gets the `#[Path]` and `#[Header]` values and the `request` argument as `args`, with no component. With `statusCode`, a denied request gets the exception of that status, such as a `NotFoundHttpException` for a 404.
+On a function page, use the route parameter name as the subject. For `function BoardPage(Project $project)`, that's `project`.
+
+On a class page, name a `#[Path]` or `#[Header]` property. `#[State]` and `#[Prop]` properties aren't available yet and cause an error. For other names, Phem checks the controller arguments (such as `request`), then the request attributes.
+
+An `Expression` or closure receives the path values, header values and `request` in `args`. The component isn't available. To return a specific HTTP error when access is denied, use `statusCode`. For example, `404` throws `NotFoundHttpException`.
 
 ## A Disabled Element Has No Handler
 
@@ -164,9 +168,9 @@ public function publish(): void
 ## Keep Security Decisions Out of the State
 
 > [!WARNING]
-> State is UI state, not trusted data. Phem signs it, so the browser can't forge a new one, but it can send back any older state the server signed. Keep limits and security decisions, such as attempt counts, votes and roles, in the database or the session.
+> Signing state detects changes to the data. A user can still resend an older signed copy. Check roles, remaining attempts and vote limits against the database or session each time the action runs.
 
-Two options limit how long and where a state can be reused:
+These defaults limit how long a signature works and which session can use it.
 
 ```yaml
 # config/packages/phem.yaml
@@ -175,13 +179,17 @@ phem:
     state_bind_session: true  # a state only works in its user's session
 ```
 
-These are the defaults. With them, a state that leaks, say in a log or a shared HAR file, works for an hour at most and only in its user's session. They don't stop users from replaying their own older states; only a check in the handler does that.
+By default, a signature expires after an hour. If the user leaves the page open longer than that, the next event reloads it. Increase `state_max_age` for longer sessions. A [Mercure hub token](real-time.md#set-up-the-mercure-hub-in-frankenphp) can also expire and trigger a reload without a user action.
 
-The same rule applies to a persistent layout (see [Keep a layout between visits](pages.md#keep-a-layout-between-visits)). The browser sends its signed state with each visit, and it can send an older one.
+With `state_bind_session` enabled, changing session IDs at login or logout invalidates state bound to the previous session. Open pages reload on their next event. Set this option to `false` only if you need to reuse state across sessions.
 
-`state_bind_session` doesn't start a session, so visitors without one get unbound states. A state rendered with a session that the page only reads, and that holds no data, also works without a session: Symfony sends no cookie for it, or clears the cookie of a session that expired on the server. It keeps working in that session if something fills it before the response ends, such as the security token of a remember-me login. When the session id changes, for example at login or logout, the user's older states stop working and open pages reload on their next event. Set it to `false` if states must work across sessions. Pages with `#[Cache]` never bind their state, because a shared cache gives the same state to every visitor (see [Know the Limits](caching.md#know-the-limits)).
+Session binding has three exceptions.
 
-A page left open longer than `state_max_age` reloads on its next event. A page with real-time updates also reloads when its hub token expires, even with no event (see [Set Up the Mercure Hub in FrankenPHP](real-time.md#set-up-the-mercure-hub-in-frankenphp)). Raise `state_max_age` for pages users keep open.
+- Phem doesn't start a session to sign state. A visitor without a session gets unbound state.
+- If the page only reads an empty session, Symfony may omit or clear its cookie. The state also works without that cookie. It stays valid in the session if data arrives before the response ends, for example during a remember-me login.
+- [Shared cached pages](caching.md#know-the-limits) serve the same state to all visitors, so Phem never binds it to a session.
+
+These settings don't prevent users from replaying their own state while it's valid. The same applies to a [persistent layout](pages.md#keep-a-layout-between-visits), which sends its state on each visit.
 
 ## Sign In With a Login Form
 
@@ -333,7 +341,12 @@ This also works with `clear_site_data` on the firewall's logout. When the logout
 > [!TIP]
 > Turbo prefetches a link when the pointer rests on it, so a plain `GET` logout link can log the user out on hover. Add `phem:prefetch={{ false }}` to the link (see [Prefetch the linked page](pages.md#prefetch-the-linked-page)), or log out with a form.
 
-A page with `#[Page(offline: true)]` doesn't get `no-store`, because the service worker must keep its copy. Neither does a response with Symfony's `Symfony-Session-NoAutoCacheControl` header: it keeps its own `Cache-Control`. Turn `no-store` off everywhere with `private_pages_no_store: false`. It has a cost: Chromium doesn't keep a `no-store` page in its back/forward cache, so a full page load back to it asks the server again. Turbo visits don't use that cache. A form with a CSRF token uses the session too, so a page with such a form gets `no-store` even for an anonymous visitor.
+A page that uses the session gets `no-store` even for anonymous visitors, for example when a form uses a CSRF token. There are two exceptions.
+
+- `#[Page(offline: true)]` lets the service worker keep a copy.
+- A response with Symfony's `Symfony-Session-NoAutoCacheControl` header keeps its own `Cache-Control`.
+
+Chromium skips the back/forward cache for `no-store` pages, so returning through a full page load makes another request. Turbo visits don't use that cache. Set `private_pages_no_store: false` to disable this behavior across the app.
 
 For an installed app, also clear the service worker's copies at logout (see [Keep Private Data Out of the Cache](pwa.md#keep-private-data-out-of-the-cache)).
 

@@ -1,30 +1,32 @@
 # Debug a Phem App
 
-When a page or an event doesn't do what you expect, the Symfony profiler, Xdebug and the compiled output show you what Phem did. For an event that fails, start with [Troubleshoot failed events and limits](failed-events.md).
+Use the Symfony profiler to see which handler ran, which components rendered and how long each step took. If a request failed, [start with its HTTP status](failed-events.md).
 
 ## Inspect Requests in the Symfony Profiler
 
-In debug mode, Phem adds a panel to the Symfony profiler. Install the profiler in development:
+Install the profiler in your development environment.
 
 ```sh
 composer require --dev symfony/web-profiler-bundle symfony/stopwatch
 ```
 
-The Phem panel shows each page request and each event:
+In debug mode, reproduce the problem and open the Phem panel. For an event, follow the link in the browser console.
 
-- **Request**: the page, the handler and its source, and the outcome (rendered, redirect, reload or rate limit)
-- **Component tree**: each component's state, its own render time, and the contexts it provides and reads
-- **Event passes**: which components rendered before and after the handler, which rendered only because a context above them changed, and which changed and got morphed
-- **State**: the size of the signed state, and whether it came from the state cache
-- **Inputs and outputs**: the bound values, the browser events the handler dispatched, and the dev-mode warnings
-- **Transaction**: the handler's Doctrine transaction, whether it committed or rolled back, and its time
-- **Real-time updates**: the Turbo Streams the request pushed to Mercure with their topics, and the stale components an event rendered again (see [Real-time updates](real-time.md))
+| What to check | Where to look |
+|---|---|
+| Did the expected handler run? | **Request** shows the page, handler, source and outcome. |
+| Which component took the most time? | **Component tree** lists render times, state and context for each component. |
+| Why did a component render again? | **Event passes** shows what rendered before and after the handler, which contexts changed and what the browser updated. |
+| How much state did the event carry? | **State** shows the size and whether Phem used the cache. |
+| What did the handler receive and send? | **Inputs and outputs** lists bound values, browser events and development warnings. |
+| Did Doctrine save the change? | **Transaction** shows the duration and whether it committed or rolled back. |
+| Which updates reached Mercure? | **Real-time updates** lists [streams and topics](real-time.md) and components that needed a fresh render. |
 
-The Performance panel shows the render passes, the handler and the transaction in the `phem` category. With the profiler on, the browser console logs each event with a link to its Phem panel.
+In the Performance panel, look under `phem` to compare the time spent rendering, running the handler and processing the transaction.
 
 ## Set Breakpoints With Xdebug
 
-You can set a breakpoint in the PHP code of a `.phem` file, like an event handler, and step through it. You need Xdebug 3.5 or later, and the Phem extension for VS Code or the Phem plugin for PhpStorm.
+To step through a handler in a `.phem` file, install Xdebug 3.5 or later and the Phem extension for VS Code or plugin for PhpStorm.
 
 Turn on Xdebug's path mapping in the `php.ini` of your development environment:
 
@@ -39,7 +41,7 @@ Set `PHEM_XDEBUG=1` wherever you run `phemc build`, like your shell profile or t
 export PHEM_XDEBUG=1
 ```
 
-The map is off by default, so a project that doesn't use Xdebug gets no `.xdebug/` directory. When the variable is missing or set to `0`, `false`, `off` or `no`, the build removes the map that an earlier build wrote, prints a note about it, and leaves any other file in `.xdebug/` alone.
+Phem writes no map by default. If you unset `PHEM_XDEBUG` or set it to `0`, `false`, `off` or `no`, the next build removes the previous map and prints a note. Other files in `.xdebug/` stay untouched.
 
 Now set a breakpoint in a `.phem` file:
 

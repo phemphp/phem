@@ -1,18 +1,14 @@
 # Create Your First Phem App
 
-In about 10 minutes, you'll create a Symfony app, install Phem, and add a counter button to its home page. You'll end up with a dev server that recompiles your `.phem` files every time you save.
+Build a Symfony page with two counters. Click either button to see its count change independently, then edit the component and watch both buttons update.
 
 ## Before You Begin
 
-You need:
-
-- **[Symfony CLI](https://symfony.com/download)** to create the app and run the dev server
-- **PHP 8.4 or later**
-- **[Composer](https://getcomposer.org)** to install Phem
+Install [Symfony CLI](https://symfony.com/download), PHP 8.4 or later and [Composer](https://getcomposer.org). If you already have a Symfony app, follow the [installation guide](installation.md).
 
 ## Create the App and Install Phem
 
-Create a Symfony web app and add the `phem/phem` package:
+Create a Symfony web app and install `phem/phem`.
 
 ```sh
 symfony new my-app --webapp
@@ -20,27 +16,9 @@ cd my-app
 composer require phem/phem
 ```
 
-Flex asks before it runs the Phem recipe, because the recipe lives in the Flex "contrib" repository. Answer `y`. Run the rest of the commands in this guide from `my-app/`.
+When Symfony Flex asks to run the Phem recipe, answer `y`. Run the remaining commands from `my-app/`.
 
-The recipe configures everything, so there's no config file or routes file to write. It adds a home page and the HTML document that wraps every page:
-
-```text
-my-app/
-├── src/
-│   └── Ui/
-│       ├── Layout/
-│       │   └── Document.phem   the HTML document of every page
-│       └── HomePage.phem       the page at /
-└── .symfony.local.yaml         runs the phemc watcher with the server
-```
-
-> [!TIP]
-> If Composer didn't ask about the recipe, Flex skipped it. Allow contrib recipes and install it again:
->
-> ```sh
-> composer config extra.symfony.allow-contrib true
-> composer recipes:install phem/phem --force
-> ```
+You should now have a home page in `src/Ui/HomePage.phem` and a shared layout in `src/Ui/Layout/Document.phem`. If those files are missing, [install the skipped recipe](installation.md#when-flex-skips-the-recipe).
 
 ## Start the Dev Server
 
@@ -48,96 +26,30 @@ my-app/
 symfony serve
 ```
 
-Besides serving the app, `symfony serve` runs `phemc`, the Phem compiler, in watch mode. On the first start, the watcher downloads `phemc` and compiles your `.phem` files:
+Open the app URL printed by `symfony serve` (usually `https://127.0.0.1:8000`). You should see **Hello, World!**
 
-```text
-[phemc] Downloading phemc v0.3.1 (phemc-mac-arm64)...
-[phemc] phemc: compiled 2 file(s), 2 template(s), 1 page(s); 7 file(s) changed, 0 warning(s) in 7 ms
-[phemc] phem: compiled 2 template(s) into the Twig cache in 32 ms
-[phemc] phem: dumped the router cache in 9 ms
-[phemc] phemc: hot reload at http://127.0.0.1:53817/5f0c9a3e2b7d41c8a6e0f1b2c3d4e5e1
-[phemc] phemc: watching 1 source dir(s), 1 code dir(s) and 1 asset dir(s) for changes
-```
-
-Open the URL that `symfony serve` prints (`https://127.0.0.1:8000` by default). You'll see "Hello, World!". Leave the server running.
+Leave the server running. The recipe adds a watcher to `.symfony.local.yaml` that downloads the compiler on first use and rebuilds your `.phem` files whenever you save.
 
 ## Look at the Document and the Home Page
 
-The recipe gave you two components. Open them to see how a page fits together.
+Open the two files Flex created. The layout is shared across pages, and the home page supplies the content for `/`.
 
 ### The HTML Document
 
-`src/Ui/Layout/Document.phem` holds the `<html>`, `<head>` and `<body>` that every page renders into:
+In `src/Ui/Layout/Document.phem`, look for two lines.
 
-```php title="src/Ui/Layout/Document.phem"
-<?phem
+- `{{ importmap('app') }}` loads `assets/app.js`, which starts Phem's Stimulus controller.
+- `<Root>{{ children }}</Root>` wraps the content of each page. Phem listens for events inside `<Root>`.
 
-namespace App\Ui\Layout;
-
-use Phem\Attribute\Component;
-use Phem\{Head, Html, Node, Root};
-
-#[Component]
-function Document(Html $children, string $title = 'My app'): Node
-{
-    return (
-        <html>
-            <head>
-                <meta charset="utf-8" />
-                <meta name="viewport" content="width=device-width, initial-scale=1" />
-                <Head>
-                    <title>{{ title }}</title>
-                </Head>
-                {{ head() }}
-                {{ importmap('app') }}
-            </head>
-            <body>
-                <Root>{{ children }}</Root>
-            </body>
-        </html>
-    );
-}
-```
-
-Two lines make the page interactive:
-
-- **`<Root>`** marks the part of the page where Phem listens for events like clicks.
-- **`{{ importmap('app') }}`** loads `assets/app.js`, which starts the `phem` Stimulus controller in the browser.
-
-Whatever a page puts inside `<Document>` arrives as `children`. A page sets its own title with the `title` prop, `<Document title="World">`, and `{{ head() }}` prints it (see [Wrap the pages in a document](pages.md#wrap-the-pages-in-a-document)).
+You can leave this file as it is. See [how the document works](pages.md#wrap-the-pages-in-a-document) for the full example.
 
 ### The Home Page
 
-A page is a component with a `#[Page]` attribute, and that attribute is its Symfony route. This one has no state, so it's a plain function:
-
-```php title="src/Ui/HomePage.phem"
-<?phem
-
-namespace App\Ui;
-
-use Phem\Attribute\Page;
-use Phem\Node;
-
-use function App\Ui\Layout\Document;
-
-#[Page('/')]
-function HomePage(): Node
-{
-    return (
-        <Document title="World">
-            <h1>Hello, World!</h1>
-        </Document>
-    );
-}
-```
-
-By convention, page names end with `Page`.
+In `src/Ui/HomePage.phem`, `#[Page('/')]` maps `HomePage()` to `/`. The heading inside `<Document title="World">` becomes the page content, and `World` is the browser tab's title.
 
 ## Add a Counter
 
-A component that remembers something between clicks is a class. Its `#[State]` properties hold the values, and its methods handle events on the server.
-
-Create `src/Ui/Counter.phem`:
+Create `src/Ui/Counter.phem`. Use a class so each button can remember its count between clicks.
 
 ```php title="src/Ui/Counter.phem" sandbox="counter"
 <?phem
@@ -169,11 +81,11 @@ final class Counter
 }
 ```
 
-Clicking the button runs `increment()` on the server, and Phem updates the button with the new count.
+`#[State]` tells Phem to keep `$count` between events. When you click the button, Phem runs `increment()` on the server and displays the new count.
 
 ## Put Two Counters on the Page
 
-Add the counter to the home page twice. `Counter` is in the same namespace as `HomePage`, so you don't need to import it:
+Replace `src/Ui/HomePage.phem` with the code below. Both files use the `App\Ui` namespace, so you can use `<Counter />` without an import.
 
 ```php title="src/Ui/HomePage.phem" sandbox="counter"
 <?phem
@@ -198,23 +110,12 @@ function HomePage(): Node
 }
 ```
 
-Save both files, and the watcher rebuilds:
+Save both files. Two buttons should appear without a reload. Click the first three times and the second twice. You should see **Clicked 3 times** and **Clicked 2 times**. Each `<Counter />` has its own state.
 
-```text
-[phemc] phemc: change detected, rebuilding
-[phemc] phemc: compiled 3 file(s), 3 template(s), 1 page(s); 7 file(s) changed, 0 warning(s) in 8 ms
-[phemc] phem: compiled 3 template(s) into the Twig cache in 15 ms
-[phemc] phem: dumped the router cache in 4 ms
-[phemc] phemc: hot reload sent to 1 tab group(s)
-```
+Now change `Clicked` to `Pressed` in `Counter.phem` and save. [Hot reload](hot-reload.md) updates both labels and keeps both counts.
 
-You don't need to reload: the page in your browser shows the two counters as soon as the build ends. Click the buttons. Each one keeps its own count, because each `<Counter />` has its own state. Change the button's text and save: the page updates again, and the counts stay. See [Hot Reload](hot-reload.md).
-
-If a file has an error, the watcher prints it with the line in your `.phem` file and keeps serving the previous build. To follow the watcher output from another terminal, run `symfony server:log`.
+If the page doesn't update, check the terminal for a file and line number. The watcher keeps the last successful build until you fix the error. You can also run `symfony server:log` in another terminal.
 
 ## Next Steps
 
-- [Build a task list](tutorial.md) to learn props, lists, forms and tests step by step.
-- [The compiler reference](compiler.md) covers the `phemc` commands, diagnostics and editor support.
-- [Deployment](deployment.md) shows how to build for production and package a Docker image.
-- [Components and state](components.md) and [Handle events](events.md) go deeper into what you just used.
+[Build a task list](tutorial.md) to connect a checkbox, a form and a counter. For more on the code you just wrote, see [component state](components.md) and [event handlers](events.md).

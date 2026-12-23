@@ -8,11 +8,11 @@ Read a result with `phemc docs <key>`, `phemc components <key>` or `phemc exampl
 
 1. `Acme\Ui\Examples\DialogFormDemo` (example) DialogFormDemo — example of Dialog (acme/ui), uses Dialog, DialogTrigger, DialogPopup, DialogTitle, Button
    Dialog with a form.
-2. `ai-agents#search-output` (doc) Use Phem with Coding Agents › Command Reference › Search Output — A coding agent (Claude Code, Codex, Cursor, or any agent that can run a shell command) writes better `.phem` code when…
-   `phemc search` is a lexical (BM25) search.
-3. `forms#ask-until-the-changes-are-saved` (doc) Handle Forms › Warn About Unsaved Changes › Ask Until the Changes Are Saved — A form in Phem submits to a handler, like any other event.
-   A field is dirty only until its value reaches the server.
-4. `controllers#submit-the-form` (doc) Build UI With the Built-in Controllers › Validate a Field in the Browser › Submit the Form — Phem ships Stimulus controllers for the common UI patterns: popovers, menus, dialogs, tabs, comboboxes, toasts and more.
-   The form gets `novalidate`, so the fields show their own errors instead of the browser's bubbles.
+2. `ai-agents#search-output` (doc) Use Phem with Coding Agents › Command Reference › Search Output — Use `phemc` to give your coding agent access to the docs and components installed in your project.
+   `phemc search` ranks matches using BM25.
+3. `forms#ask-until-the-changes-are-saved` (doc) Handle Forms › Warn About Unsaved Changes › Ask Until the Changes Are Saved — Use `onSubmit` to run a PHP method when someone submits a form.
+   A field stops being dirty as soon as the server receives its value.
+4. `controllers#submit-the-form` (doc) Build UI With the Built-in Controllers › Validate a Field in the Browser › Submit the Form — Use Phem's Stimulus controllers to add dialogs, menus, tabs and other interactions to your own HTML.
+   The controller sets `novalidate` on the form so each field can display its own error.
 5. `acme/ui#naming` (guide) Acme UI › Naming — The components of Acme, for the forms and the popups of an app.
    Give each part the name of its family first: `DialogPopup`, not `PopupDialog`.

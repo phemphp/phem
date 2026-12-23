@@ -1,10 +1,10 @@
 # Design Components That Fit How Phem Works
 
-Phem rests on a few ideas: the server owns the UI, state is disposable, and Symfony handles everything that isn't a component. The rules on this page follow from those ideas, and the checklist at the end helps you review a component before you call it done.
+Start with a function that renders the data it receives. When a user needs to change something, decide which component should remember the change and which part of your app should save it.
 
 ## Let the Server Own the UI
 
-In Phem, the server decides what the page shows, and the browser displays it. You don't write a client store, an API layer or JSON endpoints.
+For a Like button, one PHP method can change the value and one Twig expression can choose the icon.
 
 ```php
 #[Component]
@@ -29,22 +29,22 @@ final class LikeButton
 }
 ```
 
-Clicking the button runs `toggle()` on the server. Phem renders the component again, and the browser morphs the new button into the page. The browser carries the signed state, so the server keeps no session between events.
+Click the empty heart. Phem runs `toggle()` on the server and replaces the outline with a filled heart. The browser remembers `liked` between clicks. To keep the like after a reload, save it in the handler.
 
-The trade-off is that every event is a round trip, so [design for it](#design-for-the-round-trip).
+Each click makes [a round trip to the server](#design-for-the-round-trip).
 
 ## Use the Smallest Form of a Component
 
-Each form of a component costs a little more than the one before it. Start small, and move up only when you need to:
+Choose the component based on what it needs to do.
 
 | You need | Use |
 |---|---|
-| markup only | a function whose body is only `return <markup>;` (a template component: plain Twig, no PHP call) |
+| show markup | a `#[Component]` function that only returns markup |
 | props and some PHP | a `#[Component]` function |
 | state, handlers, or services | a `#[Component]` class |
 | a URL | `#[Page]` on a function or a class |
 
-A template component is the fastest, because Phem renders it as plain Twig without calling PHP. A function page has no state of its own, but the components inside it can:
+Phem renders `Badge` as plain Twig because the function only returns markup. `AboutPage` can also be a function, even though its `LikeButton` keeps state.
 
 ```php
 #[Component]
@@ -69,22 +69,20 @@ A function without `#[Component]` is a plain PHP function, which is what you wan
 
 ## Keep `render()` Pure
 
-Phem only renders the components that can change, and it can only know that if `render()` returns the same markup for the same inputs. So `render()` should read only props, `#[State]` and `#[Context]` properties, and properties that `mount()` or a handler set in the same request. Load data in `mount()` or a handler, never in `render()`.
+For the same inputs, `render()` should return the same markup. Phem relies on this to skip components whose inputs haven't changed. A database query inside `render()` could return different results without Phem knowing it needs to run again.
 
-The compiler reports warning W008 when `render()` isn't pure. See [Keep `render()` pure](components.md#keep-render-pure) for details.
+Load data in `mount()` or a handler. In `render()`, read props, state, context and values set earlier in the request. See [how to fix warning W008](components.md#keep-render-pure).
 
 ## Treat State as UI State, Not Trusted Data
 
-State lives in the browser, so think of it as a note the user carries for you. The signature stops the user from editing it, but the browser can still send back an older state the server signed earlier, until that signature expires.
-
-A vote limit in state is a bug, because replaying an older state restores the votes:
+The browser can send back an earlier copy of the state while its signature is still valid. Imagine a poll that lets each user vote three times. If you store the remaining votes in `#[State]`, a user can reuse the original state and get all three votes back.
 
 ```php
 // Wrong: replaying an older state restores the votes.
 #[State] public int $votesLeft = 3;
 ```
 
-Keep the limit in the database, and keep in state only what the UI shows. Here `Poll` and `PollOption` are Doctrine entities, and `Poll::vote()` counts the user's votes in the database before it adds one:
+Check the limit in the database on every vote. In this example, `Poll` and `PollOption` are Doctrine entities. `Poll::vote()` checks the user's votes before recording another one. The component only remembers whether to show a thank-you message.
 
 ```php
 #[Component]
@@ -116,13 +114,13 @@ final class PollVote
 }
 ```
 
-Replaying an older state just shows the buttons again with `voted` false. The next vote still goes through `Poll::vote()`, which refuses it.
+An older copy of the state can hide the message. It can't change the number of votes in the database.
 
-As a rule, put in `#[State]` only values you can afford to lose or have rolled back: an open panel, a tab, a search term, a draft. State holds JSON values (scalars, arrays), backed enums, or plain objects the Serializer can encode. Put filters, tabs and page numbers in the URL with `#[Url]`, so they survive a reload and a shared link.
+Use [`#[State]`](components.md#store-only-json-values-in-the-state) for values you can afford to lose, like a draft or an open panel. Add [`#[Url]`](components.md#keep-state-in-the-url) to filters, tabs or page numbers that should survive a reload or appear in a shared link.
 
 ## Pass Data Down and Events Up
 
-Data flows from parent to child through props, and changes flow back up through handlers. When two components show the same data, lift it to their nearest common parent. Here the parent owns one `count` and passes it, with one handler, to two buttons, so both update together:
+If two buttons display the same count, keep it in their closest shared parent. Pass both buttons the same `count` and `onClick` props. Clicking either button runs the parent's handler and updates both labels.
 
 ```php
 #[Component]
@@ -140,7 +138,7 @@ function MyButton(int $count, Closure $onClick): Node
 <MyButton count={{ count }} onClick={{ handleClick }} />
 ```
 
-Props aren't the only way in. Pick the channel that matches where the value comes from:
+Where a value comes from determines how to pass it.
 
 | The value | Channel |
 |---|---|
@@ -148,7 +146,7 @@ Props aren't the only way in. Pick the channel that matches where the value come
 | depends on the position in the tree (a theme, the nearest `<Tabs>`) | `#[Provide]` and `#[Context]` |
 | is the same for the whole request (the current user, a repository) | a service in the constructor |
 
-A repository is the same everywhere in the tree, so it's a service, not a context:
+For example, Symfony can inject a repository into the constructor.
 
 ```php
 public function __construct(
@@ -159,7 +157,7 @@ public function __construct(
 
 ## Compute in PHP, Show in Twig
 
-Twig is good at showing values and awkward at computing them. Prepare values in PHP before the `return`, and keep the markup for output:
+Calculate the order total in PHP, where you can reuse and test the tax calculation. Let Twig display the result.
 
 ```php
 // Wrong: business logic in the markup.
@@ -171,7 +169,7 @@ $total = $this->order->totalWithTax();
 return <p>{{ total }}</p>;
 ```
 
-A markup literal is a value (a `Phem\Element`). You can store it in a variable, put it in an array or return it, but don't cast it to a string in PHP:
+You can also store markup in a variable or array and return it later. It's a `Phem\Element`, so pass it directly to the template without casting it to a string.
 
 ```php
 $content = $isLoggedIn ? <AdminPanel /> : <LoginForm />;
@@ -181,7 +179,7 @@ return <div>{{ content }}</div>;
 
 ## Pass Handlers Instead of Calling Them
 
-`onClick={{ save }}` passes the `save` method; it doesn't call it. Writing a call like `onClick={{ remove(s) }}` doesn't run `remove()` during the render either. Phem stores the handler with its arguments and runs it on click:
+`onClick={{ save }}` runs `save()` when the user clicks. The same timing applies when you supply an argument. In the list below, `remove(s)` tells Phem which scientist to remove when someone clicks **Remove**.
 
 ```php
 public function render(): Node
@@ -198,21 +196,19 @@ public function render(): Node
 }
 ```
 
-Each row gets a handler bound to its own scientist, so a click removes the right row even after the list changes. A PHP closure that captures the value works too: `$remove = fn () => $this->remove($s)`. The component that owns the handler renders again after the event.
+A PHP closure can capture the same value with `$remove = fn () => $this->remove($s)`. After the click, Phem renders the component that owns the handler again.
 
-Give every list item a `key`, too. When an earlier item goes away, the browser keeps the right element, with its focus and its Stimulus controller.
+Use a stable `key` for each row. When a row disappears, the browser can keep focus and Stimulus controllers on the right elements.
 
 ## Use Symfony for Everything Else
 
-Phem adds components to Symfony and replaces none of it. Use the tools you already know:
+- Use Symfony route options on `#[Page]`. It extends `#[Route]`.
+- Protect pages with the firewall, `access_control` and `#[IsGranted]`. Events use `POST` on the page's URL.
+- Inject services through the constructor. Symfony creates a fresh object for each class component.
+- Call `$form->handleRequest($request)` in the handler when you use a Symfony form.
+- Add `#[Transactional]` to let Phem flush and commit Doctrine changes after the handler.
 
-- **Routes**: `#[Page]` extends `#[Route]` and takes the same options.
-- **Security**: an event is a `POST` to the page's URL, so `access_control`, the firewall and `#[IsGranted]` protect events too.
-- **Services**: a class component is an autowired service, and each instance is a new object.
-- **Forms**: use a Symfony form and call `$form->handleRequest($request)` in the handler.
-- **Doctrine**: add `#[Transactional]` and Phem flushes and commits after the handler, so don't call `flush()` yourself.
-
-This page uses several of them. Security restricts it to administrators, Doctrine loads the `User` from the `{id:user}` route value, and the rename is saved when Phem commits:
+Here, only administrators can rename a user. Doctrine loads the `User` identified by `{id:user}`, and Phem saves the change when the transaction commits.
 
 ```php
 #[IsGranted('ROLE_ADMIN')]
@@ -233,7 +229,7 @@ final class EditUserPage
 
 ## Keep Browser-Only Work in the Browser
 
-Opening a menu, toggling a class or focusing a field doesn't need the server. Write those as Stimulus controllers, and mark the attributes the client owns with `data-phem-client` so the morph leaves them alone:
+A menu should open as soon as the user clicks. Let Stimulus toggle the menu and mark the attributes it controls with `data-phem-client`. Phem then preserves those attributes when the server updates the page.
 
 ```html
 <span data-controller="dropdown">
@@ -254,13 +250,9 @@ For an element a JavaScript library controls (a chart, a map, an editor), add `d
 
 ## Design for the Round Trip
 
-Every event goes to the server, and its cost grows with the component tree on the path to the handler. Keep pages fast with:
+A click can make Phem render the list around the button again. Paginate long lists to limit how much work each click triggers.
 
-- **Pagination**: a click on one row runs the `render()` of the whole list, so split long lists into pages.
-- **Suspense**: put a slow part in a `<Suspense>` boundary, so the page doesn't wait for it.
-- **Error boundaries**: put a part that can fail in an `<ErrorBoundary>`, so one broken widget doesn't break the page.
-
-This chart loads after the page, and shows a fallback if it fails:
+For a slow widget, use `<Suspense lazy>` to show the rest of the page first. Wrap the widget in `<ErrorBoundary>` if it can fail. The chart below shows a loading message while it waits and a fallback if it fails.
 
 ```php
 <Suspense lazy>
@@ -278,7 +270,7 @@ This chart loads after the page, and shows a fallback if it fails:
 
 ## Let the Compiler Find Errors
 
-`phemc` checks your markup at build time: closed tags, a single root, known components, props and slots, and impure renders. Treat every warning as a defect, and run the check in CI:
+Run `phemc` in CI to catch unclosed tags, extra root elements, unknown components, invalid props or slots, and impure renders.
 
 ```sh
 vendor/bin/phemc check src
@@ -288,7 +280,7 @@ Give each prop a precise type and each component the `Node` return type, so the 
 
 ## Test Without a Browser
 
-Phem's test helpers render components on the server. Test a component with `mount()`, and a page, including its security rules, with `visit()`:
+Use `mount()` to test one component. Use `visit()` to include the page's routing and access rules.
 
 ```php
 $this->mount(Counter::class, ['label' => 'Clicks'])
@@ -301,13 +293,9 @@ See [Testing components and pages](testing.md) for the full API.
 
 ## Review a Component Before You Finish It
 
-Before you call a component done, check that:
-
-- It uses the smallest form that does the job.
-- `render()` reads only props, state and context.
-- A user can lose or replay every `#[State]` value without risk.
-- Filters, tabs and page numbers survive a reload, through `#[Url]`.
-- Each value comes through the right channel: a prop, a context or a service.
-- Every list item has a `key`.
-- The database, not the state, holds every limit and security decision.
-- `phemc check` reports no diagnostics.
+- Can a function handle the job, or does the component need state or services?
+- Does `render()` produce the same HTML for the same inputs?
+- Would losing or replaying the state change a permission or bypass a limit?
+- Should a shared link restore the current filters, tab or page number?
+- Does each list item have a stable `key`?
+- Does `phemc check` pass?

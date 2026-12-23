@@ -1,25 +1,25 @@
 # Compiler Reference
 
-`phemc` is the Rust compiler that turns `.phem` files into PHP and Twig. You run it to build your app, to rebuild while you work, and to check and format your code in CI. To install Phem, see [Install and configure Phem](installation.md). For production builds, see [Deploy a Phem app](deployment.md#build-for-production).
+Use `phemc` to compile `.phem` files to PHP and Twig, rebuild on save or check and format files in CI. See [installation](installation.md#the-phemc-binary) for the binary and [deployment](deployment.md#build-for-production) for production builds.
 
 ## Build Pipeline
 
-A Phem app is a Symfony app with `PhemBundle`. Before it can serve a page, two steps must run:
+Run `vendor/bin/phemc build src` from your project root. By default, one command handles both steps.
 
-1. `phemc build` compiles the `.phem` files to PHP and Twig in `var/phem/`.
-2. `bin/console phem:warmup` compiles the generated templates into the Twig cache and dumps the router cache.
+1. The compiler checks the `.phem` files and writes PHP and Twig to `var/phem/`.
+2. It runs `bin/console phem:warmup` to compile the generated templates into the Twig cache and prepare the router cache.
 
-`phemc build` runs step 2 for you. At runtime, nothing parses a `.phem` or `.twig` source.
+The app can then serve requests from the compiled files.
 
 ## `phemc` Commands
 
-Run each command from the project root (the directory with `bin/console`). Paths in arguments and options are relative to it.
+Run these commands from the directory that contains `bin/console`. Paths are relative to that directory. If you installed Phem with Composer, use `vendor/bin/phemc`.
 
 | Command | Purpose |
 |---|---|
 | `phemc build <src>` | Compiles the sources, writes the output directory and warms up the Twig cache |
-| `phemc watch <src>` | Builds, rebuilds on each change, updates the open pages with their state, and optionally restarts a command |
-| `phemc check <src>` | Reports diagnostics without writing anything. `phemc check <file>` and `phemc check -` check one file |
+| `phemc watch <src>` | Rebuilds on save and updates open pages while preserving state. Can also restart a command. |
+| `phemc check <src>` | Reports errors and warnings without writing files. Use `phemc check <file>` for one file or `phemc check -` for standard input. |
 | `phemc fmt [<paths>]` | Formats the markup in `.phem` files. `--check` fails when a file isn't formatted |
 | `phemc lsp` | Runs the language server on stdin/stdout |
 | `phemc mcp` | Runs the Model Context Protocol (MCP) server on stdin/stdout, for coding agents |

@@ -1,10 +1,10 @@
 # Style Components
 
-Phem renders plain HTML, so you can style it with any CSS. The two things Phem adds are a way for callers to add classes to your components, and a Tailwind-aware merge so those classes don't fight each other.
+Style Phem components with your usual CSS. Use `classes()` to let callers customize a component without losing its default styles.
 
 ## Merge the Classes of the Caller
 
-Wrap a component's default classes in `classes()`, and spread the remaining props after them:
+Give the button a blue background and some padding. Wrap those defaults in `classes()` and spread the remaining props after them so the caller can change the color.
 
 ```php
 #[Component]
@@ -21,19 +21,19 @@ function Button(?Html $children = null, mixed ...$rest): Node
 // class="px-4 py-2 bg-red-500" with the Tailwind merger
 ```
 
-The caller's `className` merges into the defaults instead of replacing them. Without `classes()`, the spread would replace the whole `class` attribute.
+With Tailwind merging enabled, **Delete** turns red and keeps the padding. Without `classes()`, the spread would replace the entire `class` attribute.
 
-Position decides who wins. Put `classes()` before the spread for defaults the caller can change, and after the spread for classes the caller can't remove.
+Order matters. Put `classes()` before the spread to let callers override defaults. Put it after the spread to keep your own classes when there's a conflict.
 
-`classes()` takes the same inputs as clsx: strings, lists and condition maps like `{'active': isActive}`. A plain `className` accepts a list too: `className={{ ['btn', {'active': isActive}] }}`. In PHP code, call `Phem\classes()`. For components with variants, see [Combine the Variants of Two Axes](package-authoring.md#combine-the-variants-of-two-axes).
+`classes()` accepts strings, lists and conditional maps such as `{'active': isActive}`. You can also pass a list directly with `className={{ ['btn', {'active': isActive}] }}`. In PHP, use `Phem\classes()`.
 
-`style` doesn't merge: the last value wins.
+For combinations such as size and color, see [component variants](package-authoring.md#combine-the-variants-of-two-axes). Inline `style` values don't merge. The last value wins.
 
 ## Merge Tailwind Classes
 
-By default, `classes()` uses a Tailwind CSS v4 merger ([tales-from-a-dev/tailwind-merge-php](https://github.com/tales-from-a-dev/tailwind-merge-php), installed with Phem). It drops earlier classes from the same group, so `px-2` followed by `px-4` gives `px-4`, and it removes duplicates.
+Phem includes [tailwind-merge-php](https://github.com/tales-from-a-dev/tailwind-merge-php) for Tailwind CSS v4. By default, it removes duplicates and keeps the last class in each group. For example, `px-2 px-4` becomes `px-4`.
 
-Point it to your input CSS so it knows your theme:
+If you use a custom theme, point the merger to your Tailwind input file.
 
 ```yaml
 # config/packages/phem.yaml

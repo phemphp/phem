@@ -1,10 +1,18 @@
 # Handle Forms
 
-A form in Phem submits to a handler, like any other event. You can read its fields as a typed object, bind them to state, or hand the request to a Symfony form. For the events themselves, see [Handle events](events.md).
+Use `onSubmit` to run a PHP method when someone submits a form. How you read the fields depends on when you need their values.
+
+| If you want to… | Use |
+|---|---|
+| Receive a typed object on submit | [`#[MapForm]`](#map-a-form-to-an-object) |
+| Keep fields in sync with component state | [`phem:bind`](#bind-a-field-to-state-without-a-handler) |
+| Reuse an existing Symfony form | [`handleRequest()`](#handle-a-symfony-form) |
 
 ## Map a Form to an Object
 
-Add `#[MapForm]` to a handler parameter to get the form's fields as an object. The Serializer fills the properties with their types, and the Validator checks the `#[Assert]` constraints:
+Define a class for the fields the user can edit. In this example, the first day is required, the last day is optional and the number of guests must be positive.
+
+You'll need `symfony/serializer` with PropertyInfo and `symfony/validator` for the constraints.
 
 ```php
 final class ClosedDates
@@ -18,6 +26,8 @@ final class ClosedDates
     public int $guests = 1;
 }
 ```
+
+Add `#[MapForm]` to the handler parameter. Phem converts the submitted fields to a `ClosedDates` object and validates it before calling `addClosed()`.
 
 ```php
 use Phem\Attribute\{Component, MapForm, State};
@@ -58,7 +68,7 @@ final class ClosedDays
 }
 ```
 
-When the object isn't valid, the handler doesn't run. A submit with no first day and `0` guests renders the errors:
+Leave the first date blank, enter `0` guests and submit. Phem shows both errors and skips `addClosed()`.
 
 ```html
 <input type="date" name="from">
@@ -68,31 +78,33 @@ When the object isn't valid, the handler doesn't run. A submit with no first day
 <p id="guests-error">This value should be positive.</p>
 ```
 
-The errors go to the component's `Validation` property, keyed by property path (`from`, or `line.qty` for a nested object). Each submit replaces the previous errors. Without a `Validation` property, the first error shows as an error toast instead.
+Each submission replaces the errors in `Validation`. Look them up by property path, such as `from` or `line.qty`. If the component has no `Validation` property, Phem shows the first error in a toast.
 
-The Serializer converts the strings to `int`, `float`, `bool`, dates and backed enums, and ignores fields the object doesn't have. A value that doesn't fit its type gets the error "This value is not valid.", and an empty field gives `null`, so make properties that can be empty nullable. Dates accept the format of every date input type (`2026-12-24`, `2026-12-24T09:30`, `2026-12`, `2026-W52`). To accept only one, set `serializationContext: ['datetime_format' => 'Y-m-d']` or put `#[Context]` on the property.
+The Serializer converts submitted strings to integers, floats, booleans, dates and backed enums. It ignores unknown fields. Invalid values produce “This value is not valid.” An empty field becomes `null`, so use a nullable type for optional fields.
+
+Dates accept several input formats, including `2026-12-24`, `2026-12-24T09:30`, `2026-12` and `2026-W52`. To require a specific format, set `serializationContext: ['datetime_format' => 'Y-m-d']` or use `#[Context]` on the property.
 
 > [!WARNING]
-> Map to a class made for the form (a DTO), not to an entity. The Serializer sets every writable property from the request, and the browser can send any field: with `#[MapForm] Product $product`, a request with `price=0` changes the price even if the form has no price field. Copy the DTO's values to the entity in the handler.
+> Map the form to a dedicated class (a DTO). The browser can submit fields you didn't display. Mapping directly to `Product` could let a user set `price=0`. Copy only the allowed values to the entity in your handler.
 
-To map only the fields under a prefix, use `name`: `<input name="dates[from]" />` maps to `#[MapForm(name: 'dates')] ClosedDates $dates`, and its error field is `dates.from`. Pass validation groups with `validationGroups`:
+Use `name` for a group of fields. For example, `#[MapForm(name: 'dates')] ClosedDates $dates` reads `<input name="dates[from]" />` and reports errors under `dates.from`. You can also choose validation groups with `validationGroups`.
 
 ```php
 public function addClosed(#[MapForm(name: 'dates', validationGroups: ['closed'])] ClosedDates $dates): void
 ```
 
-A few more things to know:
+Keep these rules in mind when combining `#[MapForm]` with other handler arguments.
 
 - Mapping and validation run before a `#[Transactional]` handler opens its transaction.
 - The handler can take other parameters too. A closure in `render()` works: `fn (#[MapForm] ClosedDates $dates, Event $e) => ...`.
 - A markup call can't pass a value to a `#[MapForm]` parameter. Put the call's parameters first: `addClosedFor(string $side, #[MapForm] ClosedDates $dates)` with `onSubmit={{ addClosedFor('front') }}`.
 - These errors don't stop a `#[Validated]` handler, since they aren't errors of `#[State]` properties.
 
-`#[MapForm]` needs `symfony/serializer` with PropertyInfo, and `symfony/validator` for constraints. The Symfony payload attributes (`#[MapRequestPayload]`, `#[MapQueryString]` and `#[MapUploadedFile]`) only work in a controller: on a handler parameter, Phem throws an exception that names the Phem attribute to use. For files, see [Map the Files to a Parameter](#map-the-files-to-a-parameter). For the detail of an `onCall` event, use `#[MapDetail]` (see [Map the Detail to an Object](events.md#map-the-detail-to-an-object)).
+Symfony's `#[MapRequestPayload]`, `#[MapQueryString]` and `#[MapUploadedFile]` work in controllers. On a Phem handler, the exception tells you which attribute to use instead. See [file uploads](#map-the-files-to-a-parameter) and [mapping `onCall` data with `#[MapDetail]`](events.md#map-the-detail-to-an-object).
 
 ## Bind a Field to State Without a Handler
 
-A field that only copies its value into state doesn't need a handler. Add `phem:bind` to link it to a `#[State]` property:
+Use `phem:bind` when you want the component to remember a field's value. This search form keeps both the query and the checkbox in state.
 
 ```php
 #[Component]
@@ -119,13 +131,13 @@ final class ScientistSearch
 }
 ```
 
-The field shows the property's value. Typing sends no request: the next event on the page carries the new value, and the server sets the property before the handler runs. Phem writes the `value`, `checked` or `selected` attribute for you, so don't write them yourself.
+Type a query and check the box. Neither action sends a request on its own. The next event on the page sends both values, and Phem updates the properties before running the handler.
 
-The browser can send any value in a bound field. As with all state, don't base a security decision on it.
+Phem sets `value`, `checked` or `selected` for you. Treat bound values like any other user input and [check permissions on the server](security.md).
 
 ### Send Each Change to the Server
 
-Add `phem:live` to send each change right away:
+Add `phem:live` when the page should react as you type. Here the greeting updates without a submit button.
 
 ```php
 <input phem:bind={{ name }} phem:live />
@@ -229,7 +241,9 @@ The field of an item is named by its path, like `draft.lines.0.qty`, and its err
 </fieldset>
 ```
 
-The touched fields and the errors follow the index, not the item. When `removeLine(0)` removes the first line, the second line moves to index 0, and it would get the touched fields and the errors of the removed line. `without('draft.lines')` drops the touched fields and the errors of `draft.lines` and of every field under it, so the remaining lines show no error until the user changes them again. The other fields, like `draft.customer`, keep theirs. The path works in the dotted form and in the form of the template, so `without('draft.lines[0]')` is the same as `without('draft.lines.0')`.
+Validation tracks fields by index. After `removeLine(0)`, the second row moves into the first row's place and could inherit its errors.
+
+Call `without('draft.lines')` to clear errors and touched fields for every line. Other fields, like `draft.customer`, keep their errors. To clear just one row, use `without('draft.lines[0]')` or `without('draft.lines.0')`.
 
 There are two exceptions, where the lines that remain are validated again right away and show their own errors. After a submit to a `#[Validated]` handler, every field counts as touched. And if a handler touched a parent of the path, like `touch('draft')`, that parent stays touched and covers every field under it.
 
@@ -287,7 +301,7 @@ A bound `<input type="hidden">`, like the value of a custom radio group, also ge
 
 ## Handle a Symfony Form
 
-A handler's `Request` holds the form fields as POST data, so a Symfony form reads them with `handleRequest()`. Keep the form in a property, so `render()` shows the errors after a failed submit:
+To reuse a Symfony form, call `handleRequest()` in the submit handler. Keep the form in a property so `render()` can display any validation errors.
 
 ```php
 private ?FormInterface $form = null {
@@ -321,7 +335,7 @@ The `get` hook (a PHP 8.4 property hook) creates a fresh form when no handler cr
 
 ## Accept File Uploads
 
-A form's files go with its submit event. The handler gets each one as a Symfony `UploadedFile`, in `$e->files` and in the `Request`, so a `FileType` field works as in a regular POST:
+When the user submits a form, Phem sends the files with the event. You can read each Symfony `UploadedFile` from `$e->files` or the `Request`. Symfony's `FileType` works as it does on a regular POST.
 
 ```php
 public function add(Request $request): void
@@ -638,7 +652,7 @@ PHP's limits apply too. A body over `post_max_size` gets a `413`, and a file ove
 
 ## Validate a Form While the User Types
 
-To show field errors before the submit, put Symfony constraints on the `#[State]` properties and add a `#[State]` property of type `Phem\Validation`. Phem fills it for you:
+To show errors before submission, add Symfony constraints to the bound `#[State]` properties. Add a `#[State]` property of type `Phem\Validation` to receive the errors.
 
 ```php
 use Phem\Attribute\{Component, State, Validated};
@@ -759,7 +773,7 @@ The error shows like a constraint error, and takes precedence over one on the sa
 
 ## Validate a Symfony Form While the User Types
 
-A Symfony form keeps its values in the page, not in state. Give the form an `onChange` handler that submits it, and Phem shows errors only for the fields the user touched. The `$form` property is the one from [Handle a Symfony form](#handle-a-symfony-form):
+For a [Symfony form](#handle-a-symfony-form), submit the form from an `onChange` handler. The values stay in the page, and Phem shows errors only for fields the user has touched. Reuse the `$form` property from the earlier example.
 
 ```php
 public function validate(Request $request): void
@@ -799,7 +813,7 @@ A submit touches every field, so all errors show. Add `novalidate`, or the brows
 
 ## Warn About Unsaved Changes
 
-A bound field the user changed, whose value the server hasn't received yet, gets the `phem-dirty` class, and so do its component, its form and the root element:
+When a field contains a change the server hasn't received, Phem adds `phem-dirty` to the field, its form, the component and the root element.
 
 ```css
 input.phem-dirty { border-color: orange; }
@@ -819,9 +833,9 @@ Only bound fields and file inputs can be dirty. A page in a modal also asks befo
 
 ### Ask Until the Changes Are Saved
 
-A field is dirty only until its value reaches the server. With [`phem:live`](#send-each-change-to-the-server), or after any other event of the page, like a search in a combobox, the server already has every bound value. No field is dirty, so the guard doesn't ask, even though nothing is saved yet.
+A field stops being dirty as soon as the server receives its value. That can happen before the user clicks **Save**. For example, [`phem:live`](#send-each-change-to-the-server) or a search in a combobox sends pending changes from other bound fields too.
 
-The server knows better. Tell the guard with `data-phem-guard-unsaved`, and it asks while the value is true, just like it does for a dirty field:
+If the server has the draft but hasn't saved it yet, set `data-phem-guard-unsaved` to `true`. The guard keeps asking before the user leaves, even when every field is clean.
 
 ```php
 public function render(): Node
@@ -838,11 +852,13 @@ public function render(): Node
 }
 ```
 
-Each render updates the flag. After a change reaches the server, the form renders `data-phem-guard-unsaved="true"`, and every way out of the page asks: a link, a script or form visit, closing a modal, and the browser's own `beforeunload` prompt. Once `save` runs, the form renders `data-phem-guard-unsaved="false"` and the user leaves with no question.
+Set the flag on the element with `data-phem-guard`. When the draft differs from the saved task, the guard asks before navigation, closing a modal or leaving the page. After `save()` writes the changes, the flag becomes `false`.
 
-Pass a boolean: the guard treats any value but `"false"` as unsaved, so a count of `0` would still ask. The flag only counts on a `data-phem-guard` element, and a dirty field still makes the guard ask on its own. It's meant for a form that saves through a handler (`onSubmit={{ save }}`): a plain Turbo form that posts to another URL would ask before the visit of its own redirect. It doesn't add the `phem-dirty` class: that class still means "the server doesn't have this value yet", so style the unsaved state from your own render, like the hint above.
+- Pass a boolean. Only `"false"` clears the flag, so even a count of `0` would trigger the prompt.
+- A dirty field can still trigger the prompt on its own. The flag doesn't add `phem-dirty`, so render your own unsaved message as shown above.
+- Use this flag with an `onSubmit` handler. A regular Turbo form that posts to another URL can prompt during its own redirect.
 
-By default, `window.confirm()` asks the question. To ask in a `<dialog>` of your page instead, pass its selector in `data-phem-guard-dialog`, and the accept button's label in `data-phem-guard-accept`. It's the same dialog as [`phem-confirm`](controllers.md#ask-in-a-dialog-of-the-page), so one dialog in the layout can serve both:
+The guard uses `window.confirm()` by default. To use a `<dialog>`, set `data-phem-guard-dialog` to its selector and `data-phem-guard-accept` to the label for the accept button. You can reuse the same dialog as [`phem-confirm`](controllers.md#ask-in-a-dialog-of-the-page).
 
 ```php
 <form onSubmit={{ save }} data-phem-guard={{ 'Discard the draft?' }}

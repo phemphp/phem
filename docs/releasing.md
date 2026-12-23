@@ -1,16 +1,16 @@
 # Release a Version
 
-A release publishes the `phem/phem` Composer package on Packagist and the `phemc` binaries on the GitHub release. `vendor/bin/phemc` downloads the binary that matches the installed `phem/phem` version, so the compiler and the runtime always share a version.
+A Phem release publishes `phem/phem` on Packagist and the matching `phemc` binaries on GitHub. Each app downloads the compiler for its installed package version.
 
 ## Check the Prerequisites
 
 - Install `git`, `gh` and `curl`.
 - Sign in with `gh auth login`. The token needs the `repo` and `workflow` scopes (`gh auth status` shows them).
-- Check out `main`. It must be clean and match `origin/main`; the script checks this first.
+- Check out `main`. The script checks that the working tree is clean and `main` matches `origin/main`.
 
 ## Run the Release Script
 
-Run `./release.sh`. A menu shows the latest release and the next versions:
+Run `./release.sh` to see the latest release and choose the next version.
 
 ```text
 Latest release: v0.1.0
@@ -21,18 +21,16 @@ Latest release: v0.1.0
   other version
 ```
 
-Pick a version with the arrow keys (or `j` and `k`) and press **Enter**. Pick `other version` to type one, for example the pre-release `0.2.0-beta.1`. A pre-release doesn't become the latest release.
+Choose a version with the arrow keys or `j` and `k`, then press **Enter**. Select `other version` to enter a version such as `0.2.0-beta.1`. A pre-release keeps the existing latest release in place.
 
-The script then runs each step and shows the progress of each workflow:
+1. Confirm the version. The script starts the `Release` workflow and displays its progress.
+2. The workflow updates the compiler version, commits the release changes to `main`, creates a tag and drafts the GitHub release. For a stable release, it moves any unreleased changelog entries under a dated version heading. Pre-releases leave them for the final release.
+3. `phemc.yaml` builds and attests the binaries for Linux (x86_64 and aarch64), macOS (arm64 and x86_64) and Windows (x86_64). It uploads them with `phemc-checksums.txt`.
+4. The script checks that all binaries and the checksum file are present.
+5. Confirm publication when prompted. If you choose **No**, the script prints a command to publish later. `vendor/bin/phemc` can only download published releases.
+6. The script waits for the version to appear on Packagist.
 
-1. It asks you to confirm the version.
-2. It dispatches the `Release` workflow and watches it. The workflow sets the compiler version, puts a `## <version> (<date>)` heading over the entries under `## Unreleased` in `CHANGELOG.md`, commits both to `main`, creates the tag, drafts the GitHub release, and starts `phemc.yaml`. A release with no unreleased entries gets no heading, and a pre-release leaves the entries for its final release.
-3. It watches `phemc.yaml`, which builds the `phemc` binaries (Linux x86_64 and aarch64, macOS arm64 and x86_64, Windows x86_64), attests them, and uploads them with `phemc-checksums.txt` to the release.
-4. It checks that the release has all the binaries and `phemc-checksums.txt`.
-5. It asks you to publish the draft release. `vendor/bin/phemc` only downloads from a published release. If you answer `No`, the script prints the command to publish it later.
-6. It waits until Packagist has the version.
-
-Afterwards, run `git pull`: the `Release` workflow pushed a commit to `main`.
+Run `git pull` to pick up the release commit on `main`.
 
 ### Pass the Version on the Command Line
 

@@ -1,10 +1,10 @@
 # Show Images
 
-`<Image>` renders an `<img>` that has all the details a fast page needs: its `width` and `height`, so the page doesn't shift when it loads; `loading="lazy"` and `decoding="async"`, so images below the fold don't slow down the first paint; and, with a CDN, a `srcset` so each screen downloads a copy of the right size. Mark the main image of a page with `priority`, and the browser starts loading it before anything else, even before the page renders.
+Use `<Image>` to reserve space for an image before it loads. Phem loads images lazily by default. Give the main image `priority` to start loading it early.
 
 ## Show an Asset
 
-Put the image in a directory of AssetMapper, such as `assets/images/`, and give its logical path to `src`, the same path you'd give to `asset()`:
+For a file at `assets/images/team.jpg`, use the AssetMapper path `images/team.jpg`, just as you would with `asset()`.
 
 ```php
 use Phem\Attribute\Component;
@@ -22,21 +22,29 @@ function TeamCard(): Node
 }
 ```
 
-Phem reads the size of the file, so you don't write it. With only `width`, the height keeps the ratio of the file (here a 1600×1067 photo):
+Phem reads the original dimensions. For a 1600 × 1067 photo, setting the width to 400 gives a height of 267 and keeps the aspect ratio.
 
 ```html
 <img src="/assets/images/team-9c1d0e.jpg" alt="The team at the summit" width="400" height="267" loading="lazy" decoding="async" class="rounded-lg">
 ```
 
-- **Omit both sizes, and the image gets the size of its file.** Give `height` alone, and the width follows the ratio. Give both, and Phem uses them as they are.
-- **Phem reads JPEG, PNG, GIF, WebP and AVIF files, and SVG files with a `width`, a `height` or a `viewBox`.** A phone photo whose EXIF orientation turns it sideways gets its width and height swapped, the way the browser shows it. Phem keeps the size in the `cache.phem.images` pool. The key has the digest of the file, so a new version of the file gets its new size.
-- **The URL is the one `asset()` gives**, when symfony/asset is installed: an app in a subdirectory gets its base path, and `framework.assets.base_urls` puts the image on your CDN.
-- **`alt` is required.** A missing `alt` is a compile error. Write `alt=""` for a decorative image, so screen readers skip it.
-- **The other attributes go to the `<img>`**, after the ones of Phem, so they win: `loading="eager"` replaces `loading="lazy"`, and `className`, `id`, `style`, `data-*` and handlers like `onClick` work as on an `<img>`. A spread (`{{ ...rest }}`) goes to the `<img>` too, so pass the props of `<Image>` by name: a `priority` in a spread is just an attribute.
+Always include `alt`. For a decorative image, use `alt=""` so screen readers skip it. The compiler reports a missing `alt`.
 
-The width and height attributes reserve the place of the image, but CSS still decides how big it shows. Tailwind's base styles already give images `max-width: 100%` and `height: auto`, so an image never overflows its container and keeps its ratio when it shrinks.
+| Dimensions you supply | Result |
+|---|---|
+| Neither | Phem uses the file's dimensions. |
+| Only `width` or `height` | Phem calculates the other dimension from the aspect ratio. |
+| Both | Phem uses your values as given. |
 
-`<Image>` isn't a component with its own state: phemc compiles it to an `<img>` in the template of its parent, like `<Dynamic>`. When it's the root of a component, the component's id goes on the `<img>`.
+These attributes reserve space. CSS controls the displayed size. Tailwind's default `max-width: 100%` and `height: auto` let an image shrink to fit its container.
+
+Phem reads JPEG, PNG, GIF, WebP, AVIF and SVG files with a `width`, `height` or `viewBox`. It accounts for EXIF rotation and caches dimensions in `cache.phem.images`. Replacing the file changes its cache key.
+
+With `symfony/asset` installed, the URL comes from `asset()` and respects the app's base path and `framework.assets.base_urls`.
+
+Pass `<Image>` props such as `priority` by name. Other attributes, including `{{ ...rest }}`, go directly on the `<img>` and can override defaults. For example, `loading="eager"` replaces `loading="lazy"`.
+
+The compiler writes the `<img>` into the parent's template. If it's the root element, it receives the parent's component ID.
 
 ## Show an Image From a URL
 

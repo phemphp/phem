@@ -1,28 +1,28 @@
 # Add Client-Side Behavior
 
-Some changes don't need the server: opening a menu, toggling a class, moving focus. Write them as Stimulus controllers or plain HTML and CSS, and tell Phem which parts of the page the browser owns. For the controllers Phem ships, see [Build UI with the built-in controllers](controllers.md).
+A dropdown should open immediately, even on a slow connection. Use HTML, CSS or [a built-in controller](controllers.md) for interactions that can happen entirely in the browser.
 
 ## Keep Stimulus Changes Through the Morph
 
-Write browser-only behavior as [Stimulus](https://stimulus.hotwired.dev/) controllers, with `data-controller` and `data-action`. After an event, the morph resets every attribute to what the server rendered, so a controller that sets `aria-expanded` would see it reset.
+After a server event, Phem updates the existing HTML to match the response. This is called a *morph*. If a [Stimulus](https://stimulus.hotwired.dev/) controller opened a dropdown, the next update could reset `aria-expanded` to `false`.
 
-List the attributes your controller owns in `data-phem-client`, and the morph leaves them alone:
+List the attributes Stimulus controls in `data-phem-client` so Phem leaves them alone.
 
 ```html
 <button data-action="dropdown#toggle" data-phem-client="aria-expanded" aria-expanded="false">⋯</button>
 ```
 
-To keep a whole element, with its attributes and content, add `data-phem-ignore`. Use it for elements a JavaScript library manages, like a chart, a map or an editor:
+When a JavaScript library manages an entire element, such as a chart, map or editor, add `data-phem-ignore` to preserve its attributes and contents.
 
 ```html
 <div data-controller="chart" data-phem-ignore></div>
 ```
 
-The morph keeps focus where the user left it, even if they moved it while the response was on its way. If the morph removes the focused element, focus goes to the new element with the same `id`.
+If the user moves focus while waiting for the server, Phem respects the new focus. If the update removes the focused element, Phem looks for a replacement with the same `id`.
 
 ### Keep Controllers Across Visits
 
-A visit between two pages with the same persistent layout (see [Keep a layout between visits](pages.md#keep-a-layout-between-visits)) morphs the `<body>` instead of swapping it. The layout's controllers stay connected and keep their own state. After the morph, Phem dispatches `phem:layout-kept` on `document`, so a controller can react to the new page:
+When two pages share a [persistent layout](pages.md#keep-a-layout-between-visits), Phem updates the body in place. The layout's controllers stay connected. Listen for `phem:layout-kept` on `document` to react to the new page.
 
 ```js
 connect() {
@@ -35,11 +35,11 @@ disconnect() {
 }
 ```
 
-The new page can render a different element at the same place, so the morph keeps a `data-phem-ignore` element of the layout only when the old and the new element have the same `id`. Give such an element an `id`.
+Give each `data-phem-ignore` element in a persistent layout a stable `id`. Phem keeps it across visits only if the IDs match.
 
 ## Use HTML and CSS Before a Controller
 
-CSS reads browser state (text, focus, checked boxes) that the morph doesn't touch, so many behaviors need no JavaScript at all:
+For many interactions you can use the browser's built-in controls and style their current state with CSS.
 
 | Need | Use |
 |---|---|

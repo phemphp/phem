@@ -1,10 +1,10 @@
 # Build Components and Manage Their State
 
-A class component keeps state between events and can use services. Start with a function component, and switch to a class when you need either (see [Use the smallest form of a component](principles.md#use-the-smallest-form-of-a-component)). For the attribute syntax, see [The `.phem` syntax](syntax.md).
+Use a function when a component just displays the [props](syntax.md) it receives. Use a class when it needs to remember a value, handle an event or [use a service](#use-services-in-a-component).
 
 ## Keep State Between Events
 
-Mark a property with `#[State]`, and change it in a handler:
+This counter starts at zero. Mark `$count` with `#[State]` so the next click starts from the previous count.
 
 ```php
 use Phem\Attribute\{Component, State};
@@ -27,22 +27,24 @@ final class Counter
 }
 ```
 
-Each click runs `increment()`, and Phem calls `render()` again with the new count. Each instance of `Counter` has its own count. A page class is a component too, so a page can have state.
+Each click runs `increment()` and then `render()`. Put two counters on a page and clicking one leaves the other unchanged. A page class can have state too.
 
-A `#[Prop]` property is different: the parent sets it on every render. A prop with no default value is required, unless it's nullable, in which case it gets `null`. A prop can be `readonly`: when the parent passes a new value, Phem makes a new instance with the new props and keeps the old instance's state.
+Use `#[Prop]` for a value the parent supplies on each render. A prop is required unless it has a default or accepts `null`. If the parent changes a `readonly` prop, Phem creates a new instance and restores its state.
 
 ### Store Only JSON Values in the State
 
-The browser keeps the state and sends it back with each event, signed by the server so it can't be tampered with. That's why the state holds plain values: scalars, arrays, backed enums, and objects that can turn into JSON (see [Keep a draft object in the state](#keep-a-draft-object-in-the-state)).
+Phem sends signed JSON to the browser. Use scalars, arrays, backed enums or [draft objects](#keep-a-draft-object-in-the-state) that can be serialized to JSON.
 
-For a value object of your own, implement `Phem\State\StateValue`, as `Validation` does. `toState()` returns its JSON value, and `static fromState(mixed $state)` builds the object again. `fromState(null)` returns the initial object, so such a property is never `null`. Make the object immutable: a child that gets it as a prop renders again only when it's a different object.
+For a custom value object, implement `Phem\State\StateValue`, as `Validation` does. Return a JSON value from `toState()` and rebuild the object in `static fromState(mixed $state)`. Return an initial object for `fromState(null)`.
+
+Keep these objects immutable. A child that receives a value object as a prop renders again when you pass a different instance.
 
 > [!WARNING]
-> The browser can send back an older state that the server signed. Keep limits and security decisions out of the state (see [Keep security decisions out of the state](security.md#keep-security-decisions-out-of-the-state)).
+> Users can read the state and send back an older signed copy. [Keep limits and permissions on the server](security.md#keep-security-decisions-out-of-the-state).
 
 ### Keep a Layout's State Between Pages
 
-A component's state lives in its page, so a visit to another page starts it over. For a layout that wraps many pages, such as a sidebar, add `persistent: true` to `#[Component]`:
+Visiting another page normally resets component state. To keep a sidebar collapsed as you move between pages, mark the shared layout as persistent.
 
 ```php
 #[Component(persistent: true)]
@@ -53,14 +55,11 @@ final class AppLayout
 }
 ```
 
-A visit to another page that renders `AppLayout` inside `<Root>` keeps its state and its elements. See [Keep a layout between visits](pages.md#keep-a-layout-between-visits).
-
-> [!WARNING]
-> The browser sends this state back with each visit, and it can send an older one. Keep limits and security decisions out of it (see [Keep security decisions out of the state](security.md#keep-security-decisions-out-of-the-state)).
+If the destination page also renders `AppLayout` inside `<Root>`, Phem [keeps the layout's state and DOM elements](pages.md#keep-a-layout-between-visits). The same rules about replaying state apply across visits.
 
 ### Keep a Draft Object in the State
 
-A form for an entity needs a value for each field. Put the fields in a plain class (a draft), and keep one object of it in a `#[State]` property:
+To edit a product, copy the editable fields into a plain PHP object. Keep that draft in `#[State]` and apply it to the entity only after validation succeeds.
 
 ```php
 final class ProductDraft
@@ -122,20 +121,20 @@ final class ProductForm
 }
 ```
 
-The Symfony Serializer turns the draft into JSON for the state, and back into an object on the next event:
+The Symfony Serializer converts the draft to JSON. On the next event, it rebuilds a `ProductDraft` from that data.
 
 ```json
 {"draft":{"name":"Desk","categoryId":3,"availableFrom":"2026-11-08T00:00:00+00:00"},"validation":[]}
 ```
 
-To make this work:
+Follow these rules when defining a draft.
 
-- Install `symfony/serializer`. Any `#[State]` property typed with a class (other than a backed enum or a `StateValue`) goes through the Serializer, dates included.
-- Use typed public properties. The state keeps only public properties, in nested objects too, and not getter values. `phem:bind` can set any public property that isn't `readonly` (see [Bind a property of a draft object](forms.md#bind-a-property-of-a-draft-object)).
-- Give the state property a class type. In an `array`, union or `object` property of the component, the object comes back as an array. To keep a list of objects, put it in a draft (see [Keep a list of objects in a draft](#keep-a-list-of-objects-in-a-draft)).
-- Don't keep a Doctrine entity in the state, not even inside a draft: Phem throws a `LogicException`. The copy would get stale, and the browser could read every field. Keep a draft plus the entity's id (a prop, or a `#[Path]` of the page).
+- Install `symfony/serializer`. Phem uses it for class-typed state, including dates, except for backed enums and `StateValue` objects.
+- Use typed public properties, including in nested objects. Phem skips getters. [`phem:bind`](forms.md#bind-a-property-of-a-draft-object) can update any public property that isn't `readonly`.
+- Give the state property a specific class type. With `array`, `object` or a union type, the draft comes back as an array. For multiple objects, [use a typed list inside a draft](#keep-a-list-of-objects-in-a-draft).
+- Keep Doctrine entities out of state, even inside a draft. Phem throws a `LogicException` because the copy can go stale and expose fields to the browser. Pass the entity ID as a prop or use `#[Path]` on the page.
 
-A handler can change the draft in place (`$this->draft->name = ''`), even a child's handler that got the draft as a prop. A changed draft becomes a new object after the handlers, so the children that get it render again.
+A handler can edit the draft directly, even in a child that received it as a prop. After the handlers run, Phem gives the changed draft a new identity so children that receive it render again.
 
 #### Keep a List of Objects in a Draft
 
@@ -168,15 +167,15 @@ The state keeps each line as JSON, and the Serializer turns it back into a `Line
 {"draft":{"customer":"Ada","lines":[{"product":"","qty":1}]},"validation":[]}
 ```
 
-The Serializer reads the item class from the `@var` tag through Symfony's PropertyInfo, and PropertyInfo needs a docblock parser for that:
+Symfony's PropertyInfo reads `@var` with a PHPDoc parser. If you already use `phpdocumentor/reflection-docblock` (included in `symfony/serializer-pack`), you can skip the two parsers below. Otherwise, install the following runtime dependencies.
 
 ```bash
 composer require symfony/property-info phpstan/phpdoc-parser phpdocumentor/type-resolver
 ```
 
-Install them with `composer require`, not `--dev`: PropertyInfo uses the PHPStan extractor only when both parsers are regular dependencies of your app. If your app already has `phpdocumentor/reflection-docblock`, for example from `symfony/serializer-pack`, it reads the tag too, and you don't need the two parsers. Without a parser, the lines would come back as arrays: `#[Assert\Valid]` would find no object to validate, and a bound date would stay a string.
+Keep both parsers in `require`. PropertyInfo only uses the PHPStan extractor when both are available as regular dependencies. Without type information, the Serializer restores arrays, so `#[Assert\Valid]` has no objects to validate and dates may stay as strings.
 
-Phem catches this for you. When the state keeps objects in an array, Phem restores the state once, the same way the next event will, and checks that every object comes back as an object of the same class. It does this on the first render, or on the event that adds the first line, and then once for each new layout of the objects (a new key of a map, say), not on every event. When an object would come back wrong, you get a `LogicException`:
+Phem checks that each object survives a round trip through the Serializer. It runs the check when the first item appears and again when the structure changes, such as when you add a new map key. If a `LineDraft` would come back as an array, you get a `LogicException`.
 
 ```
 <OrderForm> keeps a LineDraft object in #[State] $draft.lines.0, but the next event gets an array: the Serializer does not know its type. Give OrderDraft::$lines a "@var list<LineDraft>" tag (or another list or map of LineDraft), and install symfony/property-info, phpstan/phpdoc-parser and phpdocumentor/type-resolver with composer require (not --dev).
@@ -232,7 +231,7 @@ Phem has no hooks. Calling `Phem\useState`, `useReducer`, `useRef`, `useMemo`, `
 
 ## Use Services in a Component
 
-A class component is a Symfony service, so its constructor gets services through autowiring. Load the first data in `mount()`:
+Declare services in your constructor. Symfony injects them automatically. Use `mount()` to load the initial data.
 
 ```php
 use Phem\Attribute\{Component, Prop, State};
@@ -310,7 +309,7 @@ To configure a component's service, for example to bind a scalar argument, defin
 
 ## Keep `render()` Pure
 
-`render()` must depend only on the props, the state, the contexts, and properties that `mount()` or a handler set in the same request. Don't call services there, and don't read the time, the session or a static property:
+For the same inputs, `render()` must return the same markup. Read props, state, context and properties set by `mount()` or a handler in this request. Avoid calling services or reading the clock, session or static properties.
 
 ```php
 // Wrong: the output changes when the database changes.
@@ -409,7 +408,7 @@ To render only the components that show the data, dispatch a domain event from t
 
 ## Share State Between Two Components
 
-When two components show the same data, keep the state in their common parent and pass it down. A function component can take a handler as a prop:
+To make two buttons share a count, keep the count in their parent. Give both buttons the same value and click handler.
 
 ```php
 #[Component]
@@ -444,7 +443,7 @@ Both buttons show the same count, and clicking either one updates both.
 
 ## Pass a Value Down the Tree With Context
 
-A context passes a value to every component below it, with no props in between. Use it for a value that depends on where you are in the tree, like the `<Tabs>` around a `<Tab>`, or a section's theme. A value that's the same for the whole request, such as the current user or a repository, belongs in a service.
+Use context when a value depends on where a component appears. For example, each `<Tab>` needs the nearest `<Tabs>`. Context lets it read that value without passing props through every component in between. Use a service for request-wide data like the current user.
 
 Add `#[Provide]` to a class to provide the component itself:
 
@@ -495,7 +494,7 @@ The type is the key. Phem takes the nearest component above that provides a valu
 
 ## Link Elements With Stable Ids
 
-A label points to its input with `for`, and an input points to its hint with `aria-describedby`. Both need an id that's unique on the page, so a component that renders twice can't hard-code one. Add `#[Id]` to a string property, and Phem gives each instance its own id:
+If you render a field twice, each label needs to point to its own input. Add `#[Id]` to a string property to generate a unique ID per instance. You can use it in `for` and derive related IDs for `aria-describedby`.
 
 ```php
 use Phem\Attribute\{Component, Id, Prop};
@@ -552,7 +551,7 @@ Components in a Twig template and in a [push](real-time.md) get ids too. They ge
 
 ## Keep State in the URL
 
-Add `#[Url]` to a state property to keep it in the query string. Filters, search terms and page numbers then survive a reload, a shared link and the back button:
+Add `#[Url]` to a state property to put its value in the query string. A shared link, a reload or the Back button can then restore the same filters and page number.
 
 ```php
 use Phem\Attribute\{Component, State, Url};
@@ -586,7 +585,9 @@ The URL still wins: when `mount()` sets a `#[Url]` property that the query strin
 
 The property can be a string, int, float, bool, backed enum, or an array of them. A bool is `1` or `0` (`true` and `false` work too). An array with keys goes into the URL as `filters[status]=open`, with only the keys that differ from the default.
 
-The query string comes from the user, so don't trust it. A value that doesn't fit the type is ignored, and the property keeps its value. That includes text that isn't valid UTF-8 and a number too large for a float, like `?min=1e999`. Phem throws a `LogicException` for a `#[Url]` property that isn't `#[State]`, for an invalid key or type, for an `except` value that doesn't fit the type, and for two properties with the same key.
+Treat query parameters as user input. If a value doesn't match the property's type, Phem ignores it and keeps the existing value. This includes invalid UTF-8 and numbers outside the range of a float, such as `?min=1e999`.
+
+A configuration mistake raises a `LogicException`. Check that the property has `#[State]`, its type and key are valid, the key is unique and `except` matches the property type.
 
 The [Table example](https://phem.dev/ui/table/#server-data) uses `#[Url]` to keep the sort order, search query, and current page in the URL.
 

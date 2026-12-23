@@ -1,10 +1,10 @@
 # Make a Component Package
 
-A Composer package can ship `.phem` components, like a UI kit with its own theme. Apps install it and use the components as their own. To use a package in your app, see [Use and customize component packages](packages.md).
+Share a set of `.phem` components across Symfony apps by publishing a Composer package. If you're adding an existing package to an app, see [how to use and customize it](packages.md).
 
 ## Declare the Components in composer.json
 
-Put the `.phem` files in `src/Ui`, point `extra.phem.source` to that directory, require `phem/phem`, and autoload `src/` with PSR-4:
+Put the components in `src/Ui/`. In `composer.json`, set `extra.phem.source` to that directory, require `phem/phem` and map the package namespace to `src/` with PSR-4.
 
 ```json
 {
@@ -26,7 +26,7 @@ Put the `.phem` files in `src/Ui`, point `extra.phem.source` to that directory, 
 }
 ```
 
-A typical package looks like this:
+Here's how the files fit together in `acme/ui`.
 
 ```text
 acme-ui/
@@ -43,11 +43,11 @@ acme-ui/
 └── composer.json
 ```
 
-Namespaces follow directories, as in PSR-4: `src/Ui/Badge.phem` is in `Acme\Ui`. The app's `phemc build` compiles the `.phem` files, so they don't need the autoloader. The autoloader is for the package's other PHP classes, like an enum or a service. `phemc` only reads `.phem` files, so `.php` files can sit next to them.
+Match namespaces to directories. For example, `src/Ui/Badge.phem` belongs to `Acme\Ui`. Your app's compiler handles `.phem` files, while Composer autoloads ordinary PHP classes such as `Variant.php` in the same folder.
 
-The package doesn't need to be a Symfony bundle: `phemc` finds the components through `extra.phem.source`, and the app's `PhemBundle` renders them. Keep `"type": "library"` unless the package has to change the app's configuration (see [Add a Bundle to a Package](#add-a-bundle-to-a-package)).
+Keep `"type": "library"` unless the package needs to [configure the app through a bundle](#add-a-bundle-to-a-package). Phem finds the components through `extra.phem.source`.
 
-Once an app runs `composer require acme/ui`, its pages can use the components:
+After running `composer require acme/ui`, the app can import `Badge` and use it as a tag.
 
 ```php
 use function Acme\Ui\Badge;

@@ -1,13 +1,10 @@
 # Understand Phem in Five Ideas
 
-Phem is a component layer for Symfony. You write a component's logic and markup together in one `.phem` file, and the server renders the HTML, runs your event handlers, and updates only the parts of the page that change. There's no JavaScript, API, or client store to write.
-
-> [!NOTE]
-> Phem takes inspiration from [React Server Components](https://react.dev/reference/rsc/server-components) and JSX.
+With Phem, you can build interactive Symfony pages in PHP and Twig. A button can call a PHP method and show the result without reloading the page.
 
 ## A `.phem` File Is PHP With Markup in It
 
-A `.phem` file is ordinary PHP that can also contain markup. The markup is Twig, so `{{ name }}` prints a value.
+Write a component's PHP and markup in the same `.phem` file. This one greets someone by name.
 
 ```php
 <?phem
@@ -24,13 +21,13 @@ function Greeting(string $name): Node
 }
 ```
 
-This defines a `Greeting` component that takes a `name` prop and renders a paragraph.
+`Greeting` takes one input, called a *prop*. Pass `name="Ada"` and Twig replaces `{{ name }}` with `Ada`. The result is `<p>Hello, Ada!</p>`.
 
-The `phemc` compiler turns your `.phem` files into plain PHP and Twig at build time, and reports errors at the line in your `.phem` file. Nothing parses `.phem` at runtime. See [Compiling](compiler.md) for more.
+At build time, [`phemc`](compiler.md) checks your `.phem` files and converts them to PHP and Twig. If it finds an error, it points to the line in your source file.
 
 ## A Page Is a Component With a URL
 
-Add `#[Page]` to a component, and it becomes a Symfony route. You don't write a controller or a routes file.
+Use `#[Page]` to give a component a Symfony route. Here's how to show the greeting at `/hello`.
 
 ```php
 #[Page('/hello')]
@@ -44,21 +41,13 @@ function HelloPage(): Node
 }
 ```
 
-Visiting `/hello` renders `Greeting` inside `Document`. `Document` is a component your app defines once: it holds the `<html>`, `<head>` and `<body>` that wrap every page, and its `title` prop sets the page title.
+Open `/hello` and you'll see **Hello, Ada!** with **Hello** as the page title. Your app's [`Document` component](pages.md#wrap-the-pages-in-a-document) supplies the `<html>`, `<head>` and `<body>` that all your pages share.
 
-By convention, page names end with `Page`, and `.phem` files live in `src/Ui/` (see [Organize the UI](structure.md#organize-the-ui)).
+By convention, [put components in `src/Ui/`](structure.md#organize-the-ui) and end page names with `Page`.
 
 ## A Component Is a Function or a Class
 
-Pick the smallest form that does the job:
-
-| You need | Use |
-|---|---|
-| markup and props | a `#[Component]` function |
-| state, event handlers, or services | a `#[Component]` class |
-| a URL | `#[Page]` on a function or a class |
-
-A class component keeps its state in `#[State]` properties, and its `render()` method returns the markup. This counter goes up on each click:
+A function is enough for `Greeting` because its parent supplies the name. A counter needs to remember how many times you've clicked it. Use a class and mark the value you want to keep with `#[State]`.
 
 ```php
 #[Component]
@@ -85,31 +74,31 @@ final class Counter
 
 ### Methods That Phem Calls for You
 
-Phem calls up to three methods of a class component, in this order:
+When Phem creates a class component, each method has a specific job.
 
-- **`__construct()`** gets services. Components are Symfony services, so the constructor is autowired.
-- **`mount()`** (optional) sets the first values from props and services. It runs when there's no state yet, so usually once, before the first render. A component without `#[State]` runs it before every render.
-- **`render()`** (required) returns the markup. It should only read properties, so keep services and queries out of it.
+1. In `__construct()`, ask Symfony for any services you need.
+2. In `mount()`, set initial values from props or services. Phem calls it when there's no saved state. For a component without `#[State]`, that means every render.
+3. In `render()`, return the markup using the values you've prepared.
 
-`mount` and `render` are reserved names, so you can't use them as handlers. Name a handler anything else, like `increment()` above.
+Only `render()` is required. Phem reserves `mount` and `render`, so give event handlers their own names, like `increment`.
 
 ## Event Handlers Run on the Server
 
-`increment()` is PHP, so it can't run in the browser. Each click is a round trip instead:
+When you click the counter, `onClick={{ increment }}` tells Phem which method to run.
 
-1. The browser sends the event and the component's signed state to the server.
-2. The server rebuilds the component from that state and runs `increment()`.
-3. The server renders what can change and sends back only the HTML that changed.
-4. The browser morphs the page in place, so focus and scroll position don't move.
+1. The browser sends the click and the page's signed state to Symfony.
+2. Phem restores `$count` and calls `increment()`.
+3. The server renders the counter again and sends back the updated HTML and state.
+4. The browser updates the button in place. The rest of the page stays put.
 
-Think of the state as a sealed envelope the browser carries between requests. The server's signature means the browser can't change what's inside, and the server doesn't need a session to remember anything.
+The browser remembers the count between clicks, so Phem doesn't need a session to store it.
 
 > [!WARNING]
-> State is for the UI. The browser can replay an older envelope, so keep limits and security decisions in the database or the session. See [Treat state as UI state, not trusted data](principles.md#treat-state-as-ui-state-not-trusted-data).
+> The signature lets Phem detect edits to the state. Users can still read it and send back an older copy. [Keep limits and permissions on the server](principles.md#treat-state-as-ui-state-not-trusted-data).
 
 ## Symfony Does Everything Else
 
-Phem adds components to Symfony and leaves the rest of the framework alone. You inject repositories and services through the constructor, and use security (`#[IsGranted]`), forms, validation and Doctrine as you would in a controller.
+Use the same services, security checks, forms and validation you use in a Symfony controller. For example, an admin page can load its users from a Doctrine repository.
 
 ```php
 #[IsGranted('ROLE_ADMIN')]
@@ -144,17 +133,14 @@ final class UsersPage
 }
 ```
 
-Only administrators can open this page. The constructor gets the repository, `mount()` loads the users, and `render()` only reads them. Phem relies on that split to skip work (see [Keep `render()` pure](components.md#keep-render-pure)).
+`#[IsGranted]` restricts the page to administrators. Symfony injects `UserRepository`, `mount()` fetches the users, and [`render()`](components.md#keep-render-pure) displays them without running another query.
 
 ## What Phem Doesn't Do
 
-Phem is built for server-rendered Symfony apps, and that sets its limits:
-
-- **Instant browser-side behavior.** Every event is a round trip, so an animation or a drag belongs in a Stimulus controller.
-- **Rich objects in state.** State holds JSON values, backed enums, and plain objects the Serializer can encode. A service, an entity, or a closure can't be state.
-- **Single-page apps.** Phem renders pages on the server. It isn't a SPA framework.
+- Phem renders pages on the server. For interactions that need an immediate response, like dragging a row, use [a Stimulus controller](client-side.md).
+- [Component state](components.md#store-only-json-values-in-the-state) can hold JSON values, backed enums and serializable drafts. Keep services, Doctrine entities and closures out of it.
 
 ## Next Steps
 
 - [Create your first Phem app](quickstart.md) in a new Symfony project.
-- [Build a task list](tutorial.md), one idea at a time.
+- [Build a task list](tutorial.md) with checkboxes, a form and tests.

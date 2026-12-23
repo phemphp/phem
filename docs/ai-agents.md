@@ -1,34 +1,32 @@
 # Use Phem with Coding Agents
 
-A coding agent (Claude Code, Codex, Cursor, or any agent that can run a shell command) writes better `.phem` code when it reads the docs of your installed Phem version and the components of your installed packages, then checks its work with the compiler. The `phemc` commands give it all three, with no network or API key.
+Use `phemc` to give your coding agent access to the docs and components installed in your project. An agent with shell access can also check the `.phem` files it writes. These commands run locally without an API key.
 
-This page is about agents that write your code. To let an agent use your running page (fill a form, pick an option, open a tab), see [Let an AI Agent Use the Page](agents-in-the-page.md).
+To let an agent fill in forms or press buttons in a running app, see [the browser agent bridge](agents-in-the-page.md).
 
 ## Know What the Agent Gets
 
-`phemc` gives the agent four kinds of text, each with a stable key it can read again later:
+Each command returns entries with stable keys. Use the key to read one section, component or example.
 
 | Command | Text | Key |
 |---|---|---|
-| `phemc docs` | The docs of the installed version of Phem, in the `phemc` binary | `events`, `events#poll-the-server` |
-| `phemc components` | The components of the app and of the installed packages, from their sources | `Acme\Ui\Dialog` |
-| `phemc examples` | The examples that the packages ship | `Acme\Ui\Examples\DialogFormDemo` |
-| `phemc docs <package>` | The guide that a package ships for agents | `acme/ui`, `acme/ui#naming` |
+| `phemc docs` | Documentation built into your version of the compiler | `events`, `events#poll-the-server` |
+| `phemc components` | Components in your app and its packages | `Acme\Ui\Dialog` |
+| `phemc examples` | Examples included in installed packages | `Acme\Ui\Examples\DialogFormDemo` |
+| `phemc docs <package>` | A package's guide for agents | `acme/ui`, `acme/ui#naming` |
 
-`phemc search` searches all of them, and the same query always returns the same result.
-
-The texts are small on purpose, so the agent keeps its context for your code. All of Phem's docs are about 170,000 tokens, but the section map (`phemc docs --toc`) is about 7,600, the map of the [Base UI components](ui.md) (`phemc components`) about 1,800, and one component or doc section about 500.
+`phemc search` looks across all four sources. To keep the agent's context small, start with the section titles (`phemc docs --toc`) and component names (`phemc components`), then read only the entries the task needs.
 
 ## Follow the Workflow
 
-Tell the agent to follow these steps for every task that writes `.phem` code:
+When you ask an agent to write `.phem` code, have it follow these steps.
 
-1. **Load the maps once.** Run `phemc docs --toc` and `phemc components`, so the agent knows the doc keys and the component families.
-2. **Look up before writing.** Run `phemc search "<the task in a few words>"`, then read the 1 to 3 best keys with `phemc docs <key>`, `phemc components <name>` or `phemc examples <key>`.
-3. **Start from an example.** Copy the closest example from the package, and use only the props and parts that `phemc components` shows. A part goes inside the component the anatomy shows.
-4. **Check after writing.** Run `phemc check <file>` on each changed `.phem` file. It exits with code 1 when the file has an error. Fix the errors and check again.
+1. Run `phemc docs --toc` and `phemc components` once to list the available sections and components.
+2. Run `phemc search "<task>"`. Read the most relevant results with `phemc docs <key>`, `phemc components <name>` or `phemc examples <key>`.
+3. Adapt the closest example. Check which props are available and how the parts nest with `phemc components <name>`.
+4. Run `phemc check <file>` on each changed `.phem` file. Exit code 1 means the file has errors. Fix them and run the check again.
 
-For "a settings dialog with a form", that looks like:
+For example, an agent building a settings dialog with a form could use these commands.
 
 ```sh
 vendor/bin/phemc search "dialog with a form"
@@ -197,14 +195,12 @@ The Description column is the first sentence of the prop's docblock: the docbloc
 
 ### Search Output
 
-`phemc search` is a lexical (BM25) search. It reads each text with its context: a doc section's title and headings, or a component's family. It splits `DialogPopup` into `dialog` and `popup`, keeps codes like `E042` whole, and matches a component's `@aliases` and its props' descriptions:
+`phemc search` ranks matches using BM25. It searches headings, aliases and prop descriptions. `DialogPopup` matches both `dialog` and `popup`. Error codes like `E042` stay intact.
 
 ```text
 $ phemc search "dialog with a form"
 1. `Acme\Ui\Examples\DialogFormDemo` (example) DialogFormDemo — example of Dialog (acme/ui), uses Dialog, DialogTrigger, DialogPopup, DialogTitle, Button
    Dialog with a form.
-2. `forms#warn-about-unsaved-changes` (doc) Handle forms › Warn about unsaved changes — This guide shows you how to get the data of a form in a handler.
-   A bound field that the user changed, and that the server hasn’t received yet, gets the `phem-dirty` class.
 ```
 
-A wrong key is an error that lists the closest keys: ``phemc: no component `Dialogg`. Did you mean `Acme\Ui\Dialog`, …?``.
+If you misspell a key, the error suggests the closest matches. For example, searching for the component `Dialogg` suggests `Acme\Ui\Dialog`.

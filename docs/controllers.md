@@ -1,12 +1,12 @@
 # Build UI With the Built-in Controllers
 
-Phem ships Stimulus controllers for the common UI patterns: popovers, menus, dialogs, tabs, comboboxes, toasts and more. They keep their state in the browser, so an open menu stays open when an event updates the page.
+Use Phem's Stimulus controllers to add dialogs, menus, tabs and other interactions to your own HTML. A popover, for example, can open, close and handle keyboard input without a request.
 
-The controllers follow the design of [Base UI](https://base-ui.com): they ship no CSS, and your markup provides every element. A UI library can put its own styled markup on top of them.
+You supply the markup and styles. The controllers follow [Base UI](https://base-ui.com) conventions. For ready-made components styled with Tailwind, see the [component index](ui.md#component-index).
 
 ## Enable the Controllers
 
-The controllers are off by default. Enable the ones you use in `assets/controllers.json`:
+The optional controllers are off by default. To use popovers and dialogs, add these entries under `@phem/phem` in `assets/controllers.json`. Keep the existing `phem` entry.
 
 ```json
 "@phem/phem": {
@@ -15,15 +15,15 @@ The controllers are off by default. Enable the ones you use in `assets/controlle
 }
 ```
 
-Each controller has its own key. The [Controller Reference](#controller-reference) at the end of this page lists them all. `optimistic` is covered in [Update the page before the server answers](client-side.md#update-the-page-before-the-server-answers), and `install` in [Add an install button](pwa.md#add-an-install-button).
+Find each key and its example in the [controller reference](#controller-reference). See also [optimistic updates](client-side.md#update-the-page-before-the-server-answers) and [the PWA install button](pwa.md#add-an-install-button).
 
 ## Learn the Conventions
 
-All the controllers follow the same rules. Once you know them, you can style any of them.
+The examples below use a popover to show how controllers find elements and expose state to your CSS.
 
 ### Parts
 
-Each element of a pattern is a part: a Stimulus target such as `trigger`, `popup`, `arrow`, `close`, `item` or `panel`. Mark it with `data-<controller>-target`:
+Each part of a component is a Stimulus target. For a popover, mark the button as `trigger` and the panel it opens as `popup`.
 
 ```html
 <div data-controller="phem-popover">
@@ -32,13 +32,15 @@ Each element of a pattern is a part: a Stimulus target such as `trigger`, `popup
 </div>
 ```
 
-The editors complete the controller names, the parts and the `-value` attributes, and show their docs on hover.
+Click **Share** to open the panel. The controller adds roles and ARIA attributes such as `aria-expanded` and `aria-controls`. It preserves any you set yourself.
 
-The controller adds the roles and ARIA attributes of the pattern, such as `role="dialog"`, `aria-expanded` and `aria-controls`. Attributes your markup already sets stay. The controller never adds an `id` to a part, because the morph matches elements by id. When an ARIA attribute must point to a part without an `id`, the browser shows it with an empty value, like `aria-controls=""`. That's expected: the link is still there.
+Phem uses IDs to match elements during page updates, so the controller doesn't generate IDs for parts. When a target has no ID, you may see `aria-controls=""` in the inspector. The browser still knows which element the button controls.
+
+[Editor support](editors.md) includes completion and hover help for controller names, targets and `-value` attributes.
 
 ### State in Data Attributes
 
-Each controller exposes its state as data attributes. Use them in your CSS, or as Tailwind variants (`data-open:opacity-100`):
+Style a controller's current state with CSS selectors like `[data-open]` or Tailwind variants like `data-open:opacity-100`.
 
 | Attribute | Part | When |
 |---|---|---|
@@ -63,7 +65,7 @@ Each controller exposes its state as data attributes. Use them in your CSS, or a
 
 ### Animations
 
-A part that opens gets `data-starting-style` for its first frame. A part that closes gets `data-ending-style`, and only gets `hidden` once its animations end. Use a CSS transition between the two states:
+For an opening transition, style the first frame with `data-starting-style`. When the popup closes, the controller sets `data-ending-style` and waits for the animation to finish before adding `hidden`.
 
 ```css
 .popup {
@@ -80,13 +82,13 @@ A part that opens gets `data-starting-style` for its first frame. A part that cl
 }
 ```
 
-Some changes don't animate in Base UI: a keyboard open, an Escape close, a move between the menus of a menubar. For those, the popup gets `data-instant` with the cause (`click`, `dismiss`, `focus`, `delay` or `group`). The attribute alone doesn't stop the animation: add the `[data-instant] { transition: none }` rule above (Tailwind `data-instant:transition-none`) if you want that behavior.
+To skip transitions for actions like pressing Escape or moving between menus, use `[data-instant] { transition: none }` or Tailwind's `data-instant:transition-none`. The attribute records the cause (`click`, `dismiss`, `focus`, `delay` or `group`). Your CSS decides whether to animate.
 
-A transition can reverse halfway, so a popup that reopens during its close animation doesn't jump. A keyframe animation on `[data-closed]` works too, and a part without any animation closes at once.
+CSS transitions can reverse smoothly if the popup reopens while closing. You can also use keyframes on `[data-closed]`. Without an animation, the popup closes immediately.
 
 ### Press Outside
 
-Popups, non-modal dialogs and navigation menus close when the user presses outside them. A press that starts inside and ends outside, like a text selection, doesn't count. A scroll or a long press on a touch screen doesn't close a menu or a select either.
+Pressing outside a popup, non-modal dialog or navigation menu closes it. Dragging from inside to outside, for example to select text, leaves it open. On touchscreens, scrolling and long presses also leave menus and selects open.
 
 ### Position
 
@@ -135,7 +137,7 @@ document.addEventListener('phem-select:change', (event) => {
 
 ## Show and Hide a Section
 
-`phem-collapsible` shows and hides a panel in place, for a "more" text or an optional section of a form:
+Use `phem-collapsible` for a **Show more** button or an optional section of a form.
 
 ```html
 <div data-controller="phem-collapsible">
@@ -251,7 +253,7 @@ A hidden panel disables its form controls, so a submit doesn't send them. Those 
 
 ## Show a Popover
 
-`phem-popover` shows a panel next to its trigger: a share box, a filter form, a date picker.
+Use `phem-popover` to show a share panel, filter form or date picker next to the button that opens it.
 
 ```html
 <div data-controller="phem-popover" data-phem-popover-align-value="end">
@@ -352,7 +354,7 @@ A card can serve several links: give each link `data-phem-popover-for` and a `da
 
 ## Show a Tooltip
 
-`phem-tooltip` shows a short label next to an element on hover and on keyboard focus:
+Use `phem-tooltip` to show a short label when a user hovers over an element or focuses it with the keyboard.
 
 ```html
 <button onClick={{ archive }} data-controller="phem-tooltip" aria-label="Archive">
@@ -421,7 +423,7 @@ The `trigger-id` value holds the `id` of the open tooltip's trigger. The server 
 
 ## Build a Menu of Actions
 
-`phem-menu` shows a list of actions in a popup, with full menu keyboard support:
+Use `phem-menu` to open a list of actions the user can navigate with the keyboard.
 
 ```html
 <div data-controller="phem-menu">
@@ -767,7 +769,7 @@ The parts, keys, submenus and values are those of `phem-menu`, with `data-phem-c
 
 ## Suggest Values While the User Types
 
-`phem-combobox` adds a list of suggestions to a text field. The input sends its text, the server renders the matching items, and the controller adds the roles and the keyboard:
+As the user types, the browser sends the text to the server. The server renders matching suggestions, and `phem-combobox` handles keyboard navigation and accessibility attributes.
 
 ```php
 #[Component]
@@ -1117,7 +1119,11 @@ To keep the chosen values in a `#[State]` array instead of sending them with a f
 </div>
 ```
 
-Choosing or removing an item fires `input` and `change` on the `<select>`, and the next event sends the list in the order of the choices, like `['go', 'rust']`. Going back to the server's values isn't a change, so the field isn't dirty. The `<select>` also gives the first values, so a bound value with no chip on the page isn't lost, and a value the server rejects goes back to the server's list. A bound list keeps the choices in the browser, so don't bind a combobox whose item handlers save each choice: those choices lose their pending chip. The `Combobox` [Base UI component](ui.md) renders this field for you when you bind it with `multiple`: `<Combobox multiple phem:bind={{ languages }}>`.
+Selecting or removing an item fires `input` and `change` on the `<select>`. The next event sends the selected values in order, for example `['go', 'rust']`. Returning to the server's selection clears the dirty flag.
+
+The `<select>` supplies the initial values, including choices that have no visible chip. If the server rejects an edit, the combobox restores the server's list.
+
+Use binding when choices should stay in the browser until the next event. If item handlers save each choice immediately, binding can remove the pending chip. The [Base UI combobox](ui.md) generates the field for `<Combobox multiple phem:bind={{ languages }}>`.
 
 ### Choose More Than One Item of a List of the Server
 
@@ -1281,7 +1287,7 @@ With the caret after `Hi ` in `Hi !`, searching `sun` and pressing ArrowDown and
 
 ## Sort a List With Drag and Drop
 
-`phem-sortable` lets the user reorder a list with the pointer (mouse, touch, pen) or the keyboard. A drop calls the list's [`onCall` handler](events.md#call-a-handler-from-your-javascript). Lists with the same `group` value share their items, for a board:
+With `phem-sortable`, users can reorder items by mouse, touch, pen or keyboard. Dropping an item calls the list's [`onCall` handler](events.md#call-a-handler-from-your-javascript). Give lists the same `group` to let users move items between them.
 
 ```php
 #[Component]
@@ -1370,7 +1376,9 @@ public function move(#[MapDetail] MoveCard $move): void
 
 ### Handles and Touch
 
-A press on a link in an item starts a drag too once it moves, so a card whose title is a link still drags, and a plain click still opens the link. Other controls in an item, like buttons and inputs, keep their own press. So does a `<dialog>` or a popover inside an item, such as a card's "Archive?" alert or its menu: a press there never drags the card. With `handle` parts in an item, only the handle starts a drag. On a touch screen, a handle drags at once, while an item without a handle needs a 250 ms hold so the page can still scroll. Add handles when users often scroll and drag on a phone.
+You can drag a card by its linked title. Clicking without moving still opens the link. Buttons, inputs, dialogs and popovers inside a card keep their normal behavior and never start a drag.
+
+Add a `handle` target to limit dragging to that part of the item. On touchscreens, handles respond immediately. Without a handle, users must hold the item for 250 ms before dragging so they can still scroll.
 
 ### Show the Move With a Gap
 
@@ -1425,7 +1433,7 @@ The item's name is its `aria-label`, its handle's `aria-label`, or its text. The
 
 ## Open a Modal Dialog
 
-`phem-dialog` opens a native `<dialog>` as a modal:
+Use `phem-dialog` to open a native `<dialog>` as a modal.
 
 ```html
 <div data-controller="phem-dialog">
@@ -1499,7 +1507,9 @@ After a click on **Open 2**, the title reads `Dialog 2`. The `trigger-id` value 
 
 ### Ask Before the Close
 
-Set the `confirm-close` value to the `id` of another `phem-dialog` inside the popup, such as an alert dialog. If the user changed a field, any request to close (Escape, a backdrop click, a `close` part, the `close` action) opens that dialog instead. A click on a `[data-phem-dialog-discard]` element closes both dialogs and resets the fields to the server's values:
+If closing a dialog would discard edits, you can ask for confirmation first. Put a second `phem-dialog` inside the popup and set `confirm-close` to its `id`.
+
+After the user changes a field, Escape, a click on the backdrop, a `close` part or the `close` action opens the confirmation. Add `data-phem-dialog-discard` to the discard button. Clicking it closes both dialogs and restores the server values.
 
 ```html
 <div data-controller="phem-dialog" data-phem-dialog-confirm-close-value="discard">
@@ -1520,7 +1530,7 @@ Set the `confirm-close` value to the `id` of another `phem-dialog` inside the po
 </div>
 ```
 
-Without changes, the dialog closes at once. A `<form method="dialog">` submit closes it without asking.
+Try typing in the text area, then press Escape. Choose **Go back** to keep editing or **Discard** to close both dialogs and clear your changes. If you haven't edited anything, the dialog closes immediately. Submitting a `<form method="dialog">` also skips confirmation.
 
 ### Choose the Focus
 
@@ -1643,7 +1653,7 @@ Set `data-phem-dialog-virtual-keyboard-value="true"` on a bottom sheet with fiel
 
 ## Switch Between Tabs
 
-`phem-tabs` shows the panel of the selected tab:
+When the user selects a tab, `phem-tabs` displays its panel and hides the others.
 
 ```html
 <div data-controller="phem-tabs" data-phem-tabs-active-value="profile">
@@ -1723,7 +1733,11 @@ With `data-phem-tabs-hidden-until-found-value="true"` (or `data-phem-tabs-hidden
 </label>
 ```
 
-The role decides the kind. With `role="switch"` or `role="checkbox"`, the element gets `aria-checked` and `data-checked` or `data-unchecked`. Anything else is a toggle button with `aria-pressed` and `data-pressed`. A click, or a click on its `<label>`, toggles it. A mouse click on the `<label>` also focuses it without a focus ring, just like a click on the element itself (in browsers that support the `focusVisible` option of `focus()`). A label click that comes from the keyboard, a screen reader or a script keeps the ring. Space toggles all three, and Enter toggles a toggle button and a switch.
+The role determines which attributes change. A switch or checkbox uses `aria-checked` and either `data-checked` or `data-unchecked`. A toggle button uses `aria-pressed` and `data-pressed`.
+
+Click the control or its label to toggle it. Space works on all three controls. Enter works on switches and toggle buttons.
+
+In browsers that support the `focusVisible` option of `focus()`, clicking a label with the mouse focuses the control without a ring. Keyboard, screen reader and scripted label clicks keep the ring.
 
 The `checked` value holds the state. Without it, the initial state comes from the input's `checked`, or from `aria-checked` or `aria-pressed`. Each change by the user dispatches `phem-toggle:change` with `{ checked, indeterminate, value }`.
 
@@ -1893,7 +1907,11 @@ The group gets `role="radiogroup"`, and each radio gets `role="radio"` and `aria
 
 ### Radio Group Form Field
 
-The `input` part holds the value for a form. A hidden input gets the checked value, and a native radio (`type="radio"`) is checked when its `value` matches. User changes dispatch `input` and `change` on it, so `phem:bind` and `phem:live` see them, and the controller dispatches `phem-radio-group:change` with the `value`. The controller keeps the value of an input with no `phem:bind` through a round trip. A bound input is a normal bound field: each server render gives it the server's value, so every choice that differs from it is sent, including the page's first value. When the server doesn't take a value, the input and the component go back to the server's value.
+The `input` target submits the selected value. A hidden input stores it directly. A native radio becomes checked when its `value` matches.
+
+A selection fires `input` and `change` on the field so `phem:bind` and `phem:live` can respond. The controller also emits `phem-radio-group:change` with the selected `value`.
+
+An unbound input keeps its selection across server updates. With `phem:bind`, Phem compares each choice with the latest server value, even if you return to your original choice. If the server rejects a change, the control returns to the server value.
 
 The browser doesn't validate an `<input type="hidden">`. For a required group, use an input the browser validates but the user doesn't see, like `<input hidden>`:
 
@@ -1957,7 +1975,7 @@ The image gets `data-loading` while it loads, `data-error` if it fails, and `dat
 
 ## Validate a Field in the Browser
 
-`phem-field` gives a form control a label, a description and error messages, using the browser's own validation (`required`, `type="email"`, `pattern`, `minlength`…). `phem-form` validates all the fields before the form submits:
+Use `phem-field` to connect a control to its label, description and errors. The browser checks rules such as `required`, `type="email"`, `pattern` and `minlength`. Add `phem-form` to validate all fields before submitting.
 
 ```html
 <form onSubmit={{ save }} data-controller="phem-form">
@@ -2011,7 +2029,9 @@ Render errors with `hidden` so they don't flash before the controller starts. Th
 
 ### Submit the Form
 
-The form gets `novalidate`, so the fields show their own errors instead of the browser's bubbles. On submit, each field validates. If any is invalid, `phem-form` stops the submit, focuses and selects the first invalid control, and dispatches `phem-form:invalid` with the invalid fields in `detail.fields`. A control outside any field shows the browser's message. A submit button with `formnovalidate` skips validation.
+The controller sets `novalidate` on the form so each field can display its own error. When you submit, `phem-form` checks every field. If validation fails, it stops the submission, focuses and selects the first invalid control, and dispatches `phem-form:invalid` with the invalid fields in `detail.fields`.
+
+Controls outside a field use the browser's error message. A submit button with `formnovalidate` skips validation.
 
 ### Keep the Server Errors
 
@@ -2300,7 +2320,11 @@ Add a hidden field with `phem:bind` as a `hiddenInput` part, and the slider writ
 </div>
 ```
 
-The field fires `input` while the thumb moves and `change` at the end, and the next event sends the value: a number for one thumb, or a list of strings like `['20', '75']` for a range. Until the user moves a thumb, the field keeps the server's value, so a `null` state or a value outside the limits doesn't make it dirty. When the server rejects the value, the thumbs go back to the server's value. Bind a range to a `<select multiple>`: an `<input>` keeps only the first value, and the controller warns in the console. The `Slider` [Base UI component](ui.md) renders this field for you: `<Slider phem:bind={{ volume }}>`.
+The field fires `input` as you drag and `change` when you release the thumb. The next event sends a number for one thumb or a list of strings like `['20', '75']` for a range.
+
+Until you move a thumb, the field keeps the server's value. Even `null` or an out-of-range value leaves the field clean. If the server rejects an edit, the thumbs return to the server's value.
+
+Bind a range to `<select multiple>`. An `<input>` keeps only the first value and triggers a console warning. The [Base UI slider](ui.md) creates the field for you with `<Slider phem:bind={{ volume }}>`.
 
 ### Slider Keyboard
 
@@ -2472,7 +2496,7 @@ document.addEventListener('phem-carousel:select', (event) => {
 A script can call `previous()`, `next()` and `scrollTo(index)` on the controller.
 ## Select Days in a Calendar
 
-`phem-calendar` turns a grid of days that the server renders into a date picker. A click selects a day in the browser, with no request, and the keyboard moves between the days. The server renders the first month, and the controller can [show the other months](#show-the-months-in-the-browser) too:
+The server renders the first month. With `phem-calendar`, users can select a day and navigate the grid by keyboard without a request. The controller can also [show other months in the browser](#show-the-months-in-the-browser).
 
 ```html
 <div data-controller="phem-calendar" data-phem-calendar-selected-value="2026-12-01">
@@ -2642,7 +2666,7 @@ The `Calendar` [Base UI component](ui.md) renders this markup and has this handl
 
 ## Select a Value From a List
 
-`phem-select` is a button that opens a list of options, like a native `<select>` you can style:
+Use `phem-select` for a button that opens a list of options. You can style the button and each option separately.
 
 ```html
 <div data-controller="phem-select" data-phem-select-value-value="fuji">
@@ -2713,7 +2737,11 @@ The keys skip disabled items (`disabled` or `aria-disabled="true"`).
 
 ### Select Form Field
 
-The `input` part is the form field. An `<input>` gets the value (comma-separated with `multiple`). A `<select>`, such as `<select multiple name="apples[]" hidden>` with an `<option>` per item, gets its options selected. User changes fire `input` and `change` on it, and the controller dispatches `phem-select:change` with the `value` (an array with `multiple`). The controller keeps the value of an input with no `phem:bind` through a round trip. A bound input is a normal bound field: each server render gives it the server's value, so every choice that differs from it is sent, including the page's first value. When the server doesn't take a value, the input and the component go back to the server's value.
+The `input` target is the form field. An `<input>` stores the value as text, with commas between multiple selections. A `<select>` marks the matching options as selected. For multiple choices, use `<select multiple name="apples[]" hidden>` with one `<option>` per item.
+
+Changing the selection fires `input` and `change` on the field. The controller also emits `phem-select:change` with `value`, an array when `multiple` is set.
+
+An unbound field keeps its selection across server updates. With `phem:bind`, each choice is compared with the latest server value. Returning to the original choice counts as a change if the server now has a different value. If the server rejects an edit, the field and the component both restore its value.
 
 > [!WARNING]
 > For `required`, hide the input visually (`class="sr-only"`), not with `hidden`: the browser doesn't validate a field it doesn't show.
@@ -2922,13 +2950,13 @@ The root gets `data-palette`, and the chosen `option` is marked like a theme opt
 
 ## Show Toast Messages
 
-`phem-toast` shows short messages that disappear after a few seconds. Put one element in your layout:
+Add `phem-toast` to your layout once. It displays short messages that disappear after a few seconds.
 
 ```html
 <div data-controller="phem-toast"></div>
 ```
 
-It shows the toasts from your handlers, failed events (`phem:error`) and rate limits (`phem:rate-limited`). A handler shows one with `$reply->toast`:
+The controller displays handler messages, failed events (`phem:error`) and rate limits (`phem:rate-limited`). To show a message from a handler, use `$reply->toast`.
 
 ```php
 use Phem\Reply;
@@ -2964,13 +2992,25 @@ $this->toasts->success('Saved', 8000);
 
 An empty message, or a duration below 0 or above `Toast::MAX_DURATION` (2147483647 ms), throws an `InvalidArgumentException`.
 
-Toasts arrive with an event's response, on the next page after a redirect (see [Show a Toast After a Redirect](#show-a-toast-after-a-redirect)), or in other browsers through a push: `$streams->toPage(BoardPage::class)->toast->show('Ana moved PHEM-12')` (see [Show a Toast in Other Browsers](real-time.md#show-a-toast-in-other-browsers)). A handler that fails shows none. A page's `mount()` can show toasts too, when the page loads (see [Show a Toast When the Page Loads](pages.md#show-a-toast-when-the-page-loads)), and any Symfony code can show one with `addFlash()` (see [Show Symfony Flashes as Toasts](#show-symfony-flashes-as-toasts)). A toast is a `phem:toast` [browser event](events.md#send-events-to-your-javascript) with a detail like `{"message": "Saved", "type": "success"}`, and the `show` action turns any other browser event's detail into a toast: `data-action="phem:saved@window->phem-toast#show"`.
+A successful handler sends its toasts with the response. If two toasts have the same type, title and message, the second restarts the first one's timer. A failed handler sends none of its queued toasts.
 
-The same type, title and message as a toast already on screen doesn't stack a second one: it restarts the existing toast's timer. So two quick `$reply->toast->success('Saved')` calls show one toast.
+You can also show a toast [when the page loads](pages.md#show-a-toast-when-the-page-loads), [after a redirect](#show-a-toast-after-a-redirect), [from a Symfony flash](#show-symfony-flashes-as-toasts) or [in other browsers](real-time.md#show-a-toast-in-other-browsers).
 
-Toasts always show on top of the page. A `phem-toast` element with a fixed position (as `phem.css` and the [Base UI Toast](ui.md) place it) becomes a manual popover in the browser's top layer, so no `z-index` of your layout covers it, and it goes back on top when a modal `<dialog>` opens after it. The popover's default styles set `inset: 0` and `margin: auto`, so give the element a value for each side (`top: auto; left: auto`) when you place it yourself. An element that those styles would move stays out of the top layer, and the console tells you why. `phem.css` also removes the popover's default border, padding and background, but only on an element with no `class`: with your own classes, remove them yourself (with Tailwind, `p-0 border-0 bg-transparent text-inherit overflow-visible`). The Base UI `ToastViewport` already does.
+In JavaScript, a toast is a [`phem:toast` event](events.md#send-events-to-your-javascript) with a detail such as `{"message": "Saved", "type": "success"}`. To display the detail of another event, use `data-action="phem:saved@window->phem-toast#show"`.
 
-A modal `<dialog>` makes everything outside it inert, a popover on top of it too. So while one is open, the toasts of an element outside the dialog show but can't be clicked or swiped, and their timers keep running so they still go away. A click on one of them reaches the dialog's backdrop under it, but it doesn't close a `phem-dialog` or a `phem:modal`. A `phem-toast` element inside the open dialog takes the toasts instead: put one in the dialog (for example in the page that [`phem:modal`](pages.md#open-a-page-in-a-modal) opens) and its toasts can be dismissed without closing the dialog. It needs the same `name` as the element it stands in for. Meanwhile the element outside the dialog stays under it, and its timers pause until the dialog closes. An element in a closed dialog takes no toasts, so the toasts of a redirect that closes a `phem:modal` go to the page under it. An element with no fixed position (an old browser, or your own styles) stays under the dialog: its new toasts still show, and their timers pause until the dialog closes.
+**Positioning toasts**
+
+A fixed `phem-toast` element uses a manual popover in the browser's top layer. This keeps it above the layout regardless of `z-index`, even when a modal opens later.
+
+If you position toasts yourself, set all four sides, using `auto` for unused sides. Otherwise the default popover styles can move the element. Phem then leaves it out of the top layer and logs the reason in the console.
+
+`phem.css` resets the popover border, padding and background only on elements without a `class`. If you add classes, include those resets yourself. For Tailwind, use `p-0 border-0 bg-transparent text-inherit overflow-visible`. The Base UI `ToastViewport` already includes them.
+
+**Toasts in a modal**
+
+To let users dismiss toasts while a modal is open, put a `phem-toast` element inside the dialog. Give it the same `name` as the one on the page. It receives new toasts while the timers on the page pause. Once the dialog closes, the page receives toasts again, including those from a redirect that closed a [route modal](pages.md#open-a-page-in-a-modal).
+
+Without a matching element inside the dialog, fixed toasts outside it remain visible and expire normally. The modal makes them inert, so users can't click or swipe them. Clicking one won't close a `phem-dialog` or `phem:modal`. A non-fixed toast stays behind the dialog and its timer pauses until the dialog closes.
 
 | Value | Default | Description |
 |---|---|---|
@@ -3004,14 +3044,18 @@ public function delete(Reply $reply): RedirectTo
 }
 ```
 
-The event's response carries the toast next to the URL, the browser keeps it in `sessionStorage` for the visit, and `/scientists` shows it once after it renders. The next page needs its own `phem-toast` element. This works for a Turbo visit and for a full page load, and the page itself doesn't change, so a `#[Cache]` page still gets the toast. Going back, reloading, or a copy in the Turbo or PWA cache never shows it again. The same goes for announcements and any other [browser event](events.md#redirect-after-a-handler) of the handler.
+When a handler redirects to `/scientists`, Phem stores the toast in `sessionStorage` for that visit. The destination needs its own `phem-toast` element. It shows the toast once, even on a `#[Cache]` page. Going back, reloading or restoring a cached copy won't repeat it. The same applies to announcements and other [browser events](events.md#redirect-after-a-handler).
 
-A page's `mount()` can show toasts too, when it [redirects before the page renders](pages.md#redirect-before-a-page-renders). That redirect is a plain `302` with no JavaScript in between, so the toasts wait in Symfony's flash bag, and they need `framework.session` on. Without a session, they're dropped. A short-lived `phem_flash` cookie tells Phem when to look, so your other pages never touch the session for this. A chain of redirects keeps the toasts of each one. A page with `#[Cache]` never reads the session, so it stays public, and a redirect to it drops the toasts. So does a stateless route.
+A [redirect from `mount()`](pages.md#redirect-before-a-page-renders) uses HTTP 302, so Symfony carries the toasts in its flash bag. Enable `framework.session` to keep them across redirects. A short-lived `phem_flash` cookie tells Phem when to check the session.
+
+A chain of redirects keeps each toast. A stateless route or a page with `#[Cache]` drops them because it doesn't read the session.
 
 > [!NOTE]
 > Turbo prefetches a link when the user hovers it. A prefetch of a page whose `mount()` redirects drops the toasts, and the click then shows the prefetched page without them. Add `phem:prefetch={{ false }}` to links to such a page (see [Prefetch the linked page](pages.md#prefetch-the-linked-page)).
 
-A redirect to another site drops the toasts. So does a redirect that never renders a page (a download, a visit that a `turbo:before-visit` listener cancels): the next Turbo visit to another URL drops them, so they don't pop up later on an unrelated page. A handler that redirects to a URL of your app that isn't a Phem page, like a Symfony controller with a Twig template, puts its toasts in the flash bag instead, so that page can show them (see below). Its other browser events are dropped. A relative URL with no leading slash (`?tab=2`) counts as a Phem page, since the browser resolves it against the current page.
+A redirect to another site drops the toasts. If a download or a canceled visit prevents a page from rendering, the next visit to a different URL discards them.
+
+For a local destination outside Phem, such as a Symfony controller rendering Twig, Phem puts the toasts in the flash bag and drops other browser events. Relative URLs without a leading slash, such as `?tab=2`, count as Phem pages.
 
 ### Show Symfony Flashes as Toasts
 
@@ -3321,7 +3365,7 @@ Clicking the trigger switches the field to `type="text"`, and clicking again hid
 
 ## Select All the Rows
 
-`phem-checkbox-group` adds a parent checkbox that checks and unchecks a group of checkboxes, for a "select all" box in a list or a table:
+Use `phem-checkbox-group` to add a **Select all** checkbox to a list or table.
 
 ```html
 <table data-controller="phem-checkbox-group phem-count">
@@ -3484,7 +3528,7 @@ During the tap, a hidden field takes the focus so the keyboard opens, and the ke
 
 ## Ask for Confirmation Before an Event
 
-`phem-confirm` asks the user to confirm before an event goes to the server:
+Add `phem-confirm` to ask for confirmation before sending an event to the server.
 
 ```html
 <button onClick={{ delete }} data-controller="phem-confirm"

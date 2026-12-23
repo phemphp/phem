@@ -1,10 +1,10 @@
 # Build Pages and Routes
 
-A page is a component with a URL. You don't write a controller or a routes file: add `#[Page]`, and Phem registers the Symfony route for you.
+Give a component a URL with `#[Page]`. Phem registers the Symfony route and renders the component when someone visits that URL.
 
 ## Declare a Page
 
-Add `#[Page]` to a class or a function. A page doesn't need `#[Component]`, and by convention its name ends with `Page` (see [Organize the UI](structure.md#organize-the-ui)):
+Use `#[Page]` on a class or a function. It takes the place of `#[Component]`. By convention, [page names end with `Page`](structure.md#organize-the-ui).
 
 ```php
 use Phem\Attribute\Page;
@@ -36,24 +36,22 @@ function AboutPage(): Node
 }
 ```
 
-`#[Page]` extends Symfony's `#[Route]`, so it takes the same options: `name`, `methods`, `requirements`, `defaults`, `host` and so on. Repeat it to give a page more than one URL. On a function, use `#[Page]`, not `#[Route]` (E052).
+`#[Page]` extends Symfony's `#[Route]`, so you can set `name`, `methods`, `requirements`, `defaults` and `host`. Repeat `#[Page]` to give one page several URLs. Using `#[Route]` on a function causes compiler error E052.
 
-You rarely need a `name`, because markup links to a page by its class (see [Link to a page](#link-to-a-page)). Without one, the route name comes from the class: `App\Ui\Example\CounterPage` becomes `app_ui_example_counterpage`, and its extra routes get `_1`, `_2`, and so on. A link to the class goes to its first route.
+You can [link directly to a page](#link-to-a-page) without naming its route. Phem turns `App\Ui\Example\CounterPage` into `app_ui_example_counterpage` and appends `_1`, `_2` and so on for additional routes. A link to the class uses the first route.
 
-`#[Page]` has a few options of its own:
+Two options control access and offline behavior.
 
-- **`firewall`**: the firewall that matches the route. It's the Symfony 8.2 `#[Route]` option, and it works on every supported Symfony version.
-- **`offline`**: whether the PWA keeps a copy of the page (see [Keep private data out of the cache](pwa.md#keep-private-data-out-of-the-cache)).
+- `firewall` selects the matching firewall. This Symfony 8.2 route option works on all Symfony versions Phem supports.
+- `offline` controls whether the PWA [saves a copy of the page](pwa.md#keep-private-data-out-of-the-cache). To allow [shared HTTP caching](caching.md), use `#[Cache]`.
 
-To let a shared HTTP cache keep a page's response, add `#[Cache]` (see [Cache pages in an HTTP cache](caching.md)).
+Symfony can pass the request, services and the current user to a page function or a class's `mount()` method. For example, `public function mount(#[CurrentUser] User $user): void` receives the signed-in user.
 
-A function page's parameters get the same arguments as a Symfony controller: route values, the `Request`, services, `#[CurrentUser]` and the other value resolvers. It returns its markup, or a `RedirectTo` (see [Redirect before a page renders](#redirect-before-a-page-renders)).
-
-A class page's `mount()` gets the same arguments, except route values: those go to [`#[Path]` properties](#read-route-values), and a `mount()` parameter with the name of a route value doesn't get it. For example, `public function mount(#[CurrentUser] User $user): void` gets the logged-in user without a `Security` service in the constructor.
+A page function can also receive route values as parameters and return markup or [a redirect](#redirect-before-a-page-renders). On a class, [read route values from `#[Path]` properties](#read-route-values). A `mount()` parameter with the same name won't receive the route value.
 
 ## Wrap the Pages in a Document
 
-Your app owns the HTML document. It's a regular component that returns the `<html>` element and prints the page in a `<Root>`. Phem adds the `<!DOCTYPE html>`:
+Create a `Document` component for the HTML your pages share. Put `{{ children }}` inside `<Root>` so Phem can update the page content. Phem adds `<!DOCTYPE html>` for you.
 
 ```php
 <?phem
@@ -85,11 +83,13 @@ function Document(Html $children, string $title = 'My app'): Node
 }
 ```
 
-Each page renders its content inside the document and passes its title with the `title` prop, as `HomePage` does above: `<Document title="Home">`. The document renders the title in its own `<Head>`, outside `<Root>`, so it stays the same after an event. For a title that changes with the state, or for more `<meta>` and `<link>` tags, put a `<Head>` in the page (see below). For another layout, such as an admin area, write another document component and use it in that area's pages.
+`<Document title="Home">` sets the browser tab's title. The document's `<Head>` sits outside `<Root>`, so events leave that title alone.
+
+For a title that changes with state or for extra `<meta>` and `<link>` tags, put a `<Head>` inside the page. If an entire section needs a different layout, such as an admin area, give it its own document component.
 
 ### Keep a Layout Between Visits
 
-A Turbo visit renders the next page on the server and swaps the `<body>`, so a sidebar loses its scroll position, an open menu closes, and the layout's `#[State]` starts over. To keep them, mark the layout component inside `<Root>` with `persistent: true`:
+A Turbo visit normally replaces the page body. An open menu closes, a sidebar loses its scroll position and layout state resets. To keep the layout between visits, add `persistent: true` to the layout component inside `<Root>`.
 
 ```php title="src/Ui/Layout/AppLayout.phem"
 <?phem
@@ -149,7 +149,9 @@ final class InboxPage
 }
 ```
 
-Collapse the sidebar on `/inbox`, then click "Settings". The browser sends the layout's state with the visit, and `/settings` renders `AppLayout` with `collapsed` still `true`. Instead of swapping the `<body>`, the client morphs it, so the layout's elements stay in the page: the sidebar keeps its scroll position, a menu stays open, an `<audio>` keeps playing, and the layout's Stimulus controllers stay connected. The props (`section`), the page's content and the page's own state are new, and the window scrolls to the top as on any visit.
+Collapse the sidebar on `/inbox` and click **Settings**. The browser sends the layout state with the request, so `AppLayout` on `/settings` still has `collapsed` set to `true`.
+
+Phem updates the body in place. The sidebar keeps its scroll position, open menus stay open, audio keeps playing and Stimulus controllers stay connected. The destination page gets fresh content, props (`section`) and page state. The window scrolls to the top.
 
 The server marks the layout's element with its identity and its signed state:
 
@@ -312,7 +314,7 @@ Set `early_hints: false` in `config/packages/phem.yaml` to turn off the `Link` h
 
 ## Render the Root Element
 
-`<Root>` (`Phem\Root`) renders the root element of a page. It carries the attributes of the `phem` Stimulus controller, which runs the page's events:
+`<Root>` (`Phem\Root`) attaches the `phem` Stimulus controller to the part of the page that handles events.
 
 | In the document | Renders |
 |---|---|
@@ -331,7 +333,7 @@ Events only update what's inside `<Root>` (see [Keep `render()` pure](components
 
 ## Load the Routes of the Pages
 
-Symfony 7.4 and later apps import the `routing.controllers` resource in `config/routes.yaml`. `PhemBundle` adds the pages' routes to it, so there's nothing to set up:
+If `config/routes.yaml` already imports `routing.controllers`, you're done. `PhemBundle` adds page routes to that resource in Symfony 7.4 and later.
 
 ```yaml
 controllers:
@@ -379,7 +381,7 @@ Each route value needs a `#[Path]` property or a parameter, except values that a
 
 ## Read Route Values
 
-A class page gets a route value in a public `#[Path]` property with the same name. A function page gets it in the parameter with that name:
+Match the route parameter's name to a public `#[Path]` property on a class or to a parameter on a page function.
 
 ```php
 use Phem\Attribute\{Page, Path};
@@ -483,7 +485,7 @@ Links don't convert the value back, so pass the route value itself: `path(Agenda
 
 ## Read Request Headers
 
-A class page gets a request header in a public `#[Header]` property, so it doesn't need the `RequestStack`:
+To read a request header in a page class, mark a public property with `#[Header]`.
 
 ```php
 use Phem\Attribute\{Header, Page};
@@ -516,7 +518,7 @@ The headers come from the browser, so don't trust their values. Only pages can h
 
 ## Link to a Page
 
-Pass the page's class or function to `path()`, or to `url()` for an absolute URL. Import the page with `use` (or `use function`), as for a component tag:
+Pass the page class or function to `path()` for a path or `url()` for an absolute URL. Import it with `use` or `use function`, just as you would for a component tag.
 
 ```php
 use App\Entity\Scientist;
@@ -589,19 +591,24 @@ Use `phem:prefetch` to change when a link loads its page:
 </nav>
 ```
 
-- **`"hover"`** is Turbo's default, so it renders nothing.
-- **`"mount"`** loads the page as soon as the link is on the page: after a page load or a visit, in a page opened in a modal, and when an event or a push adds the link. Use it for the page the user most likely opens next. A click shows the loaded copy at once as a preview, then Turbo fetches the page again and shows the fresh one, so the user never ends up on old data. The preview is only something to look at: its buttons send no events, and its `<Suspense>` boundaries don't load until the fresh page arrives.
-- **`{{ false }}`** turns the prefetch off.
+- `"hover"` uses Turbo's default behavior. Phem adds no attribute.
+- `"mount"` loads a preview as soon as the link appears, even inside a modal or after an event or push.
+- `{{ false }}` turns prefetching off.
 
-An expression works too: `phem:prefetch={{ fast ? 'mount' : 'hover' }}`. `null` keeps the default. `phemc` reports any other text (E032), and a warning when the element isn't a link with an `href` (W006).
+You can choose at runtime with `phem:prefetch={{ fast ? 'mount' : 'hover' }}`. A `null` value keeps the default. The compiler reports E032 for an unknown mode and W006 if the element isn't a link with an `href`.
 
-Each `"mount"` link loads its page once. When an event of the user runs a handler, the handler may change the data that a prefetched page shows. So Phem drops the pages that the links prefetched, ignores a page that was still loading, and the `"mount"` links load their pages again after a second without events. Events that the browser sends on its own (a poll, `onVisible`, a loading boundary) and `phem:live` updates don't drop them, and neither does a push. A page that redirects, or that answers with an error, isn't kept.
+Reserve `"mount"` for a few likely destinations. Each link costs a request on every page view. When the user follows the link, Turbo displays the preview immediately and fetches a fresh copy. Buttons and `<Suspense>` boundaries wait for the fresh page. The Back button works the same way if only a preview is available.
 
-A prefetch is a normal `GET` request with an `X-Sec-Purpose: prefetch` header, so the page's `mount()` runs for each one. Turn the prefetch off for a link whose page has a side effect, such as a `GET` logout or a page that marks notifications as read. A `"mount"` load sends an `X-Phem-Preload` header, and its response can't start or end the browser's session in the background. Phem removes a new session cookie (a login form that starts a session would make the current page's state invalid) and a cookie that clears the session (a layout that shows the last flash message leaves the session empty). The other cookies stay, because the server already acted on them (a remember-me login rotates its token, for example). If the Back button lands on a page that only a `"mount"` load cached, Turbo shows that copy and Phem fetches the page again, the same as after a click. Each `"mount"` link costs a request on every page view, so keep it for a few links.
+A user action can make previews stale. When it runs a handler, Phem drops existing previews, ignores pending ones and reloads `"mount"` links after one second without events. Polls, `onVisible`, loading boundaries, `phem:live` updates and pushes leave previews alone. Phem never keeps redirects or error responses.
+
+> [!WARNING]
+> Prefetching sends a `GET` with `X-Sec-Purpose: prefetch` and runs the destination's `mount()`. Disable it for links that sign a user out or mark notifications as read.
+
+A `"mount"` request also sends `X-Phem-Preload`. Phem strips cookies that would start or clear a session in the background. It preserves other cookies, such as a rotated remember-me token.
 
 ## Open a Page in a Modal
 
-Add `phem:modal` to a link to open its page in a modal over the current one. The URL changes to the link's URL, so the user can share it, and the page underneath keeps its scroll position and state:
+Add `phem:modal` to open a link over the current page. The address bar shows the destination URL so you can share it. The page underneath keeps its scroll position and state.
 
 ```php
 <?phem

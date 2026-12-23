@@ -1,16 +1,16 @@
 # Use and Customize Component Packages
 
-A Composer package can ship `.phem` components that you use like your own, and you can restyle or replace any of them without forking the package. To write a package, see [Make a component package](package-authoring.md). Phem's own components are in [Base UI components](ui.md).
+Install a component package with Composer and use its tags alongside your own. You can restyle or replace individual components without forking the package.
 
 ## Install a Package
 
-Require the package:
+This example uses `acme/ui` as the package name. Phem's own [Base UI components](ui.md) are already included in `phem/phem`.
 
 ```sh
 composer require acme/ui
 ```
 
-`phemc watch` (the worker of `symfony serve`) notices the new package and compiles its `.phem` files with your app. Import a component and use it as a tag:
+If `symfony serve` is running with `phemc watch`, the watcher compiles the new package automatically. Otherwise, run `vendor/bin/phemc build src`. Import `Badge` like any other function component.
 
 ```php
 use function Acme\Ui\Badge;
@@ -26,11 +26,11 @@ function HomePage(): Node
 }
 ```
 
-To restyle a single use, pass a class: `<Button className="w-full" />`. The package's classes stay, and yours merge in (see [Merge of classes](syntax.md#merge-of-classes)).
+For a one-off style change, pass `className` directly, as in `<Button className="w-full" />`. See [how classes merge](syntax.md#merge-of-classes). To share your own components, see [package authoring](package-authoring.md).
 
 ## Import the Pages of a Package
 
-A package's `#[Page]` pages aren't routes in your app until you import them. Import them by package name, with an optional prefix:
+To expose a package's pages as routes, import the package by name. The optional prefix below puts its pages under `/ui`.
 
 ```yaml
 # config/routes/acme_ui.yaml
@@ -40,11 +40,11 @@ acme_ui:
     prefix: /ui
 ```
 
-The routes come from the build, so they appear after `phemc watch` or `phemc build` has run. Naming a package that isn't installed is an error, and the message lists the packages that have pages.
+Routes appear after the next build. If the package name is wrong, the error message lists the installed packages that provide pages.
 
 ### Render Package Pages in Your Document
 
-A package page can't import your `Document`, so it uses a layout component from the package. Replace that layout with one that renders your `Document`:
+A package page uses its own layout. Replace that layout with a component that wraps the page in your app's `Document`.
 
 ```php
 use Acme\Ui\Layout;

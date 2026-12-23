@@ -1,18 +1,18 @@
 # Hot Reload
 
-Save a `.phem` file, and the open page updates in your browser with its state intact: an open panel stays open, the text you typed stays in its field, and a counter keeps its count. Phem keeps the signed state of every component in the page, so after a build it can render the page again with that state and the new code, then morph the result in.
+Edit a `.phem` file and save it. The browser shows the change while keeping the current count, open panels and text you've typed.
 
-Hot reload only runs in debug mode, with `phemc watch`. There's nothing to set up: `symfony serve` runs the watcher through the recipe's `.symfony.local.yaml`.
+Hot reload requires debug mode and `phemc watch`. If you installed the Flex recipe, `symfony serve` starts the watcher through `.symfony.local.yaml`.
 
 ## Save and See the Change
 
-Start the dev server:
+Start your app from the project root.
 
 ```sh
 symfony serve
 ```
 
-The watcher prints the address of its hot reload stream:
+Look for the hot reload address in the terminal.
 
 ```text
 [phemc] phemc: compiled 3 file(s), 3 template(s), 1 page(s); 7 file(s) changed, 0 warning(s) in 7 ms
@@ -20,7 +20,7 @@ The watcher prints the address of its hot reload stream:
 [phemc] phemc: watching 1 source dir(s), 1 code dir(s) and 1 asset dir(s) for changes
 ```
 
-Open a page with the `Counter` from the [Quickstart](quickstart.md) and click it a few times, so it says "Clicked 3 times". Then add a line to its markup:
+Open the home page you built in the [quickstart](quickstart.md) and click one counter three times. In `Counter.phem`, add a hint below the button.
 
 ```php title="src/Ui/Counter.phem"
 public function render(): Node
@@ -36,29 +36,23 @@ public function render(): Node
 }
 ```
 
-Save, and the watcher rebuilds and tells the browser:
+Save the file. The hint appears under both buttons, and the counter you clicked still reads **Clicked 3 times**.
 
-```text
-[phemc] phemc: change detected, rebuilding
-[phemc] phemc: compiled 3 file(s), 3 template(s), 1 page(s); 2 file(s) changed, 0 warning(s) in 6 ms
-[phemc] phemc: hot reload sent to 1 tab group(s)
-```
-
-The hint appears under the button, and the button still says "Clicked 3 times". The page didn't load again: the browser sent the page's state to the server, the server rendered the page with the new code, and the page morphed. Fields keep what you typed, even text that no event has sent yet, and the scroll position and focus stay where they were.
+The browser sends the current state to the server. Phem renders the page with your new code and updates it in place. Focus, scroll position and unsent field values stay where you left them.
 
 ## What Each Change Does
 
-The watcher sends a message after each build, and after a change of a file that isn't a `.phem` file. Each open page reacts to the kind of change:
+The watcher tells each open page which files changed. The browser then decides what to update.
 
 | You change | What the page does |
 |---|---|
-| A component or a page (markup or PHP), also a persistent layout | Renders again with its state, and morphs |
-| A PHP class in the source dir, or a Twig template in `templates/` | Renders again with its state, and morphs |
-| The `Document` around `<Root>` | Renders again, and morphs the body around the root element. The root element stays as it is, and so does what scripts added to the page, such as an open modal route or the web debug toolbar |
-| A stylesheet in `assets/` (or the Tailwind output in `var/tailwind/`) | Loads the new stylesheet, then removes the old one, so the page never shows without styles |
-| A JavaScript file (an entry of the import map, a module script) | Loads again: a module can't run twice |
-| A `#[State]` property whose type changed, or an enum case that's gone | Loads again, as after a deploy. The console says which state didn't fit |
-| A `#[State]` property you removed or added | Renders again: the old value is dropped, and the new property starts with its default |
+| A page, component or persistent layout | Updates the HTML in place and keeps the current state |
+| A PHP class under the source directory or a Twig template in `templates/` | Renders again with the current state |
+| The `Document` around `<Root>` | Updates the surrounding body and preserves `<Root>` and elements added by scripts, such as a modal or the debug toolbar |
+| A stylesheet in `assets/` or Tailwind output in `var/tailwind/` | Loads the new stylesheet before removing the old one |
+| A JavaScript module or import map entry | Reloads the page so the module can run again |
+| A changed `#[State]` type or a removed enum case | Reloads and logs which value could no longer be restored |
+| An added or removed `#[State]` property | Uses the default for a new property and discards a removed property's value |
 | The items of a [feed](feeds.md) | Render again, 100 items at most. Older items keep their markup until you load the page |
 
 A build that fails changes nothing. The browser console says how many errors the build had, and the watcher prints them. Fix the file, save, and the page updates.
@@ -134,9 +128,13 @@ Without the kernel's debug mode, hot reload is always off, whatever the option s
 
 ## How It Works
 
-`phemc watch` serves a small [Server-Sent Events](https://developer.mozilla.org/en-US/docs/Web/API/Server-sent_events) stream on `127.0.0.1`, at a random port and a secret path, and writes its address to `hot.json` in the build dir (`var/phem/` by default). In debug mode, PHP reads that file and adds a `data-phem-hot-value` attribute to the root element of each page. The phem controller then loads a small module that opens the stream.
+`phemc watch` opens a [Server-Sent Events](https://developer.mozilla.org/en-US/docs/Web/API/Server-sent_events) stream on `127.0.0.1` with a random port and a secret path. It writes the address to `hot.json` in the build directory (usually `var/phem/`).
 
-After a message, each root sends a refresh with a `hot` flag. The server renders the whole page, including the document around `<Root>`, with the state that the browser sent. The answer has the same streams as any event, plus the HTML of the document when it changed, and the document that the browser had. The server keeps the last documents in the cache dir for that: the browser compares the two, so it only removes what the old document had, and keeps what scripts added. OPcache checks for new files after each message of the watcher and on each hot render, so the first request after a build already runs the new code.
+In debug mode, PHP reads that address and puts it in `data-phem-hot-value` on the root element. The Phem controller connects to the stream. When a message arrives, each root sends a refresh request with the `hot` flag and its current state.
+
+The server renders the whole page. If the document changed, it returns the new HTML and the previous version from the cache alongside the usual streams. The browser compares them so it can remove obsolete elements and keep anything scripts added.
+
+OPcache checks for changes after each watcher message and on each hot render, so the first request after a build uses the new code.
 
 ## Reference
 

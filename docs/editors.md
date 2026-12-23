@@ -1,6 +1,6 @@
 # Use Phem in Your Editor
 
-The Phem language server (`phemc lsp`) shows `phemc check` errors as you type, and adds completion, go to definition, find references, rename, formatting and hover to `.phem` files. For coding agents, see [Use Phem with coding agents](ai-agents.md).
+Get errors, completion and formatting in `.phem` files as you type. Phem's language server also lets you jump to definitions, find references, rename symbols and read documentation on hover.
 
 ## Choose an Editor
 
@@ -12,19 +12,19 @@ The Phem language server (`phemc lsp`) shows `phemc check` errors as you type, a
 | [Neovim](#neovim) | Config | `vendor/bin/phemc` | Yes, with the config | No | Tree-sitter grammar and semantic tokens |
 | [Helix](#helix) | Config | `vendor/bin/phemc` | No | No | Tree-sitter grammar |
 
-The VS Code extension and the PhpStorm plugin bundle the server compiled to WebAssembly, so they don't need a `phemc` binary. The other editors run your app's `vendor/bin/phemc lsp`, so the server always matches your compiler and runtime version.
+VS Code and PhpStorm bundle the language server as WebAssembly. Other editors run `vendor/bin/phemc lsp` from your project, so they use the same version as your app. For agent setup, see [coding agents](ai-agents.md).
 
 ## VS Code
 
-Install the `yceruto.phem` extension from the Visual Studio Marketplace. It includes the server, so you don't need `phemc`, PHP or Rust. Keep the built-in PHP extension (`vscode.php`) enabled: Phem uses its grammar for the PHP code.
+Install `yceruto.phem` from the Visual Studio Marketplace. The bundled server runs without a local PHP, Rust or `phemc` installation. Keep `vscode.php` enabled for PHP syntax highlighting.
 
-The extension finds the project from the nearest `composer.json`. These settings are the server's initialization options:
+The extension looks for the nearest `composer.json` to find your project. You can change these language server settings.
 
 - `phem.phemc.sourceDir` (empty by default)
 - `phem.phemc.buildDir` (default `var/phem`)
 - `phem.phemc.path` runs a native `phemc` binary instead of the bundled server
 
-The extension turns on [Tailwind CSS IntelliSense](https://marketplace.visualstudio.com/items?itemName=bradlc.vscode-tailwindcss) in `.phem` files, so you get completion, hover and linting for classes in `className`, including `className={{ classes('px-4 py-2') }}` and lists. Classes in PHP code (`Phem\classes()`) don't get completion. To turn on Emmet too, see [Tailwind CSS and Emmet](../editors/vscode/README.md#tailwind-css-and-emmet). For other settings and troubleshooting, see `editors/vscode/README.md`.
+[Tailwind CSS IntelliSense](https://marketplace.visualstudio.com/items?itemName=bradlc.vscode-tailwindcss) works inside `className`, including lists and `className={{ classes('px-4 py-2') }}`. Completion doesn't extend to `Phem\classes()` in PHP code. See [Tailwind CSS and Emmet](../editors/vscode/README.md#tailwind-css-and-emmet) for setup and troubleshooting.
 
 ## PhpStorm
 
