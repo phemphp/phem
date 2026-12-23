@@ -18,6 +18,8 @@
   expect: [Phem\Ui\Accordion]
 - query: toggle switch
   expect: [Phem\Ui\SwitchRoot]
+- query: multi-line text input
+  expect: [Phem\Ui\Textarea]
 - query: checkbox
   expect: [Phem\Ui\Checkbox]
 - query: radio buttons

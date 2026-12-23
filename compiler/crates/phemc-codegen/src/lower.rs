@@ -429,9 +429,22 @@ impl<'a> Lowerer<'a> {
             return;
         }
 
-        if let Some(BoundField { text: Some(text), .. }) = &bind {
-            // A bound `<textarea>`: its text is the value.
-            out.push_str(text);
+        if let Some(BoundField { text: Some(text), default_text, .. }) = &bind {
+            // A bound `<textarea>`: its text is the value. HTML removes a line break directly after
+            // the start tag, so this one protects a value that starts with a line break. It is
+            // before the `{% if %}`: Twig removes a line break directly after a tag.
+            out.push('\n');
+
+            if let Some(prop) = default_text {
+                out.push_str(&format!("{{% if {prop} is null %}}"));
+                self.children(e, out);
+                out.push_str("{% else %}");
+                out.push_str(text);
+                out.push_str("{% endif %}");
+            } else {
+                out.push_str(text);
+            }
+
             out.push_str("</");
             out.push_str(&e.name);
             out.push('>');
@@ -1616,8 +1629,11 @@ impl<'a> Lowerer<'a> {
                 Some("`phem:bind` sets it when the field has a validation error: remove it".into());
         }
 
-        if tag == "textarea" && e.children.iter().any(|n| !n.is_blank()) {
-            self.error(codes::INVALID_BIND, "a bound `<textarea>` has no text: `phem:bind` sets it", e.name_span).help = Some("remove the text of the `<textarea>`".into());
+        // The text of a `<textarea>` is its default value, as `value` is for an `<input>`.
+        let has_text = tag == "textarea" && e.children.iter().any(|n| !n.is_blank());
+        if has_text && !optional {
+            self.error(codes::INVALID_BIND, "a bound `<textarea>` has no text: `phem:bind` sets it", e.name_span).help =
+                Some("remove the text of the `<textarea>`, or make the Bound prop optional (`?Bound $value = null`) to give a text to a field with no `phem:bind`".into());
         }
 
         // A value in an array has no declared type: the server converts to the type of the current
@@ -1669,6 +1685,7 @@ impl<'a> Lowerer<'a> {
             fallback,
             described_by,
             text: (tag == "textarea").then(|| format!("{{{{ phem_bind_value({code}) }}}}")),
+            default_text: (has_text && optional).then(|| code.clone()),
             select: (tag == "select").then(|| code.clone()),
         })
     }
@@ -2813,6 +2830,9 @@ struct BoundField {
     described_by: Option<String>,
     /// The text of a `<textarea>`.
     text: Option<String>,
+    /// The name of the optional Bound prop of a `<textarea>` with a text in the markup: the
+    /// template renders the text of the markup when the prop is null.
+    default_text: Option<String>,
     /// The bound value of a `<select>`, for the `selected` of its options.
     select: Option<String>,
 }

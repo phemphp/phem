@@ -626,6 +626,35 @@ These hints only change how the label looks. The control still needs its own `di
 
 Three things differ from shadcn. The text is bold, like `FieldLabel`, so add `font-normal` next to a checkbox or a switch. The disabled look follows `data-disabled` instead of `:disabled`, which never matches a `<span>`. And no control has the `peer` class by default, so you add it where you need it.
 
+Base UI has no textarea either, so `Textarea` follows [shadcn/ui](https://ui.shadcn.com/docs/components/base/textarea). It's a native `<textarea>` with no controller, and it takes the same props as `Input`: `defaultValue` for its first text, `phem:bind` for a state, and `disabled`:
+
+```php
+use Phem\Ui\{Field, Textarea};
+use function Phem\Ui\{FieldDescription, FieldLabel};
+
+<Textarea aria-label="Message" placeholder="Type your message here." />
+<Textarea aria-label="Message" phem:bind={{ message }} />
+
+<Field id="message">
+    <FieldLabel>Message</FieldLabel>
+    <Textarea name="message" defaultValue="Hello" />
+    <FieldDescription>We answer in one day.</FieldDescription>
+</Field>
+```
+
+In a `Field`, it's the control of the field, so the label and the description link to it. The last one renders this textarea:
+
+```html
+<textarea data-slot="textarea" data-phem-field-target="control" class="block field-sizing-content min-h-16 w-full border border-input rounded-control bg-background px-2 py-1.5 text-sm any-pointer-coarse:text-base font-normal text-foreground placeholder:text-muted-foreground focus:outline-2 focus:-outline-offset-1 focus:outline-ring data-disabled:border-disabled-border data-disabled:text-disabled-foreground data-disabled:opacity-(--disabled-opacity)" name="message" id="message-control">
+Hello</textarea>
+```
+
+The line break after the start tag isn't part of the value: HTML ignores it, and it protects a value that starts with a line break of its own.
+
+When you bind it, it shows the state and ignores `defaultValue`, even if the state is an empty string.
+
+The textarea grows with its text (`field-sizing: content`), starting at `min-h-16`. Add a `max-h-*` class to limit it, and it scrolls from there. A browser without `field-sizing` keeps a fixed height, which you can set with `rows`. It fills the width of its parent, so set the width on the parent or with a `w-*` class.
+
 Base UI has no carousel, so `Carousel` follows [shadcn/ui](https://ui.shadcn.com/docs/components/base/carousel) as well: `Carousel`, `CarouselContent`, `CarouselItem`, `CarouselPrevious` and `CarouselNext`, plus `CarouselCurrent` and `CarouselCount` for a "Slide 2 of 5" status. Unlike the others it needs a controller, `carousel`. shadcn builds on Embla; here the slides sit in a native scroll container with CSS scroll snap, and [`phem-carousel`](controllers.md#scroll-through-slides-in-a-carousel) adds the buttons, the arrow keys, the mouse drag and the autoplay:
 
 ```php

@@ -266,7 +266,22 @@ function TextInput(?Bound $value = null, string $defaultValue = ''): Node
 <TextInput phem:bind={{ name }} />      // <input data-phem-bind="<fiber>.name" value="Grace">
 ```
 
-On any other bound field, `value` and `checked` are error E033.
+A `<textarea>` has no `value` attribute, so its default is the text between its tags:
+
+```php
+#[Component]
+function TextArea(?Bound $value = null, string $defaultValue = ''): Node
+{
+    return <textarea phem:bind={{ value }}>{{ defaultValue }}</textarea>;
+}
+
+<TextArea defaultValue="Hello" />       // the text is "Hello"
+<TextArea phem:bind={{ bio }} />        // the text is the value of $bio
+```
+
+Don't put spaces or line breaks around the text: a textarea shows them. In the rendered HTML, a bound `<textarea>` does start with a line break. HTML ignores that one, and it keeps the first line of a value that begins with an empty line.
+
+On any other bound field, `value`, `checked` and the text of a `<textarea>` are error E033.
 
 A bound `<input type="hidden">`, like the value of a custom radio group, also gets `data-phem-value` with the server's value. A script can change the field, and if the server rejects the new value, the field gets the server's value back.
 

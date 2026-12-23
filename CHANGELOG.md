@@ -8,6 +8,19 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- A `Textarea` component in the Base UI components (`Phem\Ui\Textarea`): a multi-line input that
+  grows with its text. Base UI has none, so it follows the Textarea of shadcn/ui: a native
+  `<textarea data-slot="textarea">`, with the colors and the states of `Input`. It is the control
+  of its `Field`, and it takes `defaultValue`, `phem:bind` and `disabled`. Its page has the
+  examples field, disabled, invalid, button and RTL. See "Names" in `docs/ui.md`.
+- A `<textarea>` bound to an optional `Bound` prop (`?Bound $value = null`) can have its own text,
+  as an `<input>` can have its own `value`:
+  `<textarea phem:bind={{ value }}>{{ defaultValue }}</textarea>`. The text shows only when the tag
+  of the component has no `phem:bind`. On any other bound `<textarea>`, a text is still error E033.
+  See "Bind a Parent Property From a Child Component" in `docs/forms.md`.
+- Fix: a bound `<textarea>` keeps a line break at the start of its value. The browser removed it,
+  because HTML ignores a line break directly after the start tag.
+
 ## 0.31.0 (2026-12-23)
 
 - A `Label` component in the Base UI components (`Phem\Ui\Label`): a label for a control outside a

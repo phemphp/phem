@@ -17,7 +17,8 @@ expression: t.content
                     <option {{ phem_selected(fields, 'Name') }}>Name</option>
                     <option value="year" {{ phem_selected(fields, 'year') }}>Year</option>
                 </select>
-                <textarea {{ phem_bind('notes', notes, 'textarea', null, null, this) }}>{{ phem_bind_value(notes) }}</textarea>
+                <textarea {{ phem_bind('notes', notes, 'textarea', null, null, this) }}>
+{{ phem_bind_value(notes) }}</textarea>
                 <input type="number" {{ phem_bind(['range', 'min'], range.min, 'input', 'number', null, this) }}>
                 <input type="number" {{ phem_bind(['range', 'max'], range.max, 'input', 'number', null, this) }}>
                 <select multiple {{ phem_bind(['range', ('unit')], range['unit'], 'select', null, null, this) }}>
@@ -26,7 +27,8 @@ expression: t.content
                 {% for i, row in rows %}
                     <input {{ phem_key(i) }} {{ phem_bind(['rows', (i), 'name'], rows[i].name, 'input', null, null, this) }}>
                 {% endfor %}
-                <textarea {{ phem_bind(['rows', 0, ('name')], rows.0['name'], 'textarea', null, null, this) }}>{{ phem_bind_value(rows.0['name']) }}</textarea>
+                <textarea {{ phem_bind(['rows', 0, ('name')], rows.0['name'], 'textarea', null, null, this) }}>
+{{ phem_bind_value(rows.0['name']) }}</textarea>
                 <input {{ phem_bind(['draft', 'name'], draft.name, 'input', null, null, this) }}>
                 <input type="date" {{ phem_bind(['draft', 'period', 'from'], draft.period.from, 'input', 'date', null, this) }}>
                 <input type="file" name="photo">

@@ -1,0 +1,95 @@
+<?phem
+
+namespace Phem\Ui\Examples;
+
+use Phem\Attribute\Component;
+use Phem\Node;
+use Phem\Ui\{Button, Field, Textarea};
+
+use function Phem\Ui\{FieldDescription, FieldError, FieldLabel};
+
+/**
+ * A native multi-line text input that grows with its text and works with Field.
+ */
+#[Component]
+function TextareaHeroDemo(): Node
+{
+    return (
+        <div className="w-64">
+            <Textarea aria-label="Message" placeholder="Type your message here." />
+        </div>
+    );
+}
+
+/**
+ * In a field: the field links its label and its description to the textarea.
+ */
+#[Component]
+function TextareaFieldDemo(): Node
+{
+    return (
+        <Field id="textarea-message">
+            <FieldLabel>Message</FieldLabel>
+            <Textarea name="message" placeholder="Type your message here." />
+            <FieldDescription>We answer in one day.</FieldDescription>
+        </Field>
+    );
+}
+
+/**
+ * Disabled: give `disabled` to the field and to the textarea.
+ */
+#[Component]
+function TextareaDisabledDemo(): Node
+{
+    return (
+        <Field id="textarea-disabled" disabled>
+            <FieldLabel>Message</FieldLabel>
+            <Textarea disabled placeholder="Type your message here." />
+        </Field>
+    );
+}
+
+/**
+ * Invalid: set `aria-invalid`, and give the `id` of the error to `aria-describedby`.
+ */
+#[Component]
+function TextareaInvalidDemo(): Node
+{
+    return (
+        <Field id="textarea-invalid">
+            <FieldLabel>Message</FieldLabel>
+            <Textarea placeholder="Type your message here." aria-invalid="true" aria-describedby="textarea-invalid-error" />
+            <FieldError>Please enter a valid message.</FieldError>
+        </Field>
+    );
+}
+
+/**
+ * With a button: put the button below the textarea.
+ */
+#[Component]
+function TextareaButtonDemo(): Node
+{
+    return (
+        <div className="grid w-64 gap-2">
+            <Textarea aria-label="Message" placeholder="Type your message here." />
+            <Button>Send message</Button>
+        </div>
+    );
+}
+
+/**
+ * RTL: in a right-to-left text (`dir`), the text starts on the right.
+ */
+#[Component]
+function TextareaRtlDemo(): Node
+{
+    return (
+        <Field id="textarea-rtl" dir="rtl">
+            <FieldLabel>التعليقات</FieldLabel>
+            <Textarea placeholder="تعليقاتك تساعدنا على التحسين..." />
+            <FieldDescription>شاركنا أفكارك حول خدمتنا.</FieldDescription>
+        </Field>
+    );
+}

@@ -400,6 +400,62 @@ final class FormsTest extends BaseUiTestCase
         expect($form->locator('input[name="price[]"]'))->toHaveCount(2);
     }
 
+    public function testTextarea(): void
+    {
+        $page = $this->visitComponent('textarea');
+
+        // The empty textarea has its minimum height, and it grows with its text.
+        $hero = $page->getByRole('region', ['name' => 'Demo'])->getByRole('textbox', ['name' => 'Message']);
+        $height = 'el => el.getBoundingClientRect().height';
+        self::assertEquals(64, $hero->evaluate($height));
+        $hero->fill(implode("\n", range(1, 10)));
+        self::assertGreaterThan(64, $hero->evaluate($height));
+
+        // The label and the description of the field.
+        $field = $page->getByRole('region', ['name' => 'In a field', 'exact' => true]);
+        $textarea = $field->getByRole('textbox', ['name' => 'Message']);
+        $field->getByText('Message', ['exact' => true])->click();
+        expect($textarea)->toBeFocused();
+        expect($textarea)->toHaveAttribute('aria-describedby', 'textarea-message-description');
+
+        $disabled = $page->getByRole('region', ['name' => 'Disabled', 'exact' => true])->getByRole('textbox', ['name' => 'Message']);
+        expect($disabled)->toBeDisabled();
+
+        $invalid = $page->getByRole('region', ['name' => 'Invalid', 'exact' => true]);
+        expect($invalid->getByRole('textbox', ['name' => 'Message']))->toHaveAttribute('aria-invalid', 'true');
+        expect($invalid->getByText('Please enter a valid message.'))->toBeVisible();
+
+        $rtl = $page->getByRole('region', ['name' => 'RTL', 'exact' => true])->getByRole('textbox');
+        expect($rtl)->toHaveCSS('direction', 'rtl');
+    }
+
+    public function testTextareaKeepsTheFirstLineBreak(): void
+    {
+        $page = $this->visit('/textarea');
+        self::assertResponseIsSuccessful();
+        $this->waitForControllers($page);
+
+        $free = $page->locator('#free');
+        $bound = $page->locator('#bound');
+        expect($free)->toHaveValue("\nAda");
+        expect($bound)->toHaveValue("\nGrace");
+
+        // The state gets the line break, and the textarea keeps it after the morph.
+        $bound->fill("\nLovelace");
+        $free->fill("\nTyped");
+        $page->locator('#save')->click();
+        expect($page->locator('#saves'))->toHaveText('1');
+        expect($page->locator('#message'))->toHaveText('"\\nLovelace"');
+        expect($bound)->toHaveValue("\nLovelace");
+        // The default value does not replace the text that the user typed.
+        expect($free)->toHaveValue("\nTyped");
+
+        // A new value of the server.
+        $page->locator('#replace')->click();
+        expect($page->locator('#saves'))->toHaveText('2');
+        expect($bound)->toHaveValue("\nHopper");
+    }
+
     /** Holds the mouse button on the element for the time. */
     private static function hold(PageInterface $page, LocatorInterface $element, int $ms): void
     {

@@ -1,0 +1,37 @@
+<?phem
+
+namespace Phem\Ui;
+
+use Phem\Attribute\{Component, Context};
+use Phem\{Bound, Node};
+
+/**
+ * A native multi-line text input that grows with its text. Base UI has no textarea. In a Field, it
+ * is the control of the field. Bind it to a state of the app with `phem:bind`, or give its first
+ * value in `defaultValue`.
+ *
+ * @param ?Bound $value The value of the textarea, bound to a state with `phem:bind`.
+ * @param ?string $defaultValue The value of the textarea at first.
+ * @param bool $disabled Disables the textarea, and gives it `data-disabled`.
+ * @aliases multiline input, text area, message box
+ */
+#[Component]
+function Textarea(#[Context] ?Field $field = null, ?Bound $value = null, ?string $defaultValue = null, bool $disabled = false, mixed ...$rest): Node
+{
+    $target = null !== $field ? 'control' : null;
+    // The control of a field with no `id` keeps its own id.
+    $id = null !== $field?->id ? $field->partId('control') : ($rest['id'] ?? $field?->partId('control'));
+
+    return (
+        <textarea
+            data-slot="textarea"
+            phem:bind={{ value }}
+            data-phem-field-target={{ target }}
+            disabled={{ disabled }}
+            data-disabled={{ disabled ? '' : null }}
+            className={{ classes('block field-sizing-content min-h-16 w-full border border-input rounded-control bg-background px-2 py-1.5 text-sm any-pointer-coarse:text-base font-normal text-foreground placeholder:text-muted-foreground focus:outline-2 focus:-outline-offset-1 focus:outline-ring data-disabled:border-disabled-border data-disabled:text-disabled-foreground data-disabled:opacity-(--disabled-opacity)') }}
+            {{ ...rest }}
+            id={{ id ?? rest['id'] ?? null }}
+        >{{ defaultValue }}</textarea>
+    );
+}

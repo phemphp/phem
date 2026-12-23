@@ -32,6 +32,13 @@ function AgreeField(?Bound $checked = null): Node
     return <input type="checkbox" name="agree" phem:bind={{ checked }} checked />;
 }
 
+/** A textarea that binds a property only when its tag has `phem:bind`, with a default text. */
+#[Component]
+function BioField(?Bound $value = null, string $name = 'bio'): Node
+{
+    return <textarea name={{ name }} phem:bind={{ value }}>About me</textarea>;
+}
+
 /** A function component: it passes its Bound prop on. */
 #[Component]
 function NoteField(Bound $value): Node
@@ -66,6 +73,7 @@ final class Account
     #[State] public string $note = '';
     #[State] public string $plan = 'free';
     #[State] public array $address = ['city' => 'Paris'];
+    #[State] public string $bio = "\nHi";
     #[State] public int $saves = 0;
 
     public function save(): void
@@ -84,6 +92,8 @@ final class Account
                 <SearchField name="free" />
                 <AgreeField />
                 <SearchField phem:bind={{ note }} name="search" />
+                <BioField name="freeBio" />
+                <BioField phem:bind={{ bio }} name="boundBio" />
                 <p id="account">{{ email }}, {{ note }}, {{ plan }}, {{ address.city }}, saves {{ saves }}</p>
             </form>
         );
