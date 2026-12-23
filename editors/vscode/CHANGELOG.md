@@ -5,6 +5,8 @@
 - A `@param` tag with a callable type that names its parameters
   (`@param \Closure(string $value): void $onChange`) gives its type to the right parameter
   (`$onChange`), not to the `$value` of the type.
+- Security: the bundled `semver` is now 7.8.6, which fixes a denial of service in the parsing
+  of version ranges (GHSA-rfgr-cjwv-66j6).
 
 ## 0.30.0
 
