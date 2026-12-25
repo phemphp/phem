@@ -8,6 +8,8 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+## 0.32.0 (2026-12-25)
+
 - An `AspectRatio` component in the Base UI components (`Phem\Ui\AspectRatio`): a box that keeps the
   ratio of its width to its height, for an image, a video or an `<iframe>`. Base UI has none, so it
   follows the Aspect Ratio of shadcn/ui: a native `<div>` with no controller. `ratio` is required:
