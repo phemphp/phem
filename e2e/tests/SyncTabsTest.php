@@ -24,7 +24,7 @@ final class SyncTabsTest extends E2eTestCase
 {
     public function testRefreshesTheOtherTabsOfThePageAfterAnEvent(): void
     {
-        $page = $this->visit('/sync-tabs');
+        $page = $this->visit('/sync-tabs-frames/room-'.bin2hex(random_bytes(4)));
         self::assertResponseIsSuccessful();
         $first = $page->frameLocator('#first');
         $second = $page->frameLocator('#second');
