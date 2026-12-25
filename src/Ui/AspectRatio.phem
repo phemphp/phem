@@ -1,0 +1,26 @@
+<?phem
+
+namespace Phem\Ui;
+
+use Phem\Attribute\Component;
+use Phem\{Html, Node};
+
+/**
+ * A box that keeps the ratio of its width to its height: the Aspect Ratio of shadcn/ui (Base UI has
+ * none). It takes the width of its parent, and the ratio gives the height.
+ *
+ * For an image or a video that fills the box, use `className="size-full object-cover"` on it. For a
+ * rounded box, put `overflow-hidden` and the radius on the AspectRatio. Content that is taller than
+ * the box makes the box taller, unless the box has `overflow-hidden`.
+ *
+ * @param float $ratio The width divided by the height: `{{ 16 / 9 }}`, or `{{ 1 }}` for a square.
+ * @param ?Html $children The content of the box: an image, a video, an `<iframe>`.
+ * @aliases image ratio, video embed, 16:9 box, responsive iframe
+ */
+#[Component]
+function AspectRatio(float $ratio, ?Html $children = null, mixed ...$rest): Node
+{
+    $style = '--ratio: '.$ratio;
+
+    return <div data-slot="aspect-ratio" style={{ style }} className={{ classes('relative aspect-(--ratio)') }} {{ ...rest }}>{{ children }}</div>;
+}

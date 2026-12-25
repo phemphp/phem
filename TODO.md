@@ -32,7 +32,7 @@ Then the session also changes `docs/controllers.md` and runs `make test`.
 
 ## Progress
 
-7 of 26 done. The 3 items of "To decide" are not in this count.
+8 of 26 done. The 3 items of "To decide" are not in this count.
 
 ## Phase 1: static components (no controller)
 
@@ -45,7 +45,7 @@ These components render native elements with classes. Each one is a short sessio
 - [x] **Textarea** (`textarea`): a multi-line input. Must work in a `Field` and with `phem:bind`.
 - [x] **Alert** (`alert`): `Alert`, `AlertTitle`, `AlertDescription`, `AlertAction`, with an icon slot and a destructive variant.
 - [x] **Card** (`card`): `Card`, `CardHeader`, `CardTitle`, `CardDescription`, `CardAction`, `CardContent`, `CardFooter`.
-- [ ] **Aspect Ratio** (`aspect-ratio`): a box with a fixed ratio (CSS `aspect-ratio`).
+- [x] **Aspect Ratio** (`aspect-ratio`): a box with a fixed ratio (CSS `aspect-ratio`).
 - [ ] **Empty** (`empty`): an empty state: `Empty`, header, media, title, description, content. Compare with `TableEmpty`.
 - [ ] **Item** (`item`): a generic row: media, content, title, description, actions, group, separator.
 - [ ] **Native Select** (`native-select`): a styled `<select>` with `<option>` and `<optgroup>` parts.
