@@ -14,8 +14,10 @@ declare(strict_types=1);
 namespace App;
 
 /**
- * The SQLite file of the e2e pages: the requests of all the browsers share it. bin/test removes
- * it before each run, so each store creates its table when it first connects.
+ * The SQLite file of the e2e pages: the requests of all the browsers share it. It is
+ * in var/, which is new in each run of `make test-e2e`, so each store creates its table when it
+ * first connects. Without the Docker image, the entries of the last run stay: give each test its
+ * own room.
  */
 final class Database
 {
