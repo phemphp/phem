@@ -1,13 +1,16 @@
 # Changelog
 
+## 0.25.0
+
+- A bound `<textarea>` can have a text when its `Bound` prop is optional (`?Bound $value = null`):
+  the language server reports E033 only for the other bound textareas, and its help says how to
+  give a default text.
+
 ## 0.24.1
 
 - A `@param` tag with a callable type that names its parameters
   (`@param \Closure(string $value): void $onChange`) gives its type to the right parameter
   (`$onChange`), not to the `$value` of the type.
-- A bound `<textarea>` can have a text when its `Bound` prop is optional (`?Bound $value = null`):
-  the language server reports E033 only for the other bound textareas, and its help says how to
-  give a default text.
 
 ## 0.24.0
 
