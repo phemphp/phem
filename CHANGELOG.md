@@ -8,6 +8,11 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- An `AspectRatio` component in the Base UI components (`Phem\Ui\AspectRatio`): a box that keeps the
+  ratio of its width to its height, for an image, a video or an `<iframe>`. Base UI has none, so it
+  follows the Aspect Ratio of shadcn/ui: a native `<div>` with no controller. `ratio` is required:
+  `<AspectRatio ratio={{ 16 / 9 }}>`. The box takes the width of its parent, and `ratio` gives the
+  height with the CSS `aspect-ratio`. Its page has the examples square, portrait and RTL.
 - A `Card` component in the Base UI components (`Phem\Ui\Card`): a box for related content, with
   `CardHeader`, `CardTitle`, `CardDescription`, `CardAction`, `CardContent` and `CardFooter`. Base UI
   has none, so it follows the Card of shadcn/ui: native `<div>` elements with no controller. `size` is

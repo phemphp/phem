@@ -359,6 +359,33 @@ final class BasicsTest extends BaseUiTestCase
         self::assertLessThanOrEqual($title['left'], $action['right']);
     }
 
+    public function testAspectRatio(): void
+    {
+        $page = $this->visitComponent('aspect-ratio');
+        $size = <<<'JS'
+            el => {
+                const { width, height } = el.getBoundingClientRect()
+
+                return { width, height }
+            }
+            JS;
+
+        // The width comes from the parent, and the ratio gives the height.
+        $boxes = ['Demo' => [384, 216], 'Square' => [192, 192], 'Portrait' => [160, 284.44], 'RTL' => [384, 216]];
+
+        foreach ($boxes as $name => [$width, $height]) {
+            $example = $page->getByRole('region', ['name' => $name, 'exact' => true]);
+            $box = $example->locator('[data-slot="aspect-ratio"]')->evaluate($size);
+            self::assertEqualsWithDelta($width, $box['width'], 0.1, $name);
+            self::assertEqualsWithDelta($height, $box['height'], 0.1, $name);
+
+            // The image fills the box, with any ratio of its own.
+            $image = $example->locator('[data-slot="aspect-ratio"] > img')->evaluate($size);
+            self::assertEqualsWithDelta($width, $image['width'], 0.1, $name);
+            self::assertEqualsWithDelta($height, $image['height'], 0.1, $name);
+        }
+    }
+
     public function testSpinner(): void
     {
         $page = $this->visitComponent('spinner');

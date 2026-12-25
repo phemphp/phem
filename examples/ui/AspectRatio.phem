@@ -1,0 +1,69 @@
+<?phem
+
+namespace Phem\Ui\Examples;
+
+use Phem\Attribute\Component;
+use Phem\Node;
+
+use function Phem\Ui\AspectRatio;
+
+/**
+ * Displays content in a box that keeps its ratio of width to height.
+ */
+#[Component]
+function AspectRatioHeroDemo(): Node
+{
+    return (
+        <div className="w-full max-w-sm">
+            <AspectRatio ratio={{ 16 / 9 }} className="overflow-hidden rounded-lg bg-muted">
+                <img width="768" height="432" className="size-full object-cover" src="https://images.unsplash.com/photo-1619615391095-dfa29e1672ef?q=80&w=768&h=432" alt="Station Hofplein signage in Rotterdam, Netherlands" />
+            </AspectRatio>
+        </div>
+    );
+}
+
+/**
+ * Square: a ratio of `1` gives the box the same width and height. `object-cover` crops the image.
+ */
+#[Component]
+function AspectRatioSquareDemo(): Node
+{
+    return (
+        <div className="w-full max-w-48">
+            <AspectRatio ratio={{ 1 }} className="overflow-hidden rounded-lg bg-muted">
+                <img width="448" height="300" className="size-full object-cover" src="https://images.unsplash.com/photo-1619615391095-dfa29e1672ef?q=80&w=448&h=300" alt="Station Hofplein signage in Rotterdam, Netherlands" />
+            </AspectRatio>
+        </div>
+    );
+}
+
+/**
+ * Portrait: a ratio below `1` gives a box that is taller than it is wide.
+ */
+#[Component]
+function AspectRatioPortraitDemo(): Node
+{
+    return (
+        <div className="w-full max-w-40">
+            <AspectRatio ratio={{ 9 / 16 }} className="overflow-hidden rounded-lg bg-muted">
+                <img width="448" height="300" className="size-full object-cover" src="https://images.unsplash.com/photo-1619615391095-dfa29e1672ef?q=80&w=448&h=300" alt="Station Hofplein signage in Rotterdam, Netherlands" />
+            </AspectRatio>
+        </div>
+    );
+}
+
+/**
+ * RTL: an image with a caption in a right-to-left text (`dir`). The ratio is the same.
+ */
+#[Component]
+function AspectRatioRtlDemo(): Node
+{
+    return (
+        <figure dir="rtl" className="w-full max-w-sm">
+            <AspectRatio ratio={{ 16 / 9 }} className="overflow-hidden rounded-lg bg-muted">
+                <img width="768" height="432" className="size-full object-cover" src="https://images.unsplash.com/photo-1619615391095-dfa29e1672ef?q=80&w=768&h=432" alt="لافتة محطة هوفبلاين في روتردام، هولندا" />
+            </AspectRatio>
+            <figcaption className="mt-2 text-center text-sm text-muted-foreground">محطة هوفبلاين في روتردام</figcaption>
+        </figure>
+    );
+}
