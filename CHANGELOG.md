@@ -8,6 +8,17 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- An `Alert` component in the Base UI components (`Phem\Ui\Alert`): a message that calls for the
+  attention of the user, with `AlertTitle`, `AlertDescription` and `AlertAction`. Base UI has none,
+  so it follows the Alert of shadcn/ui: native `<div>` elements with no controller. `variant` is
+  `default` or `destructive`. An `<svg>` directly in the alert is its icon: the title and the
+  description go in a column next to it. The alert has `role="alert"`, so a screen reader reads it
+  at once when it appears. Give it `role="status"` for a message that is not urgent. The action is
+  in the top corner at the end of the line, so it goes to the left in a right-to-left text. Its page
+  has the examples basic, destructive, action, status role, custom colors and RTL.
+- The theme of the Base UI components (`assets/ui/theme.css`) has two new variables, `--card` and
+  `--card-foreground`, with the names of shadcn/ui: the colors of an `Alert`. They give the classes
+  `bg-card` and `text-card-foreground`.
 - A `Textarea` component in the Base UI components (`Phem\Ui\Textarea`): a multi-line input that
   grows with its text. Base UI has none, so it follows the Textarea of shadcn/ui: a native
   `<textarea data-slot="textarea">`, with the colors and the states of `Input`. It is the control

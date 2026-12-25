@@ -17,7 +17,7 @@ Each page shows live examples, the PHP imports you need, and the available props
 | Overlays | [Alert Dialog](https://phem.dev/ui/alert-dialog/), [Dialog](https://phem.dev/ui/dialog/), [Drawer](https://phem.dev/ui/drawer/), [Popover](https://phem.dev/ui/popover/), [Preview Card](https://phem.dev/ui/preview-card/), [Tooltip](https://phem.dev/ui/tooltip/) |
 | Layout | [Accordion](https://phem.dev/ui/accordion/), [Carousel](https://phem.dev/ui/carousel/), [Collapsible](https://phem.dev/ui/collapsible/), [Scroll Area](https://phem.dev/ui/scroll-area/), [Separator](https://phem.dev/ui/separator/) |
 | Data display | [Avatar](https://phem.dev/ui/avatar/), [Badge](https://phem.dev/ui/badge/), [Kbd](https://phem.dev/ui/kbd/), [Meter](https://phem.dev/ui/meter/), [Table](https://phem.dev/ui/table/) |
-| Feedback | [Progress](https://phem.dev/ui/progress/), [Skeleton](https://phem.dev/ui/skeleton/), [Spinner](https://phem.dev/ui/spinner/), [Toast](https://phem.dev/ui/toast/) |
+| Feedback | [Alert](https://phem.dev/ui/alert/), [Progress](https://phem.dev/ui/progress/), [Skeleton](https://phem.dev/ui/skeleton/), [Spinner](https://phem.dev/ui/spinner/), [Toast](https://phem.dev/ui/toast/) |
 
 ## Set Up the Components
 

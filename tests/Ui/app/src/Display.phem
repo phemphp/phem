@@ -5,7 +5,7 @@ namespace Phem\Tests\Ui\App;
 use Phem\Attribute\Component;
 use Phem\Node;
 
-use function Phem\Ui\{Button, FieldsetLegend, Kbd, KbdGroup, MeterIndicator, MeterLabel, MeterTrack, MeterValue, ProgressIndicator, ProgressLabel, ProgressTrack, ProgressValue, Skeleton};
+use function Phem\Ui\{Alert, AlertAction, AlertDescription, AlertTitle, Button, CheckIcon, FieldsetLegend, Kbd, KbdGroup, MeterIndicator, MeterLabel, MeterTrack, MeterValue, ProgressIndicator, ProgressLabel, ProgressTrack, ProgressValue, Skeleton};
 use Phem\Ui\{Fieldset, Input, Meter, Progress, Separator};
 
 #[Component]
@@ -91,5 +91,23 @@ function KbdDemo(): Node
                 <Kbd>⏎</Kbd>
             </Button>
         </div>
+    );
+}
+
+/** An alert with all its parts, for a message that is not urgent. */
+#[Component]
+function AlertDemo(): Node
+{
+    return (
+        <Alert id="payment" role="status">
+            <CheckIcon />
+            <AlertTitle>Payment successful</AlertTitle>
+            <AlertDescription>
+                Your receipt is ready. <a href="/receipt">View it</a>.
+            </AlertDescription>
+            <AlertAction>
+                <Button className="h-6 px-2 text-xs">Undo</Button>
+            </AlertAction>
+        </Alert>
     );
 }

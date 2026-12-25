@@ -208,6 +208,55 @@ final class BasicsTest extends BaseUiTestCase
         expect($link)->not()->toHaveCSS('background-color', $color);
     }
 
+    public function testAlert(): void
+    {
+        $page = $this->visitComponent('alert');
+        $box = <<<'JS'
+            el => {
+                const { left, right, width, height } = el.getBoundingClientRect()
+
+                return { left, right, width, height }
+            }
+            JS;
+
+        // The icon has its size, and the title and the description are in one column after it.
+        $basic = $page->getByRole('region', ['name' => 'Basic', 'exact' => true])->getByRole('alert');
+        $icon = $basic->locator('svg')->evaluate($box);
+        $title = $basic->locator('[data-slot="alert-title"]')->evaluate($box);
+        $description = $basic->locator('[data-slot="alert-description"]')->evaluate($box);
+        self::assertEqualsWithDelta(16, $icon['width'], 0.1);
+        self::assertEqualsWithDelta(16, $icon['height'], 0.1);
+        self::assertEqualsWithDelta($title['left'], $description['left'], 0.1);
+        self::assertGreaterThan($icon['right'], $title['left']);
+
+        // The action is at the end of the line (`end-3` and the border), and the title ends before it.
+        $example = $page->getByRole('region', ['name' => 'Action', 'exact' => true])->getByRole('alert');
+        $alert = $example->evaluate($box);
+        $action = $example->locator('[data-slot="alert-action"]')->evaluate($box);
+        $title = $example->locator('[data-slot="alert-title"]')->evaluate($box);
+        self::assertEqualsWithDelta(13, $alert['right'] - $action['right'], 0.1);
+        self::assertLessThanOrEqual($action['left'], $title['right']);
+
+        // In a right-to-left text, the action is on the left and the icon is on the right of the title.
+        $rtl = $page->getByRole('region', ['name' => 'RTL', 'exact' => true])->getByRole('alert')->nth(1);
+        $alert = $rtl->evaluate($box);
+        $action = $rtl->locator('[data-slot="alert-action"]')->evaluate($box);
+        $title = $rtl->locator('[data-slot="alert-title"]')->evaluate($box);
+        $icon = $rtl->locator('svg')->evaluate($box);
+        self::assertEqualsWithDelta(13, $action['left'] - $alert['left'], 0.1);
+        self::assertGreaterThanOrEqual($action['right'], $title['left']);
+        self::assertGreaterThan($title['right'], $icon['left']);
+
+        // A link of the description is underlined.
+        $link = $page->getByRole('region', ['name' => 'Demo'])->locator('[data-slot="alert-description"] a');
+        expect($link)->toHaveCSS('text-decoration-line', 'underline');
+
+        // The destructive variant has its own color.
+        $color = $basic->locator('[data-slot="alert-title"]')->evaluate('el => getComputedStyle(el).color');
+        $destructive = $page->getByRole('region', ['name' => 'Destructive', 'exact' => true])->locator('[data-slot="alert-title"]');
+        expect($destructive)->not()->toHaveCSS('color', $color);
+    }
+
     public function testKbd(): void
     {
         $page = $this->visitComponent('kbd');
