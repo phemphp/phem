@@ -1,0 +1,133 @@
+<?phem
+
+namespace Phem\Ui;
+
+use Phem\Attribute\Component;
+use Phem\{Html, Node};
+
+/** The size of a card: the space in it and around its parts. */
+enum CardSize: string
+{
+    case Default = 'default';
+    case Sm = 'sm';
+
+    /** The space of the size. Each part of the card reads `--card-spacing`. */
+    public function classes(): string
+    {
+        return match ($this) {
+            self::Default => '[--card-spacing:--spacing(4)]',
+            self::Sm => '[--card-spacing:--spacing(3)]',
+        };
+    }
+}
+
+/**
+ * A box for related content, with a header, a body and a footer: the Card of shadcn/ui (Base UI has
+ * none).
+ *
+ * `--card-spacing` is the space between the parts and around them. `size` sets it, and a class sets
+ * another value: `className="[--card-spacing:--spacing(6)]"`. For content that touches the sides of
+ * the card, use `-mx-(--card-spacing)` in a CardContent.
+ *
+ * An `<img>` that is the first or the last child of the card touches its edges. Give it `w-full`.
+ *
+ * It renders a `<div>` with no role. When the card is a section of the page, give it a role and a
+ * name: `role="region"` and `aria-labelledby` with the `id` of the CardTitle.
+ *
+ * @param CardSize $size The size of the card: `default` or `sm`, with less space and a smaller title.
+ * @param ?Html $children The parts of the card: a CardHeader, a CardContent and a CardFooter, with an
+ *                        `<img>` before or after them.
+ * @aliases panel, box, tile, content container
+ */
+#[Component]
+function Card(CardSize $size = CardSize::Default, ?Html $children = null, mixed ...$rest): Node
+{
+    return (
+        <div
+            data-slot="card"
+            data-size={{ size.value }}
+            className={{ classes('group/card flex flex-col gap-(--card-spacing) overflow-hidden rounded-popup border border-border bg-card py-(--card-spacing) text-sm text-card-foreground has-data-[slot=card-footer]:pb-0 has-[>img:first-child]:pt-0 has-[>img:last-child]:pb-0', size.classes()) }}
+            {{ ...rest }}
+        >
+            {{ children }}
+        </div>
+    );
+}
+
+/**
+ * The top of the card: the title, the description and the action. For a line below it, use
+ * `className="border-b"`.
+ *
+ * @param ?Html $children The parts of the header: a CardTitle, a CardDescription and a CardAction.
+ */
+#[Component]
+function CardHeader(?Html $children = null, mixed ...$rest): Node
+{
+    return (
+        <div
+            data-slot="card-header"
+            className={{ classes('grid auto-rows-min items-start gap-1 border-border px-(--card-spacing) has-data-[slot=card-action]:grid-cols-[1fr_auto] has-data-[slot=card-description]:grid-rows-[auto_auto] [.border-b]:pb-(--card-spacing)') }}
+            {{ ...rest }}
+        >
+            {{ children }}
+        </div>
+    );
+}
+
+/**
+ * The title of the card. It is a `<div>`: when the title is a heading of the page, put the heading
+ * element in it (`<CardTitle><h2>Orders</h2></CardTitle>`).
+ *
+ * @param ?Html $children The text of the title.
+ */
+#[Component]
+function CardTitle(?Html $children = null, mixed ...$rest): Node
+{
+    return <div data-slot="card-title" className={{ classes('text-base leading-snug font-medium group-data-[size=sm]/card:text-sm') }} {{ ...rest }}>{{ children }}</div>;
+}
+
+/**
+ * The text below the title.
+ *
+ * @param ?Html $children The text of the description.
+ */
+#[Component]
+function CardDescription(?Html $children = null, mixed ...$rest): Node
+{
+    return <div data-slot="card-description" className={{ classes('text-sm text-muted-foreground') }} {{ ...rest }}>{{ children }}</div>;
+}
+
+/**
+ * The action of the card, for example a Button or a Badge, at the end of the line of the header: on
+ * the right, or on the left in a right-to-left text. Put it in the CardHeader.
+ *
+ * @param ?Html $children The action.
+ */
+#[Component]
+function CardAction(?Html $children = null, mixed ...$rest): Node
+{
+    return <div data-slot="card-action" className={{ classes('col-start-2 row-span-2 row-start-1 self-start justify-self-end') }} {{ ...rest }}>{{ children }}</div>;
+}
+
+/**
+ * The body of the card.
+ *
+ * @param ?Html $children The content of the card.
+ */
+#[Component]
+function CardContent(?Html $children = null, mixed ...$rest): Node
+{
+    return <div data-slot="card-content" className={{ classes('px-(--card-spacing)') }} {{ ...rest }}>{{ children }}</div>;
+}
+
+/**
+ * The bottom of the card, with a line above it and a muted background: put the buttons of the card in
+ * it. It is a row. For a column, use `className="flex-col"`.
+ *
+ * @param ?Html $children The content of the footer.
+ */
+#[Component]
+function CardFooter(?Html $children = null, mixed ...$rest): Node
+{
+    return <div data-slot="card-footer" className={{ classes('flex items-center border-t border-border bg-muted/50 p-(--card-spacing)') }} {{ ...rest }}>{{ children }}</div>;
+}
