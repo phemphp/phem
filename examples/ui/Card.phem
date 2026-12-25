@@ -25,11 +25,11 @@ function CardHeroDemo(): Node
             </CardHeader>
             <CardContent>
                 <form id="card-login" className="flex flex-col gap-4">
-                    <Field id="card-email">
+                    <Field id="card-email" className="max-w-none">
                         <FieldLabel>Email</FieldLabel>
                         <Input type="email" name="email" autocomplete="email" placeholder="you@example.com" className="w-full" />
                     </Field>
-                    <Field id="card-password">
+                    <Field id="card-password" className="max-w-none">
                         <FieldLabel>Password</FieldLabel>
                         <Input type="password" name="password" autocomplete="current-password" className="w-full" />
                     </Field>
