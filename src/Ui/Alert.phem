@@ -1,0 +1,108 @@
+<?phem
+
+namespace Phem\Ui;
+
+use Phem\Attribute\Component;
+use Phem\{Html, Node};
+
+/** The colors of an alert. */
+enum AlertVariant: string
+{
+    case Default = 'default';
+    case Destructive = 'destructive';
+
+    /** The colors of the variant. The icon has the color of the title. */
+    public function classes(): string
+    {
+        return match ($this) {
+            self::Default => 'bg-card text-card-foreground',
+            self::Destructive => 'bg-card text-destructive *:data-[slot=alert-description]:text-destructive/90',
+        };
+    }
+}
+
+/**
+ * A message that calls for the attention of the user: the Alert of shadcn/ui (Base UI has none).
+ *
+ * An icon is a direct `<svg>` child, before the title. It gets the size `size-4`, unless it has a
+ * `size-*` class, and the title and the description go in a column next to it.
+ *
+ * It has `role="alert"`: a screen reader reads it at once when it appears in the page. For a message
+ * that is not urgent, use `role="status"`.
+ *
+ * For a message that the user closes, or that goes away after some time, use a Toast.
+ *
+ * @param AlertVariant $variant The colors of the alert: `default` or `destructive`.
+ * @param ?Html $children The parts of the alert: an `<svg>` icon, an AlertTitle, an
+ *                        AlertDescription and an AlertAction.
+ * @aliases callout, banner, notice, message, warning, error message
+ */
+#[Component]
+function Alert(AlertVariant $variant = AlertVariant::Default, ?Html $children = null, mixed ...$rest): Node
+{
+    return (
+        <div
+            data-slot="alert"
+            role="alert"
+            data-variant={{ variant.value }}
+            className={{ classes("group/alert relative grid w-full gap-0.5 rounded-popup border border-border px-4 py-3 text-start text-sm has-data-[slot=alert-action]:pe-18 has-[>svg]:grid-cols-[auto_1fr] has-[>svg]:gap-x-2.5 [&>svg]:row-span-2 [&>svg]:translate-y-0.5 [&>svg:not([class*='size-'])]:size-4", variant.classes()) }}
+            {{ ...rest }}
+        >
+            {{ children }}
+        </div>
+    );
+}
+
+/**
+ * The title of the alert. A link in it is underlined.
+ *
+ * @param ?Html $children The text of the title.
+ */
+#[Component]
+function AlertTitle(?Html $children = null, mixed ...$rest): Node
+{
+    return (
+        <div
+            data-slot="alert-title"
+            className={{ classes('font-medium group-has-[>svg]/alert:col-start-2 [&_a]:underline [&_a]:underline-offset-3 [&_a]:hover:text-foreground') }}
+            {{ ...rest }}
+        >
+            {{ children }}
+        </div>
+    );
+}
+
+/**
+ * The text of the alert, below the title. A link in it is underlined.
+ *
+ * @param ?Html $children The text of the description, with `<p>` elements when it has more than one
+ *                        paragraph.
+ */
+#[Component]
+function AlertDescription(?Html $children = null, mixed ...$rest): Node
+{
+    return (
+        <div
+            data-slot="alert-description"
+            className={{ classes('text-sm text-balance text-muted-foreground group-has-[>svg]/alert:col-start-2 md:text-pretty [&_a]:underline [&_a]:underline-offset-3 [&_a]:hover:text-foreground [&_p:not(:last-child)]:mb-4') }}
+            {{ ...rest }}
+        >
+            {{ children }}
+        </div>
+    );
+}
+
+/**
+ * The action of the alert, for example a small Button, in the top corner at the end of the line: on
+ * the right, or on the left in a right-to-left text.
+ *
+ * The alert keeps a space of `4.5rem` for it. For a wider action, give the Alert another
+ * `has-data-[slot=alert-action]:pe-*` class.
+ *
+ * @param ?Html $children The action: a Button or a link.
+ */
+#[Component]
+function AlertAction(?Html $children = null, mixed ...$rest): Node
+{
+    return <div data-slot="alert-action" className={{ classes('absolute end-3 top-2.5') }} {{ ...rest }}>{{ children }}</div>;
+}

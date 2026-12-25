@@ -68,6 +68,10 @@
   expect: [Phem\Ui\Label]
 - query: status label or count
   expect: [Phem\Ui\Badge]
+- query: callout with an icon and a title
+  expect: [Phem\Ui\Alert]
+- query: alert message for the user
+  expect: [Phem\Ui\Alert]
 - query: keyboard shortcut key
   expect: [Phem\Ui\Kbd]
 - query: carousel of slides
