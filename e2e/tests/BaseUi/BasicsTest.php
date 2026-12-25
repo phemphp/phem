@@ -297,6 +297,68 @@ final class BasicsTest extends BaseUiTestCase
         expect($region->getByRole('textbox', ['name' => 'Search']))->toBeFocused();
     }
 
+    public function testCard(): void
+    {
+        $page = $this->visitComponent('card');
+        $box = <<<'JS'
+            el => {
+                const { left, right, top, bottom } = el.getBoundingClientRect()
+
+                return { left, right, top, bottom }
+            }
+            JS;
+
+        // The parts have the space of the card on their sides (and the border), and the action is at
+        // the end of the line of the title.
+        $demo = $page->getByRole('region', ['name' => 'Demo'])->locator('[data-slot="card"]');
+        $card = $demo->evaluate($box);
+        $title = $demo->locator('[data-slot="card-title"]')->evaluate($box);
+        $action = $demo->locator('[data-slot="card-action"]')->evaluate($box);
+        self::assertEqualsWithDelta(17, $title['left'] - $card['left'], 0.1);
+        self::assertEqualsWithDelta(17, $title['top'] - $card['top'], 0.1);
+        self::assertEqualsWithDelta(17, $card['right'] - $action['right'], 0.1);
+        self::assertEqualsWithDelta($title['top'], $action['top'], 0.1);
+        self::assertLessThanOrEqual($action['left'], $title['right']);
+
+        // The footer touches the bottom and the sides of the card.
+        $footer = $demo->locator('[data-slot="card-footer"]')->evaluate($box);
+        self::assertEqualsWithDelta(1, $card['bottom'] - $footer['bottom'], 0.1);
+        self::assertEqualsWithDelta(1, $footer['left'] - $card['left'], 0.1);
+
+        // The parts follow `size` and `--card-spacing`.
+        foreach (['Small' => 13, 'Spacing' => 33] as $name => $space) {
+            $example = $page->getByRole('region', ['name' => $name, 'exact' => true])->locator('[data-slot="card"]');
+            $card = $example->evaluate($box);
+            $title = $example->locator('[data-slot="card-title"]')->evaluate($box);
+            self::assertEqualsWithDelta($space, $title['left'] - $card['left'], 0.1, $name);
+            self::assertEqualsWithDelta($space, $title['top'] - $card['top'], 0.1, $name);
+        }
+
+        // The content touches the sides of the card and the footer.
+        $edge = $page->getByRole('region', ['name' => 'Edge to edge', 'exact' => true])->locator('[data-slot="card"]');
+        $card = $edge->evaluate($box);
+        $terms = $edge->getByRole('region', ['name' => 'Terms'])->evaluate($box);
+        $footer = $edge->locator('[data-slot="card-footer"]')->evaluate($box);
+        self::assertEqualsWithDelta(1, $terms['left'] - $card['left'], 0.1);
+        self::assertEqualsWithDelta(1, $card['right'] - $terms['right'], 0.1);
+        self::assertEqualsWithDelta($footer['top'], $terms['bottom'], 0.1);
+
+        // The image touches the top and the sides of the card.
+        $example = $page->getByRole('region', ['name' => 'Image', 'exact' => true])->locator('[data-slot="card"]');
+        $card = $example->evaluate($box);
+        $image = $example->locator('img')->evaluate($box);
+        self::assertEqualsWithDelta(1, $image['top'] - $card['top'], 0.1);
+        self::assertEqualsWithDelta(1, $image['left'] - $card['left'], 0.1);
+        self::assertEqualsWithDelta(1, $card['right'] - $image['right'], 0.1);
+
+        // In a right-to-left text, the action is on the left of the title.
+        $rtl = $page->getByRole('region', ['name' => 'RTL', 'exact' => true])->locator('[data-slot="card"]');
+        $action = $rtl->locator('[data-slot="card-action"]')->evaluate($box);
+        $title = $rtl->locator('[data-slot="card-title"]')->evaluate($box);
+        self::assertEqualsWithDelta(17, $action['left'] - $rtl->evaluate($box)['left'], 0.1);
+        self::assertLessThanOrEqual($title['left'], $action['right']);
+    }
+
     public function testSpinner(): void
     {
         $page = $this->visitComponent('spinner');

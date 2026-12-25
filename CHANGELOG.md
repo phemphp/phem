@@ -8,6 +8,13 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- A `Card` component in the Base UI components (`Phem\Ui\Card`): a box for related content, with
+  `CardHeader`, `CardTitle`, `CardDescription`, `CardAction`, `CardContent` and `CardFooter`. Base UI
+  has none, so it follows the Card of shadcn/ui: native `<div>` elements with no controller. `size` is
+  `default` or `sm`. It sets `--card-spacing`, the space between the parts and around them, and a class
+  sets another value: `[--card-spacing:--spacing(6)]`. An `<img>` that is the first or the last child
+  touches the edges of the card. Its page has the examples small, spacing, edge to edge, image and
+  RTL.
 - An `Alert` component in the Base UI components (`Phem\Ui\Alert`): a message that calls for the
   attention of the user, with `AlertTitle`, `AlertDescription` and `AlertAction`. Base UI has none,
   so it follows the Alert of shadcn/ui: native `<div>` elements with no controller. `variant` is
@@ -17,8 +24,8 @@ that break the code of an application start with **Breaking**.
   in the top corner at the end of the line, so it goes to the left in a right-to-left text. Its page
   has the examples basic, destructive, action, status role, custom colors and RTL.
 - The theme of the Base UI components (`assets/ui/theme.css`) has two new variables, `--card` and
-  `--card-foreground`, with the names of shadcn/ui: the colors of an `Alert`. They give the classes
-  `bg-card` and `text-card-foreground`.
+  `--card-foreground`, with the names of shadcn/ui: the colors of an `Alert` and a `Card`. They give
+  the classes `bg-card` and `text-card-foreground`.
 - A `Textarea` component in the Base UI components (`Phem\Ui\Textarea`): a multi-line input that
   grows with its text. Base UI has none, so it follows the Textarea of shadcn/ui: a native
   `<textarea data-slot="textarea">`, with the colors and the states of `Input`. It is the control

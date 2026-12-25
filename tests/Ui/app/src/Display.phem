@@ -5,8 +5,8 @@ namespace Phem\Tests\Ui\App;
 use Phem\Attribute\Component;
 use Phem\Node;
 
-use function Phem\Ui\{Alert, AlertAction, AlertDescription, AlertTitle, Button, CheckIcon, FieldsetLegend, Kbd, KbdGroup, MeterIndicator, MeterLabel, MeterTrack, MeterValue, ProgressIndicator, ProgressLabel, ProgressTrack, ProgressValue, Skeleton};
-use Phem\Ui\{Fieldset, Input, Meter, Progress, Separator};
+use function Phem\Ui\{Alert, AlertAction, AlertDescription, AlertTitle, Button, CardAction, CardContent, CardDescription, CardFooter, CardHeader, CardTitle, CheckIcon, FieldsetLegend, Kbd, KbdGroup, MeterIndicator, MeterLabel, MeterTrack, MeterValue, ProgressIndicator, ProgressLabel, ProgressTrack, ProgressValue, Skeleton};
+use Phem\Ui\{Card, Fieldset, Input, Meter, Progress, Separator};
 
 #[Component]
 function ProgressDemo(?float $value = 20): Node
@@ -109,5 +109,24 @@ function AlertDemo(): Node
                 <Button className="h-6 px-2 text-xs">Undo</Button>
             </AlertAction>
         </Alert>
+    );
+}
+
+/** A card with all its parts. */
+#[Component]
+function CardDemo(): Node
+{
+    return (
+        <Card id="orders" size="sm">
+            <CardHeader>
+                <CardTitle><h2>Orders</h2></CardTitle>
+                <CardDescription>The orders of this week.</CardDescription>
+                <CardAction>
+                    <Button>Export</Button>
+                </CardAction>
+            </CardHeader>
+            <CardContent>12 orders</CardContent>
+            <CardFooter>Updated today</CardFooter>
+        </Card>
     );
 }

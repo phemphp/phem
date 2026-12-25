@@ -1,0 +1,166 @@
+<?phem
+
+namespace Phem\Ui\Examples;
+
+use Phem\Attribute\Component;
+use Phem\Node;
+use Phem\Ui\{Badge, Button, Card, Field, Input};
+
+use function Phem\Ui\{CardAction, CardContent, CardDescription, CardFooter, CardHeader, CardTitle, FieldLabel};
+
+/**
+ * Displays related content in a box with a header, a body and a footer.
+ */
+#[Component]
+function CardHeroDemo(): Node
+{
+    return (
+        <Card className="w-full max-w-sm">
+            <CardHeader>
+                <CardTitle>Log in to your account</CardTitle>
+                <CardDescription>Enter your email below to log in to your account.</CardDescription>
+                <CardAction>
+                    <a href="#sign-up" className="underline underline-offset-3">Sign up</a>
+                </CardAction>
+            </CardHeader>
+            <CardContent>
+                <form id="card-login" className="flex flex-col gap-4">
+                    <Field id="card-email">
+                        <FieldLabel>Email</FieldLabel>
+                        <Input type="email" name="email" autocomplete="email" placeholder="you@example.com" className="w-full" />
+                    </Field>
+                    <Field id="card-password">
+                        <FieldLabel>Password</FieldLabel>
+                        <Input type="password" name="password" autocomplete="current-password" className="w-full" />
+                    </Field>
+                </form>
+            </CardContent>
+            <CardFooter className="flex-col gap-2">
+                <Button type="submit" form="card-login" className="w-full">Log in</Button>
+                <Button className="w-full">Log in with Google</Button>
+            </CardFooter>
+        </Card>
+    );
+}
+
+/**
+ * Small: `size="sm"` gives the card less space and a smaller title.
+ */
+#[Component]
+function CardSmallDemo(): Node
+{
+    return (
+        <Card size="sm" className="w-full max-w-xs">
+            <CardHeader>
+                <CardTitle>Scheduled reports</CardTitle>
+                <CardDescription>Get a report of your orders every week.</CardDescription>
+            </CardHeader>
+            <CardContent>
+                <ul className="list-disc ps-4">
+                    <li>Choose the day and the time.</li>
+                    <li>Send it to your team by email.</li>
+                </ul>
+            </CardContent>
+            <CardFooter>
+                <Button className="w-full">Set up a report</Button>
+            </CardFooter>
+        </Card>
+    );
+}
+
+/**
+ * Spacing: `--card-spacing` is the space between the parts and around them. Set it on the card, and
+ * all the parts follow.
+ */
+#[Component]
+function CardSpacingDemo(): Node
+{
+    return (
+        <Card className="w-full max-w-sm [--card-spacing:--spacing(8)]">
+            <CardHeader>
+                <CardTitle>Storage</CardTitle>
+                <CardDescription>You use 12 GB of 50 GB.</CardDescription>
+            </CardHeader>
+            <CardContent>Delete old files to get more space.</CardContent>
+            <CardFooter>
+                <Button>Manage files</Button>
+            </CardFooter>
+        </Card>
+    );
+}
+
+/**
+ * Edge to edge: a negative margin of `--card-spacing` moves the content to the sides of the card.
+ * Before a footer, `-mb-(--card-spacing)` also removes the space below the content.
+ */
+#[Component]
+function CardEdgeToEdgeDemo(): Node
+{
+    return (
+        <Card className="w-full max-w-sm">
+            <CardHeader>
+                <CardTitle>Terms of Service</CardTitle>
+                <CardDescription>Read the terms before you accept them.</CardDescription>
+            </CardHeader>
+            <CardContent className="-mb-(--card-spacing)">
+                <div tabindex="0" role="region" aria-label="Terms" className="-mx-(--card-spacing) flex h-32 flex-col gap-4 overflow-y-auto border-t border-border bg-muted/50 px-(--card-spacing) py-4 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring">
+                    <p>You keep the rights to the content that you publish. You give us the right to store it and to show it to the people that you choose.</p>
+                    <p>You are responsible for your account. Keep your password secret, and tell us when another person uses it.</p>
+                    <p>You can close your account at any time. We then delete your content in 30 days.</p>
+                </div>
+            </CardContent>
+            <CardFooter className="justify-end gap-2">
+                <Button>Decline</Button>
+                <Button>Accept</Button>
+            </CardFooter>
+        </Card>
+    );
+}
+
+/**
+ * Image: an `<img>` before the header touches the edges of the card.
+ */
+#[Component]
+function CardImageDemo(): Node
+{
+    return (
+        <Card className="w-full max-w-sm">
+            <img width="448" height="300" className="aspect-video w-full object-cover" src="https://images.unsplash.com/photo-1619615391095-dfa29e1672ef?q=80&w=448&h=300" alt="Station Hofplein signage in Rotterdam, Netherlands" />
+            <CardHeader>
+                <CardTitle>Design systems meetup</CardTitle>
+                <CardDescription>An evening of talks about components and tokens.</CardDescription>
+                <CardAction>
+                    <Badge variant="secondary">Featured</Badge>
+                </CardAction>
+            </CardHeader>
+            <CardFooter>
+                <Button className="w-full">View the event</Button>
+            </CardFooter>
+        </Card>
+    );
+}
+
+/**
+ * RTL: in a right-to-left text (`dir`), the action is on the left of the title.
+ */
+#[Component]
+function CardRtlDemo(): Node
+{
+    return (
+        <div dir="rtl" className="w-full max-w-sm">
+            <Card>
+                <CardHeader>
+                    <CardTitle>تسجيل الدخول إلى حسابك</CardTitle>
+                    <CardDescription>أدخل بريدك الإلكتروني أدناه لتسجيل الدخول.</CardDescription>
+                    <CardAction>
+                        <a href="#sign-up" className="underline underline-offset-3">إنشاء حساب</a>
+                    </CardAction>
+                </CardHeader>
+                <CardContent>يمكنك أيضًا تسجيل الدخول باستخدام حساب جوجل.</CardContent>
+                <CardFooter>
+                    <Button className="w-full">تسجيل الدخول</Button>
+                </CardFooter>
+            </Card>
+        </div>
+    );
+}
