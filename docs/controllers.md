@@ -61,7 +61,7 @@ Style a controller's current state with CSS selectors like `[data-open]` or Tail
 | `data-disabled` | An item, a tab | The element is disabled |
 | `data-readonly`, `data-required` | A form control | The control is read-only or required |
 | `data-orientation` | The parts of `phem-tabs` | `horizontal` or `vertical` |
-| `data-active` | A tab, a link of `phem-scrollspy` | The tab is selected, or the link's section is in view |
+| `data-active` | A tab, a link of `phem-scrollspy`, a mark of `phem-chart` | The tab is selected, the link's section is in view, or the pointer is on the mark |
 | `data-starting-style`, `data-ending-style` | A part that opens or closes | The first frame of the open, and the duration of the close |
 | `data-instant` | A popup | The change shouldn't animate (see [Animations](#animations)) |
 
@@ -2961,6 +2961,66 @@ A popup over the trigger doesn't grow from it in Base UI. Skip the scale animati
 }
 ```
 
+## Show the Numbers of a Chart
+
+You draw the chart on the server, as SVG or HTML. `phem-chart` shows the numbers next to the pointer. It reads them from a table, which also makes the chart accessible to screen readers.
+
+```html
+<div data-controller="phem-chart" style="position: relative">
+    <table class="sr-only">
+        <caption>Visitors by month</caption>
+        <tr data-phem-chart-target="row" data-phem-chart-x="25" data-phem-chart-y="40">
+            <th>January</th><td>186</td><td>80</td>
+        </tr>
+        <tr data-phem-chart-target="row" data-phem-chart-x="75" data-phem-chart-y="10">
+            <th>February</th><td>305</td><td>200</td>
+        </tr>
+    </table>
+
+    <div data-phem-chart-target="plot" role="img" aria-label="Visitors by month"><svg>...</svg></div>
+
+    <div data-phem-chart-target="popup" aria-hidden="true" hidden style="position: absolute; top: 0; left: 0; pointer-events: none">
+        <strong data-phem-chart-target="label"></strong>
+        <p data-phem-chart-target="item" data-phem-chart-series="0">Desktop <span data-phem-chart-target="value"></span></p>
+        <p data-phem-chart-target="item" data-phem-chart-series="1">Mobile <span data-phem-chart-target="value"></span></p>
+    </div>
+    <span data-phem-chart-target="status" role="status" class="sr-only"></span>
+</div>
+```
+
+Each `row` gives its position in the plot as percentages from the start and the top. Move the pointer over the plot, and the nearest row fills the popup: its `<th>` goes in the `label`, and each `<td>` in the `value` of the `item` with the same index. An item whose cell is empty is hidden.
+
+The popup is placed with the CSS `translate` property and stays inside the controller element. In a right-to-left page, positions count from the right.
+
+### Highlight the Row
+
+Add a `cursor` target for a line or a band behind the values, and `dot` targets for the points. The controller shows them with the popup and sets their position in `--chart-x` and `--chart-y`:
+
+```html
+<div data-phem-chart-target="cursor" hidden style="position: absolute; inset-block: 0; inset-inline-start: var(--chart-x); border-left: 1px solid"></div>
+<i data-phem-chart-target="dot" data-phem-chart-series="0" hidden class="dot"></i>
+```
+
+A dot takes its height from the `data-phem-chart-y` of its cell, such as `<td data-phem-chart-y="40">186</td>`. The popup opens beside the cursor, so a wide band stays visible.
+
+### Choose How Rows Are Found
+
+| `axis` value | The active row |
+|---|---|
+| `x` (default) | The nearest one across, for columns, lines and areas |
+| `y` | The nearest one down, for horizontal bars |
+| `none` | The one of the `mark` under the pointer, for a pie |
+
+A mark names its row with `data-phem-chart-index`, starting at 0, and gets `data-active` while its row is active. To color the popup like the slice, put `data-phem-chart-color` on the row: the items receive it in `--chart-color`.
+
+### Use the Keyboard
+
+When the chart has a popup, the plot takes the focus. The arrow keys move between rows, <kbd>Home</kbd> and <kbd>End</kbd> go to the first and last, and <kbd>Escape</kbd> hides the popup. The `status` element then gets the numbers as text, so a screen reader announces them.
+
+Every change dispatches `phem-chart:change` with the `index` of the row (-1 for none), its `label` and a `source`. Set `data-phem-chart-index-value` to show a row from the start.
+
+The [Chart component](https://phem.dev/ui/chart/) draws the chart and builds this markup for you.
+
 ## Mark the Section in View
 
 `phem-scrollspy` marks the link of the section in view, for a table of contents:
@@ -3755,6 +3815,7 @@ Each controller has its own key in `assets/controllers.json`, under `@phem/phem`
 | `button` | `phem-button` | [Button keyboard](#give-an-element-the-keyboard-of-a-button) |
 | `calendar` | `phem-calendar` | [Calendar](#select-days-in-a-calendar) |
 | `carousel` | `phem-carousel` | [Carousel](#scroll-through-slides-in-a-carousel) |
+| `chart` | `phem-chart` | [Chart](#show-the-numbers-of-a-chart) |
 | `checkbox-group` | `phem-checkbox-group` | [Select all](#select-all-the-rows) |
 | `clipboard` | `phem-clipboard` | [Clipboard](#copy-text-to-the-clipboard) |
 | `collapsible` | `phem-collapsible` | [Show and hide](#show-and-hide-a-section) |

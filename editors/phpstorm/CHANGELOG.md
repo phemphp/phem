@@ -3,6 +3,7 @@
 ## 0.28.0
 
 - Completion and hover docs for the new `phem-resizable` controller: its parts and its values.
+- Completion and hover docs for the new `phem-chart` controller: its parts and its values.
 
 ## 0.27.0
 

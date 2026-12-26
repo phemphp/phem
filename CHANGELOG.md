@@ -8,6 +8,14 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- A `Chart` component in the Base UI components (`Phem\Ui\Chart`): bars, lines, areas or a pie (`type`).
+  Base UI has none, so it follows the Chart of shadcn/ui, but the server draws it: the page loads no chart
+  library. The series can stack (`stack`), the bars can be horizontal (`orientation`), and a series can be
+  a line over bars. The parts are `ChartGrid`, `ChartXAxis`, `ChartYAxis`, `ChartTooltip`, `ChartLegend`,
+  `ChartLabels` and `ChartOverlay`. A screen reader reads a table with the numbers.
+- A `phem-chart` controller: shows the numbers of a chart at the pointer and with the arrow keys. Enable
+  `chart` in `assets/controllers.json`.
+- The `--chart-1` to `--chart-8` variables of the theme: the colors of the series of a `Chart`.
 - A `CodeBlock` component in the Base UI components (`Phem\Ui\CodeBlock`): code, terminal output or a diff,
   with a copy button. Base UI has none, so it follows the Code Block of shadcn/ui. The other parts are
   `CodeBlockHeader`, `CodeBlockTitle`, `CodeBlockActions`, `CodeBlockCopyButton`, `CodeBlockContent`,

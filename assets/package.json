@@ -282,6 +282,12 @@
                 "fetch": "lazy",
                 "enabled": false
             },
+            "chart": {
+                "name": "phem-chart",
+                "main": "dist/phem_chart_controller.js",
+                "fetch": "lazy",
+                "enabled": false
+            },
             "calendar": {
                 "name": "phem-calendar",
                 "main": "dist/phem_calendar_controller.js",

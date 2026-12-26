@@ -1,0 +1,50 @@
+<?phem
+
+namespace Phem\Tests\Ui\App;
+
+use Phem\Attribute\Component;
+use Phem\Node;
+use Phem\Ui\{Chart, ChartColorBy, ChartCurve, ChartStack, ChartType, Orientation};
+
+use function Phem\Ui\{ChartGrid, ChartLabels, ChartLegend, ChartOverlay, ChartTooltip, ChartXAxis, ChartYAxis};
+
+/**
+ * @param array<array<string, mixed>|object> $data
+ * @param array<string, string|array<string, mixed>> $series
+ * @param array<string, string> $colors
+ * @param array<string, mixed> $format
+ */
+#[Component]
+function ChartDemo(
+    array $data,
+    array $series = ['a' => 'Alpha', 'b' => 'Beta'],
+    ChartType $type = ChartType::Bar,
+    ChartStack $stack = ChartStack::None,
+    Orientation $orientation = Orientation::Vertical,
+    ChartCurve $curve = ChartCurve::Linear,
+    ChartColorBy $colorBy = ChartColorBy::Series,
+    bool $dots = false,
+    ?float $min = null,
+    ?float $max = null,
+    float $innerRadius = 0,
+    array $colors = [],
+    array $format = [],
+    ?string $locale = null,
+    ?string $label = null,
+    ?string $field = null,
+    bool $axes = true,
+): Node {
+    return (
+        <Chart id="chart" data={{ data }} category="name" series={{ series }} type={{ type }} stack={{ stack }} orientation={{ orientation }} curve={{ curve }} colorBy={{ colorBy }} dots={{ dots }} min={{ min }} max={{ max }} innerRadius={{ innerRadius }} colors={{ colors }} format={{ format }} locale={{ locale }} label={{ label }} className="h-64" style="color: red">
+            {% if axes %}
+                <ChartGrid />
+                <ChartXAxis field={{ field }} />
+                <ChartYAxis />
+            {% endif %}
+            <ChartLabels />
+            <ChartOverlay id="overlay">Over</ChartOverlay>
+            <ChartTooltip />
+            <ChartLegend />
+        </Chart>
+    );
+}

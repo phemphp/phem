@@ -32,6 +32,10 @@
                 "enabled": true,
                 "fetch": "eager"
             },
+            "chart": {
+                "enabled": true,
+                "fetch": "eager"
+            },
             "resizable": {
                 "enabled": true,
                 "fetch": "eager"

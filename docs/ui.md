@@ -16,7 +16,7 @@ Each page shows live examples, the PHP imports you need, and the available props
 | Menus | [Command](https://phem.dev/ui/command/), [Context Menu](https://phem.dev/ui/context-menu/), [Menu](https://phem.dev/ui/menu/), [Menubar](https://phem.dev/ui/menubar/) |
 | Overlays | [Alert Dialog](https://phem.dev/ui/alert-dialog/), [Dialog](https://phem.dev/ui/dialog/), [Drawer](https://phem.dev/ui/drawer/), [Popover](https://phem.dev/ui/popover/), [Preview Card](https://phem.dev/ui/preview-card/), [Tooltip](https://phem.dev/ui/tooltip/) |
 | Layout | [Accordion](https://phem.dev/ui/accordion/), [Aspect Ratio](https://phem.dev/ui/aspect-ratio/), [Card](https://phem.dev/ui/card/), [Carousel](https://phem.dev/ui/carousel/), [Collapsible](https://phem.dev/ui/collapsible/), [Resizable](https://phem.dev/ui/resizable/), [Scroll Area](https://phem.dev/ui/scroll-area/), [Separator](https://phem.dev/ui/separator/), [Sidebar](https://phem.dev/ui/sidebar/) |
-| Data display | [Avatar](https://phem.dev/ui/avatar/), [Badge](https://phem.dev/ui/badge/), [Code Block](https://phem.dev/ui/code-block/), [Empty](https://phem.dev/ui/empty/), [Item](https://phem.dev/ui/item/), [Kbd](https://phem.dev/ui/kbd/), [Marker](https://phem.dev/ui/marker/), [Meter](https://phem.dev/ui/meter/), [Table](https://phem.dev/ui/table/) |
+| Data display | [Avatar](https://phem.dev/ui/avatar/), [Badge](https://phem.dev/ui/badge/), [Chart](https://phem.dev/ui/chart/), [Code Block](https://phem.dev/ui/code-block/), [Empty](https://phem.dev/ui/empty/), [Item](https://phem.dev/ui/item/), [Kbd](https://phem.dev/ui/kbd/), [Marker](https://phem.dev/ui/marker/), [Meter](https://phem.dev/ui/meter/), [Table](https://phem.dev/ui/table/) |
 | Feedback | [Alert](https://phem.dev/ui/alert/), [Progress](https://phem.dev/ui/progress/), [Skeleton](https://phem.dev/ui/skeleton/), [Spinner](https://phem.dev/ui/spinner/), [Toast](https://phem.dev/ui/toast/) |
 
 ## Set Up the Components
@@ -79,3 +79,45 @@ services:
 ```
 
 See the [tempest/highlight docs](https://github.com/tempestphp/highlight) for its languages and how to write one. Its markers for emphasis and diffs, such as `{+ added +}`, have no effect here: a code block always shows your code as it is. To mark lines, use `lineVariants`.
+
+## Draw a Chart
+
+The [Chart](https://phem.dev/ui/chart/) is drawn on the server, so the page loads no chart library and the chart shows before any script runs. Give it your rows, the key that names each row, and the keys of the numbers:
+
+```php
+$visitors = [
+    ['month' => 'January', 'desktop' => 186, 'mobile' => 80],
+    ['month' => 'February', 'desktop' => 305, 'mobile' => 200],
+];
+
+<Chart label="Visitors by month" data={{ visitors }} category="month"
+       series={{ {desktop: 'Desktop', mobile: 'Mobile'} }} className="h-64">
+    <ChartGrid />
+    <ChartYAxis />
+    <ChartXAxis />
+    <ChartTooltip />
+    <ChartLegend />
+</Chart>
+```
+
+This draws two bars for each month. Set `type` to `line`, `area` or `pie` to draw the same rows another way, and leave out the parts you don't need. When an event changes the rows, the chart updates with the rest of the page.
+
+The tooltip needs the `chart` controller in `assets/controllers.json`. It also works with the arrow keys once the chart has the focus. Screen readers get a table with every number, titled with the `label`.
+
+### Choose the Colors
+
+Series take the `--chart-1` to `--chart-8` colors of the theme in order. The order keeps neighboring series distinct for people with color blindness, so check your own colors for that when you override them. After the eighth series, the color is gray: group the smallest ones in an "Other" row or series.
+
+To keep a color on the same series when others come and go, set it yourself:
+
+```php
+series={{ {desktop: {label: 'Desktop', color: 'var(--chart-3)'}} }}
+```
+
+In a pie, the colors belong to the rows. Set them by name with `colors={{ {Chrome: 'var(--chart-2)'} }}`.
+
+### Set the Axis
+
+The axis starts at zero and ends at a round number. To look closely at a line whose values are far from zero, pass `min` and `max`. Keep zero for bars and areas, because their length shows the value.
+
+When the chart is too narrow for every name on the axis, it shows every second one, then every fourth. Point `field` at a shorter name in your rows to fit more of them, as in `<ChartXAxis field="short" />`. For long names, use `orientation="horizontal"`.

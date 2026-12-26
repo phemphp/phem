@@ -32,7 +32,7 @@ Then the session also changes `docs/controllers.md` and runs `make test`.
 
 ## Progress
 
-19 of 26 done. The 3 items of "To decide" are not in this count.
+20 of 26 done. The 3 items of "To decide" are not in this count.
 
 ## Phase 1: static components (no controller)
 
@@ -67,7 +67,7 @@ Each of these needs new behavior in the core (`assets/`), with JS tests and e2e 
 
 - [x] **Resizable** (`resizable`): panel groups with a drag handle, on the new `phem-resizable` controller: pointer drag, arrow keys, Home, End and Enter, min and max sizes in percent or in px, panels that collapse, horizontal and vertical, nested groups, and the sizes in a cookie.
 - [x] **Code Block** (`code-block`): a code display with a copy button on `phem-clipboard`. The syntax highlight runs on the server, with the optional `tempest/highlight` package.
-- [ ] **Chart** (`chart`): shadcn wraps Recharts. Decide the approach first: server-rendered SVG, or a controller around a JS chart library. Plan a design session before the build session.
+- [x] **Chart** (`chart`): bars, lines, areas and pies that the server draws, with a grid, axes, a legend, labels, and a tooltip on the new `phem-chart` controller. No chart library. Radar and radial charts are not in it.
 
 ## Phase 4: chat and AI components
 
