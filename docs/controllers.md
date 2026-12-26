@@ -1192,6 +1192,8 @@ Items that don't match get `hidden`. Matching ignores case and accents, so "ecl"
 Choosing an item writes its label into the input and fires its `input` and `change` events, so `phem:bind` or `onChange` gets the value. Items can still have an `onClick` handler.
 
 - **Groups:** put items in `group` parts with a `groupLabel` heading. A group without visible items hides.
+- **Separators:** a `separator` part shows only while there's a visible item before and after it, so a filter leaves no stray lines.
+- **Text to skip:** the filter and the label ignore any element in an item with `data-phem-combobox-aside`, such as a keyboard shortcut.
 - **Keywords:** an item's `data-keywords` adds extra search terms, one per line.
 - **Highlighted matches:** a `highlight` part in an item wraps the matching text in `<mark>` elements, with the class from `data-phem-combobox-mark-class`. It works with server lists too.
 
@@ -1245,7 +1247,22 @@ Without a `popup` part, the list is inline and always open. Use it for a command
 </div>
 ```
 
-An inline list in a `<dialog>` resets when the dialog closes: the input gets its default value back, the filter and highlight reset, and the list scrolls to the top. For a `phem:bind` input, reset the bound state on the server when the dialog closes.
+In that palette, choosing an item still writes its label in the input. When the items are commands rather than values, add `data-phem-combobox-keep-text-value="true"`: a choice runs the item's handler or opens its link, and leaves the text, the filter and the highlight alone. With a server list, Enter does nothing until the search for the new text answers, so it never runs a command from the old results. It has no effect on a combobox that keeps a selection.
+
+```php
+<div data-controller="phem-combobox" data-phem-combobox-filter-value="contains"
+     data-phem-combobox-auto-highlight-value="always" data-phem-combobox-keep-text-value="true">
+    <input data-phem-combobox-target="input" aria-label="Search commands" />
+    <div data-phem-combobox-target="list" aria-label="Commands">
+        <div data-phem-combobox-target="item" onClick={{ archive }}>Archive <kbd data-phem-combobox-aside>⌘E</kbd></div>
+        <a data-phem-combobox-target="item" href="/settings" tabindex="-1">Settings</a>
+    </div>
+</div>
+```
+
+The [Command component](https://phem.dev/ui/command/) builds this markup for you.
+
+An inline list in a `<dialog>` resets when the dialog closes: the input gets its default value back, the filter and highlight reset, and the list scrolls to the top. A `phem:bind` input gets the value it had when the page loaded, and the bound state follows.
 
 With `data-phem-combobox-grid-value="true"`, the list is a grid, for an emoji picker. Put the items directly in `row` parts. The arrow keys move the highlight in two dimensions, and ArrowUp on the first row returns it to the input. With a browser filter, the visible items refill the rows after each filter, keeping the first row's size.
 

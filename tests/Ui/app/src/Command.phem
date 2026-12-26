@@ -1,0 +1,77 @@
+<?phem
+
+namespace Phem\Tests\Ui\App;
+
+use Phem\Attribute\{Component, State};
+use Phem\Node;
+use Phem\Ui\{Command, CommandDialog};
+
+use function Phem\Ui\{CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, CommandSeparator, CommandShortcut};
+
+/** A command palette in a page, with each kind of command. */
+#[Component]
+function CommandDemo(): Node
+{
+    return (
+        <Command id="palette" className="max-w-sm">
+            <CommandInput aria-label="Search commands" className="h-12" />
+            <CommandList aria-label="Commands">
+                <CommandGroup heading="Files">
+                    <CommandItem value="new" keywords={{ ['create', 'add'] }}>New file<CommandShortcut>⌘N</CommandShortcut></CommandItem>
+                    <CommandItem value="open" label="Open a file" disabled>Open</CommandItem>
+                </CommandGroup>
+                <CommandSeparator />
+                <CommandGroup>
+                    <CommandItem value="docs" href="/docs">Docs</CommandItem>
+                    <CommandItem value="private" href="/private" disabled>Private</CommandItem>
+                </CommandGroup>
+            </CommandList>
+            <CommandEmpty text={{ 'No result for "{query}"' }} />
+        </Command>
+    );
+}
+
+/** A command palette in a dialog. */
+#[Component]
+function CommandDialogDemo(): Node
+{
+    return (
+        <CommandDialog handle="commands" title="Go to" description="Search the pages" className="max-w-md" dismissible={{ false }}>
+            <Command id="palette">
+                <CommandList>
+                    <CommandItem value="home">Home</CommandItem>
+                    <CommandItem value="pin" closeOnClick={{ false }}>Pin</CommandItem>
+                    <CommandItem value="off" disabled>Off</CommandItem>
+                </CommandList>
+            </Command>
+        </CommandDialog>
+    );
+}
+
+/** The server searches the commands. */
+#[Component]
+final class CommandSearchDemo
+{
+    #[State] public string $query = '';
+    #[State] public ?string $done = null;
+
+    public function run(string $name): void
+    {
+        $this->done = $name;
+    }
+
+    public function render(): Node
+    {
+        $names = array_filter(['copy', 'cut', 'paste'], fn (string $name): bool => str_contains($name, $this->query));
+
+        return (
+            <Command id="palette" filter={{ null }} locale="fr_FR" loopFocus={{ false }} highlightItemOnHover={{ false }}>
+                <CommandInput phem:bind={{ query }} aria-label="Search" />
+                <CommandList>
+                    {% for name in names %}<CommandItem key={{ name }} value={{ name }} onClick={{ run(name) }}>{{ name }}</CommandItem>{% endfor %}
+                </CommandList>
+                <p id="done">{{ done }}</p>
+            </Command>
+        );
+    }
+}

@@ -220,8 +220,8 @@ pub const BUILT_IN: &[BuiltIn] = &[
         name: "phem-combobox",
         summary: "adds a list of suggestions to a text field",
         doc: "controllers#suggest-values-while-the-user-types",
-        targets: &["input", "inputGroup", "value", "trigger", "clear", "popup", "list", "row", "item", "group", "groupLabel", "empty", "status", "chips", "chip", "chipRemove", "chipTemplate", "highlight"],
-        values: &[("auto-highlight", "String"), ("keep-highlight", "Boolean"), ("highlight-item-on-hover", "Boolean"), ("grid", "Boolean"), ("insert-into", "String"), ("multiple", "Boolean"), ("loop-focus", "Boolean"), ("filter", "String"), ("mode", "String"), ("limit", "Number"), ("locale", "String"), ("selection-mode", "String"), ("open-on-input-click", "Boolean"), ("side", "String"), ("align", "String"), ("side-offset", "Number"), ("align-offset", "Number"), ("collision-padding", "Number"), ("collision-padding-inline", "Number"), ("flip", "Boolean"), ("arrow-padding", "Number")],
+        targets: &["input", "inputGroup", "value", "trigger", "clear", "popup", "list", "row", "item", "group", "groupLabel", "separator", "empty", "status", "chips", "chip", "chipRemove", "chipTemplate", "highlight"],
+        values: &[("auto-highlight", "String"), ("keep-highlight", "Boolean"), ("highlight-item-on-hover", "Boolean"), ("grid", "Boolean"), ("insert-into", "String"), ("keep-text", "Boolean"), ("multiple", "Boolean"), ("loop-focus", "Boolean"), ("filter", "String"), ("mode", "String"), ("limit", "Number"), ("locale", "String"), ("selection-mode", "String"), ("open-on-input-click", "Boolean"), ("side", "String"), ("align", "String"), ("side-offset", "Number"), ("align-offset", "Number"), ("collision-padding", "Number"), ("collision-padding-inline", "Number"), ("flip", "Boolean"), ("arrow-padding", "Number")],
     },
     BuiltIn {
         name: "phem-confirm",

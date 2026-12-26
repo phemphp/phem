@@ -216,10 +216,10 @@ import { changeSource } from "./phem_source.js"
 // (the first item at first). The focus that leaves an inline list keeps its text and its
 // highlight, as in Base UI. An inline list in a `<dialog>` starts again when the dialog closes
 // (its `close` event, after the close animation), as Base UI unmounts the popup: the input gets
-// its default value, the filter shows all the items again, and the highlight goes (with
-// `autoHighlight="always"`, the first item gets it). With the `keepHighlight` value, the highlight stays when the pointer
-// goes out of the items. With the `highlightItemOnHover` value `false`, the pointer does not move
-// the highlight.
+// its default value (with `phem:bind`, the value of the first render), the filter shows all the items
+// again, and the highlight goes (with `autoHighlight="always"`, the first item gets it). With the
+// `keepHighlight` value, the highlight stays when the pointer goes out of the items. With the
+// `highlightItemOnHover` value `false`, the pointer does not move the highlight.
 //
 // With the `grid` value, the list is a grid (`role="grid"`): the `row` targets get `role="row"`
 // and their items `role="gridcell"`. ArrowLeft and ArrowRight move the highlight to the item before
@@ -235,6 +235,19 @@ import { changeSource } from "./phem_source.js"
 // text, and the field gets the focus with the caret after the inserted text. The choice does not
 // change the selection or the text of the search input.
 //
+// With the `keepText` value, the items are commands: a choice does not write the label of the item in
+// the input, and sends no event of the input. The text, the filter and the highlight of an inline
+// list stay as they are (in a dialog, the list does not change while the dialog fades out). With a
+// list of the server, Enter does nothing until the search of a new text answers. It works with no
+// selection (an Autocomplete).
+//
+// A `separator` target is a line between two items or two groups. The client filter hides a line that
+// has no visible item before it or after it, and the second of two lines with no visible item between
+// them.
+//
+// An element of an item with a `data-phem-combobox-aside` attribute is not a part of the label: the
+// filter does not find its text. Use it for the shortcut of a command.
+//
 // With the `openOnInputClick` value, a click on the input opens the popup. With an `inputGroup`
 // target (the box around the input and its buttons), the popup is positioned against it.
 //
@@ -242,6 +255,8 @@ import { changeSource } from "./phem_source.js"
 // popup gets it too.
 // The elements that take the focus of a press in the popup.
 const FIELDS = 'input, textarea, select, [contenteditable]:not([contenteditable="false"])'
+// The elements of an item that are not a part of its label.
+const ASIDE = "[data-phem-combobox-aside]"
 // The attributes of the input that the markup can give: no autofill and no spelling help of the
 // browser on a text that searches.
 const INPUT_ATTRIBUTES = [
@@ -252,13 +267,14 @@ const INPUT_ATTRIBUTES = [
 ]
 
 export default class PhemComboboxController extends Controller {
-  static targets = ["input", "inputGroup", "value", "trigger", "clear", "popup", "list", "row", "item", "group", "groupLabel", "empty", "status", "chips", "chip", "chipRemove", "chipTemplate", "highlight"]
+  static targets = ["input", "inputGroup", "value", "trigger", "clear", "popup", "list", "row", "item", "group", "groupLabel", "separator", "empty", "status", "chips", "chip", "chipRemove", "chipTemplate", "highlight"]
   static values = {
     autoHighlight: String,
     keepHighlight: Boolean,
     highlightItemOnHover: { type: Boolean, default: true },
     grid: Boolean,
     insertInto: String,
+    keepText: Boolean,
     multiple: Boolean,
     loopFocus: { type: Boolean, default: true },
     filter: String,
@@ -327,7 +343,12 @@ export default class PhemComboboxController extends Controller {
     // and `{count}` in a text template.
     this.moreCount = 0
     this.typing = false
+    // An event of the input waits or runs: `queued` is the id of the last one.
     this.awaiting = false
+    this.queued = null
+    // `autoHighlight` with a list of the server: the first item of the answer gets the highlight, also
+    // when the first item of the old list is still in the new one. A move of the highlight stops it.
+    this.following = false
     // The choices that show before the answer of their event.
     this.choices = new PendingChoices()
     // The chips that the browser made from the `chipTemplate` target for the chosen values of the
@@ -348,12 +369,17 @@ export default class PhemComboboxController extends Controller {
       morphed: () => {
         this.#placeKept()
         this.#takeServerSelection()
+        const highlighted = this.#active
         this.#render()
+        // A new list of the server while the user types: its first item can be out of view.
+        if ((this.following || this.#active !== highlighted) && document.activeElement === this.#input) this.#scrollToHighlight()
         this.popup.reposition()
       },
     })
     this.state.connect()
     this.choices.connect()
+    // The `value` attribute of a bound input changes with the state: this is its first text.
+    this.firstText = this.#input?.defaultValue ?? ""
 
     this.listening = new AbortController()
     const options = { signal: this.listening.signal }
@@ -399,6 +425,7 @@ export default class PhemComboboxController extends Controller {
     this.listening.abort()
     this.busy.disconnect()
     this.popup.destroy()
+    this.showing?.disconnect()
     // A new controller (a page from the Turbo cache) reads the content of the server render.
     for (const el of this.emptyTargets) this.#renderEmpty(el, true)
   }
@@ -453,6 +480,7 @@ export default class PhemComboboxController extends Controller {
     this.queryChanged = true
     this.highlighted = null
     this.autoHighlighting = this.#autoHighlight && event.target.value.trim() !== ""
+    this.following = this.#followsAnswer
     // An input that the user empties closes the popup, as in Base UI: the next arrow key opens it
     // with all the items. A clear keeps an open popup open.
     if (event.target.value === "" && !this.clearing && !this.openOnInputClickValue && !this.#inPopup) this.wanted = false
@@ -464,6 +492,7 @@ export default class PhemComboboxController extends Controller {
     const emptied = this.#multiple && event.target.value === "" && this.wanted
     if (emptied) this.queryChanged = false
 
+    const open = this.#open
     this.typing = true
     try {
       this.#render()
@@ -471,6 +500,9 @@ export default class PhemComboboxController extends Controller {
     } finally {
       this.typing = false
     }
+
+    // The user scrolled an open list, and the new highlight is on its first item.
+    if (open) this.#scrollToHighlight()
   }
 
   onKeydown = (event) => {
@@ -539,6 +571,10 @@ export default class PhemComboboxController extends Controller {
       }
 
       event.preventDefault()
+      // The commands of a list of the server are of the old text until the search answers: a command
+      // that is not in the new list has no handler any more.
+      if (this.keepTextValue && this.awaiting && !this.#clientList) return
+
       item.click()
 
       return
@@ -609,12 +645,16 @@ export default class PhemComboboxController extends Controller {
       }
 
       const field = this.#insertField
+      // The items are commands: the text, the filter and the highlight stay.
+      const keep = this.keepTextValue && this.#autocomplete && !field
+      if (keep) this.#complete(null)
 
       // A choice of more than one item keeps the popup open, with its highlight.
       if (!this.#multiple) {
         this.wanted = false
         this.queryChanged = false
-        this.highlighted = null
+        this.highlighted = keep && this.#inline ? item : null
+        this.following = false
         this.typed = null
         if (this.#input) delete this.#input.phemValue
         if (this.#selecting && !field) this.#select(item)
@@ -625,7 +665,7 @@ export default class PhemComboboxController extends Controller {
       if (field) {
         insertText(field, valueOf(item))
         if ((this.#input?.value ?? "") !== "") this.#fill("", { later: !this.#clientList })
-      } else if (!this.#multiple) {
+      } else if (!this.#multiple && !keep) {
         // The input gets the label of the item. With a list of the server, it shows the label at
         // once, and its events go after the click: the handler of the item runs first, as with
         // `multiple`, and then the server searches the label.
@@ -808,8 +848,10 @@ export default class PhemComboboxController extends Controller {
   // An event of the input waits: the `status` parts keep their state. The event of a click on an
   // item is a choice that shows at once.
   onQueue = (event) => {
-    if (event.target === this.#input) this.awaiting = true
-    else this.#showChoice(event.target, event.detail.id)
+    if (event.target === this.#input) {
+      this.awaiting = true
+      this.queued = event.detail.id
+    } else this.#showChoice(event.target, event.detail.id)
   }
 
   // A click on an item of a list of the server sends its event: the choice shows before the
@@ -894,9 +936,13 @@ export default class PhemComboboxController extends Controller {
     if (event.target !== this.#input) return
 
     this.searches.delete(event.detail.handler)
-    this.awaiting = false
     this.failed = event.detail.ok === false && this.#hasPart("error")
-    this.#render()
+    // The answer of an older text: the event of the new text still waits.
+    if (event.detail.ids?.includes(this.queued) ?? true) {
+      this.awaiting = false
+      this.#render()
+      this.following = false
+    } else this.#render()
   }
 
   // The `error` part shows the failure of an event of the input: phem shows no message.
@@ -1104,11 +1150,34 @@ export default class PhemComboboxController extends Controller {
     if (input) {
       delete input.phemValue
       if (this.#selecting || this.#multiple) this.#restore()
-      else if (input.value !== input.defaultValue) this.#fill(input.defaultValue)
+      else {
+        const text = input.hasAttribute("data-phem-bind") ? this.firstText : input.defaultValue
+        if (input.value !== text) {
+          this.following = this.#followsAnswer
+          this.#fill(text)
+        }
+      }
     }
 
     this.#render()
-    for (const el of this.listTargets) el.scrollTop = 0
+    for (const el of this.listTargets) this.#scrollToTop(el)
+  }
+
+  // The browser keeps the scroll position of a list in a closed dialog: the list gets its top when it
+  // shows again, before the paint.
+  #scrollToTop(list) {
+    list.scrollTop = 0
+    this.showing?.disconnect()
+    if (typeof ResizeObserver !== "function") return
+
+    this.showing = new ResizeObserver(() => {
+      if (list.offsetHeight === 0) return
+
+      this.showing.disconnect()
+      list.scrollTop = 0
+      this.#scrollToHighlight()
+    })
+    this.showing.observe(list)
   }
 
   // A combobox with a selection has no free text, as in Base UI: the input gets the label of the
@@ -1344,8 +1413,22 @@ export default class PhemComboboxController extends Controller {
   #highlight(item, { scroll = true } = {}) {
     this.highlighted = item ?? null
     this.pointerItem = null
+    this.following = false
     this.#render()
-    if (scroll) item?.scrollIntoView?.({ block: "nearest" })
+    if (scroll) this.#scrollToHighlight()
+  }
+
+  // The highlighted item is in view. The first item of a group shows the label of the group too.
+  #scrollToHighlight() {
+    const item = this.#active
+    if (!item) return
+
+    const group = this.groupTargets.find((el) => el.contains(item))
+    if (group && this.#items.find((el) => group.contains(el)) === item) {
+      this.groupLabelTargets.find((el) => group.contains(el))?.scrollIntoView?.({ block: "nearest" })
+    }
+
+    item.scrollIntoView?.({ block: "nearest" })
   }
 
   #later() {
@@ -1401,10 +1484,34 @@ export default class PhemComboboxController extends Controller {
       this.#hide(group, filtering && inGroup.length > 0 && inGroup.every((el) => el.hidden))
     }
 
+    this.#filterSeparators(filtering && query !== "")
+
     if (filtering && query !== "") this.#reflowRows()
 
     const placed = this.itemTargets
     this.lastFilter = { failed: this.failed, filtering, query, limit: this.limitValue, items: placed, hidden: placed.map((el) => el.hidden) }
+  }
+
+  // A line shows only between two visible items. With no text, all the lines of the server render
+  // show.
+  #filterSeparators(filtering) {
+    const separators = new Set(this.separatorTargets)
+    if (separators.size === 0) return
+
+    const items = new Set(this.#items)
+    let line = null
+    let after = false
+
+    for (const el of this.element.querySelectorAll("[data-phem-combobox-target]")) {
+      if (separators.has(el)) {
+        this.#hide(el, filtering)
+        if (after) line ??= el
+      } else if (items.has(el)) {
+        if (line) this.#hide(line, false)
+        line = null
+        after = true
+      }
+    }
   }
 
   // A grid with a client filter: the visible items of each group (or of the list) go into its
@@ -1643,6 +1750,7 @@ export default class PhemComboboxController extends Controller {
     if (!active && opening) active = this.#selection(items)
     // With `autoHighlight`, the first item gets the highlight after a change of the text or an
     // arrow key that opens the popup. With `always`, an open list always has a highlight.
+    if (this.following || this.#firstInClosedDialog) active = null
     if (!active && (this.autoHighlightValue === "always" ? open : this.autoHighlighting && this.wanted)) active = nextItem(items, null, "Home") ?? null
     this.highlighted = active
 
@@ -1885,6 +1993,17 @@ export default class PhemComboboxController extends Controller {
     return this.autoHighlightValue !== "" && this.autoHighlightValue !== "false"
   }
 
+  // With `autoHighlight="always"`, an inline list in a closed dialog keeps the highlight on its first
+  // item, also when a server render changes the items (a command that closes the dialog).
+  get #firstInClosedDialog() {
+    return this.#inline && this.autoHighlightValue === "always" && this.element.closest("dialog")?.open === false
+  }
+
+  // A new text gives the highlight to the first item of the answer of the server.
+  get #followsAnswer() {
+    return this.#autoHighlight && !this.#clientList
+  }
+
   get #popupRole() {
     return this.gridValue ? "grid" : "listbox"
   }
@@ -1959,8 +2078,18 @@ export default class PhemComboboxController extends Controller {
     return this.itemTargets.find((el) => selected.id !== "" && el.id === selected.id) ?? null
   }
 
+  // The label of an item: its `data-label` attribute, or its text with no `ASIDE` element.
   #labelOf(item) {
-    return (item.getAttribute("data-label") ?? item.textContent).trim()
+    const label = item.getAttribute("data-label")
+    if (label !== null) return label.trim()
+    if (!item.querySelector(ASIDE)) return item.textContent.trim()
+
+    const accept = (node) => (node instanceof Element && node.matches(ASIDE) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT)
+    const walker = document.createTreeWalker(item, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, accept)
+    let text = ""
+    while (walker.nextNode()) if (walker.currentNode.nodeType === Node.TEXT_NODE) text += walker.currentNode.data
+
+    return text.trim()
   }
 
   // The input is in the popup: a search of the popup that a `trigger` opens, as the Input inside the
