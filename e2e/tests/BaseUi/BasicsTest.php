@@ -316,6 +316,75 @@ final class BasicsTest extends BaseUiTestCase
         self::assertLessThan($rtl->getByRole('textbox')->evaluate($box)['left'], $rtl->locator('[data-slot="input-group-addon"]')->evaluate($box)['left']);
     }
 
+    public function testMarker(): void
+    {
+        $page = $this->visitComponent('marker');
+        $region = static fn (string $name) => $page->getByRole('region', ['name' => $name, 'exact' => true]);
+        $box = <<<'JS'
+            el => {
+                const { left, right, top, bottom, width, height } = el.getBoundingClientRect()
+
+                return { left, right, top, bottom, width, height }
+            }
+            JS;
+        $line = '(el, side) => { const css = getComputedStyle(el, side); return { width: parseFloat(css.width) || 0, height: parseFloat(css.height) || 0 } }';
+
+        // Only the border variant has a line below it, and only the separator has a line on each side.
+        $variants = $region('Variants')->locator('[data-slot="marker"]');
+        expect($variants->nth(0))->toHaveCSS('border-bottom-width', '0px');
+        expect($variants->nth(1))->toHaveCSS('border-bottom-width', '1px');
+        expect($variants->nth(2))->toHaveCSS('border-bottom-width', '0px');
+        self::assertEquals(0, $variants->nth(0)->evaluate($line, '::before')['width']);
+
+        // The two lines of the separator have the same width, so its text is in the center.
+        $before = $variants->nth(2)->evaluate($line, '::before');
+        $after = $variants->nth(2)->evaluate($line, '::after');
+        self::assertGreaterThan(50, $before['width']);
+        self::assertEqualsWithDelta($before['width'], $after['width'], 0.1);
+        self::assertEqualsWithDelta(1, $before['height'], 0.1);
+        $separator = $variants->nth(2)->evaluate($box);
+        $text = $variants->nth(2)->locator('[data-slot="marker-content"]')->evaluate($box);
+        self::assertEqualsWithDelta(($separator['left'] + $separator['right']) / 2, ($text['left'] + $text['right']) / 2, 0.6);
+
+        // The icon is before the text, or above it with flex-col.
+        $icons = $region('Icon')->locator('[data-slot="marker-icon"]');
+        $texts = $region('Icon')->locator('[data-slot="marker-content"]');
+        self::assertEqualsWithDelta(16, $icons->nth(0)->locator('svg')->evaluate($box)['width'], 0.1);
+        self::assertEqualsWithDelta(8, $texts->nth(0)->evaluate($box)['left'] - $icons->nth(0)->evaluate($box)['right'], 0.1);
+        self::assertGreaterThanOrEqual($icons->nth(2)->evaluate($box)['bottom'], $texts->nth(2)->evaluate($box)['top']);
+
+        // The spinner in the icon is not a second status.
+        expect($region('Status')->getByRole('status'))->toHaveCount(3);
+
+        // A link and a button have the name of their text, and a hover color.
+        $links = $region('Link and button');
+        $link = $links->getByRole('link', ['name' => 'View the pull request']);
+        $button = $links->getByRole('button', ['name' => 'Show 12 older messages']);
+        $muted = $variants->nth(0)->evaluate('el => getComputedStyle(el).color');
+        expect($link)->toHaveCSS('text-decoration-line', 'underline');
+
+        foreach ([$link, $button] as $control) {
+            expect($control)->toHaveCSS('color', $muted);
+            $control->hover();
+            expect($control)->not()->toHaveCSS('color', $muted);
+        }
+
+        $link->focus();
+        $page->keyboard()->press('Tab');
+        expect($button)->toBeFocused();
+        expect($button)->toHaveCSS('outline-style', 'solid');
+        expect($links->getByRole('link', ['name' => 'Learn more']))->toHaveCSS('text-decoration-line', 'underline');
+
+        // The marker is the name of the trigger, and the trigger opens the panel.
+        $collapsible = $region('In a collapsible');
+        $collapsible->getByRole('button', ['name' => 'Worked for 42 seconds'])->click();
+        expect($collapsible->getByText('Read 4 files, changed 2 files and ran the tests.'))->toBeVisible();
+
+        // In a right-to-left text, the icon is on the right of the text.
+        $rtl = $region('RTL');
+        self::assertGreaterThan($rtl->locator('[data-slot="marker-content"]')->first()->evaluate($box)['right'], $rtl->locator('[data-slot="marker-icon"]')->evaluate($box)['left']);
+    }
+
     public function testSeparator(): void
     {
         $page = $this->visitComponent('separator');
