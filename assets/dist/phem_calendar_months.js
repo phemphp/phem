@@ -1,5 +1,5 @@
 // The months of the `phem-calendar` controller: the weeks of a month, the numbers of the weeks,
-// and the texts of a month and of a day. A day is a text (`2026-12-18`), and a month too
+// and the texts of a month and of a day. A day is a string (`2026-12-18`), and a month too
 // (`2026-12`). The calendar is the Gregorian one, and the texts have the digits 0 to 9 in each
 // locale, as the server render.
 
@@ -58,25 +58,32 @@ export function weekNumber(day, weekStartsOn = 0) {
   return Math.round((toDate(start) - toDate(firstWeek)) / (7 * 86400000)) + 1
 }
 
+// The day of the browser.
+export function browserDay() {
+  const now = new Date()
+
+  return toDay(new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())))
+}
+
 // The texts of a locale (`en-US` with no locale): `title(month)` is `December 2026`, and
 // `day(day)` is the name of a day for a screen reader, `Friday, December 18, 2026`.
 export function labelsOf(locale) {
-  const options = { calendar: "gregory", numberingSystem: "latn", timeZone: "UTC" }
-  const tag = (locale || "en-US").replace(/@.*$/, "").replaceAll("_", "-")
-  const formats = (name) => ({
-    month: new Intl.DateTimeFormat(name, { ...options, month: "long" }),
-    day: new Intl.DateTimeFormat(name, { ...options, weekday: "long", year: "numeric", month: "long", day: "numeric" }),
-  })
-
-  let format
-  try {
-    format = formats(tag)
-  } catch {
-    format = formats("en-US")
-  }
+  const month = dateFormat(locale, { month: "long" })
+  const day = dateFormat(locale, { weekday: "long", year: "numeric", month: "long", day: "numeric" })
 
   return {
-    title: (month) => `${format.month.format(toDate(month))} ${Number(month.slice(0, 4))}`,
-    day: (day) => format.day.format(toDate(day)),
+    title: (name) => `${month.format(toDate(name))} ${Number(name.slice(0, 4))}`,
+    day: (date) => day.format(toDate(date)),
+  }
+}
+
+// The Intl format of a locale: `en-US` with no locale, or with a locale that Intl refuses.
+export function dateFormat(locale, options) {
+  const all = { calendar: "gregory", numberingSystem: "latn", timeZone: "UTC", ...options }
+
+  try {
+    return new Intl.DateTimeFormat((locale || "en-US").replace(/@.*$/, "").replaceAll("_", "-"), all)
+  } catch {
+    return new Intl.DateTimeFormat("en-US", all)
   }
 }

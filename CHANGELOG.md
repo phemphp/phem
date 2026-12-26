@@ -8,6 +8,18 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- The examples of the **Date Picker** page work in the browser, with no request: the trigger shows the
+  new date at once, and the presets and the input change the date too. Only the natural language example
+  needs the server, because PHP reads its text.
+- A `CalendarValue` component in the Base UI components: the text of the selected date of a `Calendar`,
+  anywhere in the page. Give the two the same `handle` (a new prop of `Calendar`), for example a
+  `CalendarValue` in the trigger of a date picker. `dateStyle` is `short`, `medium`, `long` or `full`.
+- Parts out of the `phem-calendar` controller: an element with `data-phem-calendar-for` and the `id` of the
+  calendar shows the selected date. An `<input>` with this attribute also selects the date that the user
+  types, and a button with `data-phem-calendar-select` selects a day (`2026-12-24`), a number of days from
+  today (`7`) or a range (`-6/0`). A script calls `select()` on the controller.
+- With no `today` value, `phem-calendar` marks the day of the user, not the day of the server: the two
+  are different for a user in another time zone. `Calendar` uses it when it has no `today` prop.
 - A `CodeBlock` component in the Base UI components (`Phem\Ui\CodeBlock`): code, terminal output or a diff,
   with a copy button. Base UI has none, so it follows the Code Block of shadcn/ui. The other parts are
   `CodeBlockHeader`, `CodeBlockTitle`, `CodeBlockActions`, `CodeBlockCopyButton`, `CodeBlockContent`,

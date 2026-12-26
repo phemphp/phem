@@ -139,6 +139,66 @@ final class CalendarTest extends UiTestCase
             ->assertSelectorCount(6, 'td[data-slot="calendar-week-number"] > div[data-phem-calendar-target="weekNumber"]');
     }
 
+    public function testTheBrowserKnowsTheRulesOfTheSelection(): void
+    {
+        // A part out of the calendar selects a day in the browser, also when the server shows the months.
+        $this->mount(self::APP.'MonthCalendarDemo', ['disabled' => ['2026-12-24']])
+            ->assertSelectorExists('div[data-slot="calendar"][data-phem-calendar-today-value="2026-12-18"][data-phem-calendar-disabled-value=\'["2026-12-24"]\']:not([data-phem-calendar-month-value])');
+
+        // With no `today`, the browser marks its own day. The first mark is the day of the server.
+        $this->mount(self::APP.'DateValueDemo')
+            ->assertSelectorExists('div[data-slot="calendar"][data-phem-calendar-month-value]:not([data-phem-calendar-today-value])')
+            ->assertSelectorExists(\sprintf('td[data-day="%s"][data-today] > button[aria-current="date"]', date('Y-m-d')));
+    }
+
+    public function testAValueShowsTheSelectionOutOfTheCalendar(): void
+    {
+        $this->mount(self::APP.'DateValueDemo')
+            ->assertSelectorExists('div[data-slot="calendar"][id="stay"]')
+            ->assertSelectorExists('span[data-slot="calendar-value"][data-phem-calendar-for="stay"][data-phem-calendar-date-style="long"][placeholder="Pick a date"][data-placeholder]')
+            ->assertSelectorTextContains('[data-slot="calendar-value"]', 'Pick a date');
+
+        $this->mount(self::APP.'DateValueDemo', ['value' => '2026-12-18'])
+            ->assertSelectorExists('[data-slot="calendar-value"]:not([data-placeholder])')
+            ->assertSelectorTextContains('[data-slot="calendar-value"]', 'December 18, 2026');
+
+        // A value that is not a day is no selection.
+        $this->mount(self::APP.'DateValueDemo', ['value' => '2026-02-30'])
+            ->assertSelectorTextContains('[data-slot="calendar-value"]', 'Pick a date');
+    }
+
+    public function testAValueHasAStyle(): void
+    {
+        foreach (['short' => '12/8/2026', 'medium' => 'Dec 8, 2026', 'long' => 'December 8, 2026', 'full' => 'Tuesday, December 8, 2026'] as $style => $text) {
+            $this->mount(self::APP.'DateValueDemo', ['value' => '2026-12-08', 'dateStyle' => $style])
+                ->assertSelectorExists('[data-phem-calendar-date-style="'.$style.'"]')
+                ->assertSelectorTextContains('[data-slot="calendar-value"]', $text);
+        }
+    }
+
+    public function testAValueShowsTheTwoDaysOfARange(): void
+    {
+        $this->mount(self::APP.'DateValueDemo', ['value' => ['2026-12-08', '2026-12-18'], 'dateStyle' => 'medium'])
+            ->assertSelectorTextContains('[data-slot="calendar-value"]', 'Dec 8, 2026 - Dec 18, 2026');
+
+        $this->mount(self::APP.'DateValueDemo', ['value' => ['2026-12-08', '2026-12-08']])
+            ->assertSeeHtml('>December 8, 2026</span>');
+
+        $this->mount(self::APP.'DateValueDemo', ['value' => []])
+            ->assertSelectorTextContains('[data-slot="calendar-value"]', 'Pick a date');
+    }
+
+    #[RequiresPhpExtension('intl')]
+    public function testAValueHasTheLocaleOfItsCalendar(): void
+    {
+        $this->mount(self::APP.'DateValueDemo', ['value' => '2026-12-18', 'locale' => 'fr'])
+            ->assertSelectorTextContains('[data-slot="calendar-value"]', '18 décembre 2026');
+
+        // The digits 0 to 9, as in the browser.
+        $this->mount(self::APP.'DateValueDemo', ['value' => '2026-12-18', 'locale' => 'ar-SA', 'dateStyle' => 'medium'])
+            ->assertSelectorTextContains('[data-slot="calendar-value"]', '2026');
+    }
+
     public function testTheButtonsShowThePreviousAndTheNextMonths(): void
     {
         $this->mount(self::APP.'MonthCalendarDemo')
