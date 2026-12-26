@@ -8,6 +8,8 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+## 0.34.0 (2026-12-26)
+
 - A **Date Picker** page in the Base UI components: a recipe, with no `DatePicker` component. Put a
   `Calendar` in the popup of a `Popover`, and show the date in the trigger, as in shadcn/ui. The page
   has the examples field, range, date of birth, presets, input, date and time, natural language and
