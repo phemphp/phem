@@ -69,6 +69,7 @@
 
 /* The pages of the examples (src/BaseUi/), and the examples of the Phem\Ui components. */
 @source "../../src/BaseUi";
+@source "../../src/Ui/Sidebar";
 @source "../../../examples/ui";
 
 /* The pulse of a toast that an update with the same id replays (the Toast demo). */

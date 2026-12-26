@@ -1,0 +1,120 @@
+<?phem
+
+namespace App\Ui\Sidebar;
+
+use Phem\Attribute\{Component, Page, Prop, State};
+use Phem\{Head, Html, Node, Root};
+use Phem\Ui\{Dialog, Sidebar, SidebarGroup, SidebarMenuItem, SidebarProvider};
+
+use function Phem\Ui\{DialogPopup, DialogTitle, SidebarContent, SidebarInset, SidebarMenu, SidebarMenuButton, SidebarRail, SidebarTrigger};
+
+// The layouts of an app with a Sidebar (see BaseUi\SidebarTest): the pages of `/sidebar/one` and
+// `/sidebar/two` keep the state in a cookie, and the pages of `/sidebar/kept/…` have a persistent
+// layout.
+
+#[Component]
+function SidebarDocument(string $title, Html $children): Node
+{
+    return (
+        <html lang="en">
+            <head>
+                <meta name="viewport" content="width=device-width, initial-scale=1" />
+                <Head><title>{{ title }}</title></Head>
+                {{ head() }}
+                {{ importmap('base-ui') }}
+            </head>
+            <body><Root>{{ children }}</Root></body>
+        </html>
+    );
+}
+
+#[Component]
+function SidebarLinks(string $path): Node
+{
+    return (
+        <SidebarContent>
+            <SidebarGroup>
+                <SidebarMenu>
+                    <SidebarMenuItem><SidebarMenuButton href="/sidebar/{{ path }}one"><span>One</span></SidebarMenuButton></SidebarMenuItem>
+                    <SidebarMenuItem><SidebarMenuButton href="/sidebar/{{ path }}two"><span>Two</span></SidebarMenuButton></SidebarMenuItem>
+                    <SidebarMenuItem>
+                        <Dialog handle="help">
+                            <SidebarMenuButton data-phem-dialog-target="trigger"><span>Help</span></SidebarMenuButton>
+                            <DialogPopup><DialogTitle>Help dialog</DialogTitle></DialogPopup>
+                        </Dialog>
+                    </SidebarMenuItem>
+                </SidebarMenu>
+            </SidebarGroup>
+        </SidebarContent>
+    );
+}
+
+#[Component]
+final class SidebarCounter
+{
+    #[State] public int $count = 0;
+
+    public function add(): void
+    {
+        ++$this->count;
+    }
+
+    public function render(): Node
+    {
+        return <button onClick={{ add }}>Count {{ count }}</button>;
+    }
+}
+
+#[Page('/sidebar/one')]
+function SidebarOnePage(): Node
+{
+    return (
+        <SidebarDocument title="One">
+            <SidebarProvider cookie="sidebar_state">
+                <Sidebar collapsible="icon"><SidebarLinks path="" /><SidebarRail /></Sidebar>
+                <SidebarInset><SidebarTrigger /><h1>One</h1><SidebarCounter /></SidebarInset>
+            </SidebarProvider>
+        </SidebarDocument>
+    );
+}
+
+#[Page('/sidebar/two')]
+function SidebarTwoPage(): Node
+{
+    return (
+        <SidebarDocument title="Two">
+            <SidebarProvider cookie="sidebar_state">
+                <Sidebar collapsible="icon"><SidebarLinks path="" /><SidebarRail /></Sidebar>
+                <SidebarInset><SidebarTrigger /><h1>Two</h1></SidebarInset>
+            </SidebarProvider>
+        </SidebarDocument>
+    );
+}
+
+#[Component(persistent: true)]
+final class SidebarKeptLayout
+{
+    #[Prop] public Html $children;
+
+    public function render(): Node
+    {
+        return (
+            <SidebarProvider>
+                <Sidebar><SidebarLinks path="kept/" /></Sidebar>
+                <SidebarInset><SidebarTrigger />{{ children }}</SidebarInset>
+            </SidebarProvider>
+        );
+    }
+}
+
+#[Page('/sidebar/kept/one')]
+function SidebarKeptOnePage(): Node
+{
+    return <SidebarDocument title="Kept one"><SidebarKeptLayout><h1>One</h1></SidebarKeptLayout></SidebarDocument>;
+}
+
+#[Page('/sidebar/kept/two')]
+function SidebarKeptTwoPage(): Node
+{
+    return <SidebarDocument title="Kept two"><SidebarKeptLayout><h1>Two</h1></SidebarKeptLayout></SidebarDocument>;
+}

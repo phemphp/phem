@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.27.0
+
+- Completion and hover docs for the new `phem-sidebar` controller: its parts and its values.
+
 ## 0.26.0
 
 - Completion and hover docs for the new parts of the `phem-combobox` controller: the `separator` part and

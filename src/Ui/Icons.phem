@@ -86,6 +86,13 @@ function DotsIcon(mixed ...$rest): Node
     return <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="currentColor" className={{ classes('block') }} {{ ...rest }}><path d="M2 7h2v2H2zm5 0h2v2H7zm5 0h2v2h-2z" /></svg>;
 }
 
+/** An icon: a window with a side panel, for a sidebar. It inherits the color of the text (`currentColor`). */
+#[Component]
+function SidebarIcon(mixed ...$rest): Node
+{
+    return <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linejoin="round" className={{ classes('block') }} {{ ...rest }}><path d="M1.5 2.5h13v11h-13zm4.5 0v11" /></svg>;
+}
+
 /**
  * An icon: a ring with a gap, for a spinner. It does not turn: use the Spinner component, or add
  * `animate-spin`. The ring fills the box of the icon, and its line is 1px at `size-3`. It inherits

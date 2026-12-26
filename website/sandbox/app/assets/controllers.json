@@ -68,6 +68,10 @@
                 "enabled": true,
                 "fetch": "lazy"
             },
+            "sidebar": {
+                "enabled": true,
+                "fetch": "lazy"
+            },
             "sortable": {
                 "enabled": true,
                 "fetch": "lazy"

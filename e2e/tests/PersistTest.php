@@ -86,6 +86,25 @@ final class PersistTest extends E2eTestCase
         self::assertStringEndsWith('/persist/two', (string) $page->evaluate('() => location.pathname'));
     }
 
+    public function testBackShowsTheOldPageWhenTheLayoutStateIsTheSame(): void
+    {
+        $page = $this->visit('/persist/one');
+        expect($page->locator('#collapse'))->toBeVisible();
+        $page->locator('#to-two')->click();
+        expect($page->locator('h1'))->toHaveExactText('Two');
+        $this->mark($page);
+
+        $page->goBack();
+
+        expect($page->locator('h1'))->toHaveExactText('One');
+        expect($page->locator('#section'))->toHaveExactText('Section one');
+        self::assertTrue($this->isMarked($page), 'the same element');
+
+        $page->goForward();
+
+        expect($page->locator('h1'))->toHaveExactText('Two');
+    }
+
     public function testBackAndForwardKeepTheCurrentLayoutState(): void
     {
         $page = $this->visit('/persist/one');

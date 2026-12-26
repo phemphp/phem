@@ -192,6 +192,11 @@ function releasePermanent(held) {
 
 // The render of a visit between two pages with the same persistent elements: a morph of the body.
 async function morphLayout(currentBody, newBody) {
+  // Turbo clones the page for its cache in a timer that it started before this render. The morph
+  // changes the elements of the page, so it waits for the clone: without this, the cache has the
+  // new page at the URL of the old one, and the Back button shows it.
+  await new Promise((resolve) => setTimeout(resolve))
+
   const marked = matchIds(currentBody, newBody)
   const held = holdPermanent(currentBody, newBody)
   morphing = true

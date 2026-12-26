@@ -13,6 +13,12 @@ transparent. */
     color-scheme: dark;
 }
 
+/* The previews are narrower than a page: with a smaller `md` breakpoint, the Sidebar shows its layout
+of a large screen in them, and its drawer on a phone. */
+@theme {
+    --breakpoint-md: 40rem;
+}
+
 /* The theme and the components of Phem\Ui, the classes of their examples, and the classes of the
 preview page that shows each example (ui/Preview.phem, outside of this app). */
 @import "../../vendor/phem/phem/assets/ui/theme.css";

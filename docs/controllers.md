@@ -45,6 +45,7 @@ Style a controller's current state with CSS selectors like `[data-open]` or Tail
 | Attribute | Part | When |
 |---|---|---|
 | `data-open`, `data-closed` | The root, the popup, the panel | The part is open or closed. The `nav`, the lists and the arrow of a navigation menu get `data-open` while an item is open |
+| `data-state`, `data-collapsible` | A panel of `phem-sidebar` | `expanded` or `collapsed`, and what the collapsed panel does (`icon`, `offcanvas`) |
 | `data-popup-open` | A trigger | Its popup is open |
 | `data-panel-open` | A trigger of `phem-collapsible` | Its panel is open |
 | `data-side`, `data-align` | A positioned popup, its arrow | The side (`top`, `bottom`, `left`, `right`, `inline-start`, `inline-end`) and alignment (`start`, `center`, `end`) after a flip |
@@ -1667,6 +1668,76 @@ Set `data-phem-dialog-virtual-keyboard-value="true"` on a bottom sheet with fiel
 ```css
 .footer:focus-within { padding-bottom: calc(1rem + var(--drawer-keyboard-inset, 0px)); }
 ```
+
+## Collapse a Sidebar
+
+`phem-sidebar` collapses the side navigation of a layout. On a small screen, it opens the same navigation as a drawer.
+
+```html
+<div data-controller="phem-sidebar" data-phem-sidebar-open-value="true" class="layout">
+    <div class="sidebar" data-phem-sidebar-target="panel" data-phem-sidebar-collapse="icon">
+        <nav aria-label="Main">...</nav>
+    </div>
+    <main>
+        <button data-phem-sidebar-target="trigger" phem:shortcut="mod+b" aria-label="Toggle sidebar">...</button>
+    </main>
+</div>
+```
+
+Clicking a trigger collapses the panel, and clicking again expands it. The controller only sets the state, and your CSS does the rest: the panel gets `data-state="collapsed"`, and `data-collapsible` gets the text of `data-phem-sidebar-collapse`. While the panel is expanded, `data-collapsible` is empty.
+
+```css
+.sidebar { width: 16rem; transition: width 200ms; }
+.sidebar[data-collapsible="icon"] { width: 3rem; }
+```
+
+Use `offcanvas` for a panel that slides off the screen. If the focus is in the panel when it collapses, it moves to a visible trigger outside. Add `visibility: hidden` to the collapsed panel so Tab skips its links.
+
+Triggers get `aria-expanded` and `aria-controls`. A trigger outside the layout needs `data-phem-sidebar-for` with the layout's `id`. The `toggle`, `open` and `close` actions work from any other element.
+
+### Remember the Sidebar State
+
+Set the `cookie` value to a name, and the state goes in that cookie for a year. Read the cookie on the server to render the next page in the same state:
+
+```php
+<div data-controller="phem-sidebar"
+     data-phem-sidebar-open-value={{ open ? 'true' : 'false' }}
+     data-phem-sidebar-cookie-value="sidebar_state">
+```
+
+The cookie is `true` or `false`, and it wins over the `open` value on load. If a cached page has the wrong state, the browser corrects it, but the sidebar moves as the page loads.
+
+Without a cookie, the state lasts until the next page. A [persistent layout](pages.md#keep-a-layout-between-visits) keeps it between visits, but not after a reload.
+
+### Turn the Sidebar Into a Drawer
+
+Put the navigation in the `<dialog>` of a [`phem-dialog` drawer](#close-a-drawer-with-a-swipe), and mark it as the sidebar's `dialog` part:
+
+```html
+<div class="sidebar" data-phem-sidebar-target="panel" data-phem-sidebar-collapse="icon"
+     data-controller="phem-dialog" data-phem-dialog-swipe-direction-value="left">
+    <dialog role="group" aria-label="Sidebar" data-phem-dialog-target="popup" data-phem-sidebar-target="dialog">
+        <nav aria-label="Main">...</nav>
+    </dialog>
+</div>
+```
+
+Your CSS decides when the panel is a drawer. Set `--phem-sidebar-drawer` to `1` for small screens. For large ones, show the closed dialog as part of the page:
+
+```css
+.sidebar { --phem-sidebar-drawer: 1; }
+
+@media (width >= 48rem) {
+    .sidebar { --phem-sidebar-drawer: 0; }
+    .sidebar dialog { display: block; position: sticky; top: 0; height: 100vh; }
+}
+```
+
+On a small screen, the triggers open and close the drawer, and the panel is always `expanded`, whatever the state of the large screen. That state and its cookie don't change. The drawer closes when the screen gets larger or when a link opens another page. For a button that changes the page in place, add `data-phem-dialog-target="close"`.
+
+The `role="group"` keeps a screen reader from announcing a dialog on a large screen. The controller removes it while the drawer is open.
+
+The [Sidebar component](https://phem.dev/ui/sidebar/) builds this markup for you, with its menus and its styles.
 
 ## Switch Between Tabs
 
@@ -3626,6 +3697,7 @@ Each controller has its own key in `assets/controllers.json`, under `@phem/phem`
 | `scroll-area` | `phem-scroll-area` | [Scrollbars](#show-custom-scrollbars) |
 | `scrollspy` | `phem-scrollspy` | [Section in view](#mark-the-section-in-view) |
 | `select` | `phem-select` | [Select](#select-a-value-from-a-list) |
+| `sidebar` | `phem-sidebar` | [Sidebar](#collapse-a-sidebar) |
 | `slider` | `phem-slider` | [Slider](#select-a-value-on-a-slider) |
 | `sortable` | `phem-sortable` | [Drag and drop](#sort-a-list-with-drag-and-drop) |
 | `tabs` | `phem-tabs` | [Tabs](#switch-between-tabs) |

@@ -717,9 +717,11 @@ export default class PhemDialogController extends Controller {
   }
 
   // A dialog in a dialog: the dialog around it shows how many dialogs are open in it. The dialog
-  // in it gets its own count, so it does not inherit the CSS variables of the dialog around it.
+  // in it gets its own count, so it does not inherit the CSS variables of the dialog around it. A
+  // closed `<dialog>` that the CSS shows in the page (a sidebar, phem_sidebar_controller.js) is no
+  // dialog around it.
   #renderNesting(el, open) {
-    const parent = el.parentElement?.closest("dialog")
+    const parent = open ? openDialogAround(el) : el.parentElement?.closest("dialog")
     for (const part of this.#parts(el)) part.toggleAttribute("data-nested", open && Boolean(parent))
     const popup = this.#popupOf(el)
     if (!open) releaseHeight(popup)
@@ -733,7 +735,7 @@ export default class PhemDialogController extends Controller {
     // the auto height again when no drawer in them is open.
     for (let drawer = parent; drawer; drawer = drawer.parentElement?.closest("dialog")) {
       const around = popupsOf(drawer).at(-1)
-      if (!around.hasAttribute("data-swipe-direction")) continue
+      if (!around.hasAttribute("data-swipe-direction") || (open && !drawer.open)) continue
 
       if (open) holdHeight(around)
       else if (![...drawer.querySelectorAll("dialog[open]")].some((d) => d !== el && !el.contains(d))) releaseHeight(around)
@@ -748,6 +750,8 @@ export default class PhemDialogController extends Controller {
   // `open` attribute goes after its animation.
   #renderAround(el, closing = null) {
     for (let dialog = el.parentElement?.closest("dialog"); dialog; dialog = dialog.parentElement?.closest("dialog")) {
+      if (!closing && !dialog.open) continue
+
       // A drawer that opens in it: the drawer around it gets its count with its current height
       // first, and the height of the new drawer after this style. Its height changes with a
       // transition, also from `auto`, as Base UI.
@@ -901,6 +905,14 @@ export default class PhemDialogController extends Controller {
 
     return name === "open" || name === "closedby" || OPEN_ATTRIBUTES.has(name) || name === "data-nested" || SWIPE_ATTRIBUTES.has(name) || DRAWER_ATTRIBUTES.has(name)
   }
+}
+
+// The nearest open dialog around `el`, or null.
+function openDialogAround(el) {
+  let dialog = el.parentElement?.closest("dialog") ?? null
+  while (dialog && !dialog.open) dialog = dialog.parentElement?.closest("dialog") ?? null
+
+  return dialog
 }
 
 // The number of open dialogs in a dialog: `data-nested-dialog-open` and `--nested-dialogs` on its

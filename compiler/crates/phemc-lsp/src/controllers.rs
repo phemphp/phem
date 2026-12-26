@@ -385,6 +385,13 @@ pub const BUILT_IN: &[BuiltIn] = &[
         values: &[("value", "String"), ("open", "Boolean"), ("multiple", "Boolean"), ("align-item-with-trigger", "Boolean"), ("modal", "Boolean"), ("disabled", "Boolean"), ("read-only", "Boolean"), ("required", "Boolean"), ("loop-focus", "Boolean"), ("highlight-item-on-hover", "Boolean"), ("side", "String"), ("align", "String"), ("side-offset", "Number"), ("align-offset", "Number"), ("collision-padding", "Number"), ("collision-padding-inline", "Number"), ("flip", "Boolean"), ("arrow-padding", "Number")],
     },
     BuiltIn {
+        name: "phem-sidebar",
+        summary: "collapses the side navigation of a layout, and opens it as a drawer on a small screen",
+        doc: "controllers#collapse-a-sidebar",
+        targets: &["trigger", "panel", "dialog"],
+        values: &[("open", "Boolean"), ("cookie", "String")],
+    },
+    BuiltIn {
         name: "phem-slider",
         summary: "moves one thumb, or more thumbs for a range, on a track, with the pointer and the keys",
         doc: "controllers#select-a-value-on-a-slider",
@@ -563,7 +570,7 @@ mod tests {
         // In the order of the names, and no other controller.
         names.sort();
         assert_eq!(BUILT_IN.iter().map(|c| c.name).collect::<Vec<_>>(), names);
-        assert_eq!(BUILT_IN.len(), 43);
+        assert_eq!(BUILT_IN.len(), 44);
     }
 
     /// The anchor of a heading, as the website makes it: lowercase letters and digits, with `-`

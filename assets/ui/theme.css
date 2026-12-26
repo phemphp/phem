@@ -39,7 +39,9 @@
      * resolves them from its own --primary, --accent and --muted-foreground. --disabled-opacity has
      * no value: a disabled part then has its full opacity. --control-height has no value here: its
      * default (2rem) is in @theme inline. --drawer-overlay has a value in dark mode only: else it is
-     * --overlay.
+     * --overlay. The colors of the Sidebar (--sidebar, --sidebar-foreground, --sidebar-accent,
+     * --sidebar-accent-foreground, --sidebar-border and --sidebar-ring) have no value here either:
+     * their defaults in @theme inline come from the colors of the page.
      */
     --separator: var(--color-neutral-300);
     --overlay: rgb(0 0 0 / 20%);
@@ -106,6 +108,14 @@
     --color-match: var(--match);
     --color-disabled-foreground: var(--disabled-foreground, var(--muted-foreground));
     --color-disabled-border: var(--disabled-border, var(--muted-foreground));
+
+    /* The sidebar: a background a little darker than the page, or lighter in dark mode. */
+    --color-sidebar: var(--sidebar, color-mix(in oklab, var(--background), var(--foreground) 3%));
+    --color-sidebar-foreground: var(--sidebar-foreground, var(--foreground));
+    --color-sidebar-accent: var(--sidebar-accent, color-mix(in oklab, var(--background), var(--foreground) 9%));
+    --color-sidebar-accent-foreground: var(--sidebar-accent-foreground, var(--foreground));
+    --color-sidebar-border: var(--sidebar-border, var(--border));
+    --color-sidebar-ring: var(--sidebar-ring, var(--ring));
 
     /* The shadcn formulas: a control is rounded-md, a popup is rounded-lg. */
     --radius-control: calc(var(--radius) * 0.8);

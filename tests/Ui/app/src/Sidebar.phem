@@ -1,0 +1,103 @@
+<?phem
+
+namespace Phem\Tests\Ui\App;
+
+use Phem\Attribute\{Component, Page};
+use Phem\{Head, Html, Node, Root};
+use Phem\Ui\{Collapsible, Menu, Sidebar, SidebarGroup, SidebarMenuItem, SidebarProvider};
+
+use function Phem\Ui\{CollapsiblePanel, MenuItem, MenuPopup, SidebarContent, SidebarFooter, SidebarGroupAction, SidebarGroupContent, SidebarGroupLabel, SidebarHeader, SidebarInput, SidebarInset, SidebarMenu, SidebarMenuAction, SidebarMenuBadge, SidebarMenuButton, SidebarMenuSkeleton, SidebarMenuSub, SidebarMenuSubButton, SidebarMenuSubItem, SidebarRail, SidebarSeparator, SidebarTrigger};
+
+/** A layout with each part of the sidebar. */
+#[Component]
+function SidebarDemo(bool $open = true, string $side = 'left', string $variant = 'sidebar', string $collapsible = 'icon'): Node
+{
+    return (
+        <SidebarProvider defaultOpen={{ open }} handle="layout" className="[--sidebar-width:20rem]">
+            <Sidebar side={{ side }} variant={{ variant }} collapsible={{ collapsible }} label="Main" id="main-sidebar" className="z-5">
+                <SidebarHeader><SidebarInput aria-label="Search" placeholder="Search" /></SidebarHeader>
+                <SidebarContent>
+                    <SidebarGroup>
+                        <SidebarGroupLabel id="plain-label">Platform</SidebarGroupLabel>
+                        <SidebarGroupAction aria-label="Add">+</SidebarGroupAction>
+                        <SidebarGroupContent>
+                            <SidebarMenu>
+                                <SidebarMenuItem>
+                                    <SidebarMenuButton id="home" href="/" current tooltip="Home"><span>Home</span></SidebarMenuButton>
+                                    <SidebarMenuBadge>4</SidebarMenuBadge>
+                                </SidebarMenuItem>
+                                <SidebarMenuItem>
+                                    <SidebarMenuButton id="off" href="/off" disabled><span>Off</span></SidebarMenuButton>
+                                </SidebarMenuItem>
+                                <SidebarMenuItem>
+                                    <SidebarMenuButton id="plain" size="lg" variant="outline" closeOnClick><span>Plain</span></SidebarMenuButton>
+                                </SidebarMenuItem>
+                                <SidebarMenuItem>
+                                    <Collapsible defaultOpen>
+                                        <SidebarMenuButton id="docs"><span>Docs</span></SidebarMenuButton>
+                                        <CollapsiblePanel>
+                                            <SidebarMenuSub>
+                                                <SidebarMenuSubItem><SidebarMenuSubButton id="intro" href="/docs/intro" current>Introduction</SidebarMenuSubButton></SidebarMenuSubItem>
+                                                <SidebarMenuItem><SidebarMenuButton id="nested"><span>Nested</span></SidebarMenuButton></SidebarMenuItem>
+                                            </SidebarMenuSub>
+                                        </CollapsiblePanel>
+                                    </Collapsible>
+                                </SidebarMenuItem>
+                                <SidebarMenuItem>
+                                    <Menu>
+                                        <SidebarMenuButton id="project" href="/project"><span>Project</span></SidebarMenuButton>
+                                        <SidebarMenuAction id="more" aria-label="More" showOnHover>…</SidebarMenuAction>
+                                        <MenuPopup><MenuItem>Delete</MenuItem></MenuPopup>
+                                    </Menu>
+                                </SidebarMenuItem>
+                                <SidebarMenuItem><SidebarMenuSkeleton showIcon width="55%" /></SidebarMenuItem>
+                            </SidebarMenu>
+                        </SidebarGroupContent>
+                    </SidebarGroup>
+                    <SidebarSeparator />
+                    <SidebarGroup>
+                        <Collapsible disabled>
+                            <SidebarGroupLabel id="help-label">Help</SidebarGroupLabel>
+                            <CollapsiblePanel>
+                                <SidebarMenu><SidebarMenuItem><SidebarMenuButton id="support"><span>Support</span></SidebarMenuButton></SidebarMenuItem></SidebarMenu>
+                            </CollapsiblePanel>
+                        </Collapsible>
+                    </SidebarGroup>
+                </SidebarContent>
+                <SidebarFooter>
+                    <SidebarMenu>
+                        <SidebarMenuItem>
+                            <Menu>
+                                <SidebarMenuButton id="user"><span>Ada</span></SidebarMenuButton>
+                                <MenuPopup><MenuItem>Log out</MenuItem></MenuPopup>
+                            </Menu>
+                        </SidebarMenuItem>
+                    </SidebarMenu>
+                </SidebarFooter>
+                <SidebarRail />
+            </Sidebar>
+            <SidebarInset tag="div">
+                <SidebarTrigger />
+                <SidebarTrigger handle="layout" shortcut={{ false }} aria-label="Other">Menu</SidebarTrigger>
+            </SidebarInset>
+        </SidebarProvider>
+    );
+}
+
+#[Page('/sidebar')]
+function SidebarPage(): Node
+{
+    return (
+        <html lang="en">
+            <head><Head><title>Sidebar</title></Head>{{ head() }}</head>
+            <body>
+                <Root>
+                    <SidebarProvider cookie="sidebar_state">
+                        <Sidebar><SidebarContent>Links</SidebarContent></Sidebar>
+                        <SidebarInset><SidebarTrigger /></SidebarInset>
+                    </SidebarProvider>
+                </Root>
+            </body>
+        </html>
+    );
+}
