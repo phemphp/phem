@@ -30,6 +30,10 @@
   expect: [Phem\Ui\ButtonGroup]
 - query: input with an icon or a button in it
   expect: [Phem\Ui\InputGroup]
+- query: system message in a conversation
+  expect: [Phem\Ui\Marker]
+- query: divider with a text between two lines
+  expect: [Phem\Ui\Marker]
 - query: native html select
   expect: [Phem\Ui\NativeSelect]
 - query: autocomplete search input
