@@ -5,8 +5,8 @@ namespace Phem\Tests\Ui\App;
 use Phem\Attribute\{Component, Prop, State};
 use Phem\Node;
 
-use function Phem\Ui\{FieldControl, FieldDescription, FieldError, FieldLabel, Form, NumberField, NumberFieldDecrement, NumberFieldGroup, NumberFieldIncrement, NumberFieldInput, NumberFieldScrubArea, OTPField, OTPFieldInput, SliderControl, SliderIndicator, SliderThumb, SliderTrack, SliderValue};
-use Phem\Ui\{Field, Input, Slider, Textarea};
+use function Phem\Ui\{FieldControl, FieldDescription, FieldError, FieldLabel, Form, NativeSelectOptGroup, NativeSelectOption, NumberField, NumberFieldDecrement, NumberFieldGroup, NumberFieldIncrement, NumberFieldInput, NumberFieldScrubArea, OTPField, OTPFieldInput, SliderControl, SliderIndicator, SliderThumb, SliderTrack, SliderValue};
+use Phem\Ui\{Field, Input, NativeSelect, Slider, Textarea};
 
 #[Component]
 function FieldDemo(): Node
@@ -233,6 +233,79 @@ final class SliderBoundDemo
                     <SliderControl><SliderTrack><SliderIndicator /><SliderThumb aria-label="Level" /></SliderTrack></SliderControl>
                 </Slider>
                 <button id="save" onClick={{ save }}>Save</button>
+            </div>
+        );
+    }
+}
+
+enum Level: int
+{
+    case Low = 1;
+    case High = 2;
+}
+
+#[Component]
+function NativeSelectDemo(): Node
+{
+    return (
+        <Field id="team">
+            <FieldLabel>Team</FieldLabel>
+            <NativeSelect id="own" name="team" defaultValue="design" className="w-full" required>
+                <NativeSelectOption value="">Select a team</NativeSelectOption>
+                <NativeSelectOptGroup label="Product">
+                    <NativeSelectOption value="design">Design</NativeSelectOption>
+                    <NativeSelectOption value="research" disabled>Research</NativeSelectOption>
+                </NativeSelectOptGroup>
+                <NativeSelectOptGroup label="Operations" disabled>
+                    <NativeSelectOption value="support">Support</NativeSelectOption>
+                </NativeSelectOptGroup>
+            </NativeSelect>
+        </Field>
+    );
+}
+
+#[Component]
+function NativeSelectInFieldWithNoIdDemo(): Node
+{
+    return (
+        <Field>
+            <NativeSelect id="own" />
+        </Field>
+    );
+}
+
+// The state wins over `defaultValue`: a string, a backed enum, and no value.
+#[Component]
+final class BoundNativeSelectDemo
+{
+    #[State] public string $color = 'green';
+    #[State] public Level $level = Level::High;
+    #[State] public ?string $none = null;
+
+    public function change(): void
+    {
+        $this->color = 'red';
+    }
+
+    public function render(): Node
+    {
+        return (
+            <div>
+                <NativeSelect id="color" phem:bind={{ color }} live defaultValue="red">
+                    <NativeSelectOption value="red">Red</NativeSelectOption>
+                    <NativeSelectOption value="green">Green</NativeSelectOption>
+                    <NativeSelectOption value="blue">Blue</NativeSelectOption>
+                </NativeSelect>
+                <NativeSelect id="level" phem:bind={{ level }}>
+                    <NativeSelectOption value="1">Low</NativeSelectOption>
+                    <NativeSelectOption value="2">High</NativeSelectOption>
+                </NativeSelect>
+                <NativeSelect id="none" phem:bind={{ none }} defaultValue="a">
+                    <NativeSelectOption value="">None</NativeSelectOption>
+                    <NativeSelectOption value="a">A</NativeSelectOption>
+                </NativeSelect>
+                <button id="change" onClick={{ change }}>Change</button>
+                <output>{{ color }} {{ level.name }}</output>
             </div>
         );
     }

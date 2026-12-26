@@ -1,0 +1,138 @@
+<?phem
+
+namespace Phem\Ui;
+
+use BackedEnum;
+use Phem\Attribute\{Component, Context, Prop, Provide};
+use Phem\{Bound, Html, Node};
+
+/** The size of a native select. */
+enum NativeSelectSize: string
+{
+    case Default = 'default';
+    case Sm = 'sm';
+
+    /** The height of the size: `sm` is 4 px lower than the other controls. */
+    public function classes(): string
+    {
+        return match ($this) {
+            self::Default => 'h-control',
+            self::Sm => 'h-[calc(var(--control-height,2rem)-0.25rem)]',
+        };
+    }
+}
+
+/**
+ * A native `<select>` with the look of the other controls: the Native Select of shadcn/ui (Base UI
+ * has none). The browser shows its own list, such as the picker of a phone. For a list that you can
+ * style, or for several values, use a Select.
+ *
+ * In a Field, it is the control of the field. Bind it to a state of the app with `phem:bind`, or
+ * give its first value in `defaultValue`. With no value, the browser selects the first option: for a
+ * placeholder, start with an option that has an empty value.
+ *
+ * It renders the `<select>` in a `<div>` with the icon. `className` goes on the `<div>`, for example
+ * `w-full`, and the other attributes go on the `<select>`.
+ *
+ * @aliases native dropdown, html select, browser select, mobile select, options
+ */
+#[Component, Provide]
+class NativeSelect
+{
+    /** The value of the option that is selected at first. */
+    #[Prop] public ?string $defaultValue = null;
+    /** The size of the select: `default` or `sm`. It is not the `size` attribute of HTML. */
+    #[Prop] public NativeSelectSize $size = NativeSelectSize::Default;
+    /** Disables the select, and gives it `data-disabled`. */
+    #[Prop] public bool $disabled = false;
+    /** The selected value, bound to a state with `phem:bind`. */
+    #[Prop] public ?Bound $value = null;
+    /**
+     * With `phem:bind`, each choice sends the value to the state right away, as `phem:live` on a
+     * field.
+     */
+    #[Prop] public bool $live = false;
+    /** The options: NativeSelectOption parts, and NativeSelectOptGroup parts for groups. */
+    #[Prop] public ?Html $children = null;
+    #[Prop(rest: true)] public array $attrs = [];
+    #[Context] public ?Field $field = null;
+
+    /** Whether the option of this value is selected in the server render. */
+    public function isSelected(string $value): bool
+    {
+        $selected = null !== $this->value ? $this->value->value : $this->defaultValue;
+
+        if ($selected instanceof BackedEnum) {
+            $selected = $selected->value;
+        }
+
+        return null !== $selected && (string) $selected === $value;
+    }
+
+    public function render(): Node
+    {
+        $target = null !== $this->field ? 'control' : null;
+        // The control of a field with no `id` keeps its own id.
+        $id = null !== $this->field?->id ? $this->field->partId('control') : ($this->attrs['id'] ?? $this->field?->partId('control'));
+
+        // The classes of the caller go on the box, and the other attributes on the select.
+        $class = ['className' => true, 'class' => true];
+        $box = array_intersect_key($this->attrs, $class);
+        $control = array_diff_key($this->attrs, $class);
+
+        return (
+            <div
+                data-slot="native-select"
+                data-size={{ size.value }}
+                className={{ classes('group/native-select relative w-fit has-[select:disabled]:opacity-(--disabled-opacity)') }}
+                {{ ...box }}
+            >
+                <select
+                    data-slot="native-select-control"
+                    data-size={{ size.value }}
+                    phem:bind={{ value }}
+                    phem:live={{ live }}
+                    data-phem-field-target={{ target }}
+                    disabled={{ disabled }}
+                    data-disabled={{ disabled ? '' : null }}
+                    className={{ classes('w-full min-w-0 appearance-none border border-input rounded-control bg-background ps-2 pe-7 text-sm any-pointer-coarse:text-base font-normal text-foreground focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-ring disabled:border-disabled-border disabled:text-disabled-foreground disabled:opacity-100', size.classes()) }}
+                    {{ ...control }}
+                    id={{ id }}
+                >
+                    {{ children }}
+                </select>
+                <CaretUpDownIcon data-slot="native-select-icon" className="pointer-events-none absolute end-1.5 top-1/2 -translate-y-1/2 text-foreground group-has-[select:disabled]/native-select:text-disabled-foreground" />
+            </div>
+        );
+    }
+}
+
+/**
+ * An option of a NativeSelect: an `<option>`. The browser shows only its text, so put no element
+ * in it.
+ *
+ * @param string $value The value of the option: a form sends it, and `phem:bind` gives it to the
+ *                      state. An empty value is no choice for `required`.
+ * @param bool $disabled The user can't select the option.
+ * @param ?Html $children The text of the option.
+ */
+#[Component]
+function NativeSelectOption(#[Context] NativeSelect $select, string $value, bool $disabled = false, ?Html $children = null, mixed ...$rest): Node
+{
+    $selected = $select->isSelected($value);
+
+    return <option data-slot="native-select-option" value={{ value }} selected={{ selected }} disabled={{ disabled }} className={{ classes('bg-popover text-popover-foreground') }} {{ ...rest }}>{{ children }}</option>;
+}
+
+/**
+ * A group of options with a label: an `<optgroup>`.
+ *
+ * @param string $label The label of the group.
+ * @param bool $disabled The user can't select the options of the group.
+ * @param ?Html $children The NativeSelectOption parts of the group.
+ */
+#[Component]
+function NativeSelectOptGroup(string $label, bool $disabled = false, ?Html $children = null, mixed ...$rest): Node
+{
+    return <optgroup data-slot="native-select-opt-group" label={{ label }} disabled={{ disabled }} className={{ classes('bg-popover text-popover-foreground') }} {{ ...rest }}>{{ children }}</optgroup>;
+}
