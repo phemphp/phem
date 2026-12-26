@@ -41,7 +41,8 @@ final class ThemeTest extends BaseUiTestCase
         '--muted', '--muted-foreground', '--accent', '--accent-foreground', '--destructive', '--border', '--input',
         '--ring', '--highlight', '--highlight-foreground', '--separator', '--overlay', '--drawer-overlay',
         '--link', '--match', '--disabled-foreground', '--disabled-border', '--secondary', '--secondary-foreground',
-        '--card', '--card-foreground',
+        '--card', '--card-foreground', '--chart-1', '--chart-2', '--chart-3', '--chart-4', '--chart-5', '--chart-6',
+        '--chart-7', '--chart-8',
     ];
 
     /**
