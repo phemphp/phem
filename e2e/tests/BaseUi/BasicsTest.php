@@ -612,6 +612,9 @@ final class BasicsTest extends BaseUiTestCase
         $region('In a menu')->getByRole('button', ['name' => 'Assign to'])->click();
         $option = $page->getByRole('menuitem')->first();
         expect($option->locator('[data-slot="item"]'))->toHaveCSS('padding-left', '0px');
+        // A hover while the menu opens can miss the item. Playwright then scrolls the page, the menu
+        // moves to the other side of its trigger, and the item is not under the pointer any more.
+        $this->waitForAnimations($page->locator('[data-slot="menu-popup"]:popover-open'));
         $option->hover();
         expect($option)->toHaveAttribute('data-highlighted', '');
         $color = $option->evaluate('el => getComputedStyle(el).color');
