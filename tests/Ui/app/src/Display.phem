@@ -5,8 +5,8 @@ namespace Phem\Tests\Ui\App;
 use Phem\Attribute\Component;
 use Phem\Node;
 
-use function Phem\Ui\{Alert, AlertAction, AlertDescription, AlertTitle, AspectRatio, Button, ButtonGroupSeparator, ButtonGroupText, CardAction, CardContent, CardDescription, CardFooter, CardHeader, CardTitle, CheckIcon, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyRoot, EmptyTitle, FieldsetLegend, Item, ItemActions, ItemContent, ItemDescription, ItemFooter, ItemGroup, ItemHeader, ItemMedia, ItemSeparator, ItemTitle, Kbd, KbdGroup, MenuItem, MenuPopup, MenuTrigger, MeterIndicator, MeterLabel, MeterTrack, MeterValue, ProgressIndicator, ProgressLabel, ProgressTrack, ProgressValue, Skeleton};
-use Phem\Ui\{ButtonGroup, Card, Fieldset, Input, Menu, Meter, Orientation, Progress, Separator};
+use function Phem\Ui\{Alert, AlertAction, AlertDescription, AlertTitle, AspectRatio, Button, ButtonGroupSeparator, ButtonGroupText, CardAction, CardContent, CardDescription, CardFooter, CardHeader, CardTitle, CheckIcon, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyRoot, EmptyTitle, FieldsetLegend, InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput, InputGroupText, InputGroupTextarea, Item, ItemActions, ItemContent, ItemDescription, ItemFooter, ItemGroup, ItemHeader, ItemMedia, ItemSeparator, ItemTitle, Kbd, KbdGroup, MenuItem, MenuPopup, MenuTrigger, MeterIndicator, MeterLabel, MeterTrack, MeterValue, ProgressIndicator, ProgressLabel, ProgressTrack, ProgressValue, Skeleton};
+use Phem\Ui\{ButtonGroup, Card, Field, Fieldset, Input, Menu, Meter, Orientation, Progress, Separator};
 
 #[Component]
 function ProgressDemo(?float $value = 20): Node
@@ -202,5 +202,32 @@ function ButtonGroupDemo(Orientation $orientation = Orientation::Horizontal): No
                 <MenuPopup><MenuItem>Archived</MenuItem></MenuPopup>
             </Menu>
         </ButtonGroup>
+    );
+}
+
+/** Two groups in fields: an input with an addon at each side, and a textarea with an addon below it. */
+#[Component]
+function InputGroupDemo(): Node
+{
+    return (
+        <>
+            <Field id="price">
+                <InputGroup id="price-group">
+                    <InputGroupAddon tag="label" htmlFor="price-control"><InputGroupText>$</InputGroupText></InputGroupAddon>
+                    <InputGroupInput name="price" defaultValue="10" />
+                    <InputGroupAddon align="inline-end">
+                        <InputGroupButton size="icon-sm" aria-label="Clear"><CheckIcon /></InputGroupButton>
+                    </InputGroupAddon>
+                </InputGroup>
+            </Field>
+            <Field id="note">
+                <InputGroup id="note-group">
+                    <InputGroupTextarea name="note" defaultValue="Hello" disabled />
+                    <InputGroupAddon align="block-end">
+                        <InputGroupButton>Send</InputGroupButton>
+                    </InputGroupAddon>
+                </InputGroup>
+            </Field>
+        </>
     );
 }

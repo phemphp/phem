@@ -28,6 +28,8 @@
   expect: [Phem\Ui\Select]
 - query: split button with a menu
   expect: [Phem\Ui\ButtonGroup]
+- query: input with an icon or a button in it
+  expect: [Phem\Ui\InputGroup]
 - query: native html select
   expect: [Phem\Ui\NativeSelect]
 - query: autocomplete search input
