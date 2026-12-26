@@ -112,6 +112,23 @@ test('links a recipe to the components that it combines', async ({ page }) => {
     await expect(page).toHaveURL('/ui/calendar/#api-reference');
 });
 
+test('picks a date in the preview of the date picker, with no PHP', async ({ page }) => {
+    await page.goto('/ui/date-picker/');
+
+    // Only one example sends events: PHP reads its text.
+    await expect(page.getByRole('button', { name: 'Run the example' })).toHaveCount(1);
+    await expect(page.getByRole('region', { name: 'Natural language', exact: true }).getByRole('button', { name: 'Run the example' })).toBeVisible();
+
+    const hero = page.locator('.ui-demo').first().frameLocator('iframe');
+    await hero.getByRole('button', { name: 'Pick a date' }).click();
+    await hero.getByRole('button', { name: 'Next month' }).click();
+    const day = hero.locator('[data-slot="calendar-day"]:not([data-outside]) button').nth(14);
+    // `Friday, January 15, 2027` is the name of the day, and the trigger shows it with no weekday.
+    const date = (await day.getAttribute('aria-label'))!.replace(/^\w+, /, '');
+    await day.click();
+    await expect(hero.locator('[data-slot="popover-trigger"]')).toHaveText(date);
+});
+
 test('finds the Components pages in the search', async ({ request }) => {
     const { pages, sections } = await (await request.get('/search.json')).json();
 

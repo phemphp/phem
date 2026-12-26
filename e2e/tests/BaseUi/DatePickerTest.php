@@ -15,18 +15,19 @@ namespace App\Tests\BaseUi;
 
 use Phem\Ui\IsoDate;
 use Playwright\Locator\LocatorInterface;
+use Playwright\Page\PageInterface;
 
 use function Playwright\Testing\expect;
 
 /**
  * The recipe of the date picker: a Popover with a Calendar in it, and the date in the trigger. The
- * server renders the date, and the browser shows the months.
+ * browser shows the date and the months, with no request.
  */
 final class DatePickerTest extends BaseUiTestCase
 {
     public function testAChoiceShowsInTheTriggerAndTheFocusStaysOnTheDay(): void
     {
-        $page = $this->visitComponent('date-picker');
+        $page = $this->visitDatePicker();
         $demo = $page->getByRole('region', ['name' => 'Demo']);
         $trigger = $demo->locator('[data-slot="popover-trigger"]');
 
@@ -60,11 +61,12 @@ final class DatePickerTest extends BaseUiTestCase
         $page->keyboard()->press('Escape');
         expect($demo->getByRole('dialog'))->toHaveCount(0);
         expect($trigger)->toBeFocused();
+        $this->assertNoRequest($page);
     }
 
     public function testTheFieldNamesTheTriggerWithItsLabelAndItsDate(): void
     {
-        $page = $this->visitComponent('date-picker');
+        $page = $this->visitDatePicker();
         $region = $page->getByRole('region', ['name' => 'In a field']);
         $day = date('Y-m').'-15';
 
@@ -75,11 +77,12 @@ final class DatePickerTest extends BaseUiTestCase
         $this->day($region, $day)->click();
         expect($region->getByRole('button', ['name' => 'Due date '.$this->text($day), 'exact' => true]))->toHaveCount(1);
         expect($region->locator('input[name="due"]'))->toHaveValue($day);
+        $this->assertNoRequest($page);
     }
 
     public function testARangeShowsItsTwoDays(): void
     {
-        $page = $this->visitComponent('date-picker');
+        $page = $this->visitDatePicker();
         $region = $page->getByRole('region', ['name' => 'Range']);
         $trigger = $region->locator('[data-slot="popover-trigger"]');
         $year = date('Y');
@@ -97,11 +100,12 @@ final class DatePickerTest extends BaseUiTestCase
         $this->day($region, $year.'-01-12')->click();
         expect($trigger)->toHaveText('Pick the dates');
         expect($region->getByRole('dialog'))->toBeVisible();
+        $this->assertNoRequest($page);
     }
 
     public function testTheDateOfBirthClosesThePopover(): void
     {
-        $page = $this->visitComponent('date-picker');
+        $page = $this->visitDatePicker();
         $region = $page->getByRole('region', ['name' => 'Date of birth']);
         $trigger = $region->locator('[data-slot="popover-trigger"]');
 
@@ -113,11 +117,12 @@ final class DatePickerTest extends BaseUiTestCase
         expect($trigger)->toHaveText('May 17, 1990');
         expect($region->getByRole('dialog'))->toHaveCount(0);
         expect($trigger)->toBeFocused();
+        $this->assertNoRequest($page);
     }
 
     public function testAPresetSetsTheDateAndTheMonth(): void
     {
-        $page = $this->visitComponent('date-picker');
+        $page = $this->visitDatePicker();
         $region = $page->getByRole('region', ['name' => 'Presets']);
         $trigger = $region->locator('[data-slot="popover-trigger"]');
         $day = IsoDate::addDays(date('Y-m-d'), 7);
@@ -127,11 +132,19 @@ final class DatePickerTest extends BaseUiTestCase
 
         expect($trigger)->toHaveText($this->text($day));
         expect($this->day($region, $day))->toHaveAttribute('data-selected', '');
+
+        // The calendar shows the month of the preset, also from another month.
+        $region->getByRole('button', ['name' => 'Next month'])->click();
+        $region->getByRole('button', ['name' => 'Today'])->click();
+        expect($trigger)->toHaveText($this->text(date('Y-m-d')));
+        expect($region->getByRole('grid'))->toHaveAttribute('aria-label', date('F Y'));
+        expect($this->day($region, date('Y-m-d')))->toHaveAttribute('data-selected', '');
+        $this->assertNoRequest($page);
     }
 
     public function testTheInputAndTheCalendarHaveTheSameDate(): void
     {
-        $page = $this->visitComponent('date-picker');
+        $page = $this->visitDatePicker();
         $region = $page->getByRole('region', ['name' => 'With an input']);
         $input = $region->getByRole('textbox', ['name' => 'Subscription date']);
 
@@ -143,7 +156,6 @@ final class DatePickerTest extends BaseUiTestCase
         $input->press('ArrowDown');
         expect($region->getByRole('grid'))->toHaveAttribute('aria-label', 'March 2027');
 
-        // The day of the next month: the server shows this month.
         $region->getByRole('button', ['name' => 'Next month'])->click();
         $this->day($region, '2027-04-20')->click();
         expect($input)->toHaveValue('April 20, 2027');
@@ -155,13 +167,21 @@ final class DatePickerTest extends BaseUiTestCase
             $input->fill($text);
             expect($region->locator('[data-slot="calendar-day"][data-selected]'))->toHaveCount(0);
             expect($region->locator('[role="grid"]'))->toHaveAttribute('aria-label', 'April 2027');
+            expect($region->locator('input[name="subscription"]'))->toHaveValue('');
             expect($input)->toHaveValue($text);
         }
+
+        // The case of the letters does not matter: the input shows the date when the user leaves it.
+        $input->fill('may 5, 2027');
+        expect($region->locator('input[name="subscription"]'))->toHaveValue('2027-05-05');
+        $input->press('Tab');
+        expect($input)->toHaveValue('May 5, 2027');
+        $this->assertNoRequest($page);
     }
 
     public function testTheInputReadsNaturalLanguage(): void
     {
-        $page = $this->visitComponent('date-picker');
+        $page = $this->visitDatePicker();
         $region = $page->getByRole('region', ['name' => 'Natural language']);
         $input = $region->getByRole('textbox', ['name' => 'Publication date']);
         $found = $region->locator('[data-slot="field-description"]');
@@ -178,7 +198,7 @@ final class DatePickerTest extends BaseUiTestCase
 
     public function testARightToLeftPopupAlignsWithTheRightSideOfTheTrigger(): void
     {
-        $page = $this->visitComponent('date-picker');
+        $page = $this->visitDatePicker();
         $region = $page->getByRole('region', ['name' => 'RTL', 'exact' => true]);
         $trigger = $region->locator('[data-slot="popover-trigger"]');
         $popup = $region->getByRole('dialog');
@@ -189,6 +209,20 @@ final class DatePickerTest extends BaseUiTestCase
 
         $right = static fn (LocatorInterface $locator): float => (float) $locator->evaluate('el => el.getBoundingClientRect().right');
         self::assertEqualsWithDelta($right($trigger), $right($popup), 0.5);
+    }
+
+    /** Opens the page of the examples, and counts the requests that it sends. */
+    private function visitDatePicker(): PageInterface
+    {
+        $page = $this->visitComponent('date-picker');
+        $page->evaluate('() => { const fetch = window.fetch; window.requests = 0; window.fetch = (...args) => { window.requests++; return fetch(...args) } }');
+
+        return $page;
+    }
+
+    private function assertNoRequest(PageInterface $page): void
+    {
+        self::assertSame(0, $page->evaluate('() => window.requests'));
     }
 
     private function day(LocatorInterface $region, string $day): LocatorInterface

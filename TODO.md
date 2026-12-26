@@ -57,7 +57,7 @@ These components render native elements with classes. Each one is a short sessio
 
 These components use components that Phem UI has. They need examples and docs more than new code.
 
-- [x] **Date Picker** (`date-picker`): `Popover` + `Calendar` + a trigger that shows the date: a documented recipe as in shadcn (`examples/ui/DatePicker.phem`), with no `DatePicker` component. Includes the range picker and the picker with an input.
+- [x] **Date Picker** (`date-picker`): `Popover` + `Calendar` + a trigger that shows the date: a documented recipe as in shadcn (`examples/ui/DatePicker.phem`), with no `DatePicker` component. Includes the range picker and the picker with an input. A `CalendarValue` shows the date in the trigger, in the browser.
 - [x] **Command** (`command`): a command palette on the inline list of `phem-combobox`, and `CommandDialog` for a palette that a shortcut opens. Parts: input, list, empty, group, item, shortcut, separator.
 - [x] **Sidebar** (`sidebar`): the app sidebar: provider, header, content, footer, groups, menu, submenu, rail, trigger, inset. The new `phem-sidebar` controller collapses it to its icons or out of the window, and opens it as a `Drawer` on a small screen.
 
