@@ -4,9 +4,9 @@ namespace Phem\Tests\Ui\App;
 
 use Phem\Attribute\{Component, Prop, State};
 use Phem\Node;
-use Phem\Ui\{Calendar, CalendarMonth, CaptionLayout, MonthGrid, SelectionMode};
+use Phem\Ui\{Calendar, CalendarMonth, CaptionLayout, DateStyle, MonthGrid, SelectionMode};
 
-use function Phem\Ui\{CalendarCaption, CalendarDay, CalendarGrid, CalendarMonths, CalendarNav, CalendarWeek, CalendarWeekdays, CalendarWeeks};
+use function Phem\Ui\{CalendarCaption, CalendarDay, CalendarGrid, CalendarMonths, CalendarNav, CalendarValue, CalendarWeek, CalendarWeekdays, CalendarWeeks};
 
 // A calendar that keeps its selection in the browser, and its month in its own state.
 #[Component]
@@ -60,6 +60,7 @@ final class MonthCalendarDemo
     #[Prop] public ?string $max = null;
     #[Prop] public int $months = 1;
     #[Prop] public CaptionLayout $captionLayout = CaptionLayout::Label;
+    #[Prop] public array $disabled = [];
     #[State] public string $month = '2026-12';
 
     public function show(string $month): void
@@ -69,8 +70,22 @@ final class MonthCalendarDemo
 
     public function render(): Node
     {
-        return <Calendar today="2026-12-18" month={{ month }} onMonth={{ show }} min={{ min }} max={{ max }} months={{ months }} captionLayout={{ captionLayout }} />;
+        return <Calendar today="2026-12-18" month={{ month }} onMonth={{ show }} min={{ min }} max={{ max }} months={{ months }} captionLayout={{ captionLayout }} disabled={{ disabled }} />;
     }
+}
+
+// A calendar, and its selection out of it.
+#[Component]
+function DateValueDemo(string|array|null $value = null, DateStyle $dateStyle = DateStyle::Long, ?string $locale = null): Node
+{
+    $mode = \is_array($value) ? SelectionMode::Range : SelectionMode::Single;
+
+    return (
+        <div>
+            <CalendarValue handle="stay" value={{ value }} placeholder="Pick a date" dateStyle={{ dateStyle }} locale={{ locale }} />
+            <Calendar handle="stay" mode={{ mode }} defaultSelected={{ value }} locale={{ locale }} />
+        </div>
+    );
 }
 
 // A calendar whose parent owns the selection and the month.

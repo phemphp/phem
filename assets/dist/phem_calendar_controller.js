@@ -1,5 +1,7 @@
 import { Controller } from "@hotwired/stimulus"
-import { addDays, addMonths, labelsOf, monthOf, toDate, toDay, weekNumber, weeksOf } from "./phem_calendar_months.js"
+import { addDays, addMonths, browserDay, labelsOf, monthOf, toDate, toDay, weekNumber, weeksOf } from "./phem_calendar_months.js"
+import { CalendarParts } from "./phem_calendar_parts.js"
+import { daysOf, isDay } from "./phem_calendar_text.js"
 import { ClientState, isKept } from "./phem_client_state.js"
 import { setListValue } from "./phem_fields.js"
 import { isComposing } from "./phem_keys.js"
@@ -47,6 +49,12 @@ import { changeSource } from "./phem_source.js"
 // sends `input` and `change` on these fields. A bound field that goes back to the value of the
 // server (`phem:reset`) sets the selection.
 //
+// A part out of the element shows the selection, or changes it: a text, a field, or a button with
+// `data-phem-calendar-for` and the `id` of the element (see phem_calendar_parts.js). select() is
+// their method, for a script too: it selects a day, a range or nothing, and shows its month. It
+// needs a selection that belongs to the browser: with the `optimistic` value, only the handler of
+// a day can change it.
+//
 // The selection belongs to the browser: the morph of an event keeps it, and a server render with
 // a new `selected` value sets it. With the `optimistic` value, the selection belongs to the
 // server: a click shows the choice at once, the `onClick` handler of the day saves it, and the
@@ -82,13 +90,16 @@ import { changeSource } from "./phem_source.js"
 //   and of the year. The `monthName` and `yearName` targets get their texts.
 //
 // A day of a new month gets `data-outside` on its cell when it is of another month,
-// `data-today` and `aria-current="date"` for the `today` value, `data-disabled` and `disabled`
-// for a day out of `min` and `max` or in the `disabled` value (a list of days), and
-// `data-<name>` for each name of the `modifiers` value ({ booked: [days] }). Its `aria-label` is
-// the name of the day in the `locale` value. With the `outsideDays` value at false, the cell of
-// a day of another month gets `data-hidden` and has no button. The `fixedWeeks` value gives 6
-// weeks to each month. The month belongs to the browser: the morph of an event keeps it, with the
-// focus on its day, and a server render with a new `month` value sets it.
+// `data-today` and `aria-current="date"` for today, `data-disabled` and `disabled` for a day out
+// of `min` and `max` or in the `disabled` value (a list of days), and `data-<name>` for each name
+// of the `modifiers` value ({ booked: [days] }). Its `aria-label` is the name of the day in the
+// `locale` value. With the `outsideDays` value at false, the cell of a day of another month gets
+// `data-hidden` and has no button. The `fixedWeeks` value gives 6 weeks to each month. The month
+// belongs to the browser: the morph of an event keeps it, with the focus on its day, and a server
+// render with a new `month` value sets it.
+//
+// Today is the `today` value, or else the day of the browser. The server does not know the time
+// zone of the user: the controller moves the marks of the server render to the day of the browser.
 //
 // A copy of a day keeps the handler of this day, with its argument: do not use the `month` value
 // when the days have an `onClick` handler (the `optimistic` value).
@@ -127,11 +138,13 @@ export default class PhemCalendarController extends Controller {
     this.current = this.selectedValue
     this.edited = false
     this.unconfirmed = null
+    this.parts = new CalendarParts(this)
     this.state = new ClientState(this, {
       // With `optimistic`, the server render sets the selection after each event.
       value: this.optimisticValue ? ["month"] : ["selected", "month"],
-      owns: (el, name) => (name === "tabindex" && this.#isDay(el)) || (SELECTION.has(name) && (this.#isDay(el) || this.#isCell(el))),
+      owns: (el, name) => (name === "tabindex" && this.#isDay(el)) || (SELECTION.has(name) && (this.#isDay(el) || this.#isCell(el))) || this.parts.owns(el, name),
       morphed: () => this.#render(),
+      triggers: this.parts,
     })
     this.state.connect()
 
@@ -147,6 +160,7 @@ export default class PhemCalendarController extends Controller {
     this.element.addEventListener("turbo:before-morph-element", this.onBeforeMorph, options)
 
     this.rendered = true
+    this.parts.connect(this.listening.signal)
     this.#render()
   }
 
@@ -172,6 +186,36 @@ export default class PhemCalendarController extends Controller {
   // A server render with a new month shows it.
   monthValueChanged() {
     if (this.rendered) this.#render()
+  }
+
+  // The day of the user.
+  get today() {
+    return this.todayValue || browserDay()
+  }
+
+  // Selects a day (`2026-12-18`), a range (`2026-12-08/2026-12-18`), or nothing with an empty
+  // string, and shows its month. A value that resolve() refuses changes nothing.
+  select(value, { source = changeSource() } = {}) {
+    const next = this.optimisticValue ? null : this.resolve(value)
+    if (next === null) return
+
+    const [from, to] = daysOf(next)
+    this.active = from
+
+    if (next !== this.current) this.#select(next, source)
+    if (from !== null && !this.#isShown(from) && !this.#isShown(to)) this.#showMonthOf(from)
+    else this.#renderTabStop()
+  }
+
+  // The selection of a value, in the mode of the calendar, or null when a click can't make it: a
+  // disabled day, or no day in a `required` calendar.
+  resolve(value) {
+    const [from, to] = daysOf(value)
+    if (from === null) return this.requiredValue ? null : ""
+    if ([from, to].some((date) => !this.#isEnabled(date) || this.#find(date)?.disabled)) return null
+    if (this.modeValue === "range") return [from, to].sort().join("/")
+
+    return from === to ? from : null
   }
 
   dayTargetConnected() {
@@ -313,7 +357,7 @@ export default class PhemCalendarController extends Controller {
 
       if (!day) {
         this.pending = { date, move: step.then ?? step }
-        this.element.dispatchEvent(new CustomEvent("phem:call", { detail: { day: date } }))
+        this.#showMonthOf(date)
 
         return
       }
@@ -335,11 +379,12 @@ export default class PhemCalendarController extends Controller {
     this.edited = true
     this.selectedValue = value
     this.#renderSelection()
+    this.parts.render(true)
 
     const fields = [...this.hiddenInputTargets, ...this.fromTargets, ...this.toTargets]
     for (const field of fields) sendEvents(field, "input", "change")
 
-    const [from, to] = parse(value)
+    const [from, to] = daysOf(value)
     this.dispatch("change", { detail: { value, from, to, source } })
   }
 
@@ -358,6 +403,12 @@ export default class PhemCalendarController extends Controller {
       this.queued = false
       if (this.rendered) this.#render()
     })
+  }
+
+  // Shows the month of a day: the server shows it when there is no `month` value.
+  #showMonthOf(date) {
+    if (this.monthValue) this.#show(monthOf(date))
+    else this.element.dispatchEvent(new CustomEvent("phem:call", { detail: { day: date } }))
   }
 
   // Shows a month as the first month of the calendar, in the range of `min` and `max`.
@@ -446,8 +497,7 @@ export default class PhemCalendarController extends Controller {
   #cellFor(cell, date, month, labels) {
     const day = cell.querySelector('[data-phem-calendar-target~="day"]')
     const outside = monthOf(date) !== month
-    const disabled = (this.minValue && date < this.minValue) || (this.maxValue && date > this.maxValue) || this.disabledValue.includes(date)
-    const today = date === this.todayValue
+    const disabled = !this.#isEnabled(date)
 
     for (const name of [...SELECTION, "data-hidden", ...Object.keys(this.modifiersValue).map((name) => `data-${name}`)]) cell.removeAttribute(name)
     for (const name of [...SELECTION, "tabindex"]) day.removeAttribute(name)
@@ -464,7 +514,6 @@ export default class PhemCalendarController extends Controller {
       return cell
     }
 
-    cell.toggleAttribute("data-today", today)
     cell.toggleAttribute("data-disabled", disabled)
 
     for (const [name, days] of Object.entries(this.modifiersValue)) {
@@ -476,11 +525,18 @@ export default class PhemCalendarController extends Controller {
     day.disabled = disabled
     day.toggleAttribute("data-disabled", disabled)
     day.textContent = String(Number(date.slice(8, 10)))
+    this.#renderToday(day, cell)
+
+    return cell
+  }
+
+  // The marks of today on a day and on its cell.
+  #renderToday(day, cell) {
+    const today = dateOf(day) === this.today
+    cell?.toggleAttribute("data-today", today)
 
     if (today) day.setAttribute("aria-current", "date")
     else day.removeAttribute("aria-current")
-
-    return cell
   }
 
   // The title of a month, and its selects.
@@ -525,6 +581,13 @@ export default class PhemCalendarController extends Controller {
     this.#renderMonths()
     this.#renderSelection()
 
+    this.parts.render()
+
+    // The server marked its day.
+    if (this.monthValue) {
+      for (const day of this.dayTargets) this.#renderToday(day, this.#cellOf(day))
+    }
+
     const pending = this.pending
     let waits = false
 
@@ -565,7 +628,7 @@ export default class PhemCalendarController extends Controller {
 
   // The attributes of the selected days and of their cells, and the fields of the selection.
   #renderSelection() {
-    const [from, to] = parse(this.current)
+    const [from, to] = daysOf(this.current)
     const range = this.modeValue === "range"
 
     for (const day of this.dayTargets) {
@@ -590,7 +653,7 @@ export default class PhemCalendarController extends Controller {
 
   // The values of the hidden fields of the selection.
   #renderFields() {
-    const [from, to] = parse(this.current)
+    const [from, to] = daysOf(this.current)
     const days = from === null ? [] : this.modeValue === "range" ? [from, to] : [from]
 
     for (const field of this.hiddenInputTargets) {
@@ -637,6 +700,18 @@ export default class PhemCalendarController extends Controller {
     return found !== null && this.element.contains(found)
   }
 
+  // Whether the user can select a day.
+  #isEnabled(date) {
+    return isDay(date) && !(this.minValue && date < this.minValue) && !(this.maxValue && date > this.maxValue) && !this.disabledValue.includes(date)
+  }
+
+  // Whether a month of the calendar has the day.
+  #isShown(date) {
+    const day = this.#find(date)
+
+    return day !== undefined && !this.#within(day, "[data-outside]")
+  }
+
   #isDay(el) {
     return el.matches?.('[data-phem-calendar-target~="day"]') === true && this.element.contains(el)
   }
@@ -667,19 +742,9 @@ export default class PhemCalendarController extends Controller {
 // The attributes of the selection: the morph keeps them.
 const SELECTION = new Set(["data-selected", "aria-selected", "data-range-start", "data-range-middle", "data-range-end"])
 
-// The first and the last day of a selection (`2026-12-08`, or `2026-12-08/2026-12-18`), or two
-// nulls for no selection.
-function parse(value) {
-  if (!value) return [null, null]
-
-  const [from, to = from] = value.split("/")
-
-  return [from, to]
-}
-
 // The selection after a click on a day.
 function after(value, date, mode, required) {
-  const [from, to] = parse(value)
+  const [from, to] = daysOf(value)
 
   if (mode !== "range") return date === from && !required ? "" : date
 

@@ -14,8 +14,8 @@ declare(strict_types=1);
 namespace Phem\Ui;
 
 /**
- * The texts of a Calendar: the names of the months and of the days of the week, and the name of
- * a day for a screen reader.
+ * The texts of a Calendar: the names of the months and of the days of the week, the name of a day
+ * for a screen reader, and the selected days of a CalendarValue.
  *
  * With no locale, the texts are in English, and the intl extension of PHP is not necessary. With
  * a locale (`fr`, `ar-SA`), the texts and the first day of the week come from the intl extension.
@@ -75,6 +75,23 @@ final class CalendarFormat
     public function day(string $day): string
     {
         return $this->format($day, 'EEEE, MMMM d, y', 'l, F j, Y', skeleton: 'yMMMMEEEEd');
+    }
+
+    /** A day as a text: `December 18, 2026`. */
+    public function date(string $day, DateStyle $style = DateStyle::Long): string
+    {
+        return $this->format($day, $style->skeleton(), $style->english(), skeleton: $style->skeleton());
+    }
+
+    /**
+     * The days of a selection as a text: `Dec 8, 2026 - Dec 18, 2026`, or the text of its day for a
+     * range of one day.
+     *
+     * @param list<string> $days
+     */
+    public function selection(array $days, DateStyle $style = DateStyle::Long): string
+    {
+        return implode(' - ', array_map(fn (string $day): string => $this->date($day, $style), array_values(array_unique($days))));
     }
 
     /** The number of a day in its month: `18`. */

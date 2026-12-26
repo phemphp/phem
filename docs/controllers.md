@@ -2704,7 +2704,7 @@ The selected day and its cell, the element with `role="gridcell"` around it, get
 | `max` | none | The last day of the calendar. A move of the keyboard stops there |
 | `weekStartsOn` | `0` | The first day of the week: `0` is Sunday, `1` is Monday |
 | `month` | none | The first month of the calendar (`2026-12`). With it, the browser shows the months, see [Show the Months in the Browser](#show-the-months-in-the-browser) |
-| `today` | none | The day that a new month marks as today |
+| `today` | the user's day | The day marked as today in the months the browser shows |
 | `disabled` | `[]` | The days that a new month disables |
 | `modifiers` | `{}` | The marks of the days of a new month: `{"booked": ["2026-12-24"]}` gives the cell of the day `data-booked` |
 | `outsideDays` | `true` | With `false`, a new month hides the days of the months around it |
@@ -2739,6 +2739,67 @@ document.addEventListener('phem-calendar:change', (event) => {
     console.log(event.detail.from, event.detail.to, event.detail.source) // "2026-12-08" "2026-12-18" "mouse"
 })
 ```
+
+### Show the Date Outside the Calendar
+
+In a date picker, the calendar sits in a popup and the date sits in the button that opens it. Give the calendar an `id`, and put that `id` in `data-phem-calendar-for` on any element in the page. The element shows the selected date, and a click on a day changes it right away, with no request:
+
+```html
+<div data-controller="phem-popover">
+    <button type="button" data-phem-popover-target="trigger">
+        <span data-phem-calendar-for="due" placeholder="Pick a date" data-placeholder>Pick a date</span>
+    </button>
+    <div data-phem-popover-target="popup" popover="manual" hidden>
+        <div id="due" data-controller="phem-calendar" data-phem-calendar-month-value="2026-12">...</div>
+    </div>
+</div>
+```
+
+After a click on December 24, the button says `December 24, 2026`. With no selection, the element shows its `placeholder` and gets `data-placeholder`. A range shows its two days, like `December 8, 2026 - December 18, 2026`.
+
+Add `data-phem-calendar-date-style` to choose the text. The calendar's `locale` value sets the language:
+
+| Style | Text |
+| --- | --- |
+| `short` | `12/18/2026` |
+| `medium` | `Dec 18, 2026` |
+| `long` (the default) | `December 18, 2026` |
+| `full` | `Friday, December 18, 2026` |
+
+If the calendar has a first selection, render its text on the server too, so the button doesn't change when the controller starts.
+
+When the server owns the selection, the text also changes on the click, and the server's answer has the last word.
+
+### Select a Date With a Button
+
+Add `data-phem-calendar-select` to a button to make it a preset. A click selects the date and shows its month:
+
+```html
+<button type="button" data-phem-calendar-for="due" data-phem-calendar-select="0">Today</button>
+<button type="button" data-phem-calendar-for="due" data-phem-calendar-select="7">In a week</button>
+<button type="button" data-phem-calendar-for="due" data-phem-calendar-select="2026-12-24">Christmas Eve</button>
+```
+
+The value is a day, or a number of days from today. For a range, write two of them with a `/` between: `-6/0` is the last 7 days.
+
+A button never selects what a click in the calendar can't: a disabled day, or a day before `min` or after `max`. A range only checks its first and last days.
+
+### Type a Date in a Field
+
+An `<input>` with `data-phem-calendar-for` has the text of the date, and the user can type another one:
+
+```html
+<input data-phem-calendar-for="due" value="December 18, 2026" />
+```
+
+The calendar follows while the user types. `march 9, 2027` selects March 9 and shows its month. The case, extra spaces and commas don't matter, but the text must have the style and the language of the field. A text that isn't a date, like `February 31, 2027`, selects nothing and stays in the field. When the user leaves the field, a valid date gets its usual text back: `March 9, 2027`. With `required`, the last valid date comes back instead.
+
+The field has the text, so send the calendar's [hidden input](#send-the-selection-to-the-server) to the server. It has the date as `2027-03-09`.
+
+> [!NOTE]
+> The buttons and the field need a selection that belongs to the browser. When [the server saves each choice](#save-each-choice-on-the-server), change its state in your own handlers instead.
+
+A script can do the same with the controller's `select()` method: `select('2026-12-24')`, `select('2026-12-08/2026-12-18')`, or `select('')` to clear the selection.
 
 ### Save Each Choice on the Server
 
@@ -2788,9 +2849,11 @@ With the `month` value, the controller shows the other months itself, so a calen
 | `monthSelect`, `yearSelect` | A `<select>` of the month (1 to 12) and one of the year. A year that isn't in the list gets an option, with the years up to it |
 | `monthName`, `yearName` | Get the text of the selected month and year |
 
-In a new month, the cell of a day gets `data-outside` for a day of another month, `data-today` for the `today` value, `data-disabled` for a day out of `min` and `max` or in the `disabled` value, and a `data-<name>` for each of the `modifiers`. The button gets `disabled`, `aria-current="date"`, and the name of the day as its `aria-label`, in the `locale`. Because one copy serves every state, style the states with these attributes, like `data-disabled:opacity-50`, and not with different classes for each day.
+In a new month, the cell of a day gets `data-outside` for a day of another month, `data-today` for today, `data-disabled` for a day out of `min` and `max` or in the `disabled` value, and a `data-<name>` for each of the `modifiers`. The button gets `disabled`, `aria-current="date"`, and the name of the day as its `aria-label`, in the `locale`. Because one copy serves every state, style the states with these attributes, like `data-disabled:opacity-50`, and not with different classes for each day.
 
 The month belongs to the browser, like the selection: the morph of an event keeps it, with the focus on its day, and a render with a new `month` value sets it. The calendar is the Gregorian one.
+
+The server doesn't know the user's time zone, so it can mark yesterday or tomorrow as today. Without a `today` value, the controller moves the mark to the user's day when it starts. Set the value when your app knows better, for example the day of a hotel in another country.
 
 Leave the `month` value out when only your PHP can render a day, for example with a price under each number or [a handler on each day](#save-each-choice-on-the-server), or when a parent component owns the month. The buttons then call your handlers, as any button does.
 
@@ -2833,7 +2896,7 @@ public function reach(Event $e): void
 
 When a render shows the day, the controller focuses it. If the render shows it disabled, the move goes on from it. The move waits until the event is done, so it works when a parent component owns the month and renders after the calendar. If no render shows the day, the focus stays where it was. The focus also stays put when the user moved it out of the calendar while the request was in flight.
 
-The `Calendar` [Base UI component](ui.md) renders this markup and has this handler.
+The `Calendar` [Base UI component](ui.md) renders this markup and has this handler. The [Date Picker](https://phem.dev/ui/date-picker/) examples put it in a popover, with presets, a range or a text field.
 
 ## Select a Value From a List
 

@@ -198,5 +198,9 @@
   expect: [Phem\Ui\Examples\DatePickerRangeDemo]
 - query: type a date in an input or pick it in a calendar
   expect: [Phem\Ui\Examples\DatePickerInputDemo]
+- query: show the selected date of a calendar in a button
+  expect: [Phem\Ui\CalendarValue]
+- query: date picker with buttons for today and tomorrow
+  expect: [Phem\Ui\Examples\DatePickerPresetsDemo]
 - query: date of birth field
   expect: [Phem\Ui\Examples\DatePickerBirthDemo]

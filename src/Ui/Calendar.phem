@@ -24,7 +24,8 @@ use Phem\{Bound, Event, Html, Node};
  * The browser keeps the month too, and `defaultMonth` is the first one. The server shows the
  * months of a calendar with `onMonth` or `onSelect`, and of a calendar with children.
  *
- * For a date picker, put the calendar in a Popover: see the examples of DatePicker.
+ * For a date picker, put the calendar in a Popover, and give it a `handle`. A CalendarValue with the
+ * same `handle` shows the selected date in the trigger: see the examples of DatePicker.
  *
  * With children, it renders them in place of its months: write your own months with the parts
  * and `MonthGrid::of()`. Set `--cell-size` in `className` to change the size of the days.
@@ -34,6 +35,11 @@ use Phem\{Bound, Event, Html, Node};
 #[Component, Provide]
 class Calendar
 {
+    /**
+     * The `id` of the calendar, which links it to its parts anywhere in the page: a CalendarValue
+     * with the same `handle`, a field, or a button that selects a date.
+     */
+    #[Prop] public ?string $handle = null;
     /** Selects one day (`single`), or a range of days (`range`). */
     #[Prop] public SelectionMode $mode = SelectionMode::Single;
     /**
@@ -109,7 +115,10 @@ class Calendar
      * @var array<string, list<string>>
      */
     #[Prop] public array $modifiers = [];
-    /** The day of the user, when it is not the day of the server. */
+    /**
+     * The day that the calendar marks as today: by default, the day of the browser. The day of the
+     * server is the first one, and stays when the server shows the months.
+     */
     #[Prop] public ?string $today = null;
     /**
      * The locale of the names and of the first day of the week (`ar-SA`, `he`): it needs the intl
@@ -418,19 +427,18 @@ class Calendar
         $selected = [] === $selection ? null : implode('/', $selection);
         $first = IsoDate::day($this->min);
         $last = IsoDate::day($this->max);
+        $day = IsoDate::day($this->today);
         $weekStart = $this->firstWeekday();
 
         // The values of the months of the browser.
         $browser = $this->inBrowser();
+        $disabled = [] === $this->disabled ? null : json_encode(array_values($this->disabled));
         $months = [];
         if ($browser) {
             $months = array_filter([
                 'data-phem-calendar-month-value' => $this->firstMonth(),
-                'data-phem-calendar-today-value' => $this->today(),
                 'data-phem-calendar-fixed-weeks-value' => $this->fixedWeeks ? 'true' : null,
                 'data-phem-calendar-outside-days-value' => $this->showOutsideDays ? null : 'false',
-                'data-phem-calendar-locale-value' => $this->locale,
-                'data-phem-calendar-disabled-value' => [] === $this->disabled ? null : json_encode(array_values($this->disabled)),
                 'data-phem-calendar-modifiers-value' => [] === $this->modifiers ? null : json_encode($this->modifiers),
             ], static fn (?string $each): bool => null !== $each);
         }
@@ -438,6 +446,7 @@ class Calendar
         return (
             <div
                 data-slot="calendar"
+                id={{ handle }}
                 data-mode={{ mode.value }}
                 data-controller="phem-calendar"
                 data-phem-calendar-selected-value={{ selected }}
@@ -446,6 +455,9 @@ class Calendar
                 data-phem-calendar-optimistic-value={{ optimistic ? 'true' : null }}
                 data-phem-calendar-min-value={{ first }}
                 data-phem-calendar-max-value={{ last }}
+                data-phem-calendar-disabled-value={{ disabled }}
+                data-phem-calendar-today-value={{ day }}
+                data-phem-calendar-locale-value={{ locale }}
                 data-phem-calendar-week-starts-on-value={{ weekStart > 0 ? weekStart : null }}
                 {{ ...months }}
                 onCall={{ browser ? null : reach }}
@@ -516,6 +528,41 @@ class Calendar
 
         return [$day] === $this->selection() && !$this->required ? [] : [$day];
     }
+}
+
+/**
+ * The text of the selected days of a calendar, or the `placeholder`. It can be anywhere in the page,
+ * such as in a PopoverTrigger: the browser writes the new text when the user picks a day, with no
+ * request.
+ *
+ * @param string $handle The `handle` of the Calendar.
+ * @param string|list<string>|null $value The first selection, for the text of the server render: the
+ *                                        `defaultSelected`, the bound value or the `selected` of the
+ *                                        Calendar.
+ * @param ?string $placeholder The text that shows while no day is selected.
+ * @param DateStyle $dateStyle The text of a day: `short` (`12/18/2026`), `medium` (`Dec 18, 2026`),
+ *                             `long` (`December 18, 2026`) or `full` (`Friday, December 18, 2026`).
+ * @param ?string $locale The `locale` of the Calendar.
+ * @aliases selected date
+ */
+#[Component]
+function CalendarValue(string $handle, string|array|null $value = null, ?string $placeholder = null, DateStyle $dateStyle = DateStyle::Long, ?string $locale = null, mixed ...$rest): Node
+{
+    $days = DateRange::of(\is_string($value) ? [$value] : $value)?->toArray() ?? [];
+    $text = new CalendarFormat($locale)->selection($days, $dateStyle);
+    $empty = '' === $text;
+
+    return (
+        <span
+            data-slot="calendar-value"
+            placeholder={{ placeholder }}
+            data-placeholder={{ empty ? '' : null }}
+            data-phem-calendar-for={{ handle }}
+            data-phem-calendar-date-style={{ dateStyle.value }}
+            className={{ classes('data-placeholder:text-muted-foreground') }}
+            {{ ...rest }}
+        >{{ empty ? placeholder : text }}</span>
+    );
 }
 
 /**
