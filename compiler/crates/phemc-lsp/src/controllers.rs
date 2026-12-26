@@ -196,6 +196,13 @@ pub const BUILT_IN: &[BuiltIn] = &[
         values: &[("index", "Number"), ("orientation", "String"), ("align", "String"), ("loop", "Boolean"), ("autoplay", "Number")],
     },
     BuiltIn {
+        name: "phem-chart",
+        summary: "shows the numbers of a chart at the pointer and with the arrow keys",
+        doc: "controllers#show-the-numbers-of-a-chart",
+        targets: &["plot", "row", "mark", "popup", "cursor", "dot", "label", "item", "value", "status"],
+        values: &[("index", "Number"), ("axis", "String")],
+    },
+    BuiltIn {
         name: "phem-checkbox-group",
         summary: "gives one state to a group of checkboxes, and adds a parent checkbox that checks and unchecks the items",
         doc: "controllers#select-all-the-rows",
@@ -577,7 +584,7 @@ mod tests {
         // In the order of the names, and no other controller.
         names.sort();
         assert_eq!(BUILT_IN.iter().map(|c| c.name).collect::<Vec<_>>(), names);
-        assert_eq!(BUILT_IN.len(), 45);
+        assert_eq!(BUILT_IN.len(), 46);
     }
 
     /// The anchor of a heading, as the website makes it: lowercase letters and digits, with `-`

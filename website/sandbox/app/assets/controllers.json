@@ -68,6 +68,10 @@
                 "enabled": true,
                 "fetch": "lazy"
             },
+            "chart": {
+                "enabled": true,
+                "fetch": "lazy"
+            },
             "resizable": {
                 "enabled": true,
                 "fetch": "lazy"

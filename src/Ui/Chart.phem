@@ -1,0 +1,541 @@
+<?phem
+
+namespace Phem\Ui;
+
+use Phem\Attribute\{Component, Context, Prop, Provide};
+use Phem\{Html, Node};
+
+/**
+ * A chart of numbers: bars, lines, areas or a pie. It follows the Chart of shadcn/ui (Base UI has
+ * none), but the server draws it: the page loads no chart library, and the chart shows with no script.
+ *
+ * Give the rows in `data`, the key of their names in `category`, and the keys of their numbers in
+ * `series`. Then add the parts that you need: a ChartGrid, a ChartXAxis, a ChartYAxis, a ChartTooltip,
+ * a ChartLegend, ChartLabels. Their order does not matter.
+ *
+ * The chart has the width of its parent, and a ratio of 16 by 9. For a fixed height, use
+ * `className="h-64"`.
+ *
+ * A screen reader reads a table with all the numbers. Give the chart a `label`: it is the title of the
+ * table.
+ *
+ * The ChartTooltip uses the `phem-chart` controller.
+ *
+ * @aliases graph, plot, bar chart, column chart, line chart, area chart, pie chart, donut chart, data visualization, statistics, dashboard, recharts
+ */
+#[Component, Provide]
+class Chart
+{
+    /**
+     * The rows: arrays, or objects with public properties. A number can be a text (`'12.50'`), and
+     * `null` is no value.
+     *
+     * @var array<array<string, mixed>|object>
+     */
+    #[Prop] public array $data;
+    /** The key of the name of a row, for example `month`. */
+    #[Prop] public string $category;
+    /**
+     * The numbers to show: the label of each key of the rows, for example `{desktop: 'Desktop'}`. In
+     * place of a label, a series can have options: `label`, `color` (a CSS color), `type` (`line`, for a
+     * line over bars) and `stack` (the name of its stack, or `false`).
+     *
+     * @var array<string, string|array{label?: string, color?: string, type?: ChartType|string, stack?: string|false}>
+     */
+    #[Prop] public array $series;
+    /** How to draw the numbers: `bar`, `line`, `area` or `pie`. */
+    #[Prop] public ChartType $type = ChartType::Bar;
+    /** What the chart shows, for a screen reader. By default, the labels of the series. */
+    #[Prop] public ?string $label = null;
+    /** Stacks the bars or the areas: `none`, `normal`, or `percent` for stacks of 100%. */
+    #[Prop] public ChartStack $stack = ChartStack::None;
+    /** The direction of the bars: `vertical`, or `horizontal` for long names. */
+    #[Prop] public Orientation $orientation = Orientation::Vertical;
+    /** The line between two points: `linear`, `smooth` or `step`. */
+    #[Prop] public ChartCurve $curve = ChartCurve::Linear;
+    /** Shows a dot at each point of the lines and of the areas. */
+    #[Prop] public bool $dots = false;
+    /** The start of the axis of the numbers. By default, zero, or lower for a negative number. */
+    #[Prop] public ?float $min = null;
+    /** The end of the axis of the numbers. By default, a round number above the highest one. */
+    #[Prop] public ?float $max = null;
+    /** The size of the hole of a `pie`, in percent: `60` makes a donut. */
+    #[Prop] public float $innerRadius = 0;
+    /** What has its own color: each `series`, or each `category` (one series of bars). A pie always has a color for each category. */
+    #[Prop] public ChartColorBy $colorBy = ChartColorBy::Series;
+    /**
+     * The colors of the categories, by name, for example `{Chrome: 'var(--chart-3)'}`. The others have
+     * the colors of the theme, in their order.
+     *
+     * @var array<string, string>
+     */
+    #[Prop] public array $colors = [];
+    /**
+     * The options of the text of the numbers, as in a Meter: `style` (`decimal`, `percent` or
+     * `currency`), `currency`, `minimumFractionDigits` and `maximumFractionDigits`. They need the intl
+     * extension of PHP.
+     *
+     * @var array{style?: string, currency?: string, minimumFractionDigits?: int, maximumFractionDigits?: int}
+     */
+    #[Prop] public array $format = [];
+    /** The locale of the text of the numbers (`pt_BR`). It needs the intl extension of PHP. */
+    #[Prop] public ?string $locale = null;
+    /** The parts of the chart. */
+    #[Prop] public ?Html $children = null;
+    #[Prop(rest: true)] public array $attrs = [];
+
+    public function isPie(): bool
+    {
+        return ChartType::Pie === $this->type;
+    }
+
+    public function isHorizontal(): bool
+    {
+        return Orientation::Horizontal === $this->orientation && !$this->isPie();
+    }
+
+    /** Whether each category has its color. */
+    public function hasCategoryColors(): bool
+    {
+        return $this->isPie() || ChartColorBy::Category === $this->colorBy;
+    }
+
+    /** @return list<ChartSeries> */
+    public function allSeries(): array
+    {
+        $all = ChartSeries::all($this->series, $this->type, $this->stack);
+
+        if ($this->hasCategoryColors() && (1 !== count($all) || !in_array($all[0]->type, [ChartType::Pie, ChartType::Bar], true))) {
+            throw new \LogicException('A pie, or a Chart with a color for each category, has one series.');
+        }
+
+        return $all;
+    }
+
+    public function rows(): ChartRows
+    {
+        return ChartRows::of($this->data, $this->category, $this->allSeries());
+    }
+
+    public function plot(): ChartPlot
+    {
+        return new ChartPlot($this->allSeries(), $this->rows(), $this->stack, $this->orientation, $this->min, $this->max);
+    }
+
+    public function pie(): ChartPie
+    {
+        return new ChartPie($this->rows()->values[0], $this->innerRadius);
+    }
+
+    public function formatter(): ChartFormat
+    {
+        return new ChartFormat($this->format, $this->locale);
+    }
+
+    public function categoryColor(int $row, string $name): string
+    {
+        return $this->colors[$name] ?? ChartSeries::color($row);
+    }
+
+    /**
+     * The colors with their names: the series, or the categories.
+     *
+     * @return list<array{label: string, color: string, isLine: bool}>
+     */
+    public function keys(): array
+    {
+        $keys = [];
+
+        if ($this->hasCategoryColors()) {
+            foreach ($this->rows()->categories as $row => $name) {
+                $keys[] = ['label' => $name, 'color' => $this->categoryColor($row, $name), 'isLine' => false];
+            }
+
+            return $keys;
+        }
+
+        foreach ($this->allSeries() as $one) {
+            $keys[] = ['label' => $one->label, 'color' => $one->color, 'isLine' => ChartType::Line === $one->type];
+        }
+
+        return $keys;
+    }
+
+    /**
+     * The rows of the table, with their place in the plot in percent, for the tooltip.
+     *
+     * @return list<array{name: string, x: float, y: float, color: ?string, cells: list<array{text: string, y: ?float}>}>
+     */
+    public function table(): array
+    {
+        $rows = $this->rows();
+        $format = $this->formatter();
+        $pie = $this->isPie() ? $this->pie() : null;
+        $plot = $this->isPie() ? null : $this->plot();
+        $table = [];
+
+        foreach ($rows->categories as $row => $name) {
+            [$x, $y] = match (true) {
+                null !== $pie => $pie->center($row),
+                $plot->horizontal => [$plot->top($row), $plot->place($row)],
+                default => [$plot->place($row), 100 - $plot->top($row)],
+            };
+
+            $cells = [];
+
+            foreach ($rows->values as $series => $values) {
+                $end = $plot?->end($series, $row);
+
+                $cells[] = [
+                    'text' => null === $values[$row] ? '' : $format->value($values[$row]),
+                    'y' => null === $end || $plot->horizontal ? null : round(100 - $end, 3),
+                ];
+            }
+
+            $table[] = ['name' => $name, 'x' => round($x, 3), 'y' => round($y, 3), 'color' => $this->hasCategoryColors() ? $this->categoryColor($row, $name) : null, 'cells' => $cells];
+        }
+
+        return $table;
+    }
+
+    public function render(): Node
+    {
+        $all = $this->allSeries();
+        $table = $this->table();
+        $title = $this->label ?? implode(', ', array_map(static fn (ChartSeries $one): string => $one->label, $all));
+        $axis = match (true) {
+            $this->isPie() => 'none',
+            $this->isHorizontal() => 'y',
+            default => 'x',
+        };
+
+        // The size of the band of a category, for the bars and the highlight.
+        $style = '--chart-band: '.round(100 / max(1, count($table)), 3).'%';
+        $attrs = $this->attrs;
+
+        if (null !== $own = $attrs['style'] ?? null) {
+            $style .= '; '.$own;
+            unset($attrs['style']);
+        }
+
+        return (
+            <div
+                data-slot="chart"
+                data-type={{ type.value }}
+                data-orientation={{ orientation.value }}
+                data-controller="phem-chart"
+                data-phem-chart-axis-value={{ axis }}
+                style={{ style }}
+                className={{ classes('relative isolate grid aspect-video w-full min-w-0 grid-cols-[fit-content(40%)_minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)_auto_auto] pt-2 text-xs text-foreground has-data-[slot=chart-labels]:pt-6 data-[orientation=horizontal]:has-data-[slot=chart-labels]:pe-12 data-[orientation=horizontal]:has-data-[slot=chart-labels]:pt-2 data-[type=pie]:pt-0 data-[type=pie]:has-data-[slot=chart-labels]:pt-0') }}
+                {{ ...attrs }}
+            >
+                <div data-slot="chart-table" className="sr-only">
+                    <table>
+                        <caption>{{ title }}</caption>
+                        <thead>
+                            <tr>
+                                <th scope="col">{{ category|replace({'_': ' '})|capitalize }}</th>
+                                {% for one in all %}<th scope="col">{{ one.label }}</th>{% endfor %}
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for row in table %}
+                                <tr data-phem-chart-target="row" data-phem-chart-x={{ row.x }} data-phem-chart-y={{ row.y }} data-phem-chart-color={{ row.color }}>
+                                    <th scope="row">{{ row.name }}</th>
+                                    {% for cell in row.cells %}<td data-phem-chart-y={{ cell.y }}>{{ cell.text }}</td>{% endfor %}
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                <div className={{ this.isPie() ? 'col-span-2 col-start-1 row-start-2 grid place-items-center [container-type:size]' : 'col-start-2 row-start-2 grid' }}>
+                    <div
+                        data-slot="chart-plot"
+                        data-phem-chart-target="plot"
+                        role="img"
+                        aria-label={{ title }}
+                        className={{ ['relative touch-pan-y outline-offset-2 outline-ring focus-visible:outline-2', {'size-[min(100cqw,100cqh)]': this.isPie()}] }}
+                    >
+                        {% if this.isPie() %}<ChartSlices />{% else %}<ChartMarks />{% endif %}
+                    </div>
+                </div>
+                {{ children }}
+            </div>
+        );
+    }
+}
+
+/** The bars, the lines and the areas of a Chart. The Chart renders it. */
+#[Component]
+function ChartMarks(#[Context] Chart $chart): Node
+{
+    $plot = $chart->plot();
+    $names = $plot->rows->categories;
+    $color = static fn (int $series, int $row): string => $chart->hasCategoryColors() ? $chart->categoryColor($row, $names[$row]) : $plot->series[$series]->color;
+
+    $bands = [];
+    $hasBars = array_any($plot->series, static fn (ChartSeries $one): bool => ChartType::Bar === $one->type);
+
+    foreach ($hasBars ? array_keys($names) : [] as $row) {
+        $stacks = [];
+
+        foreach ($plot->bars($row) as $bars) {
+            $stacks[] = array_map(static fn (array $bar): array => ['style' => ChartStyle::bar($bar, $plot->horizontal).'; --chart-color: '.$color($bar['series'], $row), 'className' => ChartStyle::end($bar, $plot->horizontal)], $bars);
+        }
+
+        $bands[] = $stacks;
+    }
+
+    // The areas first: a line is over all of them.
+    $areas = $lines = $points = [];
+
+    foreach ($plot->series as $index => $one) {
+        if (ChartType::Bar === $one->type) {
+            continue;
+        }
+
+        $paths = $plot->paths($index, $chart->curve);
+        $style = '--chart-color: '.$one->color;
+        $lines[] = ['path' => $paths['line'], 'style' => $style];
+
+        if (ChartType::Area === $one->type) {
+            $areas[] = ['path' => $paths['area'], 'style' => $style];
+        }
+
+        // A point with no neighbor has no line: its dot always shows.
+        foreach ($chart->dots ? array_keys($names) : $plot->lonePoints($index) as $row) {
+            if (null !== $end = $plot->end($index, $row)) {
+                $points[] = 'inset-inline-start: '.round($plot->place($row), 3).'%; bottom: '.round($end, 3).'%; '.$style;
+            }
+        }
+    }
+
+    // A line can go out of an axis whose ends come from the app.
+    $overflow = null === $chart->min && null === $chart->max ? 'overflow-visible' : 'overflow-hidden';
+    $band = $plot->horizontal ? 'h-(--chart-band) w-full items-center' : 'h-full w-(--chart-band) justify-center';
+    $group = $plot->horizontal ? 'h-4/5 w-full flex-col' : 'h-full w-4/5';
+
+    return (
+        <div data-slot="chart-marks" className="absolute inset-0">
+            {% if bands %}
+                <div data-slot="chart-bars" style={{ '--chart-bars: ' ~ bands|first|length }} className={{ ['absolute inset-0 flex', {'flex-col': plot.horizontal}] }}>
+                    {% for stacks in bands %}
+                        <div className={{ ['flex shrink-0', band] }}>
+                            <div className={{ ['flex justify-center gap-[min(2px,calc(15%/var(--chart-bars)))]', group] }}>
+                                {% for bars in stacks %}
+                                    <div className={{ ['relative flex-1', plot.horizontal ? 'max-h-(--chart-bar-size,1.5rem)' : 'max-w-(--chart-bar-size,1.5rem)'] }}>
+                                        {% for bar in bars %}<div data-slot="chart-bar" style={{ bar.style }} className={{ ['absolute bg-(--chart-color) [print-color-adjust:exact] forced-color-adjust-none', bar.className] }} />{% endfor %}
+                                    </div>
+                                {% endfor %}
+                            </div>
+                        </div>
+                    {% endfor %}
+                </div>
+            {% endif %}
+            {% if lines %}
+                <svg aria-hidden="true" viewBox="0 0 100 100" preserveAspectRatio="none" className={{ ['absolute inset-0 size-full forced-color-adjust-none rtl:-scale-x-100', overflow] }}>
+                    {% for area in areas %}<path data-slot="chart-area" d={{ area.path }} style={{ area.style }} className="fill-(--chart-color) opacity-15" />{% endfor %}
+                    {% for line in lines %}<path data-slot="chart-line" d={{ line.path }} style={{ line.style }} vector-effect="non-scaling-stroke" className="fill-none stroke-(--chart-color) stroke-2 [stroke-linecap:round] [stroke-linejoin:round]" />{% endfor %}
+                </svg>
+            {% endif %}
+            {% for point in points %}<span data-slot="chart-dot" style={{ point }} className="absolute -ms-1 -mb-1 size-2 rounded-full bg-(--chart-color) ring-2 ring-background [print-color-adjust:exact] forced-color-adjust-none" />{% endfor %}
+        </div>
+    );
+}
+
+/** The slices of a pie Chart. The Chart renders it. */
+#[Component]
+function ChartSlices(#[Context] Chart $chart): Node
+{
+    $pie = $chart->pie();
+    $slices = [];
+
+    foreach ($chart->rows()->categories as $row => $name) {
+        if ('' !== $path = $pie->path($row)) {
+            $slices[] = ['row' => $row, 'path' => $path, 'style' => '--chart-color: '.$chart->categoryColor($row, $name)];
+        }
+    }
+
+    // The line around a slice has the color of the page: it is the space between two slices.
+    $gap = count($slices) > 1 ? 'stroke-background stroke-2' : '';
+
+    return (
+        <svg data-slot="chart-slices" aria-hidden="true" viewBox="0 0 100 100" className="size-full overflow-visible forced-color-adjust-none">
+            {% for slice in slices %}<path data-slot="chart-slice" data-phem-chart-target="mark" data-phem-chart-index={{ slice.row }} d={{ slice.path }} style={{ slice.style }} vector-effect="non-scaling-stroke" className={{ ['fill-(--chart-color) transition-opacity data-active:opacity-80', gap] }} />{% endfor %}
+        </svg>
+    );
+}
+
+/**
+ * A layer over the plot of a Chart, with no axis: for your own content. In a pie, the content is in the
+ * middle, for example the total of a donut. The pointer goes through the layer.
+ *
+ * @param ?Html $children The content of the layer.
+ */
+#[Component]
+function ChartOverlay(#[Context] Chart $chart, ?Html $children = null, mixed ...$rest): Node
+{
+    // The square of the pie, in the middle of its space.
+    if ($chart->isPie()) {
+        return (
+            <div data-slot="chart-overlay" className={{ classes('pointer-events-none col-span-2 col-start-1 row-start-2 grid place-items-center [container-type:size]') }} {{ ...rest }}>
+                <div className="relative flex size-[min(100cqw,100cqh)] flex-col items-center justify-center">{{ children }}</div>
+            </div>
+        );
+    }
+
+    return <div data-slot="chart-overlay" className={{ classes('pointer-events-none relative col-start-2 row-start-2') }} {{ ...rest }}>{{ children }}</div>;
+}
+
+/** The lines of the axis of the numbers, behind the values. The line of zero is darker. */
+#[Component]
+function ChartGrid(#[Context] Chart $chart, mixed ...$rest): Node
+{
+    $plot = $chart->isPie() ? throw new \LogicException('A pie has no ChartGrid.') : $chart->plot();
+    $lines = array_map(static fn (float $tick): array => [
+        'style' => ($plot->horizontal ? 'inset-inline-start: ' : 'bottom: ').round($plot->scale->position($tick), 3).'%',
+        'isZero' => 0.0 === $tick,
+    ], $plot->scale->ticks());
+
+    $side = $plot->horizontal ? 'inset-y-0 border-s' : 'inset-x-0 border-b';
+
+    return (
+        <ChartOverlay data-slot="chart-grid" aria-hidden="true" className={{ classes('-z-1') }} {{ ...rest }}>
+            {% for line in lines %}<div style={{ line.style }} className={{ ['absolute', side, line.isZero ? 'border-muted-foreground' : 'border-separator'] }} />{% endfor %}
+        </ChartOverlay>
+    );
+}
+
+/**
+ * The axis below the plot: the categories, or the numbers of horizontal bars. When the chart is too
+ * narrow for all the names, some of them do not show.
+ *
+ * @param ?string $field The key of a shorter name in the rows, for example `short` for `Jan`. The tooltip
+ *                       keeps the full name.
+ */
+#[Component]
+function ChartXAxis(#[Context] Chart $chart, ?string $field = null, mixed ...$rest): Node
+{
+    $labels = ChartAxis::of($chart->isPie() ? throw new \LogicException('A pie has no ChartXAxis.') : $chart->plot(), $chart->formatter(), Orientation::Horizontal, ChartStack::Percent === $chart->stack, null === $field ? null : array_values($chart->data), $field);
+
+    return (
+        <div data-slot="chart-x-axis" aria-hidden="true" className={{ classes('relative col-start-2 row-start-3 mt-2 h-lh text-muted-foreground tabular-nums') }} {{ ...rest }}>
+            {% for label in labels %}<span style={{ label.style }} className="absolute top-0 -translate-x-1/2 overflow-hidden whitespace-nowrap rtl:translate-x-1/2">{% if label.isNumber %}<bdi dir="ltr">{{ label.text }}</bdi>{% else %}{{ label.text }}{% endif %}</span>{% endfor %}
+        </div>
+    );
+}
+
+/**
+ * The axis at the start of the plot: the numbers, or the categories of horizontal bars. It has the
+ * width of its longest text.
+ *
+ * @param ?string $field The key of a shorter name in the rows, for horizontal bars.
+ */
+#[Component]
+function ChartYAxis(#[Context] Chart $chart, ?string $field = null, mixed ...$rest): Node
+{
+    $labels = ChartAxis::of($chart->isPie() ? throw new \LogicException('A pie has no ChartYAxis.') : $chart->plot(), $chart->formatter(), Orientation::Vertical, ChartStack::Percent === $chart->stack, null === $field ? null : array_values($chart->data), $field);
+
+    return (
+        <div data-slot="chart-y-axis" aria-hidden="true" className={{ classes('col-start-1 row-start-2 grid min-w-0 max-w-40 grid-rows-[minmax(0,1fr)] pe-2 text-end text-muted-foreground tabular-nums') }} {{ ...rest }}>
+            {% for label in labels %}<span style={{ label.style }} className="relative col-start-1 row-start-1 h-lh -translate-y-1/2 truncate">{% if label.isNumber %}<bdi dir="ltr">{{ label.text }}</bdi>{% else %}{{ label.text }}{% endif %}</span>{% endfor %}
+        </div>
+    );
+}
+
+/**
+ * The names of the colors: the series, or the categories of a pie. A chart with one series does not
+ * need it.
+ *
+ * @param Side $side The place of the legend: `bottom` or `top`.
+ */
+#[Component]
+function ChartLegend(#[Context] Chart $chart, Side $side = Side::Bottom, mixed ...$rest): Node
+{
+    $keys = $chart->keys();
+    $place = match ($side) {
+        Side::Bottom => 'row-start-4 pt-3',
+        Side::Top => 'row-start-1 pb-3',
+        default => throw new \LogicException('The "side" of a ChartLegend is "bottom" or "top".'),
+    };
+
+    return (
+        <ul data-slot="chart-legend" className={{ classes('col-span-2 col-start-1 flex flex-wrap items-center justify-center gap-x-4 gap-y-1', place) }} {{ ...rest }}>
+            {% for key in keys %}
+                <li className="flex items-center gap-1.5">
+                    <span aria-hidden="true" style={{ '--chart-color: ' ~ key.color }} className={{ ['shrink-0 bg-(--chart-color) [print-color-adjust:exact] forced-color-adjust-none', key.isLine ? 'h-0.5 w-3' : 'size-2 rounded-[min(var(--radius),2px)]'] }} />
+                    {{ key.label }}
+                </li>
+            {% endfor %}
+        </ul>
+    );
+}
+
+/**
+ * The numbers on the plot: at the end of the bars, above the points of the lines, or the percents of the
+ * slices of a pie. A stack has its total. The labels of the bars do not show when they do not fit.
+ */
+#[Component]
+function ChartLabels(#[Context] Chart $chart, mixed ...$rest): Node
+{
+    $labels = $chart->isPie() ? ChartLabelList::pie($chart->pie()) : ChartLabelList::plot($chart->plot(), $chart->formatter());
+
+    return (
+        <ChartOverlay data-slot="chart-labels" aria-hidden="true" className={{ classes('tabular-nums [&:not([data-type=pie]_*)]:[container-type:size]') }} {{ ...rest }}>
+            {% for label in labels %}<span style={{ label.style }} className={{ ['absolute overflow-hidden whitespace-nowrap', label.className] }}><bdi dir="ltr">{{ label.text }}</bdi></span>{% endfor %}
+        </ChartOverlay>
+    );
+}
+
+/**
+ * The numbers of the category at the pointer. The arrow keys show them too: the plot takes the focus. The
+ * `className` is for the popup.
+ *
+ * @param bool $hideLabel Hides the name of the category.
+ * @param bool $hideCursor Hides the highlight of the category.
+ */
+#[Component]
+function ChartTooltip(#[Context] Chart $chart, bool $hideLabel = false, bool $hideCursor = false, mixed ...$rest): Node
+{
+    $isPie = $chart->isPie();
+    $byCategory = $chart->hasCategoryColors();
+    $series = $chart->allSeries();
+    $plot = $isPie ? null : $chart->plot();
+
+    // The highlight is the band of the bars, or a line at the point.
+    $cursor = match (true) {
+        $isPie || $hideCursor => null,
+        $plot->horizontal => '-z-1 inset-x-0 top-[calc(var(--chart-y)-var(--chart-band)/2)] h-(--chart-band) bg-muted/50',
+        $plot->band => '-z-1 inset-y-0 start-[calc(var(--chart-x)-var(--chart-band)/2)] w-(--chart-band) bg-muted/50',
+        default => 'inset-y-0 start-(--chart-x) border-s border-muted-foreground',
+    };
+
+    return (
+        <ChartOverlay data-slot="chart-tooltip" className={{ isPie ? 'z-10' : null }}>
+            {% if cursor %}<div data-slot="chart-cursor" aria-hidden="true" data-phem-chart-target="cursor" hidden className={{ ['absolute', cursor] }} />{% endif %}
+            {% if not isPie %}
+                {% for index, one in series %}
+                    {% if one.type.value != 'bar' %}<span aria-hidden="true" data-slot="chart-active-dot" data-phem-chart-target="dot" data-phem-chart-series={{ index }} hidden style={{ '--chart-color: ' ~ one.color }} className="absolute start-(--chart-x) top-(--chart-y) -ms-1 -mt-1 size-2 rounded-full bg-(--chart-color) ring-2 ring-background forced-color-adjust-none" />{% endif %}
+                {% endfor %}
+            {% endif %}
+            <div
+                data-slot="chart-tooltip-popup"
+                data-phem-chart-target="popup"
+                aria-hidden="true"
+                hidden
+                className={{ classes('absolute top-0 left-0 z-10 grid w-max min-w-32 max-w-64 gap-1.5 px-2.5 py-1.5 transition-[translate] duration-100 ease-out motion-reduce:transition-none', constant('Phem\\Ui\\Style::POPUP')) }}
+                {{ ...rest }}
+            >
+                {% if not hideLabel and not byCategory %}<div data-slot="chart-tooltip-label" data-phem-chart-target="label" className="font-medium" />{% endif %}
+                {% for index, one in series %}
+                    <div data-slot="chart-tooltip-item" data-phem-chart-target="item" data-phem-chart-series={{ index }} style={{ byCategory ? null : '--chart-color: ' ~ one.color }} className="flex items-center gap-2">
+                        <span className="h-3 w-1 shrink-0 bg-(--chart-color) forced-color-adjust-none" />
+                        {% if byCategory %}<span data-phem-chart-target="label" className="text-muted-foreground" />{% else %}<span className="text-muted-foreground">{{ one.label }}</span>{% endif %}
+                        <span data-phem-chart-target="value" dir="ltr" className="ms-auto ps-2 font-medium tabular-nums" />
+                    </div>
+                {% endfor %}
+            </div>
+            <span data-slot="chart-status" data-phem-chart-target="status" role="status" className="sr-only" />
+        </ChartOverlay>
+    );
+}

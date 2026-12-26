@@ -53,6 +53,14 @@
     --syntax-type: var(--color-purple-700);
     --syntax-property: var(--color-cyan-800);
     --syntax-comment: var(--color-neutral-600);
+    --chart-1: #257de0;
+    --chart-2: #f47230;
+    --chart-3: #00b894;
+    --chart-4: #f2a600;
+    --chart-5: #ee7fac;
+    --chart-6: #008a17;
+    --chart-7: #6a4ce2;
+    --chart-8: #ec4647;
     --popup-shadow: 0.25rem 0.25rem 0 rgb(0 0 0 / 12%);
 
     /* The dark variant of the app. It must match the <html> element itself. */
@@ -86,6 +94,14 @@
         --syntax-type: var(--color-purple-400);
         --syntax-property: var(--color-cyan-400);
         --syntax-comment: var(--color-neutral-400);
+        --chart-1: #338ced;
+        --chart-2: #e76624;
+        --chart-3: #00a888;
+        --chart-4: #d28e05;
+        --chart-5: #e24d8b;
+        --chart-6: #0aac23;
+        --chart-7: #9887ef;
+        --chart-8: #eb6263;
         /* Not none: it goes into the box-shadow list of Tailwind with the rings. */
         --popup-shadow: 0 0 #0000;
     }
@@ -128,6 +144,16 @@
     --color-sidebar-accent-foreground: var(--sidebar-accent-foreground, var(--foreground));
     --color-sidebar-border: var(--sidebar-border, var(--border));
     --color-sidebar-ring: var(--sidebar-ring, var(--ring));
+
+    /* The colors of a Chart. Two neighbors stay different for a person who does not see all the colors. */
+    --color-chart-1: var(--chart-1);
+    --color-chart-2: var(--chart-2);
+    --color-chart-3: var(--chart-3);
+    --color-chart-4: var(--chart-4);
+    --color-chart-5: var(--chart-5);
+    --color-chart-6: var(--chart-6);
+    --color-chart-7: var(--chart-7);
+    --color-chart-8: var(--chart-8);
 
     /* The shadcn formulas: a control is rounded-md, a popup is rounded-lg. */
     --radius-control: calc(var(--radius) * 0.8);

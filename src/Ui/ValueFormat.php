@@ -14,7 +14,7 @@ declare(strict_types=1);
 namespace Phem\Ui;
 
 /**
- * The text of the value of a Meter or a Progress: the `format` and `locale` props of Base UI. The
+ * The text of the value of a Meter, a Progress or a Chart: the `format` and `locale` props of Base UI. The
  * options are the options of `Intl.NumberFormat` that PHP `NumberFormatter` has: `style`
  * (`percent`, the default, `decimal` or `currency`), `currency`, `minimumFractionDigits` and
  * `maximumFractionDigits`.
@@ -41,7 +41,7 @@ final class ValueFormat
         }
 
         if (!class_exists(\NumberFormatter::class)) {
-            throw new \LogicException('The "format" and "locale" props of a Meter and a Progress need the intl extension of PHP.');
+            throw new \LogicException('The "format" and "locale" props of a Meter, a Progress and a Chart need the intl extension of PHP.');
         }
 
         $style = $this->options['style'] ?? 'percent';

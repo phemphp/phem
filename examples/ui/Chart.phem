@@ -1,0 +1,348 @@
+<?phem
+
+namespace Phem\Ui\Examples;
+
+use Phem\Attribute\{Component, State};
+use Phem\Node;
+use Phem\Ui\Chart;
+
+use function Phem\Ui\{Card, CardContent, CardDescription, CardHeader, CardTitle, ChartGrid, ChartLabels, ChartLegend, ChartOverlay, ChartTooltip, ChartXAxis, ChartYAxis, NativeSelect, NativeSelectOption};
+
+/**
+ * Bars, lines, areas or a pie. The server draws the chart, so the page loads no chart library.
+ */
+#[Component]
+function ChartHeroDemo(): Node
+{
+    $visitors = [
+        ['month' => 'January', 'short' => 'Jan', 'desktop' => 186, 'mobile' => 80],
+        ['month' => 'February', 'short' => 'Feb', 'desktop' => 305, 'mobile' => 200],
+        ['month' => 'March', 'short' => 'Mar', 'desktop' => 237, 'mobile' => 120],
+        ['month' => 'April', 'short' => 'Apr', 'desktop' => 73, 'mobile' => 190],
+        ['month' => 'May', 'short' => 'May', 'desktop' => 209, 'mobile' => 130],
+        ['month' => 'June', 'short' => 'Jun', 'desktop' => 214, 'mobile' => 140],
+    ];
+
+    return (
+        <Chart
+            label="Visitors by month"
+            data={{ visitors }}
+            category="month"
+            series={{ {desktop: 'Desktop', mobile: 'Mobile'} }}
+            className="h-64 max-w-lg"
+        >
+            <ChartGrid />
+            <ChartXAxis field="short" />
+            <ChartTooltip />
+            <ChartLegend />
+        </Chart>
+    );
+}
+
+/**
+ * Lines: `type="line"` draws a line for each series. `curve` changes the line between two points, and
+ * `dots` shows the points.
+ */
+#[Component]
+function ChartLineDemo(): Node
+{
+    $visitors = [
+        ['month' => 'January', 'short' => 'Jan', 'desktop' => 186, 'mobile' => 80],
+        ['month' => 'February', 'short' => 'Feb', 'desktop' => 305, 'mobile' => 200],
+        ['month' => 'March', 'short' => 'Mar', 'desktop' => 237, 'mobile' => 120],
+        ['month' => 'April', 'short' => 'Apr', 'desktop' => 73, 'mobile' => 190],
+        ['month' => 'May', 'short' => 'May', 'desktop' => 209, 'mobile' => 130],
+        ['month' => 'June', 'short' => 'Jun', 'desktop' => 214, 'mobile' => 140],
+    ];
+
+    return (
+        <Chart
+            type="line"
+            curve="smooth"
+            dots
+            label="Visitors by month"
+            data={{ visitors }}
+            category="month"
+            series={{ {desktop: 'Desktop', mobile: 'Mobile'} }}
+            className="h-64 max-w-lg"
+        >
+            <ChartGrid />
+            <ChartYAxis />
+            <ChartXAxis field="short" />
+            <ChartTooltip />
+            <ChartLegend />
+        </Chart>
+    );
+}
+
+/**
+ * Stacked areas: with a `stack`, a series starts at the end of the series before it, so the top line is
+ * the total.
+ */
+#[Component]
+function ChartAreaDemo(): Node
+{
+    $visitors = [
+        ['month' => 'January', 'short' => 'Jan', 'desktop' => 186, 'mobile' => 80],
+        ['month' => 'February', 'short' => 'Feb', 'desktop' => 305, 'mobile' => 200],
+        ['month' => 'March', 'short' => 'Mar', 'desktop' => 237, 'mobile' => 120],
+        ['month' => 'April', 'short' => 'Apr', 'desktop' => 73, 'mobile' => 190],
+        ['month' => 'May', 'short' => 'May', 'desktop' => 209, 'mobile' => 130],
+        ['month' => 'June', 'short' => 'Jun', 'desktop' => 214, 'mobile' => 140],
+    ];
+
+    return (
+        <Chart
+            type="area"
+            stack="normal"
+            curve="smooth"
+            label="Visitors by month"
+            data={{ visitors }}
+            category="month"
+            series={{ {mobile: 'Mobile', desktop: 'Desktop'} }}
+            className="h-64 max-w-lg"
+        >
+            <ChartGrid />
+            <ChartYAxis />
+            <ChartXAxis field="short" />
+            <ChartTooltip />
+            <ChartLegend />
+        </Chart>
+    );
+}
+
+/**
+ * Percent: `stack="percent"` gives all the stacks the same height, to compare the parts. The tooltip
+ * keeps the numbers.
+ */
+#[Component]
+function ChartPercentDemo(): Node
+{
+    $visitors = [
+        ['month' => 'January', 'short' => 'Jan', 'desktop' => 186, 'mobile' => 80],
+        ['month' => 'February', 'short' => 'Feb', 'desktop' => 305, 'mobile' => 200],
+        ['month' => 'March', 'short' => 'Mar', 'desktop' => 237, 'mobile' => 120],
+        ['month' => 'April', 'short' => 'Apr', 'desktop' => 73, 'mobile' => 190],
+        ['month' => 'May', 'short' => 'May', 'desktop' => 209, 'mobile' => 130],
+        ['month' => 'June', 'short' => 'Jun', 'desktop' => 214, 'mobile' => 140],
+    ];
+
+    return (
+        <Chart
+            stack="percent"
+            label="Visitors by month"
+            data={{ visitors }}
+            category="month"
+            series={{ {desktop: 'Desktop', mobile: 'Mobile'} }}
+            className="h-64 max-w-lg"
+        >
+            <ChartGrid />
+            <ChartYAxis />
+            <ChartXAxis field="short" />
+            <ChartTooltip />
+            <ChartLegend side="top" />
+        </Chart>
+    );
+}
+
+/**
+ * Horizontal: `orientation="horizontal"` gives long names their space. `ChartLabels` puts the numbers at
+ * the end of the bars.
+ */
+#[Component]
+function ChartHorizontalDemo(): Node
+{
+    $pages = [
+        ['page' => 'Getting started', 'views' => 4820],
+        ['page' => 'Component reference', 'views' => 3275],
+        ['page' => 'Installation', 'views' => 2910],
+        ['page' => 'Migration guide', 'views' => 1140],
+        ['page' => 'Release notes', 'views' => 865],
+    ];
+
+    return (
+        <Chart
+            orientation="horizontal"
+            label="Views of the documentation"
+            data={{ pages }}
+            category="page"
+            series={{ {views: 'Views'} }}
+            className="h-56 max-w-lg"
+        >
+            <ChartYAxis />
+            <ChartLabels />
+            <ChartTooltip />
+        </Chart>
+    );
+}
+
+/**
+ * Money: `format` gives the texts of the numbers. A negative number goes below the line of zero.
+ */
+#[Component]
+function ChartFormatDemo(): Node
+{
+    $quarters = [
+        ['quarter' => 'Q1', 'profit' => 18400],
+        ['quarter' => 'Q2', 'profit' => -6200],
+        ['quarter' => 'Q3', 'profit' => 9350],
+        ['quarter' => 'Q4', 'profit' => 27800],
+    ];
+
+    return (
+        <Chart
+            label="Profit by quarter"
+            data={{ quarters }}
+            category="quarter"
+            series={{ {profit: 'Profit'} }}
+            format={{ {style: 'currency', currency: 'USD', maximumFractionDigits: 0} }}
+            locale="en_US"
+            className="h-64 max-w-lg"
+        >
+            <ChartGrid />
+            <ChartYAxis />
+            <ChartXAxis />
+            <ChartTooltip />
+        </Chart>
+    );
+}
+
+/**
+ * A line over bars: a series can have its own `type` and its own `color`. All the series use the same
+ * axis.
+ */
+#[Component]
+function ChartMixedDemo(): Node
+{
+    $weeks = [
+        ['week' => 'Week 1', 'orders' => 42, 'target' => 50],
+        ['week' => 'Week 2', 'orders' => 58, 'target' => 50],
+        ['week' => 'Week 3', 'orders' => 49, 'target' => 55],
+        ['week' => 'Week 4', 'orders' => 71, 'target' => 60],
+        ['week' => 'Week 5', 'orders' => 66, 'target' => 65],
+    ];
+
+    return (
+        <Chart
+            label="Orders and target by week"
+            data={{ weeks }}
+            category="week"
+            series={{ {orders: 'Orders', target: {label: 'Target', type: 'line', color: 'var(--foreground)'}} }}
+            className="h-64 max-w-lg"
+        >
+            <ChartGrid />
+            <ChartYAxis />
+            <ChartXAxis />
+            <ChartTooltip />
+            <ChartLegend />
+        </Chart>
+    );
+}
+
+/**
+ * Pie: each row is a slice. A pie has one series, and the legend has the names of the rows.
+ */
+#[Component]
+function ChartPieDemo(): Node
+{
+    $browsers = [
+        ['browser' => 'Chrome', 'visitors' => 275],
+        ['browser' => 'Safari', 'visitors' => 200],
+        ['browser' => 'Firefox', 'visitors' => 187],
+        ['browser' => 'Edge', 'visitors' => 173],
+        ['browser' => 'Other', 'visitors' => 90],
+    ];
+
+    return (
+        <Chart
+            type="pie"
+            label="Visitors by browser"
+            data={{ browsers }}
+            category="browser"
+            series={{ {visitors: 'Visitors'} }}
+            className="h-72 max-w-sm"
+        >
+            <ChartLabels />
+            <ChartTooltip />
+            <ChartLegend />
+        </Chart>
+    );
+}
+
+/**
+ * Donut: `innerRadius` makes a hole in the pie. A `ChartOverlay` puts a total in it.
+ */
+#[Component]
+function ChartDonutDemo(): Node
+{
+    $browsers = [
+        ['browser' => 'Chrome', 'visitors' => 275],
+        ['browser' => 'Safari', 'visitors' => 200],
+        ['browser' => 'Firefox', 'visitors' => 187],
+        ['browser' => 'Edge', 'visitors' => 173],
+        ['browser' => 'Other', 'visitors' => 90],
+    ];
+
+    return (
+        <Chart
+            type="pie"
+            innerRadius={{ 65 }}
+            label="Visitors by browser"
+            data={{ browsers }}
+            category="browser"
+            series={{ {visitors: 'Visitors'} }}
+            className="h-72 max-w-sm"
+        >
+            <ChartOverlay>
+                <span className="text-2xl font-semibold">925</span>
+                <span className="text-muted-foreground">Visitors</span>
+            </ChartOverlay>
+            <ChartTooltip />
+            <ChartLegend />
+        </Chart>
+    );
+}
+
+/**
+ * Update: an event draws the chart again with other rows. The axis hides the names that do not fit.
+ */
+#[Component]
+final class ChartUpdateDemo
+{
+    #[State] public int $days = 30;
+
+    public function render(): Node
+    {
+        // An app reads the numbers from its database. The period comes from the browser: it has a limit.
+        $visitors = [];
+
+        for ($day = 90 - max(7, min($this->days, 90)); $day < 90; ++$day) {
+            $visitors[] = [
+                'day' => new \DateTimeImmutable('2026-10-01')->modify('+'.$day.' days')->format('M j'),
+                'visitors' => (int) round(240 + 1.5 * $day + 70 * sin($day / 5) + 45 * cos($day * 2.4)),
+            ];
+        }
+
+        return (
+            <Card className="w-full max-w-2xl">
+                <CardHeader>
+                    <CardTitle>Visitors</CardTitle>
+                    <CardDescription>The last {{ days }} days</CardDescription>
+                    <NativeSelect aria-label="Period" phem:bind={{ days }} live className="mt-2 w-40">
+                        <NativeSelectOption value="7">Last 7 days</NativeSelectOption>
+                        <NativeSelectOption value="30">Last 30 days</NativeSelectOption>
+                        <NativeSelectOption value="90">Last 90 days</NativeSelectOption>
+                    </NativeSelect>
+                </CardHeader>
+                <CardContent>
+                    <Chart type="area" label="Visitors by day" data={{ visitors }} category="day" series={{ {visitors: 'Visitors'} }} className="h-56">
+                        <ChartGrid />
+                        <ChartYAxis />
+                        <ChartXAxis />
+                        <ChartTooltip />
+                    </Chart>
+                </CardContent>
+            </Card>
+        );
+    }
+}

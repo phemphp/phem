@@ -52,6 +52,10 @@
   expect: [Phem\Ui\CodeBlock]
 - query: terminal output with a copy button
   expect: [Phem\Ui\CodeBlock]
+- query: bar chart
+  expect: [Phem\Ui\Chart]
+- query: donut chart with a total in the middle
+  expect: [Phem\Ui\Examples\ChartDonutDemo, Phem\Ui\ChartOverlay]
 - query: autocomplete search input
   expect: [Phem\Ui\Autocomplete]
 - query: combobox with multiple choices
