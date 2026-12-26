@@ -1,0 +1,169 @@
+<?phem
+
+namespace Phem\Ui\Examples;
+
+use Phem\Attribute\{Component, State};
+use Phem\Node;
+use Phem\Ui\{Field, NativeSelect};
+
+use function Phem\Ui\{FieldDescription, FieldError, FieldLabel, NativeSelectOptGroup, NativeSelectOption};
+
+/**
+ * A native select with the look of the other controls: the browser shows its own list.
+ */
+#[Component]
+function NativeSelectHeroDemo(): Node
+{
+    return (
+        <NativeSelect aria-label="Status">
+            <NativeSelectOption value="">Select a status</NativeSelectOption>
+            <NativeSelectOption value="todo">Todo</NativeSelectOption>
+            <NativeSelectOption value="in-progress">In progress</NativeSelectOption>
+            <NativeSelectOption value="done">Done</NativeSelectOption>
+            <NativeSelectOption value="cancelled" disabled>Cancelled</NativeSelectOption>
+        </NativeSelect>
+    );
+}
+
+/**
+ * Groups: put the options of a group in a `NativeSelectOptGroup` with a `label`.
+ */
+#[Component]
+function NativeSelectGroupsDemo(): Node
+{
+    return (
+        <NativeSelect aria-label="Department" defaultValue="design">
+            <NativeSelectOptGroup label="Engineering">
+                <NativeSelectOption value="frontend">Frontend</NativeSelectOption>
+                <NativeSelectOption value="backend">Backend</NativeSelectOption>
+            </NativeSelectOptGroup>
+            <NativeSelectOptGroup label="Product">
+                <NativeSelectOption value="design">Design</NativeSelectOption>
+                <NativeSelectOption value="research">Research</NativeSelectOption>
+            </NativeSelectOptGroup>
+            <NativeSelectOptGroup label="Operations" disabled>
+                <NativeSelectOption value="support">Support</NativeSelectOption>
+            </NativeSelectOptGroup>
+        </NativeSelect>
+    );
+}
+
+/**
+ * Sizes: `size="sm"` gives a select that is not as high.
+ */
+#[Component]
+function NativeSelectSizesDemo(): Node
+{
+    return (
+        <div className="flex flex-wrap items-center gap-4">
+            <NativeSelect aria-label="Default size">
+                <NativeSelectOption value="10">10 rows</NativeSelectOption>
+                <NativeSelectOption value="25">25 rows</NativeSelectOption>
+            </NativeSelect>
+            <NativeSelect size="sm" aria-label="Small size">
+                <NativeSelectOption value="10">10 rows</NativeSelectOption>
+                <NativeSelectOption value="25">25 rows</NativeSelectOption>
+            </NativeSelect>
+        </div>
+    );
+}
+
+/**
+ * In a field: the field links its label and its description to the select. `className="w-full"`
+ * gives the select the width of the field.
+ */
+#[Component]
+function NativeSelectFieldDemo(): Node
+{
+    return (
+        <Field id="native-select-country">
+            <FieldLabel>Country</FieldLabel>
+            <NativeSelect name="country" autocomplete="country" className="w-full">
+                <NativeSelectOption value="">Select a country</NativeSelectOption>
+                <NativeSelectOption value="CU">Cuba</NativeSelectOption>
+                <NativeSelectOption value="FR">France</NativeSelectOption>
+                <NativeSelectOption value="ES">Spain</NativeSelectOption>
+            </NativeSelect>
+            <FieldDescription>We ship to these countries.</FieldDescription>
+        </Field>
+    );
+}
+
+/**
+ * Disabled: give `disabled` to the select. In a field, give it to the field too.
+ */
+#[Component]
+function NativeSelectDisabledDemo(): Node
+{
+    return (
+        <NativeSelect aria-label="Plan" disabled>
+            <NativeSelectOption value="free">Free</NativeSelectOption>
+            <NativeSelectOption value="pro">Pro</NativeSelectOption>
+        </NativeSelect>
+    );
+}
+
+/**
+ * Invalid: with `required`, the field shows its error when the user goes back to the option with
+ * the empty value.
+ */
+#[Component]
+function NativeSelectInvalidDemo(): Node
+{
+    return (
+        <Field id="native-select-role" validationMode="onChange">
+            <FieldLabel>Role</FieldLabel>
+            <NativeSelect name="role" required defaultValue="editor" className="w-full">
+                <NativeSelectOption value="">Select a role</NativeSelectOption>
+                <NativeSelectOption value="admin">Admin</NativeSelectOption>
+                <NativeSelectOption value="editor">Editor</NativeSelectOption>
+            </NativeSelect>
+            <FieldError match="valueMissing">Please select a role.</FieldError>
+        </Field>
+    );
+}
+
+/**
+ * Binding to a state.
+ *
+ * Bind the select to a `#[State]` property with `phem:bind`. With `live`, each choice sends its
+ * value right away.
+ */
+#[Component]
+final class NativeSelectBoundDemo
+{
+    #[State] public string $priority = 'medium';
+
+    public function render(): Node
+    {
+        $priorities = ['low' => 'Low', 'medium' => 'Medium', 'high' => 'High'];
+
+        return (
+            <div className="flex flex-col items-start gap-4">
+                <NativeSelect aria-label="Priority" phem:bind={{ priority }} live>
+                    {% for value, name in priorities %}
+                        <NativeSelectOption key={{ value }} value={{ value }}>{{ name }}</NativeSelectOption>
+                    {% endfor %}
+                </NativeSelect>
+                <p role="status" className="text-sm">Priority: {{ priority }}</p>
+            </div>
+        );
+    }
+}
+
+/**
+ * RTL: in a right-to-left text (`dir`), the text starts on the right and the icon is on the left.
+ */
+#[Component]
+function NativeSelectRtlDemo(): Node
+{
+    return (
+        <div dir="rtl">
+            <NativeSelect aria-label="الحالة">
+                <NativeSelectOption value="">اختر الحالة</NativeSelectOption>
+                <NativeSelectOption value="todo">مهام</NativeSelectOption>
+                <NativeSelectOption value="done">منجز</NativeSelectOption>
+            </NativeSelect>
+        </div>
+    );
+}

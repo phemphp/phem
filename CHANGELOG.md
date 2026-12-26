@@ -8,6 +8,13 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- A `NativeSelect` component in the Base UI components (`Phem\Ui\NativeSelect`): a native `<select>`
+  with the look of the other controls, with `NativeSelectOption` and `NativeSelectOptGroup`. Base UI
+  has none, so it follows the Native Select of shadcn/ui: the browser shows its own list, and there
+  is no controller. It is the control of its `Field`, and it takes `defaultValue`, `phem:bind` (with
+  `live`), `disabled` and `size` (`default` or `sm`). `className` goes on the box around the
+  `<select>`, and the other attributes go on the `<select>`. Its page has the examples groups, sizes,
+  field, disabled, invalid, binding to a state and RTL.
 - An `Item` component in the Base UI components (`Phem\Ui\Item`): a row with a media, a title, a
   description and actions, with `ItemMedia`, `ItemContent`, `ItemTitle`, `ItemDescription`,
   `ItemActions`, `ItemHeader`, `ItemFooter`, `ItemGroup` and `ItemSeparator`. Base UI has none, so it

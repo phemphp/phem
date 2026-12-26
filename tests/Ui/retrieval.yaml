@@ -26,6 +26,8 @@
   expect: [Phem\Ui\RadioGroup]
 - query: select dropdown
   expect: [Phem\Ui\Select]
+- query: native html select
+  expect: [Phem\Ui\NativeSelect]
 - query: autocomplete search input
   expect: [Phem\Ui\Autocomplete]
 - query: combobox with multiple choices

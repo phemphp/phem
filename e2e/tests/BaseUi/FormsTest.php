@@ -456,6 +456,73 @@ final class FormsTest extends BaseUiTestCase
         expect($bound)->toHaveValue("\nHopper");
     }
 
+    public function testNativeSelect(): void
+    {
+        $page = $this->visitComponent('native-select');
+        $select = static fn (string $region, string $name) => $page->getByRole('region', ['name' => $region, 'exact' => true])->getByRole('combobox', ['name' => $name, 'exact' => true]);
+        $box = <<<'JS'
+            el => {
+                const { left, right, top, width, height } = el.getBoundingClientRect()
+
+                return { left, right, top, width, height }
+            }
+            JS;
+        $icon = static fn (LocatorInterface $select) => $select->locator('xpath=..')->locator('[data-slot="native-select-icon"]');
+
+        // The browser selects the first option, and the native arrow does not show.
+        $hero = $select('Demo', 'Status');
+        expect($hero)->toHaveValue('');
+        expect($hero)->toHaveCSS('appearance', 'none');
+        $hero->selectOption('done');
+        expect($hero)->toHaveValue('done');
+
+        // The icon is in the select, at its end, and a click on it goes to the select.
+        $at = $hero->evaluate($box);
+        $caret = $icon($hero)->evaluate($box);
+        self::assertEqualsWithDelta(6, $at['right'] - $caret['right'], 0.6);
+        self::assertEqualsWithDelta($at['top'] + $at['height'] / 2, $caret['top'] + $caret['height'] / 2, 0.6);
+        expect($icon($hero))->toHaveCSS('pointer-events', 'none');
+
+        expect($select('Groups', 'Department'))->toHaveValue('design');
+
+        self::assertEqualsWithDelta(32, $select('Sizes', 'Default size')->evaluate($box)['height'], 0.1);
+        self::assertEqualsWithDelta(28, $select('Sizes', 'Small size')->evaluate($box)['height'], 0.1);
+
+        // In a field, the label and the description link to the select, which has the width of the field.
+        $field = $page->getByRole('region', ['name' => 'In a field', 'exact' => true]);
+        $country = $select('In a field', 'Country');
+        expect($country)->toHaveAttribute('aria-describedby', 'native-select-country-description');
+        self::assertEqualsWithDelta($field->locator('[data-slot="field"]')->evaluate($box)['width'], $country->evaluate($box)['width'], 0.6);
+
+        // The disabled select and its icon have the disabled color.
+        $disabled = $select('Disabled', 'Plan');
+        expect($disabled)->toBeDisabled();
+        $color = $disabled->evaluate('el => getComputedStyle(el).color');
+        self::assertNotSame($hero->evaluate('el => getComputedStyle(el).color'), $color);
+        expect($icon($disabled))->toHaveCSS('color', $color);
+
+        // The option with the empty value is no choice for `required`.
+        $role = $select('Invalid', 'Role');
+        $error = $page->getByText('Please select a role.');
+        expect($error)->toBeHidden();
+        $role->selectOption('');
+        expect($error)->toBeVisible();
+        expect($role)->toHaveAttribute('aria-invalid', 'true');
+        $role->selectOption('admin');
+        expect($error)->toBeHidden();
+
+        // A choice goes to the state, and the select keeps it after the morph.
+        $bound = $page->getByRole('region', ['name' => 'Binding to a state', 'exact' => true]);
+        $priority = $select('Binding to a state', 'Priority');
+        expect($priority)->toHaveValue('medium');
+        $priority->selectOption('high');
+        expect($bound->getByRole('status'))->toHaveText('Priority: high');
+        expect($priority)->toHaveValue('high');
+
+        $rtl = $select('RTL', 'الحالة');
+        self::assertLessThan(8, $icon($rtl)->evaluate($box)['left'] - $rtl->evaluate($box)['left']);
+    }
+
     /** Holds the mouse button on the element for the time. */
     private static function hold(PageInterface $page, LocatorInterface $element, int $ms): void
     {
