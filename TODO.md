@@ -32,7 +32,7 @@ Then the session also changes `docs/controllers.md` and runs `make test`.
 
 ## Progress
 
-9 of 26 done. The 3 items of "To decide" are not in this count.
+10 of 26 done. The 3 items of "To decide" are not in this count.
 
 ## Phase 1: static components (no controller)
 
@@ -47,7 +47,7 @@ These components render native elements with classes. Each one is a short sessio
 - [x] **Card** (`card`): `Card`, `CardHeader`, `CardTitle`, `CardDescription`, `CardAction`, `CardContent`, `CardFooter`.
 - [x] **Aspect Ratio** (`aspect-ratio`): a box with a fixed ratio (CSS `aspect-ratio`).
 - [x] **Empty** (`empty`): an empty state: `EmptyRoot` (`empty` is a reserved word in PHP), header, media, title, description, content. Compare with `TableEmpty`.
-- [ ] **Item** (`item`): a generic row: media, content, title, description, actions, group, separator.
+- [x] **Item** (`item`): a generic row: media, content, title, description, actions, header, footer, group, separator.
 - [ ] **Native Select** (`native-select`): a styled `<select>` with `<option>` and `<optgroup>` parts.
 - [ ] **Button Group** (`button-group`): buttons that share their borders, with a separator and a text part. Must accept `Input`, `Select` and `Menu` as children.
 - [ ] **Input Group** (`input-group`): an input with addons (icon, text, button) at the start or at the end. Compare with `ComboboxInputGroup` and `NumberFieldGroup`.

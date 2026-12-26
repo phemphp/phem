@@ -8,6 +8,14 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- An `Item` component in the Base UI components (`Phem\Ui\Item`): a row with a media, a title, a
+  description and actions, with `ItemMedia`, `ItemContent`, `ItemTitle`, `ItemDescription`,
+  `ItemActions`, `ItemHeader`, `ItemFooter`, `ItemGroup` and `ItemSeparator`. Base UI has none, so it
+  follows the Item of shadcn/ui: native elements with no controller. `variant` is `default`, `outline`
+  or `muted`, and `size` is `default`, `sm` or `xs`. `tag="a"` renders the row as a link. `variant` of
+  `ItemMedia` is `default`, `icon` or `image`. An `ItemGroup` is a list: give each item
+  `role="listitem"`. Its page has the examples variants, sizes, icon, group, header and footer, link,
+  in a menu and RTL.
 - An `EmptyRoot` component in the Base UI components (`Phem\Ui\EmptyRoot`): a message for a place
   that has no content yet, with `EmptyHeader`, `EmptyMedia`, `EmptyTitle`, `EmptyDescription` and
   `EmptyContent`. Base UI has none, so it follows the Empty of shadcn/ui: native `<div>` elements

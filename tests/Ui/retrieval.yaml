@@ -64,6 +64,10 @@
   expect: [Phem\Ui\EmptyRoot]
 - query: no results message
   expect: [Phem\Ui\EmptyRoot]
+- query: row with an image, a title and actions
+  expect: [Phem\Ui\Item]
+- query: media object
+  expect: [Phem\Ui\Item]
 - query: navigation menu
   expect: [Phem\Ui\NavigationMenu]
 - query: data table with sortable columns

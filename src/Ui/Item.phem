@@ -1,0 +1,240 @@
+<?phem
+
+namespace Phem\Ui;
+
+use Phem\Attribute\Component;
+use Phem\Dynamic;
+use Phem\{Html, Node};
+
+/** The look of the box of an item. */
+enum ItemVariant: string
+{
+    case Default = 'default';
+    case Outline = 'outline';
+    case Muted = 'muted';
+
+    /** The border and the background of the variant. */
+    public function classes(): string
+    {
+        return match ($this) {
+            self::Default => 'border-transparent',
+            self::Outline => 'border-border',
+            self::Muted => 'border-transparent bg-muted/50',
+        };
+    }
+}
+
+/** The size of an item: the space in it, and the size of an image and of the description. */
+enum ItemSize: string
+{
+    case Default = 'default';
+    case Sm = 'sm';
+    case Xs = 'xs';
+
+    /** The space of the size. An `xs` item in an item of a Menu takes the space of the menu item. */
+    public function classes(): string
+    {
+        return match ($this) {
+            self::Default => 'gap-3 px-4 py-3',
+            self::Sm => 'gap-2.5 px-3 py-2.5',
+            self::Xs => 'gap-2 px-2.5 py-2 in-data-[slot=menu-item]:p-0 in-data-[slot=menu-link-item]:p-0',
+        };
+    }
+}
+
+/** The look of the media of an item. */
+enum ItemMediaVariant: string
+{
+    case Default = 'default';
+    case Icon = 'icon';
+    case Image = 'image';
+
+    /** The box of the variant: `image` is a square, and its `<img>` fills it. */
+    public function classes(): string
+    {
+        return match ($this) {
+            self::Default => '',
+            self::Icon => "[&_svg:not([class*='size-'])]:size-4",
+            self::Image => 'size-10 overflow-hidden rounded-control group-data-[size=sm]/item:size-8 group-data-[size=xs]/item:size-6 [&_img]:size-full [&_img]:object-cover',
+        };
+    }
+}
+
+/**
+ * A row with a media, a title, a description and actions: the Item of shadcn/ui (Base UI has none).
+ *
+ * Use it to show content. For a control of a form with its label, use a Field.
+ *
+ * It renders a `<div>` with no role. For a row that is a link, use `tag="a"` with `href`: the link
+ * has a hover color. Do not put a button or another link in it.
+ *
+ * In an ItemGroup, give each item `role="listitem"`. An item that is a link keeps its own role: put
+ * it in a `<div role="listitem">`.
+ *
+ * @param ItemVariant $variant The look of the box: `default`, with no border, `outline` or `muted`.
+ * @param ItemSize $size The size of the item: `default`, `sm` or `xs`.
+ * @param string $tag The element of the item: `div`, or `a` for an item that is a link.
+ * @param ?Html $children The parts of the item: an ItemMedia, an ItemContent and an ItemActions, with
+ *                        an ItemHeader before them or an ItemFooter after them.
+ * @aliases list item, row, list row, media object, entry
+ */
+#[Component]
+function Item(
+    ItemVariant $variant = ItemVariant::Default,
+    ItemSize $size = ItemSize::Default,
+    string $tag = 'div',
+    ?Html $children = null,
+    mixed ...$rest,
+): Node {
+    return (
+        <Dynamic
+            data-slot="item"
+            tag={{ tag }}
+            data-variant={{ variant.value }}
+            data-size={{ size.value }}
+            className={{ classes('group/item flex w-full min-w-0 flex-wrap items-center rounded-popup border text-sm no-underline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring [a&]:text-foreground [a&]:hover:bg-accent [a&]:hover:text-accent-foreground', variant.classes(), size.classes()) }}
+            {{ ...rest }}
+        >
+            {{ children }}
+        </Dynamic>
+    );
+}
+
+/**
+ * The media at the start of the item: an icon, an Avatar or an image. With an ItemDescription in the
+ * item, it stays at the top. An icon is decorative: give the `<svg>` `aria-hidden="true"`.
+ *
+ * @param ItemMediaVariant $variant The look of the media: `default`, for an Avatar, `icon`, that gives
+ *                                  an `<svg>` the size `size-4`, or `image`, a square that an `<img>`
+ *                                  fills.
+ * @param ?Html $children The icon, the Avatar or the image.
+ */
+#[Component]
+function ItemMedia(ItemMediaVariant $variant = ItemMediaVariant::Default, ?Html $children = null, mixed ...$rest): Node
+{
+    return (
+        <div
+            data-slot="item-media"
+            data-variant={{ variant.value }}
+            className={{ classes('flex shrink-0 items-center justify-center gap-2 group-has-data-[slot=item-description]/item:translate-y-0.5 group-has-data-[slot=item-description]/item:self-start [&_svg]:pointer-events-none', variant.classes()) }}
+            {{ ...rest }}
+        >
+            {{ children }}
+        </div>
+    );
+}
+
+/**
+ * The text of the item, in a column. It takes the free width of the row. A second ItemContent takes
+ * only the width of its text.
+ *
+ * @param ?Html $children The parts of the content: an ItemTitle and an ItemDescription.
+ */
+#[Component]
+function ItemContent(?Html $children = null, mixed ...$rest): Node
+{
+    return <div data-slot="item-content" className={{ classes('flex min-w-0 flex-1 flex-col gap-1 group-data-[size=xs]/item:gap-0 [&+[data-slot=item-content]]:flex-none') }} {{ ...rest }}>{{ children }}</div>;
+}
+
+/**
+ * The title of the item, with a Badge or an icon next to its text when it has one. It is a `<div>`:
+ * when the title is a heading of the page, put the heading element in it
+ * (`<ItemTitle><h3>Invoices</h3></ItemTitle>`).
+ *
+ * A long title goes on more lines. To cut it at one line, use `className="block truncate"`.
+ *
+ * @param ?Html $children The text of the title.
+ */
+#[Component]
+function ItemTitle(?Html $children = null, mixed ...$rest): Node
+{
+    return <div data-slot="item-title" className={{ classes('flex w-fit max-w-full items-center gap-2 text-sm leading-snug font-medium') }} {{ ...rest }}>{{ children }}</div>;
+}
+
+/**
+ * The text below the title. It shows two lines at most: for all the text, use
+ * `className="line-clamp-none"`. A link in it is underlined.
+ *
+ * @param ?Html $children The text of the description.
+ */
+#[Component]
+function ItemDescription(?Html $children = null, mixed ...$rest): Node
+{
+    return (
+        <p
+            data-slot="item-description"
+            className={{ classes('m-0 line-clamp-2 text-start text-sm leading-normal font-normal text-muted-foreground group-data-[size=xs]/item:text-xs in-data-highlighted:text-inherit [&>a]:underline [&>a]:underline-offset-3 [&>a]:hover:text-foreground') }}
+            {{ ...rest }}
+        >
+            {{ children }}
+        </p>
+    );
+}
+
+/**
+ * The actions at the end of the item, for example a Button, a Menu or an icon.
+ *
+ * @param ?Html $children The actions.
+ */
+#[Component]
+function ItemActions(?Html $children = null, mixed ...$rest): Node
+{
+    return <div data-slot="item-actions" className={{ classes('flex items-center gap-2') }} {{ ...rest }}>{{ children }}</div>;
+}
+
+/**
+ * A line above the other parts of the item, as wide as the item, for example for an image. Its first
+ * child is at the start and its last child is at the end.
+ *
+ * @param ?Html $children The content of the header.
+ */
+#[Component]
+function ItemHeader(?Html $children = null, mixed ...$rest): Node
+{
+    return <div data-slot="item-header" className={{ classes('flex basis-full items-center justify-between gap-2') }} {{ ...rest }}>{{ children }}</div>;
+}
+
+/**
+ * A line below the other parts of the item, as wide as the item. Its first child is at the start and
+ * its last child is at the end.
+ *
+ * @param ?Html $children The content of the footer.
+ */
+#[Component]
+function ItemFooter(?Html $children = null, mixed ...$rest): Node
+{
+    return <div data-slot="item-footer" className={{ classes('flex basis-full items-center justify-between gap-2') }} {{ ...rest }}>{{ children }}</div>;
+}
+
+/**
+ * A list of items, in a column (`role="list"`). The space between two items follows their size.
+ *
+ * Give each Item `role="listitem"`, so that a screen reader counts the items. Label the list with
+ * `aria-label` or `aria-labelledby`. For columns, use `className="grid grid-cols-3"`.
+ *
+ * @param ?Html $children The items, with an ItemSeparator between two items when the list has lines.
+ */
+#[Component]
+function ItemGroup(?Html $children = null, mixed ...$rest): Node
+{
+    return (
+        <div
+            data-slot="item-group"
+            role="list"
+            className={{ classes('flex w-full min-w-0 flex-col gap-4 has-[[data-slot=item][data-size=sm]]:gap-2.5 has-[[data-slot=item][data-size=xs]]:gap-2') }}
+            {{ ...rest }}
+        >
+            {{ children }}
+        </div>
+    );
+}
+
+/**
+ * A line between two items of an ItemGroup. Screen readers skip it, because a list has only items.
+ * For a list with lines and no other space, give the ItemGroup `className="gap-0"`.
+ */
+#[Component]
+function ItemSeparator(mixed ...$rest): Node
+{
+    return <div data-slot="item-separator" role="presentation" aria-hidden="true" className={{ classes('h-px w-full shrink-0 bg-separator') }} {{ ...rest }} />;
+}
