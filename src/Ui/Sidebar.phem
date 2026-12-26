@@ -1,0 +1,736 @@
+<?phem
+
+namespace Phem\Ui;
+
+use Phem\Attribute\{Component, Context, Prop, Provide};
+use Phem\Dynamic;
+use Phem\{Html, Node};
+use Symfony\Component\HttpFoundation\RequestStack;
+
+/** The edge of the window where a sidebar goes. */
+enum SidebarSide: string
+{
+    case Left = 'left';
+    case Right = 'right';
+
+    /** The place of the panel on this edge, its border, and its slides: the drawer and the collapse. */
+    public function classes(): string
+    {
+        return match ($this) {
+            self::Left => 'left-0 right-auto max-md:border-r max-md:[transform:translateX(min(0px,var(--drawer-swipe-movement-x,0px)))] max-md:data-starting-style:[transform:translateX(-100%)] max-md:data-ending-style:[transform:translateX(-100%)] md:group-data-[collapsible=offcanvas]/sidebar:left-[calc(var(--sidebar-width)*-1)]',
+            self::Right => 'right-0 left-auto max-md:border-l max-md:[transform:translateX(max(0px,var(--drawer-swipe-movement-x,0px)))] max-md:data-starting-style:[transform:translateX(100%)] max-md:data-ending-style:[transform:translateX(100%)] md:group-data-[collapsible=offcanvas]/sidebar:right-[calc(var(--sidebar-width)*-1)]',
+        };
+    }
+
+    /** The place of the sidebar in the row of the layout, also in a page from right to left. */
+    public function orderClasses(): string
+    {
+        return self::Left === $this ? 'ltr:order-first rtl:order-last' : 'ltr:order-last rtl:order-first';
+    }
+}
+
+/** The look of a sidebar. */
+enum SidebarVariant: string
+{
+    case Sidebar = 'sidebar';
+    case Floating = 'floating';
+    case Inset = 'inset';
+
+    /** The panel: its border or the space around it, and its width when only its icons show. */
+    public function classes(SidebarSide $side): string
+    {
+        return match ($this) {
+            self::Sidebar => 'md:group-data-[collapsible=icon]/sidebar:w-[calc(var(--sidebar-width-icon)+1px)] '.(SidebarSide::Left === $side ? 'md:border-r' : 'md:border-l'),
+            self::Floating, self::Inset => 'md:p-2 md:group-data-[collapsible=icon]/sidebar:w-[calc(var(--sidebar-width-icon)+1rem+2px)]',
+        };
+    }
+
+    /** The space that the panel takes in the layout when only its icons show. */
+    public function gapClasses(): string
+    {
+        return match ($this) {
+            self::Sidebar => 'group-data-[collapsible=icon]/sidebar:w-[calc(var(--sidebar-width-icon)+1px)]',
+            self::Floating, self::Inset => 'group-data-[collapsible=icon]/sidebar:w-[calc(var(--sidebar-width-icon)+1rem+2px)]',
+        };
+    }
+
+    /** The box in the panel. */
+    public function innerClasses(): string
+    {
+        return self::Floating === $this ? 'md:rounded-popup md:border md:border-sidebar-border md:shadow-popup' : '';
+    }
+}
+
+/** What a sidebar does when it collapses. */
+enum SidebarCollapsible: string
+{
+    case Offcanvas = 'offcanvas';
+    case Icon = 'icon';
+    case None = 'none';
+}
+
+/** The look of a button of a sidebar menu. */
+enum SidebarMenuButtonVariant: string
+{
+    case Default = 'default';
+    case Outline = 'outline';
+
+    /** The border and the background of the variant. */
+    public function classes(): string
+    {
+        return match ($this) {
+            self::Default => 'border-0 bg-transparent',
+            self::Outline => 'border border-sidebar-border bg-background',
+        };
+    }
+}
+
+/** The size of a button of a sidebar menu. */
+enum SidebarMenuButtonSize: string
+{
+    case Default = 'default';
+    case Sm = 'sm';
+    case Lg = 'lg';
+
+    /** The height and the text of the size, and its space when only its icon shows. */
+    public function classes(): string
+    {
+        return match ($this) {
+            self::Default => 'h-8 text-sm group-data-[collapsible=icon]/sidebar:p-2',
+            self::Sm => 'h-7 text-xs group-data-[collapsible=icon]/sidebar:p-2',
+            self::Lg => 'h-12 text-sm group-data-[collapsible=icon]/sidebar:p-0',
+        };
+    }
+}
+
+/** The size of a button of a sidebar submenu. */
+enum SidebarMenuSubButtonSize: string
+{
+    case Md = 'md';
+    case Sm = 'sm';
+
+    /** The text of the size. */
+    public function classes(): string
+    {
+        return self::Sm === $this ? 'text-xs' : 'text-sm';
+    }
+}
+
+/**
+ * The layout around a Sidebar and its page, on the `phem-sidebar` controller. It follows the Sidebar
+ * of shadcn/ui (Base UI has none).
+ *
+ * A SidebarTrigger anywhere in it collapses the sidebar, and expands it. On a small screen (less
+ * than the `md` breakpoint of Tailwind), the sidebar is a drawer, and the trigger opens it.
+ *
+ * The browser keeps the state until the next page. To keep it longer, give the `cookie` a name, or
+ * put the layout in a persistent component.
+ *
+ * To change a width, set its variable in `className`: `[--sidebar-width:20rem]`,
+ * `[--sidebar-width-icon:4rem]` or `[--sidebar-width-mobile:20rem]`.
+ *
+ * For two sidebars that open on their own, put a SidebarProvider in the other one. The triggers use
+ * the nearest one, or the one with their `handle`.
+ *
+ * @aliases app shell, app layout, side navigation, sidenav, dashboard layout, collapsible sidebar
+ */
+#[Component, Provide]
+class SidebarProvider
+{
+    /** Shows the sidebar expanded on load. On a small screen, the drawer is always closed on load. */
+    #[Prop] public bool $defaultOpen = true;
+    /**
+     * The name of a cookie that keeps the state between the pages, for example `sidebar_state`: the
+     * server reads it, and it wins over `defaultOpen`. Use letters, digits, `_` and `-`.
+     */
+    #[Prop] public ?string $cookie = null;
+    /** The `id` of the layout, for a SidebarTrigger with the same `handle` out of it. */
+    #[Prop] public ?string $handle = null;
+    /** The Sidebar and the SidebarInset. */
+    #[Prop] public ?Html $children = null;
+    #[Prop(rest: true)] public array $attrs = [];
+
+    /** The state of the render: the cookie, or `defaultOpen`. */
+    public bool $open = true;
+
+    public function mount(RequestStack $requests): void
+    {
+        $cookie = null === $this->cookie ? null : $requests->getMainRequest()?->cookies->all()[$this->cookie] ?? null;
+
+        $this->open = match ($cookie) {
+            'true' => true,
+            'false' => false,
+            default => $this->defaultOpen,
+        };
+    }
+
+    public function render(): Node
+    {
+        return (
+            <div
+                data-slot="sidebar-provider"
+                id={{ handle }}
+                data-controller="phem-sidebar"
+                data-phem-sidebar-open-value={{ open ? 'true' : 'false' }}
+                data-phem-sidebar-cookie-value={{ cookie }}
+                className={{ classes('group/sidebar-provider flex min-h-svh w-full text-foreground [--sidebar-width:16rem] [--sidebar-width-icon:3rem] [--sidebar-width-mobile:18rem] md:has-[[data-slot=sidebar][data-variant=inset]]:bg-sidebar') }}
+                {{ ...attrs }}
+            >
+                {{ children }}
+            </div>
+        );
+    }
+}
+
+/**
+ * The sidebar: a panel at the edge of the window, that stays when the page scrolls. On a small
+ * screen, it is a Drawer: a swipe, Escape or a tap on the backdrop closes it.
+ *
+ * With `collapsible="icon"`, only the icons of the menus show when it is collapsed. Hide another
+ * part with `group-data-[collapsible=icon]/sidebar:hidden`. The sidebar also has `data-state`
+ * (`expanded` or `collapsed`).
+ *
+ * Put the links in a `<nav>` with an `aria-label`, so a screen reader finds them.
+ *
+ * The `className` and the other attributes go to the panel.
+ */
+#[Component, Provide]
+class Sidebar
+{
+    #[Context] public SidebarProvider $provider;
+    /** The edge of the window where the sidebar goes: `left` or `right`. */
+    #[Prop] public SidebarSide $side = SidebarSide::Left;
+    /**
+     * The look: `sidebar`, with a line at its edge, `floating`, a box with space around it, or
+     * `inset`, with the SidebarInset as a box next to it.
+     */
+    #[Prop] public SidebarVariant $variant = SidebarVariant::Sidebar;
+    /**
+     * What the collapse does: `offcanvas` slides the sidebar out of the window, `icon` keeps its
+     * icons, and with `none` the sidebar does not collapse and is no drawer.
+     */
+    #[Prop] public SidebarCollapsible $collapsible = SidebarCollapsible::Offcanvas;
+    /** The name of the sidebar, for a screen reader. */
+    #[Prop] public string $label = 'Sidebar';
+    /** The parts: a SidebarHeader, a SidebarContent, a SidebarFooter and a SidebarRail. */
+    #[Prop] public ?Html $children = null;
+    #[Prop(rest: true)] public array $attrs = [];
+
+    public function render(): Node
+    {
+        $order = $this->side->orderClasses();
+
+        if (SidebarCollapsible::None === $this->collapsible) {
+            return (
+                <div
+                    data-slot="sidebar"
+                    role="group"
+                    aria-label={{ label }}
+                    data-state="expanded"
+                    data-side={{ side.value }}
+                    className={{ classes('group/sidebar flex w-(--sidebar-width) shrink-0 flex-col bg-sidebar text-sidebar-foreground', order) }}
+                    {{ ...attrs }}
+                >
+                    {{ children }}
+                </div>
+            );
+        }
+
+        $open = $this->provider->open;
+        $panel = $this->side->classes();
+        $variantPanel = $this->variant->classes($this->side);
+        $gap = $this->variant->gapClasses();
+        $inner = $this->variant->innerClasses();
+
+        // One `<dialog>` for the two layouts: closed, it is the panel of a large screen (md:flex), and
+        // the drawer of a small screen opens it.
+        return (
+            <Drawer
+                data-slot="sidebar"
+                swipeDirection={{ side.value }}
+                data-phem-sidebar-target="panel"
+                data-phem-sidebar-collapse={{ collapsible.value }}
+                data-state={{ open ? 'expanded' : 'collapsed' }}
+                data-collapsible={{ open ? '' : collapsible.value }}
+                data-variant={{ variant.value }}
+                data-side={{ side.value }}
+                className={{ classes('group/sidebar block text-sidebar-foreground [--phem-sidebar-drawer:1] md:[--phem-sidebar-drawer:0]', order) }}
+            >
+                <div data-slot="sidebar-gap" className={{ classes('hidden w-(--sidebar-width) transition-[width] duration-200 ease-linear motion-reduce:transition-none md:block group-data-[collapsible=offcanvas]/sidebar:w-0', gap) }} />
+                <dialog
+                    data-slot="sidebar-panel"
+                    role="group"
+                    aria-label={{ label }}
+                    data-phem-dialog-target="popup"
+                    data-phem-sidebar-target="dialog"
+                    className={{ classes('fixed inset-y-0 z-10 m-0 h-auto max-h-none max-w-none border-0 border-sidebar-border bg-transparent p-0 text-sidebar-foreground outline-none max-md:z-50 max-md:w-(--sidebar-width-mobile) max-md:max-w-[calc(100vw-3rem)] max-md:overflow-hidden max-md:touch-auto max-md:transition-transform max-md:duration-[450ms] max-md:ease-[cubic-bezier(0.32,0.72,0,1)] max-md:data-ending-style:duration-[calc(var(--drawer-swipe-strength,1)*400ms)] max-md:data-swiping:transition-none max-md:data-swiping:select-none backdrop:bg-drawer-overlay backdrop:opacity-[calc(1-var(--drawer-swipe-progress,0))] backdrop:transition-opacity backdrop:duration-[450ms] backdrop:ease-[cubic-bezier(0.32,0.72,0,1)] data-swiping:backdrop:duration-0 data-ending-style:backdrop:duration-[calc(var(--drawer-swipe-strength,1)*400ms)] data-starting-style:backdrop:opacity-0 data-ending-style:backdrop:opacity-0 md:flex md:w-(--sidebar-width) md:overflow-visible md:transition-[left,right,width] md:duration-200 md:ease-linear motion-reduce:transition-none', panel, variantPanel) }}
+                    {{ ...attrs }}
+                >
+                    <div data-slot="sidebar-inner" className={{ classes('flex size-full min-h-0 flex-col bg-sidebar transition-[visibility] duration-200 md:group-data-[collapsible=offcanvas]/sidebar:invisible', inner) }}>
+                        {{ children }}
+                    </div>
+                </dialog>
+            </Drawer>
+        );
+    }
+}
+
+/**
+ * The button that collapses the sidebar, and expands it. On a small screen, it opens the drawer.
+ *
+ * Command+B (Ctrl+B on Windows and Linux) clicks it too. With several triggers in a page, the first
+ * one that shows gets the keys. For other keys, use `shortcut={{ false }}` and `phem:shortcut`.
+ *
+ * @param ?string $handle The `handle` of the SidebarProvider that this trigger is for: by default,
+ *                        the nearest one around it.
+ * @param bool $shortcut Command+B or Ctrl+B clicks the trigger.
+ * @param ?Html $children The icon of the button: by default, a SidebarIcon.
+ */
+#[Component]
+function SidebarTrigger(#[Context] ?SidebarProvider $provider = null, ?string $handle = null, bool $shortcut = true, ?Html $children = null, mixed ...$rest): Node
+{
+    $target = null === $handle ? 'trigger' : null;
+    // A trigger with a handle can be for another provider: the controller gives its state.
+    $expanded = null === $handle && null !== $provider ? ($provider->open ? 'true' : 'false') : null;
+
+    return (
+        <Button
+            data-slot="sidebar-trigger"
+            aria-label="Toggle sidebar"
+            aria-expanded={{ expanded }}
+            aria-keyshortcuts={{ shortcut ? 'Meta+B Control+B' : null }}
+            data-phem-shortcut={{ shortcut ? 'mod+b' : null }}
+            data-phem-sidebar-target={{ target }}
+            data-phem-sidebar-for={{ handle }}
+            className={{ classes('size-control shrink-0 border-transparent bg-transparent p-0') }}
+            {{ ...rest }}
+        >
+            {% if children is not null %}{{ children }}{% else %}<SidebarIcon className="rtl:-scale-x-100" />{% endif %}
+        </Button>
+    );
+}
+
+/**
+ * A line along the edge of the sidebar: a click collapses the sidebar, or expands it. Put it at the
+ * end of the Sidebar.
+ *
+ * It is for the mouse only. Keep a SidebarTrigger in the page, for the keyboard and for a small
+ * screen.
+ *
+ * @param string $title The text that shows when the pointer rests on the rail.
+ */
+#[Component]
+function SidebarRail(string $title = 'Toggle sidebar', mixed ...$rest): Node
+{
+    return (
+        <button
+            data-slot="sidebar-rail"
+            type="button"
+            aria-hidden="true"
+            tabindex="-1"
+            title={{ title }}
+            data-phem-sidebar-target="trigger"
+            className={{ classes("visible absolute inset-y-0 z-20 hidden w-4 -translate-x-1/2 border-0 bg-transparent p-0 outline-none after:absolute after:inset-y-0 after:left-1/2 after:w-0.5 after:content-[''] hover:after:bg-sidebar-border md:block group-data-[side=left]/sidebar:-right-4 group-data-[side=right]/sidebar:left-0 group-data-[side=left]/sidebar:cursor-w-resize group-data-[side=right]/sidebar:cursor-e-resize group-data-[side=left]/sidebar:group-data-[state=collapsed]/sidebar:cursor-e-resize group-data-[side=right]/sidebar:group-data-[state=collapsed]/sidebar:cursor-w-resize") }}
+            {{ ...rest }}
+        />
+    );
+}
+
+/**
+ * The page next to the sidebar: a `<main>`. With an `inset` sidebar, it is a box with space around it.
+ *
+ * @param string $tag The element: `div` when the page has its own `<main>`.
+ * @param ?Html $children The content of the page, with a SidebarTrigger.
+ */
+#[Component]
+function SidebarInset(string $tag = 'main', ?Html $children = null, mixed ...$rest): Node
+{
+    return (
+        <Dynamic
+            data-slot="sidebar-inset"
+            tag={{ tag }}
+            className={{ classes('relative flex w-full min-w-0 flex-1 flex-col bg-background md:group-has-[[data-slot=sidebar][data-variant=inset]]/sidebar-provider:m-2 md:group-has-[[data-slot=sidebar][data-variant=inset]]/sidebar-provider:rounded-popup md:group-has-[[data-slot=sidebar][data-variant=inset]]/sidebar-provider:border md:group-has-[[data-slot=sidebar][data-variant=inset]]/sidebar-provider:border-sidebar-border md:group-has-[[data-slot=sidebar][data-variant=inset][data-side=left]:not([data-collapsible=offcanvas])]/sidebar-provider:ml-0 md:group-has-[[data-slot=sidebar][data-variant=inset][data-side=right]:not([data-collapsible=offcanvas])]/sidebar-provider:mr-0') }}
+            {{ ...rest }}
+        >
+            {{ children }}
+        </Dynamic>
+    );
+}
+
+/**
+ * The top of the sidebar: it stays when the content scrolls.
+ *
+ * @param ?Html $children The content of the header: a logo, a SidebarMenu or a SidebarInput.
+ */
+#[Component]
+function SidebarHeader(?Html $children = null, mixed ...$rest): Node
+{
+    return <div data-slot="sidebar-header" className={{ classes('flex shrink-0 flex-col gap-2 p-2') }} {{ ...rest }}>{{ children }}</div>;
+}
+
+/**
+ * The content of the sidebar, between the header and the footer: it scrolls when it is too high.
+ *
+ * @param ?Html $children The SidebarGroup parts.
+ */
+#[Component]
+function SidebarContent(?Html $children = null, mixed ...$rest): Node
+{
+    return <div data-slot="sidebar-content" className={{ classes('flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto [scrollbar-width:none]') }} {{ ...rest }}>{{ children }}</div>;
+}
+
+/**
+ * The bottom of the sidebar: it stays when the content scrolls.
+ *
+ * @param ?Html $children The content of the footer, for example a SidebarMenu with the menu of the
+ *                        user.
+ */
+#[Component]
+function SidebarFooter(?Html $children = null, mixed ...$rest): Node
+{
+    return <div data-slot="sidebar-footer" className={{ classes('flex shrink-0 flex-col gap-2 p-2') }} {{ ...rest }}>{{ children }}</div>;
+}
+
+/** A line between two parts of the sidebar. */
+#[Component]
+function SidebarSeparator(mixed ...$rest): Node
+{
+    return <Separator data-slot="sidebar-separator" className={{ classes('mx-2 bg-sidebar-border data-[orientation=horizontal]:w-auto') }} {{ ...rest }} />;
+}
+
+/** An Input with the width of the sidebar, for a search. It takes the props of Input. */
+#[Component]
+function SidebarInput(mixed ...$rest): Node
+{
+    return <Input data-slot="sidebar-input" className={{ classes('w-full border-sidebar-border focus:outline-sidebar-ring group-data-[collapsible=icon]/sidebar:hidden') }} {{ ...rest }} />;
+}
+
+/**
+ * A section of the sidebar. For a section that opens and closes, put a Collapsible in it, with the
+ * SidebarGroupLabel and a CollapsiblePanel: the label is then the trigger.
+ */
+#[Component, Provide]
+class SidebarGroup
+{
+    /** The Collapsible around the group: its trigger is not in the group. */
+    #[Context] public ?Collapsible $collapsible = null;
+    /** The parts: a SidebarGroupLabel, a SidebarGroupAction and a SidebarGroupContent. */
+    #[Prop] public ?Html $children = null;
+    #[Prop(rest: true)] public array $attrs = [];
+
+    public function render(): Node
+    {
+        return <div data-slot="sidebar-group" className={{ classes('relative flex w-full min-w-0 shrink-0 flex-col p-2') }} {{ ...attrs }}>{{ children }}</div>;
+    }
+}
+
+/**
+ * The title of a group. In a Collapsible of the group, it is the button that opens the group. It
+ * hides when only the icons of the sidebar show.
+ *
+ * @param ?Html $children The text of the title, with a CaretRightIcon after it in a Collapsible.
+ */
+#[Component]
+function SidebarGroupLabel(#[Context] ?SidebarGroup $group = null, #[Context] ?Collapsible $collapsible = null, ?Html $children = null, mixed ...$rest): Node
+{
+    $trigger = null !== $collapsible && $collapsible !== $group?->collapsible;
+    $attrs = $trigger ? ['type' => 'button', 'disabled' => $collapsible->disabled, ...$collapsible->triggerAttributes()] : [];
+    $look = $trigger ? 'w-full border-0 bg-transparent text-start hover:bg-sidebar-accent hover:text-sidebar-accent-foreground' : '';
+
+    return (
+        <Dynamic
+            data-slot="sidebar-group-label"
+            tag={{ trigger ? 'button' : 'div' }}
+            className={{ classes('group/group-label flex h-8 shrink-0 items-center gap-2 rounded-control px-2 text-xs font-medium text-sidebar-foreground/70 select-none transition-[margin,opacity,visibility] duration-200 ease-linear motion-reduce:transition-none focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-sidebar-ring group-data-[collapsible=icon]/sidebar:invisible group-data-[collapsible=icon]/sidebar:-mt-8 group-data-[collapsible=icon]/sidebar:opacity-0 [&>svg]:size-4 [&>svg]:shrink-0', look) }}
+            {{ ...attrs }}
+            {{ ...rest }}
+        >
+            {{ children }}
+        </Dynamic>
+    );
+}
+
+/**
+ * A button at the end of the title of a group. Give it an `aria-label`.
+ *
+ * @param ?Html $children The icon of the button.
+ */
+#[Component]
+function SidebarGroupAction(?Html $children = null, mixed ...$rest): Node
+{
+    return (
+        <button
+            data-slot="sidebar-group-action"
+            type="button"
+            className={{ classes("absolute end-3 top-3.5 flex size-5 items-center justify-center rounded-control border-0 bg-transparent p-0 text-sidebar-foreground select-none after:absolute after:-inset-2 after:content-[''] md:after:hidden hover:bg-sidebar-accent hover:text-sidebar-accent-foreground data-pressed:bg-sidebar-accent focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-sidebar-ring disabled:pointer-events-none disabled:text-disabled-foreground disabled:opacity-(--disabled-opacity) group-data-[collapsible=icon]/sidebar:hidden [&>svg]:size-4 [&>svg]:shrink-0") }}
+            {{ ...rest }}
+        >
+            {{ children }}
+        </button>
+    );
+}
+
+/**
+ * The content of a group.
+ *
+ * @param ?Html $children The SidebarMenu of the group.
+ */
+#[Component]
+function SidebarGroupContent(?Html $children = null, mixed ...$rest): Node
+{
+    return <div data-slot="sidebar-group-content" className={{ classes('w-full text-sm') }} {{ ...rest }}>{{ children }}</div>;
+}
+
+/**
+ * A list of links and buttons.
+ *
+ * @param ?Html $children The SidebarMenuItem parts.
+ */
+#[Component]
+function SidebarMenu(?Html $children = null, mixed ...$rest): Node
+{
+    return <ul data-slot="sidebar-menu" className={{ classes('m-0 flex w-full min-w-0 list-none flex-col p-0') }} {{ ...rest }}>{{ children }}</ul>;
+}
+
+/**
+ * An item of a menu.
+ *
+ * With a Menu or a Collapsible in the item, its SidebarMenuButton is the trigger. When the
+ * SidebarMenuButton is a link, a SidebarMenuAction is the trigger.
+ */
+#[Component, Provide]
+class SidebarMenuItem
+{
+    /** The Menu around the item: its trigger is not in the item. */
+    #[Context] public ?Menu $menu = null;
+    /** The Collapsible around the item: its trigger is not in the item. */
+    #[Context] public ?Collapsible $collapsible = null;
+    /** The parts: a SidebarMenuButton, and a SidebarMenuAction, a SidebarMenuBadge or a SidebarMenuSub. */
+    #[Prop] public ?Html $children = null;
+    #[Prop(rest: true)] public array $attrs = [];
+
+    /**
+     * The attributes of a button of the item that opens a Menu or a Collapsible of the item.
+     *
+     * @return array<string, string|bool|null>
+     */
+    public function triggerAttributes(?Menu $menu, ?Collapsible $collapsible): array
+    {
+        if (null !== $menu && $menu !== $this->menu) {
+            return ['disabled' => $menu->disabled, ...$menu->target('trigger')];
+        }
+
+        if (null !== $collapsible && $collapsible !== $this->collapsible) {
+            return ['disabled' => $collapsible->disabled, ...$collapsible->triggerAttributes()];
+        }
+
+        return [];
+    }
+
+    public function render(): Node
+    {
+        return <li data-slot="sidebar-menu-item" className={{ classes('group/menu-item relative') }} {{ ...attrs }}>{{ children }}</li>;
+    }
+}
+
+/**
+ * A link or a button of a menu, with an icon and a text. Put the text in a `<span>`: a long text is
+ * cut, and only the icon shows in a sidebar that is collapsed to its icons.
+ *
+ * In a Menu or a Collapsible of the item, a button with no `href` is the trigger. For a Popover, give
+ * it `data-phem-popover-target="trigger"`.
+ *
+ * On a small screen, a link closes the drawer when its page opens. For a button that changes the page
+ * in place, use `closeOnClick`.
+ *
+ * @param ?string $href The URL of a link: with none, it is a button.
+ * @param bool $current The link of the current page: it gets `aria-current="page"`.
+ * @param ?string $tooltip A text that shows next to the icon, in a sidebar that is collapsed to its
+ *                         icons.
+ * @param SidebarMenuButtonVariant $variant The look: `default`, or `outline`, with a border.
+ * @param SidebarMenuButtonSize $size The size: `default`, `sm` or `lg`.
+ * @param bool $disabled The user can't use the button.
+ * @param bool $closeOnClick On a small screen, a click closes the drawer.
+ * @param ?Html $children The icon and the text.
+ */
+#[Component]
+function SidebarMenuButton(
+    #[Context] ?SidebarMenuItem $item = null,
+    #[Context] ?Sidebar $sidebar = null,
+    #[Context] ?Menu $menu = null,
+    #[Context] ?Collapsible $collapsible = null,
+    ?string $href = null,
+    bool $current = false,
+    ?string $tooltip = null,
+    SidebarMenuButtonVariant $variant = SidebarMenuButtonVariant::Default,
+    SidebarMenuButtonSize $size = SidebarMenuButtonSize::Default,
+    bool $disabled = false,
+    bool $closeOnClick = false,
+    ?Html $children = null,
+    mixed ...$rest,
+): Node {
+    $link = null !== $href;
+    $trigger = $link ? [] : ($item?->triggerAttributes($menu, $collapsible) ?? []);
+    $disabled = $disabled || true === ($trigger['disabled'] ?? false);
+    unset($trigger['disabled']);
+
+    // The button is the trigger of its tooltip. Its own text names it: the tooltip is for the eyes only.
+    $hint = null === $tooltip ? [] : [
+        'data-controller' => 'phem-tooltip',
+        'data-phem-tooltip-side-value' => SidebarSide::Right === $sidebar?->side ? 'left' : 'right',
+        'data-phem-tooltip-side-offset-value' => 8,
+        'data-phem-tooltip-delay-value' => 0,
+    ];
+
+    return (
+        <Dynamic
+            data-slot="sidebar-menu-button"
+            tag={{ link ? 'a' : 'button' }}
+            type={{ link ? null : 'button' }}
+            href={{ disabled ? null : href }}
+            disabled={{ not link and disabled }}
+            aria-disabled={{ link and disabled ? 'true' : null }}
+            aria-current={{ current ? 'page' : null }}
+            data-current={{ current ? '' : null }}
+            data-size={{ size.value }}
+            data-phem-dialog-target={{ closeOnClick ? 'close' : null }}
+            className={{ classes('group/menu-button flex w-full cursor-default items-center gap-2 overflow-hidden rounded-control p-2 text-start leading-4 font-normal text-sidebar-foreground no-underline select-none [a&]:cursor-pointer transition-[width,height,padding] motion-reduce:transition-none hover:bg-sidebar-accent hover:text-sidebar-accent-foreground data-current:bg-sidebar-accent data-current:font-medium data-current:text-sidebar-accent-foreground data-pressed:bg-sidebar-accent data-pressed:text-sidebar-accent-foreground focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-sidebar-ring disabled:pointer-events-none disabled:text-disabled-foreground disabled:opacity-(--disabled-opacity) aria-disabled:pointer-events-none aria-disabled:text-disabled-foreground aria-disabled:opacity-(--disabled-opacity) group-has-data-[slot=sidebar-menu-action]/menu-item:pe-8 group-has-data-[slot=sidebar-menu-badge]/menu-item:pe-8 group-data-[collapsible=icon]/sidebar:size-8 [&>span:not([popover])]:truncate [&>svg]:size-4 [&>svg]:shrink-0', variant.classes(), size.classes()) }}
+            {{ ...hint }}
+            {{ ...trigger }}
+            {{ ...rest }}
+        >
+            {{ children }}
+            {% if tooltip is not null %}<TooltipPopup aria-hidden="true" className="pointer-events-none [[data-slot=sidebar][data-state=expanded]_&]:hidden">{{ tooltip }}</TooltipPopup>{% endif %}
+        </Dynamic>
+    );
+}
+
+/**
+ * A button at the end of an item, next to its SidebarMenuButton. Give it an `aria-label`.
+ *
+ * In a Menu or a Collapsible of the item, it is the trigger.
+ *
+ * @param bool $showOnHover On a large screen, the button shows only while the pointer or the focus is
+ *                          on the item, or while its menu is open.
+ * @param bool $disabled The user can't use the button.
+ * @param ?Html $children The icon of the button.
+ */
+#[Component]
+function SidebarMenuAction(
+    #[Context] ?SidebarMenuItem $item = null,
+    #[Context] ?Menu $menu = null,
+    #[Context] ?Collapsible $collapsible = null,
+    bool $showOnHover = false,
+    bool $disabled = false,
+    ?Html $children = null,
+    mixed ...$rest,
+): Node {
+    $trigger = $item?->triggerAttributes($menu, $collapsible) ?? [];
+    $disabled = $disabled || true === ($trigger['disabled'] ?? false);
+    unset($trigger['disabled']);
+    $hover = $showOnHover ? 'md:opacity-0 md:group-focus-within/menu-item:opacity-100 md:group-hover/menu-item:opacity-100 md:data-pressed:opacity-100' : '';
+
+    return (
+        <button
+            data-slot="sidebar-menu-action"
+            type="button"
+            disabled={{ disabled }}
+            className={{ classes("group/menu-action absolute end-1 top-1.5 flex size-5 items-center justify-center rounded-control border-0 bg-transparent p-0 text-sidebar-foreground select-none after:absolute after:-inset-2 after:content-[''] md:after:hidden hover:bg-sidebar-border/15 hover:text-sidebar-accent-foreground data-pressed:bg-sidebar-border/15 focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-sidebar-ring disabled:pointer-events-none disabled:text-disabled-foreground disabled:opacity-(--disabled-opacity) group-has-[[data-slot=sidebar-menu-button][data-size=sm]]/menu-item:top-1 group-has-[[data-slot=sidebar-menu-button][data-size=lg]]/menu-item:top-3.5 group-data-[collapsible=icon]/sidebar:hidden [&>svg]:size-4 [&>svg]:shrink-0", hover) }}
+            {{ ...trigger }}
+            {{ ...rest }}
+        >
+            {{ children }}
+        </button>
+    );
+}
+
+/**
+ * A number or a short text at the end of an item, next to its SidebarMenuButton.
+ *
+ * @param ?Html $children The text of the badge.
+ */
+#[Component]
+function SidebarMenuBadge(?Html $children = null, mixed ...$rest): Node
+{
+    return <div data-slot="sidebar-menu-badge" className={{ classes('pointer-events-none absolute end-1 top-1.5 flex h-5 min-w-5 items-center justify-center rounded-control px-1 text-xs font-medium text-sidebar-foreground tabular-nums select-none group-has-[[data-slot=sidebar-menu-button][data-size=sm]]/menu-item:top-1 group-has-[[data-slot=sidebar-menu-button][data-size=lg]]/menu-item:top-3.5 group-data-[collapsible=icon]/sidebar:hidden') }} {{ ...rest }}>{{ children }}</div>;
+}
+
+/**
+ * A placeholder of an item, that shows while the menu loads.
+ *
+ * @param bool $showIcon Shows the placeholder of an icon before the text.
+ * @param string $width The width of the text: give each item its own, for the look of a list.
+ */
+#[Component]
+function SidebarMenuSkeleton(bool $showIcon = false, string $width = '70%', mixed ...$rest): Node
+{
+    return (
+        <div data-slot="sidebar-menu-skeleton" className={{ classes('flex h-8 items-center gap-2 px-2') }} {{ ...rest }}>
+            {% if showIcon %}<Skeleton className="size-4 shrink-0" />{% endif %}
+            <Skeleton className="h-4 max-w-(--skeleton-width) flex-1 group-data-[collapsible=icon]/sidebar:hidden" style="--skeleton-width: {{ width }}" />
+        </div>
+    );
+}
+
+/**
+ * A list of links under an item. It hides when only the icons of the sidebar show.
+ *
+ * @param ?Html $children The SidebarMenuSubItem parts.
+ */
+#[Component]
+function SidebarMenuSub(?Html $children = null, mixed ...$rest): Node
+{
+    return <ul data-slot="sidebar-menu-sub" className={{ classes('m-0 ms-4 flex min-w-0 list-none flex-col gap-1 border-s border-sidebar-border py-0.5 ps-2 pe-0 group-data-[collapsible=icon]/sidebar:hidden') }} {{ ...rest }}>{{ children }}</ul>;
+}
+
+/**
+ * An item of a submenu.
+ *
+ * @param ?Html $children The SidebarMenuSubButton.
+ */
+#[Component]
+function SidebarMenuSubItem(?Html $children = null, mixed ...$rest): Node
+{
+    return <li data-slot="sidebar-menu-sub-item" className={{ classes('relative') }} {{ ...rest }}>{{ children }}</li>;
+}
+
+/**
+ * A link or a button of a submenu.
+ *
+ * @param ?string $href The URL of a link: with none, it is a button.
+ * @param bool $current The link of the current page: it gets `aria-current="page"`.
+ * @param SidebarMenuSubButtonSize $size The size of the text: `md` or `sm`.
+ * @param bool $disabled The user can't use the button.
+ * @param bool $closeOnClick On a small screen, a click closes the drawer.
+ * @param ?Html $children The text, in a `<span>`, with an icon before it when it has one.
+ */
+#[Component]
+function SidebarMenuSubButton(
+    ?string $href = null,
+    bool $current = false,
+    SidebarMenuSubButtonSize $size = SidebarMenuSubButtonSize::Md,
+    bool $disabled = false,
+    bool $closeOnClick = false,
+    ?Html $children = null,
+    mixed ...$rest,
+): Node {
+    $link = null !== $href;
+
+    return (
+        <Dynamic
+            data-slot="sidebar-menu-sub-button"
+            tag={{ link ? 'a' : 'button' }}
+            type={{ link ? null : 'button' }}
+            href={{ disabled ? null : href }}
+            disabled={{ not link and disabled }}
+            aria-disabled={{ link and disabled ? 'true' : null }}
+            aria-current={{ current ? 'page' : null }}
+            data-current={{ current ? '' : null }}
+            data-phem-dialog-target={{ closeOnClick ? 'close' : null }}
+            className={{ classes('flex h-7 w-full min-w-0 cursor-default items-center gap-2 overflow-hidden rounded-control border-0 bg-transparent px-2 text-start leading-4 font-normal text-sidebar-foreground no-underline select-none [a&]:cursor-pointer hover:bg-sidebar-accent hover:text-sidebar-accent-foreground data-current:bg-sidebar-accent data-current:text-sidebar-accent-foreground focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-sidebar-ring disabled:pointer-events-none disabled:text-disabled-foreground disabled:opacity-(--disabled-opacity) aria-disabled:pointer-events-none aria-disabled:text-disabled-foreground aria-disabled:opacity-(--disabled-opacity) [&>span]:truncate [&>svg]:size-4 [&>svg]:shrink-0', size.classes()) }}
+            {{ ...rest }}
+        >
+            {{ children }}
+        </Dynamic>
+    );
+}

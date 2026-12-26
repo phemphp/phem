@@ -115,6 +115,19 @@ describe("phem_persist", () => {
     expect(fetchRequest("/list", { target: document.querySelector("turbo-frame a") })[PERSIST_HEADER]).toBe(persistHeader())
   })
 
+  it("clones the page for the cache of Turbo before the morph changes it", async () => {
+    document.body.innerHTML = layout('{"collapsed":true}', { content: "Home" })
+    const { event } = beforeRender(body(layout('{"collapsed":true}', { content: "Settings" })))
+
+    // As Turbo: the timer of the clone starts before the render.
+    let clone
+    setTimeout(() => (clone = document.body.cloneNode(true)))
+    await event.detail.render(document.body, event.detail.newBody)
+
+    expect(clone.textContent).toContain("Home")
+    expect(document.body.textContent).toContain("Settings")
+  })
+
   it("sets the render of a visit to a page with the same persistent elements: a morph with matching ids", async () => {
     document.body.innerHTML = layout('{"collapsed":true}')
     const kept = document.querySelector("[data-phem-persist]")

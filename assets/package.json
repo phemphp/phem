@@ -108,6 +108,12 @@
                 "fetch": "lazy",
                 "enabled": false
             },
+            "sidebar": {
+                "name": "phem-sidebar",
+                "main": "dist/phem_sidebar_controller.js",
+                "fetch": "lazy",
+                "enabled": false
+            },
             "sortable": {
                 "name": "phem-sortable",
                 "main": "dist/phem_sortable_controller.js",

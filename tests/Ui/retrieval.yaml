@@ -40,6 +40,10 @@
   expect: [Phem\Ui\Command]
 - query: command menu that opens with a keyboard shortcut
   expect: [Phem\Ui\CommandDialog]
+- query: sidebar
+  expect: [Phem\Ui\Sidebar, Phem\Ui\SidebarProvider]
+- query: app layout with a collapsible side navigation
+  expect: [Phem\Ui\SidebarProvider]
 - query: autocomplete search input
   expect: [Phem\Ui\Autocomplete]
 - query: combobox with multiple choices
@@ -134,6 +138,8 @@
   expect: [Phem\Ui\Examples\MenuCheckboxDemo]
 - query: open a menu on hover
   expect: [Phem\Ui\Examples\MenuHoverDemo]
+- query: sidebar with submenus
+  expect: [Phem\Ui\Examples\SidebarSubmenuDemo]
 - query: toast with an undo action
   expect: [Phem\Ui\Examples\ToastUndoDemo]
 - query: toast while a promise loads

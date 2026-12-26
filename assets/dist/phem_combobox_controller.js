@@ -1994,9 +1994,14 @@ export default class PhemComboboxController extends Controller {
   }
 
   // With `autoHighlight="always"`, an inline list in a closed dialog keeps the highlight on its first
-  // item, also when a server render changes the items (a command that closes the dialog).
+  // item, also when a server render changes the items (a command that closes the dialog). A closed
+  // `<dialog>` that the CSS shows in the page (a sidebar, phem_sidebar_controller.js) does not count.
   get #firstInClosedDialog() {
-    return this.#inline && this.autoHighlightValue === "always" && this.element.closest("dialog")?.open === false
+    if (!this.#inline || this.autoHighlightValue !== "always") return false
+
+    const dialog = this.element.closest("dialog")
+
+    return dialog?.open === false && dialog.checkVisibility?.() !== true
   }
 
   // A new text gives the highlight to the first item of the answer of the server.

@@ -32,6 +32,10 @@
                 "enabled": true,
                 "fetch": "eager"
             },
+            "sidebar": {
+                "enabled": true,
+                "fetch": "eager"
+            },
             "sortable": {
                 "enabled": true,
                 "fetch": "eager"

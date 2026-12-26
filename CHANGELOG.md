@@ -8,6 +8,27 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- A `Sidebar` component in the Base UI components (`Phem\Ui\Sidebar`): the side navigation of an app
+  layout. Base UI has none, so it follows the Sidebar of shadcn/ui. A `SidebarProvider` holds the
+  `Sidebar` and the page (`SidebarInset`), and a `SidebarTrigger`, the `SidebarRail` or Command+B (Ctrl+B)
+  collapses the sidebar: out of the window, or to its icons with `collapsible="icon"`. On a small screen,
+  it is a drawer. The `cookie` prop keeps the state between the pages, with no flash. The other parts are
+  `SidebarHeader`, `SidebarContent`, `SidebarFooter`, `SidebarGroup`, `SidebarGroupLabel`,
+  `SidebarGroupAction`, `SidebarGroupContent`, `SidebarMenu`, `SidebarMenuItem`, `SidebarMenuButton`,
+  `SidebarMenuAction`, `SidebarMenuBadge`, `SidebarMenuSkeleton`, `SidebarMenuSub`,
+  `SidebarMenuSubItem`, `SidebarMenuSubButton`, `SidebarInput` and `SidebarSeparator`. In a `Menu` or a
+  `Collapsible` of an item, the button of the item is the trigger.
+- A `phem-sidebar` controller: collapses the panel of a layout, keeps the state in a cookie, and opens
+  the panel as a `phem-dialog` drawer on a small screen. Enable `sidebar` in `assets/controllers.json`.
+- The `--sidebar`, `--sidebar-foreground`, `--sidebar-accent`, `--sidebar-accent-foreground`,
+  `--sidebar-border` and `--sidebar-ring` variables of the theme, with the names of shadcn/ui. By
+  default, they come from the colors of the page. A `SidebarIcon` in the icons.
+- A `Collapsible` in a `Sidebar` has the width of the sidebar and no minimum height.
+- Fixed the Back button between two pages with the same persistent layout: when the state of the layout
+  did not change, it showed the content of the page before it, at the URL of the old page.
+- Fixed a dialog in a closed `<dialog>` that the CSS shows in the page: `phem-dialog` does not count it
+  as a nested dialog. An inline `phem-combobox` list in such a `<dialog>` keeps its highlight.
+
 ## 0.35.0 (2026-12-26)
 
 - A `Command` component in the Base UI components (`Phem\Ui\Command`): a command palette, a search field

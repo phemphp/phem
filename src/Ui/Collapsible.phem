@@ -17,12 +17,30 @@ class Collapsible
     #[Prop] public bool $defaultOpen = false;
     /** Disables the trigger: the panel doesn't open or close. */
     #[Prop] public bool $disabled = false;
+    /** In a Sidebar, the collapsible has the size of its content. */
+    #[Context] public ?Sidebar $sidebar = null;
     /** The CollapsibleTrigger and the CollapsiblePanel. */
     #[Prop] public ?Html $children = null;
     #[Prop(rest: true)] public array $attrs = [];
 
+    /**
+     * The attributes of a trigger: its target and its state.
+     *
+     * @return array<string, string|null>
+     */
+    public function triggerAttributes(): array
+    {
+        return [
+            'aria-expanded' => $this->defaultOpen ? 'true' : 'false',
+            'data-panel-open' => $this->defaultOpen ? '' : null,
+            'data-phem-collapsible-target' => 'trigger',
+        ];
+    }
+
     public function render(): Node
     {
+        $size = null === $this->sidebar ? 'min-h-36 w-48' : 'w-full min-w-0';
+
         return (
             <div
                 data-slot="collapsible"
@@ -31,7 +49,7 @@ class Collapsible
                 data-open={{ defaultOpen ? '' : null }}
                 data-closed={{ defaultOpen ? null : '' }}
                 data-disabled={{ disabled ? '' : null }}
-                className={{ classes('flex min-h-36 w-48 flex-col justify-center text-foreground') }}
+                className={{ classes('flex flex-col justify-center text-foreground', size) }}
                 {{ ...attrs }}
             >
                 {{ children }}
@@ -48,17 +66,15 @@ class Collapsible
 #[Component]
 function CollapsibleTrigger(#[Context] Collapsible $collapsible, ?Html $children = null, mixed ...$rest): Node
 {
-    $open = $collapsible->defaultOpen;
     $disabled = $collapsible->disabled;
+    $trigger = $collapsible->triggerAttributes();
 
     return (
         <Button
             data-slot="collapsible-trigger"
             disabled={{ disabled }}
-            aria-expanded={{ open ? 'true' : 'false' }}
-            data-panel-open={{ open ? '' : null }}
-            data-phem-collapsible-target="trigger"
             className={{ classes('group justify-between pl-3 pr-2') }}
+            {{ ...trigger }}
             {{ ...rest }}
         >
             {{ children }}

@@ -1,0 +1,357 @@
+<?phem
+
+namespace Phem\Ui\Examples;
+
+use Phem\Attribute\{Component, State};
+use Phem\Node;
+use Phem\Ui\{Collapsible, Menu, Sidebar, SidebarGroup, SidebarMenuItem, SidebarProvider};
+
+use function Phem\Ui\{CaretRightIcon, CaretUpDownIcon, CollapsiblePanel, DotsIcon, MenuItem, MenuPopup, MenuSeparator, PlusIcon, SidebarContent, SidebarFooter, SidebarGroupAction, SidebarGroupContent, SidebarGroupLabel, SidebarHeader, SidebarInput, SidebarInset, SidebarMenu, SidebarMenuAction, SidebarMenuBadge, SidebarMenuButton, SidebarMenuSkeleton, SidebarMenuSub, SidebarMenuSubButton, SidebarMenuSubItem, SidebarRail, SidebarTrigger};
+
+// The icons of the links: the paths of an `<svg>` of 16 px.
+const SIDEBAR_ICONS = [
+    'home' => 'M2 7.5 8 2.5l6 5v6h-4v-4H6v4H2z',
+    'inbox' => 'M2 9.5 4 3h8l2 6.5V13H2zm0 0h3.5l1 1.5h3l1-1.5H14',
+    'calendar' => 'M2.5 3.5h11v10h-11zm0 3h11M5.5 2v3m5-3v3',
+    'search' => 'M11.5 7a4.5 4.5 0 1 1-9 0 4.5 4.5 0 0 1 9 0Zm-1.3 3.2 3.3 3.3',
+    'settings' => 'M2 4.5h6m4 0h2M8 3v3h4V3zM2 11.5h2m4 0h6M4 10v3h4v-3z',
+];
+
+/**
+ * A side navigation for the layout of an app.
+ *
+ * The hero: a sidebar that collapses to its icons. The box around each example keeps the sidebar in
+ * the example: an app does not need it.
+ */
+#[Component]
+function SidebarHeroDemo(): Node
+{
+    $links = ['Home' => 'home', 'Inbox' => 'inbox', 'Calendar' => 'calendar', 'Search' => 'search', 'Settings' => 'settings'];
+
+    return (
+        <div className="relative h-96 w-full overflow-hidden border border-border contain-layout">
+            <SidebarProvider className="h-full min-h-0">
+                <Sidebar collapsible="icon">
+                    <SidebarContent>
+                        <SidebarGroup>
+                            <SidebarGroupLabel>Application</SidebarGroupLabel>
+                            <SidebarGroupContent>
+                                <nav aria-label="Application">
+                                    <SidebarMenu>
+                                        {% for name, icon in links %}
+                                            <SidebarMenuItem key={{ name }}>
+                                                <SidebarMenuButton href="/{{ icon }}" current={{ name == 'Home' }} tooltip={{ name }}>
+                                                    <SidebarDemoIcon name={{ icon }} />
+                                                    <span>{{ name }}</span>
+                                                </SidebarMenuButton>
+                                                {% if name == 'Inbox' %}<SidebarMenuBadge>12</SidebarMenuBadge>{% endif %}
+                                            </SidebarMenuItem>
+                                        {% endfor %}
+                                    </SidebarMenu>
+                                </nav>
+                            </SidebarGroupContent>
+                        </SidebarGroup>
+                    </SidebarContent>
+                    <SidebarRail />
+                </Sidebar>
+                <SidebarInset tag="div">
+                    <header className="flex items-center gap-2 border-b border-border p-2">
+                        <SidebarTrigger />
+                        <span className="text-sm font-bold">Home</span>
+                    </header>
+                    <p className="p-4 text-sm">Press the button, the edge of the sidebar, or Command+B (Ctrl+B).</p>
+                </SidebarInset>
+            </SidebarProvider>
+        </div>
+    );
+}
+
+/**
+ * Off canvas: the sidebar slides out of the window.
+ *
+ * By default, a collapsed sidebar is out of the window, and its links do not take the focus. This
+ * one starts collapsed, with `defaultOpen={{ false }}`.
+ */
+#[Component]
+function SidebarOffcanvasDemo(): Node
+{
+    return (
+        <div className="relative h-72 w-full overflow-hidden border border-border contain-layout">
+            <SidebarProvider defaultOpen={{ false }} className="h-full min-h-0">
+                <Sidebar>
+                    <SidebarContent>
+                        <SidebarGroup>
+                            <SidebarGroupLabel>Library</SidebarGroupLabel>
+                            <SidebarMenu>
+                                {% for name in ['Playlists', 'Albums', 'Artists'] %}
+                                    <SidebarMenuItem key={{ name }}>
+                                        <SidebarMenuButton href="/{{ name|lower }}"><span>{{ name }}</span></SidebarMenuButton>
+                                    </SidebarMenuItem>
+                                {% endfor %}
+                            </SidebarMenu>
+                        </SidebarGroup>
+                    </SidebarContent>
+                </Sidebar>
+                <SidebarInset tag="div" className="p-2">
+                    <SidebarTrigger shortcut={{ false }} />
+                </SidebarInset>
+            </SidebarProvider>
+        </div>
+    );
+}
+
+/**
+ * Submenus: links that open under an item.
+ *
+ * Put a Collapsible in the SidebarMenuItem: the SidebarMenuButton opens it. A Collapsible in a
+ * SidebarGroup makes its SidebarGroupLabel the button that opens the group.
+ */
+#[Component]
+function SidebarSubmenuDemo(): Node
+{
+    $sections = [
+        'Playground' => ['icon' => 'home', 'open' => true, 'links' => ['History', 'Starred']],
+        'Documentation' => ['icon' => 'inbox', 'open' => false, 'links' => ['Introduction', 'Get started', 'Tutorials']],
+    ];
+
+    return (
+        <div className="relative h-96 w-full overflow-hidden border border-border contain-layout">
+            <SidebarProvider className="h-full min-h-0">
+                <Sidebar>
+                    <SidebarContent>
+                        <SidebarGroup>
+                            <SidebarGroupLabel>Platform</SidebarGroupLabel>
+                            <SidebarMenu>
+                                {% for name, section in sections %}
+                                    <SidebarMenuItem key={{ name }}>
+                                        <Collapsible defaultOpen={{ section.open }}>
+                                            <SidebarMenuButton>
+                                                <SidebarDemoIcon name={{ section.icon }} />
+                                                <span>{{ name }}</span>
+                                                <CaretRightIcon className="ms-auto transition-transform group-data-panel-open/menu-button:rotate-90" />
+                                            </SidebarMenuButton>
+                                            <CollapsiblePanel>
+                                                <SidebarMenuSub>
+                                                    {% for link in section.links %}
+                                                        <SidebarMenuSubItem key={{ link }}>
+                                                            <SidebarMenuSubButton href="/docs" current={{ link == 'Starred' }}><span>{{ link }}</span></SidebarMenuSubButton>
+                                                        </SidebarMenuSubItem>
+                                                    {% endfor %}
+                                                </SidebarMenuSub>
+                                            </CollapsiblePanel>
+                                        </Collapsible>
+                                    </SidebarMenuItem>
+                                {% endfor %}
+                            </SidebarMenu>
+                        </SidebarGroup>
+                        <SidebarGroup>
+                            <Collapsible defaultOpen>
+                                <SidebarGroupLabel>
+                                    Help
+                                    <CaretRightIcon className="ms-auto transition-transform group-data-panel-open/group-label:rotate-90" />
+                                </SidebarGroupLabel>
+                                <CollapsiblePanel>
+                                    <SidebarMenu>
+                                        <SidebarMenuItem><SidebarMenuButton href="/support"><span>Support</span></SidebarMenuButton></SidebarMenuItem>
+                                        <SidebarMenuItem><SidebarMenuButton href="/feedback"><span>Feedback</span></SidebarMenuButton></SidebarMenuItem>
+                                    </SidebarMenu>
+                                </CollapsiblePanel>
+                            </Collapsible>
+                        </SidebarGroup>
+                    </SidebarContent>
+                </Sidebar>
+                <SidebarInset tag="div" className="p-2">
+                    <SidebarTrigger shortcut={{ false }} />
+                </SidebarInset>
+            </SidebarProvider>
+        </div>
+    );
+}
+
+/**
+ * Menus: a menu for an item, and a menu for the user in the footer.
+ *
+ * A Menu in the SidebarMenuItem opens from its SidebarMenuButton. When the SidebarMenuButton is a
+ * link, the menu opens from the SidebarMenuAction next to it.
+ */
+#[Component]
+function SidebarMenusDemo(): Node
+{
+    return (
+        <div className="relative h-96 w-full overflow-hidden border border-border contain-layout">
+            <SidebarProvider className="h-full min-h-0">
+                <Sidebar collapsible="icon">
+                    <SidebarHeader>
+                        <SidebarInput type="search" aria-label="Search the projects" placeholder="Search" />
+                    </SidebarHeader>
+                    <SidebarContent>
+                        <SidebarGroup>
+                            <SidebarGroupLabel>Projects</SidebarGroupLabel>
+                            <SidebarGroupAction aria-label="Add a project"><PlusIcon /></SidebarGroupAction>
+                            <SidebarMenu>
+                                {% for name, icon in { 'Design': 'home', 'Marketing': 'inbox', 'Travel': 'calendar' } %}
+                                    <SidebarMenuItem key={{ name }}>
+                                        <Menu side="right" align="start">
+                                            <SidebarMenuButton href="/projects" tooltip={{ name }}>
+                                                <SidebarDemoIcon name={{ icon }} />
+                                                <span>{{ name }}</span>
+                                            </SidebarMenuButton>
+                                            <SidebarMenuAction aria-label="More for {{ name }}" showOnHover><DotsIcon /></SidebarMenuAction>
+                                            <MenuPopup>
+                                                <MenuItem>Share</MenuItem>
+                                                <MenuItem>Rename</MenuItem>
+                                                <MenuSeparator />
+                                                <MenuItem>Delete</MenuItem>
+                                            </MenuPopup>
+                                        </Menu>
+                                    </SidebarMenuItem>
+                                {% endfor %}
+                            </SidebarMenu>
+                        </SidebarGroup>
+                    </SidebarContent>
+                    <SidebarFooter>
+                        <SidebarMenu>
+                            <SidebarMenuItem>
+                                <Menu side="top" align="start">
+                                    <SidebarMenuButton size="lg" aria-label="Ada Lovelace, account">
+                                        <span className="flex size-8 shrink-0 items-center justify-center rounded-control bg-primary text-xs text-primary-foreground">AL</span>
+                                        <span>Ada Lovelace</span>
+                                        <CaretUpDownIcon className="ms-auto" />
+                                    </SidebarMenuButton>
+                                    <MenuPopup>
+                                        <MenuItem>Account</MenuItem>
+                                        <MenuItem>Billing</MenuItem>
+                                        <MenuItem>Log out</MenuItem>
+                                    </MenuPopup>
+                                </Menu>
+                            </SidebarMenuItem>
+                        </SidebarMenu>
+                    </SidebarFooter>
+                </Sidebar>
+                <SidebarInset tag="div" className="p-2">
+                    <SidebarTrigger shortcut={{ false }} />
+                </SidebarInset>
+            </SidebarProvider>
+        </div>
+    );
+}
+
+/**
+ * Inset: the page is a box next to the sidebar.
+ *
+ * With `variant="floating"`, the sidebar is the box. `side="right"` puts the sidebar on the right.
+ */
+#[Component]
+function SidebarInsetDemo(): Node
+{
+    return (
+        <div className="relative h-72 w-full overflow-hidden border border-border contain-layout">
+            <SidebarProvider className="h-full min-h-0">
+                <Sidebar variant="inset">
+                    <SidebarContent>
+                        <SidebarGroup>
+                            <SidebarGroupLabel>Account</SidebarGroupLabel>
+                            <SidebarMenu>
+                                {% for name in ['Profile', 'Security', 'Billing'] %}
+                                    <SidebarMenuItem key={{ name }}>
+                                        <SidebarMenuButton href="/{{ name|lower }}" current={{ name == 'Profile' }}><span>{{ name }}</span></SidebarMenuButton>
+                                    </SidebarMenuItem>
+                                {% endfor %}
+                            </SidebarMenu>
+                        </SidebarGroup>
+                    </SidebarContent>
+                </Sidebar>
+                <SidebarInset tag="div" className="p-2">
+                    <SidebarTrigger shortcut={{ false }} />
+                </SidebarInset>
+            </SidebarProvider>
+        </div>
+    );
+}
+
+/**
+ * Sections in place: a button of the menu changes the page with an event.
+ *
+ * On a small screen, `closeOnClick` closes the drawer after the choice. A link does not need it: its
+ * page opens with the drawer closed.
+ */
+#[Component]
+final class SidebarSectionsDemo
+{
+    private const array SECTIONS = ['general' => 'General', 'members' => 'Members', 'billing' => 'Billing'];
+
+    #[State] public string $section = 'general';
+
+    public function show(string $section): void
+    {
+        if (isset(self::SECTIONS[$section])) {
+            $this->section = $section;
+        }
+    }
+
+    public function render(): Node
+    {
+        $sections = self::SECTIONS;
+
+        return (
+            <div className="relative h-72 w-full overflow-hidden border border-border contain-layout">
+                <SidebarProvider className="h-full min-h-0">
+                    <Sidebar side="right" variant="floating">
+                        <SidebarContent>
+                            <SidebarGroup>
+                                <SidebarGroupLabel>Settings</SidebarGroupLabel>
+                                <SidebarMenu>
+                                    {% for key, name in sections %}
+                                        <SidebarMenuItem key={{ key }}>
+                                            <SidebarMenuButton current={{ key == section }} closeOnClick onClick={{ show(key) }}><span>{{ name }}</span></SidebarMenuButton>
+                                        </SidebarMenuItem>
+                                    {% endfor %}
+                                </SidebarMenu>
+                            </SidebarGroup>
+                        </SidebarContent>
+                    </Sidebar>
+                    <SidebarInset tag="div" className="gap-2 p-2">
+                        <SidebarTrigger shortcut={{ false }} />
+                        <p role="status" className="px-2 text-sm">{{ sections[section] }} settings</p>
+                    </SidebarInset>
+                </SidebarProvider>
+            </div>
+        );
+    }
+}
+
+/**
+ * Skeleton: a menu that loads.
+ *
+ * Show SidebarMenuSkeleton parts in the fallback of a Suspense. With `collapsible="none"`, the
+ * sidebar does not collapse and is no drawer: it is a column of the page.
+ */
+#[Component]
+function SidebarSkeletonDemo(): Node
+{
+    return (
+        <SidebarProvider className="min-h-0 w-auto border border-border">
+            <Sidebar collapsible="none">
+                <SidebarContent>
+                    <SidebarGroup>
+                        <SidebarGroupLabel>Projects</SidebarGroupLabel>
+                        <SidebarMenu aria-busy="true" aria-label="The projects load">
+                            {% for width in ['70%', '55%', '85%', '60%'] %}
+                                <SidebarMenuItem key={{ width }}><SidebarMenuSkeleton showIcon width={{ width }} /></SidebarMenuItem>
+                            {% endfor %}
+                        </SidebarMenu>
+                    </SidebarGroup>
+                </SidebarContent>
+            </Sidebar>
+        </SidebarProvider>
+    );
+}
+
+// An icon of a link.
+#[Component]
+function SidebarDemoIcon(string $name): Node
+{
+    $path = SIDEBAR_ICONS[$name];
+
+    return <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor"><path d={{ path }} /></svg>;
+}

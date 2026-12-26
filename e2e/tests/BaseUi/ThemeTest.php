@@ -144,7 +144,8 @@ final class ThemeTest extends BaseUiTestCase
 
     /**
      * The colors of the theme on the page, and transparent. `--accent-active` is a mix of
-     * `--accent` and `--foreground`. A destructive badge has 10% of `--destructive`
+     * `--accent` and `--foreground`, and the defaults of `--sidebar` and `--sidebar-accent` are mixes
+     * of `--background` and `--foreground`. A destructive badge has 10% of `--destructive`
      * (`bg-destructive/10`), and the footer of a card has 50% of `--muted` (`bg-muted/50`).
      *
      * @return list<string>
@@ -154,6 +155,8 @@ final class ThemeTest extends BaseUiTestCase
         $colors = [
             'rgba(0, 0, 0, 0)',
             $page->evaluate(self::PROBE, 'color-mix(in oklab, var(--accent), var(--foreground) 10%)'),
+            $page->evaluate(self::PROBE, 'color-mix(in oklab, var(--background), var(--foreground) 3%)'),
+            $page->evaluate(self::PROBE, 'color-mix(in oklab, var(--background), var(--foreground) 9%)'),
             $page->evaluate(self::PROBE, 'color-mix(in oklab, var(--destructive) 10%, transparent)'),
             $page->evaluate(self::PROBE, 'color-mix(in oklab, var(--muted) 50%, transparent)'),
         ];
