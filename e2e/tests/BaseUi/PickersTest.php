@@ -1412,14 +1412,26 @@ final class PickersTest extends BaseUiTestCase
         expect($viewport('undo')->getByText('Action undone'))->toBeVisible();
         expect($viewport('undo')->getByText('Action performed'))->toHaveCount(0);
 
-        // Promise: the loading toast of the click becomes the toast of the answer.
+        // Promise: the loading toast of the click becomes the toast of the answer. The page records
+        // each state: the PHP process of the test runs the handler, which takes 2 seconds, so the
+        // loading toast can go before the test looks at it.
+        $viewport('promise')->evaluate(<<<'JS'
+            (el) => {
+                window.toasts = []
+                const record = () => {
+                    const state = [...el.querySelectorAll('[data-phem-toast]')]
+                        .map((toast) => `${toast.dataset.phemToastId} ${toast.dataset.type}: ${toast.querySelector('[data-phem-toast-description]').textContent}`)
+                        .join(', ')
+                    if (state && window.toasts.at(-1) !== state) window.toasts.push(state)
+                }
+                new MutationObserver(record).observe(el, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-type'] })
+            }
+            JS);
         $region('Promise')->getByRole('button', ['name' => 'Run promise'])->click();
-        expect($viewport('promise')->getByText('Loading data…'))->toBeAttached();
-        expect($viewport('promise')->locator('[data-phem-toast][data-type="loading"]'))->toHaveCount(1);
-        expect($viewport('promise')->locator('[data-phem-toast][data-type="loading"]'))->toHaveCount(0, ['timeout' => 10000]);
-        $promise = $viewport('promise')->locator('[data-phem-toast-id="promise-1"]');
-        expect($promise)->toHaveCount(1);
-        self::assertContains($promise->locator('[data-phem-toast-description]')->textContent(), ['Success: operation completed', 'Error: operation failed']);
+        $page->waitForFunction('() => window.toasts.length === 2', null, ['timeout' => 10_000]);
+        [$loading, $answer] = $page->evaluate('() => window.toasts');
+        self::assertSame('promise-1 loading: Loading data…', $loading);
+        self::assertContains($answer, ['promise-1 success: Success: operation completed', 'promise-1 error: Error: operation failed']);
 
         // Custom: the template shows the data of the toast.
         $region('Custom')->getByRole('button', ['name' => 'Create custom toast'])->click();
