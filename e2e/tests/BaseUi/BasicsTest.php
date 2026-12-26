@@ -386,6 +386,57 @@ final class BasicsTest extends BaseUiTestCase
         }
     }
 
+    public function testEmpty(): void
+    {
+        $page = $this->visitComponent('empty');
+        $box = <<<'JS'
+            el => {
+                const { left, right, top, bottom, width, height } = el.getBoundingClientRect()
+
+                return { left, right, top, bottom, width, height }
+            }
+            JS;
+        $middle = static fn (array $box): float => ($box['left'] + $box['right']) / 2;
+
+        // The parts are in a column, in the middle of the empty state.
+        $demo = $page->getByRole('region', ['name' => 'Demo'])->locator('[data-slot="empty"]');
+        $empty = $demo->evaluate($box);
+        $bottom = $empty['top'];
+
+        foreach (['empty-media', 'empty-title', 'empty-description', 'empty-content'] as $slot) {
+            $part = $demo->locator(\sprintf('[data-slot="%s"]', $slot))->evaluate($box);
+            self::assertEqualsWithDelta($middle($empty), $middle($part), 0.6, $slot);
+            self::assertGreaterThanOrEqual($bottom, $part['top'], $slot);
+            $bottom = $part['bottom'];
+        }
+
+        // The icon variant is a square of 32px, and its icon has 16px.
+        $media = $demo->locator('[data-slot="empty-media"]')->evaluate($box);
+        $icon = $demo->locator('[data-slot="empty-media"] svg')->evaluate($box);
+        self::assertEqualsWithDelta(32, $media['width'], 0.1);
+        self::assertEqualsWithDelta(32, $media['height'], 0.1);
+        self::assertEqualsWithDelta(16, $icon['width'], 0.1);
+        self::assertEqualsWithDelta(16, $icon['height'], 0.1);
+
+        // Only the outline has a border, and it is dashed.
+        $outline = $page->getByRole('region', ['name' => 'Outline', 'exact' => true])->locator('[data-slot="empty"]');
+        expect($outline)->toHaveCSS('border-top-width', '1px');
+        expect($outline)->toHaveCSS('border-top-style', 'dashed');
+        expect($demo)->toHaveCSS('border-top-width', '0px');
+
+        // In a table, the empty state spans the columns, and its title has the color of the text.
+        $region = $page->getByRole('region', ['name' => 'In a table', 'exact' => true]);
+        $table = $region->locator('table')->evaluate($box);
+        $empty = $region->locator('[data-slot="empty"]')->evaluate($box);
+        self::assertEqualsWithDelta($middle($table), $middle($empty), 0.6);
+        $color = $demo->locator('[data-slot="empty-title"]')->evaluate('el => getComputedStyle(el).color');
+        expect($region->locator('[data-slot="empty-title"]'))->toHaveCSS('color', $color);
+
+        // In a right-to-left text, the first button is on the right.
+        $buttons = $page->getByRole('region', ['name' => 'RTL', 'exact' => true])->locator('[data-slot="empty-content"] button');
+        self::assertGreaterThan($buttons->nth(1)->evaluate($box)['right'], $buttons->nth(0)->evaluate($box)['left']);
+    }
+
     public function testSpinner(): void
     {
         $page = $this->visitComponent('spinner');

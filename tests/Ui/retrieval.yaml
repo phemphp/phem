@@ -60,6 +60,10 @@
   expect: [Phem\Ui\AspectRatio]
 - query: 16:9 video embed
   expect: [Phem\Ui\AspectRatio]
+- query: empty state with an action
+  expect: [Phem\Ui\EmptyRoot]
+- query: no results message
+  expect: [Phem\Ui\EmptyRoot]
 - query: navigation menu
   expect: [Phem\Ui\NavigationMenu]
 - query: data table with sortable columns

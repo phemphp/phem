@@ -8,6 +8,13 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- An `EmptyRoot` component in the Base UI components (`Phem\Ui\EmptyRoot`): a message for a place
+  that has no content yet, with `EmptyHeader`, `EmptyMedia`, `EmptyTitle`, `EmptyDescription` and
+  `EmptyContent`. Base UI has none, so it follows the Empty of shadcn/ui: native `<div>` elements
+  with no controller. Its name is not `Empty`, because `empty` is a reserved word in PHP. `variant` of
+  `EmptyMedia` is `default` or `icon`, a muted square around an `<svg>`. `className="border"` gives
+  the empty state a dashed border. Its page has the examples outline, background, avatar, search, in
+  a table and RTL.
 - The tabs of an example on the docs website (**Preview** and **Code**, and the files of a sandbox)
   do not scroll up and down by one pixel anymore. The wheel over them scrolls the page.
 
