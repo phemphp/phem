@@ -8,6 +8,9 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- The tabs of an example on the docs website (**Preview** and **Code**, and the files of a sandbox)
+  do not scroll up and down by one pixel anymore. The wheel over them scrolls the page.
+
 ## 0.32.0 (2026-12-25)
 
 - An `AspectRatio` component in the Base UI components (`Phem\Ui\AspectRatio`): a box that keeps the

@@ -299,7 +299,9 @@
 .ph-table .ph-type { color: var(--primary-text); }
 
 /* ---------- Tabs ---------- */
-.ph-tabs__list { display: flex; gap: var(--space-1); border-bottom: 0; overflow-x: auto; }
+/* Many tabs scroll sideways. The line of the selected tab is 1px below the list: `hidden` keeps it
+   from making the list scroll up and down. */
+.ph-tabs__list { display: flex; gap: var(--space-1); border-bottom: 0; overflow: auto hidden; }
 .ph-tabs__tab { position: relative; padding: var(--space-2) var(--space-3); border: 0; background: transparent; color: var(--ink-muted); font: 600 14px/20px var(--font-sans); white-space: nowrap; cursor: pointer; transition: color .15s ease-out; }
 .ph-tabs__tab:hover { color: var(--ink); }
 .ph-tabs__tab[aria-selected="true"] { color: var(--primary-text); }
