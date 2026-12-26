@@ -47,6 +47,12 @@
     --overlay: rgb(0 0 0 / 20%);
     --link: var(--color-blue-700);
     --match: var(--color-blue-800);
+    --syntax-keyword: var(--color-blue-700);
+    --syntax-string: var(--color-green-800);
+    --syntax-number: var(--color-orange-800);
+    --syntax-type: var(--color-purple-700);
+    --syntax-property: var(--color-cyan-800);
+    --syntax-comment: var(--color-neutral-600);
     --popup-shadow: 0.25rem 0.25rem 0 rgb(0 0 0 / 12%);
 
     /* The dark variant of the app. It must match the <html> element itself. */
@@ -74,6 +80,12 @@
         --drawer-overlay: rgb(0 0 0 / 70%);
         --link: var(--color-blue-500);
         --match: var(--color-blue-500);
+        --syntax-keyword: var(--color-blue-400);
+        --syntax-string: var(--color-green-400);
+        --syntax-number: var(--color-orange-400);
+        --syntax-type: var(--color-purple-400);
+        --syntax-property: var(--color-cyan-400);
+        --syntax-comment: var(--color-neutral-400);
         /* Not none: it goes into the box-shadow list of Tailwind with the rings. */
         --popup-shadow: 0 0 #0000;
     }
@@ -161,4 +173,15 @@
     & > :not([data-slot='button-group'], [data-slot='input-group']) > :not([data-slot$='-popup'], [data-slot='button-group'], [data-slot='input-group']) > :not([data-slot$='-popup'], [data-slot='button-group'], [data-slot='input-group']) > :is([data-slot='button'], [data-slot='input'], [data-slot='input-group'], [data-slot='button-group-text'], [data-slot='native-select-control'], [data-slot$='-trigger']):focus-visible {
         @slot;
     }
+}
+
+/* The colors of a CodeBlock with a language: the classes of tempest/highlight. */
+[data-slot='code-block-code'] {
+    & :is(.hl-keyword, .hl-attribute) { color: var(--syntax-keyword); }
+    & :is(.hl-value, .hl-addition) { color: var(--syntax-string); }
+    & :is(.hl-number, .hl-literal) { color: var(--syntax-number); }
+    & :is(.hl-type, .hl-generic) { color: var(--syntax-type); }
+    & .hl-property { color: var(--syntax-property); }
+    & .hl-comment { color: var(--syntax-comment); }
+    & .hl-deletion { color: var(--destructive); }
 }

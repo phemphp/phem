@@ -1,0 +1,378 @@
+<?phem
+
+namespace Phem\Ui\Examples;
+
+use Phem\Attribute\{Component, State};
+use Phem\Node;
+use Phem\Ui\{CodeBlockContent, Tabs};
+
+use function Phem\Ui\{Button, CodeBlock, CodeBlockActions, CodeBlockCopyButton, CodeBlockFooter, CodeBlockHeader, CodeBlockLine, CodeBlockTitle, TabsList, TabsPanel, TabsTab};
+
+/**
+ * Code, terminal output or a diff, with the colors of its language and a copy button.
+ */
+#[Component]
+function CodeBlockHeroDemo(): Node
+{
+    $code = <<<'PHP'
+        #[Route('/orders/{id}')]
+        public function show(Order $order): Response
+        {
+            // The total has the taxes.
+            return $this->json([
+                'id' => $order->id,
+                'total' => $order->total(),
+            ]);
+        }
+        PHP;
+
+    return (
+        <CodeBlock className="max-w-lg">
+            <CodeBlockHeader>
+                <CodeBlockTitle>src/Controller/OrderController.php</CodeBlockTitle>
+                <CodeBlockActions>
+                    <CodeBlockCopyButton />
+                </CodeBlockActions>
+            </CodeBlockHeader>
+            <CodeBlockContent code={{ code }} language="php" />
+        </CodeBlock>
+    );
+}
+
+/**
+ * Plain text: with no `language`, the code has no colors, and `tempest/highlight` is not necessary.
+ */
+#[Component]
+function CodeBlockPlainDemo(): Node
+{
+    $output = <<<'TXT'
+        Migrating to DoctrineMigrations\Version20261226
+        [notice] 1 migration executed, 3 SQL queries
+        [OK] Successfully migrated
+        TXT;
+
+    return (
+        <CodeBlock className="max-w-lg">
+            <CodeBlockContent code={{ output }} />
+        </CodeBlock>
+    );
+}
+
+/**
+ * Floating actions: with no header, the actions are over the code. They show when the pointer or the
+ * focus is in the block, and always on a touch screen. With a `value`, the button copies another text:
+ * here, the command with no prompt.
+ */
+#[Component]
+function CodeBlockFloatingDemo(): Node
+{
+    return (
+        <CodeBlock className="max-w-lg">
+            <CodeBlockActions>
+                <CodeBlockCopyButton value="composer require phem/phem" />
+            </CodeBlockActions>
+            <CodeBlockContent code="$ composer require phem/phem" language="terminal" />
+        </CodeBlock>
+    );
+}
+
+/**
+ * Line numbers: `lineNumbers` numbers the lines, and `startLine` gives the number of the first one. A
+ * copy does not have the numbers.
+ */
+#[Component]
+function CodeBlockLineNumbersDemo(): Node
+{
+    $code = <<<'JS'
+        export function total(lines) {
+          return lines.reduce((sum, line) => {
+            return sum + line.price * line.quantity
+          }, 0)
+        }
+        JS;
+
+    return (
+        <CodeBlock className="max-w-lg">
+            <CodeBlockContent code={{ code }} language="js" lineNumbers startLine={{ 98 }} />
+        </CodeBlock>
+    );
+}
+
+/**
+ * Highlighted lines: `lineVariants` gives the state of a line by its number.
+ */
+#[Component]
+function CodeBlockHighlightedLinesDemo(): Node
+{
+    $code = <<<'YAML'
+        framework:
+            session:
+                handler_id: null
+                cookie_secure: auto
+                cookie_samesite: lax
+        YAML;
+
+    return (
+        <CodeBlock className="max-w-lg">
+            <CodeBlockContent code={{ code }} language="yaml" lineNumbers lineVariants={{ {4: 'highlighted', 5: 'highlighted'} }} />
+        </CodeBlock>
+    );
+}
+
+/**
+ * Diff: an `added` line has a `+` and a `removed` line has a `−`. The code keeps the colors of its
+ * language, and a copy does not have the signs.
+ */
+#[Component]
+function CodeBlockDiffDemo(): Node
+{
+    $code = <<<'PHP'
+        public function total(): int
+        {
+            return $this->price;
+            return $this->price * $this->quantity;
+        }
+        PHP;
+
+    return (
+        <CodeBlock className="max-w-lg">
+            <CodeBlockContent code={{ code }} language="php" lineVariants={{ {3: 'removed', 4: 'added'} }} />
+        </CodeBlock>
+    );
+}
+
+/**
+ * Lines: in place of the `code`, write each line in a `CodeBlockLine`.
+ */
+#[Component]
+function CodeBlockLinesDemo(): Node
+{
+    return (
+        <CodeBlock className="max-w-lg">
+            <CodeBlockContent>
+                <CodeBlockLine>GET /orders/42</CodeBlockLine>
+                <CodeBlockLine />
+                <CodeBlockLine variant="highlighted">HTTP/1.1 <strong>200 OK</strong></CodeBlockLine>
+            </CodeBlockContent>
+        </CodeBlock>
+    );
+}
+
+/**
+ * Wrap: long lines scroll by default. With `wrap`, they go on more lines. A button of the header can
+ * change it.
+ */
+#[Component]
+final class CodeBlockWrapDemo
+{
+    #[State] public bool $wrap = true;
+
+    public function toggle(): void
+    {
+        $this->wrap = !$this->wrap;
+    }
+
+    public function render(): Node
+    {
+        $log = 'app.ERROR: Connection to the mail server failed after 3 attempts, and the message goes back to the queue {"host":"smtp.example.com","port":587,"attempts":3}';
+
+        return (
+            <CodeBlock className="max-w-lg">
+                <CodeBlockHeader>
+                    <CodeBlockTitle>var/log/prod.log</CodeBlockTitle>
+                    <CodeBlockActions>
+                        <Button aria-pressed={{ wrap ? 'true' : 'false' }} className="h-6 border-0 bg-transparent px-1.5 text-xs aria-pressed:bg-accent" onClick={{ toggle }}>Wrap</Button>
+                        <CodeBlockCopyButton />
+                    </CodeBlockActions>
+                </CodeBlockHeader>
+                <CodeBlockContent code={{ log }} wrap={{ wrap }} />
+            </CodeBlock>
+        );
+    }
+}
+
+/**
+ * Height: a `max-h-*` class gives the code its highest height, and the code scrolls in the block.
+ */
+#[Component]
+function CodeBlockHeightDemo(): Node
+{
+    $code = <<<'CSS'
+        :root {
+            --primary: var(--color-blue-700);
+            --primary-foreground: white;
+            --radius: 0.5rem;
+        }
+
+        .card {
+            display: grid;
+            gap: 1rem;
+            padding: 1.5rem;
+            border-radius: var(--radius);
+        }
+
+        .card:hover {
+            border-color: var(--primary);
+        }
+        CSS;
+
+    return (
+        <CodeBlock className="max-w-lg">
+            <CodeBlockHeader>
+                <CodeBlockTitle>assets/styles/app.css</CodeBlockTitle>
+                <CodeBlockActions>
+                    <CodeBlockCopyButton />
+                </CodeBlockActions>
+            </CodeBlockHeader>
+            <CodeBlockContent code={{ code }} language="css" className="max-h-40" />
+        </CodeBlock>
+    );
+}
+
+/**
+ * Show more: a button in the `CodeBlockFooter` shows the full code.
+ */
+#[Component]
+final class CodeBlockShowMoreDemo
+{
+    #[State] public bool $expanded = false;
+
+    public function toggle(): void
+    {
+        $this->expanded = !$this->expanded;
+    }
+
+    public function render(): Node
+    {
+        $code = <<<'SQL'
+            SELECT c.name, SUM(o.total) AS spent
+            FROM customer c
+            JOIN orders o ON o.customer_id = c.id
+            WHERE o.paid_at IS NOT NULL
+            GROUP BY c.name
+            HAVING SUM(o.total) > 100
+            ORDER BY spent DESC
+            LIMIT 10
+            SQL;
+
+        return (
+            <CodeBlock className="max-w-lg">
+                <CodeBlockContent id="code-block-query" code={{ code }} language="sql" className={{ expanded ? '' : 'max-h-24 overflow-y-hidden' }} />
+                <CodeBlockFooter className="justify-center">
+                    <Button aria-expanded={{ expanded ? 'true' : 'false' }} aria-controls="code-block-query" className="h-6 border-0 bg-transparent text-xs" onClick={{ toggle }}>
+                        {{ expanded ? 'Show less' : 'Show more' }}
+                    </Button>
+                </CodeBlockFooter>
+            </CodeBlock>
+        );
+    }
+}
+
+/**
+ * Size: `sm` has a smaller text and less space, for the output of a tool.
+ */
+#[Component]
+function CodeBlockSizeDemo(): Node
+{
+    $output = <<<'TXT'
+        $ vendor/bin/phpunit --filter Order
+        OK (12 tests, 31 assertions)
+        TXT;
+
+    return (
+        <CodeBlock size="sm" className="max-w-lg">
+            <CodeBlockHeader>
+                <CodeBlockTitle>Terminal</CodeBlockTitle>
+                <CodeBlockActions>
+                    <CodeBlockCopyButton />
+                </CodeBlockActions>
+            </CodeBlockHeader>
+            <CodeBlockContent code={{ output }} language="terminal" />
+        </CodeBlock>
+    );
+}
+
+/**
+ * Destructive: the `destructive` variant is for an error.
+ */
+#[Component]
+function CodeBlockDestructiveDemo(): Node
+{
+    $error = <<<'TXT'
+        SQLSTATE[23000]: Integrity constraint violation:
+        1062 Duplicate entry 'ada@example.com' for key 'email'
+        TXT;
+
+    return (
+        <CodeBlock variant="destructive" className="max-w-lg">
+            <CodeBlockHeader>
+                <CodeBlockTitle>The import failed</CodeBlockTitle>
+            </CodeBlockHeader>
+            <CodeBlockContent code={{ error }} wrap />
+        </CodeBlock>
+    );
+}
+
+/**
+ * In tabs: one block for each file, in the panels of `Tabs`.
+ */
+#[Component]
+function CodeBlockTabsDemo(): Node
+{
+    $php = <<<'PHP'
+        final class Order
+        {
+            public function __construct(
+                public readonly int $id,
+            ) {
+            }
+        }
+        PHP;
+
+    $twig = <<<'TWIG'
+        {% for order in orders %}
+            <li class="order">{{ order.id }}</li>
+        {% endfor %}
+        TWIG;
+
+    return (
+        <Tabs id="code-block-files" defaultValue="php" className="w-full max-w-lg">
+            <TabsList>
+                <TabsTab value="php">Order.php</TabsTab>
+                <TabsTab value="twig">orders.html.twig</TabsTab>
+            </TabsList>
+            <TabsPanel value="php">
+                <CodeBlock>
+                    <CodeBlockContent code={{ php }} language="php" />
+                </CodeBlock>
+            </TabsPanel>
+            <TabsPanel value="twig">
+                <CodeBlock>
+                    <CodeBlockContent code={{ twig }} language="twig" />
+                </CodeBlock>
+            </TabsPanel>
+        </Tabs>
+    );
+}
+
+/**
+ * RTL: in a right-to-left text (`dir`), the header follows the text. The code is always from left to
+ * right.
+ */
+#[Component]
+function CodeBlockRtlDemo(): Node
+{
+    return (
+        <div dir="rtl" className="w-full max-w-lg">
+            <CodeBlock>
+                <CodeBlockHeader>
+                    <CodeBlockTitle>الإعدادات</CodeBlockTitle>
+                    <CodeBlockActions>
+                        <CodeBlockCopyButton aria-label="نسخ" />
+                    </CodeBlockActions>
+                </CodeBlockHeader>
+                <CodeBlockContent code={{ '{ "locale": "ar", "currency": "SAR" }' }} language="json" />
+            </CodeBlock>
+        </div>
+    );
+}

@@ -12,7 +12,7 @@ import { Controller } from "@hotwired/stimulus"
 //
 // The `text` value is the text to copy. When it is not set, the controller copies the value of the
 // first `source` target (an `<input>`, a `<textarea>` or a `<select>`), or its text with no
-// whitespace at the start and at the end.
+// whitespace at the start and at the end. In a `<pre>`, the first line keeps its indentation.
 //
 // For the `duration` value (in milliseconds, 2000 by default), the `feedback` targets contain the
 // `label` value ("Copied" by default), and the controller element has `data-copied`. Else the
@@ -86,7 +86,12 @@ export default class PhemClipboardController extends Controller {
     const source = this.sourceTargets[0]
     if (!source) return ""
 
-    return source.matches("input, textarea, select") ? source.value : source.textContent.trim()
+    if (source.matches("input, textarea, select")) return source.value
+
+    // The spaces of a `<pre>` are part of its text: only the empty lines around it go.
+    const text = source.textContent.trimEnd()
+
+    return source.closest("pre") ? text.replace(/^(?:[^\S\n]*\n)+/, "") : text.trimStart()
   }
 
   #show(copied) {

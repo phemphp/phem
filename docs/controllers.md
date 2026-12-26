@@ -3472,7 +3472,9 @@ A page can have several `phem-toast` elements, like a stack at the bottom and on
 </div>
 ```
 
-It copies the `text` value, or the `source` target's text when there's no value. The `feedback` targets show the `label` value ("Copied" by default) for the `duration` value (2000 ms), and the root gets `data-copied` for the same time. The controller dispatches `phem-clipboard:copied` (with `text`), or `phem-clipboard:error` (with `error`) when the copy fails. Browsers only allow copying on HTTPS or `localhost`.
+It copies the `text` value, or the `source` target's text when there's no value. It removes the whitespace around the text, but a source in a `<pre>` keeps the indentation of its first line. The `feedback` targets show the `label` value ("Copied" by default) for the `duration` value (2000 ms), and the root gets `data-copied` for the same time. The controller dispatches `phem-clipboard:copied` (with `text`), or `phem-clipboard:error` (with `error`) when the copy fails. Browsers only allow copying on HTTPS or `localhost`.
+
+The [Code Block component](https://phem.dev/ui/code-block/) has a copy button that uses this controller.
 
 ## Count the Characters of a Field
 

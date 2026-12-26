@@ -16,7 +16,7 @@ Each page shows live examples, the PHP imports you need, and the available props
 | Menus | [Command](https://phem.dev/ui/command/), [Context Menu](https://phem.dev/ui/context-menu/), [Menu](https://phem.dev/ui/menu/), [Menubar](https://phem.dev/ui/menubar/) |
 | Overlays | [Alert Dialog](https://phem.dev/ui/alert-dialog/), [Dialog](https://phem.dev/ui/dialog/), [Drawer](https://phem.dev/ui/drawer/), [Popover](https://phem.dev/ui/popover/), [Preview Card](https://phem.dev/ui/preview-card/), [Tooltip](https://phem.dev/ui/tooltip/) |
 | Layout | [Accordion](https://phem.dev/ui/accordion/), [Aspect Ratio](https://phem.dev/ui/aspect-ratio/), [Card](https://phem.dev/ui/card/), [Carousel](https://phem.dev/ui/carousel/), [Collapsible](https://phem.dev/ui/collapsible/), [Resizable](https://phem.dev/ui/resizable/), [Scroll Area](https://phem.dev/ui/scroll-area/), [Separator](https://phem.dev/ui/separator/), [Sidebar](https://phem.dev/ui/sidebar/) |
-| Data display | [Avatar](https://phem.dev/ui/avatar/), [Badge](https://phem.dev/ui/badge/), [Empty](https://phem.dev/ui/empty/), [Item](https://phem.dev/ui/item/), [Kbd](https://phem.dev/ui/kbd/), [Marker](https://phem.dev/ui/marker/), [Meter](https://phem.dev/ui/meter/), [Table](https://phem.dev/ui/table/) |
+| Data display | [Avatar](https://phem.dev/ui/avatar/), [Badge](https://phem.dev/ui/badge/), [Code Block](https://phem.dev/ui/code-block/), [Empty](https://phem.dev/ui/empty/), [Item](https://phem.dev/ui/item/), [Kbd](https://phem.dev/ui/kbd/), [Marker](https://phem.dev/ui/marker/), [Meter](https://phem.dev/ui/meter/), [Table](https://phem.dev/ui/table/) |
 | Feedback | [Alert](https://phem.dev/ui/alert/), [Progress](https://phem.dev/ui/progress/), [Skeleton](https://phem.dev/ui/skeleton/), [Spinner](https://phem.dev/ui/spinner/), [Toast](https://phem.dev/ui/toast/) |
 
 ## Set Up the Components
@@ -45,3 +45,37 @@ To change the default colors and border radius, override the [theme variables](.
 Dark mode follows the system setting by default. You can also [let users choose a theme](controllers.md#switch-between-a-light-and-a-dark-theme).
 
 To style a single instance, pass [Tailwind classes](styling.md#merge-tailwind-classes) in `className`. To style the same part everywhere, use its `data-slot` selector in your CSS, such as `[data-slot="dialog-popup"]`.
+
+## Color the Code of a Code Block
+
+The [Code Block](https://phem.dev/ui/code-block/) colors its code on the server, so the page loads no highlighter. Install the package that finds the keywords, strings and comments:
+
+```bash
+composer require tempest/highlight
+```
+
+Then set the `language` of the code:
+
+```php
+<CodeBlock>
+    <CodeBlockContent code={{ source }} language="php" />
+</CodeBlock>
+```
+
+Without a `language`, the code has no colors and you don't need the package. A language that the package doesn't know also shows without colors.
+
+The colors come from the `--syntax-keyword`, `--syntax-string`, `--syntax-number`, `--syntax-type`, `--syntax-property` and `--syntax-comment` variables of the theme. Override them like the other colors.
+
+To add a language, register the highlighter as a service. Code blocks use it instead of the default one:
+
+```yaml
+# config/services.yaml
+services:
+    App\Highlight\RobotsTxtLanguage: ~
+
+    Tempest\Highlight\Highlighter:
+        calls:
+            - addLanguage: ['@App\Highlight\RobotsTxtLanguage']
+```
+
+See the [tempest/highlight docs](https://github.com/tempestphp/highlight) for its languages and how to write one. Its markers for emphasis and diffs, such as `{+ added +}`, have no effect here: a code block always shows your code as it is. To mark lines, use `lineVariants`.

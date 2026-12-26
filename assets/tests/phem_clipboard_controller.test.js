@@ -100,6 +100,20 @@ describe("phem-clipboard", () => {
     expect(writeText).toHaveBeenCalledWith("s3cret")
   })
 
+  it("keeps the indentation of the first line of a <pre>, with no empty line around the text", async () => {
+    await mount(token("", `<pre>\n<code data-phem-clipboard-target="source"> \n\n    if (a) {\n\n    }\n\n  </code></pre>`))
+    await copy()
+
+    expect(writeText).toHaveBeenCalledWith("    if (a) {\n\n    }")
+  })
+
+  it("copies an empty text of a <pre>", async () => {
+    await mount(token("", `<pre data-phem-clipboard-target="source">\n\n  \n</pre>`))
+    await copy()
+
+    expect(writeText).toHaveBeenCalledWith("")
+  })
+
   it("copies the value of an input source", async () => {
     await mount(token("", `<input id="source" data-phem-clipboard-target="source" value=" typed " />`))
     await copy()

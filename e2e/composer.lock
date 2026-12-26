@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "672f274cc5ad0e8c0777fb7f87c31d2b",
+    "content-hash": "dc4fbcd238da67deba117bd7971d09e2",
     "packages": [
         {
             "name": "composer/semver",
@@ -90,7 +90,7 @@
             "dist": {
                 "type": "path",
                 "url": "..",
-                "reference": "2625c00fb372c309352d1bec0297b9f3d610d988"
+                "reference": "4d04f0049546f7b755b10ba683cb8bc6d80bc58e"
             },
             "require": {
                 "php": ">=8.4",
@@ -103,6 +103,7 @@
                 "symfony/http-kernel": "^7.4|^8.0",
                 "symfony/routing": "^7.4|^8.0",
                 "symfony/stimulus-bundle": "^3.6",
+                "symfony/string": "^7.4|^8.0",
                 "symfony/twig-bundle": "^7.4|^8.0",
                 "tales-from-a-dev/tailwind-merge-php": "^0.5",
                 "twig/twig": "^3.31.1|^4.0"
@@ -113,31 +114,43 @@
             "require-dev": {
                 "doctrine/orm": "^3.8",
                 "friendsofphp/php-cs-fixer": "^3.95",
+                "phpdocumentor/type-resolver": "^2.1",
+                "phpstan/phpdoc-parser": "^2.6",
                 "phpstan/phpstan": "^2.3.2",
                 "phpstan/phpstan-phpunit": "^2.1",
                 "phpunit/phpunit": "^13.4",
+                "symfony/asset": "^7.4|^8.0",
                 "symfony/asset-mapper": "^7.4|^8.0",
                 "symfony/expression-language": "^7.4|^8.0",
                 "symfony/form": "^7.4|^8.0",
                 "symfony/http-client": "^7.4|^8.0",
+                "symfony/messenger": "^7.4|^8.0",
                 "symfony/rate-limiter": "^7.4|^8.0",
+                "symfony/security-bundle": "^7.4|^8.0",
                 "symfony/security-core": "^7.4|^8.0",
                 "symfony/security-http": "^7.4|^8.0",
                 "symfony/serializer": "^7.4|^8.0",
                 "symfony/validator": "^7.4|^8.0",
-                "symfony/web-profiler-bundle": "^7.4|^8.0"
+                "symfony/web-profiler-bundle": "^7.4|^8.0",
+                "tempest/highlight": "^2.30"
             },
             "suggest": {
                 "doctrine/doctrine-bundle": "To run the event handlers of #[Transactional] handlers in a Doctrine ORM transaction, and to give #[Path] props the entities of their route values",
-                "ext-intl": "For the `format` and `locale` props of the Phem\\Ui Meter and Progress components",
+                "ext-intl": "For the `format` and `locale` props of the Phem\\Ui Meter and Progress components, and the `locale` prop of Calendar",
+                "phpdocumentor/type-resolver": "To keep a list of objects in a draft object of #[State] (the @var list<LineDraft> tag), with symfony/property-info and phpstan/phpdoc-parser in require (not require-dev)",
+                "phpstan/phpdoc-parser": "To keep a list of objects in a draft object of #[State] (the @var list<LineDraft> tag), with symfony/property-info and phpdocumentor/type-resolver in require (not require-dev)",
                 "phpunit/phpunit": "To test the components and the pages with Phem\\Test\\InteractsWithPhem",
-                "symfony/asset-mapper": "To load the phem Stimulus controller and its CSS with an importmap (the phemjs assets)",
+                "symfony/asset": "To give the <Image> of an asset the URL of asset(): the base path of the request and the framework.assets.base_urls",
+                "symfony/asset-mapper": "To load the phem Stimulus controller and its CSS with an importmap (the phemjs assets), and to give an <Image> the size of its asset",
                 "symfony/form": "To validate a Symfony form while the user types: the errors of the touched fields only",
                 "symfony/http-client": "To publish the streams from a Messenger worker or a command, with the HTTP API of the Mercure hub (phem.mercure.publisher_key)",
+                "symfony/messenger": "To give the messages of a Messenger bus to the #[On] listeners of the components, as the events of the EventDispatcher",
+                "symfony/property-info": "To keep a list of objects in a draft object of #[State] (the @var list<LineDraft> tag), with phpstan/phpdoc-parser and phpdocumentor/type-resolver",
                 "symfony/rate-limiter": "To limit the events of a page or of one handler with the #[RateLimit] attribute of Symfony 8.1",
                 "symfony/security-bundle": "To protect a page, its events or one event handler with the #[IsGranted] attribute",
                 "symfony/serializer": "To map the form of an event to the object of a #[MapForm] handler parameter, and to keep objects in #[State]",
-                "symfony/validator": "To validate the #[State] properties of a component with a Validation property while the user types, and before a #[Validated] handler"
+                "symfony/validator": "To validate the #[State] properties of a component with a Validation property while the user types, and before a #[Validated] handler",
+                "tempest/highlight": "For the colors of the code in the Phem\\Ui CodeBlock (its `language` prop)"
             },
             "bin": [
                 "bin/phemc"
@@ -3980,6 +3993,66 @@
             },
             "time": "2026-11-06T15:54:21+00:00",
             "published-time": "2026-11-06T15:57:51+00:00"
+        },
+        {
+            "name": "tempest/highlight",
+            "version": "2.30.0",
+            "source": {
+                "type": "git",
+                "url": "https://github.com/tempestphp/highlight.git",
+                "reference": "fca3aa7803709df398e287361fab9fc7e59dcff6"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://api.github.com/repos/tempestphp/highlight/zipball/fca3aa7803709df398e287361fab9fc7e59dcff6",
+                "reference": "fca3aa7803709df398e287361fab9fc7e59dcff6",
+                "shasum": ""
+            },
+            "require": {
+                "php": "^8.4"
+            },
+            "require-dev": {
+                "assertchris/ellison": "^1.0.2",
+                "friendsofphp/php-cs-fixer": "^3.84",
+                "league/commonmark": "^2.4",
+                "phpbench/phpbench": "^1.4",
+                "phpstan/phpstan": "^2.1",
+                "phpunit/phpunit": "^12.0",
+                "symfony/var-dumper": "^6.4|^7.0|^8.0"
+            },
+            "suggest": {
+                "assertchris/ellison": "Allows you to analyse sentence complexity",
+                "league/commonmark": "Adds markdown support"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Tempest\\Highlight\\": "src/"
+                }
+            },
+            "notification-url": "https://packagist.org/downloads/",
+            "license": [
+                "MIT"
+            ],
+            "authors": [
+                {
+                    "name": "Brent Roose",
+                    "email": "brendt@stitcher.io"
+                }
+            ],
+            "description": "Fast, extensible, server-side code highlighting",
+            "support": {
+                "issues": "https://github.com/tempestphp/highlight/issues",
+                "source": "https://github.com/tempestphp/highlight/tree/2.30.0"
+            },
+            "funding": [
+                {
+                    "url": "https://github.com/brendt",
+                    "type": "github"
+                }
+            ],
+            "time": "2026-10-27T07:32:29+00:00",
+            "published-time": "2026-10-27T07:33:02+00:00"
         },
         {
             "name": "twig/twig",

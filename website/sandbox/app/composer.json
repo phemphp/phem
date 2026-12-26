@@ -16,7 +16,8 @@
         "symfony/runtime": "^8.0",
         "symfony/serializer": "^8.0",
         "symfony/validator": "^8.0",
-        "symfonycasts/tailwind-bundle": "^1.0"
+        "symfonycasts/tailwind-bundle": "^1.0",
+        "tempest/highlight": "^2.30"
     },
     "autoload": {
         "psr-4": { "Phem\\Ui\\Examples\\": "vendor/phem/phem/examples/ui/" }

@@ -1,0 +1,324 @@
+<?phem
+
+namespace Phem\Ui;
+
+use Phem\Attribute\{Component, Prop};
+use Phem\{Html, Node};
+use Tempest\Highlight\Highlighter;
+
+/** The tone of a code block. */
+enum CodeBlockVariant: string
+{
+    case Default = 'default';
+    case Destructive = 'destructive';
+
+    /** The colors of the variant. */
+    public function classes(): string
+    {
+        return match ($this) {
+            self::Default => 'border-border text-card-foreground',
+            self::Destructive => 'border-destructive text-destructive',
+        };
+    }
+}
+
+/** The size of a code block. */
+enum CodeBlockSize: string
+{
+    case Default = 'default';
+    case Sm = 'sm';
+
+    /** The size of the text. */
+    public function classes(): string
+    {
+        return match ($this) {
+            self::Default => 'text-sm',
+            self::Sm => 'text-xs',
+        };
+    }
+}
+
+/** The state of a line of code. */
+enum CodeBlockLineVariant: string
+{
+    case Default = 'default';
+    case Added = 'added';
+    case Removed = 'removed';
+    case Highlighted = 'highlighted';
+
+    /** The background of the variant, and its sign: a change is not only a color. */
+    public function classes(): string
+    {
+        return match ($this) {
+            self::Default => '',
+            self::Added => "bg-muted/50 after:absolute after:start-0.5 after:top-0 after:select-none after:content-['+']",
+            self::Removed => "bg-destructive/10 after:absolute after:start-0.5 after:top-0 after:select-none after:text-destructive after:content-['−']",
+            self::Highlighted => 'bg-muted/50',
+        };
+    }
+}
+
+/**
+ * A block of code, of terminal output or of a diff, with a copy button. It follows the Code Block of
+ * shadcn/ui (Base UI has none).
+ *
+ * With a `language` on the CodeBlockContent, the server colors the code: the page loads no script for
+ * the colors, and an update of the code has its colors at once. This needs a package:
+ * `composer require tempest/highlight`.
+ *
+ * The CodeBlockCopyButton uses the `phem-clipboard` controller. For a feedback in another language, set
+ * `data-phem-clipboard-label-value` on the CodeBlock.
+ *
+ * For a code in a line of text, use a `<code>` element.
+ *
+ * @param CodeBlockVariant $variant The tone of the block: `default`, or `destructive` for an error.
+ * @param CodeBlockSize $size The size of the text and of the padding: `default`, or `sm` for the output
+ *                            of a tool.
+ * @param ?Html $children The parts of the block: a CodeBlockHeader, a CodeBlockContent and a
+ *                        CodeBlockFooter. With no header, put the CodeBlockActions in the block.
+ * @aliases syntax highlighting, code snippet, source code, terminal output, log, diff, copy code, pre
+ */
+#[Component]
+function CodeBlock(
+    CodeBlockVariant $variant = CodeBlockVariant::Default,
+    CodeBlockSize $size = CodeBlockSize::Default,
+    ?Html $children = null,
+    mixed ...$rest,
+): Node {
+    return (
+        <div
+            data-slot="code-block"
+            data-variant={{ variant.value }}
+            data-size={{ size.value }}
+            data-controller="phem-clipboard"
+            className={{ classes('group/code-block relative flex w-full min-w-0 flex-col overflow-hidden rounded-popup border bg-card', variant.classes(), size.classes()) }}
+            {{ ...rest }}
+        >
+            {{ children }}
+        </div>
+    );
+}
+
+/**
+ * The row above the code.
+ *
+ * @param ?Html $children A CodeBlockTitle and CodeBlockActions.
+ */
+#[Component]
+function CodeBlockHeader(?Html $children = null, mixed ...$rest): Node
+{
+    return (
+        <div
+            data-slot="code-block-header"
+            className={{ classes('flex min-w-0 shrink-0 items-center gap-2 px-3 pt-3 group-data-[size=sm]/code-block:px-2.5 group-data-[size=sm]/code-block:pt-2.5 [&>a]:min-w-0') }}
+            {{ ...rest }}
+        >
+            {{ children }}
+        </div>
+    );
+}
+
+/**
+ * The name of the file, or a label, with an icon when it has one. A long title is cut. For a link to
+ * the file, put the title in an `<a>`.
+ *
+ * @param ?Html $children The title.
+ */
+#[Component]
+function CodeBlockTitle(?Html $children = null, mixed ...$rest): Node
+{
+    return (
+        <div
+            data-slot="code-block-title"
+            className={{ classes("min-w-0 truncate font-medium [&_svg]:me-1.5 [&_svg]:inline-block [&_svg]:align-middle [&_svg:not([class*='size-'])]:size-3.5") }}
+            {{ ...rest }}
+        >
+            {{ children }}
+        </div>
+    );
+}
+
+/**
+ * The buttons at the end of the header. In a CodeBlock with no header, they float over the code: they
+ * show when the pointer or the focus is in the block, and always on a touch screen.
+ *
+ * @param ?Html $children The buttons, for example a CodeBlockCopyButton.
+ */
+#[Component]
+function CodeBlockActions(?Html $children = null, mixed ...$rest): Node
+{
+    return (
+        <div
+            data-slot="code-block-actions"
+            className={{ classes('ms-auto flex shrink-0 items-center gap-1 in-data-[slot=code-block-header]:-my-1 in-data-[slot=code-block-header]:-me-1.5 [&:not([data-slot=code-block-header]_*)]:absolute [&:not([data-slot=code-block-header]_*)]:end-1.5 [&:not([data-slot=code-block-header]_*)]:top-1.5 [&:not([data-slot=code-block-header]_*)]:z-1 [&:not([data-slot=code-block-header]_*)]:rounded-control [&:not([data-slot=code-block-header]_*)]:bg-card [&:not([data-slot=code-block-header]_*)]:opacity-0 [&:not([data-slot=code-block-header]_*)]:transition-opacity [&:not([data-slot=code-block-header]_*)]:group-focus-within/code-block:opacity-100 [&:not([data-slot=code-block-header]_*)]:group-hover/code-block:opacity-100 [&:not([data-slot=code-block-header]_*)]:pointer-coarse:opacity-100') }}
+            {{ ...rest }}
+        >
+            {{ children }}
+        </div>
+    );
+}
+
+/**
+ * A button that copies the code of the block. It shows a check mark for 2 seconds, and a screen reader
+ * reads "Copied". A browser copies only on HTTPS or on `localhost`.
+ *
+ * @param ?string $value Another text to copy, for example a command with no prompt and no output.
+ */
+#[Component]
+function CodeBlockCopyButton(?string $value = null, mixed ...$rest): Node
+{
+    // The block copies its code. A button with its own text has its own controller.
+    $own = null !== $value;
+
+    return (
+        <span
+            data-slot="code-block-copy-button"
+            data-controller={{ own ? 'phem-clipboard' : null }}
+            data-phem-clipboard-text-value={{ value }}
+            className="group/copy contents"
+        >
+            <Button
+                aria-label="Copy"
+                data-action="phem-clipboard#copy"
+                className={{ classes('size-6 border-0 bg-transparent p-0') }}
+                {{ ...rest }}
+            >
+                <CopyIcon className={{ own ? 'size-3.5 group-data-copied/copy:hidden' : 'size-3.5 group-data-copied/code-block:hidden' }} />
+                <CheckIcon className={{ own ? 'hidden size-3.5 group-data-copied/copy:block' : 'hidden size-3.5 group-data-copied/code-block:block' }} />
+            </Button>
+            <span data-phem-clipboard-target="feedback" role="status" className="sr-only" />
+        </span>
+    );
+}
+
+/**
+ * The code. Long lines scroll, and the keyboard can scroll them too: the code takes the focus. For a
+ * highest height, use `className="max-h-72"`. Code is always from left to right.
+ *
+ * Give the code in the `code` prop: `code={{ source }}`. To write each line yourself, put CodeBlockLine
+ * parts in it.
+ */
+#[Component]
+class CodeBlockContent
+{
+    /** The code. A line break at its end does not count. */
+    #[Prop] public ?string $code = null;
+    /**
+     * The language of the `code`, for its colors: `php`, `twig`, `html`, `css`, `js`, `json`, `yaml`,
+     * `sql`, `bash`, `diff` and the others of `tempest/highlight`. A code in another language has no
+     * colors.
+     */
+    #[Prop] public ?string $language = null;
+    /** Shows the number of each line. A copy does not have the numbers. */
+    #[Prop] public bool $lineNumbers = false;
+    /** The number of the first line, for a part of a file. */
+    #[Prop] public int $startLine = 1;
+    /**
+     * The state of some lines of the `code`, by their number from `startLine`: `added`, `removed` or
+     * `highlighted`, for example `{3: 'removed', 4: 'added'}`.
+     *
+     * @var array<int, CodeBlockLineVariant|string>
+     */
+    #[Prop] public array $lineVariants = [];
+    /** Puts a long line on more lines: it does not scroll. */
+    #[Prop] public bool $wrap = false;
+    /** The CodeBlockLine parts, in place of the `code`. */
+    #[Prop] public ?Html $children = null;
+    #[Prop(rest: true)] public array $attrs = [];
+
+    public function __construct(
+        private readonly ?Highlighter $highlighter = null,
+    ) {
+    }
+
+    /** Whether the code needs an element for each line. Else it is one text: it is smaller. */
+    public function hasLines(): bool
+    {
+        return null !== $this->language || $this->lineNumbers || [] !== $this->lineVariants;
+    }
+
+    /** The code with no line break at its end. */
+    public function text(): string
+    {
+        return CodeLines::normalize($this->code ?? '');
+    }
+
+    /** The CodeBlockLine parts, with no space between them: the copy button copies the text of the `<code>`. */
+    public function parts(): Html
+    {
+        $children = rtrim((string) $this->children);
+
+        return new Html(preg_replace('/\s+(?=<span data-slot="code-block-line")/', '', $children) ?? $children);
+    }
+
+    /** @return list<array{text: string|Html, variant: CodeBlockLineVariant}> */
+    public function lines(): array
+    {
+        $lines = [];
+
+        foreach (CodeLines::of($this->text(), $this->language, $this->highlighter) as $index => $text) {
+            $variant = $this->lineVariants[$this->startLine + $index] ?? CodeBlockLineVariant::Default;
+
+            $lines[] = ['text' => $text, 'variant' => is_string($variant) ? CodeBlockLineVariant::from($variant) : $variant];
+        }
+
+        return $lines;
+    }
+
+    public function render(): Node
+    {
+        if (null === $this->code && (null !== $this->language || [] !== $this->lineVariants)) {
+            throw new \LogicException('The "language" and the "lineVariants" of a CodeBlockContent need its "code" prop: code={{ source }}. They do not change its children.');
+        }
+
+        // The numbers are in the first column of the grid. They are not text, so a copy does not have them.
+        $numbered = "grid-cols-[auto_1fr] *:data-[slot=code-block-line]:col-span-2 *:data-[slot=code-block-line]:grid *:data-[slot=code-block-line]:grid-cols-subgrid *:data-[slot=code-block-line]:gap-x-3 *:data-[slot=code-block-line]:[counter-increment:line] *:data-[slot=code-block-line]:before:min-w-6 *:data-[slot=code-block-line]:before:text-end *:data-[slot=code-block-line]:before:text-muted-foreground *:data-[slot=code-block-line]:before:content-[counter(line)_/_''] *:data-[slot=code-block-line]:before:select-none";
+
+        // The spaces of a `<pre>` show, so nothing is between its tags.
+        return (
+            <pre
+                data-slot="code-block-content"
+                data-wrap={{ wrap ? '' : null }}
+                data-numbered={{ lineNumbers ? '' : null }}
+                dir="ltr"
+                tabindex="0"
+                className={{ classes('min-h-0 min-w-0 overflow-auto p-3 text-start font-mono leading-relaxed [scrollbar-width:thin] group-has-data-[slot=code-block-header]/code-block:pt-2 group-has-data-[slot=code-block-footer]/code-block:pb-2 group-data-[size=sm]/code-block:p-2.5 group-data-[size=sm]/code-block:group-has-data-[slot=code-block-header]/code-block:pt-1.5 data-wrap:wrap-anywhere data-wrap:whitespace-pre-wrap focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring') }}
+                {{ ...attrs }}
+            ><code data-slot="code-block-code" data-phem-clipboard-target="source" style={{ lineNumbers ? 'counter-reset: line ' ~ (startLine - 1) : null }} className={{ classes("grid min-h-lh content-start *:data-[slot=code-block-line]:relative *:data-[slot=code-block-line]:-mx-3 *:data-[slot=code-block-line]:min-h-lh *:data-[slot=code-block-line]:px-3 group-data-[size=sm]/code-block:*:data-[slot=code-block-line]:-mx-2.5 group-data-[size=sm]/code-block:*:data-[slot=code-block-line]:px-2.5", wrap ? 'min-w-0' : 'min-w-max', lineNumbers ? numbered : '*:data-[slot=code-block-line]:block') }}>{% if code is null %}{{ this.parts() }}{% elseif this.hasLines() %}{% for line in this.lines() %}<CodeBlockLine variant={{ line.variant }}>{{ line.text }}</CodeBlockLine>{% endfor %}{% else %}{{ this.text() }}{% endif %}</code></pre>
+        );
+    }
+}
+
+/**
+ * One line of code, in a CodeBlockContent with no `code`.
+ *
+ * @param CodeBlockLineVariant $variant The state of the line: `default`, `added`, `removed` or
+ *                                      `highlighted`.
+ * @param ?Html $children The text of the line.
+ */
+#[Component]
+function CodeBlockLine(CodeBlockLineVariant $variant = CodeBlockLineVariant::Default, ?Html $children = null, mixed ...$rest): Node
+{
+    // The line break is in the line, so a copy has all the lines, and an empty line has its height. The
+    // CodeBlockContent has the layout of the lines: a long code has it one time only.
+    return <span data-slot="code-block-line" data-variant={{ variant.value }} className={{ classes(variant.classes()) }} {{ ...rest }}><span className="min-w-0">{{ children }}{{ "\n" }}</span></span>;
+}
+
+/**
+ * The row below the code, for example for a "Show more" button.
+ *
+ * @param ?Html $children The content of the row.
+ */
+#[Component]
+function CodeBlockFooter(?Html $children = null, mixed ...$rest): Node
+{
+    return (
+        <div
+            data-slot="code-block-footer"
+            className={{ classes('flex min-w-0 shrink-0 items-center gap-2 px-3 pb-3 text-muted-foreground group-data-[size=sm]/code-block:px-2.5 group-data-[size=sm]/code-block:pb-2.5') }}
+            {{ ...rest }}
+        >
+            {{ children }}
+        </div>
+    );
+}

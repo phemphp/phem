@@ -8,6 +8,16 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- A `CodeBlock` component in the Base UI components (`Phem\Ui\CodeBlock`): code, terminal output or a diff,
+  with a copy button. Base UI has none, so it follows the Code Block of shadcn/ui. The other parts are
+  `CodeBlockHeader`, `CodeBlockTitle`, `CodeBlockActions`, `CodeBlockCopyButton`, `CodeBlockContent`,
+  `CodeBlockLine` and `CodeBlockFooter`. With a `language`, the server colors the code, and the page loads
+  no script for it: this needs `composer require tempest/highlight`. `lineNumbers`, `startLine`,
+  `lineVariants` (`added`, `removed`, `highlighted`) and `wrap` change the lines. A `CopyIcon` in the icons.
+- The `--syntax-keyword`, `--syntax-string`, `--syntax-number`, `--syntax-type`, `--syntax-property` and
+  `--syntax-comment` variables of the theme: the colors of the code in a `CodeBlock`.
+- `phem-clipboard` keeps the indentation of the first line when it copies a source in a `<pre>`. It removed
+  it before.
 - A `Resizable` component in the Base UI components (`Phem\Ui\ResizablePanelGroup`, `ResizablePanel` and
   `ResizableHandle`): panels in a row or in a column that the user resizes. Base UI has none, so it
   follows the Resizable of shadcn/ui. A size is a percent or a length (`defaultSize="25%"`,
