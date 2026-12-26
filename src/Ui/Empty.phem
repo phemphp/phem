@@ -1,0 +1,130 @@
+<?phem
+
+namespace Phem\Ui;
+
+use Phem\Attribute\Component;
+use Phem\{Html, Node};
+
+/** The look of the media of an empty state. */
+enum EmptyMediaVariant: string
+{
+    case Default = 'default';
+    case Icon = 'icon';
+
+    /** The box of the variant: `icon` is a small muted square around an `<svg>`. */
+    public function classes(): string
+    {
+        return match ($this) {
+            self::Default => 'bg-transparent',
+            self::Icon => "size-8 rounded-control bg-muted text-foreground [&_svg:not([class*='size-'])]:size-4",
+        };
+    }
+}
+
+/**
+ * A message for a place that has no content yet, with an optional action: the Empty of shadcn/ui
+ * (Base UI has none, and `empty` is a reserved word in PHP).
+ *
+ * It centers its parts, and in a flex column it takes the free height. It has no border: add one with
+ * `className="border"`, and it is dashed.
+ *
+ * It renders a `<div>` with no role, so a screen reader does not read it when it replaces a list.
+ * For the results of a search, put the results and the empty state in an element that is always in
+ * the page, with `role="status"`.
+ *
+ * For a table with no rows, put it in a TableEmpty, or use a TableEmpty alone for a short message.
+ *
+ * @param ?Html $children The parts of the empty state: an EmptyHeader and an EmptyContent.
+ * @aliases empty state, no results, no data, blank slate, zero state, not found
+ */
+#[Component]
+function EmptyRoot(?Html $children = null, mixed ...$rest): Node
+{
+    return (
+        <div
+            data-slot="empty"
+            className={{ classes('flex w-full min-w-0 flex-1 flex-col items-center justify-center gap-4 rounded-popup border-dashed border-border p-6 text-center text-balance') }}
+            {{ ...rest }}
+        >
+            {{ children }}
+        </div>
+    );
+}
+
+/**
+ * The top of the empty state: the media, the title and the description, in a column.
+ *
+ * @param ?Html $children The parts of the header: an EmptyMedia, an EmptyTitle and an
+ *                        EmptyDescription.
+ */
+#[Component]
+function EmptyHeader(?Html $children = null, mixed ...$rest): Node
+{
+    return <div data-slot="empty-header" className={{ classes('flex max-w-sm flex-col items-center gap-2') }} {{ ...rest }}>{{ children }}</div>;
+}
+
+/**
+ * The picture above the title: an icon, an Avatar or an image. An icon is decorative: give the
+ * `<svg>` `aria-hidden="true"`.
+ *
+ * @param EmptyMediaVariant $variant The look of the media: `default`, with no box, or `icon`, a muted
+ *                                   square that gives an `<svg>` the size `size-4`.
+ * @param ?Html $children The icon, the Avatar or the image.
+ */
+#[Component]
+function EmptyMedia(EmptyMediaVariant $variant = EmptyMediaVariant::Default, ?Html $children = null, mixed ...$rest): Node
+{
+    return (
+        <div
+            data-slot="empty-media"
+            data-variant={{ variant.value }}
+            className={{ classes('mb-2 flex shrink-0 items-center justify-center [&_svg]:pointer-events-none [&_svg]:shrink-0', variant.classes()) }}
+            {{ ...rest }}
+        >
+            {{ children }}
+        </div>
+    );
+}
+
+/**
+ * The title of the empty state. It is a `<div>`: when the title is a heading of the page, put the
+ * heading element in it (`<EmptyTitle><h2>No orders yet</h2></EmptyTitle>`).
+ *
+ * @param ?Html $children The text of the title.
+ */
+#[Component]
+function EmptyTitle(?Html $children = null, mixed ...$rest): Node
+{
+    return <div data-slot="empty-title" className={{ classes('text-sm font-medium tracking-tight') }} {{ ...rest }}>{{ children }}</div>;
+}
+
+/**
+ * The text below the title. A link in it is underlined.
+ *
+ * @param ?Html $children The text of the description.
+ */
+#[Component]
+function EmptyDescription(?Html $children = null, mixed ...$rest): Node
+{
+    return (
+        <div
+            data-slot="empty-description"
+            className={{ classes('text-sm/relaxed text-muted-foreground [&_a]:underline [&_a]:underline-offset-3 [&_a]:hover:text-foreground') }}
+            {{ ...rest }}
+        >
+            {{ children }}
+        </div>
+    );
+}
+
+/**
+ * The content below the header: the buttons, a link or an input. It is a column. For buttons side by
+ * side, use `className="flex-row justify-center"`.
+ *
+ * @param ?Html $children The content.
+ */
+#[Component]
+function EmptyContent(?Html $children = null, mixed ...$rest): Node
+{
+    return <div data-slot="empty-content" className={{ classes('flex w-full max-w-sm min-w-0 flex-col items-center gap-2.5 text-sm') }} {{ ...rest }}>{{ children }}</div>;
+}
