@@ -39,6 +39,16 @@ composer require --no-update "twig/twig:^4.0@beta" && composer update twig/twig 
 
 Don't commit that change to `composer.json`.
 
+The same workflow runs the [end-to-end tests](#test-in-a-real-browser) in Chromium, in the image that `make test-e2e` uses. It splits them over four jobs, and `e2e/bin/shard` picks the test files of each one, so a new test file needs no setup. To run what a job ran, for example `E2E (2/4)`, pass its files to `make test-e2e`:
+
+```sh
+make test-e2e ARGS="$(e2e/bin/shard 2/4 | xargs)"
+```
+
+When a job fails, download its `e2e-failures-<number>` artifact from the workflow run: it has the screenshot and the HTML of each page of the failed tests.
+
+A pull request runs this workflow when it changes the package, the client, the compiler, the Base UI examples or the tests themselves. A change only in `docs/` or `website/` doesn't run it.
+
 ## Test in a Real Browser
 
 The end-to-end tests exercise events, DOM updates and Mercure pushes in Chromium. They use [Playwright PHP for Symfony](https://github.com/playwright-php/playwright-symfony), so you write them as PHPUnit tests.

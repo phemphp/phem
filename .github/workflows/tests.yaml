@@ -1,7 +1,8 @@
 name: Tests
 # Runs PHPUnit with each supported major version of Twig, and with the newest PHP and Symfony
 # versions. The tests compile their .phem fixtures with phemc, so the first job builds phemc from
-# compiler/ one time for all the runs.
+# compiler/ one time for all the runs. It also runs the e2e tests (e2e/) in Chromium, in the image
+# of `make test-e2e`.
 on:
   push:
     branches: [main]
@@ -9,7 +10,11 @@ on:
       - "src/**"
       - "config/**"
       - "templates/**"
+      - "assets/**"
       - "tests/**"
+      - "examples/ui/**"
+      - "e2e/**"
+      - "docker/**"
       - "compiler/**"
       - "composer.json"
       - "phpunit.xml.dist"
@@ -100,3 +105,69 @@ jobs:
         env:
           PHPUNIT_OPTIONS: ${{ matrix.phpunit }}
         run: vendor/bin/phpunit ${PHPUNIT_OPTIONS}
+  e2e-image:
+    name: Build the e2e image
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@v4
+      # The cache of GitHub Actions keeps the layers: the e2e jobs load the image from there.
+      - uses: docker/bake-action@v7
+        with:
+          source: docker
+          files: compose.yaml
+          targets: e2e
+          set: |
+            e2e.cache-from=type=gha,scope=e2e
+            e2e.cache-to=type=gha,scope=e2e
+            e2e.output=type=cacheonly
+  e2e:
+    name: E2E (${{ matrix.shard }}/4)
+    needs: [phemc, e2e-image]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        # e2e/bin/shard splits the test files in parts of about the same number of tests.
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: phemc
+          path: bin-ci
+      # The artifact does not keep the executable bit.
+      - run: chmod +x bin-ci/phemc
+      - uses: docker/setup-buildx-action@v4
+      - name: Load the e2e image
+        uses: docker/bake-action@v7
+        with:
+          source: docker
+          files: compose.yaml
+          targets: e2e
+          set: |
+            e2e.cache-from=type=gha,scope=e2e
+            e2e.output=type=docker
+            e2e.tags=phem-e2e
+      # The entrypoint of the image builds phemc: this job has the phemc of the first job.
+      - name: Run the e2e tests
+        env:
+          SHARD: ${{ matrix.shard }}/4
+        run: |
+          set -euo pipefail
+          files=$(e2e/bin/shard "${SHARD}")
+          docker compose -f docker/compose.yaml run --rm --pull never \
+            --entrypoint /app/e2e/bin/test -e PHEMC_BIN=/app/bin-ci/phemc e2e ${files}
+      # The screenshot and the HTML of the pages of each failed test.
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: e2e-failures-${{ matrix.shard }}
+          path: e2e/var/failures
+          if-no-files-found: ignore
+          retention-days: 7
