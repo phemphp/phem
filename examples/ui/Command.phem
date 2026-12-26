@@ -1,0 +1,245 @@
+<?phem
+
+namespace Phem\Ui\Examples;
+
+use Phem\Attribute\{Component, State};
+use Phem\{Event, Node};
+use Phem\Ui\{Command, CommandDialog};
+
+use function Phem\Ui\{ComboboxStatus, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, CommandSeparator, CommandShortcut, DialogTrigger, Kbd, KbdGroup, PlusIcon, XIcon};
+
+/**
+ * A search field over a list of actions: type to filter them, and press Enter to run one.
+ */
+#[Component]
+function CommandHeroDemo(): Node
+{
+    return (
+        <Command id="command" className="max-w-sm border border-border">
+            <CommandInput aria-label="Search commands" placeholder="Type a command or search..." />
+            <CommandList aria-label="Commands">
+                <CommandGroup heading="Suggestions">
+                    <CommandItem value="calendar">Calendar</CommandItem>
+                    <CommandItem value="emoji">Search Emoji</CommandItem>
+                    <CommandItem value="calculator" disabled>Calculator</CommandItem>
+                </CommandGroup>
+                <CommandSeparator />
+                <CommandGroup heading="Settings">
+                    <CommandItem value="profile">Profile<CommandShortcut>⌘P</CommandShortcut></CommandItem>
+                    <CommandItem value="billing">Billing<CommandShortcut>⌘B</CommandShortcut></CommandItem>
+                    <CommandItem value="settings">Settings<CommandShortcut>⌘S</CommandShortcut></CommandItem>
+                </CommandGroup>
+            </CommandList>
+            <CommandEmpty>No results found.</CommandEmpty>
+        </Command>
+    );
+}
+
+/**
+ * Dialog: put the palette in a `CommandDialog`, and open it with a `DialogTrigger` that has the same
+ * `handle`. With `phem:shortcut`, Command+K or Ctrl+K opens it too. A command closes the dialog.
+ */
+#[Component]
+function CommandDialogDemo(): Node
+{
+    return (
+        <>
+            <DialogTrigger handle="command-palette" phem:shortcut="mod+k" aria-keyshortcuts="Meta+K Control+K" className="gap-2">
+                Search commands
+                <KbdGroup><Kbd>⌘</Kbd><Kbd>K</Kbd></KbdGroup>
+            </DialogTrigger>
+            <CommandDialog handle="command-palette">
+                <Command id="command-dialog">
+                    <CommandInput aria-label="Search commands" placeholder="Type a command or search..." />
+                    <CommandList aria-label="Commands">
+                        <CommandGroup heading="Suggestions">
+                            <CommandItem value="calendar">Calendar</CommandItem>
+                            <CommandItem value="emoji">Search Emoji</CommandItem>
+                            <CommandItem value="calculator">Calculator</CommandItem>
+                        </CommandGroup>
+                    </CommandList>
+                    <CommandEmpty>No results found.</CommandEmpty>
+                </Command>
+            </CommandDialog>
+        </>
+    );
+}
+
+/**
+ * Actions: the `onClick` handler of a command runs on the server, with Enter or with a click. The text
+ * and the highlight stay, so Enter runs the same command again. `keywords` are more words that find a
+ * command: "new" finds "Add a task".
+ */
+#[Component]
+final class CommandActionsDemo
+{
+    #[State] public int $tasks = 3;
+
+    public function add(): void
+    {
+        ++$this->tasks;
+    }
+
+    public function clear(): void
+    {
+        $this->tasks = 0;
+    }
+
+    public function render(): Node
+    {
+        return (
+            <div className="grid w-full max-w-sm gap-2">
+                <Command id="command-actions" className="border border-border">
+                    <CommandInput aria-label="Search the actions" placeholder="Search the actions..." />
+                    <CommandList aria-label="Actions">
+                        <CommandItem value="add" keywords={{ ['new', 'create'] }} onClick={{ add }}><PlusIcon />Add a task</CommandItem>
+                        <CommandItem value="clear" keywords={{ ['delete', 'remove'] }} disabled={{ tasks == 0 }} onClick={{ clear }}><XIcon />Clear all the tasks</CommandItem>
+                    </CommandList>
+                    <CommandEmpty text={{ 'No action for "{query}"' }} />
+                </Command>
+                <p role="status" className="text-sm text-muted-foreground">{{ tasks }} tasks</p>
+            </div>
+        );
+    }
+}
+
+/**
+ * Links: a command with an `href` is a link, so Enter opens its page.
+ */
+#[Component]
+function CommandLinksDemo(): Node
+{
+    $pages = [
+        'Forms' => ['input' => 'Input', 'select' => 'Select', 'textarea' => 'Textarea'],
+        'Overlays' => ['dialog' => 'Dialog', 'popover' => 'Popover', 'tooltip' => 'Tooltip'],
+    ];
+
+    return (
+        <Command id="command-links" className="max-w-sm border border-border">
+            <CommandInput aria-label="Search the docs" placeholder="Search the docs..." />
+            <CommandList aria-label="Pages">
+                {% for category, items in pages %}
+                    <CommandGroup key={{ category }} heading={{ category }}>
+                        {% for slug, name in items %}
+                            <CommandItem key={{ slug }} value={{ slug }} href={{ 'https://phem.dev/ui/' ~ slug ~ '/' }}>{{ name }}</CommandItem>
+                        {% endfor %}
+                    </CommandGroup>
+                {% endfor %}
+            </CommandList>
+            <CommandEmpty>No page found.</CommandEmpty>
+        </Command>
+    );
+}
+
+/**
+ * Scrollable: a long list scrolls, and the highlight stays in view. Set another height with
+ * `max-h-*` on the `CommandList`.
+ */
+#[Component]
+function CommandScrollableDemo(): Node
+{
+    $groups = [
+        'Navigation' => ['Home', 'Inbox', 'Documents', 'Folders'],
+        'Actions' => ['New File', 'New Folder', 'Copy', 'Cut', 'Paste', 'Trash'],
+        'View' => ['Grid View', 'List View', 'Zoom In', 'Zoom Out'],
+        'Account' => ['Profile', 'Billing', 'Settings', 'Notifications', 'Help & Support'],
+    ];
+
+    return (
+        <Command id="command-scrollable" className="max-w-sm border border-border">
+            <CommandInput aria-label="Search commands" placeholder="Type a command or search..." />
+            <CommandList aria-label="Commands" className="max-h-56">
+                {% for heading, items in groups %}
+                    {% if not loop.first %}<CommandSeparator key={{ 'before-' ~ heading }} />{% endif %}
+                    <CommandGroup key={{ heading }} heading={{ heading }}>
+                        {% for item in items %}
+                            <CommandItem key={{ item }} value={{ item|lower|replace({' ': '-', '&': 'and'}) }}>{{ item }}</CommandItem>
+                        {% endfor %}
+                    </CommandGroup>
+                {% endfor %}
+            </CommandList>
+            <CommandEmpty>No results found.</CommandEmpty>
+        </Command>
+    );
+}
+
+/**
+ * Server search: for a long list, use `filter={{ null }}`, search in the `onChange` handler of the
+ * input, and render the commands of the result. A `ComboboxStatus` shows the state of the search.
+ */
+#[Component]
+final class CommandServerDemo
+{
+    private const int LIMIT = 6;
+
+    #[State] public string $query = '';
+    #[State] public ?string $chosen = null;
+
+    public function __construct(private readonly MovieRepository $movies)
+    {
+    }
+
+    public function search(Event $e): void
+    {
+        $this->query = trim((string) $e->value);
+    }
+
+    public function open(string $title): void
+    {
+        $this->chosen = $title;
+    }
+
+    public function render(): Node
+    {
+        $movies = \array_slice($this->movies->search($this->query), 0, self::LIMIT);
+
+        return (
+            <div className="grid w-full max-w-sm gap-2">
+                <Command id="command-server" filter={{ null }} className="border border-border">
+                    <CommandInput aria-label="Search the movies" placeholder="Search the movies..." onChange={{ search }} />
+                    <CommandList aria-label="Movies">
+                        {% for movie in movies %}
+                            <CommandItem key={{ movie.id }} value={{ movie.id }} onClick={{ open(movie.title) }}>
+                                {{ movie.title }}
+                                <CommandShortcut className="tracking-normal">{{ movie.year }}</CommandShortcut>
+                            </CommandItem>
+                        {% endfor %}
+                    </CommandList>
+                    <ComboboxStatus
+                        idle="Type a title or a year."
+                        pending="Searching..."
+                        empty="No movie found."
+                        error="The search failed. Try again."
+                        className="px-3 py-2"
+                    />
+                </Command>
+                <p role="status" className="text-sm text-muted-foreground">{{ chosen ? 'Opened: ' ~ chosen : 'No movie is open' }}</p>
+            </div>
+        );
+    }
+}
+
+/**
+ * RTL: with `dir="rtl"`, the icon and the shortcuts change sides.
+ */
+#[Component]
+function CommandRtlDemo(): Node
+{
+    return (
+        <Command id="command-rtl" dir="rtl" lang="ar" locale="ar" className="max-w-sm border border-border">
+            <CommandInput aria-label="ابحث عن أمر" placeholder="اكتب أمرًا أو ابحث..." />
+            <CommandList aria-label="الأوامر">
+                <CommandGroup heading="اقتراحات">
+                    <CommandItem value="calendar">التقويم</CommandItem>
+                    <CommandItem value="emoji">البحث عن الرموز التعبيرية</CommandItem>
+                </CommandGroup>
+                <CommandSeparator />
+                <CommandGroup heading="الإعدادات">
+                    <CommandItem value="profile">الملف الشخصي<CommandShortcut><span dir="ltr">⌘P</span></CommandShortcut></CommandItem>
+                    <CommandItem value="billing">الفوترة<CommandShortcut><span dir="ltr">⌘B</span></CommandShortcut></CommandItem>
+                </CommandGroup>
+            </CommandList>
+            <CommandEmpty>لم يتم العثور على نتائج.</CommandEmpty>
+        </Command>
+    );
+}

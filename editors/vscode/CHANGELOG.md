@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.32.0
+
+- Completion and hover docs for the new parts of the `phem-combobox` controller: the `separator` part and
+  the `keep-text` value.
+
 ## 0.31.0
 
 - A bound `<textarea>` can have a text when its `Bound` prop is optional (`?Bound $value = null`):

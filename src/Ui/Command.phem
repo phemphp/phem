@@ -1,0 +1,273 @@
+<?phem
+
+namespace Phem\Ui;
+
+use Phem\Attribute\{Component, Context, Prop, Provide};
+use Phem\Dynamic;
+use Phem\{Bound, Html, Node};
+
+/**
+ * A command palette: a search field over a list of actions, on the `phem-combobox` controller. It
+ * follows the Command of shadcn/ui (Base UI has none).
+ *
+ * The list is always open, and one command always has the highlight. The browser filters the
+ * commands while the user types. The arrow keys move the highlight, and Enter or a click runs the
+ * command: its `onClick` handler, or its link. A command does not change the text of the input.
+ *
+ * For a palette that a shortcut opens, put it in a CommandDialog. To choose a value for a form, use a
+ * Combobox.
+ *
+ * For a list that the server searches, use `filter={{ null }}`, search in the `onChange` handler of
+ * the CommandInput, and render the commands of the result.
+ *
+ * It has no border and no width: give it `border border-border` and a `max-w-*` in a page.
+ *
+ * @aliases command palette, command menu, cmdk, spotlight, quick actions, launcher, omnibar
+ */
+#[Component, Provide]
+class Command
+{
+    /**
+     * The start of the ids of the input and the commands, so the highlight stays on its command
+     * through the morph.
+     */
+    #[Prop] public string $id;
+    /**
+     * The filter of the browser: `contains`, `starts-with` or `fuzzy` (the characters of the text in
+     * the same order). With null, the browser hides no command, and the server searches.
+     */
+    #[Prop] public ?string $filter = 'contains';
+    /** The locale of the filter of the browser (`fr_FR`): by default, the language of the page. */
+    #[Prop] public ?string $locale = null;
+    /** The arrow keys go from the last command to the first one, and back. */
+    #[Prop] public bool $loopFocus = true;
+    /** The pointer moves the highlight to the command under it. */
+    #[Prop] public bool $highlightItemOnHover = true;
+    /** The parts of the palette: a CommandInput, a CommandList and a CommandEmpty. */
+    #[Prop] public ?Html $children = null;
+    #[Prop(rest: true)] public array $attrs = [];
+
+    public function partId(string $part): string
+    {
+        return $this->id.'-'.$part;
+    }
+
+    public function render(): Node
+    {
+        return (
+            <div
+                data-slot="command"
+                data-controller="phem-combobox"
+                data-phem-combobox-filter-value={{ filter }}
+                data-phem-combobox-locale-value={{ locale }}
+                data-phem-combobox-auto-highlight-value="always"
+                data-phem-combobox-keep-highlight-value="true"
+                data-phem-combobox-keep-text-value="true"
+                data-phem-combobox-highlight-item-on-hover-value={{ highlightItemOnHover ? null : 'false' }}
+                data-phem-combobox-loop-focus-value={{ loopFocus ? null : 'false' }}
+                className={{ classes('flex min-h-0 w-full flex-col overflow-hidden rounded-popup bg-popover text-sm font-normal text-popover-foreground') }}
+                {{ ...attrs }}
+            >
+                {{ children }}
+            </div>
+        );
+    }
+}
+
+/**
+ * A Command in a modal dialog. A command closes the dialog, and each open starts with an empty search.
+ *
+ * Open it with a DialogTrigger with the same `handle`, anywhere in the page. With
+ * `phem:shortcut="mod+k"` on the trigger, Command+K (Ctrl+K on Windows and Linux) opens it too.
+ *
+ * The other props are the props of Dialog. The `className` goes to the box of the dialog.
+ */
+#[Component, Provide]
+class CommandDialog
+{
+    /** The `id` of the dialog: a DialogTrigger with the same `handle` opens it. */
+    #[Prop] public string $handle;
+    /** The name of the dialog, for a screen reader. */
+    #[Prop] public string $title = 'Command palette';
+    /** The description of the dialog, for a screen reader. */
+    #[Prop] public string $description = 'Search for a command to run';
+    /** Opens the dialog from the server: a state of the app can set it. */
+    #[Prop] public bool $defaultOpen = false;
+    /** The Command. */
+    #[Prop] public ?Html $children = null;
+    #[Prop(rest: true)] public array $attrs = [];
+
+    public function render(): Node
+    {
+        // The classes of the caller go on the box of the dialog.
+        $class = ['className' => true, 'class' => true];
+        $box = array_intersect_key($this->attrs, $class);
+        $dialog = array_diff_key($this->attrs, $class);
+
+        return (
+            <Dialog data-slot="command-dialog" handle={{ handle }} defaultOpen={{ defaultOpen }} {{ ...dialog }}>
+                <DialogPopup data-slot="command-dialog-popup" className={{ classes('top-[15dvh] mt-0 max-h-[75dvh] w-[calc(100vw-2rem)] max-w-lg translate-y-0 gap-0 overflow-hidden p-0') }} {{ ...box }}>
+                    <DialogTitle className="sr-only">{{ title }}</DialogTitle>
+                    <DialogDescription className="sr-only">{{ description }}</DialogDescription>
+                    {{ children }}
+                </DialogPopup>
+            </Dialog>
+        );
+    }
+}
+
+/**
+ * The search field, with a search icon. Give it an `aria-label`.
+ *
+ * With a list of the server, search in its `onChange` handler: the event gives the text in `value`.
+ * Or bind it to a state with `phem:bind`.
+ *
+ * The `className` goes to the box around the icon and the input. The other attributes go to the input.
+ *
+ * @param ?Bound $value The text of the input, bound to a state with `phem:bind`.
+ */
+#[Component]
+function CommandInput(#[Context] Command $command, ?Bound $value = null, mixed ...$rest): Node
+{
+    $id = $command->partId('input');
+
+    // The classes of the caller go on the box, and the other attributes on the input.
+    $class = ['className' => true, 'class' => true];
+    $box = array_intersect_key($rest, $class);
+    $control = array_diff_key($rest, $class);
+
+    return (
+        <div data-slot="command-input" className={{ classes('flex h-10 shrink-0 items-center gap-2 border-b border-border px-3 focus-within:outline-2 focus-within:-outline-offset-1 focus-within:outline-ring') }} {{ ...box }}>
+            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" className="block shrink-0 text-muted-foreground"><circle cx="7" cy="7" r="4.5" /><path d="m10.5 10.5 3.5 3.5" /></svg>
+            <input
+                data-slot="command-input-control"
+                id={{ id }}
+                phem:bind={{ value }}
+                phem:live
+                data-phem-combobox-target="input"
+                className="h-full w-full min-w-0 flex-1 border-0 bg-transparent p-0 text-sm any-pointer-coarse:text-base text-foreground outline-hidden placeholder:text-muted-foreground disabled:text-disabled-foreground disabled:opacity-(--disabled-opacity)"
+                {{ ...control }}
+            />
+        </div>
+    );
+}
+
+/**
+ * The commands (`listbox`): it scrolls when it is higher than 18rem. Give it an `aria-label`.
+ *
+ * @param ?Html $children The commands: CommandItem parts, in CommandGroup parts when the list has them.
+ */
+#[Component]
+function CommandList(?Html $children = null, mixed ...$rest): Node
+{
+    return <ComboboxList data-slot="command-list" className={{ classes('max-h-72 min-h-0 overflow-x-hidden') }} {{ ...rest }}>{{ children }}</ComboboxList>;
+}
+
+/**
+ * The text that shows when no command matches. Put it after the CommandList, not in it: a `listbox`
+ * has only options and groups.
+ *
+ * @param ?string $text A template that the browser fills at each render: `{query}` is the text of the
+ *                      input, as in `No results for "{query}"`.
+ * @param ?Html $children The content of the part, after the `text`.
+ */
+#[Component]
+function CommandEmpty(?string $text = null, ?Html $children = null, mixed ...$rest): Node
+{
+    return <ComboboxEmpty data-slot="command-empty" text={{ text }} className={{ classes('px-3 py-6 text-center') }} {{ ...rest }}>{{ children }}</ComboboxEmpty>;
+}
+
+/**
+ * A group of commands. It hides when none of its commands matches.
+ *
+ * @param ?string $heading The text above the commands: it names the group.
+ * @param ?Html $children The CommandItem parts of the group.
+ */
+#[Component]
+function CommandGroup(?string $heading = null, ?Html $children = null, mixed ...$rest): Node
+{
+    return (
+        <ComboboxGroup data-slot="command-group" {{ ...rest }}>
+            {% if heading is not null %}<ComboboxGroupLabel data-slot="command-group-heading" className="px-3 text-xs">{{ heading }}</ComboboxGroupLabel>{% endif %}
+            {{ children }}
+        </ComboboxGroup>
+    );
+}
+
+/**
+ * A command. Enter or a click runs its `onClick` handler, or opens its `href`.
+ *
+ * In a CommandDialog, it also closes the dialog.
+ *
+ * @param string $value The end of its id (`<id>-item-<value>`), and its `data-value`.
+ * @param ?string $label The text of the command for the filter, when it is not the text of the
+ *                       command. The text of a CommandShortcut does not count.
+ * @param list<string> $keywords More texts that the filter of the browser finds the command with
+ *                               (`['preferences', 'options']`): each keyword matches alone.
+ * @param ?string $href The URL of a command that is a link.
+ * @param bool $disabled The user can't run the command, and the arrow keys skip it.
+ * @param bool $closeOnClick In a CommandDialog, the command closes the dialog: with `false`, the
+ *                           dialog stays open.
+ * @param ?Html $children The content of the command: an icon, a text and a CommandShortcut.
+ */
+#[Component]
+function CommandItem(
+    #[Context] Command $command,
+    string $value,
+    #[Context] ?CommandDialog $dialog = null,
+    ?string $label = null,
+    array $keywords = [],
+    ?string $href = null,
+    bool $disabled = false,
+    bool $closeOnClick = true,
+    ?Html $children = null,
+    mixed ...$rest,
+): Node {
+    $id = $command->partId('item-'.$value);
+    $keywords = [] === $keywords ? null : implode("\n", $keywords);
+    $tag = null === $href ? 'div' : 'a';
+    // A disabled link goes nowhere, and a disabled command closes nothing.
+    $href = $disabled ? null : $href;
+    $close = null !== $dialog && $closeOnClick && !$disabled ? 'close' : null;
+
+    return (
+        <Dynamic
+            data-slot="command-item"
+            tag={{ tag }}
+            id={{ id }}
+            href={{ href }}
+            tabindex={{ href ? '-1' : null }}
+            data-value={{ value }}
+            data-label={{ label }}
+            data-keywords={{ keywords }}
+            aria-disabled={{ disabled ? 'true' : null }}
+            data-disabled={{ disabled ? '' : null }}
+            data-phem-combobox-target="item"
+            data-phem-dialog-target={{ close }}
+            className={{ classes("group/command-item relative flex cursor-default items-center gap-2 px-3 py-2 text-sm leading-4 text-inherit no-underline outline-hidden select-none data-highlighted:z-0 data-highlighted:text-highlight-foreground data-highlighted:before:absolute data-highlighted:before:inset-x-1 data-highlighted:before:inset-y-0 data-highlighted:before:z-[-1] data-highlighted:before:bg-highlight data-highlighted:before:content-[''] data-disabled:pointer-events-none data-disabled:text-disabled-foreground data-disabled:opacity-(--disabled-opacity) [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4") }}
+            {{ ...rest }}
+        >
+            {{ children }}
+        </Dynamic>
+    );
+}
+
+/**
+ * The shortcut of a command, at its end. It only shows the keys, and the filter does not search them.
+ * With `phem:shortcut` on the CommandItem, the keys also run the command while it is visible: in a
+ * CommandDialog, only while the dialog is open.
+ *
+ * @param ?Html $children The text of the shortcut (`⌘P`), or a Kbd.
+ */
+#[Component]
+function CommandShortcut(?Html $children = null, mixed ...$rest): Node
+{
+    return <span data-slot="command-shortcut" data-phem-combobox-aside className={{ classes('ms-auto text-xs tracking-widest text-muted-foreground group-data-highlighted/command-item:text-inherit') }} {{ ...rest }}>{{ children }}</span>;
+}
+
+/** A line between two groups. It shows only between two groups with a command that matches. */
+#[Component]
+function CommandSeparator(mixed ...$rest): Node
+{
+    return <ComboboxSeparator data-slot="command-separator" className={{ classes('mx-0') }} {{ ...rest }} />;
+}

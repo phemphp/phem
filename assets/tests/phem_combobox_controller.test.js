@@ -2655,6 +2655,203 @@ describe("phem-combobox", () => {
       expect($("linear").hasAttribute("data-highlighted")).toBe(false)
     })
 
+    it("writes the label of a choice in the input", async () => {
+      await mount(palette())
+      click("#slack")
+
+      expect($("input").value).toBe("Slack")
+    })
+
+    describe("with keepText", () => {
+      const KEEP = 'data-phem-combobox-auto-highlight-value="always" data-phem-combobox-keep-text-value="true"'
+      const search = (text) => {
+        $("input").value = text
+        $("input").dispatchEvent(new Event("input", { bubbles: true }))
+      }
+
+      it("keeps the text, the filter and the highlight after a choice", async () => {
+        await mount(palette(KEEP))
+        search("l")
+        press("ArrowDown")
+
+        const events = vi.fn()
+        const selected = vi.fn()
+        for (const type of ["input", "change"]) $("input").addEventListener(type, events)
+        $("combobox").addEventListener("phem-combobox:select", (event) => selected(event.detail.item.id))
+        press("Enter")
+        press("Enter")
+
+        expect($("input").value).toBe("l")
+        expect($("figma").hidden).toBe(true)
+        expect($("input").getAttribute("aria-activedescendant")).toBe("slack")
+        expect(events).not.toHaveBeenCalled()
+        expect(selected.mock.calls).toEqual([["slack"], ["slack"]])
+      })
+
+      it("moves the highlight to the clicked item", async () => {
+        await mount(palette(KEEP))
+        click("#figma")
+
+        expect($("input").getAttribute("aria-activedescendant")).toBe("figma")
+      })
+
+      it("gives back the text of the user with the both mode", async () => {
+        await mount(palette(`${KEEP} data-phem-combobox-mode-value="both"`))
+        search("l")
+        press("ArrowDown")
+        expect($("input").value).toBe("Slack")
+        press("Enter")
+
+        expect($("input").value).toBe("l")
+      })
+
+      it("closes a popup and keeps the text", async () => {
+        const popup = palette('data-phem-combobox-keep-text-value="true"').replace('<div id="list"', '<div id="popup" data-phem-combobox-target="popup" hidden><div id="list"').replace("Slack</div>", "Slack</div></div>")
+        await mount(popup)
+        search("s")
+        expect($("input").getAttribute("aria-expanded")).toBe("true")
+        click("#slack")
+
+        expect($("input").value).toBe("s")
+        expect($("input").getAttribute("aria-expanded")).toBe("false")
+      })
+    })
+
+    describe("with keepText and a list of the server", () => {
+      // The server gives the commands of the text.
+      const commands = (names, text = "") => `<div id="combobox" data-controller="phem-combobox" data-phem-combobox-auto-highlight-value="always" data-phem-combobox-keep-text-value="true">
+          <input id="input" value="${text}" data-phem-combobox-target="input" data-phem-on-input="c1.search" aria-label="Search commands" />
+          <div data-phem-combobox-target="list">
+            ${names.map((name) => `<div id="${name}" data-phem-combobox-target="item" data-phem-on-click="c1.run">${name}</div>`).join("")}
+          </div>
+        </div>`
+      const search = (text) => {
+        $("input").value = text
+        $("input").dispatchEvent(new Event("input", { bubbles: true }))
+      }
+
+      it("does not run a command of the old text", async () => {
+        await mountField(commands(["copy", "paste"]))
+        const clicked = vi.fn()
+        $("combobox").addEventListener("click", clicked)
+        respond(commands(["paste"], "p"))
+        const done = nextDone()
+        search("p")
+        expect(press("Enter").defaultPrevented).toBe(true)
+        expect(clicked).not.toHaveBeenCalled()
+
+        await done
+        press("Enter")
+        expect(clicked).toHaveBeenCalledOnce()
+        expect(clicked.mock.calls[0][0].target.id).toBe("paste")
+      })
+
+      it("gives the highlight to the first command of the answer", async () => {
+        await mountField(commands(["paste"], "pa"))
+        respond(commands(["print", "paste"], "p"))
+        const done = nextDone()
+        search("p")
+        expect($("input").getAttribute("aria-activedescendant")).toBe("paste")
+        await done
+
+        expect($("input").getAttribute("aria-activedescendant")).toBe("print")
+      })
+
+      it("gives the highlight to the first command of the answer after a dialog closes", async () => {
+        const dialog = (list) => `<dialog id="dialog">${list}</dialog>`
+        await mountField(dialog(commands(["paste"])))
+        $("input").value = "pa"
+        respond(dialog(commands(["copy", "paste"])))
+        const done = nextDone()
+        $("dialog").dispatchEvent(new Event("close"))
+        await done
+
+        expect($("input").value).toBe("")
+        expect($("input").getAttribute("aria-activedescendant")).toBe("copy")
+      })
+
+      it("gives the highlight to the first command that the server renders in a closed dialog", async () => {
+        const dialog = (list) => `<dialog id="dialog">${list}</dialog><button id="refresh" data-phem-on-click="c1.refresh"></button>`
+        await mountField(dialog(commands(["copy", "paste"])))
+        respond(dialog(commands(["paste", "copy"])))
+        const done = nextDone()
+        click("#refresh")
+        await done
+
+        expect($("input").getAttribute("aria-activedescendant")).toBe("paste")
+      })
+
+      it("keeps the highlight that the user moved before the answer", async () => {
+        await mountField(commands(["copy", "paste"]))
+        respond(commands(["print", "paste"], "p"))
+        const done = nextDone()
+        search("p")
+        press("ArrowDown")
+        await done
+
+        expect($("input").getAttribute("aria-activedescendant")).toBe("paste")
+      })
+    })
+
+    describe("separators", () => {
+      const line = (id) => `<div id="${id}" data-phem-combobox-target="separator"></div>`
+      const item = (id) => `<div id="${id}" data-phem-combobox-target="item">${id}</div>`
+      const list = `<div id="combobox" data-controller="phem-combobox" data-phem-combobox-filter-value="contains">
+          <input id="input" data-phem-combobox-target="input" aria-label="Search commands" />
+          <div data-phem-combobox-target="list">
+            ${item("open")}${line("one")}${item("copy")}${item("cut")}${line("two")}${item("close")}
+          </div>
+        </div>`
+      const lines = () => ["one", "two"].map((id) => !$(id).hidden)
+
+      it.each([
+        ["", [true, true]],
+        ["o", [true, true]],
+        ["c", [false, true]],
+        ["cu", [false, false]],
+        ["op", [true, false]],
+        // The items before the first line and after the second one: one line shows.
+        ["e", [true, false]],
+        ["zzz", [false, false]],
+      ])("shows a line only between two matches of %j", async (text, expected) => {
+        await mount(list)
+        $("input").value = text
+        $("input").dispatchEvent(new Event("input", { bubbles: true }))
+        expect(lines()).toEqual(expected)
+
+        $("input").value = ""
+        $("input").dispatchEvent(new Event("input", { bubbles: true }))
+        expect(lines()).toEqual([true, true])
+      })
+    })
+
+    it("does not search the text of an aside element", async () => {
+      await mount(palette('data-phem-combobox-auto-highlight-value="always"').replace("Figma", "Figma<kbd data-phem-combobox-aside>⌘<b>S</b></kbd>"))
+      $("input").value = "s"
+      $("input").dispatchEvent(new Event("input", { bubbles: true }))
+      expect($("figma").hidden).toBe(true)
+
+      $("input").value = "f"
+      $("input").dispatchEvent(new Event("input", { bubbles: true }))
+      press("Enter")
+      expect($("input").value).toBe("Figma")
+    })
+
+    it("scrolls to the highlight after a new text, and to the label of its group", async () => {
+      const group = '<div data-phem-combobox-target="group"><div id="label" data-phem-combobox-target="groupLabel">Apps</div><div id="linear"'
+      await mount(palette('data-phem-combobox-auto-highlight-value="always"').replace('<div id="linear"', group).replace("Slack</div>", "Slack</div></div>"))
+      const scrolled = []
+      for (const id of ["label", "linear", "figma", "slack"]) $(id).scrollIntoView = () => scrolled.push(id)
+
+      press("ArrowDown")
+      expect(scrolled.splice(0)).toEqual(["figma"])
+      press("ArrowUp")
+      expect(scrolled.splice(0)).toEqual(["label", "linear"])
+      $("input").value = "k"
+      $("input").dispatchEvent(new Event("input", { bubbles: true }))
+      expect(scrolled).toEqual(["label", "slack"])
+    })
+
     describe("in a dialog", () => {
       // The `close` event of the dialog, after its close animation: the dialog has no `open`.
       const close = (dialog) => {
@@ -2698,6 +2895,19 @@ describe("phem-combobox", () => {
         expect($("slack").hidden).toBe(true)
         expect(document.querySelector("[data-highlighted]")).toBe(null)
         expect($("input").hasAttribute("aria-activedescendant")).toBe(false)
+      })
+
+      it("gives a bound input its first text", async () => {
+        await mount(`<dialog id="dialog" open>${palette().replace('id="input"', 'id="input" value="" data-phem-bind="c1.query"')}</dialog>`)
+        $("input").value = "sl"
+        $("input").dispatchEvent(new Event("input", { bubbles: true }))
+        // The answer of the server has the text of the user.
+        $("input").setAttribute("value", "sl")
+        $("input").value = "sla"
+        close($("dialog"))
+
+        expect($("input").value).toBe("")
+        expect($("linear").hidden).toBe(false)
       })
 
       it("keeps the state when the dialog is open again before the close event", async () => {

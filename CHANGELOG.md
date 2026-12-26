@@ -8,6 +8,27 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- A `Command` component in the Base UI components (`Phem\Ui\Command`): a command palette, a search field
+  over a list of actions. Base UI has none, so it follows the Command of shadcn/ui, on the
+  `phem-combobox` controller. The parts are `CommandInput`, `CommandList`, `CommandEmpty`,
+  `CommandGroup`, `CommandItem`, `CommandShortcut` and `CommandSeparator`. A `CommandItem` runs its
+  `onClick` handler or opens its `href`. `CommandDialog` puts the palette in a dialog that a
+  `DialogTrigger` with the same `handle` opens, with `phem:shortcut="mod+k"` for example. Its page has
+  the examples dialog, actions, links, scrollable, server search and RTL.
+- `data-phem-combobox-keep-text-value="true"` in the `phem-combobox` controller: a choice does not write
+  the label of the item in the input. The text, the filter and the highlight stay.
+- A `separator` part in the `phem-combobox` controller: the filter of the browser hides a line that is
+  not between two visible items. `ComboboxSeparator` uses it.
+- `data-phem-combobox-aside` on an element of an item of `phem-combobox`: the filter and the label of the
+  item skip its text.
+- Fixed the scroll of a `phem-combobox` list: after a scroll and a new text, the highlighted first item
+  could be out of view. The first item of a group also shows the label of the group. A list in a dialog
+  that opens again starts at its top.
+- Fixed `autoHighlight` of a `phem-combobox` with a list of the server: the first item of the new results
+  gets the highlight, not the first item of the old ones when it is still in the list.
+- Fixed a `phem:bind` input of an inline `phem-combobox` list in a dialog: after the dialog closed, the
+  input kept a text of the last search. It now gets its first text, and the bound state too.
+
 ## 0.34.0 (2026-12-26)
 
 - A **Date Picker** page in the Base UI components: a recipe, with no `DatePicker` component. Put a

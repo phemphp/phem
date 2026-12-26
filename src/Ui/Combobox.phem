@@ -650,11 +650,14 @@ function ComboboxGroupLabel(?Html $children = null, mixed ...$rest): Node
     return <div data-slot="combobox-group-label" data-phem-combobox-target="groupLabel" className={{ classes('px-2 py-2 text-sm leading-4 font-normal text-muted-foreground select-none') }} {{ ...rest }}>{{ children }}</div>;
 }
 
-/** A line between two items or two groups of the list. */
+/**
+ * A line between two items or two groups of the list. The filter of the browser hides a line that is
+ * not between two visible items.
+ */
 #[Component]
 function ComboboxSeparator(mixed ...$rest): Node
 {
-    return <div data-slot="combobox-separator" role="separator" aria-orientation="horizontal" data-orientation="horizontal" className={{ classes('mx-1 my-1 h-px bg-border') }} {{ ...rest }} />;
+    return <div data-slot="combobox-separator" data-phem-combobox-target="separator" role="separator" aria-orientation="horizontal" data-orientation="horizontal" className={{ classes('mx-1 my-1 h-px bg-border') }} {{ ...rest }} />;
 }
 
 /**

@@ -36,6 +36,10 @@
   expect: [Phem\Ui\Marker]
 - query: native html select
   expect: [Phem\Ui\NativeSelect]
+- query: command palette
+  expect: [Phem\Ui\Command]
+- query: command menu that opens with a keyboard shortcut
+  expect: [Phem\Ui\CommandDialog]
 - query: autocomplete search input
   expect: [Phem\Ui\Autocomplete]
 - query: combobox with multiple choices
