@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.34.0
+
+- Completion and hover docs for the new `phem-resizable` controller: its parts and its values.
+
 ## 0.33.0
 
 - Completion and hover docs for the new `phem-sidebar` controller: its parts and its values.

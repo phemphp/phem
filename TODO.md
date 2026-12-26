@@ -32,7 +32,7 @@ Then the session also changes `docs/controllers.md` and runs `make test`.
 
 ## Progress
 
-17 of 26 done. The 3 items of "To decide" are not in this count.
+18 of 26 done. The 3 items of "To decide" are not in this count.
 
 ## Phase 1: static components (no controller)
 
@@ -65,7 +65,7 @@ These components use components that Phem UI has. They need examples and docs mo
 
 Each of these needs new behavior in the core (`assets/`), with JS tests and e2e tests.
 
-- [ ] **Resizable** (`resizable`): panel groups with a drag handle. shadcn uses `react-resizable-panels`. Here: a new `phem-resizable` controller (pointer drag, arrow keys, `role="separator"`, min and max sizes, horizontal and vertical).
+- [x] **Resizable** (`resizable`): panel groups with a drag handle, on the new `phem-resizable` controller: pointer drag, arrow keys, Home, End and Enter, min and max sizes in percent or in px, panels that collapse, horizontal and vertical, nested groups, and the sizes in a cookie.
 - [ ] **Code Block** (`code-block`): a code display with a copy button. Decide where the syntax highlight runs (server or browser) before the session. The copy button needs a clipboard behavior in the core.
 - [ ] **Chart** (`chart`): shadcn wraps Recharts. Decide the approach first: server-rendered SVG, or a controller around a JS chart library. Plan a design session before the build session.
 

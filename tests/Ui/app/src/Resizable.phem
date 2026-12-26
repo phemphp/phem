@@ -1,0 +1,53 @@
+<?phem
+
+namespace Phem\Tests\Ui\App;
+
+use Phem\Attribute\{Component, Page};
+use Phem\{Head, Node, Root};
+use Phem\Ui\ResizablePanelGroup;
+
+use function Phem\Ui\{ResizableHandle, ResizablePanel};
+
+/** A group with each kind of size, and a group in a panel. */
+#[Component]
+function ResizableDemo(): Node
+{
+    return (
+        <ResizablePanelGroup step={{ 2 }} id="group" className="h-80">
+            <ResizablePanel id="nav" defaultSize="240px" minSize="10rem" maxSize={{ 50 }} collapsedSize={{ 0 }} style="color: red" className="p-2">Nav</ResizablePanel>
+            <ResizableHandle withHandle aria-label="Resize the navigation" />
+            <ResizablePanel id="main" defaultSize="60">
+                <ResizablePanelGroup orientation="vertical">
+                    <ResizablePanel id="top" defaultSize="5%" collapsedSize="5%" minSize="20%">Top</ResizablePanel>
+                    <ResizableHandle disabled />
+                    <ResizablePanel id="bottom">Bottom</ResizablePanel>
+                </ResizablePanelGroup>
+            </ResizablePanel>
+        </ResizablePanelGroup>
+    );
+}
+
+#[Component]
+function ResizableBroken(?string $cookie = null, string $size = '10%'): Node
+{
+    return <ResizablePanelGroup cookie={{ cookie }}><ResizablePanel defaultSize={{ size }}>One</ResizablePanel></ResizablePanelGroup>;
+}
+
+#[Page('/resizable')]
+function ResizablePage(): Node
+{
+    return (
+        <html lang="en">
+            <head><Head><title>Resizable</title></Head>{{ head() }}</head>
+            <body>
+                <Root>
+                    <ResizablePanelGroup cookie="layout">
+                        <ResizablePanel id="nav" defaultSize="25%" minSize="20%" collapsedSize="4%">Nav</ResizablePanel>
+                        <ResizableHandle />
+                        <ResizablePanel id="main" defaultSize="75%">Main</ResizablePanel>
+                    </ResizablePanelGroup>
+                </Root>
+            </body>
+        </html>
+    );
+}

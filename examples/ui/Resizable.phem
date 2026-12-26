@@ -1,0 +1,132 @@
+<?phem
+
+namespace Phem\Ui\Examples;
+
+use Phem\Attribute\Component;
+use Phem\Node;
+use Phem\Ui\ResizablePanelGroup;
+
+use function Phem\Ui\{ResizableHandle, ResizablePanel};
+
+/**
+ * Panels that the user resizes with the line between them.
+ *
+ * The hero: a group in a panel of another group makes a layout with rows and columns.
+ */
+#[Component]
+function ResizableHeroDemo(): Node
+{
+    return (
+        <ResizablePanelGroup className="h-56 max-w-md border border-border text-sm font-bold">
+            <ResizablePanel defaultSize="50%">
+                <div className="flex h-full items-center justify-center p-6">One</div>
+            </ResizablePanel>
+            <ResizableHandle withHandle aria-label="Resize One" />
+            <ResizablePanel defaultSize="50%">
+                <ResizablePanelGroup orientation="vertical">
+                    <ResizablePanel defaultSize="25%">
+                        <div className="flex h-full items-center justify-center">Two</div>
+                    </ResizablePanel>
+                    <ResizableHandle withHandle aria-label="Resize Two" />
+                    <ResizablePanel defaultSize="75%">
+                        <div className="flex h-full items-center justify-center p-6">Three</div>
+                    </ResizablePanel>
+                </ResizablePanelGroup>
+            </ResizablePanel>
+        </ResizablePanelGroup>
+    );
+}
+
+/**
+ * Vertical: the panels in a column.
+ *
+ * Give the group a height: its panels share it.
+ */
+#[Component]
+function ResizableVerticalDemo(): Node
+{
+    return (
+        <ResizablePanelGroup orientation="vertical" className="h-56 max-w-md border border-border text-sm font-bold">
+            <ResizablePanel defaultSize="25%">
+                <div className="flex h-full items-center justify-center">Header</div>
+            </ResizablePanel>
+            <ResizableHandle aria-label="Resize the header" />
+            <ResizablePanel defaultSize="75%">
+                <div className="flex h-full items-center justify-center p-6">Content</div>
+            </ResizablePanel>
+        </ResizablePanelGroup>
+    );
+}
+
+/**
+ * Limits: a lowest and a highest size.
+ *
+ * A size is a percent of the group or a length. The navigation starts with `160px` and keeps its
+ * width when the window changes. The other panel has no size: it takes the rest.
+ */
+#[Component]
+function ResizableLimitsDemo(): Node
+{
+    return (
+        <ResizablePanelGroup className="h-40 max-w-lg border border-border text-sm">
+            <ResizablePanel defaultSize="160px" minSize="120px" maxSize="50%">
+                <div className="p-4">From 120 px to 50%</div>
+            </ResizablePanel>
+            <ResizableHandle aria-label="Resize the navigation" />
+            <ResizablePanel minSize="30%">
+                <div className="p-4">At least 30%</div>
+            </ResizablePanel>
+        </ResizablePanelGroup>
+    );
+}
+
+/**
+ * Collapse: a panel that folds when it gets too small.
+ *
+ * Drag the line to the left edge, or press Enter on it. With `collapsedSize="48px"`, the panel keeps
+ * its icons: `group-data-collapsed/panel:hidden` hides the names.
+ */
+#[Component]
+function ResizableCollapseDemo(): Node
+{
+    return (
+        <ResizablePanelGroup className="h-40 max-w-lg border border-border text-sm">
+            <ResizablePanel defaultSize="30%" minSize="112px" collapsedSize="48px" className="group/panel">
+                <ul className="flex flex-col gap-3 p-4">
+                    {% for icon, name in {'⌂': 'Home', '✎': 'Drafts', '★': 'Starred'} %}
+                        <li key={{ name }} className="flex gap-2 whitespace-nowrap">
+                            <span aria-hidden="true" className="w-4 text-center">{{ icon }}</span>
+                            <span className="group-data-collapsed/panel:sr-only">{{ name }}</span>
+                        </li>
+                    {% endfor %}
+                </ul>
+            </ResizablePanel>
+            <ResizableHandle withHandle aria-label="Resize the folders" />
+            <ResizablePanel>
+                <div className="p-4">Press Enter on the line to fold the folders, and again to show them.</div>
+            </ResizablePanel>
+        </ResizablePanelGroup>
+    );
+}
+
+/**
+ * Keep the sizes: the next page has the sizes of the user.
+ *
+ * Give the group a `cookie`, and each panel an `id`. The server reads the cookie, so the panels have
+ * their sizes from the first paint. Resize the panels, then load the page again.
+ */
+#[Component]
+function ResizableCookieDemo(): Node
+{
+    return (
+        <ResizablePanelGroup cookie="resizable_demo" className="h-40 max-w-lg border border-border text-sm">
+            <ResizablePanel id="mail-list" defaultSize="40%" minSize="20%">
+                <div className="p-4">Messages</div>
+            </ResizablePanel>
+            <ResizableHandle aria-label="Resize the messages" />
+            <ResizablePanel id="mail-message" defaultSize="60%" minSize="20%">
+                <div className="p-4">Message</div>
+            </ResizablePanel>
+        </ResizablePanelGroup>
+    );
+}

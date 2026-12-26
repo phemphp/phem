@@ -126,6 +126,12 @@
                 "fetch": "lazy",
                 "enabled": false
             },
+            "resizable": {
+                "name": "phem-resizable",
+                "main": "dist/phem_resizable_controller.js",
+                "fetch": "lazy",
+                "enabled": false
+            },
             "reveal": {
                 "name": "phem-reveal",
                 "main": "dist/phem_reveal_controller.js",

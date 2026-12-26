@@ -8,6 +8,14 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- A `Resizable` component in the Base UI components (`Phem\Ui\ResizablePanelGroup`, `ResizablePanel` and
+  `ResizableHandle`): panels in a row or in a column that the user resizes. Base UI has none, so it
+  follows the Resizable of shadcn/ui. A size is a percent or a length (`defaultSize="25%"`,
+  `minSize="160px"`), and a panel with a `collapsedSize` collapses. The `cookie` prop keeps the sizes
+  between the pages, with no layout shift.
+- A `phem-resizable` controller: resizes panels with a handle between them, with the pointer, the arrow
+  keys, Home, End and Enter. Enable `resizable` in `assets/controllers.json`.
+
 ## 0.36.0 (2026-12-26)
 
 - A `Sidebar` component in the Base UI components (`Phem\Ui\Sidebar`): the side navigation of an app
