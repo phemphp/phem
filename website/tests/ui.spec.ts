@@ -28,6 +28,17 @@ test('shows the code of an example in its Code tab', async ({ page }) => {
     await expect(state.locator('.ui-demo__code')).toContainText('use function Phem\\Ui\\{DialogClose, DialogPopup, DialogTitle, DialogTrigger};');
 });
 
+test('does not scroll the tabs of an example', async ({ page }) => {
+    await page.goto('/ui/button/');
+    const tabs = page.locator('.ui-demo__tabs').first();
+
+    // The wheel over the tabs scrolls the page, not the tabs.
+    await tabs.hover();
+    await page.mouse.wheel(0, 100);
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+    expect(await tabs.evaluate((list) => list.scrollTop)).toBe(0);
+});
+
 test('follows the theme of the site', async ({ page }) => {
     await page.goto('/ui/button/');
     const html = page.locator('.ui-demo').first().frameLocator('iframe').locator('html');
