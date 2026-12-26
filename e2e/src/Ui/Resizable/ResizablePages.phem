@@ -1,0 +1,70 @@
+<?phem
+
+namespace App\Ui\Resizable;
+
+use App\Ui\Sidebar\SidebarDocument;
+use Phem\Attribute\{Component, Page, State};
+use Phem\Node;
+use Phem\Ui\ResizablePanelGroup;
+
+use function Phem\Ui\{ResizableHandle, ResizablePanel};
+
+// The pages of an app with resizable panels (see BaseUi\ResizableTest): `/resizable/one` and
+// `/resizable/two` keep the sizes in a cookie. A handler adds a panel, and another one gives the
+// panels other sizes.
+
+#[Component]
+final class ResizableMail
+{
+    #[State] public int $count = 0;
+    #[State] public bool $details = false;
+    #[State] public bool $wide = false;
+
+    public function add(): void
+    {
+        ++$this->count;
+    }
+
+    public function toggleDetails(): void
+    {
+        $this->details = !$this->details;
+    }
+
+    public function widen(): void
+    {
+        $this->wide = true;
+    }
+
+    public function render(): Node
+    {
+        return (
+            <div style="width: 802px">
+                <ResizablePanelGroup id="group" cookie="mail_layout" className="h-60">
+                    <ResizablePanel id="list" defaultSize={{ wide ? 60 : 25 }} minSize="100px">
+                        <button onClick={{ add }}>Count {{ count }}</button>
+                        <button onClick={{ toggleDetails }}>Details</button>
+                        <button onClick={{ widen }}>Widen</button>
+                    </ResizablePanel>
+                    <ResizableHandle aria-label="Resize the list" />
+                    <ResizablePanel id="message">Message</ResizablePanel>
+                    {% if details %}
+                        <ResizableHandle aria-label="Resize the message" />
+                        <ResizablePanel id="details" defaultSize="25%">Details of the message</ResizablePanel>
+                    {% endif %}
+                </ResizablePanelGroup>
+            </div>
+        );
+    }
+}
+
+#[Page('/resizable/one')]
+function ResizableOnePage(): Node
+{
+    return <SidebarDocument title="One"><ResizableMail /><a href="/resizable/two">Two</a></SidebarDocument>;
+}
+
+#[Page('/resizable/two')]
+function ResizableTwoPage(): Node
+{
+    return <SidebarDocument title="Two"><h1>Two</h1><ResizableMail /></SidebarDocument>;
+}

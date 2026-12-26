@@ -1,0 +1,196 @@
+<?phem
+
+namespace Phem\Ui;
+
+use Phem\Attribute\{Component, Context, Prop, Provide};
+use Phem\{Html, Node};
+use Symfony\Component\HttpFoundation\RequestStack;
+
+/**
+ * Panels in a row or in a column that the user resizes: a drag of the ResizableHandle between two
+ * panels changes their sizes. It follows the Resizable of shadcn/ui (Base UI has none), on the
+ * `phem-resizable` controller.
+ *
+ * The arrow keys move a handle too. Home and End give the panel before it its lowest and its highest
+ * size. A double click gives it its first size.
+ *
+ * The group fills its parent. Give a vertical group a height (`className="h-80"`), or a parent with a
+ * height. For a layout with rows and columns, put a group in a ResizablePanel.
+ *
+ * The browser keeps the sizes until the next page. To keep them longer, give the `cookie` a name and
+ * each panel an `id`.
+ *
+ * @aliases split view, split pane, splitter, resizable panels, resizable layout, drag to resize
+ */
+#[Component, Provide]
+class ResizablePanelGroup
+{
+    /** The direction of the panels: `horizontal` (a row) or `vertical` (a column). */
+    #[Prop] public Orientation $orientation = Orientation::Horizontal;
+    /**
+     * The name of a cookie that keeps the sizes between the pages, for example `mail_layout`: the
+     * server reads it, and it wins over the `defaultSize` of the panels. Use letters, digits, `_` and
+     * `-`. Each panel then needs an `id`.
+     */
+    #[Prop] public ?string $cookie = null;
+    /** How far an arrow key moves a handle, in percent of the group. */
+    #[Prop] public float $step = 5;
+    /** The ResizablePanel parts, with a ResizableHandle between two of them. */
+    #[Prop] public ?Html $children = null;
+    #[Prop(rest: true)] public array $attrs = [];
+
+    /** @var array<string, PanelSize|'collapsed'> The sizes of the cookie, by the `id` of the panel. */
+    public array $stored = [];
+
+    public function mount(RequestStack $requests): void
+    {
+        $cookie = null === $this->cookie ? null : $requests->getMainRequest()?->cookies->all()[$this->cookie] ?? null;
+
+        $this->stored = PanelSize::stored(is_string($cookie) ? $cookie : null);
+    }
+
+    /**
+     * Whether the cookie has a panel with a size in px, or a collapsed one: the percent panels then
+     * share the rest of the group, because the window can have another size now.
+     */
+    public function sharesRest(): bool
+    {
+        return array_any($this->stored, static fn (PanelSize|string $size): bool => 'collapsed' === $size || !$size->isPercent());
+    }
+
+    public function vertical(): bool
+    {
+        return Orientation::Vertical === $this->orientation;
+    }
+
+    public function render(): Node
+    {
+        $direction = $this->vertical() ? 'flex-col' : 'flex-row';
+
+        return (
+            <div
+                data-slot="resizable-panel-group"
+                data-orientation={{ orientation.value }}
+                data-controller="phem-resizable"
+                data-phem-resizable-orientation-value={{ orientation.value }}
+                data-phem-resizable-step-value={{ 5 == step ? null : step }}
+                data-phem-resizable-cookie-value={{ cookie }}
+                className={{ classes('flex size-full overflow-hidden', direction) }}
+                {{ ...attrs }}
+            >
+                {{ children }}
+            </div>
+        );
+    }
+}
+
+/**
+ * A panel of the group. Its content scrolls when you put it in a ScrollArea, or in an element with
+ * `className="h-full overflow-auto"`.
+ *
+ * A size is a percent of the group (`25%`, or `25`), or a length (`240px`, `15rem`). A panel whose
+ * `defaultSize` is a length keeps its size when the window changes, and the other panels share the
+ * rest: leave at least one panel with a percent, or with no size.
+ *
+ * With a `collapsedSize`, the panel collapses when the user drags its handle past the middle of its
+ * `minSize`, or presses Enter on the handle. It then has `data-collapsed`: put `group/panel` in its
+ * `className`, and a part of the content can use `group-data-collapsed/panel:hidden`.
+ *
+ * @param ?string $id The name of the panel in the `cookie` of the group.
+ * @param float|string|null $defaultSize The first size. The panels without one share the rest.
+ * @param float|string|null $minSize The lowest size.
+ * @param float|string|null $maxSize The highest size.
+ * @param float|string|null $collapsedSize The size of the panel when it is collapsed, for example `0` or
+ *                                         `48px`. With no value, the panel does not collapse.
+ * @param ?Html $children The content of the panel, or another ResizablePanelGroup.
+ */
+#[Component]
+function ResizablePanel(#[Context] ResizablePanelGroup $group, ?string $id = null, float|string|null $defaultSize = null, float|string|null $minSize = null, float|string|null $maxSize = null, float|string|null $collapsedSize = null, ?Html $children = null, mixed ...$rest): Node
+{
+    if (null !== $group->cookie && null === $id) {
+        throw new \LogicException('A ResizablePanel needs an "id" in a ResizablePanelGroup with a "cookie".');
+    }
+
+    [$default, $min, $max, $folded] = array_map(static fn (float|string|null $size): ?PanelSize => null === $size ? null : PanelSize::of($size), [$defaultSize, $minSize, $maxSize, $collapsedSize]);
+
+    $size = $group->stored[$id ?? ''] ?? $default;
+    $isCollapsed = null !== $folded && ('collapsed' === $size || ($size instanceof PanelSize && $size->equals($folded)));
+
+    // A cookie of a panel that collapsed before a change of the app.
+    if ('collapsed' === $size) {
+        $size = $default;
+    }
+
+    // The styles of the controller, so the panels do not move when it starts.
+    $side = $group->vertical() ? 'height' : 'width';
+    $style = match (true) {
+        $isCollapsed => 'flex: 0 0 '.$folded.'; min-'.$side.': 0px',
+        null === $size => 'flex: 1 1 0px',
+        $size->isPercent() && $size !== $default && $group->sharesRest() => 'flex: '.$size->value.' 1 '.$size,
+        $size->isPercent() => 'flex: 0 1 '.$size,
+        default => 'flex: 0 0 '.$size,
+    };
+
+    if (!$isCollapsed) {
+        $style .= '; min-'.$side.': '.($min ?? '0px').(null === $max ? '' : '; max-'.$side.': '.$max);
+    }
+
+    if (null !== $own = $rest['style'] ?? null) {
+        $style .= '; '.$own;
+        unset($rest['style']);
+    }
+
+    return (
+        <div
+            data-slot="resizable-panel"
+            id={{ id }}
+            data-phem-resizable-target="panel"
+            data-phem-resizable-size={{ default }}
+            data-phem-resizable-min={{ min }}
+            data-phem-resizable-max={{ max }}
+            data-phem-resizable-collapsed-size={{ folded }}
+            data-collapsed={{ isCollapsed ? '' : null }}
+            style={{ style }}
+            className={{ classes('overflow-hidden') }}
+            {{ ...rest }}
+        >
+            {{ children }}
+        </div>
+    );
+}
+
+/**
+ * The line between two panels: a drag resizes them. The keyboard can move it too, so give it an
+ * `aria-label` with the name of the panel before it.
+ *
+ * @param bool $withHandle Shows a grip in the middle of the line.
+ * @param bool $disabled The line does not move.
+ */
+#[Component]
+function ResizableHandle(#[Context] ResizablePanelGroup $group, bool $withHandle = false, bool $disabled = false, mixed ...$rest): Node
+{
+    // The line is across the direction of the panels. The area of the press is larger than the line.
+    $vertical = $group->vertical();
+    $line = $vertical ? 'horizontal' : 'vertical';
+    $axis = $vertical
+        ? 'h-px w-full cursor-row-resize after:inset-x-0 after:top-1/2 after:h-2 after:-translate-y-1/2 any-pointer-coarse:after:h-6'
+        : 'w-px cursor-col-resize after:inset-y-0 after:left-1/2 after:w-2 after:-translate-x-1/2 any-pointer-coarse:after:w-6';
+    $grip = $vertical ? 'h-1 w-6' : 'h-6 w-1';
+
+    return (
+        <div
+            data-slot="resizable-handle"
+            role="separator"
+            aria-label="Resize"
+            aria-orientation={{ line }}
+            aria-disabled={{ disabled ? 'true' : null }}
+            data-disabled={{ disabled ? '' : null }}
+            tabindex={{ disabled ? null : '0' }}
+            data-phem-resizable-target="handle"
+            className={{ classes("relative z-1 flex shrink-0 touch-none items-center justify-center bg-border select-none after:absolute after:content-[''] outline-ring hover:outline-1 data-dragging:outline-1 focus-visible:outline-2 data-disabled:pointer-events-none", axis) }}
+            {{ ...rest }}
+        >
+            {% if withHandle %}<div data-slot="resizable-handle-grip" className={{ classes('z-1 shrink-0 rounded-full bg-inherit', grip) }} />{% endif %}
+        </div>
+    );
+}

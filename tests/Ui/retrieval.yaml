@@ -44,6 +44,10 @@
   expect: [Phem\Ui\Sidebar, Phem\Ui\SidebarProvider]
 - query: app layout with a collapsible side navigation
   expect: [Phem\Ui\SidebarProvider]
+- query: resizable panels
+  expect: [Phem\Ui\ResizablePanelGroup]
+- query: split view with a line to drag
+  expect: [Phem\Ui\ResizablePanelGroup]
 - query: autocomplete search input
   expect: [Phem\Ui\Autocomplete]
 - query: combobox with multiple choices

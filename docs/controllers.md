@@ -56,7 +56,8 @@ Style a controller's current state with CSS selectors like `[data-open]` or Tail
 | `data-pressed` | A toggle button, a toggle group item, the trigger of a menu, context menu, popover or select | The button is pressed, or its popup is open |
 | `data-checked`, `data-unchecked`, `data-indeterminate` | A switch, checkbox or radio, and its indicator | The control is checked, unchecked or mixed |
 | `data-valid`, `data-invalid`, `data-dirty`, `data-touched`, `data-filled`, `data-focused` | The parts of a field | The validation state and the user's input |
-| `data-dragging`, `data-scrolling` | A slider, a scroll area | The user drags a thumb, or scrolls |
+| `data-dragging`, `data-scrolling` | A slider, a handle of `phem-resizable`, a scroll area | The user drags a thumb or a handle, or scrolls |
+| `data-collapsed` | A panel of `phem-resizable` | The panel is collapsed |
 | `data-disabled` | An item, a tab | The element is disabled |
 | `data-readonly`, `data-required` | A form control | The control is read-only or required |
 | `data-orientation` | The parts of `phem-tabs` | `horizontal` or `vertical` |
@@ -1738,6 +1739,88 @@ On a small screen, the triggers open and close the drawer, and the panel is alwa
 The `role="group"` keeps a screen reader from announcing a dialog on a large screen. The controller removes it while the drawer is open.
 
 The [Sidebar component](https://phem.dev/ui/sidebar/) builds this markup for you, with its menus and its styles.
+
+## Resize Panels
+
+`phem-resizable` puts a handle between two panels. Dragging the handle makes one panel larger and the other smaller.
+
+```html
+<div class="group" data-controller="phem-resizable">
+    <nav data-phem-resizable-target="panel" data-phem-resizable-size="25%" data-phem-resizable-min="160px">...</nav>
+    <div class="handle" data-phem-resizable-target="handle" aria-label="Resize the navigation"></div>
+    <main data-phem-resizable-target="panel">...</main>
+</div>
+```
+
+```css
+.group { display: flex; height: 100vh; }
+.group > nav { flex: 0 1 25%; min-width: 160px; }
+.group > main { flex: 1 1 0; min-width: 0; }
+.handle { flex-shrink: 0; width: 4px; background: #ddd; cursor: col-resize; }
+```
+
+The controller sets each panel's size with inline styles. The `flex` and `min-width` rules above give the panels the same sizes before it starts, so nothing moves as the page loads.
+
+For panels in a column, set `data-phem-resizable-orientation-value="vertical"` and `flex-direction: column`, and give the group a height. For a layout with rows and columns, put another group in a panel.
+
+### Set the Size of a Panel
+
+A size is a percentage of the group (`25%`, or just `25`) or a length in `px`, `rem`, `em`, `vw` or `vh`:
+
+| Attribute | Effect |
+|---|---|
+| `data-phem-resizable-size` | The first size. Panels without one share the rest |
+| `data-phem-resizable-min`, `data-phem-resizable-max` | The smallest and largest size |
+| `data-phem-resizable-collapsed-size` | The size when the panel is collapsed. Without it, the panel doesn't collapse |
+
+A panel whose first size is a length keeps that width when the window changes, and the other panels take up the difference. Leave at least one panel with a percentage or no size.
+
+When a panel reaches its limit, the drag continues with the next one. Put the padding on an element inside the panel, because a panel can't get smaller than its own padding.
+
+### Collapse a Panel
+
+Give a panel a `collapsed-size` smaller than its `min`:
+
+```html
+<nav data-phem-resizable-target="panel" data-phem-resizable-size="25%"
+     data-phem-resizable-min="160px" data-phem-resizable-collapsed-size="48px">...</nav>
+```
+
+Dragging the handle past the middle, between 160 and 48 pixels, collapses the panel. Dragging it back expands it. While it's collapsed, the panel has `data-collapsed`, so your CSS can hide the labels and keep the icons.
+
+### Resize With the Keyboard
+
+The handle is a `separator` that takes the focus. Name the panel before it in its `aria-label`; the controller adds the other ARIA attributes.
+
+| Key | Effect |
+|---|---|
+| Arrow keys | Move the handle by 5% of the group. Change it with the `step` value |
+| <kbd>Home</kbd>, <kbd>End</kbd> | Give the panel before the handle its smallest or largest size |
+| <kbd>Enter</kbd> | Collapse or expand the panel next to the handle |
+
+Double-clicking a handle restores the first size of the panel before it. Add `aria-disabled="true"` to a handle that shouldn't move.
+
+### Remember the Sizes
+
+The sizes stay when an event updates the page. To keep them between pages, set the `cookie` value to a name and give each panel an `id`:
+
+```html
+<div data-controller="phem-resizable" data-phem-resizable-cookie-value="mail_layout">
+    <div id="list" data-phem-resizable-target="panel" data-phem-resizable-size="30%">...</div>
+    <div data-phem-resizable-target="handle" aria-label="Resize the list"></div>
+    <div id="message" data-phem-resizable-target="panel">...</div>
+</div>
+```
+
+The cookie holds JSON such as `{"list":42.5,"message":57.5}`. A size is a percentage, a length (`"240px"`) or `"collapsed"`. Read it on the server and render the panels with those sizes. Validate the values first, since users can edit their cookies.
+
+You can also set the sizes from the server with `data-phem-resizable-sizes-value="[30, 70]"`, one for each panel. Rendering a new value, or a new `data-phem-resizable-size`, replaces the sizes the user chose.
+
+### React to a Resize
+
+Each move dispatches `phem-resizable:change`. The end of a drag, or a key, dispatches `phem-resizable:commit`. Both have the panels' percentages in `sizes`, a `reason` (`drag`, `keyboard` or `reset`) and a `source`.
+
+The [Resizable component](https://phem.dev/ui/resizable/) builds this markup for you, and reads the cookie on the server.
 
 ## Switch Between Tabs
 
@@ -3693,6 +3776,7 @@ Each controller has its own key in `assets/controllers.json`, under `@phem/phem`
 | `palette` | `phem-palette` | [Palette](#let-the-user-pick-a-palette) |
 | `popover` | `phem-popover` | [Popover](#show-a-popover) |
 | `radio-group` | `phem-radio-group` | [Radio group](#choose-one-option-in-a-radio-group) |
+| `resizable` | `phem-resizable` | [Resizable panels](#resize-panels) |
 | `reveal` | `phem-reveal` | [Password](#show-the-text-of-a-password) |
 | `scroll-area` | `phem-scroll-area` | [Scrollbars](#show-custom-scrollbars) |
 | `scrollspy` | `phem-scrollspy` | [Section in view](#mark-the-section-in-view) |

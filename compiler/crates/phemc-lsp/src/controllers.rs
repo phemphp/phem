@@ -357,6 +357,13 @@ pub const BUILT_IN: &[BuiltIn] = &[
         values: &[("value", "String"), ("disabled", "Boolean"), ("read-only", "Boolean"), ("required", "Boolean")],
     },
     BuiltIn {
+        name: "phem-resizable",
+        summary: "changes the sizes of the panels of a row or a column, with a handle between two panels",
+        doc: "controllers#resize-panels",
+        targets: &["panel", "handle"],
+        values: &[("orientation", "String"), ("sizes", "String"), ("step", "Number"), ("cookie", "String")],
+    },
+    BuiltIn {
         name: "phem-reveal",
         summary: "shows and hides the text of a password field",
         doc: "controllers#show-the-text-of-a-password",
@@ -570,7 +577,7 @@ mod tests {
         // In the order of the names, and no other controller.
         names.sort();
         assert_eq!(BUILT_IN.iter().map(|c| c.name).collect::<Vec<_>>(), names);
-        assert_eq!(BUILT_IN.len(), 44);
+        assert_eq!(BUILT_IN.len(), 45);
     }
 
     /// The anchor of a heading, as the website makes it: lowercase letters and digits, with `-`
