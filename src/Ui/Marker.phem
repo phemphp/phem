@@ -1,0 +1,96 @@
+<?phem
+
+namespace Phem\Ui;
+
+use Phem\Attribute\Component;
+use Phem\Dynamic;
+use Phem\{Html, Node};
+
+/** The layout of a marker. */
+enum MarkerVariant: string
+{
+    case Default = 'default';
+    case Border = 'border';
+    case Separator = 'separator';
+
+    /** The lines of the variant. The two lines of `separator` are pseudo-elements: a screen reader skips them. */
+    public function classes(): string
+    {
+        return match ($this) {
+            self::Default => '',
+            self::Border => 'border-b border-separator pb-2',
+            self::Separator => "before:me-1 before:h-px before:min-w-0 before:flex-1 before:bg-separator before:content-[''] after:ms-1 after:h-px after:min-w-0 after:flex-1 after:bg-separator after:content-['']",
+        };
+    }
+}
+
+/**
+ * A short note between the messages of a conversation or the rows of a log, for example a status, a
+ * system note or a date: the Marker of shadcn/ui (Base UI has none).
+ *
+ * It renders a `<div>` with no role. For a status that changes, for example "Thinking...", add
+ * `role="status"`: a screen reader then reads the new text.
+ *
+ * Do not add `role="separator"` to a marker with a text: a screen reader does not read the text of a
+ * separator. For a line with no text, use a Separator.
+ *
+ * For a marker that is a link, use `tag="a"` with `href`. For a marker that does an action, use
+ * `tag="button"`: it gets `type="button"`.
+ *
+ * @param MarkerVariant $variant The layout of the marker: `default`, `border`, with a line below it,
+ *                               or `separator`, with its text between two lines.
+ * @param string $tag The element of the marker: `div`, `a` for a link or `button` for an action.
+ * @param ?Html $children The parts of the marker: a MarkerIcon and a MarkerContent.
+ * @aliases system message, status line, activity, event, divider with text, labeled separator, date separator
+ */
+#[Component]
+function Marker(
+    MarkerVariant $variant = MarkerVariant::Default,
+    string $tag = 'div',
+    ?Html $children = null,
+    mixed ...$rest,
+): Node {
+    return (
+        <Dynamic
+            data-slot="marker"
+            tag={{ tag }}
+            type={{ 'button' === tag ? 'button' : null }}
+            data-variant={{ variant.value }}
+            className={{ classes("group/marker relative flex min-h-4 w-full items-center gap-2 text-start text-sm text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring [a&]:underline [a&]:underline-offset-3 [a&]:hover:text-foreground [button&]:hover:text-foreground [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4", variant.classes()) }}
+            {{ ...rest }}
+        >
+            {{ children }}
+        </Dynamic>
+    );
+}
+
+/**
+ * The icon of the marker, for example an `<svg>` or a Spinner. A screen reader skips it. For a marker
+ * with only an icon, give the Marker `role="img"` and an `aria-label`.
+ *
+ * @param ?Html $children The icon.
+ */
+#[Component]
+function MarkerIcon(?Html $children = null, mixed ...$rest): Node
+{
+    return <span data-slot="marker-icon" aria-hidden="true" className={{ classes('size-4 shrink-0') }} {{ ...rest }}>{{ children }}</span>;
+}
+
+/**
+ * The text of the marker. A long text goes on more lines, and a link in it is underlined.
+ *
+ * @param ?Html $children The text.
+ */
+#[Component]
+function MarkerContent(?Html $children = null, mixed ...$rest): Node
+{
+    return (
+        <span
+            data-slot="marker-content"
+            className={{ classes('min-w-0 wrap-break-word group-data-[variant=separator]/marker:text-center [&>a]:underline [&>a]:underline-offset-3 [&>a]:hover:text-foreground') }}
+            {{ ...rest }}
+        >
+            {{ children }}
+        </span>
+    );
+}

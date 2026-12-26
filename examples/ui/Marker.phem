@@ -1,0 +1,186 @@
+<?phem
+
+namespace Phem\Ui\Examples;
+
+use Phem\Attribute\Component;
+use Phem\Node;
+use Phem\Ui\Collapsible;
+
+use function Phem\Ui\{CaretRightIcon, CheckIcon, CollapsiblePanel, CollapsibleTrigger, Marker, MarkerContent, MarkerIcon, PlusIcon, Spinner, WarningIcon};
+
+/**
+ * A status, a system note or a labeled separator between the messages of a conversation.
+ */
+#[Component]
+function MarkerHeroDemo(): Node
+{
+    return (
+        <div className="flex w-full max-w-sm flex-col gap-6">
+            <Marker variant="separator">
+                <MarkerContent>Today</MarkerContent>
+            </Marker>
+            <Marker>
+                <MarkerIcon><CheckIcon /></MarkerIcon>
+                <MarkerContent>Explored 4 files</MarkerContent>
+            </Marker>
+            <Marker role="status">
+                <MarkerIcon><Spinner /></MarkerIcon>
+                <MarkerContent>Running the tests...</MarkerContent>
+            </Marker>
+        </div>
+    );
+}
+
+/**
+ * Variants: `variant` gives the marker no line, a line below it (`border`) or a line on each side of
+ * its text (`separator`).
+ */
+#[Component]
+function MarkerVariantsDemo(): Node
+{
+    return (
+        <div className="flex w-full max-w-sm flex-col gap-6">
+            <Marker>
+                <MarkerContent>Default</MarkerContent>
+            </Marker>
+            <Marker variant="border">
+                <MarkerContent>Border</MarkerContent>
+            </Marker>
+            <Marker variant="separator">
+                <MarkerContent>Separator</MarkerContent>
+            </Marker>
+        </div>
+    );
+}
+
+/**
+ * Icon: a `MarkerIcon` is before or after the text. With `className="flex-col"`, it is above the text.
+ */
+#[Component]
+function MarkerIconDemo(): Node
+{
+    return (
+        <div className="flex w-full max-w-sm flex-col gap-6">
+            <Marker>
+                <MarkerIcon><PlusIcon /></MarkerIcon>
+                <MarkerContent>Lena joined the chat</MarkerContent>
+            </Marker>
+            <Marker variant="separator">
+                <MarkerIcon><CheckIcon /></MarkerIcon>
+                <MarkerContent>Order delivered</MarkerContent>
+            </Marker>
+            <Marker className="flex-col">
+                <MarkerIcon><WarningIcon /></MarkerIcon>
+                <MarkerContent>The connection was lost for 2 minutes</MarkerContent>
+            </Marker>
+        </div>
+    );
+}
+
+/**
+ * Status: with `role="status"`, a screen reader reads the text when it changes. Show the progress with
+ * a `Spinner`, or with a text that pulses.
+ */
+#[Component]
+function MarkerStatusDemo(): Node
+{
+    return (
+        <div className="flex w-full max-w-sm flex-col gap-6">
+            <Marker role="status">
+                <MarkerIcon><Spinner /></MarkerIcon>
+                <MarkerContent>Reading 4 files</MarkerContent>
+            </Marker>
+            <Marker role="status">
+                <MarkerContent className="animate-pulse motion-reduce:animate-none">Thinking...</MarkerContent>
+            </Marker>
+            <Marker variant="separator" role="status">
+                <MarkerIcon><Spinner /></MarkerIcon>
+                <MarkerContent>Saving the conversation</MarkerContent>
+            </Marker>
+        </div>
+    );
+}
+
+/**
+ * Border: the `border` variant separates the rows of a log.
+ */
+#[Component]
+function MarkerBorderDemo(): Node
+{
+    return (
+        <div className="flex w-full max-w-sm flex-col gap-3">
+            <Marker variant="border">
+                <MarkerIcon><PlusIcon /></MarkerIcon>
+                <MarkerContent>Omar created the order</MarkerContent>
+            </Marker>
+            <Marker variant="border">
+                <MarkerIcon><WarningIcon /></MarkerIcon>
+                <MarkerContent>The first payment failed</MarkerContent>
+            </Marker>
+            <Marker variant="border">
+                <MarkerIcon><CheckIcon /></MarkerIcon>
+                <MarkerContent>Ines paid the order</MarkerContent>
+            </Marker>
+        </div>
+    );
+}
+
+/**
+ * Link and button: with `tag="a"` or `tag="button"`, the full marker is a link or a button. A link can
+ * also be in the text.
+ */
+#[Component]
+function MarkerLinkDemo(): Node
+{
+    return (
+        <div className="flex w-full max-w-sm flex-col gap-6">
+            <Marker tag="a" href="#pull-request">
+                <MarkerContent>View the pull request</MarkerContent>
+            </Marker>
+            <Marker tag="button">
+                <MarkerContent className="flex-1">Show 12 older messages</MarkerContent>
+                <MarkerIcon><CaretRightIcon /></MarkerIcon>
+            </Marker>
+            <Marker variant="separator">
+                <MarkerContent>Messages are encrypted. <a href="#encryption">Learn more</a></MarkerContent>
+            </Marker>
+        </div>
+    );
+}
+
+/**
+ * In a collapsible: a marker with `tag="span"` is the text of a trigger that shows the details.
+ */
+#[Component]
+function MarkerCollapsibleDemo(): Node
+{
+    return (
+        <Collapsible className="w-full max-w-sm justify-start gap-2">
+            <CollapsibleTrigger className="h-auto border-0 bg-transparent p-0 text-muted-foreground">
+                <Marker tag="span">
+                    <MarkerContent>Worked for 42 seconds</MarkerContent>
+                </Marker>
+            </CollapsibleTrigger>
+            <CollapsiblePanel>Read 4 files, changed 2 files and ran the tests.</CollapsiblePanel>
+        </Collapsible>
+    );
+}
+
+/**
+ * RTL: in a right-to-left text (`dir`), the icon is on the right of the text.
+ */
+#[Component]
+function MarkerRtlDemo(): Node
+{
+    return (
+        <div dir="rtl" className="flex w-full max-w-sm flex-col gap-6">
+            <Marker>
+                <MarkerIcon><CheckIcon /></MarkerIcon>
+                <MarkerContent>تم فحص 4 ملفات</MarkerContent>
+            </Marker>
+            <Marker variant="separator">
+                <MarkerContent>اليوم</MarkerContent>
+            </Marker>
+        </div>
+    );
+}

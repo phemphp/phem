@@ -32,7 +32,7 @@ Then the session also changes `docs/controllers.md` and runs `make test`.
 
 ## Progress
 
-13 of 26 done. The 3 items of "To decide" are not in this count.
+14 of 26 done. The 3 items of "To decide" are not in this count.
 
 ## Phase 1: static components (no controller)
 
@@ -51,7 +51,7 @@ These components render native elements with classes. Each one is a short sessio
 - [x] **Native Select** (`native-select`): a styled `<select>` with `<option>` and `<optgroup>` parts.
 - [x] **Button Group** (`button-group`): buttons that share their borders, with a separator and a text part. Must accept `Input`, `Select` and `Menu` as children.
 - [x] **Input Group** (`input-group`): an input with addons (icon, text, button) at the start or at the end. Compare with `ComboboxInputGroup` and `NumberFieldGroup`.
-- [ ] **Marker** (`marker`): a highlight for text or for an item. Read the shadcn page first: the anatomy is new.
+- [x] **Marker** (`marker`): a status, a system note or a labeled separator between the messages of a conversation: icon, content, and the variants border and separator.
 
 ## Phase 2: compositions of existing components
 
