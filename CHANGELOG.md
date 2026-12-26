@@ -8,6 +8,8 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+## 0.36.0 (2026-12-26)
+
 - A `Sidebar` component in the Base UI components (`Phem\Ui\Sidebar`): the side navigation of an app
   layout. Base UI has none, so it follows the Sidebar of shadcn/ui. A `SidebarProvider` holds the
   `Sidebar` and the page (`SidebarInset`), and a `SidebarTrigger`, the `SidebarRail` or Command+B (Ctrl+B)
