@@ -9,7 +9,7 @@ use Phem\{Html, Node};
 /**
  * Buttons that share their borders: the Button Group of shadcn/ui (Base UI has none).
  *
- * Its children are Button, Input, NativeSelect and ButtonGroupText components. A Select, a Menu, a
+ * Its children are Button, Input, InputGroup, NativeSelect and ButtonGroupText components. A Select, a Menu, a
  * Popover or a Dialog can be a child too: its trigger is then a button of the group.
  *
  * It renders a `<div>` with `role="group"`: give it an `aria-label` or an `aria-labelledby`. Each

@@ -1,0 +1,165 @@
+<?phem
+
+namespace Phem\Ui;
+
+use Phem\Attribute\Component;
+use Phem\Dynamic;
+use Phem\{Bound, Html, Node};
+
+/** The place of an addon in its group. */
+enum InputGroupAlign: string
+{
+    case InlineStart = 'inline-start';
+    case InlineEnd = 'inline-end';
+    case BlockStart = 'block-start';
+    case BlockEnd = 'block-end';
+
+    /** The place and the space of the addon. A button is closer to the border than a text. */
+    public function classes(): string
+    {
+        return match ($this) {
+            self::InlineStart => 'order-first ps-2 has-[button]:ps-[3px]',
+            self::InlineEnd => 'order-last pe-2 has-[button]:pe-[3px]',
+            self::BlockStart => 'order-first w-full px-2 pt-2',
+            self::BlockEnd => 'order-last w-full px-2 pb-2',
+        };
+    }
+}
+
+/** The size of a button of an input group. An `icon` size is a square, for a button with only an icon. */
+enum InputGroupButtonSize: string
+{
+    case Xs = 'xs';
+    case Sm = 'sm';
+    case IconXs = 'icon-xs';
+    case IconSm = 'icon-sm';
+
+    /** The height and the space of the size. */
+    public function classes(): string
+    {
+        return match ($this) {
+            self::Xs => 'h-6 gap-1 px-2',
+            self::Sm => 'h-7 gap-1.5 px-2.5',
+            self::IconXs => 'size-6 px-0',
+            self::IconSm => 'size-7 px-0',
+        };
+    }
+}
+
+/**
+ * An input with an icon, a text or a button in its box: the Input Group of shadcn/ui (Base UI has none).
+ *
+ * Its children are one InputGroupInput or InputGroupTextarea, and the InputGroupAddon parts around it.
+ * The group has the border, and it shows the focus of its control. It is as wide as its parent: give
+ * it another width with `className`.
+ *
+ * It renders a `<div>` with `role="group"`. Label the control, not the group: put the group in a Field
+ * with a FieldLabel, or give the control an `aria-label`.
+ *
+ * For a button next to the input, with its own border, use a ButtonGroup. An InputGroup can be a child
+ * of a ButtonGroup. For a number with steps, use a NumberField.
+ *
+ * To use your own control, give it `data-input-group-control`: the group then shows its focus
+ * and its disabled look.
+ *
+ * @param ?Html $children The control, with an InputGroupAddon before it or after it.
+ * @aliases input with icon, input addon, input prefix, input suffix, search box
+ */
+#[Component]
+function InputGroup(?Html $children = null, mixed ...$rest): Node
+{
+    return (
+        <div
+            data-slot="input-group"
+            role="group"
+            className={{ classes('group/input-group flex h-control w-full min-w-0 items-center rounded-control border border-input bg-background text-sm font-normal text-foreground has-data-[align^=block]:h-auto has-data-[align^=block]:flex-col has-[textarea[data-input-group-control]]:h-auto has-[[data-input-group-control]:focus]:outline-2 has-[[data-input-group-control]:focus]:-outline-offset-1 has-[[data-input-group-control]:focus]:outline-ring has-[[data-input-group-control]:disabled]:border-disabled-border has-[[data-input-group-control]:disabled]:opacity-(--disabled-opacity)') }}
+            {{ ...rest }}
+        >
+            {{ children }}
+        </div>
+    );
+}
+
+/**
+ * The content at one side of the control: icons, an InputGroupText, a Kbd, a Spinner or InputGroupButton
+ * parts. Write the addons in the order that they show, so that the Tab key follows the same order.
+ *
+ * With `tag="label"` and the `id` of the control in `htmlFor`, a click on the addon goes to the control.
+ * The text of the addon is then a part of the name of the control, unless the control has an
+ * `aria-label`. Do not put a button in this label.
+ *
+ * @param InputGroupAlign $align The place of the addon: `inline-start` or `inline-end` for a side of an
+ *                               input, `block-start` or `block-end` for a line above or below the
+ *                               control, for example a textarea.
+ * @param string $tag The element of the addon: `div`, or `label` for an addon that a click sends to the
+ *                    control.
+ * @param ?Html $children The content of the addon.
+ */
+#[Component]
+function InputGroupAddon(InputGroupAlign $align = InputGroupAlign::InlineStart, string $tag = 'div', ?Html $children = null, mixed ...$rest): Node
+{
+    return (
+        <Dynamic
+            data-slot="input-group-addon"
+            tag={{ tag }}
+            data-align={{ align.value }}
+            className={{ classes("flex shrink-0 items-center gap-2 text-sm font-normal text-muted-foreground select-none group-has-[[data-input-group-control]:disabled]/input-group:text-disabled-foreground [label&]:cursor-text [&_svg]:pointer-events-none [&_svg:not([class*='size-'])]:size-4", align.classes()) }}
+            {{ ...rest }}
+        >
+            {{ children }}
+        </Dynamic>
+    );
+}
+
+/**
+ * A button in an addon: a Button with no border and a smaller size. An icon button needs an
+ * `aria-label`.
+ *
+ * @param InputGroupButtonSize $size The size of the button: `xs`, `sm`, or `icon-xs` and `icon-sm` for a
+ *                                   button with only an icon.
+ * @param ?Html $children The content of the button.
+ */
+#[Component]
+function InputGroupButton(InputGroupButtonSize $size = InputGroupButtonSize::Xs, ?Html $children = null, mixed ...$rest): Node
+{
+    return (
+        <Button data-slot="input-group-button" data-size={{ size.value }} className={{ classes('border-0 bg-transparent', size.classes()) }} {{ ...rest }}>
+            {{ children }}
+        </Button>
+    );
+}
+
+/**
+ * A text in an addon, for example a prefix, a unit or a count, with an icon when it has one.
+ *
+ * @param ?Html $children The text.
+ */
+#[Component]
+function InputGroupText(?Html $children = null, mixed ...$rest): Node
+{
+    return <span data-slot="input-group-text" className={{ classes('flex items-center gap-2 whitespace-nowrap') }} {{ ...rest }}>{{ children }}</span>;
+}
+
+/**
+ * The input of the group: an Input with no border. It takes the attributes of an Input. In a Field, it
+ * is the control of the field.
+ *
+ * @param ?Bound $value The value of the input, bound to a state with `phem:bind`.
+ */
+#[Component]
+function InputGroupInput(?Bound $value = null, mixed ...$rest): Node
+{
+    return <Input data-slot="input-group-input" data-input-group-control phem:bind={{ value }} className={{ classes('h-full w-full min-w-0 flex-1 rounded-none border-0 bg-transparent focus:outline-0 data-disabled:opacity-100 group-has-data-[align^=block]/input-group:h-control group-has-data-[align^=block]/input-group:flex-none') }} {{ ...rest }} />;
+}
+
+/**
+ * The textarea of the group: a Textarea with no border, that grows with its text. It takes the
+ * attributes of a Textarea. In a Field, it is the control of the field.
+ *
+ * @param ?Bound $value The value of the textarea, bound to a state with `phem:bind`.
+ */
+#[Component]
+function InputGroupTextarea(?Bound $value = null, mixed ...$rest): Node
+{
+    return <Textarea data-slot="input-group-textarea" data-input-group-control phem:bind={{ value }} className={{ classes('min-w-0 flex-1 resize-none rounded-none border-0 bg-transparent focus:outline-0 data-disabled:opacity-100 group-has-data-[align^=block]/input-group:flex-none') }} {{ ...rest }} />;
+}

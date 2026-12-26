@@ -222,6 +222,100 @@ final class BasicsTest extends BaseUiTestCase
         expect($input)->toHaveValue('Colm');
     }
 
+    public function testInputGroup(): void
+    {
+        $page = $this->visitComponent('input-group');
+        $region = static fn (string $name) => $page->getByRole('region', ['name' => $name, 'exact' => true]);
+        $box = <<<'JS'
+            el => {
+                const { left, right, top, bottom, width, height } = el.getBoundingClientRect()
+
+                return { left, right, top, bottom, width, height }
+            }
+            JS;
+        $corners = <<<'JS'
+            el => {
+                const css = getComputedStyle(el)
+
+                return ['borderLeftWidth', 'borderTopLeftRadius', 'borderTopRightRadius', 'borderBottomRightRadius', 'borderBottomLeftRadius'].map(name => parseFloat(css[name]))
+            }
+            JS;
+        // The theme of the examples has no radius: a radius shows which corners a group keeps.
+        $page->evaluate("() => document.documentElement.style.setProperty('--radius', '10px')");
+
+        // The group has the height of a control and the only border.
+        $demo = $region('Demo');
+        $group = $demo->getByRole('group');
+        $search = $demo->getByRole('searchbox', ['name' => 'Search the orders']);
+        self::assertEqualsWithDelta(32, $group->evaluate($box)['height'], 0.1);
+        expect($search)->toHaveCSS('border-top-width', '0px');
+        expect($group)->toHaveCSS('outline-style', 'none');
+
+        // A click on the icon that is a label goes to the input, and the group shows the focus.
+        $demo->locator('label')->click();
+        expect($search)->toBeFocused();
+        expect($group)->toHaveCSS('outline-style', 'solid');
+        expect($group)->toHaveCSS('outline-width', '2px');
+        expect($search)->toHaveCSS('outline-width', '0px');
+
+        // The addons are at the start, at the end, above and below the input.
+        $align = $region('Align');
+        $input = $align->getByRole('textbox');
+        $addon = $align->locator('[data-slot="input-group-addon"]');
+        self::assertEqualsWithDelta($addon->nth(0)->evaluate($box)['right'], $input->nth(0)->evaluate($box)['left'], 0.1);
+        self::assertEqualsWithDelta($input->nth(1)->evaluate($box)['right'], $addon->nth(1)->evaluate($box)['left'], 0.1);
+        self::assertEqualsWithDelta($addon->nth(2)->evaluate($box)['bottom'], $input->nth(2)->evaluate($box)['top'], 0.1);
+        self::assertEqualsWithDelta($input->nth(3)->evaluate($box)['bottom'], $addon->nth(3)->evaluate($box)['top'], 0.1);
+        self::assertEqualsWithDelta(32, $input->nth(3)->evaluate($box)['height'], 0.1);
+        self::assertEqualsWithDelta($input->nth(2)->evaluate($box)['width'], $addon->nth(2)->evaluate($box)['width'], 0.1);
+
+        // The focus of a button is not the focus of the group.
+        $buttons = $region('With a button');
+        $copy = $buttons->getByRole('button', ['name' => 'Copy']);
+        $buttons->getByRole('textbox', ['name' => 'Link'])->focus();
+        $page->keyboard()->press('Tab');
+        expect($copy)->toBeFocused();
+        expect($copy)->toHaveCSS('outline-style', 'solid');
+        expect($buttons->getByRole('group')->first())->toHaveCSS('outline-style', 'none');
+        self::assertEqualsWithDelta(24, $copy->evaluate($box)['height'], 0.1);
+
+        $menu = $region('With a menu');
+        $menu->getByRole('button', ['name' => 'Search in'])->click();
+        expect($page->getByRole('menuitem', ['name' => 'Customers']))->toBeVisible();
+        self::assertEqualsWithDelta(32, $menu->getByRole('group')->first()->evaluate($box)['height'], 0.1);
+        $page->keyboard()->press('Escape');
+        expect($page->getByRole('menuitem', ['name' => 'Customers']))->toBeHidden();
+
+        // The group grows with the textarea.
+        $comment = $region('With a textarea');
+        $textarea = $comment->getByRole('textbox', ['name' => 'Comment']);
+        $before = $comment->getByRole('group')->evaluate($box)['height'];
+        $textarea->fill("1\n2\n3\n4\n5\n6");
+        self::assertGreaterThan($before, $comment->getByRole('group')->evaluate($box)['height']);
+        expect($comment->getByText('11/280'))->toBeVisible();
+        self::assertEqualsWithDelta($textarea->evaluate($box)['bottom'], $comment->locator('[data-slot="input-group-addon"]')->evaluate($box)['top'], 0.1);
+
+        // The label of the field goes to the input, and the description describes it.
+        $site = $region('In a field')->getByRole('textbox', ['name' => 'Address of the site']);
+        $description = $region('In a field')->getByText('We check it once a day.')->getAttribute('id');
+        self::assertNotNull($description);
+        expect($site)->toHaveAttribute('aria-describedby', $description);
+
+        // In a button group, the group shares its borders. The button in it keeps its corners.
+        $address = $region('In a button group');
+        $domain = $address->locator('[data-slot="input-group"]');
+        $clear = $address->getByRole('button', ['name' => 'Clear the domain']);
+        self::assertEquals([0, 0, 0, 0, 0], $domain->evaluate($corners));
+        self::assertEquals([0, 8, 8, 8, 8], $clear->evaluate($corners));
+        self::assertEqualsWithDelta($address->getByText('https://')->evaluate($box)['right'], $domain->evaluate($box)['left'], 0.1);
+        $address->getByRole('textbox')->focus();
+        expect($domain)->toHaveCSS('z-index', '1');
+
+        // In a right-to-left text, the end is on the left.
+        $rtl = $region('RTL');
+        self::assertLessThan($rtl->getByRole('textbox')->evaluate($box)['left'], $rtl->locator('[data-slot="input-group-addon"]')->evaluate($box)['left']);
+    }
+
     public function testSeparator(): void
     {
         $page = $this->visitComponent('separator');

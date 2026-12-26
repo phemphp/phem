@@ -1,0 +1,234 @@
+<?phem
+
+namespace Phem\Ui\Examples;
+
+use Phem\Attribute\Component;
+use Phem\Node;
+use Phem\Ui\{ButtonGroup, Field, Menu};
+
+use function Phem\Ui\{ButtonGroupText, CheckIcon, FieldDescription, FieldLabel, InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput, InputGroupText, InputGroupTextarea, Kbd, MenuItem, MenuPopup, MenuTrigger, Spinner, XIcon};
+
+/**
+ * An input with an icon, a text or a button in its box.
+ */
+#[Component]
+function InputGroupHeroDemo(): Node
+{
+    return (
+        <InputGroup className="max-w-xs">
+            <InputGroupAddon tag="label" htmlFor="input-group-search">
+                <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor"><circle cx="7" cy="7" r="4.5" /><path d="m10.5 10.5 3.5 3.5" /></svg>
+            </InputGroupAddon>
+            <InputGroupInput id="input-group-search" type="search" aria-label="Search the orders" placeholder="Search..." />
+            <InputGroupAddon align="inline-end">12 results</InputGroupAddon>
+        </InputGroup>
+    );
+}
+
+/**
+ * Align: `align` puts the addon at the start or at the end of the input, or on a line above or below it.
+ */
+#[Component]
+function InputGroupAlignDemo(): Node
+{
+    return (
+        <div className="grid w-full max-w-xs gap-4">
+            <InputGroup>
+                <InputGroupAddon align="inline-start"><CheckIcon /></InputGroupAddon>
+                <InputGroupInput aria-label="Inline start" placeholder="inline-start" />
+            </InputGroup>
+            <InputGroup>
+                <InputGroupInput aria-label="Inline end" placeholder="inline-end" />
+                <InputGroupAddon align="inline-end"><CheckIcon /></InputGroupAddon>
+            </InputGroup>
+            <InputGroup>
+                <InputGroupAddon align="block-start">Full name</InputGroupAddon>
+                <InputGroupInput aria-label="Block start" placeholder="block-start" />
+            </InputGroup>
+            <InputGroup>
+                <InputGroupInput aria-label="Block end" placeholder="block-end" />
+                <InputGroupAddon align="block-end">Shown on your profile</InputGroupAddon>
+            </InputGroup>
+        </div>
+    );
+}
+
+/**
+ * With a text: an `InputGroupText` is a prefix or a unit. With `tag="label"` on the addon, a click on it
+ * goes to the input.
+ */
+#[Component]
+function InputGroupTextDemo(): Node
+{
+    return (
+        <InputGroup className="max-w-xs">
+            <InputGroupAddon tag="label" htmlFor="input-group-price"><InputGroupText>$</InputGroupText></InputGroupAddon>
+            <InputGroupInput id="input-group-price" aria-label="Price in dollars" inputmode="decimal" placeholder="0.00" />
+            <InputGroupAddon align="inline-end"><InputGroupText>USD</InputGroupText></InputGroupAddon>
+        </InputGroup>
+    );
+}
+
+/**
+ * With a button: an `InputGroupButton` has no border. For only an icon, use the size `icon-xs`.
+ */
+#[Component]
+function InputGroupButtonDemo(): Node
+{
+    return (
+        <div className="grid w-full max-w-xs gap-4">
+            <InputGroup data-controller="phem-clipboard">
+                <InputGroupInput aria-label="Link" defaultValue="https://example.com/r/4f8a" readonly data-phem-clipboard-target="source" />
+                <InputGroupAddon align="inline-end">
+                    <span data-phem-clipboard-target="feedback"></span>
+                    <InputGroupButton data-action="phem-clipboard#copy">Copy</InputGroupButton>
+                </InputGroupAddon>
+            </InputGroup>
+            <InputGroup>
+                <InputGroupInput aria-label="Tag" defaultValue="invoice" />
+                <InputGroupAddon align="inline-end">
+                    <InputGroupButton size="icon-xs" aria-label="Remove the tag"><XIcon /></InputGroupButton>
+                </InputGroupAddon>
+            </InputGroup>
+        </div>
+    );
+}
+
+/**
+ * With a key: a `Kbd` shows the shortcut of the input.
+ */
+#[Component]
+function InputGroupKbdDemo(): Node
+{
+    return (
+        <InputGroup className="max-w-xs">
+            <InputGroupInput aria-label="Search the docs" placeholder="Search the docs" />
+            <InputGroupAddon align="inline-end"><Kbd>⌘</Kbd><Kbd>K</Kbd></InputGroupAddon>
+        </InputGroup>
+    );
+}
+
+/**
+ * With a menu: give the trigger of the `Menu` the look of an `InputGroupButton` with `className`.
+ */
+#[Component]
+function InputGroupMenuDemo(): Node
+{
+    return (
+        <InputGroup className="max-w-xs">
+            <InputGroupInput aria-label="Search" placeholder="Search" />
+            <InputGroupAddon align="inline-end">
+                <Menu align="end" sideOffset={{ 8 }}>
+                    <MenuTrigger className="h-6 gap-1 border-0 bg-transparent pl-2 pr-1">Search in</MenuTrigger>
+                    <MenuPopup>
+                        <MenuItem>Orders</MenuItem>
+                        <MenuItem>Customers</MenuItem>
+                        <MenuItem>Products</MenuItem>
+                    </MenuPopup>
+                </Menu>
+            </InputGroupAddon>
+        </InputGroup>
+    );
+}
+
+/**
+ * With a spinner: a `Spinner` shows that the value is on its way to the server.
+ */
+#[Component]
+function InputGroupSpinnerDemo(): Node
+{
+    return (
+        <InputGroup className="max-w-xs">
+            <InputGroupInput aria-label="Project name" defaultValue="Quarterly report" />
+            <InputGroupAddon align="inline-end">
+                <InputGroupText>Saving...</InputGroupText>
+                <Spinner aria-hidden="true" />
+            </InputGroupAddon>
+        </InputGroup>
+    );
+}
+
+/**
+ * With a textarea: an `InputGroupTextarea` grows with its text. Put its addons above it or below it.
+ */
+#[Component]
+function InputGroupTextareaDemo(): Node
+{
+    return (
+        <InputGroup className="max-w-sm" data-controller="phem-count">
+            <InputGroupTextarea aria-label="Comment" maxlength="280" placeholder="Write a comment..." data-phem-count-target="field" />
+            <InputGroupAddon align="block-end">
+                <InputGroupText data-phem-count-target="output">0/280</InputGroupText>
+                <InputGroupButton size="sm" className="ms-auto bg-primary text-primary-foreground hover:bg-primary/90">Post</InputGroupButton>
+            </InputGroupAddon>
+        </InputGroup>
+    );
+}
+
+/**
+ * In a field: the field links its label and its description to the input of the group.
+ */
+#[Component]
+function InputGroupFieldDemo(): Node
+{
+    return (
+        <Field id="input-group-site" className="w-full max-w-xs">
+            <FieldLabel>Address of the site</FieldLabel>
+            <InputGroup>
+                <InputGroupAddon>https://</InputGroupAddon>
+                <InputGroupInput name="site" placeholder="example.com" />
+            </InputGroup>
+            <FieldDescription>We check it once a day.</FieldDescription>
+        </Field>
+    );
+}
+
+/**
+ * In a button group: an `InputGroup` shares its borders with the other controls of a `ButtonGroup`.
+ */
+#[Component]
+function InputGroupButtonGroupDemo(): Node
+{
+    return (
+        <ButtonGroup aria-label="Address" className="w-full max-w-xs">
+            <ButtonGroupText>https://</ButtonGroupText>
+            <InputGroup>
+                <InputGroupInput aria-label="Domain" defaultValue="example" />
+                <InputGroupAddon align="inline-end">
+                    <InputGroupButton size="icon-xs" aria-label="Clear the domain"><XIcon /></InputGroupButton>
+                </InputGroupAddon>
+            </InputGroup>
+            <ButtonGroupText>.com</ButtonGroupText>
+        </ButtonGroup>
+    );
+}
+
+/**
+ * Disabled: give `disabled` to the input and to the buttons.
+ */
+#[Component]
+function InputGroupDisabledDemo(): Node
+{
+    return (
+        <InputGroup className="max-w-xs">
+            <InputGroupInput aria-label="Coupon" placeholder="Coupon" disabled />
+            <InputGroupAddon align="inline-end"><InputGroupButton disabled>Apply</InputGroupButton></InputGroupAddon>
+        </InputGroup>
+    );
+}
+
+/**
+ * RTL: in a right-to-left text (`dir`), the start of the input is on the right.
+ */
+#[Component]
+function InputGroupRtlDemo(): Node
+{
+    return (
+        <div dir="rtl" className="w-full max-w-xs">
+            <InputGroup>
+                <InputGroupInput aria-label="بحث" placeholder="بحث..." />
+                <InputGroupAddon align="inline-end">١٢ نتيجة</InputGroupAddon>
+            </InputGroup>
+        </div>
+    );
+}

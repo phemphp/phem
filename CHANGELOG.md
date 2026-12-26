@@ -8,6 +8,14 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- An `InputGroup` component in the Base UI components (`Phem\Ui\InputGroup`): an input with an icon, a
+  text or a button in its box, with `InputGroupInput`, `InputGroupTextarea`, `InputGroupAddon`,
+  `InputGroupButton` and `InputGroupText`. Base UI has none, so it follows the Input Group of
+  shadcn/ui, with no controller. `align` puts an addon at the start or at the end of the control, or on
+  a line above or below it. With `tag="label"` and `htmlFor`, a click on the addon goes to the control.
+  The control is the control of its `Field`, and an `InputGroup` can be a child of a `ButtonGroup`. Its
+  page has the examples align, text, button, key, menu, spinner, textarea, field, button group,
+  disabled and RTL.
 - A `ButtonGroup` component in the Base UI components (`Phem\Ui\ButtonGroup`): buttons that share
   their borders, with `ButtonGroupText` and `ButtonGroupSeparator`. Base UI has none, so it follows
   the Button Group of shadcn/ui: a native `<div role="group">` with no controller. An `Input`, a
