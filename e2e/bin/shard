@@ -1,0 +1,58 @@
+#!/usr/bin/env php
+<?php
+
+/*
+ * This file is part of the Phem package.
+ *
+ * (c) Yonel Ceruto <open@yceruto.dev>
+ *
+ * For the full copyright and license information, please view the LICENSE
+ * file that was distributed with this source code.
+ */
+
+declare(strict_types=1);
+
+// Prints the test files of a part of the e2e tests, for a run in parallel on several machines:
+// `bin/test $(bin/shard 1/4)` runs the first of four parts. Each file of the `e2e` suite of
+// phpunit.xml.dist is in exactly one part, so a new file needs no change here.
+
+if (1 !== preg_match('~^([1-9]\d*)/([1-9]\d*)$~', $argv[1] ?? '', $match) || (int) $match[1] > (int) $match[2]) {
+    fwrite(STDERR, "Usage: bin/shard <part>/<parts>, for example bin/shard 1/4\n");
+    exit(1);
+}
+
+$root = dirname(__DIR__);
+$files = [];
+
+foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root.'/tests', FilesystemIterator::SKIP_DOTS)) as $file) {
+    $path = substr($file->getPathname(), strlen($root) + 1);
+
+    if (str_ends_with($path, 'Test.php') && !str_starts_with($path, 'tests/Bench/')) {
+        $files[$path] = preg_match_all('/^    public function test/m', (string) file_get_contents($file->getPathname()));
+    }
+}
+
+// The files with the most tests first, each to the part with the fewest tests. The names give an
+// order that is the same on each machine.
+ksort($files);
+arsort($files);
+
+$parts = array_fill(1, (int) $match[2], []);
+$counts = array_fill(1, (int) $match[2], 0);
+
+foreach ($files as $path => $count) {
+    $part = array_search(min($counts), $counts, true);
+    $parts[$part][] = $path;
+    $counts[$part] += $count;
+}
+
+$selected = $parts[(int) $match[1]];
+
+// With no file, PHPUnit would run the whole suite.
+if ([] === $selected) {
+    fwrite(STDERR, "This part has no test files: use fewer parts.\n");
+    exit(1);
+}
+
+sort($selected);
+echo implode("\n", $selected), "\n";
