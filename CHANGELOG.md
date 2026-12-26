@@ -8,6 +8,8 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+## 0.35.0 (2026-12-26)
+
 - A `Command` component in the Base UI components (`Phem\Ui\Command`): a command palette, a search field
   over a list of actions. Base UI has none, so it follows the Command of shadcn/ui, on the
   `phem-combobox` controller. The parts are `CommandInput`, `CommandList`, `CommandEmpty`,
