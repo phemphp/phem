@@ -1,0 +1,89 @@
+<?phem
+
+namespace Phem\Ui;
+
+use Phem\Attribute\{Component, Context, Prop, Provide};
+use Phem\Dynamic;
+use Phem\{Html, Node};
+
+/**
+ * Buttons that share their borders: the Button Group of shadcn/ui (Base UI has none).
+ *
+ * Its children are Button, Input, NativeSelect and ButtonGroupText components. A Select, a Menu, a
+ * Popover or a Dialog can be a child too: its trigger is then a button of the group.
+ *
+ * It renders a `<div>` with `role="group"`: give it an `aria-label` or an `aria-labelledby`. Each
+ * button is a tab stop. For one tab stop and the arrow keys, use a Toolbar. For buttons that keep a
+ * pressed state, use a ToggleGroup.
+ *
+ * To put a space between groups, put them in another ButtonGroup. That one then has only groups as
+ * its children: put a button that is alone in its own group.
+ *
+ * @aliases split button, joined buttons, segmented buttons, input with button, button row
+ */
+#[Component, Provide]
+class ButtonGroup
+{
+    /** The direction of the group: `horizontal` or `vertical`. */
+    #[Prop] public Orientation $orientation = Orientation::Horizontal;
+    /** The buttons and the other controls, with a ButtonGroupSeparator between two of them when they have no border. */
+    #[Prop] public ?Html $children = null;
+    #[Prop(rest: true)] public array $attrs = [];
+
+    public function render(): Node
+    {
+        // The variants are in assets/ui/theme.css: they find the control of a Menu or a Select too.
+        $joined = match ($this->orientation) {
+            Orientation::Horizontal => 'button-group-after:rounded-s-none button-group-after:border-s-0 button-group-before:rounded-e-none',
+            Orientation::Vertical => 'flex-col [&>[data-slot=select],&>phem-c>[data-slot=select]]:items-stretch button-group-after:rounded-t-none button-group-after:border-t-0 button-group-before:rounded-b-none',
+        };
+
+        return (
+            <div
+                data-slot="button-group"
+                role="group"
+                data-orientation={{ orientation.value }}
+                className={{ classes('flex w-fit items-stretch has-[>[data-slot=button-group],>phem-c>[data-slot=button-group]]:gap-2 [&>input,&>phem-c>input]:min-w-0 [&>input,&>phem-c>input]:grow button-group-focus:z-1', joined) }}
+                {{ ...attrs }}
+            >
+                {{ children }}
+            </div>
+        );
+    }
+}
+
+/**
+ * A text in the group, for example a prefix or a unit, with an icon when it has one. For the label of
+ * a control of the group, use `tag="label"` with `htmlFor`.
+ *
+ * @param string $tag The element of the text: `div`, or `label` for the label of a control.
+ * @param ?Html $children The text.
+ */
+#[Component]
+function ButtonGroupText(string $tag = 'div', ?Html $children = null, mixed ...$rest): Node
+{
+    return (
+        <Dynamic
+            data-slot="button-group-text"
+            tag={{ tag }}
+            className={{ classes("flex min-h-control items-center gap-2 rounded-control border border-input bg-muted px-3 text-sm leading-none whitespace-nowrap font-normal text-foreground [&_svg]:pointer-events-none [&_svg:not([class*='size-'])]:size-4") }}
+            {{ ...rest }}
+        >
+            {{ children }}
+        </Dynamic>
+    );
+}
+
+/**
+ * A line between two controls of the group. A Button has a border, so it needs no separator: use it
+ * for buttons with a background and no visible border.
+ */
+#[Component]
+function ButtonGroupSeparator(#[Context] ButtonGroup $group, mixed ...$rest): Node
+{
+    // The line is across the direction of the group, and over the border of the control before it.
+    $vertical = Orientation::Vertical === $group->orientation;
+    $orientation = $vertical ? Orientation::Horizontal : Orientation::Vertical;
+
+    return <Separator data-slot="button-group-separator" orientation={{ orientation }} className={{ classes('relative self-stretch', vertical ? 'mx-px -mt-px data-[orientation=horizontal]:w-auto' : 'my-px -ms-px') }} {{ ...rest }} />;
+}

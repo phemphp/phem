@@ -104,6 +104,115 @@ final class BasicsTest extends BaseUiTestCase
         expect($button)->toBeFocused();
     }
 
+    public function testButtonGroup(): void
+    {
+        $page = $this->visitComponent('button-group');
+        $region = static fn (string $name) => $page->getByRole('region', ['name' => $name, 'exact' => true]);
+        $style = <<<'JS'
+            el => {
+                const css = getComputedStyle(el)
+
+                return ['borderTopWidth', 'borderRightWidth', 'borderBottomWidth', 'borderLeftWidth', 'borderTopLeftRadius', 'borderTopRightRadius', 'borderBottomRightRadius', 'borderBottomLeftRadius'].map(name => parseFloat(css[name]))
+            }
+            JS;
+        $box = <<<'JS'
+            el => {
+                const { left, right, top, bottom, width, height } = el.getBoundingClientRect()
+
+                return { left, right, top, bottom, width, height }
+            }
+            JS;
+        // The theme of the examples has no radius: a radius shows which corners the group keeps.
+        $page->evaluate("() => document.documentElement.style.setProperty('--radius', '10px')");
+
+        // Only the first control keeps its start border, and only the ends of the group are round.
+        // The trigger of the menu is the last control.
+        $group = $region('Demo')->getByRole('group', ['name' => 'Message actions']);
+        $archive = $group->getByRole('button', ['name' => 'Archive']);
+        $report = $group->getByRole('button', ['name' => 'Report']);
+        $more = $group->getByRole('button', ['name' => 'More actions']);
+        self::assertEquals([1, 1, 1, 1, 8, 0, 0, 8], $archive->evaluate($style));
+        self::assertEquals([1, 1, 1, 0, 0, 0, 0, 0], $report->evaluate($style));
+        self::assertEquals([1, 1, 1, 0, 0, 8, 8, 0], $more->evaluate($style));
+        self::assertEqualsWithDelta($archive->evaluate($box)['right'], $report->evaluate($box)['left'], 0.1);
+        self::assertEqualsWithDelta($report->evaluate($box)['right'], $more->evaluate($box)['left'], 0.1);
+
+        // Each button is a tab stop, and the focused one is over the next one.
+        $archive->focus();
+        $page->keyboard()->press('Tab');
+        expect($report)->toBeFocused();
+        expect($report)->toHaveCSS('z-index', '1');
+        $page->keyboard()->press('Tab');
+        expect($more)->toBeFocused();
+        expect($more)->toHaveCSS('z-index', '1');
+        expect($report)->toHaveCSS('z-index', 'auto');
+
+        // An open menu changes nothing in the group.
+        $more->click();
+        expect($page->getByRole('menuitem', ['name' => 'Snooze']))->toBeVisible();
+        self::assertEquals([1, 1, 1, 0, 0, 8, 8, 0], $more->evaluate($style));
+        $page->keyboard()->press('Escape');
+        expect($page->getByRole('menuitem', ['name' => 'Snooze']))->toBeHidden();
+
+        $zoom = $region('Orientation')->getByRole('button');
+        self::assertEquals([1, 1, 1, 1, 8, 8, 0, 0], $zoom->nth(0)->evaluate($style));
+        self::assertEquals([0, 1, 1, 1, 0, 0, 8, 8], $zoom->nth(1)->evaluate($style));
+        self::assertEqualsWithDelta($zoom->nth(0)->evaluate($box)['bottom'], $zoom->nth(1)->evaluate($box)['top'], 0.1);
+
+        // Groups in a group have a space between them, and each one has its own ends.
+        $pages = $region('Groups in a group');
+        $third = $pages->getByRole('button', ['name' => '3']);
+        $previous = $pages->getByRole('button', ['name' => 'Previous page']);
+        self::assertEqualsWithDelta(8, $previous->evaluate($box)['left'] - $third->evaluate($box)['right'], 0.1);
+        self::assertEquals([1, 1, 1, 0, 0, 8, 8, 0], $third->evaluate($style));
+        self::assertEquals([1, 1, 1, 1, 8, 0, 0, 8], $previous->evaluate($style));
+
+        // The separator is over the end border of the first button, between its top and its bottom.
+        $clipboard = $region('Separator');
+        $copy = $clipboard->getByRole('button', ['name' => 'Copy'])->evaluate($box);
+        $line = $clipboard->getByRole('separator')->evaluate($box);
+        self::assertEqualsWithDelta(1, $line['width'], 0.1);
+        self::assertEqualsWithDelta($copy['right'], $line['right'], 0.1);
+        self::assertEqualsWithDelta($copy['height'] - 2, $line['height'], 0.1);
+
+        // The input takes the width that the button does not use.
+        $search = $region('With an input');
+        $input = $search->getByRole('searchbox', ['name' => 'Order number']);
+        self::assertEquals([1, 1, 1, 1, 8, 0, 0, 8], $input->evaluate($style));
+        self::assertEqualsWithDelta($search->getByRole('group')->evaluate($box)['width'], $input->evaluate($box)['width'] + $search->getByRole('button')->evaluate($box)['width'], 0.1);
+
+        // A click on the text that is a label goes to the input.
+        $address = $region('With a text');
+        $address->getByText('https://')->click();
+        expect($address->getByRole('textbox', ['name' => 'https://']))->toBeFocused();
+        self::assertEquals([1, 1, 1, 0, 0, 8, 8, 0], $address->getByText('.example.com')->evaluate($style));
+
+        // The trigger of the select is a control of the group, and its choice changes its text.
+        $amount = $region('With a select');
+        $currency = $amount->getByRole('combobox', ['name' => 'Currency']);
+        self::assertEquals([1, 1, 1, 1, 8, 0, 0, 8], $currency->evaluate($style));
+        self::assertEqualsWithDelta($currency->evaluate($box)['right'], $amount->getByRole('textbox', ['name' => 'Value'])->evaluate($box)['left'], 0.1);
+        $currency->click();
+        $page->getByRole('option', ['name' => 'Pound'])->click();
+        expect($currency)->toContainText('Pound');
+
+        // A component of the app around the menu changes nothing.
+        $publish = $region('Split button');
+        $other = $publish->getByRole('button', ['name' => 'Other ways to publish']);
+        $other->evaluate("el => { const menu = el.closest('[data-slot=menu]'); const wrapper = document.createElement('phem-c'); menu.replaceWith(wrapper); wrapper.append(menu) }");
+        self::assertEquals([1, 1, 1, 0, 0, 8, 8, 0], $other->evaluate($style));
+
+        $merge = $region('With a popover');
+        self::assertEquals([1, 1, 1, 0, 0, 8, 8, 0], $merge->getByRole('button', ['name' => 'About the merge'])->evaluate($style));
+        $merge->getByRole('button', ['name' => 'About the merge'])->click();
+        expect($page->getByRole('dialog', ['name' => 'Ready to merge']))->toBeVisible();
+
+        // In a right-to-left text, the first button is on the right.
+        $rtl = $region('RTL')->getByRole('button');
+        self::assertEquals([1, 1, 1, 1, 0, 8, 8, 0], $rtl->nth(0)->evaluate($style));
+        self::assertEquals([1, 0, 1, 1, 8, 0, 0, 8], $rtl->nth(2)->evaluate($style));
+    }
+
     public function testInput(): void
     {
         $page = $this->visitComponent('input');

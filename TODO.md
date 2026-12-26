@@ -32,7 +32,7 @@ Then the session also changes `docs/controllers.md` and runs `make test`.
 
 ## Progress
 
-11 of 26 done. The 3 items of "To decide" are not in this count.
+12 of 26 done. The 3 items of "To decide" are not in this count.
 
 ## Phase 1: static components (no controller)
 
@@ -49,7 +49,7 @@ These components render native elements with classes. Each one is a short sessio
 - [x] **Empty** (`empty`): an empty state: `EmptyRoot` (`empty` is a reserved word in PHP), header, media, title, description, content. Compare with `TableEmpty`.
 - [x] **Item** (`item`): a generic row: media, content, title, description, actions, header, footer, group, separator.
 - [x] **Native Select** (`native-select`): a styled `<select>` with `<option>` and `<optgroup>` parts.
-- [ ] **Button Group** (`button-group`): buttons that share their borders, with a separator and a text part. Must accept `Input`, `Select` and `Menu` as children.
+- [x] **Button Group** (`button-group`): buttons that share their borders, with a separator and a text part. Must accept `Input`, `Select` and `Menu` as children.
 - [ ] **Input Group** (`input-group`): an input with addons (icon, text, button) at the start or at the end. Compare with `ComboboxInputGroup` and `NumberFieldGroup`.
 - [ ] **Marker** (`marker`): a highlight for text or for an item. Read the shadcn page first: the anatomy is new.
 

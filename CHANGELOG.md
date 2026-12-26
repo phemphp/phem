@@ -8,6 +8,14 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- A `ButtonGroup` component in the Base UI components (`Phem\Ui\ButtonGroup`): buttons that share
+  their borders, with `ButtonGroupText` and `ButtonGroupSeparator`. Base UI has none, so it follows
+  the Button Group of shadcn/ui: a native `<div role="group">` with no controller. An `Input`, a
+  `NativeSelect`, a `Select`, a `Menu`, a `Popover` or a `Dialog` can also be a child. `orientation` is
+  `horizontal` or `vertical`, and the separator follows it. A `ButtonGroup` with groups in it puts a
+  space between them. `tag="label"` renders a `ButtonGroupText` as the label of a control. Its page has
+  the examples orientation, groups in a group, separator, split button, input, text, select, popover
+  and RTL.
 - A `NativeSelect` component in the Base UI components (`Phem\Ui\NativeSelect`): a native `<select>`
   with the look of the other controls, with `NativeSelectOption` and `NativeSelectOptGroup`. Base UI
   has none, so it follows the Native Select of shadcn/ui: the browser shows its own list, and there

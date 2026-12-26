@@ -5,8 +5,8 @@ namespace Phem\Tests\Ui\App;
 use Phem\Attribute\Component;
 use Phem\Node;
 
-use function Phem\Ui\{Alert, AlertAction, AlertDescription, AlertTitle, AspectRatio, Button, CardAction, CardContent, CardDescription, CardFooter, CardHeader, CardTitle, CheckIcon, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyRoot, EmptyTitle, FieldsetLegend, Item, ItemActions, ItemContent, ItemDescription, ItemFooter, ItemGroup, ItemHeader, ItemMedia, ItemSeparator, ItemTitle, Kbd, KbdGroup, MeterIndicator, MeterLabel, MeterTrack, MeterValue, ProgressIndicator, ProgressLabel, ProgressTrack, ProgressValue, Skeleton};
-use Phem\Ui\{Card, Fieldset, Input, Meter, Progress, Separator};
+use function Phem\Ui\{Alert, AlertAction, AlertDescription, AlertTitle, AspectRatio, Button, ButtonGroupSeparator, ButtonGroupText, CardAction, CardContent, CardDescription, CardFooter, CardHeader, CardTitle, CheckIcon, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyRoot, EmptyTitle, FieldsetLegend, Item, ItemActions, ItemContent, ItemDescription, ItemFooter, ItemGroup, ItemHeader, ItemMedia, ItemSeparator, ItemTitle, Kbd, KbdGroup, MenuItem, MenuPopup, MenuTrigger, MeterIndicator, MeterLabel, MeterTrack, MeterValue, ProgressIndicator, ProgressLabel, ProgressTrack, ProgressValue, Skeleton};
+use Phem\Ui\{ButtonGroup, Card, Fieldset, Input, Menu, Meter, Orientation, Progress, Separator};
 
 #[Component]
 function ProgressDemo(?float $value = 20): Node
@@ -185,5 +185,22 @@ function ItemDemo(): Node
                 </Item>
             </div>
         </ItemGroup>
+    );
+}
+
+/** A group with a text, an input, a separator and a menu. */
+#[Component]
+function ButtonGroupDemo(Orientation $orientation = Orientation::Horizontal): Node
+{
+    return (
+        <ButtonGroup id="search" orientation={{ orientation }} aria-label="Search">
+            <ButtonGroupText tag="label" htmlFor="query">Query</ButtonGroupText>
+            <Input id="query" />
+            <ButtonGroupSeparator />
+            <Menu>
+                <MenuTrigger>Options</MenuTrigger>
+                <MenuPopup><MenuItem>Archived</MenuItem></MenuPopup>
+            </Menu>
+        </ButtonGroup>
     );
 }

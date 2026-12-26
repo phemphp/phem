@@ -1,0 +1,202 @@
+<?phem
+
+namespace Phem\Ui\Examples;
+
+use Phem\Attribute\Component;
+use Phem\Node;
+use Phem\Ui\{ButtonGroup, Menu, Popover, Select};
+
+use function Phem\Ui\{Button, ButtonGroupSeparator, ButtonGroupText, CaretDownIcon, CaretLeftIcon, CaretRightIcon, DotsIcon, Input, MenuItem, MenuPopup, MenuSeparator, MenuTrigger, MinusIcon, PlusIcon, PopoverDescription, PopoverPopup, PopoverTitle, PopoverTrigger, SelectIcon, SelectItem, SelectItemIndicator, SelectItemText, SelectList, SelectPopup, SelectTrigger, SelectValue};
+
+/**
+ * Buttons that share their borders, also with an input, a select or a menu.
+ */
+#[Component]
+function ButtonGroupHeroDemo(): Node
+{
+    return (
+        <ButtonGroup aria-label="Message actions">
+            <Button>Archive</Button>
+            <Button>Report</Button>
+            <Menu align="end" sideOffset={{ 4 }}>
+                <MenuTrigger caret={{ false }} aria-label="More actions" className="px-2"><DotsIcon /></MenuTrigger>
+                <MenuPopup>
+                    <MenuItem>Mark as read</MenuItem>
+                    <MenuItem>Snooze</MenuItem>
+                    <MenuSeparator />
+                    <MenuItem>Delete</MenuItem>
+                </MenuPopup>
+            </Menu>
+        </ButtonGroup>
+    );
+}
+
+/**
+ * Orientation: `orientation="vertical"` puts the buttons in a column.
+ */
+#[Component]
+function ButtonGroupOrientationDemo(): Node
+{
+    return (
+        <ButtonGroup orientation="vertical" aria-label="Zoom">
+            <Button aria-label="Zoom in" className="size-control px-0"><PlusIcon /></Button>
+            <Button aria-label="Zoom out" className="size-control px-0"><MinusIcon /></Button>
+        </ButtonGroup>
+    );
+}
+
+/**
+ * Groups in a group: put groups in a `ButtonGroup` to have a space between them.
+ */
+#[Component]
+function ButtonGroupNestedDemo(): Node
+{
+    return (
+        <ButtonGroup aria-label="Pages">
+            <ButtonGroup aria-label="Page numbers">
+                <Button>1</Button>
+                <Button>2</Button>
+                <Button>3</Button>
+            </ButtonGroup>
+            <ButtonGroup aria-label="Previous and next">
+                <Button aria-label="Previous page" className="px-2"><CaretLeftIcon className="rtl:rotate-180" /></Button>
+                <Button aria-label="Next page" className="px-2"><CaretRightIcon className="rtl:rotate-180" /></Button>
+            </ButtonGroup>
+        </ButtonGroup>
+    );
+}
+
+/**
+ * Separator: buttons with a background and no visible border need a `ButtonGroupSeparator`
+ * between them.
+ */
+#[Component]
+function ButtonGroupSeparatorDemo(): Node
+{
+    return (
+        <ButtonGroup aria-label="Clipboard">
+            <Button className="border-secondary bg-secondary text-secondary-foreground">Copy</Button>
+            <ButtonGroupSeparator />
+            <Button className="border-secondary bg-secondary text-secondary-foreground">Paste</Button>
+        </ButtonGroup>
+    );
+}
+
+/**
+ * Split button: a button for the main action, and a menu with the other actions.
+ */
+#[Component]
+function ButtonGroupSplitDemo(): Node
+{
+    return (
+        <ButtonGroup aria-label="Publish">
+            <Button>Publish</Button>
+            <Menu align="end" sideOffset={{ 4 }}>
+                <MenuTrigger aria-label="Other ways to publish" className="px-2" />
+                <MenuPopup>
+                    <MenuItem>Schedule</MenuItem>
+                    <MenuItem>Save as draft</MenuItem>
+                </MenuPopup>
+            </Menu>
+        </ButtonGroup>
+    );
+}
+
+/**
+ * With an input: the input takes the free width of the group.
+ */
+#[Component]
+function ButtonGroupInputDemo(): Node
+{
+    return (
+        <ButtonGroup aria-label="Search the orders" className="w-full max-w-xs">
+            <Input type="search" aria-label="Order number" placeholder="Order number" />
+            <Button>Search</Button>
+        </ButtonGroup>
+    );
+}
+
+/**
+ * With a text: a `ButtonGroupText` is a prefix or a unit. With `tag="label"`, it is the label of
+ * the input.
+ */
+#[Component]
+function ButtonGroupTextDemo(): Node
+{
+    return (
+        <ButtonGroup aria-label="Address of the site">
+            <ButtonGroupText tag="label" htmlFor="button-group-site">https://</ButtonGroupText>
+            <Input id="button-group-site" placeholder="my-site" />
+            <ButtonGroupText>.example.com</ButtonGroupText>
+        </ButtonGroup>
+    );
+}
+
+/**
+ * With a select: the trigger of a `Select` shares its borders. A `NativeSelect` does it too.
+ */
+#[Component]
+function ButtonGroupSelectDemo(): Node
+{
+    $currencies = ['EUR' => 'Euro', 'GBP' => 'Pound', 'USD' => 'Dollar'];
+
+    return (
+        <ButtonGroup aria-label="Amount">
+            <Select defaultValue="EUR" sideOffset={{ 4 }}>
+                <SelectTrigger aria-label="Currency" className="min-w-24">
+                    <SelectValue />
+                    <SelectIcon />
+                </SelectTrigger>
+                <SelectPopup>
+                    <SelectList>
+                        {% for value, name in currencies %}
+                            <SelectItem key={{ value }} value={{ value }}>
+                                <SelectItemIndicator />
+                                <SelectItemText>{{ name }}</SelectItemText>
+                            </SelectItem>
+                        {% endfor %}
+                    </SelectList>
+                </SelectPopup>
+            </Select>
+            <Input aria-label="Value" inputmode="decimal" placeholder="10.00" className="w-24" />
+            <Button>Send</Button>
+        </ButtonGroup>
+    );
+}
+
+/**
+ * With a popover: the trigger of a `Popover` is a button of the group.
+ */
+#[Component]
+function ButtonGroupPopoverDemo(): Node
+{
+    return (
+        <ButtonGroup aria-label="Branch">
+            <Button>Merge</Button>
+            <Popover align="end" sideOffset={{ 8 }}>
+                <PopoverTrigger aria-label="About the merge" className="px-2"><CaretDownIcon /></PopoverTrigger>
+                <PopoverPopup className="w-64">
+                    <PopoverTitle>Ready to merge</PopoverTitle>
+                    <PopoverDescription>All the checks passed, and the branch has no conflicts.</PopoverDescription>
+                </PopoverPopup>
+            </Popover>
+        </ButtonGroup>
+    );
+}
+
+/**
+ * RTL: in a right-to-left text (`dir`), the first button is on the right.
+ */
+#[Component]
+function ButtonGroupRtlDemo(): Node
+{
+    return (
+        <div dir="rtl">
+            <ButtonGroup aria-label="إجراءات الرسالة">
+                <Button>أرشفة</Button>
+                <Button>إبلاغ</Button>
+                <Button>تأجيل</Button>
+            </ButtonGroup>
+        </div>
+    );
+}

@@ -8,7 +8,7 @@ Each page shows live examples, the PHP imports you need, and the available props
 
 | Category | Components |
 |---|---|
-| Buttons | [Button](https://phem.dev/ui/button/), [Toggle](https://phem.dev/ui/toggle/), [Toggle Group](https://phem.dev/ui/toggle-group/), [Toolbar](https://phem.dev/ui/toolbar/) |
+| Buttons | [Button](https://phem.dev/ui/button/), [Button Group](https://phem.dev/ui/button-group/), [Toggle](https://phem.dev/ui/toggle/), [Toggle Group](https://phem.dev/ui/toggle-group/), [Toolbar](https://phem.dev/ui/toolbar/) |
 | Forms | [Field](https://phem.dev/ui/field/), [Fieldset](https://phem.dev/ui/fieldset/), [Form](https://phem.dev/ui/form/), [Label](https://phem.dev/ui/label/) |
 | Inputs | [Calendar](https://phem.dev/ui/calendar/), [Input](https://phem.dev/ui/input/), [Number Field](https://phem.dev/ui/number-field/), [OTP Field](https://phem.dev/ui/otp-field/), [Slider](https://phem.dev/ui/slider/), [Textarea](https://phem.dev/ui/textarea/) |
 | Selection | [Autocomplete](https://phem.dev/ui/autocomplete/), [Checkbox](https://phem.dev/ui/checkbox/), [Checkbox Group](https://phem.dev/ui/checkbox-group/), [Combobox](https://phem.dev/ui/combobox/), [Native Select](https://phem.dev/ui/native-select/), [Radio Group](https://phem.dev/ui/radio-group/), [Select](https://phem.dev/ui/select/), [Switch](https://phem.dev/ui/switch/) |
