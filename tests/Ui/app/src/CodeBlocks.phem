@@ -1,0 +1,46 @@
+<?phem
+
+namespace Phem\Tests\Ui\App;
+
+use Phem\Attribute\Component;
+use Phem\Node;
+use Phem\Ui\{CodeBlockContent, CodeBlockLineVariant};
+
+use function Phem\Ui\{CodeBlock, CodeBlockActions, CodeBlockCopyButton, CodeBlockFooter, CodeBlockHeader, CodeBlockLine, CodeBlockTitle};
+
+#[Component]
+function CodeBlockDemo(): Node
+{
+    return (
+        <CodeBlock id="block" variant="destructive" size="sm" className="max-w-lg">
+            <CodeBlockHeader>
+                <CodeBlockTitle>Title</CodeBlockTitle>
+                <CodeBlockActions>
+                    <CodeBlockCopyButton id="copy" />
+                    <CodeBlockCopyButton id="copy-command" value={{ 'a "b"' }} aria-label="Copy the command" />
+                </CodeBlockActions>
+            </CodeBlockHeader>
+            <CodeBlockContent id="content" className="max-h-40">
+                <CodeBlockLine>One <b>line</b></CodeBlockLine>
+                <CodeBlockLine />
+                <CodeBlockLine variant="added">Three</CodeBlockLine>
+            </CodeBlockContent>
+            <CodeBlockFooter>Footer</CodeBlockFooter>
+        </CodeBlock>
+    );
+}
+
+/** @param array<int, string> $variants */
+#[Component]
+function CodeBlockCode(string $code, ?string $language = null, bool $lineNumbers = false, int $startLine = 1, array $variants = [], bool $wrap = false): Node
+{
+    return <CodeBlockContent code={{ code }} language={{ language }} lineNumbers={{ lineNumbers }} startLine={{ startLine }} lineVariants={{ variants }} wrap={{ wrap }} />;
+}
+
+#[Component]
+function CodeBlockEnumVariant(): Node
+{
+    $variants = [1 => CodeBlockLineVariant::Removed];
+
+    return <CodeBlockContent code="a" lineVariants={{ variants }} />;
+}

@@ -48,6 +48,10 @@
   expect: [Phem\Ui\ResizablePanelGroup]
 - query: split view with a line to drag
   expect: [Phem\Ui\ResizablePanelGroup]
+- query: code snippet with syntax highlighting
+  expect: [Phem\Ui\CodeBlock]
+- query: terminal output with a copy button
+  expect: [Phem\Ui\CodeBlock]
 - query: autocomplete search input
   expect: [Phem\Ui\Autocomplete]
 - query: combobox with multiple choices

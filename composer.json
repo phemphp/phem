@@ -46,7 +46,8 @@
         "symfony/security-http": "^7.4|^8.0",
         "symfony/serializer": "^7.4|^8.0",
         "symfony/validator": "^7.4|^8.0",
-        "symfony/web-profiler-bundle": "^7.4|^8.0"
+        "symfony/web-profiler-bundle": "^7.4|^8.0",
+        "tempest/highlight": "^2.30"
     },
     "suggest": {
         "ext-intl": "For the `format` and `locale` props of the Phem\\Ui Meter and Progress components, and the `locale` prop of Calendar",
@@ -63,7 +64,8 @@
         "symfony/rate-limiter": "To limit the events of a page or of one handler with the #[RateLimit] attribute of Symfony 8.1",
         "symfony/security-bundle": "To protect a page, its events or one event handler with the #[IsGranted] attribute",
         "symfony/serializer": "To map the form of an event to the object of a #[MapForm] handler parameter, and to keep objects in #[State]",
-        "symfony/validator": "To validate the #[State] properties of a component with a Validation property while the user types, and before a #[Validated] handler"
+        "symfony/validator": "To validate the #[State] properties of a component with a Validation property while the user types, and before a #[Validated] handler",
+        "tempest/highlight": "For the colors of the code in the Phem\\Ui CodeBlock (its `language` prop)"
     },
     "conflict": {
         "phem/ui-base": "*"
