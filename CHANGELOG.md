@@ -8,6 +8,8 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+## 0.33.0 (2026-12-26)
+
 - A `Marker` component in the Base UI components (`Phem\Ui\Marker`): a status, a system note or a
   labeled separator between the messages of a conversation or the rows of a log, with `MarkerIcon` and
   `MarkerContent`. Base UI has none, so it follows the Marker of shadcn/ui, with no controller.
