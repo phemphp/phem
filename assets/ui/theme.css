@@ -115,3 +115,38 @@
     --radius-popup: var(--radius);
     --shadow-popup: var(--popup-shadow);
 }
+
+/*
+ * The variants of ButtonGroup: the controls of the group after the first one, the controls before
+ * the last one, and the control with the focus. A control is a child of the group, or it is in the
+ * root of its component (Menu, Select, NativeSelect) or in the <phem-c> of a component. The
+ * selectors go through these elements, but not into a popup or into another group.
+ */
+@custom-variant button-group-after {
+    & > :not(:first-child),
+    & > :not(:first-child, [data-slot='button-group']) > :is([data-slot='button'], [data-slot='input'], [data-slot='button-group-text'], [data-slot='native-select-control'], [data-slot$='-trigger']),
+    & > :not(:first-child, [data-slot='button-group']) > :not([data-slot$='-popup'], [data-slot='button-group']) > :is([data-slot='button'], [data-slot='input'], [data-slot='button-group-text'], [data-slot='native-select-control'], [data-slot$='-trigger']),
+    & > :not(:first-child, [data-slot='button-group']) > :not([data-slot$='-popup'], [data-slot='button-group']) > :not([data-slot$='-popup'], [data-slot='button-group']) > :is([data-slot='button'], [data-slot='input'], [data-slot='button-group-text'], [data-slot='native-select-control'], [data-slot$='-trigger']) {
+        @slot;
+    }
+}
+
+@custom-variant button-group-before {
+    & > :not(:last-child),
+    & > :not(:last-child, [data-slot='button-group']) > :is([data-slot='button'], [data-slot='input'], [data-slot='button-group-text'], [data-slot='native-select-control'], [data-slot$='-trigger']),
+    & > :not(:last-child, [data-slot='button-group']) > :not([data-slot$='-popup'], [data-slot='button-group']) > :is([data-slot='button'], [data-slot='input'], [data-slot='button-group-text'], [data-slot='native-select-control'], [data-slot$='-trigger']),
+    & > :not(:last-child, [data-slot='button-group']) > :not([data-slot$='-popup'], [data-slot='button-group']) > :not([data-slot$='-popup'], [data-slot='button-group']) > :is([data-slot='button'], [data-slot='input'], [data-slot='button-group-text'], [data-slot='native-select-control'], [data-slot$='-trigger']) {
+        @slot;
+    }
+}
+
+@custom-variant button-group-focus {
+    & > :focus-visible,
+    & > [data-slot$='select']:focus-within,
+    & > phem-c > [data-slot$='select']:focus-within,
+    & > :not([data-slot='button-group']) > :is([data-slot='button'], [data-slot='input'], [data-slot='button-group-text'], [data-slot='native-select-control'], [data-slot$='-trigger']):focus-visible,
+    & > :not([data-slot='button-group']) > :not([data-slot$='-popup'], [data-slot='button-group']) > :is([data-slot='button'], [data-slot='input'], [data-slot='button-group-text'], [data-slot='native-select-control'], [data-slot$='-trigger']):focus-visible,
+    & > :not([data-slot='button-group']) > :not([data-slot$='-popup'], [data-slot='button-group']) > :not([data-slot$='-popup'], [data-slot='button-group']) > :is([data-slot='button'], [data-slot='input'], [data-slot='button-group-text'], [data-slot='native-select-control'], [data-slot$='-trigger']):focus-visible {
+        @slot;
+    }
+}
