@@ -211,8 +211,22 @@ final class DataTest extends BaseUiTestCase
         expect($body)->toHaveCSS('opacity', '0.6');
         $loading->evaluate('(el) => el.removeAttribute("aria-busy")');
 
+        // `phem:loading` shows its element while the handler runs. The page records each change: the
+        // PHP process of the test runs the handler, which takes 800 ms, so the element can go before
+        // the test looks at it.
+        $loading->evaluate(<<<'JS'
+            (el) => {
+                const visible = () => el.querySelector('[role="status"]').checkVisibility()
+                window.loadingStates = [visible()]
+                const record = () => {
+                    if (window.loadingStates.at(-1) !== visible()) window.loadingStates.push(visible())
+                }
+                new MutationObserver(record).observe(el, { subtree: true, childList: true, attributes: true, attributeFilter: ['hidden'] })
+            }
+            JS);
         $loading->getByRole('button', ['name' => 'Refresh'])->click();
-        expect($loading->getByRole('status'))->toBeVisible();
+        $page->waitForFunction('() => window.loadingStates.length === 3', null, ['timeout' => 10_000]);
+        self::assertSame([false, true, false], $page->evaluate('() => window.loadingStates'));
         expect($loading->getByText('Loaded 2 times.'))->toBeVisible();
         expect($loading->getByRole('status'))->toBeHidden();
     }
