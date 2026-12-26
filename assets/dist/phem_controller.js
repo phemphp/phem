@@ -222,6 +222,14 @@ function fieldValue(field) {
   return field.value
 }
 
+// The radio buttons of the group of a field: a change of one changes the others. Another field is
+// alone.
+function groupOf(field) {
+  if (!(field instanceof HTMLInputElement) || field.type !== "radio") return [field]
+
+  return [...(field.form?.elements ?? [field])].filter((each) => each.type === "radio" && each.name === field.name)
+}
+
 // The elements with an `onVisible` handler (`data-phem-on-visible`): each one sends its event
 // when it comes into view, and again each time it comes into view after it left the view. An
 // element that is still in view after the update of its event sends it again, but only when the
@@ -1217,10 +1225,24 @@ export default class PhemController extends Controller {
     // The values of all the bound fields when the request of the event that the morph renders
     // now left.
     this.sentBound = null
+    // The fields that the user changed after the request left, while a morph runs (see
+    // editedFields()). The morph sets a field in steps: the options of a `<select>`, or the radio
+    // buttons of a group, one after the other. In the middle, the value of the field is not the
+    // old one and not the new one: read all the fields before the first change of the morph.
+    this.edited = null
+    this.findEdited = () => {
+      if (this.edited || layoutMorphing()) return
+
+      const edited = this.editedFields()
+      this.edited = edited
+      queueMicrotask(() => {
+        this.edited = null
+        this.keepSent(edited)
+      })
+    }
+    this.element.addEventListener("turbo:before-morph-element", this.findEdited)
     // The morph sets the value of each field of the server render. Keep a bound field that the
-    // user changed after the request left: its value is not the value that it had then. The
-    // morph sets the attributes first, so the field can look changed here: compare with the
-    // values when the request left, not with the default value.
+    // user changed after the request left: its value is not the value that it had then.
     // A pushed morph runs with no event: it keeps a bound field that the user changed.
     this.keepEdited = (event) => {
       if (layoutMorphing()) return
@@ -1233,14 +1255,7 @@ export default class PhemController extends Controller {
       }
 
       if (!["value", "checked", "selected"].includes(event.detail.attributeName) || !this.element.contains(field)) return
-
-      if (!this.sentBound) {
-        if (this.pushing && this.boundFields(key).some(isDirty)) event.preventDefault()
-        return
-      }
-
-      if (!(key in this.sentBound)) return
-      if (!sameValue(fieldsValue(this.boundFields(key)), this.sentBound[key])) event.preventDefault()
+      if (this.edited?.keys.has(key)) event.preventDefault()
     }
     this.element.addEventListener("turbo:before-morph-attribute", this.keepEdited)
 
@@ -1656,6 +1671,7 @@ export default class PhemController extends Controller {
     this.element.removeAttribute("data-phem-push-pending")
     this.element.removeEventListener("turbo:morph-element", this.keepLoading)
     document.removeEventListener("click", this.blockLocked, true)
+    this.element.removeEventListener("turbo:before-morph-element", this.findEdited)
     this.element.removeEventListener("turbo:before-morph-attribute", this.keepEdited)
     this.element.removeEventListener("turbo:before-morph-element", this.keepValue)
     this.element.removeEventListener("turbo:before-morph-element", this.keepKept)
@@ -3637,8 +3653,7 @@ export default class PhemController extends Controller {
     if (!this.sentForm || !field?.name || !field.form || !this.element.contains(field)) return
 
     const { attributeName, mutationType } = event.detail
-    const sent = this.sentForm.values
-    const changed = sent.has(field) && !sameValue(fieldValue(field), sent.get(field))
+    const changed = this.edited?.fields.has(field) ?? false
     if (attributeName === TOUCHED) {
       if (mutationType === "remove" && changed) event.preventDefault()
       return
@@ -3647,6 +3662,35 @@ export default class PhemController extends Controller {
     if (!["value", "checked", "selected"].includes(attributeName)) return
 
     if (changed || this.keptValues.has(field)) event.preventDefault()
+  }
+
+  // The fields that the user changed after the request left: the keys of the bound fields, and the
+  // fields of the forms with no `phem:bind`. A pushed morph has no request: the bound fields that
+  // the user changed.
+  editedFields() {
+    const keys = new Set()
+    const fields = new Set()
+
+    if (this.sentBound || this.pushing) {
+      for (const [key, { value, dirty }] of Object.entries(this.boundValues())) {
+        if (this.sentBound ? key in this.sentBound && !sameValue(value, this.sentBound[key]) : dirty) keys.add(key)
+      }
+    }
+
+    for (const [field, value] of this.sentForm?.values ?? []) {
+      if (!sameValue(fieldValue(field), value)) for (const each of groupOf(field)) fields.add(each)
+    }
+
+    return { keys, fields }
+  }
+
+  // After a morph: the next stream of the answer compares a field with the value that this morph
+  // gave it. A field that the user changed keeps the value that it had when the request left.
+  keepSent({ keys, fields }) {
+    if (!this.sentBound || !this.sentForm) return
+
+    for (const [key, { value }] of Object.entries(this.boundValues())) if (key in this.sentBound && !keys.has(key)) this.sentBound[key] = value
+    for (const field of this.sentForm.values.keys()) if (!fields.has(field)) this.sentForm.values.set(field, fieldValue(field))
   }
 
   // The values of the fields of the forms with no `phem:bind`: field => value.

@@ -854,6 +854,60 @@ describe("the morph of the bound fields", () => {
     expect(phone.value).toBe("555")
   })
 
+  // The fields with more than one element: the morph sets them in steps.
+  const letters = ["a", "b", "c", "d"]
+  const options = (values, chosen) => values.map((value) => `<option value="${value}"${chosen.includes(value) ? " selected" : ""}></option>`).join("")
+  const inputs = (type, chosen, attributes) => letters.map((value) => `<input type="${type}" ${attributes} value="${value}"${chosen.includes(value) ? " checked" : ""}>`).join("")
+  const bound = 'data-phem-bind="c1.value"'
+  const groups = {
+    "a bound <select>": [1, (values) => `<select ${bound}>${options(letters, values)}</select>`],
+    "a bound <select> with other options": [1, (values) => `<select ${bound}>${options([...values, "x"], values)}</select>`],
+    "a bound <select multiple>": [2, (values) => `<select multiple ${bound}>${options(letters, values)}</select>`],
+    "a bound <select multiple> with other options": [2, (values) => `<select multiple ${bound}>${options(values, values)}</select>`],
+    "a bound group of checkboxes": [2, (values) => inputs("checkbox", values, `${bound} data-phem-bind-list`)],
+    "a bound group of radio buttons": [1, (values) => inputs("radio", values, `${bound} name="value"`)],
+    "a <select> of a form": [1, (values) => `<form><select name="value">${options(letters, values)}</select></form>`],
+    "a <select multiple> of a form with other options": [2, (values) => `<form><select multiple name="value">${options(values, values)}</select></form>`],
+    "the radio buttons of a form": [1, (values) => `<form>${inputs("radio", values, 'name="value"')}</form>`],
+  }
+  const withButton = (markup) => `${markup}<button data-phem-on-click="c1.preset">Preset</button>`
+  const choices = () => [...document.querySelectorAll("option, input")]
+  const chosen = () => choices().filter((el) => el.selected || el.checked).map((el) => el.value)
+  const chosenByDefault = () => choices().filter((el) => el.defaultSelected || el.defaultChecked).map((el) => el.value)
+
+  it.each(Object.entries(groups))("sets the values that the server changes in %s", async (_, [count, group]) => {
+    await mount(withButton(group(["b", "c"].slice(0, count))))
+
+    for (const next of [["c", "d"], ["a", "d"], ["b", "c"]]) {
+      const values = next.slice(0, count)
+      respond(withButton(group(values)))
+      const done = nextDone()
+      click("button")
+      await done
+
+      expect(chosen()).toEqual(values)
+      expect(chosenByDefault()).toEqual(values)
+    }
+  })
+
+  it.each(Object.entries(groups))("keeps the values that the user changes while the request runs in %s", async (_, [count, group]) => {
+    await mount(withButton(group(["b", "c"].slice(0, count))))
+    const answer = respondLater(withButton(group(["c", "d"].slice(0, count))))
+    const done = nextDone()
+    click("button")
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(1))
+
+    // The user chooses the last value, or in a list with only its values, removes it.
+    const last = choices().at(-1)
+    if (last instanceof HTMLOptionElement) last.selected = !last.selected
+    else last.checked = !last.checked
+    const kept = chosen()
+    answer()
+    await done
+
+    expect(chosen()).toEqual(kept)
+  })
+
   it("matches each checkbox of a list by its value", async () => {
     const boxes = (values) => `<div>${values.map((v) => `<label>${v === "a" ? '<p data-phem-c="phemE0">!</p>' : ""}<input type="checkbox" data-phem-bind="c1.tags" data-phem-bind-list value="${v}"></label>`).join("")}</div><button data-phem-on-click="c1.check">Check</button>`
     await mount(boxes(["a", "b"]))

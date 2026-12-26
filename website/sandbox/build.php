@@ -230,6 +230,8 @@ function textFiles(string $dir): array
  * - import, doc and parts: the `use` statements, the docblock and the parts of the root component
  *   (`phemc components Dialog`), with the docblock and the props of each part. The root is the
  *   first component of the hero example with the name of the family (SwitchRoot for Switch).
+ * - uses: the families that a recipe combines (Popover and Calendar for DatePicker). A recipe has
+ *   no component with its name, so it has no parts: its page links to these families.
  * - examples: the other examples of the file, in its order. The title is the text of the first
  *   line of the docblock before its colon, and the code is the source that `phemc examples` shows.
  *
@@ -262,27 +264,33 @@ function uiFamilies(string $app, string $phemc): array
 
     foreach ($examples as $family => $list) {
         $hero = array_values(array_filter($list, static fn (array $example): bool => str_ends_with($example['name'], 'HeroDemo')))[0] ?? fail(sprintf('The examples of %s have no hero example (%sHeroDemo).', $family, $family));
-        // The root component: the first component of the hero example with the name of the
-        // family (SwitchRoot for Switch).
         $uses = array_map(static fn (string $fqcn): string => substr((string) strrchr('\\'.$fqcn, '\\'), 1), $hero['uses'] ?? []);
         if ([] === $uses) {
             fail(sprintf('The hero example %s uses no component: the build finds the root component of the family in it.', $hero['name']));
         }
 
-        $root = phemc($phemc, ['components', array_values(array_filter($uses, static fn (string $name): bool => str_starts_with($name, $family)))[0] ?? $uses[0]], $app);
-        $names = [...treeNames($root['anatomy']['tree'] ?? ['name' => $root['name']]), ...$root['anatomy']['others'] ?? []];
+        // The root component: the first component of the hero example with the name of the
+        // family (SwitchRoot for Switch). A recipe has none.
+        $name = array_values(array_filter($uses, static fn (string $name): bool => str_starts_with($name, $family)))[0] ?? null;
+        $root = null === $name ? null : phemc($phemc, ['components', $name], $app);
+        $names = null === $root ? [] : [$root['name'], ...treeNames($root['anatomy']['tree'] ?? ['name' => $root['name']]), ...$root['anatomy']['others'] ?? []];
+
+        // The families of the components of a recipe, when they have a page: an icon has none.
+        $combined = null === $root ? array_map(static fn (string $name): string => basename(phemc($phemc, ['components', $name], $app)['path'], '.phem'), $uses) : [];
+        $combined = array_values(array_unique(array_filter($combined, static fn (string $name): bool => isset($examples[$name]))));
 
         $families[] = [
             'slug' => slug($family),
-            'name' => trim((string) preg_replace('/(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])/', ' ', $family)),
+            'name' => title($family),
             'description' => $hero['doc'][0],
             'import' => $root['import'] ?? '',
-            'doc' => $root['doc'],
+            'doc' => $root['doc'] ?? [],
             'parts' => array_map(static function (string $name) use ($phemc, $app): array {
                 $part = phemc($phemc, ['components', $name], $app);
 
                 return ['name' => $part['name'], 'doc' => $part['doc'], 'props' => $part['props']];
-            }, array_values(array_unique([$root['name'], ...$names]))),
+            }, array_values(array_unique($names))),
+            'uses' => array_map(static fn (string $name): array => ['name' => title($name), 'slug' => slug($name)], $combined),
             'examples' => array_map(static fn (array $example): array => [
                 'name' => $example['name'],
                 'slug' => slug(substr($example['name'], 0, -4)),
@@ -396,6 +404,12 @@ function source(array $example): string
 function treeNames(array $tree): array
 {
     return [$tree['name'], ...array_merge(...array_map('treeNames', $tree['parts'] ?? []))];
+}
+
+/** The title of a name: `Alert Dialog` for AlertDialog, `OTP Field` for OTPField. */
+function title(string $name): string
+{
+    return trim((string) preg_replace('/(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])/', ' ', $name));
 }
 
 /** The slug of a name: `alert-dialog` for AlertDialog, `otp-field` for OTPField. */

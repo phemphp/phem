@@ -113,6 +113,7 @@ final class OwnedCalendarDemo
 final class BoundCalendarDemo
 {
     #[Prop] public bool $range = false;
+    #[Prop] public bool $live = false;
     #[State] public string $date = '2026-12-10';
     #[State] public array $days = ['2026-12-08', '2026-12-20'];
 
@@ -126,9 +127,9 @@ final class BoundCalendarDemo
         return (
             <div>
                 {% if range %}
-                    <Calendar today="2026-12-18" mode="range" phem:bind={{ days }} />
+                    <Calendar today="2026-12-18" mode="range" phem:bind={{ days }} live={{ live }} />
                 {% else %}
-                    <Calendar today="2026-12-18" phem:bind={{ date }} />
+                    <Calendar today="2026-12-18" phem:bind={{ date }} live={{ live }} />
                 {% endif %}
                 <button id="preset" onClick={{ preset }}>Preset</button>
             </div>

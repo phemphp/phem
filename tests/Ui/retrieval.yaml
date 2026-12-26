@@ -170,3 +170,11 @@
   expect: [Phem\Ui\Examples\CalendarRangeDemo]
 - query: calendar with booked days that the user cannot select
   expect: [Phem\Ui\Examples\CalendarBookedDatesDemo]
+- query: date picker
+  expect: [Phem\Ui\Examples\DatePickerHeroDemo, Phem\Ui\Calendar]
+- query: date range picker
+  expect: [Phem\Ui\Examples\DatePickerRangeDemo]
+- query: type a date in an input or pick it in a calendar
+  expect: [Phem\Ui\Examples\DatePickerInputDemo]
+- query: date of birth field
+  expect: [Phem\Ui\Examples\DatePickerBirthDemo]

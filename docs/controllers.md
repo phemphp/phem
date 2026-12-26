@@ -2571,7 +2571,7 @@ document.addEventListener('phem-calendar:change', (event) => {
 
 ### Save Each Choice on the Server
 
-To run a handler on each choice, put an `onClick` handler on the days and add `data-phem-calendar-optimistic-value="true"`. The selection then belongs to the server. A click shows the choice at once and sends the event, and the render after it wins: the server can accept the day, or keep its own. If the event fails or is never sent, the choice is undone.
+To run a handler on each choice, put an `onClick` handler on the days and add `data-phem-calendar-optimistic-value="true"`. The selection then belongs to the server. A click shows the choice at once and sends the event, and the render after it wins: the server can accept the day, or keep its own. If the event fails or is never sent, the choice is undone. The handler of a day carries its day as an argument, so [the server has to render each month](#show-the-month-of-a-day-that-is-not-in-the-grid): leave the `month` value out.
 
 ```php
 <div data-controller="phem-calendar" data-phem-calendar-optimistic-value="true" data-phem-calendar-selected-value={{ date }}>
@@ -2614,14 +2614,14 @@ With the `month` value, the controller shows the other months itself, so a calen
 | `title` | Gets the title of the month, like `December 2026` |
 | `grid` | Gets the title of the month as its `aria-label` |
 | `previous`, `next` | The buttons that show the month before and after. At `min` and `max`, they get `aria-disabled="true"` and `data-disabled`, and keep the focus |
-| `monthSelect`, `yearSelect` | A `<select>` of the month (1 to 12) and one of the year. A year that isn't in the list gets an option |
+| `monthSelect`, `yearSelect` | A `<select>` of the month (1 to 12) and one of the year. A year that isn't in the list gets an option, with the years up to it |
 | `monthName`, `yearName` | Get the text of the selected month and year |
 
 In a new month, the cell of a day gets `data-outside` for a day of another month, `data-today` for the `today` value, `data-disabled` for a day out of `min` and `max` or in the `disabled` value, and a `data-<name>` for each of the `modifiers`. The button gets `disabled`, `aria-current="date"`, and the name of the day as its `aria-label`, in the `locale`. Because one copy serves every state, style the states with these attributes, like `data-disabled:opacity-50`, and not with different classes for each day.
 
-The month belongs to the browser, like the selection: the morph of an event keeps it, and a render with a new `month` value sets it. The calendar is the Gregorian one.
+The month belongs to the browser, like the selection: the morph of an event keeps it, with the focus on its day, and a render with a new `month` value sets it. The calendar is the Gregorian one.
 
-Leave the `month` value out when only your PHP can render a day, for example with a price under each number, or when a parent component owns the month. The buttons then call your handlers, as any button does.
+Leave the `month` value out when only your PHP can render a day, for example with a price under each number or [a handler on each day](#save-each-choice-on-the-server), or when a parent component owns the month. The buttons then call your handlers, as any button does.
 
 ### Calendar Keyboard
 

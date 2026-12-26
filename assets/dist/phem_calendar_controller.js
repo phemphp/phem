@@ -1,6 +1,6 @@
 import { Controller } from "@hotwired/stimulus"
 import { addDays, addMonths, labelsOf, monthOf, toDate, toDay, weekNumber, weeksOf } from "./phem_calendar_months.js"
-import { ClientState } from "./phem_client_state.js"
+import { ClientState, isKept } from "./phem_client_state.js"
 import { setListValue } from "./phem_fields.js"
 import { isComposing } from "./phem_keys.js"
 import { sendEvents } from "./phem_number.js"
@@ -87,8 +87,11 @@ import { changeSource } from "./phem_source.js"
 // `data-<name>` for each name of the `modifiers` value ({ booked: [days] }). Its `aria-label` is
 // the name of the day in the `locale` value. With the `outsideDays` value at false, the cell of
 // a day of another month gets `data-hidden` and has no button. The `fixedWeeks` value gives 6
-// weeks to each month. The month belongs to the browser: the morph of an event keeps it, and a
-// server render with a new `month` value sets it.
+// weeks to each month. The month belongs to the browser: the morph of an event keeps it, with the
+// focus on its day, and a server render with a new `month` value sets it.
+//
+// A copy of a day keeps the handler of this day, with its argument: do not use the `month` value
+// when the days have an `onClick` handler (the `optimistic` value).
 //
 // With no `month` value, the server shows the months. When the day of a move is not in the
 // grid, the controller dispatches a `phem:call` event on its element with `{ day }` in the
@@ -117,6 +120,8 @@ export default class PhemCalendarController extends Controller {
     // The day of the tab stop, and the move that waits for the render of its month.
     this.active = null
     this.pending = null
+    // Whether a day had the focus before the morph of an event.
+    this.morphsFocus = false
     // The selection of the browser, whether the user changed it, and the selection before a
     // choice that the server did not confirm yet.
     this.current = this.selectedValue
@@ -139,6 +144,7 @@ export default class PhemCalendarController extends Controller {
     this.element.addEventListener("phem:done", this.onDone, options)
     this.element.addEventListener("phem:drop", this.onDrop, options)
     this.element.addEventListener("phem:reset", this.onReset, options)
+    this.element.addEventListener("turbo:before-morph-element", this.onBeforeMorph, options)
 
     this.rendered = true
     this.#render()
@@ -264,6 +270,14 @@ export default class PhemCalendarController extends Controller {
     this.edited = false
     this.selectedValue = value
     this.#render()
+    // The render before this event gave the other fields the choice of the user.
+    this.#renderFields()
+  }
+
+  // The morph puts the months of the server render back: it removes a day of another month, and its
+  // focus.
+  onBeforeMorph = (event) => {
+    if (event.target === this.element && !isKept(event) && this.#dayOf(document.activeElement)) this.morphsFocus = true
   }
 
   onKeydown = (event) => {
@@ -490,11 +504,7 @@ export default class PhemCalendarController extends Controller {
     }
 
     for (const select of this.#partsOf(el, "yearSelect")) {
-      // A year out of the list of the server render gets an option, in its place.
-      if (![...select.options].some((option) => Number(option.value) === year)) {
-        const option = new Option(String(year), String(year))
-        select.insertBefore(option, [...select.options].find((each) => Number(each.value) > year) ?? null)
-      }
+      addYears(select, year)
 
       select.value = String(year)
     }
@@ -509,6 +519,9 @@ export default class PhemCalendarController extends Controller {
 
   // `last` is the render at the end of the event of a move: the move does not wait any more.
   #render(last = false) {
+    const hadFocus = this.morphsFocus
+    this.morphsFocus = false
+
     this.#renderMonths()
     this.#renderSelection()
 
@@ -540,7 +553,7 @@ export default class PhemCalendarController extends Controller {
     this.#renderTabStop()
 
     // The morph removed the day with the focus: the tab stop takes it.
-    if (pending && !waits && this.#keepsFocus() && !this.element.contains(document.activeElement)) this.#stop()?.focus()
+    if ((pending || hadFocus) && !waits && this.#keepsFocus() && !this.element.contains(document.activeElement)) this.#stop()?.focus()
   }
 
   // Whether the focus is still in the calendar, or nowhere (the morph removed its day).
@@ -572,9 +585,14 @@ export default class PhemCalendarController extends Controller {
     }
 
     // The fields keep the values of the server render until the user changes the selection.
-    if (!this.edited) return
+    if (this.edited) this.#renderFields()
+  }
 
-    const days = from === null ? [] : range ? [from, to] : [from]
+  // The values of the hidden fields of the selection.
+  #renderFields() {
+    const [from, to] = parse(this.current)
+    const days = from === null ? [] : this.modeValue === "range" ? [from, to] : [from]
+
     for (const field of this.hiddenInputTargets) {
       if (field instanceof HTMLSelectElement) setListValue(field, days)
       else field.value = this.current
@@ -670,6 +688,23 @@ function after(value, date, mode, required) {
   if (date === from || date === to) return `${date}/${date}`
 
   return date < from ? `${date}/${to}` : `${from}/${date}`
+}
+
+// A year that a select of years does not have gets an option in its place. The years between it and
+// the first or the last year of the select get one too.
+function addYears(select, year) {
+  const yearOf = (option) => (option.value === "" ? NaN : Number(option.value))
+  const years = [...select.options].map(yearOf).filter(Number.isInteger)
+  if (years.includes(year)) return
+
+  if (years.length === 0) years.push(year)
+  const from = Math.min(year, Math.max(...years) + 1)
+  const to = Math.max(year, Math.min(...years) - 1)
+
+  for (let each = from; each <= to; each++) {
+    const next = [...select.options].find((option) => yearOf(option) > each)
+    select.insertBefore(new Option(String(each), String(each)), next ?? null)
+  }
 }
 
 function dateOf(day) {

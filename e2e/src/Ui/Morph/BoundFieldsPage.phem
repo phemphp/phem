@@ -1,0 +1,55 @@
+<?phem
+
+namespace App\Ui\Morph;
+
+use Phem\Attribute\{Component, Page, State};
+use Phem\{Head, Node};
+
+use function App\Ui\Layout\Document;
+
+// Bound fields with more than one element, and a button whose handler gives them other values.
+#[Component]
+final class BoundFields
+{
+    #[State] public string $size = 'm';
+    #[State] public string $color = 'green';
+    /** @var list<string> */
+    #[State] public array $days = ['2026-12-08', '2026-12-10'];
+
+    public function preset(): void
+    {
+        $this->size = 'l';
+        $this->color = 'red';
+        $this->days = ['2026-12-20', '2026-12-24'];
+    }
+
+    public function render(): Node
+    {
+        return (
+            <div>
+                <select id="size" phem:bind={{ size }}>
+                    {% for each in ['s', 'm', 'l'] %}<option value={{ each }}>{{ each }}</option>{% endfor %}
+                </select>
+                {% for each in ['red', 'green', 'blue'] %}
+                    <input type="radio" name="color" value={{ each }} aria-label={{ each }} phem:bind={{ color }} />
+                {% endfor %}
+                <select id="days" multiple phem:bind={{ days }}>
+                    {% for day in days %}<option value={{ day }}>{{ day }}</option>{% endfor %}
+                </select>
+                <button onClick={{ preset }}>Preset</button>
+                <output>{{ size }} {{ color }} {{ days|join(' ') }}</output>
+            </div>
+        );
+    }
+}
+
+#[Page('/morph/bound-fields')]
+function BoundFieldsPage(): Node
+{
+    return (
+        <Document>
+            <Head><title>Bound fields</title></Head>
+            <BoundFields />
+        </Document>
+    );
+}

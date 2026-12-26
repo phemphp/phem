@@ -8,6 +8,31 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- A **Date Picker** page in the Base UI components: a recipe, with no `DatePicker` component. Put a
+  `Calendar` in the popup of a `Popover`, and show the date in the trigger, as in shadcn/ui. The page
+  has the examples field, range, date of birth, presets, input, date and time, natural language and
+  RTL (`examples/ui/DatePicker.phem`). The page of a recipe links to the API reference of the
+  components that it combines.
+- `live` of `Calendar`: with `phem:bind`, each choice sends the selection to the state right away, as
+  `phem:live` does on a field. Without it, the state gets the selection with the next event.
+- Fixed a `Calendar` with `onSelect` that selected a wrong day in another month: the browser made the
+  days of this month with the handler of a day of the first one. The server now shows the months of a
+  calendar with `onSelect`, as it does with `onMonth`. The same rule applies to your own markup of the
+  `phem-calendar` controller: leave the `month` value out when each day has an `onClick` handler.
+- Fixed the focus in the `phem-calendar` controller: after an event in a month that the browser
+  shows, the focus went to the page. It now stays on its day.
+- Fixed the bound fields that a handler changes, when they have more than one element: a `<select>`, a
+  group of radio buttons, a group of checkboxes, and the bound range of a `Calendar`. The state had the
+  new value, but the browser kept a part of the old one: a radio group had no checked button, and a
+  range kept its old last day. The fields of a form with no `phem:bind` had the same problem.
+- Fixed the state that the browser keeps (an open section, the month of a calendar, a checked menu
+  item) after an event that does not render its component again: the next render of the component
+  went back to the first state.
+- Fixed the hidden inputs of a bound `Calendar` with a `name`: they kept the choice of the user when a
+  handler gave the calendar the same date as before.
+- Fixed the select of the years of a `Calendar` (`captionLayout="dropdown"`): it skipped the years
+  between its last year and a later year that the keyboard shows.
+
 ## 0.33.0 (2026-12-26)
 
 - A `Marker` component in the Base UI components (`Phem\Ui\Marker`): a status, a system note or a

@@ -100,6 +100,18 @@ test('opens a preview on its own', async ({ page }) => {
     expect(await page.evaluate(() => document.documentElement.dataset.theme)).toBeUndefined();
 });
 
+test('links a recipe to the components that it combines', async ({ page }) => {
+    // The date picker has no component of its own: it is a Popover with a Calendar.
+    await page.goto('/ui/date-picker/');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Date Picker');
+    await expect(page.getByText('Import the components of the family:')).toHaveCount(0);
+
+    const links = page.locator('h2#api-reference ~ ul').first().getByRole('link');
+    await expect(links).toHaveText(['Popover', 'Calendar']);
+    await links.last().click();
+    await expect(page).toHaveURL('/ui/calendar/#api-reference');
+});
+
 test('finds the Components pages in the search', async ({ request }) => {
     const { pages, sections } = await (await request.get('/search.json')).json();
 

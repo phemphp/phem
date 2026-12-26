@@ -91,6 +91,23 @@ final class CalendarTest extends UiTestCase
             ->assertSelectorExists('td[data-day="2026-12-20"][data-range-end]');
     }
 
+    public function testALiveCalendarSendsEachChoice(): void
+    {
+        $this->mount(self::APP.'BoundCalendarDemo')
+            ->assertSelectorExists('input[data-phem-bind]:not([data-phem-live])');
+
+        // The browser still shows the months, and no day has a handler.
+        $this->mount(self::APP.'BoundCalendarDemo', ['live' => true])
+            ->assertSelectorExists('div[data-slot="calendar"][data-phem-calendar-month-value="2026-12"] > input[type="hidden"][data-phem-bind][data-phem-live]')
+            ->assertSelectorNotExists('td > button[data-phem-on-click]')
+            ->change('input[data-phem-live]', '2027-01-15')
+            ->assertState('date', '2027-01-15')
+            ->assertSelectorExists('div[data-slot="calendar"][data-phem-calendar-selected-value="2027-01-15"]');
+
+        $this->mount(self::APP.'BoundCalendarDemo', ['range' => true, 'live' => true])
+            ->assertSelectorExists('select[multiple][data-phem-bind][data-phem-live]');
+    }
+
     public function testTheFirstMonthIsTheMonthOfTheSelection(): void
     {
         $this->mount(self::APP.'OwnCalendarDemo', ['defaultSelected' => '2025-06-12'])
@@ -324,6 +341,17 @@ final class CalendarTest extends UiTestCase
             ->assertSelectorNotExists('td[data-selected]')
             ->click('[data-month="2026-01"] td[data-day="2026-01-08"] > button')
             ->assertState('range', ['2026-01-08', '2026-01-08']);
+    }
+
+    public function testTheServerShowsTheMonthsOfTheDaysWithAHandler(): void
+    {
+        // The handler of a day has its day: the browser can't make the days of another month.
+        $this->mount(self::APP.'RangeCalendarDemo')
+            ->assertSelectorExists('div[data-slot="calendar"]:not([data-phem-calendar-month-value])')
+            ->click('button[data-slot="calendar-next"]')
+            ->assertSelectorExists('[data-slot="calendar-month"][data-month="2026-02"] + [data-slot="calendar-month"][data-month="2026-03"]')
+            ->click('[data-month="2026-03"] td[data-day="2026-03-20"] > button')
+            ->assertState('range', ['2026-01-12', '2026-03-20']);
     }
 
     public function testARangeOfTheCalendarHasTwoInputs(): void
