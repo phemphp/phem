@@ -5,7 +5,7 @@ namespace Phem\Tests\Ui\App;
 use Phem\Attribute\Component;
 use Phem\Node;
 
-use function Phem\Ui\{Alert, AlertAction, AlertDescription, AlertTitle, AspectRatio, Button, CardAction, CardContent, CardDescription, CardFooter, CardHeader, CardTitle, CheckIcon, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyRoot, EmptyTitle, FieldsetLegend, Kbd, KbdGroup, MeterIndicator, MeterLabel, MeterTrack, MeterValue, ProgressIndicator, ProgressLabel, ProgressTrack, ProgressValue, Skeleton};
+use function Phem\Ui\{Alert, AlertAction, AlertDescription, AlertTitle, AspectRatio, Button, CardAction, CardContent, CardDescription, CardFooter, CardHeader, CardTitle, CheckIcon, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyRoot, EmptyTitle, FieldsetLegend, Item, ItemActions, ItemContent, ItemDescription, ItemFooter, ItemGroup, ItemHeader, ItemMedia, ItemSeparator, ItemTitle, Kbd, KbdGroup, MeterIndicator, MeterLabel, MeterTrack, MeterValue, ProgressIndicator, ProgressLabel, ProgressTrack, ProgressValue, Skeleton};
 use Phem\Ui\{Card, Fieldset, Input, Meter, Progress, Separator};
 
 #[Component]
@@ -157,5 +157,33 @@ function EmptyDemo(): Node
                 <Button>Create a project</Button>
             </EmptyContent>
         </EmptyRoot>
+    );
+}
+
+/** A list of two items: one with all its parts, and one that is a link. */
+#[Component]
+function ItemDemo(): Node
+{
+    return (
+        <ItemGroup id="files" aria-label="Files">
+            <Item id="report" role="listitem" variant="outline" size="sm">
+                <ItemHeader>Shared</ItemHeader>
+                <ItemMedia variant="icon"><CheckIcon /></ItemMedia>
+                <ItemContent>
+                    <ItemTitle><h3>Report</h3></ItemTitle>
+                    <ItemDescription>The orders of the week.</ItemDescription>
+                </ItemContent>
+                <ItemActions>
+                    <Button>Open</Button>
+                </ItemActions>
+                <ItemFooter>2 pages</ItemFooter>
+            </Item>
+            <ItemSeparator />
+            <div role="listitem">
+                <Item id="archive" tag="a" href="/archive">
+                    <ItemContent><ItemTitle>Archive</ItemTitle></ItemContent>
+                </Item>
+            </div>
+        </ItemGroup>
     );
 }

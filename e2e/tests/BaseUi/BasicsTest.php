@@ -437,6 +437,83 @@ final class BasicsTest extends BaseUiTestCase
         self::assertGreaterThan($buttons->nth(1)->evaluate($box)['right'], $buttons->nth(0)->evaluate($box)['left']);
     }
 
+    public function testItem(): void
+    {
+        $page = $this->visitComponent('item');
+        $box = <<<'JS'
+            el => {
+                const { left, right, top, bottom, width, height } = el.getBoundingClientRect()
+
+                return { left, right, top, bottom, width, height }
+            }
+            JS;
+        $region = static fn (string $name) => $page->getByRole('region', ['name' => $name, 'exact' => true]);
+        $part = static fn (string $name, string $slot) => $region($name)->locator(\sprintf('[data-slot="%s"]', $slot))->first();
+
+        // The media, the content and the actions are in a row, and the content takes the free width.
+        $item = $part('Icon', 'item')->evaluate($box);
+        $media = $part('Icon', 'item-media')->evaluate($box);
+        $content = $part('Icon', 'item-content')->evaluate($box);
+        $actions = $part('Icon', 'item-actions')->evaluate($box);
+        self::assertEqualsWithDelta(12, $content['left'] - $media['right'], 0.6);
+        self::assertEqualsWithDelta(12, $actions['left'] - $content['right'], 0.6);
+        self::assertEqualsWithDelta(17, $item['right'] - $actions['right'], 0.6);
+        self::assertEqualsWithDelta(16, $part('Icon', 'item-media')->locator('svg')->evaluate($box)['width'], 0.1);
+
+        // Only the outline has a visible border, and only the muted item has a background.
+        $variants = $region('Variants')->locator('[data-slot="item"]');
+        $transparent = 'rgba(0, 0, 0, 0)';
+        expect($variants->nth(0))->toHaveCSS('border-top-color', $transparent);
+        expect($variants->nth(0))->toHaveCSS('background-color', $transparent);
+        expect($variants->nth(1))->not()->toHaveCSS('border-top-color', $transparent);
+        expect($variants->nth(2))->not()->toHaveCSS('background-color', $transparent);
+
+        // The size of the item gives the size of its image.
+        $images = $region('Sizes')->locator('[data-slot="item-media"] img');
+
+        foreach ([40, 32, 24] as $index => $size) {
+            $image = $images->nth($index)->evaluate($box);
+            self::assertEqualsWithDelta($size, $image['width'], 0.1);
+            self::assertEqualsWithDelta($size, $image['height'], 0.1);
+        }
+
+        // A group is a list with three items, and its lines are not in the accessibility tree.
+        $list = $region('Group')->getByRole('list', ['name' => 'Members']);
+        expect($list->getByRole('listitem'))->toHaveCount(3);
+        expect($list->locator('[data-slot="item-separator"]'))->toHaveCount(2);
+        expect($list->getByRole('separator'))->toHaveCount(0);
+
+        // The header and the footer are as wide as the content box of the item.
+        $item = $part('Header and footer', 'item')->evaluate($box);
+        $header = $part('Header and footer', 'item-header')->evaluate($box);
+        $content = $part('Header and footer', 'item-content')->evaluate($box);
+        $footer = $part('Header and footer', 'item-footer')->evaluate($box);
+        self::assertEqualsWithDelta($item['width'] - 34, $header['width'], 0.6);
+        self::assertEqualsWithDelta($item['width'] - 34, $footer['width'], 0.6);
+        self::assertGreaterThanOrEqual($header['bottom'], $content['top']);
+        self::assertGreaterThanOrEqual($content['bottom'], $footer['top']);
+
+        // An item that is a link gets a background on hover.
+        $link = $region('Link')->getByRole('listitem')->first()->getByRole('link');
+        expect($link)->toHaveCSS('background-color', $transparent);
+        $link->hover();
+        expect($link)->not()->toHaveCSS('background-color', $transparent);
+
+        // In a menu, the item has no space of its own, and its description has the highlight color.
+        $region('In a menu')->getByRole('button', ['name' => 'Assign to'])->click();
+        $option = $page->getByRole('menuitem')->first();
+        expect($option->locator('[data-slot="item"]'))->toHaveCSS('padding-left', '0px');
+        $option->hover();
+        expect($option)->toHaveAttribute('data-highlighted', '');
+        $color = $option->evaluate('el => getComputedStyle(el).color');
+        expect($option->locator('[data-slot="item-description"]'))->toHaveCSS('color', $color);
+        $page->keyboard()->press('Escape');
+
+        // In a right-to-left text, the media is on the right and the actions are on the left.
+        self::assertGreaterThan($part('RTL', 'item-content')->evaluate($box)['right'], $part('RTL', 'item-media')->evaluate($box)['left']);
+        self::assertLessThan($part('RTL', 'item-content')->evaluate($box)['left'], $part('RTL', 'item-actions')->evaluate($box)['right']);
+    }
+
     public function testSpinner(): void
     {
         $page = $this->visitComponent('spinner');

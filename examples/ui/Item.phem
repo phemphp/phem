@@ -1,0 +1,252 @@
+<?phem
+
+namespace Phem\Ui\Examples;
+
+use Phem\Attribute\Component;
+use Phem\Node;
+use Phem\Ui\Menu;
+
+use function Phem\Ui\{Avatar, Badge, Button, CaretRightIcon, CheckIcon, Item, ItemActions, ItemContent, ItemDescription, ItemFooter, ItemGroup, ItemHeader, ItemMedia, ItemSeparator, ItemTitle, MenuItem, MenuPopup, MenuTrigger, PlusIcon, WarningIcon};
+
+const ITEM_PEOPLE = [
+    ['id' => 'lena', 'initials' => 'LT', 'name' => 'Lena Torres', 'email' => 'lena@example.com'],
+    ['id' => 'omar', 'initials' => 'OH', 'name' => 'Omar Haddad', 'email' => 'omar@example.com'],
+    ['id' => 'ines', 'initials' => 'IM', 'name' => 'Ines Moreau', 'email' => 'ines@example.com'],
+];
+
+/**
+ * Displays content in a row, with a media, a title, a description and actions.
+ */
+#[Component]
+function ItemHeroDemo(): Node
+{
+    return (
+        <div className="flex w-full max-w-md flex-col gap-4">
+            <Item variant="outline">
+                <ItemContent>
+                    <ItemTitle>Weekly report</ItemTitle>
+                    <ItemDescription>Get a summary of your orders every Monday.</ItemDescription>
+                </ItemContent>
+                <ItemActions>
+                    <Button>Turn on</Button>
+                </ItemActions>
+            </Item>
+            <Item tag="a" href="#profile" variant="outline" size="sm">
+                <ItemMedia variant="icon"><CheckIcon /></ItemMedia>
+                <ItemContent>
+                    <ItemTitle>Your profile is verified</ItemTitle>
+                </ItemContent>
+                <ItemActions><CaretRightIcon /></ItemActions>
+            </Item>
+        </div>
+    );
+}
+
+/**
+ * Variants: `variant` gives the item no border, a border (`outline`) or a muted background (`muted`).
+ */
+#[Component]
+function ItemVariantsDemo(): Node
+{
+    return (
+        <div className="flex w-full max-w-md flex-col gap-4">
+            <Item>
+                <ItemContent>
+                    <ItemTitle>Default</ItemTitle>
+                    <ItemDescription>No border and no background.</ItemDescription>
+                </ItemContent>
+            </Item>
+            <Item variant="outline">
+                <ItemContent>
+                    <ItemTitle>Outline</ItemTitle>
+                    <ItemDescription>A border around the item.</ItemDescription>
+                </ItemContent>
+            </Item>
+            <Item variant="muted">
+                <ItemContent>
+                    <ItemTitle>Muted</ItemTitle>
+                    <ItemDescription>A muted background, for secondary content.</ItemDescription>
+                </ItemContent>
+            </Item>
+        </div>
+    );
+}
+
+/**
+ * Sizes: `size` is `default`, `sm` or `xs`. It changes the space in the item, the size of an image
+ * and, for `xs`, the size of the description.
+ */
+#[Component]
+function ItemSizesDemo(): Node
+{
+    return (
+        <div className="flex w-full max-w-md flex-col gap-4">
+            {% for size in ['default', 'sm', 'xs'] %}
+                <Item key={{ size }} variant="outline" size={{ size }}>
+                    <ItemMedia variant="image">
+                        <img width="80" height="80" src="https://images.unsplash.com/photo-1619615391095-dfa29e1672ef?q=80&w=80&h=80" alt="" />
+                    </ItemMedia>
+                    <ItemContent>
+                        <ItemTitle>Station Hofplein</ItemTitle>
+                        <ItemDescription>Rotterdam, Netherlands</ItemDescription>
+                    </ItemContent>
+                </Item>
+            {% endfor %}
+        </div>
+    );
+}
+
+/**
+ * Icon: the `icon` variant of `ItemMedia` gives an `<svg>` its size.
+ */
+#[Component]
+function ItemIconDemo(): Node
+{
+    return (
+        <Item variant="outline" className="max-w-md">
+            <ItemMedia variant="icon"><WarningIcon /></ItemMedia>
+            <ItemContent>
+                <ItemTitle>New sign-in <Badge variant="secondary">Today</Badge></ItemTitle>
+                <ItemDescription>Someone signed in to your account from a new device.</ItemDescription>
+            </ItemContent>
+            <ItemActions>
+                <Button>Review</Button>
+            </ItemActions>
+        </Item>
+    );
+}
+
+/**
+ * Group: an `ItemGroup` is a list. Give each item `role="listitem"`, and put an `ItemSeparator`
+ * between two items.
+ */
+#[Component]
+function ItemGroupDemo(): Node
+{
+    $people = ITEM_PEOPLE;
+
+    return (
+        <ItemGroup aria-label="Members" className="max-w-md gap-0">
+            {% for person in people %}
+                {% if not loop.first %}
+                    <ItemSeparator />
+                {% endif %}
+                <Item key={{ person.id }} role="listitem">
+                    <ItemMedia><Avatar aria-hidden="true">{{ person.initials }}</Avatar></ItemMedia>
+                    <ItemContent>
+                        <ItemTitle>{{ person.name }}</ItemTitle>
+                        <ItemDescription>{{ person.email }}</ItemDescription>
+                    </ItemContent>
+                    <ItemActions>
+                        <Button aria-label={{ 'Invite ' ~ person.name }} className="w-8 px-0"><PlusIcon /></Button>
+                    </ItemActions>
+                </Item>
+            {% endfor %}
+        </ItemGroup>
+    );
+}
+
+/**
+ * Header and footer: an `ItemHeader` and an `ItemFooter` are as wide as the item, above and below the
+ * other parts.
+ */
+#[Component]
+function ItemHeaderDemo(): Node
+{
+    return (
+        <Item variant="outline" className="max-w-xs">
+            <ItemHeader>
+                <img width="448" height="300" className="aspect-video w-full rounded-control object-cover" src="https://images.unsplash.com/photo-1619615391095-dfa29e1672ef?q=80&w=448&h=300" alt="Station Hofplein signage in Rotterdam, Netherlands" />
+            </ItemHeader>
+            <ItemContent>
+                <ItemTitle>Station Hofplein</ItemTitle>
+                <ItemDescription>An old railway station with shops and a roof park.</ItemDescription>
+            </ItemContent>
+            <ItemFooter className="text-muted-foreground">
+                <span>Rotterdam</span>
+                <span>12 photos</span>
+            </ItemFooter>
+        </Item>
+    );
+}
+
+/**
+ * Link: with `tag="a"`, the full row is a link. In an `ItemGroup`, put the link in a
+ * `<div role="listitem">`.
+ */
+#[Component]
+function ItemLinkDemo(): Node
+{
+    return (
+        <ItemGroup aria-label="Help" className="max-w-md">
+            <div role="listitem">
+                <Item tag="a" href="#docs" size="sm">
+                    <ItemContent>
+                        <ItemTitle>Read the documentation</ItemTitle>
+                        <ItemDescription>Learn how to start with the components.</ItemDescription>
+                    </ItemContent>
+                    <ItemActions><CaretRightIcon /></ItemActions>
+                </Item>
+            </div>
+            <div role="listitem">
+                <Item tag="a" href="#support" variant="outline" size="sm">
+                    <ItemContent>
+                        <ItemTitle>Contact the support</ItemTitle>
+                        <ItemDescription>We answer in one day.</ItemDescription>
+                    </ItemContent>
+                    <ItemActions><CaretRightIcon /></ItemActions>
+                </Item>
+            </div>
+        </ItemGroup>
+    );
+}
+
+/**
+ * In a menu: an `xs` item in a `MenuItem` has no space of its own.
+ */
+#[Component]
+function ItemMenuDemo(): Node
+{
+    $people = ITEM_PEOPLE;
+
+    return (
+        <Menu>
+            <MenuTrigger>Assign to</MenuTrigger>
+            <MenuPopup className="w-64">
+                {% for person in people %}
+                    <MenuItem key={{ person.id }}>
+                        <Item size="xs">
+                            <ItemMedia><Avatar aria-hidden="true" className="text-foreground">{{ person.initials }}</Avatar></ItemMedia>
+                            <ItemContent>
+                                <ItemTitle>{{ person.name }}</ItemTitle>
+                                <ItemDescription>{{ person.email }}</ItemDescription>
+                            </ItemContent>
+                        </Item>
+                    </MenuItem>
+                {% endfor %}
+            </MenuPopup>
+        </Menu>
+    );
+}
+
+/**
+ * RTL: in a right-to-left text (`dir`), the media is on the right and the actions are on the left.
+ */
+#[Component]
+function ItemRtlDemo(): Node
+{
+    return (
+        <div dir="rtl" className="w-full max-w-md">
+            <Item variant="outline">
+                <ItemMedia variant="icon"><WarningIcon /></ItemMedia>
+                <ItemContent>
+                    <ItemTitle>تسجيل دخول جديد</ItemTitle>
+                    <ItemDescription>سجل شخص الدخول إلى حسابك من جهاز جديد.</ItemDescription>
+                </ItemContent>
+                <ItemActions>
+                    <Button>مراجعة</Button>
+                </ItemActions>
+            </Item>
+        </div>
+    );
+}
