@@ -14,6 +14,9 @@ that break the code of an application start with **Breaking**.
   `variant` is `default`, `border` (a line below it) or `separator` (its text between two lines). With
   `tag="a"` or `tag="button"`, the full marker is a link or a button. Its page has the examples
   variants, icon, status, border, link and button, collapsible and RTL.
+- The Tests workflow runs the e2e tests (`e2e/`) in Chromium, in four jobs, also for a pull request
+  that changes only these tests. `e2e/bin/shard 1/4` prints the test files of a part. A failed job
+  uploads the screenshots and the HTML of its pages.
 - An `InputGroup` component in the Base UI components (`Phem\Ui\InputGroup`): an input with an icon, a
   text or a button in its box, with `InputGroupInput`, `InputGroupTextarea`, `InputGroupAddon`,
   `InputGroupButton` and `InputGroupText`. Base UI has none, so it follows the Input Group of
