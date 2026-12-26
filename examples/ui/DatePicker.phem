@@ -1,0 +1,423 @@
+<?phem
+
+namespace Phem\Ui\Examples;
+
+use Phem\Attribute\{Component, State};
+use Phem\Node;
+use Phem\Ui\{Button, Calendar, DateRange, Field, IsoDate};
+
+use function Phem\Ui\{CaretDownIcon, FieldControl, FieldDescription, FieldLabel, InputGroup, InputGroupAddon, InputGroupInput, Popover, PopoverPopup, PopoverTrigger};
+
+/**
+ * A button that shows a date and opens a calendar to change it.
+ *
+ * There is no `DatePicker` component. Put a `Calendar` in the popup of a `Popover`, and show the
+ * date in the trigger.
+ *
+ * `phem:bind` links the calendar to a state, and `live` sends each choice right away, so the
+ * trigger shows the new date. The date is a string, such as `2026-12-18`, and it is empty when no
+ * day is selected. The calendar has its own padding: `p-0` removes the one of the popup.
+ */
+#[Component]
+final class DatePickerHeroDemo
+{
+    #[State] public string $date = '';
+
+    public function render(): Node
+    {
+        return (
+            <Popover align="start" sideOffset={{ 4 }}>
+                <PopoverTrigger className="w-56 justify-between">
+                    {% if date %}
+                        {{ date|date('F j, Y') }}
+                    {% else %}
+                        <span className="text-muted-foreground">Pick a date</span>
+                    {% endif %}
+                    <CaretDownIcon />
+                </PopoverTrigger>
+                <PopoverPopup aria-label="Pick a date" className="p-0">
+                    <Calendar phem:bind={{ date }} live />
+                </PopoverPopup>
+            </Popover>
+        );
+    }
+}
+
+/**
+ * In a field.
+ *
+ * Give the trigger the id of the control of the field (`<id>-control`), and a click on the label
+ * opens the calendar. The label would also replace the text of the button for a screen reader:
+ * `aria-labelledby` with the ids of the label and of the date makes it say both.
+ *
+ * In a form, add a `name` to the calendar: a hidden input keeps the date.
+ */
+#[Component]
+final class DatePickerFieldDemo
+{
+    #[State] public string $date = '';
+
+    public function render(): Node
+    {
+        return (
+            <Field id="due-date">
+                <FieldLabel id="due-date-label">Due date</FieldLabel>
+                <Popover align="start" sideOffset={{ 4 }}>
+                    <PopoverTrigger id="due-date-control" aria-labelledby="due-date-label due-date-value" className="w-full justify-start">
+                        <span id="due-date-value" className={{ date ? null : 'text-muted-foreground' }}>{{ date ? date|date('F j, Y') : 'Pick a date' }}</span>
+                    </PopoverTrigger>
+                    <PopoverPopup aria-label="Due date" className="p-0">
+                        <Calendar name="due" phem:bind={{ date }} live />
+                    </PopoverPopup>
+                </Popover>
+            </Field>
+        );
+    }
+}
+
+/**
+ * Range.
+ *
+ * With `mode="range"`, the state is a list: the first and the last days of the range, or no day.
+ * `DateRange::of()` gives them as `from` and `to`, or `null` for an empty list. The calendar stays
+ * open, so the user can pick the two days.
+ */
+#[Component]
+final class DatePickerRangeDemo
+{
+    /** @var list<string> */
+    #[State] public array $dates = [];
+
+    public function mount(): void
+    {
+        $from = date('Y').'-01-20';
+
+        $this->dates = [$from, IsoDate::addDays($from, 20)];
+    }
+
+    public function render(): Node
+    {
+        $range = DateRange::of($this->dates);
+
+        return (
+            <Popover align="start" sideOffset={{ 4 }}>
+                <PopoverTrigger className="w-64 justify-start">
+                    <DatePickerCalendarIcon />
+                    {% if range %}
+                        {{ range.from|date('M j, Y') }}{{ range.days > 1 ? ' - ' ~ range.to|date('M j, Y') }}
+                    {% else %}
+                        <span className="text-muted-foreground">Pick the dates</span>
+                    {% endif %}
+                </PopoverTrigger>
+                <PopoverPopup aria-label="Pick the dates" className="p-0">
+                    <Calendar mode="range" months={{ 2 }} phem:bind={{ dates }} live />
+                </PopoverPopup>
+            </Popover>
+        );
+    }
+}
+
+/**
+ * Date of birth.
+ *
+ * With `captionLayout="dropdown"`, the user goes to a month or a year in one step. `max` stops the
+ * calendar at today.
+ *
+ * The calendar dispatches `phem-calendar:change` when the user picks a day. Here, a `data-action`
+ * closes the popover on this event, and the focus goes back to the trigger.
+ */
+#[Component]
+final class DatePickerBirthDemo
+{
+    #[State] public string $date = '';
+
+    public function render(): Node
+    {
+        $today = date('Y-m-d');
+
+        return (
+            <Popover align="start" sideOffset={{ 4 }}>
+                <PopoverTrigger className="w-56 justify-between">
+                    {% if date %}
+                        {{ date|date('F j, Y') }}
+                    {% else %}
+                        <span className="text-muted-foreground">Date of birth</span>
+                    {% endif %}
+                    <CaretDownIcon />
+                </PopoverTrigger>
+                <PopoverPopup aria-label="Date of birth" className="p-0">
+                    <Calendar phem:bind={{ date }} live captionLayout="dropdown" max={{ today }} data-action="phem-calendar:change->phem-popover#close" />
+                </PopoverPopup>
+            </Popover>
+        );
+    }
+}
+
+/**
+ * Presets.
+ *
+ * Put buttons for the frequent dates above the calendar. The component also owns the month
+ * (`month` and `onMonth`), so a button can show the month of its date.
+ */
+#[Component]
+final class DatePickerPresetsDemo
+{
+    #[State] public string $date = '';
+    #[State] public string $month = '';
+
+    public function mount(): void
+    {
+        $this->month = date('Y-m');
+    }
+
+    public function show(string $month): void
+    {
+        $this->month = $month;
+    }
+
+    public function preset(int $days): void
+    {
+        $this->date = IsoDate::addDays(date('Y-m-d'), $days);
+        $this->month = substr($this->date, 0, 7);
+    }
+
+    public function render(): Node
+    {
+        return (
+            <Popover align="start" sideOffset={{ 4 }}>
+                <PopoverTrigger className="w-56 justify-between">
+                    {% if date %}
+                        {{ date|date('F j, Y') }}
+                    {% else %}
+                        <span className="text-muted-foreground">Pick a date</span>
+                    {% endif %}
+                    <CaretDownIcon />
+                </PopoverTrigger>
+                <PopoverPopup aria-label="Pick a date" className="gap-0 p-0">
+                    <div className="grid grid-cols-2 gap-2 border-b border-border p-2">
+                        <Button onClick={{ preset(0) }}>Today</Button>
+                        <Button onClick={{ preset(1) }}>Tomorrow</Button>
+                        <Button onClick={{ preset(3) }}>In 3 days</Button>
+                        <Button onClick={{ preset(7) }}>In a week</Button>
+                    </div>
+                    <Calendar phem:bind={{ date }} live month={{ month }} onMonth={{ show }} fixedWeeks />
+                </PopoverPopup>
+            </Popover>
+        );
+    }
+}
+
+/**
+ * With an input.
+ *
+ * The user types the date, or picks it in the calendar, which the ArrowDown key opens too.
+ *
+ * The state is the text, and the date comes from it. The calendar gets the date in `selected`, and
+ * `onSelect` writes the text of the day that the user picks. A text that is not a date selects no
+ * day.
+ */
+#[Component]
+final class DatePickerInputDemo
+{
+    #[State] public string $text = '';
+    #[State] public string $month = '';
+
+    public function mount(): void
+    {
+        $this->pick(date('Y').'-06-01');
+    }
+
+    public function pick(?string $date): void
+    {
+        $this->text = null === $date ? '' : IsoDate::at($date)->format('F j, Y');
+        $this->follow();
+    }
+
+    /** The calendar shows the month of the new date. */
+    public function follow(): void
+    {
+        $this->month = substr($this->date() ?? $this->month, 0, 7);
+    }
+
+    public function show(string $month): void
+    {
+        $this->month = $month;
+    }
+
+    public function render(): Node
+    {
+        $date = $this->date();
+
+        return (
+            <Field id="subscription">
+                <FieldLabel>Subscription date</FieldLabel>
+                <Popover align="end" alignOffset={{ -4 }} sideOffset={{ 8 }}>
+                    <InputGroup>
+                        <InputGroupInput phem:bind={{ text }} onInput={{ follow }} placeholder="June 1, 2026" data-action="keydown.down->phem-popover#open:prevent" />
+                        <InputGroupAddon align="inline-end">
+                            <PopoverTrigger aria-label="Open the calendar" className="size-6 border-0 bg-transparent px-0"><DatePickerCalendarIcon /></PopoverTrigger>
+                        </InputGroupAddon>
+                    </InputGroup>
+                    <PopoverPopup aria-label="Subscription date" className="p-0">
+                        <Calendar selected={{ date }} onSelect={{ pick }} month={{ month }} onMonth={{ show }} data-action="phem-calendar:change->phem-popover#close" />
+                    </PopoverPopup>
+                </Popover>
+            </Field>
+        );
+    }
+
+    /** The day of the text (`2026-06-01`), or null while the text is not a date. */
+    private function date(): ?string
+    {
+        $date = \DateTimeImmutable::createFromFormat('!F j, Y', $this->text);
+
+        // PHP also reads `February 31`, and the year 2 in `June 1, 2`: only a real date gives the
+        // same text again.
+        if (false === $date || 0 !== strcasecmp($date->format('F j, Y'), $this->text)) {
+            return null;
+        }
+
+        return $date->format('Y-m-d');
+    }
+}
+
+/**
+ * Date and time.
+ *
+ * Put a `type="time"` input next to the date picker, in a field of its own.
+ */
+#[Component]
+final class DatePickerTimeDemo
+{
+    #[State] public string $date = '';
+    #[State] public string $time = '10:30';
+
+    public function render(): Node
+    {
+        return (
+            <div className="flex gap-4">
+                <Field id="meeting-date">
+                    <FieldLabel id="meeting-date-label">Date</FieldLabel>
+                    <Popover align="start" sideOffset={{ 4 }}>
+                        <PopoverTrigger id="meeting-date-control" aria-labelledby="meeting-date-label meeting-date-value" className="w-48 justify-between">
+                            <span id="meeting-date-value" className={{ date ? null : 'text-muted-foreground' }}>{{ date ? date|date('F j, Y') : 'Pick a date' }}</span>
+                            <CaretDownIcon />
+                        </PopoverTrigger>
+                        <PopoverPopup aria-label="Date" className="p-0">
+                            <Calendar phem:bind={{ date }} live data-action="phem-calendar:change->phem-popover#close" />
+                        </PopoverPopup>
+                    </Popover>
+                </Field>
+                <Field id="meeting-time" className="w-28">
+                    <FieldLabel>Time</FieldLabel>
+                    <FieldControl type="time" phem:bind={{ time }} />
+                </Field>
+            </div>
+        );
+    }
+}
+
+/**
+ * Natural language.
+ *
+ * `strtotime()` of PHP reads a date in many forms, such as `tomorrow`, `next friday`, `2 weeks` or
+ * `December 24`. Show the date that it finds, so the user can check it.
+ */
+#[Component]
+final class DatePickerNaturalLanguageDemo
+{
+    #[State] public string $text = 'Next Friday';
+    #[State] public string $month = '';
+
+    public function mount(): void
+    {
+        $this->follow();
+    }
+
+    public function pick(?string $date): void
+    {
+        $this->text = null === $date ? '' : IsoDate::at($date)->format('F j, Y');
+        $this->follow();
+    }
+
+    /** The calendar shows the month of the new date. */
+    public function follow(): void
+    {
+        $this->month = substr($this->date() ?? $this->month, 0, 7);
+    }
+
+    public function show(string $month): void
+    {
+        $this->month = $month;
+    }
+
+    public function render(): Node
+    {
+        $date = $this->date();
+
+        return (
+            <Field id="publication">
+                <FieldLabel>Publication date</FieldLabel>
+                <Popover align="end" alignOffset={{ -4 }} sideOffset={{ 8 }}>
+                    <InputGroup>
+                        <InputGroupInput phem:bind={{ text }} onInput={{ follow }} placeholder="Tomorrow, or next Friday" data-action="keydown.down->phem-popover#open:prevent" />
+                        <InputGroupAddon align="inline-end">
+                            <PopoverTrigger aria-label="Open the calendar" className="size-6 border-0 bg-transparent px-0"><DatePickerCalendarIcon /></PopoverTrigger>
+                        </InputGroupAddon>
+                    </InputGroup>
+                    <PopoverPopup aria-label="Publication date" className="p-0">
+                        <Calendar selected={{ date }} onSelect={{ pick }} month={{ month }} onMonth={{ show }} data-action="phem-calendar:change->phem-popover#close" />
+                    </PopoverPopup>
+                </Popover>
+                <FieldDescription role="status">{{ date ? 'Goes live on ' ~ date|date('F j, Y') ~ '.' : 'Type or pick a date.' }}</FieldDescription>
+            </Field>
+        );
+    }
+
+    private function date(): ?string
+    {
+        $time = strtotime($this->text);
+
+        return false === $time ? null : date('Y-m-d', $time);
+    }
+}
+
+/**
+ * RTL.
+ *
+ * In a right-to-left text (`dir`), the popup aligns with the right side of the trigger, and the
+ * days go from right to left. Add a `locale` to the calendar (`ar-SA`, `he`) for the names of the
+ * months and of the days: it needs the intl extension of PHP.
+ */
+#[Component]
+final class DatePickerRtlDemo
+{
+    #[State] public string $date = '';
+
+    public function render(): Node
+    {
+        return (
+            <div dir="rtl">
+                <Popover align="start" sideOffset={{ 4 }}>
+                    <PopoverTrigger className="w-56 justify-between">
+                        {% if date %}
+                            {{ date|date('Y/m/d') }}
+                        {% else %}
+                            <span className="text-muted-foreground">اختر تاريخًا</span>
+                        {% endif %}
+                        <CaretDownIcon />
+                    </PopoverTrigger>
+                    <PopoverPopup aria-label="اختر تاريخًا" className="p-0">
+                        <Calendar phem:bind={{ date }} live />
+                    </PopoverPopup>
+                </Popover>
+            </div>
+        );
+    }
+}
+
+#[Component]
+function DatePickerCalendarIcon(): Node
+{
+    return <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor"><path d="M2.5 3.5h11v10h-11zM2.5 6.5h11M5.5 1.5v3m5-3v3" /></svg>;
+}

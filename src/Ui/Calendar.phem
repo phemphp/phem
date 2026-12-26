@@ -18,11 +18,13 @@ use Phem\{Bound, Event, Html, Node};
  *
  * The browser keeps the selection, and `defaultSelected` is the first one. Bind it to a state of
  * the app with `phem:bind`: a hidden field keeps the selection, and the state gets it with the
- * next event. With `selected` and `onSelect`, the server owns the selection: a click shows the
- * choice at once and calls `onSelect`, and the render after it wins.
+ * next event, or right away with `live`. With `selected` and `onSelect`, the server owns the
+ * selection: a click shows the choice at once and calls `onSelect`, and the render after it wins.
  *
  * The browser keeps the month too, and `defaultMonth` is the first one. The server shows the
- * months of a calendar with `onMonth`, and of a calendar with children.
+ * months of a calendar with `onMonth` or `onSelect`, and of a calendar with children.
+ *
+ * For a date picker, put the calendar in a Popover: see the examples of DatePicker.
  *
  * With children, it renders them in place of its months: write your own months with the parts
  * and `MonthGrid::of()`. Set `--cell-size` in `className` to change the size of the days.
@@ -56,6 +58,11 @@ class Calendar
      * A null value shows `defaultSelected`.
      */
     #[Prop] public ?Bound $value = null;
+    /**
+     * With `phem:bind`, each choice sends the selection to the state right away, as `phem:live` on
+     * a field.
+     */
+    #[Prop] public bool $live = false;
     /** The first month (`2026-12`), when the parent owns the month with `onMonth`. */
     #[Prop] public ?string $month = null;
     /**
@@ -141,11 +148,12 @@ class Calendar
     /**
      * Whether the browser shows the months: the `phem-calendar` controller builds the weeks of a
      * new month, with no request. The server shows them for a parent that owns the month
-     * (`onMonth`), and for children, which only PHP can render.
+     * (`onMonth`), and for the days that only PHP can render: the children, and the days with the
+     * handler of `onSelect`.
      */
     public function inBrowser(): bool
     {
-        return null === $this->onMonth && null === $this->children;
+        return null === $this->onMonth && null === $this->onSelect && null === $this->children;
     }
 
     /** A button of the navigation, or a select of the caption, shows a month. */
@@ -461,11 +469,11 @@ class Calendar
                     <input type="hidden" name={{ name }} value={{ from }} data-phem-calendar-target="hiddenInput" />
                 {% endif %}
                 {% if bound and range %}
-                    <select multiple hidden phem:bind={{ value }} data-phem-calendar-target="hiddenInput">
+                    <select multiple hidden phem:bind={{ value }} phem:live={{ live }} data-phem-calendar-target="hiddenInput">
                         {% for day in selection %}<option value={{ day }}></option>{% endfor %}
                     </select>
                 {% elseif bound %}
-                    <input type="hidden" phem:bind={{ value }} data-phem-calendar-target="hiddenInput" />
+                    <input type="hidden" phem:bind={{ value }} phem:live={{ live }} data-phem-calendar-target="hiddenInput" />
                 {% endif %}
             </div>
         );

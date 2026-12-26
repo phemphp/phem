@@ -23,10 +23,13 @@ export function fieldsValue(fields, { list = fields[0]?.hasAttribute("data-phem-
 // not the values of the server: an option of the server whose value is in the list is selected
 // (each option gives one value), the others lose their selection, and a value with no such option
 // gets a new option. An option that the browser made and that has no value leaves. The options go
-// in the order of the values. Returns true when the value of the field changed.
+// in the order of the values, and an option of the server that lost its selection keeps its place
+// between the other ones: when the field gets the values of the server again (`phem:reset`), they
+// have their order. Returns true when the value of the field changed.
 export function setListValue(select, values) {
   const before = fieldsValue([select])
-  const free = [...select.options].filter((option) => option.defaultSelected)
+  const server = [...select.options].filter((option) => option.defaultSelected)
+  const free = [...server]
 
   const order = []
   for (const value of values.map(String)) {
@@ -37,9 +40,16 @@ export function setListValue(select, values) {
   }
 
   for (const option of [...select.options]) if (!option.defaultSelected && !order.includes(option)) option.remove()
-  for (const option of free) option.selected = false
 
-  const options = [...order, ...free]
+  const options = [...order]
+  for (const option of free.reverse()) {
+    option.selected = false
+
+    // The next option of the server is already in its place.
+    const next = options.indexOf(server[server.indexOf(option) + 1])
+    options.splice(next < 0 ? options.length : next, 0, option)
+  }
+
   if (options.some((option, i) => select.options[i] !== option)) select.append(...options)
 
   const after = fieldsValue([select])

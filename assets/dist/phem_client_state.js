@@ -26,6 +26,10 @@
 //     this.state = new ClientState(this, { value: "open", owns: (el, name) => …, morphed: () => … })
 //     this.state.connect()   // in connect()
 //     this.state.disconnect() // in disconnect()
+//
+// An event does not render each component again: the morph keeps the element of the others, with
+// the state of the client (see isKept()).
+
 // The connected states with a state value: phem_controller.js flushes their changes before a
 // request leaves (see flushClientChanges()).
 const states = new Set()
@@ -34,6 +38,13 @@ const states = new Set()
 // change its state in the same click that sends an event: the change is before the request.
 export function flushClientChanges() {
   for (const state of states) state.flush()
+}
+
+// Whether the morph keeps an element as it is (`turbo:before-morph-element`), because the server did
+// not render its component again. Its new element is then a copy of the element of the page (see
+// keptElements() in phem_controller.js): it has the state of the client, not a server render.
+export function isKept(event) {
+  return event.detail?.newElement?.hasAttribute?.("data-phem-keep") === true
 }
 
 export class ClientState {
@@ -91,7 +102,7 @@ export class ClientState {
     // changed the value after the request of the answer left (`phemSentAt` of the phem root while
     // the streams of the answer render, see phem_controller.js). A push has no request.
     element.addEventListener("turbo:before-morph-element", (event) => {
-      if (event.target !== element || attributes.length === 0) return
+      if (event.target !== element || attributes.length === 0 || isKept(event)) return
 
       this.flush()
       const sentAt = element.closest("[data-controller~='phem']")?.phemSentAt ?? null

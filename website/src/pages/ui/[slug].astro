@@ -1,8 +1,8 @@
 ---
 // The page of one family of the Base UI components (src/ui.ts): its description, its hero example,
 // one section for each other example with a live preview and its code, and the API reference of
-// its parts. The previews are static pages in an iframe: the phem controllers make them work with
-// no PHP.
+// its parts. A recipe (Date Picker) links to the API reference of the families that it combines.
+// The previews are static pages in an iframe: the phem controllers make them work with no PHP.
 import HeadingAnchor from '../../components/HeadingAnchor.astro';
 import Icon from '../../components/Icon.astro';
 import PrevNext from '../../components/PrevNext.astro';
@@ -53,8 +53,19 @@ const nav = navigation();
                     ))}
 
                     <h2 id="api-reference">API reference<HeadingAnchor id="api-reference" /></h2>
-                    <p>Import the components of the family:</p>
-                    <Fragment set:html={await highlight(imports(family.import))} />
+                    {family.parts.length > 0 ? (
+                        <Fragment>
+                            <p>Import the components of the family:</p>
+                            <Fragment set:html={await highlight(imports(family.import))} />
+                        </Fragment>
+                    ) : (
+                        <Fragment>
+                            <p>{family.name} has no component of its own. See the API reference of the components that it combines:</p>
+                            <ul>
+                                {family.uses.map((used) => <li><a href={`/ui/${used.slug}/#api-reference`}>{used.name}</a></li>)}
+                            </ul>
+                        </Fragment>
+                    )}
                     {family.parts.map((part) => (
                         <section class="ui-part" aria-labelledby={`${anchor(part.name)}--label`}>
                             <h3 id={anchor(part.name)}><code id={`${anchor(part.name)}--label`}>{part.name}</code><HeadingAnchor id={anchor(part.name)} /></h3>

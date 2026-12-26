@@ -123,6 +123,26 @@ describe("phem-collapsible", () => {
     expect(document.getElementById("new")).not.toBeNull()
   })
 
+  it("stays open after an event that does not render its component again", async () => {
+    const star = '<button id="save" data-phem-on-click="c1.star">Star</button>'
+    const markup = section('data-phem-c="k1"') + star
+    await mount(markup)
+    click("#open")
+
+    respond(`<template data-phem-keep="k1"></template><p id="outside">Outside</p>${star}`)
+    let done = nextDone()
+    click("#save")
+    await done
+    expect(isOpen()).toBe(true)
+
+    // The same server render as the first one.
+    respond(markup)
+    done = nextDone()
+    click("#save")
+    await done
+    expect(isOpen()).toBe(true)
+  })
+
   it("gives the state to a panel that the morph adds", async () => {
     await mount(section())
     click("#open")

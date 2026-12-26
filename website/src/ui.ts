@@ -40,7 +40,9 @@ export interface Family {
     description: string;
     import: string;
     doc: string[];
+    // A recipe (Date Picker) has no parts: it combines the components of other families.
     parts: Part[];
+    uses: { name: string; slug: string }[];
     examples: Example[];
 }
 

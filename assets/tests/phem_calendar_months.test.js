@@ -305,6 +305,40 @@ describe("phem-calendar: the months of the browser", () => {
     expect(select.value).toBe("2028")
   })
 
+  it.each([
+    [["2020", "2025", "2030"], ["2020", "2025", "2026", "2030"]],
+    [["", "2024", "2025"], ["", "2024", "2025", "2026"]],
+    [["", "2027", "2028"], ["", "2026", "2027", "2028"]],
+    [[], ["2026"]],
+  ])("adds a year in its place in your own select with the options %j", async (own, expected) => {
+    const options = (values) => values.map((value) => `<option value="${value}">${value}</option>`).join("")
+    await mount(calendar("2025-12", { dropdowns: true }).replace(options(["2025", "2026", "2027"]), options(own)))
+
+    click("#next")
+
+    const select = document.querySelector('[data-phem-calendar-target="yearSelect"]')
+    expect([...select.options].map((option) => option.value)).toEqual(expected)
+    expect(select.value).toBe("2026")
+  })
+
+  it("adds the years up to a year that the select does not have", async () => {
+    await mount(calendar("2027-12", { dropdowns: true }))
+    const years = () => [...document.querySelectorAll('[data-phem-calendar-target="yearSelect"] option')].map((option) => option.value)
+
+    // The morph gives the select the years of the server render again: the browser adds two years.
+    dayOf("2027-12-15").focus()
+    press("PageDown", { shiftKey: true })
+    press("PageDown", { shiftKey: true })
+    await render(calendar("2027-12", { dropdowns: true }))
+    expect(shown()).toEqual(["2029-12"])
+    expect(years()).toEqual(["2025", "2026", "2027", "2028", "2029"])
+
+    for (let i = 0; i < 6; i++) press("PageUp", { shiftKey: true })
+    await render(calendar("2027-12", { dropdowns: true }))
+    expect(shown()).toEqual(["2023-12"])
+    expect(years()).toEqual(["2023", "2024", "2025", "2026", "2027"])
+  })
+
   it("shows the month of a day that a key moves to", async () => {
     await mount(calendar("2026-12"))
 
@@ -334,6 +368,28 @@ describe("phem-calendar: the months of the browser", () => {
     expect(document.querySelector('[data-phem-calendar-target="title"]').textContent).toBe("January 2027")
     expect(dayOf("2027-01-15").hasAttribute("data-selected")).toBe(true)
     expect(document.querySelectorAll("#calendar td.cell").length).toBe(42)
+  })
+
+  it("keeps the focus on the day of its month after the morph of an event", async () => {
+    await mount(calendar("2026-12"))
+    click("#next")
+    dayOf("2027-01-15").focus()
+
+    await render(calendar("2026-12"))
+
+    expect(shown()).toEqual(["2027-01"])
+    expect(document.activeElement).toBe(dayOf("2027-01-15"))
+  })
+
+  it("does not take the focus after the morph of an event", async () => {
+    await mount(calendar("2026-12"))
+    click("#next")
+    dayOf("2027-01-15").focus()
+    document.getElementById("save").focus()
+
+    await render(calendar("2026-12"))
+
+    expect(document.activeElement).toBe(document.getElementById("save"))
   })
 
   it("takes a new month of the server render", async () => {

@@ -1,5 +1,5 @@
 import { Controller } from "@hotwired/stimulus"
-import { ClientState } from "./phem_client_state.js"
+import { ClientState, isKept } from "./phem_client_state.js"
 import { Hover, StickIfOpen } from "./phem_hover.js"
 import { modal } from "./phem_modal.js"
 import { Popup } from "./phem_popup.js"
@@ -752,7 +752,7 @@ export default class PhemMenuController extends Controller {
   // the phem root, see phem_client_state.js).
   onBeforeMorph = (event) => {
     const check = this.checks.get(event.target)
-    if (!check) return
+    if (!check || isKept(event)) return
 
     const sentAt = this.element.closest("[data-controller~='phem']")?.phemSentAt ?? null
     const next = event.detail.newElement?.getAttribute("aria-checked") ?? null

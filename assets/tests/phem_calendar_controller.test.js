@@ -516,6 +516,31 @@ describe("phem-calendar: the selection and the server", () => {
     expect(selection()).toBe("2026-12-10")
     expect(marked("data-selected").days).toEqual(["2026-12-10"])
   })
+
+  // The day after the range moves its end, a day before it moves its start, and an end keeps only
+  // its day.
+  it.each([
+    ["2026-12-15", ["2026-12-10", "2026-12-15"]],
+    ["2026-12-05", ["2026-12-05", "2026-12-12"]],
+    ["2026-12-12", ["2026-12-12", "2026-12-12"]],
+  ])("gives the other fields the value of a bound field that the server did not accept, after a click on %s", async (day, chosen) => {
+    const fields = (from, to) => `<select id="field" multiple hidden data-phem-bind="c1.stay" data-phem-calendar-target="hiddenInput"><option value="${from}" selected></option><option value="${to}" selected></option></select>
+      <input id="from" type="hidden" name="stay[from]" value="${from}" data-phem-calendar-target="from"><input id="to" type="hidden" name="stay[to]" value="${to}" data-phem-calendar-target="to">`
+    const markup = calendar("2026-12", { selected: "2026-12-10/2026-12-12" }, 'data-phem-calendar-mode-value="range"', fields("2026-12-10", "2026-12-12"))
+    await mount(markup)
+    pick(day)
+    expect([document.getElementById("from").value, document.getElementById("to").value]).toEqual(chosen)
+
+    // The handler sets the same range as before: the server render is not new for the browser.
+    await render(markup)
+
+    expect(JSON.parse(fetch.mock.calls[0][1].body).bound).toEqual({ "c1.stay": chosen })
+    expect(selection()).toBe("2026-12-10/2026-12-12")
+    expect(marked("data-selected").days).toEqual(["2026-12-10", "2026-12-11", "2026-12-12"])
+    expect([...document.getElementById("field").selectedOptions].map((option) => option.value)).toEqual(["2026-12-10", "2026-12-12"])
+    expect(document.getElementById("from").value).toBe("2026-12-10")
+    expect(document.getElementById("to").value).toBe("2026-12-12")
+  })
 })
 
 describe("phem-calendar: the optimistic value", () => {

@@ -32,7 +32,7 @@ Then the session also changes `docs/controllers.md` and runs `make test`.
 
 ## Progress
 
-14 of 26 done. The 3 items of "To decide" are not in this count.
+15 of 26 done. The 3 items of "To decide" are not in this count.
 
 ## Phase 1: static components (no controller)
 
@@ -57,7 +57,7 @@ These components render native elements with classes. Each one is a short sessio
 
 These components use components that Phem UI has. They need examples and docs more than new code.
 
-- [ ] **Date Picker** (`date-picker`): `Popover` + `Calendar` + a trigger that shows the date. Decide: a `DatePicker` component, or a documented recipe as in shadcn. Includes the range picker and the picker with an input.
+- [x] **Date Picker** (`date-picker`): `Popover` + `Calendar` + a trigger that shows the date: a documented recipe as in shadcn (`examples/ui/DatePicker.phem`), with no `DatePicker` component. Includes the range picker and the picker with an input.
 - [ ] **Command** (`command`): a command palette. Base: the filter of `Autocomplete`/`Menu` (`MenuInput`, `MenuEmpty`) in a `Dialog`. Parts: input, list, empty, group, item, shortcut, separator. A missing filter behavior goes into the core.
 - [ ] **Sidebar** (`sidebar`): the app sidebar: provider, header, content, groups, menu, submenu, rail, trigger, inset. Collapses to icons, and becomes a `Drawer` on a small screen. The largest session of this phase: split it in two if necessary (layout first, then collapse and mobile).
 

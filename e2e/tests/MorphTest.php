@@ -16,8 +16,9 @@ namespace App\Tests;
 use function Playwright\Testing\expect;
 
 /**
- * The morph of a list of keyed items. A component in an item has the key in its fiber id, so the
- * morph never moves its element into another item.
+ * The morph of a list of keyed items: a component in an item has the key in its fiber id, so the
+ * morph never moves its element into another item. And the morph of the bound fields that a
+ * handler changes.
  */
 final class MorphTest extends E2eTestCase
 {
@@ -46,5 +47,18 @@ final class MorphTest extends E2eTestCase
             ['10', '10', '10'],
         ], $kept);
         expect($five)->toBeFocused();
+    }
+
+    public function testAHandlerSetsAllTheElementsOfABoundField(): void
+    {
+        $page = $this->visit('/morph/bound-fields');
+        $this->waitForControllers($page);
+
+        $page->getByRole('button', ['name' => 'Preset'])->click();
+        expect($page->locator('output'))->toHaveText('l red 2026-12-20 2026-12-24');
+
+        expect($page->locator('#size'))->toHaveValue('l');
+        expect($page->getByRole('radio', ['name' => 'red']))->toBeChecked();
+        self::assertSame(['2026-12-20', '2026-12-24'], $page->locator('#days')->evaluate('(select) => [...select.selectedOptions].map((option) => option.value)'));
     }
 }

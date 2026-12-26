@@ -417,6 +417,23 @@ describe("phem-menu", () => {
       expect(checked("medium")).toBe(false)
     })
 
+    it("keeps the state of the browser after an event that does not render an item again", async () => {
+      const item = '<button id="wrap"'
+      const markup = view().replace(item, `${item} data-phem-c="k1"`)
+      await mount(markup)
+      click("#trigger")
+      click("#wrap")
+
+      for (const next of [markup.replace(/<button id="wrap".*/, '<template data-phem-keep="k1"></template>'), markup]) {
+        respond(next)
+        const done = nextDone()
+        click("#save")
+        await done
+
+        expect(checked("wrap")).toBe(true)
+      }
+    })
+
     it("takes a new state of the server render", async () => {
       await mount(view())
       respond(view({ wrap: true, size: "s" }))
