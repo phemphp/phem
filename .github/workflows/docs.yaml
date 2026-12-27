@@ -79,6 +79,11 @@ jobs:
           php-version: "8.5"
           coverage: none
           tools: composer:v2
+      # The packages of the importmap: jsDelivr can refuse the address of a runner (403).
+      - uses: actions/cache@v6
+        with:
+          path: website/sandbox/app/assets/vendor
+          key: importmap-sandbox-${{ hashFiles('website/sandbox/app/importmap.php') }}
       - name: Build the sandbox
         env:
           PHEMC_BIN: ${{ github.workspace }}/compiler/target/release/phemc
