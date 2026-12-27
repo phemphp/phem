@@ -425,15 +425,15 @@ final class PageDriver implements Driver, StreamDriver
      * The fibers in the Turbo Streams of an event, with a placeholder for each kept fiber of a run
      * (see KeptRuns).
      *
-     * @return array<string, string> fiber id => the new HTML of its element
+     * @return list<array{0: string, 1: string}> the fiber id and the new HTML of its element, in the order of the streams
      */
     private function updates(string $streams): array
     {
         $before = PageState::fromArray((array) json_decode($this->state, true))->shape;
 
         $updates = [];
-        foreach (self::streams($streams) as $id => $html) {
-            $updates[$id] = $this->runs->expand($html, $before) ?? throw new \UnexpectedValueException(\sprintf('The event keeps a run of components in "%s" that the shape of the page does not have.', $id));
+        foreach (self::streams($streams) as [$id, $html]) {
+            $updates[] = [$id, $this->runs->expand($html, $before) ?? throw new \UnexpectedValueException(\sprintf('The event keeps a run of components in "%s" that the shape of the page does not have.', $id))];
         }
 
         return $updates;
@@ -469,7 +469,7 @@ final class PageDriver implements Driver, StreamDriver
      * The fibers in the Turbo Streams of an event (see TurboStreams). A string parser, not an
      * HTML parser: an HTML parser drops the table rows of a `<template>` in some contexts.
      *
-     * @return array<string, string> fiber id => the new HTML of its element
+     * @return list<array{0: string, 1: string}> the fiber id and the new HTML of its element, in the order of the streams
      */
     private static function streams(string $streams): array
     {
@@ -479,7 +479,7 @@ final class PageDriver implements Driver, StreamDriver
 
         $updates = [];
         for ($i = 1, $n = \count($parts); $i + 1 < $n; $i += 2) {
-            $updates[$parts[$i]] = str_ends_with($parts[$i + 1], $close) ? substr($parts[$i + 1], 0, -\strlen($close)) : $parts[$i + 1];
+            $updates[] = [$parts[$i], str_ends_with($parts[$i + 1], $close) ? substr($parts[$i + 1], 0, -\strlen($close)) : $parts[$i + 1]];
         }
 
         return $updates;

@@ -22,7 +22,7 @@ namespace Phem\Test\Internal;
 final class EventResult
 {
     /**
-     * @param array<string, string>                    $updates    fiber id => the new HTML of its element (see Phem\Rendering\Fiber::wrapped())
+     * @param list<array{0: string, 1: string}>        $updates    the fiber id and the new HTML of its element (see Phem\Rendering\Fiber::wrapped()), in the order of the morphs
      * @param list<array{name: string, detail: mixed}> $dispatched the browser events of the handler (see Phem\BrowserEventDispatcher)
      * @param string|null                              $sender     the token of the refreshes of the event (see Phem\Stream\SenderToken)
      * @param bool                                     $clearFiles whether the handler took the files of the form (see Phem\Reply::clearFiles())
@@ -67,7 +67,7 @@ final class EventResult
     }
 
     /**
-     * @param array<string, string>                    $updates
+     * @param list<array{0: string, 1: string}>        $updates
      * @param list<array{name: string, detail: mixed}> $dispatched
      * @param list<string>                             $rendered
      */

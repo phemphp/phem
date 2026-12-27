@@ -1,0 +1,51 @@
+<?phem
+
+namespace App\Ui\Listen;
+
+use Phem\Attribute\{Component, On, Page, State};
+use Phem\Node;
+use Phem\Tests\Fixtures\Listen\CartOpened;
+use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
+
+use function App\Ui\Layout\Document;
+
+// Its body is not only a `return`: it is a function component with a fiber, not a template component.
+#[Component]
+function CartRow(int $n): Node
+{
+    $label = 'Row '.$n;
+
+    return <li>{{ label }}</li>;
+}
+
+// The handler adds a row between two others, then the listener renders the page again: in the
+// second render, the browser has the new row, and the state of the event does not have it.
+#[Page('/listen/rows')]
+final class RowsPage
+{
+    /** @var list<int> */
+    #[State] public array $rows = [1, 3, 4];
+    #[State] public int $heard = 0;
+
+    public function insert(EventDispatcherInterface $events): void
+    {
+        $this->rows = [1, 2, 3, 4];
+        $events->dispatch(new CartOpened());
+    }
+
+    #[On(CartOpened::class)]
+    public function opened(): void
+    {
+        ++$this->heard;
+    }
+
+    public function render(): Node
+    {
+        return (
+            <Document>
+                <button id="insert" onClick={{ insert }}>Heard {{ heard }}</button>
+                <ul id="rows">{% for n in rows %}<CartRow key={{ n }} n={{ n }} />{% endfor %}</ul>
+            </Document>
+        );
+    }
+}

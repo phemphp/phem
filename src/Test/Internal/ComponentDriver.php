@@ -237,8 +237,7 @@ final class ComponentDriver implements Driver, StreamDriver, HearingDriver
         $streams = '';
         foreach ($outcome->trees($tree) as $round) {
             foreach ($round->changedFibers() as $fiber) {
-                unset($updates[$fiber->id]);
-                $updates[$fiber->id] = $fiber->wrapped();
+                $updates[] = [$fiber->id, $fiber->wrapped()];
             }
 
             $streams .= $this->feeds->of($round);

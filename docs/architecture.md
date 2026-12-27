@@ -63,7 +63,7 @@ A parent uses placeholders for its children. If only a counter changes, its pare
 
 The response includes the new signature and only the state entries that changed. Phem can send a JSON patch for a small edit, a single changed item in a large list, or just the hashes that changed in the component tree.
 
-A `<template data-phem-keep>` placeholder tells the browser to keep existing HTML. Adjacent components can share one placeholder (`first..last`). [Feeds](feeds.md) keep their items out of both the state and the parent's hash, so an event can update individual rows.
+Inside the HTML it sends, Phem puts a `<template data-phem-keep>` placeholder for each component that didn't render or that rendered the same HTML as before, and the browser keeps that component's element. When one row of a long table changes, the response has that row and a placeholder for the others. Adjacent components can share one placeholder (`first..last`). After an event from a form or a field, a component with a field that has no `phem:bind` is sent in full, so the field gets the server's value again. [Feeds](feeds.md) keep their items out of both the state and the parent's hash, so an event can update individual rows.
 
 Events run in order. Each starts with the latest state and updates content inside `<Root>`.
 

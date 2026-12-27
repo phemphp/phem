@@ -1,0 +1,64 @@
+<?phem
+
+namespace App\Ui\Morph;
+
+use App\Cart\ItemAdded;
+use Phem\Attribute\{Component, On, Page, State};
+use Phem\{Event, Html, Node};
+use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
+
+use function App\Ui\Layout\Document;
+
+// Not only a `return`: a component with an element of its own in the browser.
+#[Component]
+function Block(Html $children, string $name): Node
+{
+    $id = 'block-'.$name;
+
+    return <section id={{ id }}>{{ children }}</section>;
+}
+
+#[Component]
+function Person(string $name): Node
+{
+    $label = 'Hi '.$name;
+
+    return <li>{{ label }}</li>;
+}
+
+// A submit puts a person between two others, then the listener of the page renders it again: the
+// blocks render each time, with the same HTML.
+#[Page('/morph/unchanged')]
+final class UnchangedPage
+{
+    /** @var list<string> */
+    #[State] public array $people = ['Ada', 'Grace', 'Linus'];
+    #[State] public int $heard = 0;
+
+    public function add(Event $e, EventDispatcherInterface $events): void
+    {
+        $this->people = ['Ada', (string) ($e->form['name'] ?? ''), 'Grace', 'Linus'];
+        $events->dispatch(new ItemAdded('person'));
+    }
+
+    #[On(ItemAdded::class)]
+    public function heard(): void
+    {
+        ++$this->heard;
+    }
+
+    public function render(): Node
+    {
+        return (
+            <Document>
+                <Block name="details"><details><summary>More</summary>The same text</details></Block>
+                <form onSubmit={{ add }}>
+                    <Block name="field"><input name="name" aria-label="Name" /></Block>
+                    <button>Add</button>
+                </form>
+                <ul id="people">{% for name in people %}<Person key={{ name }} name={{ name }} />{% endfor %}</ul>
+                <output>{{ heard }}</output>
+            </Document>
+        );
+    }
+}

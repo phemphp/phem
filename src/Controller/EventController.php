@@ -324,7 +324,7 @@ final class EventController
         // The morphs go first: a feed stream can change an element of a morph (see FeedStreams).
         $streams = '';
         foreach ($outcome->trees($tree) as $round) {
-            $streams .= $this->streams->updates($round->changedFibers(), $round->shape).$this->feeds->of($round);
+            $streams .= $this->streams->updates($round, $tree->shape, self::changesFields($payload)).$this->feeds->of($round);
         }
 
         $data = ['streams' => $streams, 'changes' => $changes, 'signature' => $signature, 'query' => ['values' => (object) $query['values'], 'push' => $query['push']], 'events' => $this->browserEvents($request, self::byUser($payload))];
@@ -389,6 +389,17 @@ final class EventController
     private static function byUser(EventPayload $payload): bool
     {
         return [] !== $payload->handlers && true !== ($payload->event['refresh'] ?? false) && !\in_array($payload->event['type'] ?? null, self::BROWSER_EVENTS, true);
+    }
+
+    /**
+     * Whether the user can have changed a form field with this event: each event of the user, but
+     * not a click outside a form on an element that is not a checkbox or a radio.
+     */
+    private static function changesFields(EventPayload $payload): bool
+    {
+        $event = $payload->event;
+
+        return self::byUser($payload) && ('click' !== ($event['type'] ?? null) || null !== ($event['form'] ?? null) || null !== ($event['checked'] ?? null));
     }
 
     /**

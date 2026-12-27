@@ -24,6 +24,13 @@ use Twig\Template;
  */
 final class Fiber
 {
+    /**
+     * The format of the placeholder of a fiber that the browser keeps: the phem controller keeps
+     * the element of the browser for it. A `<template>` is valid in each parent, also in a
+     * `<table>` and a `<select>`.
+     */
+    public const KEPT = '<template data-phem-keep="%s"></template>';
+
     public ?Fiber $parent = null;
     /**
      * The fiber whose render() gave the props and the slots: the parent, or for a fiber in a
@@ -198,18 +205,24 @@ final class Fiber
     public function wrapped(): string
     {
         if ($this->kept) {
-            // The phem controller keeps the element of the browser for this placeholder. A
-            // `<template>` is valid in each parent, also in a `<table>` and a `<select>`.
-            return '<template data-phem-keep="'.$this->id.'"></template>';
+            return \sprintf(self::KEPT, $this->id);
         }
 
-        $attributes = ' data-phem-c="'.$this->id.'"'.([] !== $this->broadcast ? ' '.BroadcastKeys::ATTRIBUTE.'="'.implode(' ', $this->broadcast).'"' : '').$this->persist;
+        $attributes = ' data-phem-c="'.$this->id.'"'.$this->broadcastAttribute().$this->persist;
 
         if (null !== $this->rootTag) {
             return substr_replace($this->html, $attributes, $this->rootTag, 0);
         }
 
         return '<phem-c'.$attributes.'>'.$this->html.'</phem-c>';
+    }
+
+    /**
+     * The attribute with the keys of a fiber with #[Broadcast], after a space, or an empty string.
+     */
+    public function broadcastAttribute(): string
+    {
+        return [] !== $this->broadcast ? ' '.BroadcastKeys::ATTRIBUTE.'="'.implode(' ', $this->broadcast).'"' : '';
     }
 
     /**

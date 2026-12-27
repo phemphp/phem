@@ -56,7 +56,7 @@ final class SkipTest extends TestCase
         self::assertSame(0, Renders::of('Clicker'));
         self::assertStringContainsString('Bump 1', $data['streams']);
         self::assertMatchesRegularExpression('#<li data-phem-c="phem[0-9a-f]{12}">Probe 1</li>#', $data['streams'], 'the probe of "n" renders, in the root');
-        self::assertSame(23, substr_count($data['streams'], '<template data-phem-keep="'), 'a placeholder for each kept component: the 20 probes of the list, Clicker, Note and Impure (Mounted and Reloader render)');
+        self::assertSame(25, substr_count($data['streams'], '<template data-phem-keep="'), 'a placeholder for each kept component: the 20 probes of the list, Clicker, Note and Impure, and for Mounted and Reloader, which render the same HTML');
     }
 
     public function testTheOwnerOfTheHandlerRendersAlsoWithNoStateChange(): void

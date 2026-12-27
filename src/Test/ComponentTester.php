@@ -1300,7 +1300,7 @@ final class ComponentTester
 
     private function morph(EventResult $result): void
     {
-        foreach ($result->updates as $id => $html) {
+        foreach ($result->updates as [$id, $html]) {
             $element = $this->component($id);
             if (null === $element) {
                 Assert::fail(\sprintf('The event updates the component "%s", but the page has no element with this fiber id.', $id));

@@ -8,6 +8,16 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- The answer of an event has only the components whose HTML changed. When a component changes, each component in
+  it that renders the same HTML as before is a short placeholder, and the browser keeps its element. A click that
+  changes one text of a page with a table of 50 orders sends 1.7 KB, and sent 397 KB before. An attribute that a
+  script changed in such a component stays, for example the `open` of a `<details>`: the morph reset it before.
+  The text that the user typed in a field with no `phem:bind` stays too, but not after an event of a form or of a
+  field: then the field gets the value of the server, as before.
+- Fix: a component whose `#[BroadcastKey]` changed and whose HTML did not change kept its old key in the browser,
+  so it missed the pushes for the new key.
+- Fix: in a test (`mount()` and `visit()`), an event with an `#[On]` listener that renders a component again
+  applies all the updates of the component in their order, as the browser does. It applied only the last one.
 - A page with much markup next to a long component renders faster: its time grows with the size of its HTML,
   not with the square of it. A table of 1,600 rows next to a list of 1,600 items took 870 ms, and takes 5 ms now.
 - The Zed extension (`editors/zed`) is removed, and Zed is no longer a supported editor. It was never

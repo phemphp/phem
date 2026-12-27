@@ -6,6 +6,8 @@ A dropdown should open immediately, even on a slow connection. Use HTML, CSS or 
 
 After a server event, Phem updates the existing HTML to match the response. This is called a *morph*. If a [Stimulus](https://stimulus.hotwired.dev/) controller opened a dropdown, the next update could reset `aria-expanded` to `false`.
 
+The morph skips a component that renders the same HTML as before, so a change you made to its elements in the browser stays until its HTML changes. Don't count on that for an attribute your controller owns, because any later change to the component can reset it.
+
 List the attributes Stimulus controls in `data-phem-client` so Phem leaves them alone.
 
 ```html
@@ -46,7 +48,7 @@ For many interactions you can use the browser's built-in controls and style thei
 | A textarea that grows with its text | `textarea { field-sizing: content; }` (not in Firefox yet) |
 | An error style once the user leaves a field | `input:user-invalid { border-color: red; }`, with `required`, `pattern`, `min` or `maxlength` on the field |
 | A dimmed submit button while a field is invalid | `form:has(:invalid) button[type=submit] { opacity: .5; }`. The server must still validate |
-| A section that opens, with no server state | `<details data-phem-client="open">` and `<summary>`. Without `data-phem-client`, the morph closes it. Use `phem-collapsible` to animate its height |
+| A section that opens, with no server state | `<details data-phem-client="open">` and `<summary>`. Without `data-phem-client`, the morph closes it when the HTML of its component changes. Use `phem-collapsible` to animate its height |
 | A style that depends on a checked box | `.row:has(input:checked) { background: #eef; }` |
 
 ## Track an Event From JavaScript

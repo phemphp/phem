@@ -38,7 +38,7 @@ final class ComponentTesterFilesTest extends TestCase
     {
         // The first component renders no input: the input of the form is now the first input
         // named "photo" of the page, and it keeps its files.
-        $driver = self::driver([EventResult::updates(['c1' => '<div data-phem-c="c1" id="first"></div>'])]);
+        $driver = self::driver([EventResult::updates([['c1', '<div data-phem-c="c1" id="first"></div>']])]);
         $tester = new ComponentTester($driver);
         $tester->upload('#second input', __FILE__)->submit('#f')->submit('#f');
 
@@ -112,7 +112,7 @@ final class ComponentTesterFilesTest extends TestCase
         // The server does not render c2 again, the widget belongs to JS, and the cover input
         // gets an id: the morph keeps the three elements, and their files.
         $form = '<form data-phem-c="c1" data-phem-on-submit="c1.save"><template data-phem-keep="c2"></template><div id="widget" data-phem-ignore><input type="file" name="photo" /></div><input type="file" name="cover" id="cover" /></form>';
-        $driver = self::driver([EventResult::updates(['c1' => $form])], $page);
+        $driver = self::driver([EventResult::updates([['c1', $form]])], $page);
         $tester = new ComponentTester($driver);
         $tester->upload('[data-phem-c=c2] input', __FILE__)->upload('#widget input', __DIR__.'/InteractsWithPhemTest.php')->upload('[name=cover]', __FILE__)->submit()->submit();
 
