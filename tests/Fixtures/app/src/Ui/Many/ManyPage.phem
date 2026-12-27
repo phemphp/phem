@@ -216,3 +216,43 @@ final class ManyItemsPage
         );
     }
 }
+
+/** One component with a long HTML: more rows make it longer. */
+#[Component]
+final class ManyTotals
+{
+    #[Prop] public int $rows = 0;
+
+    public function render(): Node
+    {
+        return (
+            <ol id="totals">
+                {% for i in 1..rows %}
+                    <li>Total <b>{{ i }}</b></li>
+                {% endfor %}
+            </ol>
+        );
+    }
+}
+
+/** A page with much markup of its own, next to a short and a long component. */
+#[Page('/many-tags')]
+final class ManyTagsPage
+{
+    public function render(): Node
+    {
+        $rows = Many::$rows;
+
+        return (
+            <Document>
+                <ManyRow />
+                <table>
+                    {% for i in 1..rows %}
+                        <tr><td>{{ i }}</td><td><b>Cell</b></td></tr>
+                    {% endfor %}
+                </table>
+                <ManyTotals rows={{ rows }} />
+            </Document>
+        );
+    }
+}

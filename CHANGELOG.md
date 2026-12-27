@@ -8,6 +8,8 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- A page with much markup next to a long component renders faster: its time grows with the size of its HTML,
+  not with the square of it. A table of 1,600 rows next to a list of 1,600 items took 870 ms, and takes 5 ms now.
 - The Zed extension (`editors/zed`) is removed, and Zed is no longer a supported editor. It was never
   in Zed's extension registry. The Tree-sitter grammar stays, for Neovim and Helix.
 - Fix: the Tree-sitter grammar (Neovim, Helix) read a heredoc or a nowdoc of a `.phem` file with a memory

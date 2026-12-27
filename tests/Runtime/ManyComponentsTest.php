@@ -207,6 +207,12 @@ final class ManyComponentsTest extends TestCase
     }
 
     #[Group('performance')]
+    public function testTheRenderTimeGrowsLinearlyWithTheMarkupNextToALongComponent(): void
+    {
+        $this->assertLinear('/many-tags');
+    }
+
+    #[Group('performance')]
     public function testTheRenderTimeGrowsLinearlyWithTheDepth(): void
     {
         $this->assertLinear('/many-levels', self::SMALL_DEPTH, self::LARGE_DEPTH, self::MAX_DEPTH_FACTOR);

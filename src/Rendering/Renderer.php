@@ -735,17 +735,7 @@ final class Renderer implements ResetInterface
             $tree->pop();
         }
 
-        // One strtr() for all the children: with a replace for each child, a list of components
-        // takes a time in the square of its length.
-        $placeholders = [];
-        foreach ($fiber->children as $child) {
-            $output = $child->output();
-            if ('' !== $output) {
-                $placeholders[$output] = '<phem-c id="'.$child->id.'"></phem-c>';
-            }
-        }
-
-        $own = strtr($html, $placeholders);
+        $own = OwnHtml::of($html, $fiber->children);
         // The state of a persistent fiber is in the hash of its own HTML (see PersistentLayout).
         $fiber->ownHtml[$tree->pass] = $own.($this->persistent?->mark($tree, $fiber) ?? '');
 
