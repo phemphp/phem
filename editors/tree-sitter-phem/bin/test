@@ -2,7 +2,8 @@
 # The tests of the grammar (`make test-grammar`). Run it from editors/tree-sitter-phem.
 set -eu
 
-ts=node_modules/.bin/tree-sitter
+# Not node_modules/.bin/tree-sitter: that wrapper exits with 0 when tree-sitter crashes.
+ts=node_modules/tree-sitter-cli/tree-sitter
 tmp=$(mktemp -d)
 trap 'rm -rf -- "${tmp:?}"' EXIT
 

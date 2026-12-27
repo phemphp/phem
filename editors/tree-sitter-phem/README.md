@@ -129,7 +129,8 @@ After a change of the markup syntax in `compiler/crates/phemc-syntax`, change th
 
 ## Tests
 
-`make test-grammar` runs the tests in Docker (`bin/test`), and `make test` runs them too:
+`make test-grammar` runs the tests in Docker (`bin/test`). `make test` runs them too, and so does the
+Grammar workflow (`.github/workflows/grammar.yaml`):
 
 - The parser in `src/` is the parser of `grammar.js`.
 - The corpus tests in `test/corpus/` pass. To add a test, add the code to a file in
