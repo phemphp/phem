@@ -25,7 +25,8 @@ that break the code of an application start with **Breaking**.
   `TraceIcon`, `TraceTitle`, `TraceDescription`, `TraceCollapsible`, `TraceCollapsibleTrigger` and
   `TraceCollapsibleContent`. `status` is `done`, `running`, `pending` or `error`. The details of a step open
   and close with the `phem-collapsible` controller. Unlike in shadcn/ui, a line is a link or a button with
-  `tag`, and the trigger is the line itself, with no `TraceLine` in it.
+  `tag`, and the trigger is the line itself, with no `TraceLine` in it. With `phem:stream` on the
+  `TraceCollapsibleContent`, the reasoning of an assistant goes in an open step while it comes.
 - Fix: `loop` works in the children and the slots of a component in a `{% for %}`. `loop.last`, `loop.index`
   and the other values failed with "Variable "loop" does not exist" when only a slot read them, and in two
   nested loops, a slot could read the `loop` of the outer one.

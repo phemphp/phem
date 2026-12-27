@@ -236,6 +236,48 @@ final class DisclosureTest extends BaseUiTestCase
         expect($live->locator('[data-slot="trace-collapsible-trigger"][data-status="done"][aria-expanded="false"]'))->toHaveCount(3);
     }
 
+    /**
+     * On the real server: the kernel client gets all the parts of the text at the same time.
+     */
+    public function testTraceStreamsTheReasoningInAnOpenStep(): void
+    {
+        $context = static::createPlaywrightClient()->context();
+        self::assertNotNull($context);
+        $page = $this->track($context->newPage());
+        $page->goto('http://localhost:8001/base-ui/trace');
+        $this->waitForControllers($page);
+        $demo = $page->getByRole('region', ['name' => 'Reasoning']);
+        $steps = $demo->locator('[data-slot="trace-collapsible"]');
+        expect($steps)->toBeHidden();
+
+        // The page records the texts of the open step while they come.
+        $demo->evaluate(<<<'JS'
+            (el) => {
+                window.partial = new Set()
+                new MutationObserver(() => {
+                    const text = el.querySelector('[aria-expanded="true"][data-status="running"] + [data-open] [aria-busy="true"]')?.textContent
+                    if (text) window.partial.add(text)
+                }).observe(el, { subtree: true, childList: true, characterData: true })
+            }
+            JS);
+
+        foreach ([1, 2] as $count) {
+            $steps->last()->evaluate('(el) => { el.isLast = true }');
+            $demo->getByRole('button', ['name' => 'Think about the order'])->click();
+
+            // The step is the same element after the last render, and it closed.
+            $done = $demo->getByRole('button', ['name' => 'Thought about the order']);
+            expect($done)->toHaveCount($count, ['timeout' => 15_000]);
+            expect($done->last())->toHaveAttribute('aria-expanded', 'false');
+            self::assertTrue($steps->nth($count - 1)->evaluate('(el) => el.isLast === true'));
+            expect($steps->last())->toBeHidden();
+            self::assertGreaterThan(2 * $count, $page->evaluate('() => window.partial.size'));
+        }
+
+        $done->last()->click();
+        expect($demo->locator('[data-slot="trace-collapsible-content"]')->nth(1))->toHaveText('The order has three items, and one of them is not in stock. I can send the two others today, and the last one next week. Two packages cost more than one, so I must ask the customer first.');
+    }
+
     public function testTabs(): void
     {
         $page = $this->visitComponent('tabs');
