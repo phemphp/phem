@@ -34,6 +34,10 @@
   expect: [Phem\Ui\Marker]
 - query: divider with a text between two lines
   expect: [Phem\Ui\Marker]
+- query: chat message bubble
+  expect: [Phem\Ui\Bubble]
+- query: emoji reactions on a message
+  expect: [Phem\Ui\BubbleReactions]
 - query: native html select
   expect: [Phem\Ui\NativeSelect]
 - query: command palette

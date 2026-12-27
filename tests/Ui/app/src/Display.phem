@@ -5,8 +5,8 @@ namespace Phem\Tests\Ui\App;
 use Phem\Attribute\Component;
 use Phem\Node;
 
-use function Phem\Ui\{Alert, AlertAction, AlertDescription, AlertTitle, AspectRatio, Button, ButtonGroupSeparator, ButtonGroupText, CardAction, CardContent, CardDescription, CardFooter, CardHeader, CardTitle, CheckIcon, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyRoot, EmptyTitle, FieldsetLegend, InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput, InputGroupText, InputGroupTextarea, Item, ItemActions, ItemContent, ItemDescription, ItemFooter, ItemGroup, ItemHeader, ItemMedia, ItemSeparator, ItemTitle, Kbd, KbdGroup, Marker, MarkerContent, MarkerIcon, MenuItem, MenuPopup, MenuTrigger, MeterIndicator, MeterLabel, MeterTrack, MeterValue, ProgressIndicator, ProgressLabel, ProgressTrack, ProgressValue, Skeleton};
-use Phem\Ui\{ButtonGroup, Card, Field, Fieldset, Input, Menu, Meter, Orientation, Progress, Separator};
+use function Phem\Ui\{Alert, AlertAction, AlertDescription, AlertTitle, AspectRatio, BubbleContent, BubbleGroup, BubbleReactions, Button, ButtonGroupSeparator, ButtonGroupText, CardAction, CardContent, CardDescription, CardFooter, CardHeader, CardTitle, CheckIcon, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyRoot, EmptyTitle, FieldsetLegend, InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput, InputGroupText, InputGroupTextarea, Item, ItemActions, ItemContent, ItemDescription, ItemFooter, ItemGroup, ItemHeader, ItemMedia, ItemSeparator, ItemTitle, Kbd, KbdGroup, Marker, MarkerContent, MarkerIcon, MenuItem, MenuPopup, MenuTrigger, MeterIndicator, MeterLabel, MeterTrack, MeterValue, ProgressIndicator, ProgressLabel, ProgressTrack, ProgressValue, Skeleton};
+use Phem\Ui\{Bubble, BubbleVariant, ButtonGroup, Card, Field, Fieldset, Input, Menu, Meter, Orientation, Progress, Separator};
 
 #[Component]
 function ProgressDemo(?float $value = 20): Node
@@ -246,4 +246,32 @@ function MarkerDemo(): Node
             <Marker id="button" tag="button"><MarkerContent>Show the files</MarkerContent></Marker>
         </>
     );
+}
+
+/** A group of bubbles: one with reactions, and one for each other element. */
+#[Component]
+function BubbleDemo(): Node
+{
+    return (
+        <BubbleGroup id="group">
+            <Bubble id="message" variant="secondary">
+                <BubbleContent className="bg-accent">Hello</BubbleContent>
+                <BubbleReactions side="top" align="start" role="img" aria-label="Reaction: heart">❤️</BubbleReactions>
+            </Bubble>
+            <Bubble id="reply" align="end">
+                <BubbleContent tag="button">Say hello</BubbleContent>
+                <BubbleReactions>👍</BubbleReactions>
+            </Bubble>
+            <Bubble id="answer" variant="ghost">
+                <BubbleContent tag="a" href="/answer">Read the answer</BubbleContent>
+                <BubbleReactions>👍</BubbleReactions>
+            </Bubble>
+        </BubbleGroup>
+    );
+}
+
+#[Component]
+function BubbleVariantDemo(BubbleVariant $variant): Node
+{
+    return <Bubble variant={{ variant }}><BubbleContent>Hello</BubbleContent></Bubble>;
 }

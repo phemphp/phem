@@ -1,0 +1,288 @@
+<?phem
+
+namespace Phem\Ui\Examples;
+
+use Phem\Attribute\Component;
+use Phem\Node;
+use Phem\Ui\{Bubble, Collapsible};
+
+use function Phem\Ui\{BubbleContent, BubbleGroup, BubbleReactions, CollapsiblePanel, CollapsibleTrigger, Popover, PopoverDescription, PopoverPopup, PopoverTitle, PopoverTrigger, Toggle, Tooltip, TooltipPopup, TooltipTrigger};
+
+/**
+ * A message of a conversation in a colored box, on the side of its sender.
+ */
+#[Component]
+function BubbleHeroDemo(): Node
+{
+    return (
+        <div className="flex w-full max-w-sm flex-col gap-6">
+            <Bubble align="end">
+                <BubbleContent>Are we still on for dinner?</BubbleContent>
+            </Bubble>
+            <BubbleGroup>
+                <Bubble variant="secondary">
+                    <BubbleContent>Yes! I booked a table for 8.</BubbleContent>
+                </Bubble>
+                <Bubble variant="secondary">
+                    <BubbleContent>It is the small place next to the station, on the corner.</BubbleContent>
+                    <BubbleReactions role="img" aria-label="Reactions: thumbs up and heart">
+                        <span>👍</span>
+                        <span>❤️</span>
+                    </BubbleReactions>
+                </Bubble>
+            </BubbleGroup>
+        </div>
+    );
+}
+
+/**
+ * Variants: `variant` gives the look of the bubble. A `ghost` bubble has no box, for example for the
+ * long answer of an assistant, and it can take the full width.
+ */
+#[Component]
+function BubbleVariantsDemo(): Node
+{
+    return (
+        <div className="flex w-full max-w-sm flex-col gap-4">
+            <Bubble>
+                <BubbleContent>Default: the primary color.</BubbleContent>
+            </Bubble>
+            <Bubble variant="secondary">
+                <BubbleContent>Secondary: a neutral color.</BubbleContent>
+            </Bubble>
+            <Bubble variant="muted">
+                <BubbleContent>Muted: a quiet color.</BubbleContent>
+            </Bubble>
+            <Bubble variant="tinted">
+                <BubbleContent>Tinted: a light primary color.</BubbleContent>
+            </Bubble>
+            <Bubble variant="outline">
+                <BubbleContent>Outline: a border.</BubbleContent>
+            </Bubble>
+            <Bubble variant="destructive">
+                <BubbleContent>Destructive: the message was not sent.</BubbleContent>
+            </Bubble>
+            <Bubble variant="ghost">
+                <BubbleContent>
+                    <p>Ghost: a text with no box. It takes the full width of the conversation when it is long.</p>
+                    <p>Read <a href="#guide">the guide</a> for more.</p>
+                </BubbleContent>
+            </Bubble>
+        </div>
+    );
+}
+
+/**
+ * Alignment: with `align="end"`, the bubble is on the side of the user. A long text goes on more lines
+ * at 80% of the width.
+ */
+#[Component]
+function BubbleAlignmentDemo(): Node
+{
+    return (
+        <div className="flex w-full max-w-sm flex-col gap-4">
+            <Bubble variant="secondary">
+                <BubbleContent>Did you find the bug?</BubbleContent>
+            </Bubble>
+            <Bubble align="end">
+                <BubbleContent>Yes. The date of the order had no time zone, so it was one day late for some customers.</BubbleContent>
+            </Bubble>
+        </div>
+    );
+}
+
+/**
+ * Group: a `BubbleGroup` keeps the consecutive messages of one sender together.
+ */
+#[Component]
+function BubbleGroupDemo(): Node
+{
+    return (
+        <div className="flex w-full max-w-sm flex-col gap-6">
+            <BubbleGroup>
+                <Bubble variant="secondary">
+                    <BubbleContent>I finished the report.</BubbleContent>
+                </Bubble>
+                <Bubble variant="secondary">
+                    <BubbleContent>Do you want to read it first?</BubbleContent>
+                </Bubble>
+            </BubbleGroup>
+            <BubbleGroup>
+                <Bubble align="end">
+                    <BubbleContent>Yes, please.</BubbleContent>
+                </Bubble>
+                <Bubble align="end">
+                    <BubbleContent>I have time after lunch.</BubbleContent>
+                </Bubble>
+            </BubbleGroup>
+        </div>
+    );
+}
+
+/**
+ * Reactions: `BubbleReactions` shows them on an edge of the bubble. `side` and `align` give the place.
+ */
+#[Component]
+function BubbleReactionsDemo(): Node
+{
+    return (
+        <div className="flex w-full max-w-sm flex-col gap-4">
+            <Bubble variant="secondary">
+                <BubbleContent>We have 1,000 users!</BubbleContent>
+                <BubbleReactions role="img" aria-label="Reactions: party popper, fire and 8 more">
+                    <span>🎉</span>
+                    <span>🔥</span>
+                    <span>+8</span>
+                </BubbleReactions>
+            </Bubble>
+            <Bubble align="end">
+                <BubbleContent>Great work, all of you.</BubbleContent>
+                <BubbleReactions align="start" role="img" aria-label="Reaction: heart">
+                    <span>❤️</span>
+                </BubbleReactions>
+            </Bubble>
+            <Bubble variant="outline">
+                <BubbleContent>The party is on Friday.</BubbleContent>
+                <BubbleReactions side="top" role="img" aria-label="Reaction: eyes">
+                    <span>👀</span>
+                </BubbleReactions>
+            </Bubble>
+        </div>
+    );
+}
+
+/**
+ * Reaction buttons: the user presses a `Toggle` to add a reaction.
+ */
+#[Component]
+function BubbleReactionButtonsDemo(): Node
+{
+    return (
+        <Bubble variant="secondary">
+            <BubbleContent>We go to the cinema, then to dinner. Are you in?</BubbleContent>
+            <BubbleReactions role="group" aria-label="Add a reaction">
+                <Toggle aria-label="Thumbs up" className="size-6 rounded-full data-pressed:bg-primary">👍</Toggle>
+                <Toggle aria-label="Thumbs down" className="size-6 rounded-full data-pressed:bg-primary">👎</Toggle>
+            </BubbleReactions>
+        </Bubble>
+    );
+}
+
+/**
+ * Links and buttons: with `tag="a"` or `tag="button"` on the `BubbleContent`, the full bubble is a link
+ * or a button, for example for suggested replies.
+ */
+#[Component]
+function BubbleLinkDemo(): Node
+{
+    $replies = ['I forgot my password.', 'I want to change my order.', 'I want to talk to a person.'];
+
+    return (
+        <div className="flex w-full max-w-sm flex-col gap-6">
+            <Bubble variant="secondary">
+                <BubbleContent>How can we help you?</BubbleContent>
+            </Bubble>
+            <BubbleGroup role="group" aria-label="Suggested replies">
+                {% for reply in replies %}
+                    <Bubble key={{ reply }} variant="outline" align="end">
+                        <BubbleContent tag="button" className="border-dashed">{{ reply }}</BubbleContent>
+                    </Bubble>
+                {% endfor %}
+            </BubbleGroup>
+            <Bubble variant="tinted">
+                <BubbleContent tag="a" href="#help">Read the help pages</BubbleContent>
+            </Bubble>
+        </div>
+    );
+}
+
+/**
+ * Show more: a `Collapsible` in the bubble hides the end of a long message.
+ */
+#[Component]
+function BubbleCollapsibleDemo(): Node
+{
+    return (
+        <div className="flex w-full max-w-sm flex-col">
+            <Bubble variant="secondary">
+                <BubbleContent>
+                    <p>The review found two problems with the focus outline in dark mode.</p>
+                    <Collapsible className="min-h-0 w-full text-inherit">
+                        <CollapsiblePanel>
+                            <p className="pt-2">The outline of the menu has the color of its background, and the outline of the drawer is cut at the edge of the window.</p>
+                        </CollapsiblePanel>
+                        <CollapsibleTrigger className="mt-1 h-6 self-start border-0 bg-transparent p-0 font-bold text-inherit hover:bg-transparent hover:underline active:not-data-disabled:not-aria-disabled:bg-transparent">
+                            <span className="group-data-panel-open:hidden">Show more</span>
+                            <span className="hidden group-data-panel-open:inline">Show less</span>
+                        </CollapsibleTrigger>
+                    </Collapsible>
+                </BubbleContent>
+            </Bubble>
+        </div>
+    );
+}
+
+/**
+ * Tooltip: the names of the people show when the pointer or the focus is on a reaction.
+ */
+#[Component]
+function BubbleTooltipDemo(): Node
+{
+    return (
+        <Bubble variant="secondary">
+            <BubbleContent>The new version is online.</BubbleContent>
+            <BubbleReactions>
+                <Tooltip sideOffset={{ 6 }}>
+                    <TooltipTrigger aria-label="3 rockets: Lena, Omar and Ines" className="h-6 w-auto gap-1 rounded-full px-2">
+                        <span>🚀</span>
+                        <span>3</span>
+                    </TooltipTrigger>
+                    <TooltipPopup>Lena, Omar and Ines</TooltipPopup>
+                </Tooltip>
+            </BubbleReactions>
+        </Bubble>
+    );
+}
+
+/**
+ * Popover: a button in the bubble opens a `Popover` with the details of an error.
+ */
+#[Component]
+function BubblePopoverDemo(): Node
+{
+    return (
+        <Bubble variant="destructive">
+            <BubbleContent>
+                <p>The photo was not sent.</p>
+                <Popover sideOffset={{ 8 }}>
+                    <PopoverTrigger className="h-6 border-0 bg-transparent p-0 text-destructive underline underline-offset-3 hover:bg-transparent active:not-data-disabled:not-aria-disabled:bg-transparent data-pressed:bg-transparent">Show the details</PopoverTrigger>
+                    <PopoverPopup className="w-64">
+                        <PopoverTitle>The file is too large</PopoverTitle>
+                        <PopoverDescription>The photo has 24 MB. The limit is 10 MB.</PopoverDescription>
+                    </PopoverPopup>
+                </Popover>
+            </BubbleContent>
+        </Bubble>
+    );
+}
+
+/**
+ * RTL: in a right-to-left text (`dir`), the messages of the user are on the left.
+ */
+#[Component]
+function BubbleRtlDemo(): Node
+{
+    return (
+        <div dir="rtl" className="flex w-full max-w-sm flex-col gap-4">
+            <Bubble variant="secondary">
+                <BubbleContent>هل وجدت المشكلة؟</BubbleContent>
+                <BubbleReactions role="img" aria-label="رد الفعل: عيون">
+                    <span>👀</span>
+                </BubbleReactions>
+            </Bubble>
+            <Bubble align="end">
+                <BubbleContent>نعم، وجدتها.</BubbleContent>
+            </Bubble>
+        </div>
+    );
+}
