@@ -1,0 +1,202 @@
+<?phem
+
+namespace Phem\Ui;
+
+use Phem\Attribute\{Component, Context};
+use Phem\Dynamic;
+use Phem\{Html, Node};
+
+/** The state of a step. */
+enum TraceStatus: string
+{
+    case Done = 'done';
+    case Running = 'running';
+    case Pending = 'pending';
+    case Error = 'error';
+
+    /** The color of the line. A line that is a link or a button gets darker under the pointer. */
+    public function classes(): string
+    {
+        return match ($this) {
+            self::Done, self::Running => 'text-foreground/75 [a&]:hover:text-foreground [button&]:not-disabled:hover:text-foreground',
+            self::Pending => 'text-muted-foreground [a&]:hover:text-foreground [button&]:not-disabled:hover:text-foreground',
+            self::Error => 'text-destructive',
+        };
+    }
+}
+
+/**
+ * The steps of an agent run, one on each line: the Trace of shadcn/ui (Base UI has none). Use it for the
+ * tool calls, the reasoning, the sources and the plan of an assistant, or for the steps of a job.
+ *
+ * Put a TraceLine in it for each step. For a step with details that open and close, use a
+ * TraceCollapsible. The details can be another Trace.
+ *
+ * It renders a `<div>` with no role. For the answer of the assistant, use a Message.
+ *
+ * @param ?Html $children The TraceLine and TraceCollapsible parts.
+ * @aliases agent steps, activity timeline, tool calls, reasoning, thinking, chain of thought, execution log, plan
+ */
+#[Component]
+function Trace(?Html $children = null, mixed ...$rest): Node
+{
+    return <div data-slot="trace" className={{ classes('flex w-full min-w-0 flex-col gap-2 text-sm') }} {{ ...rest }}>{{ children }}</div>;
+}
+
+/**
+ * One step on one line: an icon, a title and a description. It is a text, and it does not take the focus.
+ *
+ * For a line that is a link, use `tag="a"` with `href`. For a line that does an action, use
+ * `tag="button"`: it gets `type="button"`. In a Dialog or a Drawer, a button with
+ * `data-phem-dialog-target="trigger"` opens it.
+ *
+ * The `status` changes only the look, and a screen reader does not read it. Also say it in the title, for
+ * example "Running the tests" or "Failed to run the tests".
+ *
+ * @param TraceStatus $status The state of the step: `done`, `running`, with a light that moves over the
+ *                            title, `pending` for a step that did not start, or `error`.
+ * @param string $tag The element of the line: `span`, `a` for a link or `button` for an action.
+ * @param ?Html $children The parts of the line: a TraceIcon, a TraceTitle and a TraceDescription.
+ */
+#[Component]
+function TraceLine(
+    TraceStatus $status = TraceStatus::Done,
+    string $tag = 'span',
+    ?Html $children = null,
+    mixed ...$rest,
+): Node {
+    return (
+        <Dynamic
+            data-slot="trace-line"
+            tag={{ tag }}
+            type={{ 'button' === tag ? 'button' : null }}
+            data-status={{ status.value }}
+            className={{ classes('group/trace-line flex w-fit max-w-full min-w-0 items-center gap-2 rounded-control text-start text-sm no-underline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring', status.classes()) }}
+            {{ ...rest }}
+        >
+            {{ children }}
+        </Dynamic>
+    );
+}
+
+/**
+ * An icon of the line, for example an `<svg>` or a Spinner. It goes before the title, or after it, for
+ * example an arrow for a link. A screen reader skips it.
+ *
+ * @param ?Html $children The icon.
+ */
+#[Component]
+function TraceIcon(?Html $children = null, mixed ...$rest): Node
+{
+    return (
+        <span
+            data-slot="trace-icon"
+            aria-hidden="true"
+            className={{ classes("flex size-4 shrink-0 items-center justify-center group-data-[status=pending]/trace-line:opacity-60 [&_svg]:pointer-events-none [&_svg:not([class*='size-'])]:size-4 [[data-slot=trace-title]~&]:-ms-1") }}
+            {{ ...rest }}
+        >
+            {{ children }}
+        </span>
+    );
+}
+
+/**
+ * What the step does, on one line. A long title is cut: to show all of it, use
+ * `className="whitespace-normal"`.
+ *
+ * @param ?Html $children The text of the title.
+ */
+#[Component]
+function TraceTitle(?Html $children = null, mixed ...$rest): Node
+{
+    return <span data-slot="trace-title" className={{ classes('min-w-0 truncate group-data-[status=running]/trace-line:shimmer') }} {{ ...rest }}>{{ children }}</span>;
+}
+
+/**
+ * A short detail after the title, for example a time, a number of files or the lines of a change. It is
+ * not cut: a long title gives it its space.
+ *
+ * @param ?Html $children The text of the description.
+ */
+#[Component]
+function TraceDescription(?Html $children = null, mixed ...$rest): Node
+{
+    return <span data-slot="trace-description" className={{ classes('shrink-0 whitespace-nowrap text-muted-foreground tabular-nums') }} {{ ...rest }}>{{ children }}</span>;
+}
+
+/**
+ * A step with details: its TraceCollapsibleTrigger opens and closes its TraceCollapsibleContent. It is a
+ * Collapsible with the layout of a line, on the `phem-collapsible` controller.
+ *
+ * To show the details only while the step runs, use `defaultOpen={{ running }}`: they close when the step
+ * ends. A step that the user closed before stays closed.
+ *
+ * @param bool $defaultOpen Shows the details open on load. A render with another value opens or closes
+ *                          them.
+ * @param bool $disabled Disables the trigger and hides its caret: the details do not open or close.
+ * @param ?Html $children The TraceCollapsibleTrigger and the TraceCollapsibleContent.
+ */
+#[Component]
+function TraceCollapsible(bool $defaultOpen = false, bool $disabled = false, ?Html $children = null, mixed ...$rest): Node
+{
+    return (
+        <Collapsible
+            data-slot="trace-collapsible"
+            defaultOpen={{ defaultOpen }}
+            disabled={{ disabled }}
+            className={{ classes('min-h-0 w-full min-w-0 justify-start') }}
+            {{ ...rest }}
+        >
+            {{ children }}
+        </Collapsible>
+    );
+}
+
+/**
+ * The line of a step with details: a TraceLine that is a button, with a caret at its end. Put the parts of
+ * the line directly in it, not in a TraceLine.
+ *
+ * @param TraceStatus $status The state of the step, as in a TraceLine.
+ * @param ?Html $children The parts of the line: a TraceIcon, a TraceTitle and a TraceDescription.
+ */
+#[Component]
+function TraceCollapsibleTrigger(
+    #[Context] Collapsible $collapsible,
+    TraceStatus $status = TraceStatus::Done,
+    ?Html $children = null,
+    mixed ...$rest,
+): Node {
+    $disabled = $collapsible->disabled;
+    $trigger = $collapsible->triggerAttributes();
+
+    return (
+        <TraceLine data-slot="trace-collapsible-trigger" tag="button" status={{ status }} disabled={{ disabled }} {{ ...trigger }} {{ ...rest }}>
+            {{ children }}
+            <TraceIcon className="transition-transform duration-100 ease-[ease-out] group-disabled/trace-line:hidden group-data-panel-open/trace-line:rotate-90 rtl:rotate-180 rtl:group-data-panel-open/trace-line:rotate-90">
+                <CaretRightIcon />
+            </TraceIcon>
+        </TraceLine>
+    );
+}
+
+/**
+ * The details of a step, next to a line that starts below its icon: a text, a CodeBlock or a Trace with
+ * the steps of the step.
+ *
+ * The `className` and the other attributes go to the box around the details.
+ *
+ * @param bool $hiddenUntilFound The search of the browser (Ctrl+F) finds the text of the closed details,
+ *                               and opens them.
+ * @param ?Html $children The details.
+ */
+#[Component]
+function TraceCollapsibleContent(bool $hiddenUntilFound = false, ?Html $children = null, mixed ...$rest): Node
+{
+    return (
+        <CollapsiblePanel data-slot="trace-collapsible-content" hiddenUntilFound={{ hiddenUntilFound }}>
+            <div data-slot="trace-collapsible-content-inner" className={{ classes('ms-[calc(--spacing(2)-1px)] mt-2 mb-1 min-w-0 border-s border-separator ps-4 pe-1 leading-relaxed wrap-break-word text-muted-foreground') }} {{ ...rest }}>
+                {{ children }}
+            </div>
+        </CollapsiblePanel>
+    );
+}
