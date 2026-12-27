@@ -1393,7 +1393,7 @@ final class PickersTest extends BaseUiTestCase
         expect($anchored->locator('[data-phem-toast-arrow]'))->toHaveCount(0);
         self::assertTrue($anchored->evaluate('(el) => el.getBoundingClientRect().bottom <= document.getElementById("toast-copy").getBoundingClientRect().top'));
         expect($copy)->toHaveAttribute('data-copied', '');
-        expect($anchored)->toHaveCount(0, ['timeout' => 5000]);
+        expect($anchored)->toHaveCount(0);
         expect($copy)->not()->toHaveAttribute('data-copied', '');
 
         // Custom position: the stack is at the top of the screen.

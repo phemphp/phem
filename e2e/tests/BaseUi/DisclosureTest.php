@@ -229,7 +229,7 @@ final class DisclosureTest extends BaseUiTestCase
             JS);
         $live->getByRole('button', ['name' => 'Create the report'])->click();
 
-        expect($live->getByRole('status'))->toHaveText('Report ready', ['timeout' => 15_000]);
+        expect($live->getByRole('status'))->withTimeout(15_000)->toHaveText('Report ready');
         self::assertSame(['Reading the orders', 'Checking the totals', 'Writing the report'], $page->evaluate('() => window.openSteps'));
 
         // The details closed at the end of each step.
@@ -267,7 +267,7 @@ final class DisclosureTest extends BaseUiTestCase
 
             // The step is the same element after the last render, and it closed.
             $done = $demo->getByRole('button', ['name' => 'Thought about the order']);
-            expect($done)->toHaveCount($count, ['timeout' => 15_000]);
+            expect($done)->withTimeout(15_000)->toHaveCount($count);
             expect($done->last())->toHaveAttribute('aria-expanded', 'false');
             self::assertTrue($steps->nth($count - 1)->evaluate('(el) => el.isLast === true'));
             expect($steps->last())->toBeHidden();
