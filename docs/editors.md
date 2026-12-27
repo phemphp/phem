@@ -8,7 +8,6 @@ Get errors, completion and formatting in `.phem` files as you type. Phem's langu
 |---|---|---|---|---|---|
 | [VS Code](#vs-code) | Marketplace extension | Bundled | Yes | Yes | TextMate grammar and semantic tokens |
 | [PhpStorm](#phpstorm) | JetBrains Marketplace plugin | Bundled, or a `phemc` binary | Yes | Yes | TextMate grammar and semantic tokens |
-| [Zed](#zed) | Zed extension | `vendor/bin/phemc` | Yes | No | Tree-sitter grammar, and semantic tokens with a setting |
 | [Neovim](#neovim) | Config | `vendor/bin/phemc` | Yes, with the config | No | Tree-sitter grammar and semantic tokens |
 | [Helix](#helix) | Config | `vendor/bin/phemc` | No | No | Tree-sitter grammar |
 
@@ -31,29 +30,6 @@ The extension looks for the nearest `composer.json` to find your project. You ca
 You need PhpStorm 2026.3 or later. Install the [Phem plugin](https://plugins.jetbrains.com/plugin/36117-phem) from **Settings > Plugins > Marketplace** (search for `Phem`). The plugin runs the bundled server with Node.js, or a `phemc` binary.
 
 Open **Settings > Languages & Frameworks > Phem** to set the source directory, the build directory, and the paths of `phemc` and Node.js. The executable paths are application settings, not project settings, so a project can't make PhpStorm run an executable. For more, see `editors/phpstorm/README.md`.
-
-## Zed
-
-Zed starts language servers only from extensions. Open **zed: extensions**, search for `Phem`, and click **Install**. The extension starts `vendor/bin/phemc lsp` in the root of the Zed project, so open the directory that holds `composer.json`. Zed opens new projects in Restricted Mode and starts the server only after you click **Trust and Continue**.
-
-The extension colors `.phem` files with the Phem Tree-sitter grammar. When you type the `>` of a start tag, Zed adds the closing tag (`<ul>` becomes `<ul></ul>`); the `jsx_tag_auto_close` setting turns this off. In markup, **editor: toggle comments** writes a Twig comment (`{# #}`).
-
-The grammar colors every capitalized tag as a component. To also get the server's semantic tokens, which know whether `<Missing />` really exists and whether a Twig name is a prop, a method or a local variable, add this to `.zed/settings.json` or `~/.config/zed/settings.json`:
-
-```json
-{
-  "languages": {
-    "Phem": { "semantic_tokens": "combined" }
-  },
-  "lsp": {
-    "phem": {
-      "initialization_options": { "buildDir": "var/phem" }
-    }
-  }
-}
-```
-
-`combined` layers the semantic tokens on top of the grammar's colors. You only need `initialization_options` if your directories aren't the defaults. To start another `phemc`, set `lsp.phem.binary` (`{ "path": "/usr/local/bin/phemc", "arguments": ["lsp"] }`). If the server doesn't start, **zed: open log** shows why (see `editors/zed/README.md`).
 
 ## Use Another Editor
 
