@@ -24,11 +24,11 @@ $ts parse --quiet --paths "$tmp/files"
 echo "$(wc -l < "$tmp/files" | tr -d ' ') .phem files parse without errors."
 
 # The queries of the editors use only the node types of the grammar.
-for query in ../zed/languages/phem/*.scm queries/*/*.scm; do
+for query in queries/*/*.scm; do
     $ts query "$query" test/fixtures/queries.phem > /dev/null || {
         echo "$query does not match the grammar."
         exit 1
     }
 done
 
-echo 'The queries of Zed, Neovim and Helix match the grammar.'
+echo 'The queries of Neovim and Helix match the grammar.'

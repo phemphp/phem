@@ -8,7 +8,6 @@ on:
     paths: &paths
       - "**/*.phem"
       - "editors/tree-sitter-phem/**"
-      - "editors/zed/languages/phem/**"
       - "Makefile"
       - ".github/workflows/grammar.yaml"
   pull_request:

@@ -8,12 +8,11 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
-- Docs: [Editor support](docs/editors.md#zed) shows how to install the Zed extension from a clone, because Zed's
-  registry does not have it yet. The parts of the extension that come from the PHP extension of Zed have their
-  Apache-2.0 notice.
-- Fix: the Tree-sitter grammar (Zed, Neovim, Helix) read a heredoc or a nowdoc of a `.phem` file with a memory
-  error, and it could crash the editor. The Zed extension pins the fixed grammar.
-- The Grammar workflow runs `make test-grammar` when a `.phem` file, the grammar or the Zed queries change.
+- The Zed extension (`editors/zed`) is removed, and Zed is no longer a supported editor. It was never
+  in Zed's extension registry. The Tree-sitter grammar stays, for Neovim and Helix.
+- Fix: the Tree-sitter grammar (Neovim, Helix) read a heredoc or a nowdoc of a `.phem` file with a memory
+  error, and it could crash the editor.
+- The Grammar workflow runs `make test-grammar` when a `.phem` file or the grammar changes.
   `make test-grammar` now fails when the parser crashes. It passed before.
 - `Chart` has two new types. `type="radar"` draws a web with a corner for each row, and `type="radial"` draws a
   ring for each row. Both use the same parts as the other charts: `ChartXAxis` puts the names around a radar and
@@ -1363,7 +1362,7 @@ that break the code of an application start with **Breaking**.
   [Editor support](docs/editors.md#neovim).
 - The Zed extension uses the Phem Tree-sitter grammar instead of the PHP grammar. The markup and
   the Twig code get their colors without the semantic tokens, and Zed adds the closing tag when
-  you type the `>` of a start tag. See [Editor support](docs/editors.md#zed).
+  you type the `>` of a start tag. See `docs/editors.md`.
 - A Tree-sitter grammar for the `.phem` files, in `editors/tree-sitter-phem/`. It extends the PHP
   grammar of tree-sitter-php, and it parses the markup literals and their Twig code: the
   elements, the fragments, the attributes, `{{ }}`, `{% %}` and `{# #}`, with markup inside a Twig

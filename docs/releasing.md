@@ -60,8 +60,6 @@ The VS Code extension and the PhpStorm plugin have their own versions and aren't
 - Publish new versions of both with the `/release-editors` Claude Code skill, or with `vsce publish` and `make phpstorm-publish`. `make phpstorm-publish` reads the token from the macOS Keychain (see `editors/phpstorm/README.md`).
 - The first version of the PhpStorm plugin is uploaded by hand in the JetBrains Marketplace.
 
-The Zed extension runs the app's `vendor/bin/phemc`, so a phem release doesn't need a new extension version. Publish a change of `editors/zed/` with a pull request to the Zed extension registry (see `editors/zed/README.md`).
-
 ## Update the Flex Recipe
 
 The Flex recipe of `phem/phem` lives in [symfony/recipes-contrib](https://github.com/symfony/recipes-contrib), under `phem/phem/<version>/`. This repository has no copy of it. Flex uses the recipe with the highest version that isn't higher than the installed `major.minor`.

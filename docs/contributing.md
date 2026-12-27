@@ -51,7 +51,7 @@ A pull request runs this workflow when it changes the package, the client, the c
 
 The [Components workflow](../.github/workflows/components.yaml) runs the checks of `make test-ui`. It also runs when you only change `docs/`: the search ranks the docs next to the components, so a new section can push a component out of the top 20.
 
-The [Grammar workflow](../.github/workflows/grammar.yaml) runs `make test-grammar` when you change the Tree-sitter grammar, the Zed queries or any `.phem` file. If it says that a valid file doesn't parse, the grammar is missing that syntax: add it to `editors/tree-sitter-phem/grammar.js`, then follow [the grammar's README](../editors/tree-sitter-phem/README.md) to generate the parser again.
+The [Grammar workflow](../.github/workflows/grammar.yaml) runs `make test-grammar` when you change the Tree-sitter grammar or any `.phem` file. If it says that a valid file doesn't parse, the grammar is missing that syntax: add it to `editors/tree-sitter-phem/grammar.js`, then follow [the grammar's README](../editors/tree-sitter-phem/README.md) to generate the parser again.
 
 ## Test in a Real Browser
 
@@ -187,7 +187,6 @@ For what each editor supports and what the server does, see [Use Phem in your ed
 
 - [editors/vscode/README.md](../editors/vscode/README.md), and [editors/vscode/DEVELOPMENT.md](../editors/vscode/DEVELOPMENT.md) to build it
 - [editors/phpstorm/README.md](../editors/phpstorm/README.md)
-- [editors/zed/README.md](../editors/zed/README.md)
 - [editors/tree-sitter-phem/README.md](../editors/tree-sitter-phem/README.md), the Tree-sitter grammar
 - [editors/claude-code/README.md](../editors/claude-code/README.md)
 
@@ -209,7 +208,6 @@ docker/              the dev image (Dockerfile, compose.yaml, entrypoint.sh): `m
 editors/server/      the Node launcher of the language server (phem-lsp.wasm: `make lsp`)
 editors/vscode/      VS Code extension: .phem syntax highlighting (TextMate grammar) and the language server
 editors/phpstorm/    PhpStorm plugin: the same grammar and language server
-editors/zed/         Zed extension: the language server
 editors/tree-sitter-phem/  the Tree-sitter grammar of the .phem files (`make test-grammar`)
 editors/claude-code/ Claude Code plugin: the language server, the MCP server, the skills and the check hook (`make test-claude-code`)
 docs/                the docs, as plain Markdown (GitHub, the website and LLMs read the same files)
