@@ -40,6 +40,7 @@ final readonly class ChartSeries
      */
     public static function all(array $series, ChartType $type, ChartStack $stack): array
     {
+        $default = $type->ofSeries();
         $all = [];
 
         foreach ($series as $key => $options) {
@@ -51,13 +52,15 @@ final readonly class ChartSeries
 
             $own = $options['type'] ?? $type;
             $own = \is_string($own) ? ChartType::from($own) : $own;
+            $own = $own === $type ? $default : $own;
 
-            if ($own !== $type && (ChartType::Pie === $own || ChartType::Pie === $type)) {
-                throw new \LogicException('A pie has one series: a series of another type needs its own Chart.');
+            // A radar can have a line with no area.
+            if ($own !== $default && ($type->isRound() || $own->isRound()) && [ChartType::Radar, ChartType::Line] !== [$type, $own]) {
+                throw new \LogicException(\sprintf('A Chart of the type "%s" cannot have a series of the type "%s": the series needs its own Chart.', $type->value, $own->value));
             }
 
             // A line is a value, not a part of a total: it stacks only with its own `stack`.
-            $group = $options['stack'] ?? (ChartStack::None === $stack || ($own !== $type) ? false : '');
+            $group = $options['stack'] ?? (ChartStack::None === $stack || $own !== $default ? false : '');
 
             $all[] = new self((string) $key, $options['label'] ?? (string) $key, $options['color'] ?? self::color(\count($all)), $own, false === $group ? null : $group);
         }

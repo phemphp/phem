@@ -35,8 +35,9 @@ const OWNED = {
 //     </div>
 //
 // A `row` has its place in the plot, in percent from the start and from the top. The pointer in the
-// plot makes the nearest row active, on the `axis` value: `x` (the default), `y` (horizontal bars), or
-// `none`: then only a `mark` with a `data-phem-chart-index` (a slice of a pie) makes its row active.
+// plot makes the nearest row active, on the `axis` value: `x` (the default), `y` (horizontal bars),
+// `angle` (a radar: the nearest direction from the center of the plot), or `none`: then only a `mark` with
+// a `data-phem-chart-index` (a slice of a pie, a ring) makes its row active.
 //
 // The plot takes the focus when the chart has a popup. The arrow keys go to the next row and to the row
 // before, Home and End to the first and the last one, and Escape hides the popup. The `status` then has
@@ -46,7 +47,7 @@ const OWNED = {
 // keyboard, in the controller element. It writes the header of the row in each `label`, and a cell in
 // the `value` of the `item` with its index (`data-phem-chart-series`). An item with an empty cell does
 // not show. The `cursor` and each `dot` get the place of the row in `--chart-x` and `--chart-y`: a dot
-// has the `data-phem-chart-y` of the cell with its index. A row with a `data-phem-chart-color` gives it
+// has the `data-phem-chart-y` of the cell with its index, and its `data-phem-chart-x` when it has one. A row with a `data-phem-chart-color` gives it
 // to the items in `--chart-color`. The mark of the row has `data-active`.
 //
 // The `index` value is the state: the active row, or -1. The morph of an event keeps it. Each change
@@ -156,12 +157,14 @@ export default class PhemChartController extends Controller {
   // The index of the row for a point, or -1.
   #rowAt(event) {
     if (this.axisValue === "none") {
-      const mark = this.markTargets.find((el) => el === event.target)
+      const mark = this.markTargets.find((el) => el.contains(event.target))
 
       return mark ? Number(mark.getAttribute("data-phem-chart-index")) : -1
     }
 
     const box = this.#plot.getBoundingClientRect()
+    if (this.axisValue === "angle") return this.#rowAtAngle(((event.clientX - box.left) / box.width) * 100, ((event.clientY - box.top) / box.height) * 100)
+
     const isY = this.axisValue === "y"
     const start = isY ? event.clientY - box.top : this.#rtl ? box.right - event.clientX : event.clientX - box.left
     const place = (start / (isY ? box.height : box.width)) * 100
@@ -171,6 +174,22 @@ export default class PhemChartController extends Controller {
     this.rowTargets.forEach((row, index) => {
       const away = Math.abs(numberOf(row, isY ? "y" : "x") - place)
       if (away < distance) [nearest, distance] = [index, away]
+    })
+
+    return nearest
+  }
+
+  // The index of the row in the direction of a point, from the center of the plot, or -1.
+  #rowAtAngle(x, y) {
+    const angle = Math.atan2(y - 50, x - 50)
+    let nearest = -1
+    let distance = Infinity
+
+    this.rowTargets.forEach((row, index) => {
+      const away = Math.abs(Math.atan2(numberOf(row, "y") - 50, numberOf(row, "x") - 50) - angle)
+      // The short way around the center.
+      const turn = Math.min(away, 2 * Math.PI - away)
+      if (turn < distance) [nearest, distance] = [index, turn]
     })
 
     return nearest
@@ -211,7 +230,7 @@ export default class PhemChartController extends Controller {
       const cell = cells[seriesOf(dot)]
       const y = cell?.getAttribute("data-phem-chart-y") ?? null
       dot.hidden = y === null
-      if (y !== null) place(dot, numberOf(row, "x"), Number(y))
+      if (y !== null) place(dot, Number(cell.getAttribute("data-phem-chart-x") ?? row.getAttribute("data-phem-chart-x")), Number(y))
     }
 
     for (const popup of this.popupTargets) {
@@ -245,8 +264,8 @@ export default class PhemChartController extends Controller {
     const origin = popup.offsetParent?.getBoundingClientRect() ?? plot
     const { offsetWidth: width, offsetHeight: height } = popup
 
-    // A pie has the same direction in each language.
-    const mirrored = this.#rtl && this.axisValue !== "none"
+    // A round chart has the same direction in each language.
+    const mirrored = this.#rtl && !["none", "angle"].includes(this.axisValue)
     const x = (mirrored ? 100 - numberOf(row, "x") : numberOf(row, "x")) / 100
     const at = { x: plot.left + x * plot.width, y: plot.top + (numberOf(row, "y") / 100) * plot.height }
 

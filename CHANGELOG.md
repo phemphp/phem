@@ -11,6 +11,14 @@ that break the code of an application start with **Breaking**.
 - Fix: the Tree-sitter grammar (Neovim, Helix) crashed on a `.phem` file with a heredoc or a nowdoc.
 - The Grammar workflow runs `make test-grammar` when a `.phem` file, the grammar or the Zed queries change.
   `make test-grammar` now fails when the parser crashes. It passed before.
+- `Chart` has two new types. `type="radar"` draws a web with a corner for each row, and `type="radial"` draws a
+  ring for each row. Both use the same parts as the other charts: `ChartXAxis` puts the names around a radar and
+  the numbers around the rings, `ChartYAxis` shows the numbers of a radar and the names of the rings, and
+  `ChartGrid` has a `shape` (`polygon` or `circle`) for a radar. `startAngle` and `endAngle` open the rings, for a
+  gauge. A series of a radar with the type `line` has no area.
+- **Breaking**: the `innerRadius` of a `Chart` is `null` by default: `0` for a pie, and `30` for a radial chart.
+- `phem-chart`: the `axis` value `angle` finds the row in the direction of the pointer, for a radar. A cell can
+  have a `data-phem-chart-x` for its dot, and a `mark` can be a group of elements.
 - The Base UI components (`Phem\Ui`) follow `<html dir="rtl">`, or a `dir` on one part of the page: the
   padding, the text, the switch, the slider, the buttons of a combobox and the `shimmer` light are mirrored.
   See "Support Right-to-Left Languages" in `docs/ui.md`. A part with `dir="ltr"` in a right-to-left page

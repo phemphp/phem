@@ -3213,7 +3213,7 @@ You draw the chart on the server, as SVG or HTML. `phem-chart` shows the numbers
 
 Each `row` gives its position in the plot as percentages from the start and the top. Move the pointer over the plot, and the nearest row fills the popup: its `<th>` goes in the `label`, and each `<td>` in the `value` of the `item` with the same index. An item whose cell is empty is hidden.
 
-The popup is placed with the CSS `translate` property and stays inside the controller element. In a right-to-left page, positions count from the right.
+The popup is placed with the CSS `translate` property and stays inside the controller element. In a right-to-left page, positions count from the right, except with the `angle` and `none` axes: a circle isn't mirrored.
 
 ### Highlight the Row
 
@@ -3224,7 +3224,7 @@ Add a `cursor` target for a line or a band behind the values, and `dot` targets 
 <i data-phem-chart-target="dot" data-phem-chart-series="0" hidden class="dot"></i>
 ```
 
-A dot takes its height from the `data-phem-chart-y` of its cell, such as `<td data-phem-chart-y="40">186</td>`. The popup opens beside the cursor, so a wide band stays visible.
+A dot takes its height from the `data-phem-chart-y` of its cell, such as `<td data-phem-chart-y="40">186</td>`. It sits above its row, unless the cell also has a `data-phem-chart-x`, as the corners of a radar need. The popup opens beside the cursor, so a wide band stays visible.
 
 ### Choose How Rows Are Found
 
@@ -3232,9 +3232,10 @@ A dot takes its height from the `data-phem-chart-y` of its cell, such as `<td da
 |---|---|
 | `x` (default) | The nearest one across, for columns, lines and areas |
 | `y` | The nearest one down, for horizontal bars |
-| `none` | The one of the `mark` under the pointer, for a pie |
+| `angle` | The nearest one around the center of the plot, for a radar |
+| `none` | The one of the `mark` under the pointer, for a pie or for rings |
 
-A mark names its row with `data-phem-chart-index`, starting at 0, and gets `data-active` while its row is active. To color the popup like the slice, put `data-phem-chart-color` on the row: the items receive it in `--chart-color`.
+A mark names its row with `data-phem-chart-index`, starting at 0, and gets `data-active` while its row is active. It can be a group, such as an SVG `<g>` with a bar and its background. To color the popup like the slice, put `data-phem-chart-color` on the row: the items receive it in `--chart-color`.
 
 ### Use the Keyboard
 

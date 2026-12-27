@@ -208,6 +208,32 @@ describe("phem-chart", () => {
     expect($("s0").hasAttribute("data-active")).toBe(true)
   })
 
+  it("finds a ring from the parts in its mark", async () => {
+    await chart({
+      attributes: 'data-phem-chart-axis-value="none"',
+      plot: '<b id="ring" data-phem-chart-target="mark" data-phem-chart-index="1"><i id="bar"></i></b>',
+    })
+    pointer("pointermove", $("bar"), 200, 50)
+    expect($("label").textContent).toBe("Feb")
+    expect($("ring").hasAttribute("data-active")).toBe(true)
+  })
+
+  it("finds the corner of a radar in the direction of the pointer", async () => {
+    // Up, right, down and left of the center.
+    const rows = row("N", 50, 10, [["1", 10]]) + row("E", 51, 50, [["2", 50]]) + row("S", 50, 90, [["3", 90]]) + row("W", 20, 50, [["4", 50]])
+    await chart({ attributes: 'data-phem-chart-axis-value="angle" style="direction: rtl"', rows: rows.replace('data-phem-chart-y="50">4', 'data-phem-chart-x="35" data-phem-chart-y="45">4') })
+
+    for (const [x, y, name] of [[250, 5, "N"], [395, 50, "E"], [280, 95, "S"], [105, 45, "W"], [105, 55, "W"]]) {
+      pointer("pointermove", $("plot"), x, y)
+      expect($("label").textContent).toBe(name)
+    }
+
+    // The dot has the place of its cell. A radar is not mirrored: the popup is at the left corner (160).
+    expect([$("dot0").style.getPropertyValue("--chart-x"), $("dot0").style.getPropertyValue("--chart-y")]).toEqual(["35%", "45%"])
+    key("End")
+    expect($("popup").style.translate).toBe("-8px 30px")
+  })
+
   it("keeps the popup of a touch until the next touch outside", async () => {
     await chart()
     pointer("pointerdown", $("plot"), 130, 50, { pointerType: "touch" })

@@ -198,7 +198,7 @@ $visitors = [
 </Chart>
 ```
 
-This draws two bars for each month. Set `type` to `line`, `area` or `pie` to draw the same rows another way, and leave out the parts you don't need. When an event changes the rows, the chart updates with the rest of the page.
+This draws two bars for each month. Set `type` to `line`, `area`, `pie`, `radar` or `radial` to draw the same rows another way, and leave out the parts you don't need. When an event changes the rows, the chart updates with the rest of the page.
 
 The tooltip needs the `chart` controller in `assets/controllers.json`. It also works with the arrow keys once the chart has the focus. Screen readers get a table with every number, titled with the `label`.
 
@@ -212,13 +212,52 @@ To keep a color on the same series when others come and go, set it yourself:
 series={{ {desktop: {label: 'Desktop', color: 'var(--chart-3)'}} }}
 ```
 
-In a pie, the colors belong to the rows. Set them by name with `colors={{ {Chrome: 'var(--chart-2)'} }}`.
+In a pie, and in a radial chart with one series, the colors belong to the rows. Set them by name with `colors={{ {Chrome: 'var(--chart-2)'} }}`.
 
 ### Set the Axis
 
 The axis starts at zero and ends at a round number. To look closely at a line whose values are far from zero, pass `min` and `max`. Keep zero for bars and areas, because their length shows the value.
 
 When the chart is too narrow for every name on the axis, it shows every second one, then every fourth. Point `field` at a shorter name in your rows to fit more of them, as in `<ChartXAxis field="short" />`. For long names, use `orientation="horizontal"`.
+
+### Compare Scores in a Radar
+
+A radar has a corner for each row and a shape for each series. It suits a few items that share the same scale, such as the scores of two laptops:
+
+```php
+$laptops = [
+    ['feature' => 'Battery', 'air' => 92, 'pro' => 74],
+    ['feature' => 'Speed', 'air' => 68, 'pro' => 95],
+    ['feature' => 'Screen', 'air' => 75, 'pro' => 90],
+];
+
+<Chart type="radar" max={{ 100 }} label="Scores of two laptops" data={{ laptops }} category="feature"
+       series={{ {air: 'Air', pro: 'Pro'} }} className="h-72">
+    <ChartGrid />
+    <ChartXAxis />
+    <ChartTooltip />
+    <ChartLegend />
+</Chart>
+```
+
+`ChartXAxis` puts the names around the web, and `ChartYAxis` adds the numbers from the center to the top. For a round web, use `<ChartGrid shape="circle" />`. To draw a series as a line with no fill, give it the `line` type: `{air: {label: 'Air', type: 'line'}}`.
+
+### Draw Rings or a Gauge
+
+A radial chart bends the bars around a center, with one ring for each row and the first row on the outside. `startAngle` and `endAngle` set where the rings start and end, in degrees clockwise from the top. With one row and an open circle, you get a gauge:
+
+```php
+$storage = [['disk' => 'Storage', 'used' => 128]];
+
+<Chart type="radial" startAngle={{ -90 }} endAngle={{ 90 }} innerRadius={{ 75 }} max={{ 200 }}
+       label="Storage in GB" data={{ storage }} category="disk" series={{ {used: 'Used'} }} className="h-64">
+    <ChartOverlay>128 GB</ChartOverlay>
+</Chart>
+```
+
+`max` is the value of a full ring. Without it, the ring ends at a round number, as an axis does. With several rings, `endAngle={{ 270 }}` leaves a free quarter where `ChartYAxis` can write their names.
+
+With more than one series, the bars share the ring of their row side by side. Set `stack="normal"` to put them end to end.
 
 ## Show the Files of a Form
 
