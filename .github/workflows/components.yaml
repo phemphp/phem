@@ -1,0 +1,49 @@
+name: Components
+# Runs the checks of `make test-ui`: phemc check on the Base UI components and their examples, and
+# the retrieval eval of phemc search. The search also reads the docs, so a change only in docs/ can
+# break the eval. It has its own workflow because tests.yaml does not run for such a change.
+on:
+  push:
+    branches: [main]
+    paths: &paths
+      - "src/**"
+      - "examples/ui/**"
+      - "tests/Ui/**"
+      - "docs/**"
+      - "compiler/**"
+      - "composer.json"
+      - ".github/workflows/components.yaml"
+  pull_request:
+    paths: *paths
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  components:
+    name: Check the components and the search
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            compiler/target
+          key: cargo-${{ runner.os }}-${{ hashFiles('compiler/Cargo.lock') }}
+          restore-keys: cargo-${{ runner.os }}-
+      - name: Build phemc
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          cargo build --release --locked --manifest-path compiler/Cargo.toml -p phemc-cli
+      - name: Check the components and their examples
+        run: compiler/target/release/phemc check tests/Ui/app/src --examples-of phem/phem
+      - name: Run the retrieval eval of the search
+        if: ${{ !cancelled() }}
+        run: compiler/target/release/phemc search --eval tests/Ui/retrieval.yaml --src tests/Ui/app/src
