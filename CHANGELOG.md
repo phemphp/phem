@@ -8,6 +8,8 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- A page with much markup next to a long component renders faster: its time grows with the size of its HTML,
+  not with the square of it. A table of 1,600 rows next to a list of 1,600 items took 870 ms, and takes 5 ms now.
 - Fix: the Tree-sitter grammar (Zed, Neovim, Helix) read a heredoc or a nowdoc of a `.phem` file with a memory
   error, and it could crash the editor. The Zed extension pins the fixed grammar.
 - The Grammar workflow runs `make test-grammar` when a `.phem` file, the grammar or the Zed queries change.
