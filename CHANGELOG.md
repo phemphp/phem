@@ -20,6 +20,13 @@ that break the code of an application start with **Breaking**.
   element. A swipe of a left or right `Drawer` starts only when its content cannot scroll that way.
 - Fix: the arrow of a `NavigationMenu` points to the center of its trigger. It was 1 px to the side.
 - The close button of a modal route (`phem:modal`) is on the left in a right-to-left page.
+- Docs: `Drawer` is also the Sheet of shadcn/ui. The Base UI guide (`docs/ui.md`) shows how to open a sheet
+  from each side with `swipeDirection`, and the Drawer page has a new "Sides" example with one sheet for each
+  side.
+- Docs: the classes for headings, paragraphs, lists, quotes and other text, in "Style Your Text" of the Base UI
+  guide. They follow the Typography page of shadcn/ui. There is no Typography component.
+- Fix: a `Drawer` at the top or at the bottom with no `DrawerViewport` is as high as its content. It took almost
+  the full height of the screen.
 
 ## 0.37.0 (2026-12-27)
 

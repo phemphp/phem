@@ -84,8 +84,9 @@ These are new in shadcn. Read each page first, because the anatomy can change. T
 
 These items are in the shadcn list, but they are possibly not components for Phem UI.
 
-- [ ] **Typography** (`typography`): shadcn gives only classes, no component. Option: a "Typography" section in `docs/ui.md` with the classes.
-- [ ] **Sheet** (`sheet`): `Drawer` has the alias "sheet" and a `swipeDirection` for each edge. Option: document `Drawer` as the Sheet, with one example for each side.
+- [x] **Typography** (`typography`): shadcn gives only classes, no component. The classes are in "Style Your Text" in `docs/ui.md`.
+- [x] **Direction** (`direction`): a React provider for RTL. Phem UI uses the native `dir` attribute. See "Support Right-to-Left Languages" in `docs/ui.md`.
+- [x] **Sheet** (`sheet`): `Drawer` is the Sheet, with a `swipeDirection` for each edge. See "Open a Sheet From a Side" in `docs/ui.md` and the "Sides" example of `Drawer`.
 
 ## Already in Phem UI
 
@@ -98,7 +99,6 @@ These shadcn components have a Phem UI component with a different name. No work 
 | Input OTP | `OTPField` |
 | Data Table | `Table` + `Pagination` + `CheckboxGroup` (see "Build a Data Table" in `docs/ui.md`) |
 | Toggle Group | `ToggleGroup` (in `Toggle.phem`) |
-| Direction | the native `dir` attribute (see "Support Right-to-Left Languages" in `docs/ui.md`) |
 
 The other 32 shadcn components have the same name in Phem UI: Accordion, Alert Dialog, Avatar,
 Breadcrumb, Button, Calendar, Carousel, Checkbox, Collapsible, Combobox, Context Menu, Dialog,

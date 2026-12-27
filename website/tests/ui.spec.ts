@@ -266,6 +266,10 @@ test('shows a toast of a preview in the corner of the window, and keeps the page
     const toast = app.locator('[data-phem-toast]');
     await expect(toast).toBeVisible({ timeout: 30_000 });
     await expect(frame).toHaveClass(/ui-demo__frame--overlay/);
+
+    // The toast slides in from below the window: wait for its place before the measure.
+    await expect(toast).not.toHaveAttribute('data-starting-style');
+    await toast.evaluate((el) => Promise.allSettled(el.getAnimations().map((animation) => animation.finished)));
     const viewport = page.viewportSize()!;
     const box = (await toast.boundingBox())!;
     expect(box.x + box.width).toBeGreaterThan(viewport.width - 100);
