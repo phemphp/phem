@@ -30,18 +30,26 @@ final class FrankenPhpPublisher implements StreamPublisher
     /**
      * An error does not fail the request: the logger gets it.
      */
-    public function publish(array $topics, string $data, bool $private): void
+    public function publish(array $groups): void
+    {
+        // mercure_publish() does not wait for a server: one update after the other.
+        foreach (array_merge(...$groups) as $update) {
+            $this->publishUpdate($update);
+        }
+    }
+
+    private function publishUpdate(StreamUpdate $update): void
     {
         if (!\function_exists('mercure_publish')) {
-            $this->logger?->error('Phem publishes the streams with the Mercure hub of FrankenPHP, but mercure_publish() does not exist: run the application with FrankenPHP, with the `mercure` directive in its Caddyfile. With another server (PHP-FPM), in a worker or in a command, set the phem.mercure.publisher_key and phem.mercure.publish_url options: Phem then publishes with the HTTP API of the hub. The streams to {topics} are lost.', ['topics' => implode(', ', $topics)]);
+            $this->logger?->error('Phem publishes the streams with the Mercure hub of FrankenPHP, but mercure_publish() does not exist: run the application with FrankenPHP, with the `mercure` directive in its Caddyfile. With another server (PHP-FPM), in a worker or in a command, set the phem.mercure.publisher_key and phem.mercure.publish_url options: Phem then publishes with the HTTP API of the hub. The streams to {topics} are lost.', ['topics' => implode(', ', $update->topics)]);
 
             return;
         }
 
         try {
-            mercure_publish($topics, $data, $private);
+            mercure_publish($update->topics, $update->data, $update->private);
         } catch (\Throwable $e) {
-            $this->logger?->error('Phem could not publish the streams to {topics}: {message}', ['topics' => implode(', ', $topics), 'message' => $e->getMessage(), 'exception' => $e]);
+            $this->logger?->error('Phem could not publish the streams to {topics}: {message}', ['topics' => implode(', ', $update->topics), 'message' => $e->getMessage(), 'exception' => $e]);
         }
     }
 }

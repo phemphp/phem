@@ -163,6 +163,8 @@ A refresh comes from a push, not from the user, so Phem protects unsaved work. I
 
 The event body is larger than `phem.max_event_size` (1 MB by default, `0` for no limit). The body includes the page's state, so a large state is the usual cause. The browser gzips bodies, but the server checks the size after decompressing.
 
+The fields of a form count too. PHP's `max_input_vars` doesn't apply to an event, so a form can send more than 1,000 fields as long as they fit in this size.
+
 ### The State of the Page Is Too Large
 
 Every event must be able to carry the full state, in case the [state cache](#an-event-makes-two-requests) has lost it. When the state can't fit, Phem throws a `LogicException` in debug mode and logs an error in production. The message names the page, the state's size, and its largest entry.

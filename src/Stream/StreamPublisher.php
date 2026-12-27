@@ -14,15 +14,18 @@ declare(strict_types=1);
 namespace Phem\Stream;
 
 /**
- * Sends an update to the subscribers of its topics (the Mercure hub of FrankenPHP, see
+ * Sends updates to the subscribers of their topics (the Mercure hub of FrankenPHP, see
  * FrankenPhpPublisher).
  */
 interface StreamPublisher
 {
     /**
-     * @param list<string> $topics
-     * @param string       $data    the Turbo Streams
-     * @param bool         $private whether only the subscribers with a token for a topic get it
+     * The updates of a group can go at the same time, in any order. A group goes after the groups
+     * before it.
+     *
+     * An error does not fail the work that published: an implementation logs it.
+     *
+     * @param list<list<StreamUpdate>> $groups
      */
-    public function publish(array $topics, string $data, bool $private): void;
+    public function publish(array $groups): void;
 }

@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace Phem\Stream;
 
+use Phem\Http\ParallelRequests;
 use Psr\Log\LoggerInterface;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 
@@ -28,7 +29,7 @@ final class HubPublisher implements StreamPublisher
      * @param string $url     the URL of the hub for the server (`http://localhost:8080/.well-known/mercure`)
      * @param string $key     the publisher key of the hub
      * @param string $issuer  the issuer of the hub configuration
-     * @param float  $timeout the seconds to wait for the hub: the publish runs before the response
+     * @param float  $timeout the seconds to wait for the hub, for all the updates: the publish runs before the response
      */
     public function __construct(
         private readonly HttpClientInterface $client,
@@ -41,27 +42,36 @@ final class HubPublisher implements StreamPublisher
     }
 
     /**
-     * An error does not fail the work that published: the logger gets it.
+     * The updates of a group go at the same time: a hub that does not answer does not keep the
+     * request of the user (and a worker) longer than the timeout, also with many topics.
      */
-    public function publish(array $topics, string $data, bool $private): void
+    public function publish(array $groups): void
+    {
+        $requests = new ParallelRequests($this->client);
+        $end = microtime(true) + $this->timeout;
+
+        foreach ($groups as $updates) {
+            foreach ($requests->send(array_map($this->request(...), $updates), $end - microtime(true)) as $i => $e) {
+                $this->logger?->error('Phem could not publish the streams to {topics} with the hub at {url}: {message}', ['topics' => implode(', ', $updates[$i]->topics), 'url' => $this->url, 'message' => $e->getMessage(), 'exception' => $e]);
+            }
+        }
+    }
+
+    /**
+     * @return array{0: string, 1: string, 2: array<string, mixed>}
+     */
+    private function request(StreamUpdate $update): array
     {
         $body = implode('&', [
-            ...array_map(static fn (string $topic): string => 'topic='.rawurlencode($topic), $topics),
-            'data='.rawurlencode($data),
-            ...($private ? ['private=on'] : []),
+            ...array_map(static fn (string $topic): string => 'topic='.rawurlencode($topic), $update->topics),
+            'data='.rawurlencode($update->data),
+            ...($update->private ? ['private=on'] : []),
         ]);
 
-        try {
-            $this->client->request('POST', $this->url, [
-                'headers' => ['Authorization' => 'Bearer '.$this->token(), 'Content-Type' => 'application/x-www-form-urlencoded'],
-                'body' => $body,
-                // A hub that does not answer does not keep the request of the user (and a worker).
-                'timeout' => $this->timeout,
-                'max_duration' => $this->timeout,
-            ])->getContent();
-        } catch (\Throwable $e) {
-            $this->logger?->error('Phem could not publish the streams to {topics} with the hub at {url}: {message}', ['topics' => implode(', ', $topics), 'url' => $this->url, 'message' => $e->getMessage(), 'exception' => $e]);
-        }
+        return ['POST', $this->url, [
+            'headers' => ['Authorization' => 'Bearer '.$this->token(), 'Content-Type' => 'application/x-www-form-urlencoded'],
+            'body' => $body,
+        ]];
     }
 
     private function token(): string

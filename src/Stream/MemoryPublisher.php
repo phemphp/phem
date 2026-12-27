@@ -23,9 +23,11 @@ final class MemoryPublisher implements StreamPublisher
      */
     private array $updates = [];
 
-    public function publish(array $topics, string $data, bool $private): void
+    public function publish(array $groups): void
     {
-        $this->updates[] = ['topics' => $topics, 'data' => $data, 'private' => $private, 'time' => microtime(true)];
+        foreach (array_merge(...$groups) as $update) {
+            $this->updates[] = ['topics' => $update->topics, 'data' => $update->data, 'private' => $update->private, 'time' => microtime(true)];
+        }
     }
 
     /**

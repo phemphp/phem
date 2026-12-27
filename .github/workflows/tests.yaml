@@ -154,6 +154,12 @@ jobs:
             e2e.cache-from=type=gha,scope=e2e
             e2e.output=type=docker
             e2e.tags=phem-e2e
+      # importmap:install downloads only the packages that are not there: jsDelivr can refuse the
+      # address of a runner (403), and a job with the cache does not ask it.
+      - uses: actions/cache@v6
+        with:
+          path: e2e/assets/vendor
+          key: importmap-e2e-${{ hashFiles('e2e/importmap.php') }}
       # The entrypoint of the image builds phemc: this job has the phemc of the first job.
       - name: Run the e2e tests
         env:

@@ -89,8 +89,8 @@ final class Streams implements ResetInterface
     }
 
     /**
-     * Publishes the streams that wait, one update for each topic, in their order. The toasts go
-     * last, in their own updates: a browser gets the refreshes of all the topics before a toast,
+     * Publishes the streams that wait, one update for each topic. The toasts go last, in their
+     * own updates: a browser gets the refreshes of all the topics before a toast,
      * also the refreshes of an entity change after the handler, so the toast waits for them (see
      * PageToasts). Phem calls it at the end of a request, of a command, and of a message
      * of a Messenger worker: call it in another long process.
@@ -122,10 +122,13 @@ final class Streams implements ResetInterface
 
         $this->queue = [];
 
-        foreach ([$updates, $toasts] as $group) {
-            foreach ($group as $topic => $data) {
-                $this->publisher->publish([$topic], $data, $this->private);
-            }
+        $groups = [];
+        foreach (array_filter([$updates, $toasts]) as $group) {
+            $groups[] = array_map(fn (string $topic, string $data): StreamUpdate => new StreamUpdate([$topic], $data, $this->private), array_keys($group), $group);
+        }
+
+        if ([] !== $groups) {
+            $this->publisher->publish($groups);
         }
     }
 

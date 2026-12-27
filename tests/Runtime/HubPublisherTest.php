@@ -16,6 +16,8 @@ namespace Phem\Tests\Runtime;
 use Phem\Stream\HubPublisher;
 use Phem\Stream\MemoryPublisher;
 use Phem\Stream\SapiPublisher;
+use Phem\Stream\StreamUpdate;
+use Phem\Tests\Fixtures\RecordingLogger;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
@@ -27,13 +29,13 @@ final class HubPublisherTest extends TestCase
         $response = new MockResponse('urn:uuid:1');
         $client = new MockHttpClient($response);
 
-        new HubPublisher($client, 'http://hub/.well-known/mercure', 'key')->publish(['phem:a', 'phem:*'], '<turbo-stream>', true);
+        new HubPublisher($client, 'http://hub/.well-known/mercure', 'key')->publish([[new StreamUpdate(['phem:a', 'phem:*'], '<turbo-stream>', true)]]);
 
         self::assertSame('POST', $response->getRequestMethod());
         self::assertSame('http://hub/.well-known/mercure', $response->getRequestUrl());
         self::assertSame('topic=phem%3Aa&topic=phem%3A%2A&data=%3Cturbo-stream%3E&private=on', $response->getRequestOptions()['body']);
-        self::assertSame(2.0, $response->getRequestOptions()['timeout'], 'a hub that does not answer does not keep the request');
-        self::assertSame(2.0, $response->getRequestOptions()['max_duration']);
+        self::assertEqualsWithDelta(2.0, $response->getRequestOptions()['timeout'], 1.0, 'a hub that does not answer does not keep the request');
+        self::assertSame($response->getRequestOptions()['timeout'], $response->getRequestOptions()['max_duration']);
 
         $authorization = array_values(preg_grep('/^Authorization: Bearer /', $response->getRequestOptions()['headers']) ?: [''])[0];
         [$header, $payload, $signature] = explode('.', substr($authorization, \strlen('Authorization: Bearer '))) + ['', '', ''];
@@ -48,11 +50,48 @@ final class HubPublisherTest extends TestCase
 
     public function testAnErrorOfTheHubDoesNotFailTheWork(): void
     {
-        $client = new MockHttpClient(new MockResponse('', ['http_code' => 401]));
+        $logger = new RecordingLogger();
+        $client = new MockHttpClient([new MockResponse('', ['http_code' => 401]), new MockResponse('urn:uuid:1')]);
 
-        new HubPublisher($client, 'http://hub/.well-known/mercure', 'key')->publish(['phem:a'], 'data', false);
+        new HubPublisher($client, 'http://hub/.well-known/mercure', 'key', logger: $logger)->publish([[new StreamUpdate(['phem:a'], 'data'), new StreamUpdate(['phem:b'], 'data')]]);
 
-        $this->addToAssertionCount(1);
+        self::assertCount(1, $logger->logs);
+        self::assertStringStartsWith('error: Phem could not publish the streams to phem:a with the hub at http://hub/.well-known/mercure: ', $logger->logs[0]);
+        self::assertSame(2, $client->getRequestsCount());
+    }
+
+    public function testTheUpdatesOfAGroupGoAtTheSameTimeAndTheNextGroupAfterThem(): void
+    {
+        /** @var \ArrayObject<int, string> $steps */
+        $steps = new \ArrayObject();
+        $client = new MockHttpClient(static function (string $method, string $url, array $options) use ($steps): MockResponse {
+            $topic = substr($options['body'], \strlen('topic=phem%3A'), 1);
+            $steps[] = 'request '.$topic;
+
+            return new MockResponse((static function () use ($steps, $topic): \Generator {
+                $steps[] = 'answer '.$topic;
+
+                yield 'urn:uuid:1';
+            })());
+        });
+
+        new HubPublisher($client, 'http://hub/.well-known/mercure', 'key')->publish([
+            [new StreamUpdate(['phem:a'], 'refresh'), new StreamUpdate(['phem:b'], 'refresh')],
+            [new StreamUpdate(['phem:c'], 'toast')],
+        ]);
+
+        self::assertSame(['request a', 'request b', 'answer a', 'answer b', 'request c', 'answer c'], $steps->getArrayCopy());
+    }
+
+    public function testAHubThatTookAllTheTimeGetsNoMoreRequests(): void
+    {
+        $logger = new RecordingLogger();
+        $client = new MockHttpClient(new MockResponse('urn:uuid:1'));
+
+        new HubPublisher($client, 'http://hub/.well-known/mercure', 'key', logger: $logger, timeout: 0.0)->publish([[new StreamUpdate(['phem:a'], 'data')]]);
+
+        self::assertSame(0, $client->getRequestsCount());
+        self::assertSame(['error: Phem could not publish the streams to phem:a with the hub at http://hub/.well-known/mercure: No time is left for the request.'], $logger->logs);
     }
 
     public function testTheCliPublishesWithTheHub(): void
@@ -60,8 +99,8 @@ final class HubPublisherTest extends TestCase
         $request = new MemoryPublisher();
         $cli = new MemoryPublisher();
 
-        new SapiPublisher($request, $cli, 'cli')->publish(['phem:a'], 'worker', false);
-        new SapiPublisher($request, $cli, 'frankenphp')->publish(['phem:a'], 'request', false);
+        new SapiPublisher($request, $cli, 'cli')->publish([[new StreamUpdate(['phem:a'], 'worker')]]);
+        new SapiPublisher($request, $cli, 'frankenphp')->publish([[new StreamUpdate(['phem:a'], 'request')]]);
 
         self::assertSame('worker', $cli->updates()[0]['data']);
         self::assertSame('request', $request->updates()[0]['data']);
