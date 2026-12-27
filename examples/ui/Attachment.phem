@@ -1,0 +1,348 @@
+<?phem
+
+namespace Phem\Ui\Examples;
+
+use Phem\Attribute\{Component, MapUploadedFile, State};
+use Phem\{Node, Reply};
+use Phem\Ui\{Button, Dialog, Progress};
+use Symfony\Component\HttpFoundation\File\UploadedFile;
+
+use function Phem\Ui\{Attachment, AttachmentAction, AttachmentActions, AttachmentContent, AttachmentDescription, AttachmentGroup, AttachmentMedia, AttachmentTitle, AttachmentTrigger, DialogClose, DialogDescription, DialogPopup, DialogTitle, FileIcon, InputGroup, InputGroupAddon, InputGroupButton, InputGroupTextarea, ProgressIndicator, ProgressTrack, Spinner, WarningIcon, XIcon};
+
+/**
+ * A file or an image of a message or of a form, with its name, its details and its actions.
+ */
+#[Component]
+function AttachmentHeroDemo(): Node
+{
+    return (
+        <Attachment className="w-full max-w-sm">
+            <AttachmentMedia><FileIcon /></AttachmentMedia>
+            <AttachmentContent>
+                <AttachmentTitle>sales-dashboard.pdf</AttachmentTitle>
+                <AttachmentDescription>PDF · 2.4 MB</AttachmentDescription>
+            </AttachmentContent>
+            <AttachmentActions>
+                <AttachmentAction aria-label="Remove sales-dashboard.pdf"><XIcon /></AttachmentAction>
+            </AttachmentActions>
+        </Attachment>
+    );
+}
+
+/**
+ * Image: with `variant="image"`, an `<img>` fills the media. With `orientation="vertical"`, the media is
+ * above the text.
+ */
+#[Component]
+function AttachmentImageDemo(): Node
+{
+    return (
+        <div className="flex w-full max-w-sm flex-col items-start gap-4">
+            <Attachment>
+                <AttachmentMedia variant="image">
+                    <img src="https://images.unsplash.com/photo-1619615391095-dfa29e1672ef?q=80&w=448&h=300" alt="" />
+                </AttachmentMedia>
+                <AttachmentContent>
+                    <AttachmentTitle>station.jpg</AttachmentTitle>
+                    <AttachmentDescription>JPG · 940 KB</AttachmentDescription>
+                </AttachmentContent>
+            </Attachment>
+            <Attachment orientation="vertical">
+                <AttachmentMedia variant="image">
+                    <img src="https://images.unsplash.com/photo-1619615391095-dfa29e1672ef?q=80&w=448&h=300" alt="" />
+                </AttachmentMedia>
+                <AttachmentContent>
+                    <AttachmentTitle>station.jpg</AttachmentTitle>
+                    <AttachmentDescription>JPG · 940 KB</AttachmentDescription>
+                </AttachmentContent>
+                <AttachmentActions>
+                    <AttachmentAction aria-label="Remove station.jpg"><XIcon /></AttachmentAction>
+                </AttachmentActions>
+            </Attachment>
+        </div>
+    );
+}
+
+/**
+ * States: `state` shows the step of the upload. Write the step in the description too, for a user who
+ * does not see the look.
+ */
+#[Component]
+function AttachmentStatesDemo(): Node
+{
+    return (
+        <div className="flex w-full max-w-sm flex-col gap-3">
+            <Attachment state="idle" className="w-full">
+                <AttachmentMedia><FileIcon /></AttachmentMedia>
+                <AttachmentContent>
+                    <AttachmentTitle>notes.md</AttachmentTitle>
+                    <AttachmentDescription>Ready to upload</AttachmentDescription>
+                </AttachmentContent>
+            </Attachment>
+            <Attachment state="uploading" className="w-full">
+                <AttachmentMedia><Spinner aria-hidden="true" role={{ null }} aria-label={{ null }} /></AttachmentMedia>
+                <AttachmentContent>
+                    <AttachmentTitle>interview.mp4</AttachmentTitle>
+                    <AttachmentDescription role="status">Uploading · 64%</AttachmentDescription>
+                </AttachmentContent>
+                <AttachmentActions>
+                    <AttachmentAction aria-label="Cancel the upload of interview.mp4"><XIcon /></AttachmentAction>
+                </AttachmentActions>
+                <Progress value={{ 64 }} aria-label="Upload of interview.mp4" className="basis-full">
+                    <ProgressTrack><ProgressIndicator /></ProgressTrack>
+                </Progress>
+            </Attachment>
+            <Attachment state="processing" className="w-full">
+                <AttachmentMedia><FileIcon /></AttachmentMedia>
+                <AttachmentContent>
+                    <AttachmentTitle>customers.csv</AttachmentTitle>
+                    <AttachmentDescription role="status">Reading 1,204 rows</AttachmentDescription>
+                </AttachmentContent>
+            </Attachment>
+            <Attachment state="error" className="w-full">
+                <AttachmentMedia><WarningIcon /></AttachmentMedia>
+                <AttachmentContent>
+                    <AttachmentTitle>backup.zip</AttachmentTitle>
+                    <AttachmentDescription>The file is larger than 10 MB</AttachmentDescription>
+                </AttachmentContent>
+                <AttachmentActions>
+                    <AttachmentAction className="px-2">Retry</AttachmentAction>
+                    <AttachmentAction aria-label="Remove backup.zip"><XIcon /></AttachmentAction>
+                </AttachmentActions>
+            </Attachment>
+            <Attachment state="done" className="w-full">
+                <AttachmentMedia><FileIcon /></AttachmentMedia>
+                <AttachmentContent>
+                    <AttachmentTitle>invoice.pdf</AttachmentTitle>
+                    <AttachmentDescription>PDF · 120 KB</AttachmentDescription>
+                </AttachmentContent>
+            </Attachment>
+        </div>
+    );
+}
+
+/**
+ * Sizes: `size` is `default`, `sm` or `xs`.
+ */
+#[Component]
+function AttachmentSizesDemo(): Node
+{
+    return (
+        <div className="flex w-full max-w-sm flex-col items-start gap-3">
+            <Attachment>
+                <AttachmentMedia><FileIcon /></AttachmentMedia>
+                <AttachmentContent>
+                    <AttachmentTitle>default.pdf</AttachmentTitle>
+                    <AttachmentDescription>PDF · 2.4 MB</AttachmentDescription>
+                </AttachmentContent>
+            </Attachment>
+            <Attachment size="sm">
+                <AttachmentMedia><FileIcon /></AttachmentMedia>
+                <AttachmentContent>
+                    <AttachmentTitle>small.pdf</AttachmentTitle>
+                    <AttachmentDescription>PDF · 2.4 MB</AttachmentDescription>
+                </AttachmentContent>
+            </Attachment>
+            <Attachment size="xs">
+                <AttachmentMedia><FileIcon /></AttachmentMedia>
+                <AttachmentContent>
+                    <AttachmentTitle>extra-small.pdf</AttachmentTitle>
+                </AttachmentContent>
+            </Attachment>
+        </div>
+    );
+}
+
+/**
+ * Group: an `AttachmentGroup` shows the attachments in one row. The row scrolls, and it fades at the side
+ * that has more attachments.
+ */
+#[Component]
+function AttachmentGroupDemo(): Node
+{
+    $files = ['report.pdf' => 'PDF · 2.4 MB', 'budget.xlsx' => 'XLSX · 86 KB', 'contract.docx' => 'DOCX · 310 KB', 'notes.md' => 'MD · 4 KB', 'slides.key' => 'KEY · 12 MB'];
+
+    return (
+        <AttachmentGroup aria-label="Files of the message" className="max-w-sm">
+            {% for name, details in files %}
+                <Attachment key={{ name }} role="listitem">
+                    <AttachmentMedia><FileIcon /></AttachmentMedia>
+                    <AttachmentContent>
+                        <AttachmentTitle>{{ name }}</AttachmentTitle>
+                        <AttachmentDescription>{{ details }}</AttachmentDescription>
+                    </AttachmentContent>
+                    <AttachmentActions>
+                        <AttachmentAction aria-label="Remove {{ name }}"><XIcon /></AttachmentAction>
+                    </AttachmentActions>
+                </Attachment>
+            {% endfor %}
+        </AttachmentGroup>
+    );
+}
+
+/**
+ * Link: with an `AttachmentTrigger`, a click on the attachment opens the file. The actions stay separate
+ * buttons.
+ */
+#[Component]
+function AttachmentLinkDemo(): Node
+{
+    return (
+        <Attachment className="w-full max-w-sm">
+            <AttachmentMedia><FileIcon /></AttachmentMedia>
+            <AttachmentContent>
+                <AttachmentTitle>research-summary.pdf</AttachmentTitle>
+                <AttachmentDescription>PDF · 1.8 MB</AttachmentDescription>
+            </AttachmentContent>
+            <AttachmentTrigger tag="a" href="#research-summary" aria-label="Open research-summary.pdf" />
+            <AttachmentActions>
+                <AttachmentAction aria-label="Remove research-summary.pdf"><XIcon /></AttachmentAction>
+            </AttachmentActions>
+        </Attachment>
+    );
+}
+
+/**
+ * Dialog: in a `Dialog`, `data-phem-dialog-target="trigger"` makes the `AttachmentTrigger` open the
+ * preview.
+ */
+#[Component]
+function AttachmentDialogDemo(): Node
+{
+    return (
+        <Dialog>
+            <Attachment orientation="vertical">
+                <AttachmentMedia variant="image">
+                    <img src="https://images.unsplash.com/photo-1619615391095-dfa29e1672ef?q=80&w=448&h=300" alt="" />
+                </AttachmentMedia>
+                <AttachmentContent>
+                    <AttachmentTitle>station.jpg</AttachmentTitle>
+                    <AttachmentDescription>JPG · 940 KB</AttachmentDescription>
+                </AttachmentContent>
+                <AttachmentTrigger data-phem-dialog-target="trigger" aria-label="Preview station.jpg" />
+            </Attachment>
+            <DialogPopup>
+                <DialogTitle>station.jpg</DialogTitle>
+                <DialogDescription>JPG · 940 KB</DialogDescription>
+                <img width="448" height="300" className="h-auto w-full" src="https://images.unsplash.com/photo-1619615391095-dfa29e1672ef?q=80&w=448&h=300" alt="Station Hofplein signage in Rotterdam, Netherlands" />
+                <DialogClose className="self-end">Close</DialogClose>
+            </DialogPopup>
+        </Dialog>
+    );
+}
+
+/**
+ * In a composer: a group of small attachments above the textarea of an `InputGroup`.
+ */
+#[Component]
+function AttachmentComposerDemo(): Node
+{
+    return (
+        <InputGroup className="max-w-sm">
+            <InputGroupAddon align="block-start">
+                <AttachmentGroup aria-label="Files to send" className="gap-2">
+                    <Attachment size="xs" role="listitem">
+                        <AttachmentMedia><FileIcon /></AttachmentMedia>
+                        <AttachmentContent><AttachmentTitle>report.pdf</AttachmentTitle></AttachmentContent>
+                        <AttachmentActions>
+                            <AttachmentAction aria-label="Remove report.pdf"><XIcon /></AttachmentAction>
+                        </AttachmentActions>
+                    </Attachment>
+                    <Attachment size="xs" role="listitem">
+                        <AttachmentMedia><FileIcon /></AttachmentMedia>
+                        <AttachmentContent><AttachmentTitle>budget.xlsx</AttachmentTitle></AttachmentContent>
+                        <AttachmentActions>
+                            <AttachmentAction aria-label="Remove budget.xlsx"><XIcon /></AttachmentAction>
+                        </AttachmentActions>
+                    </Attachment>
+                </AttachmentGroup>
+            </InputGroupAddon>
+            <InputGroupTextarea aria-label="Message" placeholder="Write a message..." />
+            <InputGroupAddon align="block-end">
+                <InputGroupButton size="sm" className="ms-auto bg-primary text-primary-foreground hover:bg-primary/90">Send</InputGroupButton>
+            </InputGroupAddon>
+        </InputGroup>
+    );
+}
+
+/**
+ * Upload: a form that shows an attachment for each file. `phem:loading` shows an attachment while the
+ * files upload, and the state of the component keeps the files that the server has.
+ */
+#[Component]
+final class AttachmentUploadDemo
+{
+    /** @var array<int, array{name: string, size: string}> The files that the server has. */
+    #[State] public array $files = [];
+
+    /** @param list<UploadedFile> $documents */
+    public function add(#[MapUploadedFile] array $documents, Reply $reply): void
+    {
+        foreach ($documents as $document) {
+            // An app moves the file to its storage here.
+            $this->files[] = ['name' => $document->getClientOriginalName(), 'size' => ceil($document->getSize() / 1000).' KB'];
+        }
+
+        $reply->clearFiles();
+    }
+
+    public function remove(int $index): void
+    {
+        unset($this->files[$index]);
+    }
+
+    public function render(): Node
+    {
+        return (
+            <form onSubmit={{ add }} className="flex w-full max-w-sm flex-col gap-3">
+                <div className="flex items-center gap-2">
+                    <input type="file" name="documents[]" multiple required aria-label="Files" className="min-w-0 flex-1 text-sm file:me-2 file:h-control file:rounded-control file:border file:border-solid file:border-input file:bg-background file:px-3 file:text-sm file:text-foreground hover:file:bg-accent" />
+                    <Button type="submit">Attach</Button>
+                </div>
+                {% for index, file in files %}
+                    <Attachment key={{ index }} size="sm" className="w-full">
+                        <AttachmentMedia><FileIcon /></AttachmentMedia>
+                        <AttachmentContent>
+                            <AttachmentTitle title={{ file.name }}>{{ file.name }}</AttachmentTitle>
+                            <AttachmentDescription>{{ file.size }}</AttachmentDescription>
+                        </AttachmentContent>
+                        <AttachmentActions>
+                            <AttachmentAction aria-label="Remove {{ file.name }}" onClick={{ remove(index) }}><XIcon /></AttachmentAction>
+                        </AttachmentActions>
+                    </Attachment>
+                {% endfor %}
+                <div phem:loading={{ add }}>
+                    <Attachment state="uploading" size="sm" className="w-full">
+                        <AttachmentMedia><FileIcon /></AttachmentMedia>
+                        <AttachmentContent>
+                            <AttachmentTitle>New files</AttachmentTitle>
+                            <AttachmentDescription role="status">Uploading</AttachmentDescription>
+                        </AttachmentContent>
+                    </Attachment>
+                </div>
+            </form>
+        );
+    }
+}
+
+/**
+ * RTL: in a right-to-left text (`dir`), the media is on the right and the actions are on the left.
+ */
+#[Component]
+function AttachmentRtlDemo(): Node
+{
+    return (
+        <div dir="rtl" className="w-full max-w-sm">
+            <Attachment className="w-full">
+                <AttachmentMedia><FileIcon /></AttachmentMedia>
+                <AttachmentContent>
+                    <AttachmentTitle>تقرير المبيعات</AttachmentTitle>
+                    <AttachmentDescription>ملف PDF بحجم 2.4 ميغابايت</AttachmentDescription>
+                </AttachmentContent>
+                <AttachmentActions>
+                    <AttachmentAction aria-label="إزالة تقرير المبيعات"><XIcon /></AttachmentAction>
+                </AttachmentActions>
+            </Attachment>
+        </div>
+    );
+}

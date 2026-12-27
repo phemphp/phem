@@ -5,7 +5,7 @@ namespace Phem\Tests\Ui\App;
 use Phem\Attribute\Component;
 use Phem\Node;
 
-use function Phem\Ui\{Alert, AlertAction, AlertDescription, AlertTitle, AspectRatio, Button, ButtonGroupSeparator, ButtonGroupText, CardAction, CardContent, CardDescription, CardFooter, CardHeader, CardTitle, CheckIcon, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyRoot, EmptyTitle, FieldsetLegend, InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput, InputGroupText, InputGroupTextarea, Item, ItemActions, ItemContent, ItemDescription, ItemFooter, ItemGroup, ItemHeader, ItemMedia, ItemSeparator, ItemTitle, Kbd, KbdGroup, Marker, MarkerContent, MarkerIcon, MenuItem, MenuPopup, MenuTrigger, MeterIndicator, MeterLabel, MeterTrack, MeterValue, ProgressIndicator, ProgressLabel, ProgressTrack, ProgressValue, Skeleton};
+use function Phem\Ui\{Alert, AlertAction, AlertDescription, AlertTitle, AspectRatio, Attachment, AttachmentAction, AttachmentActions, AttachmentContent, AttachmentDescription, AttachmentGroup, AttachmentMedia, AttachmentTitle, AttachmentTrigger, Button, ButtonGroupSeparator, ButtonGroupText, CardAction, CardContent, CardDescription, CardFooter, CardHeader, CardTitle, CheckIcon, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyRoot, EmptyTitle, FileIcon, FieldsetLegend, InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput, InputGroupText, InputGroupTextarea, Item, ItemActions, ItemContent, ItemDescription, ItemFooter, ItemGroup, ItemHeader, ItemMedia, ItemSeparator, ItemTitle, Kbd, KbdGroup, Marker, MarkerContent, MarkerIcon, MenuItem, MenuPopup, MenuTrigger, MeterIndicator, MeterLabel, MeterTrack, MeterValue, ProgressIndicator, ProgressLabel, ProgressTrack, ProgressValue, Skeleton, XIcon};
 use Phem\Ui\{ButtonGroup, Card, Field, Fieldset, Input, Menu, Meter, Orientation, Progress, Separator};
 
 #[Component]
@@ -245,5 +245,30 @@ function MarkerDemo(): Node
             <Marker id="link" tag="a" href="/files"><MarkerContent>View the files</MarkerContent></Marker>
             <Marker id="button" tag="button"><MarkerContent>Show the files</MarkerContent></Marker>
         </>
+    );
+}
+
+/** A file with a link and an action, and an image with a button, in a list. */
+#[Component]
+function AttachmentDemo(): Node
+{
+    return (
+        <AttachmentGroup aria-label="Files">
+            <Attachment id="report" role="listitem">
+                <AttachmentMedia><FileIcon /></AttachmentMedia>
+                <AttachmentContent>
+                    <AttachmentTitle>report.pdf</AttachmentTitle>
+                    <AttachmentDescription>PDF · 2.4 MB</AttachmentDescription>
+                </AttachmentContent>
+                <AttachmentTrigger tag="a" href="/report.pdf" aria-label="Open report.pdf" />
+                <AttachmentActions>
+                    <AttachmentAction aria-label="Remove report.pdf"><XIcon /></AttachmentAction>
+                </AttachmentActions>
+            </Attachment>
+            <Attachment id="photo" orientation="vertical" role="listitem">
+                <AttachmentMedia variant="image"><img src="/photo.jpg" alt="" /></AttachmentMedia>
+                <AttachmentTrigger aria-label="Preview photo.jpg" />
+            </Attachment>
+        </AttachmentGroup>
     );
 }

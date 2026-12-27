@@ -16,7 +16,7 @@ Each page shows live examples, the PHP imports you need, and the available props
 | Menus | [Command](https://phem.dev/ui/command/), [Context Menu](https://phem.dev/ui/context-menu/), [Menu](https://phem.dev/ui/menu/), [Menubar](https://phem.dev/ui/menubar/) |
 | Overlays | [Alert Dialog](https://phem.dev/ui/alert-dialog/), [Dialog](https://phem.dev/ui/dialog/), [Drawer](https://phem.dev/ui/drawer/), [Popover](https://phem.dev/ui/popover/), [Preview Card](https://phem.dev/ui/preview-card/), [Tooltip](https://phem.dev/ui/tooltip/) |
 | Layout | [Accordion](https://phem.dev/ui/accordion/), [Aspect Ratio](https://phem.dev/ui/aspect-ratio/), [Card](https://phem.dev/ui/card/), [Carousel](https://phem.dev/ui/carousel/), [Collapsible](https://phem.dev/ui/collapsible/), [Resizable](https://phem.dev/ui/resizable/), [Scroll Area](https://phem.dev/ui/scroll-area/), [Separator](https://phem.dev/ui/separator/), [Sidebar](https://phem.dev/ui/sidebar/) |
-| Data display | [Avatar](https://phem.dev/ui/avatar/), [Badge](https://phem.dev/ui/badge/), [Chart](https://phem.dev/ui/chart/), [Code Block](https://phem.dev/ui/code-block/), [Empty](https://phem.dev/ui/empty/), [Item](https://phem.dev/ui/item/), [Kbd](https://phem.dev/ui/kbd/), [Marker](https://phem.dev/ui/marker/), [Meter](https://phem.dev/ui/meter/), [Table](https://phem.dev/ui/table/) |
+| Data display | [Attachment](https://phem.dev/ui/attachment/), [Avatar](https://phem.dev/ui/avatar/), [Badge](https://phem.dev/ui/badge/), [Chart](https://phem.dev/ui/chart/), [Code Block](https://phem.dev/ui/code-block/), [Empty](https://phem.dev/ui/empty/), [Item](https://phem.dev/ui/item/), [Kbd](https://phem.dev/ui/kbd/), [Marker](https://phem.dev/ui/marker/), [Meter](https://phem.dev/ui/meter/), [Table](https://phem.dev/ui/table/) |
 | Feedback | [Alert](https://phem.dev/ui/alert/), [Progress](https://phem.dev/ui/progress/), [Skeleton](https://phem.dev/ui/skeleton/), [Spinner](https://phem.dev/ui/spinner/), [Toast](https://phem.dev/ui/toast/) |
 
 ## Set Up the Components
@@ -121,3 +121,35 @@ In a pie, the colors belong to the rows. Set them by name with `colors={{ {Chrom
 The axis starts at zero and ends at a round number. To look closely at a line whose values are far from zero, pass `min` and `max`. Keep zero for bars and areas, because their length shows the value.
 
 When the chart is too narrow for every name on the axis, it shows every second one, then every fourth. Point `field` at a shorter name in your rows to fit more of them, as in `<ChartXAxis field="short" />`. For long names, use `orientation="horizontal"`.
+
+## Show the Files of a Form
+
+An [Attachment](https://phem.dev/ui/attachment/) shows a file, but it doesn't upload it. [Your form uploads the files](forms.md#accept-file-uploads), and you render one attachment for each file that the server has:
+
+```php
+<form onSubmit={{ add }}>
+    <input type="file" name="documents[]" multiple aria-label="Files" />
+    <Button type="submit">Attach</Button>
+    {% for index, file in files %}
+        <Attachment key={{ index }}>
+            <AttachmentMedia><FileIcon /></AttachmentMedia>
+            <AttachmentContent>
+                <AttachmentTitle>{{ file.name }}</AttachmentTitle>
+                <AttachmentDescription>{{ file.size }}</AttachmentDescription>
+            </AttachmentContent>
+        </Attachment>
+    {% endfor %}
+    <div phem:loading={{ add }}>
+        <Attachment state="uploading">
+            <AttachmentContent>
+                <AttachmentTitle>New files</AttachmentTitle>
+                <AttachmentDescription role="status">Uploading</AttachmentDescription>
+            </AttachmentContent>
+        </Attachment>
+    </div>
+</form>
+```
+
+The last attachment shows only while the files upload. The `state` changes the look, so also write it in the description: screen readers don't announce the `state`.
+
+The title of a file that uploads has a moving light, and an `AttachmentGroup` fades at the side with more files. Both come from classes of the theme that you can use on your own elements: `shimmer` on a text, and `scroll-fade-x` on a row with `overflow-x-auto`. Set `--scroll-fade-size` to change the width of the fade (`2.5rem` by default).

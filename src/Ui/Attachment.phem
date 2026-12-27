@@ -1,0 +1,243 @@
+<?phem
+
+namespace Phem\Ui;
+
+use Phem\Attribute\Component;
+use Phem\Dynamic;
+use Phem\{Html, Node};
+
+/** The step of the upload of an attachment. */
+enum AttachmentState: string
+{
+    case Idle = 'idle';
+    case Uploading = 'uploading';
+    case Processing = 'processing';
+    case Error = 'error';
+    case Done = 'done';
+
+    /** The border of the state: a file that is not sent yet has a dashed border. */
+    public function classes(): string
+    {
+        return match ($this) {
+            self::Idle => 'border-dashed',
+            self::Error => 'border-destructive',
+            self::Uploading, self::Processing, self::Done => '',
+        };
+    }
+}
+
+/** The size of an attachment: the space in it, the size of its media and of its text. */
+enum AttachmentSize: string
+{
+    case Default = 'default';
+    case Sm = 'sm';
+    case Xs = 'xs';
+
+    /** The space and the text of the size. With no media, the text has more space at its sides. */
+    public function classes(): string
+    {
+        return match ($this) {
+            self::Default => 'gap-2.5 p-2 text-sm not-has-data-[slot=attachment-media]:px-3',
+            self::Sm => 'gap-2 p-1.5 text-xs not-has-data-[slot=attachment-media]:px-2.5',
+            self::Xs => 'gap-1.5 p-1 text-xs not-has-data-[slot=attachment-media]:px-2',
+        };
+    }
+}
+
+/** The look of the media of an attachment. */
+enum AttachmentMediaVariant: string
+{
+    case Icon = 'icon';
+    case Image = 'image';
+
+    /** The content of the variant: an `<img>` fills the box, and it is pale until the file is sent. */
+    public function classes(): string
+    {
+        return match ($this) {
+            self::Icon => "[&_svg:not([class*='size-'])]:size-4 group-data-[size=xs]/attachment:[&_svg:not([class*='size-'])]:size-3.5 group-data-[orientation=vertical]/attachment:[&_svg:not([class*='size-'])]:size-6",
+            self::Image => '[&_img]:size-full [&_img]:object-cover group-data-[state=uploading]/attachment:[&_img]:opacity-60 group-data-[state=processing]/attachment:[&_img]:opacity-60 group-data-[state=error]/attachment:[&_img]:opacity-60',
+        };
+    }
+}
+
+/**
+ * A file or an image of a message or of a form, with its name, its details and its actions: the
+ * Attachment of shadcn/ui (Base UI has none).
+ *
+ * It renders a `<div>` with no role, and it uploads nothing: `state` only changes its look. Write the
+ * state in the AttachmentDescription too, for example "Uploading" or the reason of an error, because a
+ * screen reader does not read the look.
+ *
+ * To open the file with a click on the attachment, add an AttachmentTrigger. For more content below the
+ * parts, for example a Progress, use `className="basis-full"` on it.
+ *
+ * In an AttachmentGroup, give each attachment `role="listitem"`.
+ *
+ * @param AttachmentState $state The step of the upload: `idle`, `uploading`, `processing`, `error` or
+ *                               `done`.
+ * @param AttachmentSize $size The size of the attachment: `default`, `sm` or `xs`.
+ * @param Orientation $orientation The place of the media: next to the text (`horizontal`) or above it
+ *                                 (`vertical`).
+ * @param ?Html $children The parts of the attachment: an AttachmentMedia, an AttachmentContent, an
+ *                        AttachmentTrigger and an AttachmentActions.
+ * @aliases file, file card, file preview, uploaded file, upload item, image attachment, document
+ */
+#[Component]
+function Attachment(
+    AttachmentState $state = AttachmentState::Done,
+    AttachmentSize $size = AttachmentSize::Default,
+    Orientation $orientation = Orientation::Horizontal,
+    ?Html $children = null,
+    mixed ...$rest,
+): Node {
+    $layout = Orientation::Vertical === $orientation
+        ? 'w-24 flex-col has-data-[slot=attachment-content]:w-32'
+        : 'w-fit flex-wrap items-center has-data-[slot=attachment-content]:min-w-[min(10rem,100%)]';
+
+    return (
+        <div
+            data-slot="attachment"
+            data-state={{ state.value }}
+            data-size={{ size.value }}
+            data-orientation={{ orientation.value }}
+            className={{ classes('group/attachment relative isolate flex max-w-full shrink-0 rounded-popup border border-border bg-card text-start font-normal text-card-foreground has-[[data-slot=attachment-trigger]:hover]:bg-accent/50', layout, size.classes(), state.classes()) }}
+            {{ ...rest }}
+        >
+            {{ children }}
+        </div>
+    );
+}
+
+/**
+ * The media of the attachment: a square with an icon, a Spinner or an image. In a vertical attachment,
+ * it is as wide as the attachment. An icon is decorative: give the `<svg>` `aria-hidden="true"`. When
+ * the AttachmentTitle names the image, give the `<img>` `alt=""`.
+ *
+ * @param AttachmentMediaVariant $variant The look of the media: `icon`, or `image` for an `<img>` that
+ *                                        fills the square.
+ * @param ?Html $children The icon, the Spinner or the image.
+ */
+#[Component]
+function AttachmentMedia(AttachmentMediaVariant $variant = AttachmentMediaVariant::Icon, ?Html $children = null, mixed ...$rest): Node
+{
+    return (
+        <div
+            data-slot="attachment-media"
+            data-variant={{ variant.value }}
+            className={{ classes('flex aspect-square w-10 shrink-0 items-center justify-center overflow-hidden rounded-control bg-muted text-foreground group-data-[size=sm]/attachment:w-8 group-data-[size=xs]/attachment:w-7 group-data-[orientation=vertical]/attachment:w-full group-data-[state=error]/attachment:bg-destructive/10 group-data-[state=error]/attachment:text-destructive [&_svg]:pointer-events-none', variant.classes()) }}
+            {{ ...rest }}
+        >
+            {{ children }}
+        </div>
+    );
+}
+
+/**
+ * The text of the attachment, in a column. It takes the free width.
+ *
+ * @param ?Html $children The parts of the content: an AttachmentTitle and an AttachmentDescription.
+ */
+#[Component]
+function AttachmentContent(?Html $children = null, mixed ...$rest): Node
+{
+    return <div data-slot="attachment-content" className={{ classes('flex min-w-0 flex-1 flex-col gap-0.5 leading-tight group-data-[orientation=vertical]/attachment:w-full group-data-[orientation=vertical]/attachment:flex-none') }} {{ ...rest }}>{{ children }}</div>;
+}
+
+/**
+ * The name of the file, on one line. A long name is cut: to show all of it on hover, give it a `title`.
+ * While the state of the attachment is `uploading` or `processing`, a light moves over the text, except
+ * for a user who asks for less motion.
+ *
+ * @param ?Html $children The name of the file.
+ */
+#[Component]
+function AttachmentTitle(?Html $children = null, mixed ...$rest): Node
+{
+    return <span data-slot="attachment-title" className={{ classes('block max-w-full truncate font-medium group-data-[state=processing]/attachment:shimmer group-data-[state=uploading]/attachment:shimmer') }} {{ ...rest }}>{{ children }}</span>;
+}
+
+/**
+ * The details of the file on one line, for example its type and its size, or the state of the upload.
+ * For a state that changes, add `role="status"`: a screen reader then reads the new text.
+ *
+ * @param ?Html $children The text of the description.
+ */
+#[Component]
+function AttachmentDescription(?Html $children = null, mixed ...$rest): Node
+{
+    return <span data-slot="attachment-description" className={{ classes('block max-w-full truncate text-xs leading-tight text-muted-foreground group-data-[state=error]/attachment:text-destructive') }} {{ ...rest }}>{{ children }}</span>;
+}
+
+/**
+ * The actions at the end of the attachment. In a vertical attachment, they are in the top corner of the
+ * media, or below the text when it has no media. They stay above an AttachmentTrigger, so the user can click them.
+ *
+ * @param ?Html $children The AttachmentAction parts.
+ */
+#[Component]
+function AttachmentActions(?Html $children = null, mixed ...$rest): Node
+{
+    return <div data-slot="attachment-actions" className={{ classes('relative z-20 flex shrink-0 items-center gap-0.5 group-data-[orientation=vertical]/attachment:gap-1 group-data-[orientation=vertical]/attachment:self-end group-data-[orientation=vertical]/attachment:group-has-data-[slot=attachment-media]/attachment:absolute group-data-[orientation=vertical]/attachment:group-has-data-[slot=attachment-media]/attachment:end-3 group-data-[orientation=vertical]/attachment:group-has-data-[slot=attachment-media]/attachment:top-3') }} {{ ...rest }}>{{ children }}</div>;
+}
+
+/**
+ * An action of the attachment: a small Button with an icon or a short text. An icon button needs an
+ * `aria-label` with the name of the file, for example "Remove report.pdf". It has no border next to the
+ * text, and it has one over the media of a vertical attachment.
+ *
+ * @param ?Html $children The icon or the text of the button.
+ */
+#[Component]
+function AttachmentAction(?Html $children = null, mixed ...$rest): Node
+{
+    return <Button data-slot="attachment-action" className={{ classes('h-6 min-w-6 gap-1 border-transparent bg-transparent px-1 text-xs group-data-[orientation=vertical]/attachment:border-input group-data-[orientation=vertical]/attachment:bg-background group-data-[orientation=vertical]/attachment:hover:bg-accent') }} {{ ...rest }}>{{ children }}</Button>;
+}
+
+/**
+ * A button or a link over the full attachment, below its actions. It has no text: give it an
+ * `aria-label`, for example "Open report.pdf". Put it before the AttachmentActions, so that the Tab key
+ * goes to it first.
+ *
+ * For a link to the file, use `tag="a"` with `href`. For a Dialog around the attachment, give it
+ * `data-phem-dialog-target="trigger"`.
+ *
+ * @param string $tag The element of the trigger: `button`, or `a` for a link.
+ */
+#[Component]
+function AttachmentTrigger(string $tag = 'button', mixed ...$rest): Node
+{
+    return (
+        <Dynamic
+            data-slot="attachment-trigger"
+            tag={{ tag }}
+            type={{ 'button' === tag ? 'button' : null }}
+            className={{ classes('absolute -inset-px z-10 rounded-[inherit] border-0 bg-transparent p-0 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring') }}
+            {{ ...rest }}
+        />
+    );
+}
+
+/**
+ * A list of attachments in one row (`role="list"`). When the attachments are wider than the row, it
+ * scrolls, and it fades at the side that has more attachments.
+ *
+ * Give each Attachment `role="listitem"`, and label the list with `aria-label`. When the attachments
+ * have no trigger and no actions, add `tabindex="0"`, so that the arrow keys can scroll the list. To
+ * show all the attachments on more lines, use `className="flex-wrap"`.
+ *
+ * @param ?Html $children The Attachment parts.
+ */
+#[Component]
+function AttachmentGroup(?Html $children = null, mixed ...$rest): Node
+{
+    return (
+        <div
+            data-slot="attachment-group"
+            role="list"
+            className={{ classes('flex w-full min-w-0 snap-x snap-mandatory scroll-px-10 scroll-fade-x gap-3 overflow-x-auto overscroll-x-contain focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring **:data-[slot=attachment]:snap-start') }}
+            {{ ...rest }}
+        >
+            {{ children }}
+        </div>
+    );
+}
