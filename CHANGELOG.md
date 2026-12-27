@@ -8,7 +8,8 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
-- Fix: the Tree-sitter grammar (Neovim, Helix) crashed on a `.phem` file with a heredoc or a nowdoc.
+- Fix: the Tree-sitter grammar (Zed, Neovim, Helix) read a heredoc or a nowdoc of a `.phem` file with a memory
+  error, and it could crash the editor. The Zed extension pins the fixed grammar.
 - The Grammar workflow runs `make test-grammar` when a `.phem` file, the grammar or the Zed queries change.
   `make test-grammar` now fails when the parser crashes. It passed before.
 - `Chart` has two new types. `type="radar"` draws a web with a corner for each row, and `type="radial"` draws a
