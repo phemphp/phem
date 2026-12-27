@@ -736,8 +736,9 @@ final class Renderer implements ResetInterface
         }
 
         $own = OwnHtml::of($html, $fiber->children);
-        // The state of a persistent fiber is in the hash of its own HTML (see PersistentLayout).
-        $fiber->ownHtml[$tree->pass] = $own.($this->persistent?->mark($tree, $fiber) ?? '');
+        // The state of a persistent fiber (see PersistentLayout) and the broadcast keys are in the
+        // hash of its own HTML: they are attributes of its element.
+        $fiber->ownHtml[$tree->pass] = $own.($this->persistent?->mark($tree, $fiber) ?? '').$fiber->broadcastAttribute();
 
         if (null !== $fiber->instance) {
             $this->checkFeeds($fiber, $fiber->instance);

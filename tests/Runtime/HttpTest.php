@@ -19,6 +19,7 @@ use Phem\Dom\TailwindClassMerger;
 use Phem\Http\TurboStreams;
 use Phem\Rendering\Fiber;
 use Phem\Rendering\RootElement;
+use Phem\Rendering\Tree;
 use Phem\State\PageState;
 use PHPUnit\Framework\TestCase;
 use TalesFromADev\TailwindMerge\TailwindMerge;
@@ -27,10 +28,13 @@ final class HttpTest extends TestCase
 {
     public function testTurboStreamsMorphTheFibers(): void
     {
-        $fiber = new Fiber('phem1', '/A#0', 'A');
+        $tree = new Tree();
+        $tree->begin();
+        $fiber = $tree->fiber('phem1', static fn (): Fiber => new Fiber('phem1', '/A#0', 'A'));
+        $fiber->begin($tree->pass);
         $fiber->rendered('<b>x</b>');
 
-        self::assertSame('<turbo-stream action="replace" method="morph" targets="[data-phem-c=phem1]"><template><b data-phem-c="phem1">x</b></template></turbo-stream>', new TurboStreams()->updates([$fiber]));
+        self::assertSame('<turbo-stream action="replace" method="morph" targets="[data-phem-c=phem1]"><template><b data-phem-c="phem1">x</b></template></turbo-stream>', new TurboStreams()->updates($tree, $tree->shape));
     }
 
     public function testPageStateKeepsTheRouteValuesInThePathKey(): void

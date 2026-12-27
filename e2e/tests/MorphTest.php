@@ -61,4 +61,25 @@ final class MorphTest extends E2eTestCase
         expect($page->getByRole('radio', ['name' => 'red']))->toBeChecked();
         self::assertSame(['2026-12-20', '2026-12-24'], $page->locator('#days')->evaluate('(select) => [...select.selectedOptions].map((option) => option.value)'));
     }
+
+    public function testAComponentWithTheSameHtmlKeepsItsElement(): void
+    {
+        $page = $this->visit('/morph/unchanged');
+        $this->waitForControllers($page);
+
+        $page->getByText('More')->click();
+        expect($page->locator('#block-details details'))->toHaveAttribute('open', '');
+
+        $page->getByLabel('Name')->fill('Barbara');
+        $page->getByRole('button', ['name' => 'Add'])->click();
+
+        // Two renders in one answer: the handler adds the person, then the listener counts.
+        expect($page->locator('output'))->toHaveText('1');
+        self::assertSame(['Hi Ada', 'Hi Barbara', 'Hi Grace', 'Hi Linus'], $page->evaluate('() => [...document.querySelectorAll("#people li")].map((li) => li.textContent)'));
+
+        // The answer has no HTML for the details: the browser keeps what the user opened.
+        expect($page->locator('#block-details details'))->toHaveAttribute('open', '');
+        // A field with no `phem:bind` gets the value of the server render, as before the submit.
+        expect($page->getByLabel('Name'))->toHaveValue('');
+    }
 }

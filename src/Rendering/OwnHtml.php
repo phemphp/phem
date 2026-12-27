@@ -15,6 +15,8 @@ namespace Phem\Rendering;
 
 /**
  * The own HTML of a fiber: its HTML with a short placeholder in the place of each child fiber.
+ * The same for the HTML that goes to the browser, with the placeholders of the fibers that the
+ * browser keeps (see UnchangedFibers).
  *
  * One pass over the HTML: it finds the fiber id of a child, and goes on after the child. A strtr()
  * with the HTML of the children as keys reads the HTML again for each length between the shortest
@@ -29,26 +31,29 @@ final class OwnHtml
      */
     private const ID = '/ data-phem-(?:c|keep)="(phem[0-9a-f]{12})"/';
 
+    private const PLACEHOLDER = '<phem-c id="%s"></phem-c>';
+
     /**
-     * @param iterable<Fiber> $children the children that rendered or that are kept in this pass
+     * @param iterable<Fiber> $fibers      the fibers in the HTML that rendered or that are kept in this pass
+     * @param string          $placeholder the format of a placeholder, with the fiber id
      */
-    public static function of(string $html, iterable $children): string
+    public static function of(string $html, iterable $fibers, string $placeholder = self::PLACEHOLDER): string
     {
         $outputs = [];
-        foreach ($children as $child) {
-            $output = $child->output();
+        foreach ($fibers as $fiber) {
+            $output = $fiber->output();
             if ('' === $output) {
                 continue;
             }
 
-            if ($child->holdsRoot && !$child->kept) {
+            if ($fiber->holdsRoot && !$fiber->kept) {
                 // The page or its document: its HTML has no fiber id. A fiber has one such child at most.
-                $html = str_replace($output, self::placeholder($child->id), $html);
+                $html = str_replace($output, \sprintf($placeholder, $fiber->id), $html);
 
                 continue;
             }
 
-            $outputs[$child->id] = $output;
+            $outputs[$fiber->id] = $output;
         }
 
         if ([] === $outputs) {
@@ -56,7 +61,7 @@ final class OwnHtml
         }
 
         $own = '';
-        // The end of the last child, and the start of the next search.
+        // The end of the last fiber, and the start of the next search.
         $end = $offset = 0;
         while (1 === preg_match(self::ID, $html, $match, \PREG_OFFSET_CAPTURE, $offset)) {
             [[$attribute, $position], [$id]] = $match;
@@ -69,20 +74,15 @@ final class OwnHtml
 
             $output = $outputs[$id];
             $start = $position - (int) strpos($output, $attribute);
-            // The markup changed the HTML of the child (a Twig filter): it is a part of the own HTML.
+            // The markup changed the HTML of the fiber (a Twig filter): it is a part of the own HTML.
             if ($start < $end || 0 !== substr_compare($html, $output, $start, \strlen($output))) {
                 continue;
             }
 
-            $own .= substr($html, $end, $start - $end).self::placeholder($id);
+            $own .= substr($html, $end, $start - $end).\sprintf($placeholder, $id);
             $end = $offset = $start + \strlen($output);
         }
 
         return $own.substr($html, $end);
-    }
-
-    private static function placeholder(string $id): string
-    {
-        return '<phem-c id="'.$id.'"></phem-c>';
     }
 }

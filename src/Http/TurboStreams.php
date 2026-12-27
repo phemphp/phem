@@ -13,8 +13,9 @@ declare(strict_types=1);
 
 namespace Phem\Http;
 
-use Phem\Rendering\Fiber;
 use Phem\Rendering\KeptRuns;
+use Phem\Rendering\Tree;
+use Phem\Rendering\UnchangedFibers;
 use Phem\State\TreeShape;
 
 /**
@@ -25,18 +26,23 @@ final class TurboStreams
 {
     public function __construct(
         private readonly KeptRuns $runs = new KeptRuns(),
+        private readonly UnchangedFibers $unchanged = new UnchangedFibers(),
     ) {
     }
 
     /**
-     * @param iterable<Fiber> $fibers
-     * @param TreeShape       $before the shape of the render before the event, in the browser
+     * @param Tree      $tree   a round of the event, after its last pass
+     * @param TreeShape $before the shape of the page before the event: the browser reads the runs of
+     *                          kept fibers from it, also for a round of listeners
+     * @param bool      $fields whether the user can have changed a form field with the event (see
+     *                          UnchangedFibers)
      */
-    public function updates(iterable $fibers, TreeShape $before = new TreeShape()): string
+    public function updates(Tree $tree, TreeShape $before, bool $fields = true): string
     {
         $streams = '';
-        foreach ($fibers as $fiber) {
-            $streams .= \sprintf('<turbo-stream action="replace" method="morph" targets="[data-phem-c=%s]"><template>%s</template></turbo-stream>', $fiber->id, $this->runs->collapse($fiber->wrapped(), $before));
+        foreach ($tree->changedFibers() as $fiber) {
+            $html = $this->runs->collapse($this->unchanged->html($fiber, $tree, $fields), $before);
+            $streams .= \sprintf('<turbo-stream action="replace" method="morph" targets="[data-phem-c=%s]"><template>%s</template></turbo-stream>', $fiber->id, $html);
         }
 
         return $streams;

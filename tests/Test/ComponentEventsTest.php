@@ -30,6 +30,7 @@ final class ComponentEventsTest extends KernelTestCase
     // Compiled from tests/Fixtures/app by phemc (PHPStan does not see them).
     private const PAGE = 'App\Ui\Listen\ListenPage';
     private const COUNTER = 'App\Ui\Listen\CartCounter';
+    private const ROWS = 'App\Ui\Listen\RowsPage';
 
     protected static function getKernelClass(): string
     {
@@ -117,6 +118,17 @@ final class ComponentEventsTest extends KernelTestCase
                 ->assertQuery('q', 'tea');
 
             self::ensureKernelShutdown();
+        }
+    }
+
+    public function testARowThatTheHandlerAddedStaysAfterTheListenerOfThePage(): void
+    {
+        foreach ([$this->mount(self::ROWS), $this->visit('/listen/rows')] as $tester) {
+            // The page renders after the handler, and again after its listener: the second answer
+            // keeps the four rows, and the state before the event has only three.
+            $tester->click('#insert')
+                ->assertSelectorTextContains('#insert', 'Heard 1')
+                ->assertSelectorTextContains('#rows', 'Row 1Row 2Row 3Row 4');
         }
     }
 

@@ -1,0 +1,77 @@
+<?phem
+
+namespace App\Ui\Unchanged;
+
+use Phem\Attribute\{Broadcast, BroadcastKey, Component, Page, State};
+use Phem\{Html, Node};
+
+use function App\Ui\Layout\Document;
+
+// The page renders its slots again after each change, and most of them give the same HTML (see
+// Phem\Rendering\UnchangedFibers).
+
+// Its body is not only a `return`: it is a function component with a fiber, not a template component.
+#[Component]
+function Card(Html $children, string $name): Node
+{
+    $id = 'card-'.$name;
+
+    return <section id={{ id }}>{{ children }}</section>;
+}
+
+// A push for a room finds its element by the keys of the room: they are not in the HTML of render().
+#[Component, Broadcast]
+function Room(#[BroadcastKey] int $room): Node
+{
+    $label = 'Room';
+
+    return <p>{{ label }}</p>;
+}
+
+#[Page('/unchanged')]
+final class UnchangedPage
+{
+    #[State] public int $n = 0;
+    #[State] public string $email = '';
+
+    public function bump(): void
+    {
+        ++$this->n;
+    }
+
+    public function render(): Node
+    {
+        return (
+            <Document>
+                <button id="bump" onClick={{ bump }}>Bump {{ n }}</button>
+                <Card name="same"><b>Same</b> <Card name="inner"><b>Inner</b></Card></Card>
+                <Card name="around">Around {{ n }} <Card name="deep"><b>Deep</b></Card></Card>
+                <Card name="field"><input name="title" /></Card>
+                <Card name="bound"><input phem:bind={{ email }} /></Card>
+                <Room room={{ n }} />
+            </Document>
+        );
+    }
+}
+
+// Only the room changes: the own HTML of the page is the same.
+#[Page('/unchanged/room')]
+final class RoomPage
+{
+    #[State] public int $n = 0;
+
+    public function bump(): void
+    {
+        ++$this->n;
+    }
+
+    public function render(): Node
+    {
+        return (
+            <Document>
+                <button id="bump" onClick={{ bump }}>Bump</button>
+                <Room room={{ n }} />
+            </Document>
+        );
+    }
+}
