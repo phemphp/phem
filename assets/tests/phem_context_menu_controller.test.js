@@ -279,6 +279,33 @@ describe("phem-context-menu: the behavior of Base UI", () => {
     expect(isOpen()).toBe(true)
   })
 
+  it("opens at the start of the element with the keyboard", async () => {
+    await mount(area())
+    const root = document.documentElement
+    Object.defineProperty(root, "clientWidth", { value: 1000, configurable: true })
+    Object.defineProperty(root, "clientHeight", { value: 800, configurable: true })
+    $("area").getBoundingClientRect = () => ({ left: 100, right: 400, top: 50, bottom: 90, width: 300, height: 40, x: 100, y: 50 })
+    Object.defineProperty($("popup"), "offsetWidth", { value: 50, configurable: true })
+
+    const left = () => {
+      contextMenu($("area"), 0, 0)
+
+      return parseFloat($("popup").style.left)
+    }
+
+    try {
+      const ltr = left()
+      root.setAttribute("dir", "rtl")
+
+      // The popup has its right edge at the right edge of the area.
+      expect(400 - (left() + 50)).toBe(ltr - 100)
+    } finally {
+      root.removeAttribute("dir")
+      delete root.clientWidth
+      delete root.clientHeight
+    }
+  })
+
   // A lazy `phem-context-menu` loads after `phem-menu` (its module imports phem_menu_controller.js):
   // the submenu connects before the menu around it.
   it("renders the trigger of a submenu that connected before the context menu", async () => {

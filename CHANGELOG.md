@@ -8,6 +8,19 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- The Base UI components (`Phem\Ui`) follow `<html dir="rtl">`, or a `dir` on one part of the page: the
+  padding, the text, the switch, the slider, the buttons of a combobox and the `shimmer` light are mirrored.
+  See "Support Right-to-Left Languages" in `docs/ui.md`. A part with `dir="ltr"` in a right-to-left page
+  keeps its icons from left to right.
+- Fix: a `Drawer` with the `swipeDirection` `left` or `right` stays on that side in a right-to-left page.
+- An `OTPField`, a `KbdGroup` and a `CommandShortcut` are always from left to right. An `OTPField` is as wide
+  as its inputs, not as its container: for the full width, add `className="w-full"`.
+- Fix: in a right-to-left page, the `alignOffset` of a popup moves it the right way, the text of the selected
+  item of a `Select` opens on the value, and a context menu that the keyboard opens is at the start of its
+  element. A swipe of a left or right `Drawer` starts only when its content cannot scroll that way.
+- Fix: the arrow of a `NavigationMenu` points to the center of its trigger. It was 1 px to the side.
+- The close button of a modal route (`phem:modal`) is on the left in a right-to-left page.
+
 ## 0.37.0 (2026-12-27)
 
 - A `Questionnaire` component in the Base UI components (`Phem\Ui\Questionnaire`): a form that asks one

@@ -119,7 +119,7 @@ function InputGroupMenuDemo(): Node
             <InputGroupInput aria-label="Search" placeholder="Search" />
             <InputGroupAddon align="inline-end">
                 <Menu align="end" sideOffset={{ 8 }}>
-                    <MenuTrigger className="h-6 gap-1 border-0 bg-transparent pl-2 pr-1">Search in</MenuTrigger>
+                    <MenuTrigger className="h-6 gap-1 border-0 bg-transparent ps-2 pe-1">Search in</MenuTrigger>
                     <MenuPopup>
                         <MenuItem>Orders</MenuItem>
                         <MenuItem>Customers</MenuItem>

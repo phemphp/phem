@@ -316,8 +316,10 @@ function placeArrow(arrow, popup, a, size, x, y, physical, side, align, padding)
   const room = (vertical ? size.width : size.height) - padding - length
   const center = vertical ? a.left + a.width / 2 - x - length / 2 : a.top + a.height / 2 - y - length / 2
   const at = clamp(center, padding, room)
-  // `left` and `top` start at the padding box of the popup, after its border.
-  const border = (vertical ? popup.clientLeft : popup.clientTop) || 0
+  // `left` and `top` start at the padding box, after the border: of the popup, or of the box in it that
+  // has the arrow (the popup of a navigation menu is in its positioner).
+  const parent = popup.contains(arrow.offsetParent) ? arrow.offsetParent : popup
+  const border = (vertical ? parent.clientLeft : parent.clientTop) || 0
 
   arrow.style.setProperty(vertical ? "left" : "top", `${Math.round(at - border)}px`)
   arrow.style.removeProperty(vertical ? "top" : "left")
@@ -335,9 +337,9 @@ function coordinates(a, size, physical, align, sideOffset, alignOffset, rtl) {
   const anchorStart = vertical ? a.left : a.top
   const anchorLength = vertical ? a.width : a.height
   const popupLength = vertical ? size.width : size.height
-  const shift = vertical && rtl ? -alignOffset : alignOffset
   let along = { start: anchorStart, center: anchorStart + (anchorLength - popupLength) / 2, end: anchorStart + anchorLength - popupLength }[cross]
-  along += cross === "end" ? -shift : shift
+  // The offset goes from the start to the end, and from the end to the start: `cross` has the direction.
+  along += cross === "end" || (cross === "center" && start === "end") ? -alignOffset : alignOffset
 
   const main = {
     top: a.top - size.height - sideOffset,

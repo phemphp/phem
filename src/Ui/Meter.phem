@@ -99,7 +99,7 @@ function MeterValue(#[Context] Meter $meter, ?Html $children = null, mixed ...$r
 {
     $text = $meter->text();
 
-    return <span data-slot="meter-value" aria-hidden="true" className={{ classes('text-right text-sm text-foreground') }} {{ ...rest }}>{{ children ?? text }}</span>;
+    return <span data-slot="meter-value" aria-hidden="true" className={{ classes('text-end text-sm text-foreground') }} {{ ...rest }}>{{ children ?? text }}</span>;
 }
 
 /**

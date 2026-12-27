@@ -104,7 +104,7 @@ function SwitchThumb(#[Context] SwitchRoot $switch, mixed ...$rest): Node
             data-phem-toggle-target="indicator"
             data-checked={{ on ? '' : null }}
             data-unchecked={{ on ? null : '' }}
-            className={{ classes('block size-3.5 bg-primary transition-[translate,background-color] duration-150 ease-[ease] data-checked:translate-x-4 data-checked:bg-primary-foreground') }}
+            className={{ classes('block size-3.5 bg-primary transition-[translate,background-color] duration-150 ease-[ease] data-checked:translate-x-4 data-checked:[&:dir(rtl)]:-translate-x-4 data-checked:bg-primary-foreground') }}
             {{ ...rest }}
         />
     );

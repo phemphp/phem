@@ -87,7 +87,7 @@ final class ChartLabelList
             'className' => '-translate-y-1/2 px-1',
         ] : [
             'style' => \sprintf('inset-inline-start: %s; %s: %s; max-width: %s', $middle, $negative ? 'top' : 'bottom', $from, $limit),
-            'className' => '-translate-x-1/2 py-1 rtl:translate-x-1/2',
+            'className' => '-translate-x-1/2 py-1 [&:dir(rtl)]:translate-x-1/2',
         ]);
     }
 }

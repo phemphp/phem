@@ -93,7 +93,7 @@ function ToolbarLink(string $href, ?Html $children = null, mixed ...$rest): Node
             data-slot="toolbar-link"
             href={{ href }}
             data-phem-toolbar-target="item"
-            className={{ classes('mr-[0.875rem] ml-auto flex-none self-center font-[inherit] text-sm text-muted-foreground no-underline hover:text-link focus-visible:outline-2 focus-visible:outline-ring') }}
+            className={{ classes('me-[0.875rem] ms-auto flex-none self-center font-[inherit] text-sm text-muted-foreground no-underline hover:text-link focus-visible:outline-2 focus-visible:outline-ring') }}
             {{ ...rest }}
         >
             {{ children }}

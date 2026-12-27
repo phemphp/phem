@@ -610,6 +610,25 @@ describe("phem-dialog", () => {
       expect($("dialog").open).toBe(false)
     })
 
+    it("swipes from the edge of a right-to-left list that is at this edge", async () => {
+      await drawer('data-phem-dialog-swipe-direction-value="right"', `<ul id="list" style="direction: rtl; overflow-x: auto"><li id="row">Row</li></ul>`)
+      Object.defineProperty($("list"), "scrollWidth", { value: 300, configurable: true })
+      Object.defineProperty($("list"), "clientWidth", { value: 100, configurable: true })
+
+      // At its start, the list shows its right edge: a move to the right scrolls it.
+      Object.defineProperty($("list"), "scrollLeft", { value: 0, configurable: true })
+      pointer("pointerdown", 100, 500, $("row"))
+      pointer("pointermove", 400, 500)
+      pointer("pointerup", 400, 500)
+      expect($("dialog").open).toBe(true)
+
+      Object.defineProperty($("list"), "scrollLeft", { value: -200, configurable: true })
+      pointer("pointerdown", 100, 500, $("row"))
+      pointer("pointermove", 400, 500)
+      pointer("pointerup", 400, 500)
+      expect($("dialog").open).toBe(false)
+    })
+
     it("swipes up from content with a visible overflow", async () => {
       await drawer('data-phem-dialog-swipe-direction-value="up"', `<div id="header"><span id="icon">Icon</span></div>`)
       Object.defineProperty($("header"), "scrollHeight", { value: 30 })

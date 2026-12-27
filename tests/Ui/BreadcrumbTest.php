@@ -54,7 +54,7 @@ final class BreadcrumbTest extends UiTestCase
     {
         $this->mount(self::APP.'BreadcrumbDemo')
             // The caret points to the left in a right-to-left text.
-            ->assertSelectorCount(2, 'li[data-slot="breadcrumb-separator"] > svg[aria-hidden="true"][class~="rtl:rotate-180"]')
+            ->assertSelectorCount(2, 'li[data-slot="breadcrumb-separator"] > svg[aria-hidden="true"][class~="[&:dir(rtl)]:rotate-180"]')
             ->assertSelectorTextContains('li[data-slot="breadcrumb-separator"]:not(:has(svg))', '/');
     }
 

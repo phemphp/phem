@@ -36,7 +36,7 @@ final class KbdTest extends UiTestCase
     public function testTheGroupIsAKbdAroundItsKeys(): void
     {
         $this->mount('Phem\Tests\Ui\App\KbdDemo')
-            ->assertSelectorExists('kbd#palette[data-slot="kbd-group"][class="inline-flex items-center gap-1 font-[family-name:inherit]"]')
+            ->assertSelectorExists('kbd#palette[data-slot="kbd-group"][class="inline-flex items-center gap-1 [&:dir(rtl)]:flex-row-reverse font-[family-name:inherit]"]')
             ->assertSelectorCount(2, 'kbd#palette > kbd[data-slot="kbd"]')
             ->assertSelectorTextContains('kbd#palette', 'Ctrl')
             ->assertSelectorNotExists('[data-slot="kbd-group"][role]')

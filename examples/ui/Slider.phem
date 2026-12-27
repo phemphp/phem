@@ -138,14 +138,14 @@ function SliderMarksDemo(): Node
                 <SliderTrack>
                     <SliderIndicator />
                     {% for mark in marks %}
-                        <div key={{ mark }} aria-hidden="true" className="absolute top-1/2 h-2 w-px -translate-x-1/2 -translate-y-1/2 bg-neutral-950 dark:bg-white" style="left: {{ mark }}%"></div>
+                        <div key={{ mark }} aria-hidden="true" className="absolute top-1/2 h-2 w-px -translate-x-1/2 -translate-y-1/2 bg-neutral-950 rtl:translate-x-1/2 dark:bg-white" style="inset-inline-start: {{ mark }}%"></div>
                     {% endfor %}
                     <SliderThumb aria-label="Volume" />
                 </SliderTrack>
             </SliderControl>
             <div className="relative h-4 select-none" aria-hidden="true">
                 {% for mark in marks %}
-                    <span key={{ mark }} className="absolute -translate-x-1/2 text-xs whitespace-nowrap text-neutral-600 dark:text-neutral-400" style="left: {{ mark }}%">{{ mark }}</span>
+                    <span key={{ mark }} className="absolute -translate-x-1/2 text-xs whitespace-nowrap text-neutral-600 rtl:translate-x-1/2 dark:text-neutral-400" style="inset-inline-start: {{ mark }}%">{{ mark }}</span>
                 {% endfor %}
             </div>
         </Slider>

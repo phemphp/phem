@@ -110,6 +110,7 @@ final class FormsTest extends UiTestCase
             ->assertSelectorTextContains('output[data-phem-slider-target="value"]', '20 – 60')
             ->assertSelectorExists('[data-phem-slider-target="indicator"][style*="inset-inline-start: 20%; width: 40%"]')
             ->assertSelectorExists('[data-phem-slider-target="thumb"][data-index="1"][style*="inset-inline-start: 60%"] input[type="range"][aria-label="Maximum price"][value="60"]')
+            ->assertSelectorExists('[data-phem-slider-target="thumb"][class~="-translate-1/2"][class~="[&:dir(rtl)]:translate-x-1/2"]')
             ->assertSelectorExists('[data-phem-slider-thumb-alignment-value="edge"][data-phem-slider-thumb-collision-behavior-value="swap"]')
             ->assertSelectorCount(2, 'input[type="range"][name="price[]"]');
     }

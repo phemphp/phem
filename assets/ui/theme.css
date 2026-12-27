@@ -212,6 +212,9 @@
         background-clip: text;
         -webkit-text-fill-color: transparent;
         animation: phem-shimmer 2s linear infinite;
+
+        /* The light goes in the direction of the text. */
+        &:dir(rtl) { animation-direction: reverse; }
     }
 }
 

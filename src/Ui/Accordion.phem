@@ -176,7 +176,7 @@ function AccordionTrigger(#[Context] AccordionItem $item, ?Html $children = null
             data-disabled={{ disabled ? '' : null }}
             data-phem-accordion-target="trigger"
             data-orientation={{ orientation }}
-            className={{ classes('group flex w-full items-center justify-between gap-4 bg-transparent px-3 py-2 text-left text-sm font-normal text-foreground select-none hover:bg-accent focus-visible:relative focus-visible:z-1 focus-visible:outline-2 focus-visible:outline-ring data-disabled:text-disabled-foreground data-disabled:opacity-(--disabled-opacity) data-disabled:pointer-events-none') }}
+            className={{ classes('group flex w-full items-center justify-between gap-4 bg-transparent px-3 py-2 text-start text-sm font-normal text-foreground select-none hover:bg-accent focus-visible:relative focus-visible:z-1 focus-visible:outline-2 focus-visible:outline-ring data-disabled:text-disabled-foreground data-disabled:opacity-(--disabled-opacity) data-disabled:pointer-events-none') }}
             {{ ...rest }}
         >
             {{ children }}

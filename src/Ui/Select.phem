@@ -161,7 +161,7 @@ function SelectTrigger(#[Context] Select $select, ?Html $children = null, mixed 
     }
 
     return (
-        <Button data-slot="select-trigger" aria-labelledby={{ labelledBy }} data-phem-select-target="trigger" className={{ classes('min-w-40 justify-between gap-3 pl-2 pr-1 data-pressed:bg-accent') }} {{ ...rest }}>
+        <Button data-slot="select-trigger" aria-labelledby={{ labelledBy }} data-phem-select-target="trigger" className={{ classes('min-w-40 justify-between gap-3 ps-2 pe-1 data-pressed:bg-accent') }} {{ ...rest }}>
             {{ children }}
         </Button>
     );
@@ -293,7 +293,7 @@ function SelectItem(#[Context] Select $select, string $value, bool $disabled = f
             data-selected={{ selected ? '' : null }}
             data-disabled={{ disabled ? '' : null }}
             data-phem-select-target="item"
-            className={{ classes('grid cursor-default grid-cols-[1rem_1fr] items-center gap-2 py-1.5 pr-4 pl-2.5 text-sm outline-hidden select-none data-highlighted:bg-highlight data-highlighted:text-highlight-foreground data-disabled:text-disabled-foreground data-disabled:opacity-(--disabled-opacity)') }}
+            className={{ classes('grid cursor-default grid-cols-[1rem_1fr] items-center gap-2 py-1.5 pe-4 ps-2.5 text-sm outline-hidden select-none data-highlighted:bg-highlight data-highlighted:text-highlight-foreground data-disabled:text-disabled-foreground data-disabled:opacity-(--disabled-opacity)') }}
             {{ ...rest }}
         >
             {{ children }}
@@ -342,7 +342,7 @@ function SelectGroup(?Html $children = null, mixed ...$rest): Node
 #[Component]
 function SelectGroupLabel(?Html $children = null, mixed ...$rest): Node
 {
-    return <div data-slot="select-group-label" data-phem-select-target="groupLabel" className={{ classes('py-1.5 pr-4 pl-[2.125rem] text-sm text-muted-foreground select-none') }} {{ ...rest }}>{{ children }}</div>;
+    return <div data-slot="select-group-label" data-phem-select-target="groupLabel" className={{ classes('py-1.5 pe-4 ps-[2.125rem] text-sm text-muted-foreground select-none') }} {{ ...rest }}>{{ children }}</div>;
 }
 
 /** A line between two items or two groups of the list. */

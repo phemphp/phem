@@ -396,7 +396,10 @@ function scrolledBack(dialog, target, name) {
 function atStart(el, name) {
   if (name === "down") return el.scrollTop <= 0
   if (name === "up") return el.scrollTop + el.clientHeight >= el.scrollHeight - 1
-  if (name === "right") return Math.abs(el.scrollLeft) <= 0
 
-  return Math.abs(el.scrollLeft) + el.clientWidth >= el.scrollWidth - 1
+  // In a right-to-left content, scrollLeft goes from 0 at the right edge to a negative number.
+  const hidden = el.scrollWidth - el.clientWidth
+  const left = el.scrollLeft + (getComputedStyle(el).direction === "rtl" ? hidden : 0)
+
+  return name === "right" ? left < 1 : left >= hidden - 1
 }

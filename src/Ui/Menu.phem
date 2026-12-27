@@ -221,7 +221,7 @@ function MenuTrigger(
     $item = null !== $toolbar && null === $menubar ? 'item' : null;
 
     // A trigger with a caret has less space on the side of the caret.
-    $padding = $caret ? 'pl-3 pr-2' : 'px-3';
+    $padding = $caret ? 'ps-3 pe-2' : 'px-3';
     $caretIcon = $caret ? <CaretDownIcon /> : '';
 
     // In a Menubar or a toolbar, the trigger has the look of the bar.
@@ -296,7 +296,7 @@ function MenuSubmenuTrigger(#[Context] Menu $menu, bool $disabled = false, ?Html
             {{ ...rest }}
         >
             {{ children }}
-            <CaretRightIcon className="rtl:rotate-180" />
+            <CaretRightIcon className="[&:dir(rtl)]:rotate-180" />
         </button>
     );
 }

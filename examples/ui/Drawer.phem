@@ -146,7 +146,7 @@ function DrawerNestedDemo(): Node
                         <DrawerTitle className="text-center">Account</DrawerTitle>
                         <DrawerDescription className="text-center">Nested drawers can be styled to stack, while each drawer remains independently focus managed.</DrawerDescription>
                         <div className="flex items-center justify-end gap-4">
-                            <div className="mr-auto">
+                            <div className="me-auto">
                                 <Drawer>
                                     <DrawerTrigger>Security settings</DrawerTrigger>
                                     <DrawerViewport className="backdrop:bg-transparent">
@@ -155,13 +155,13 @@ function DrawerNestedDemo(): Node
                                             <DrawerContent className="transition-opacity duration-[300ms] ease-[cubic-bezier(0.45,1.005,0,1.005)] [[data-nested-drawer-open]:not([data-nested-drawer-swiping])>&]:opacity-0">
                                                 <DrawerTitle className="text-center">Security</DrawerTitle>
                                                 <DrawerDescription className="text-center">Review sign-in activity and update your security preferences.</DrawerDescription>
-                                                <ul className="mb-6 list-disc pl-5 text-neutral-700 dark:text-neutral-300">
+                                                <ul className="mb-6 list-disc ps-5 text-neutral-700 dark:text-neutral-300">
                                                     <li>Passkeys enabled</li>
                                                     <li>2FA via authenticator app</li>
                                                     <li>3 signed-in devices</li>
                                                 </ul>
                                                 <div className="flex items-center justify-end gap-4">
-                                                    <div className="mr-auto">
+                                                    <div className="me-auto">
                                                         <Drawer>
                                                             <DrawerTrigger>Advanced options</DrawerTrigger>
                                                             <DrawerViewport className="backdrop:bg-transparent">

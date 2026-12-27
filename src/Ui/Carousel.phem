@@ -155,7 +155,7 @@ function CarouselPrevious(#[Context] Carousel $carousel, ?Html $children = null,
             {% elseif vertical %}
                 <CaretUpIcon />
             {% else %}
-                <CaretLeftIcon className="rtl:rotate-180" />
+                <CaretLeftIcon className="[&:dir(rtl)]:rotate-180" />
             {% endif %}
         </Button>
     );
@@ -185,7 +185,7 @@ function CarouselNext(#[Context] Carousel $carousel, ?Html $children = null, mix
             {% elseif vertical %}
                 <CaretDownIcon />
             {% else %}
-                <CaretRightIcon className="rtl:rotate-180" />
+                <CaretRightIcon className="[&:dir(rtl)]:rotate-180" />
             {% endif %}
         </Button>
     );

@@ -26,8 +26,8 @@ enum SwipeDirection: string
         }
 
         return match ($this) {
-            self::Right => 'ms-auto -me-12 h-dvh max-h-none w-[23rem] max-w-[100vw] border-l pe-[4.5rem] [transform:translateX(var(--drawer-swipe-movement-x,0px))] data-starting-style:[transform:translateX(calc(100%-3rem+2px))] data-ending-style:[transform:translateX(calc(100%-3rem+2px))]',
-            self::Left => '-ms-12 me-auto h-dvh max-h-none w-[23rem] max-w-[100vw] border-r ps-[4.5rem] [transform:translateX(var(--drawer-swipe-movement-x,0px))] data-starting-style:[transform:translateX(calc(-100%+3rem-2px))] data-ending-style:[transform:translateX(calc(-100%+3rem-2px))]',
+            self::Right => 'ml-auto -mr-12 h-dvh max-h-none w-[23rem] max-w-[100vw] border-l pr-[4.5rem] [transform:translateX(var(--drawer-swipe-movement-x,0px))] data-starting-style:[transform:translateX(calc(100%-3rem+2px))] data-ending-style:[transform:translateX(calc(100%-3rem+2px))]',
+            self::Left => '-ml-12 mr-auto h-dvh max-h-none w-[23rem] max-w-[100vw] border-r pl-[4.5rem] [transform:translateX(var(--drawer-swipe-movement-x,0px))] data-starting-style:[transform:translateX(calc(-100%+3rem-2px))] data-ending-style:[transform:translateX(calc(-100%+3rem-2px))]',
             self::Down => 'mt-auto -mb-12 w-full max-w-none max-h-[calc(100dvh-3rem+3rem)] border-t pb-[calc(1.5rem+env(safe-area-inset-bottom,0px)+3rem)] [transform:translateY(calc(var(--drawer-snap-point-offset,0px)+var(--drawer-swipe-movement-y,0px)))] data-starting-style:[transform:translateY(calc(100%-3rem+2px))] data-ending-style:[transform:translateY(calc(100%-3rem+2px))]',
             self::Up => '-mt-12 mb-auto w-full max-w-none max-h-[calc(100dvh-3rem+3rem)] border-b pt-[4.5rem] [transform:translateY(var(--drawer-swipe-movement-y,0px))] data-starting-style:[transform:translateY(calc(-100%+3rem-2px))] data-ending-style:[transform:translateY(calc(-100%+3rem-2px))]',
         };
@@ -37,8 +37,8 @@ enum SwipeDirection: string
     public function viewportClasses(): string
     {
         return match ($this) {
-            self::Right => 'items-stretch justify-end',
-            self::Left => 'items-stretch justify-start',
+            self::Right => 'items-stretch [justify-content:right]',
+            self::Left => 'items-stretch [justify-content:left]',
             self::Down => 'items-end justify-center',
             self::Up => 'items-start justify-center',
         };
