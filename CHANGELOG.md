@@ -8,6 +8,11 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- Fix: a request that pushes to many topics waited up to 2 seconds for each one when the Mercure hub (with its
+  HTTP API) did not answer: 3 topics took 6 seconds. The pushes go at the same time now, and the request waits up
+  to 2 seconds for all of them. The same for a purge of more than 100 cache tags.
+- **Breaking**: `StreamPublisher::publish()` takes groups of `StreamUpdate` objects: the updates of a group can go
+  at the same time.
 - `phem_controller.js` finds the elements of all the components that the server did not send with one search of
   the page. It searched the page for each one. An event of a page with 2,000 such components takes 1.7 s in the
   browser, and took 3.8 s.

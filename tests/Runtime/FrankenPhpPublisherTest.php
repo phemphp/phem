@@ -14,6 +14,7 @@ declare(strict_types=1);
 namespace Phem\Tests\Runtime;
 
 use Phem\Stream\FrankenPhpPublisher;
+use Phem\Stream\StreamUpdate;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\AbstractLogger;
 
@@ -33,7 +34,7 @@ final class FrankenPhpPublisherTest extends TestCase
             }
         };
 
-        new FrankenPhpPublisher($logger)->publish(['phem:*'], '<turbo-stream></turbo-stream>', false);
+        new FrankenPhpPublisher($logger)->publish([[new StreamUpdate(['phem:*'], '<turbo-stream></turbo-stream>')]]);
 
         self::assertCount(1, $logger->errors);
         self::assertStringContainsString('mercure_publish() does not exist', $logger->errors[0]);

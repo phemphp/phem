@@ -29,9 +29,12 @@ final class ProfiledStreamPublisher implements StreamPublisher
     ) {
     }
 
-    public function publish(array $topics, string $data, bool $private): void
+    public function publish(array $groups): void
     {
-        $this->inner->publish($topics, $data, $private);
-        $this->profile->published($topics, $data, $private, array_map($this->topics->name(...), $topics));
+        $this->inner->publish($groups);
+
+        foreach (array_merge(...$groups) as $update) {
+            $this->profile->published($update->topics, $update->data, $update->private, array_map($this->topics->name(...), $update->topics));
+        }
     }
 }

@@ -493,7 +493,7 @@ phem:
         publish_url: 'http://mercure/.well-known/mercure'
 ```
 
-Each push waits up to 2 seconds for the hub. If the hub is down or slow, Phem logs an error and the push is lost, but the request that made it still gets its response.
+A request waits up to 2 seconds for the hub, no matter how many pushes it makes. If the hub is down or slow, Phem logs an error and the push is lost, but the request that made it still gets its response.
 
 For private updates, serve the hub on the app's host (`/.well-known/mercure`) so the browser sends the cookie, and turn off proxy buffering:
 

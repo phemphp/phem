@@ -26,8 +26,8 @@ final class SapiPublisher implements StreamPublisher
     ) {
     }
 
-    public function publish(array $topics, string $data, bool $private): void
+    public function publish(array $groups): void
     {
-        ('frankenphp' === $this->sapi ? $this->frankenphp : $this->hub)->publish($topics, $data, $private);
+        ('frankenphp' === $this->sapi ? $this->frankenphp : $this->hub)->publish($groups);
     }
 }

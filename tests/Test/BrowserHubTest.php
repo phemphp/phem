@@ -14,6 +14,7 @@ declare(strict_types=1);
 namespace Phem\Tests\Test;
 
 use Phem\Stream\MemoryPublisher;
+use Phem\Stream\StreamUpdate;
 use Phem\Test\BrowserHub;
 use Phem\Test\InteractsWithPhem;
 use Phem\Test\Internal\StreamTopics;
@@ -66,9 +67,9 @@ final class BrowserHubTest extends KernelTestCase
     public function testTheDeliverScriptHasTheIndexTheTimeTheTopicsAndTheData(): void
     {
         $publisher = new MemoryPublisher();
-        $publisher->publish(['phem:old'], 'Old', false);
+        $publisher->publish([[new StreamUpdate(['phem:old'], 'Old')]]);
         $hub = new BrowserHub($publisher);
-        $publisher->publish(['phem:a', 'phem:b'], '<turbo-stream action="remove" target="x"></turbo-stream>', true);
+        $publisher->publish([[new StreamUpdate(['phem:a', 'phem:b'], '<turbo-stream action="remove" target="x"></turbo-stream>', true)]]);
         $script = $hub->deliverScript();
 
         // The HEX escapes: no `<` of the markup in the script.

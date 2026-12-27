@@ -98,6 +98,25 @@ final class CachePurgeTest extends TestCase
         self::assertSame(['Surrogate-Key: phem:a, phem:b', 'Surrogate-Key: phem:c'], $keys);
     }
 
+    public function testTheRequestsOfThePurgeGoAtTheSameTime(): void
+    {
+        /** @var \ArrayObject<int, string> $steps */
+        $steps = new \ArrayObject();
+        $client = new MockHttpClient(static function () use ($steps): MockResponse {
+            $steps[] = 'request';
+
+            return new MockResponse((static function () use ($steps): \Generator {
+                $steps[] = 'answer';
+
+                yield 'OK';
+            })());
+        });
+
+        new SouinCachePurger($client, size: 1)->purge(['phem:a', 'phem:b']);
+
+        self::assertSame(['request', 'request', 'answer', 'answer'], $steps->getArrayCopy());
+    }
+
     public function testAnErrorOfSouinIsLoggedAndDoesNotThrow(): void
     {
         $logger = new RecordingLogger();

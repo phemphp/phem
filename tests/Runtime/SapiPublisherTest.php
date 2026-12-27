@@ -15,6 +15,7 @@ namespace Phem\Tests\Runtime;
 
 use Phem\Stream\MemoryPublisher;
 use Phem\Stream\SapiPublisher;
+use Phem\Stream\StreamUpdate;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
@@ -25,7 +26,7 @@ final class SapiPublisherTest extends TestCase
         $frankenphp = new MemoryPublisher();
         $hub = new MemoryPublisher();
 
-        new SapiPublisher($frankenphp, $hub, 'frankenphp')->publish(['phem:*'], '<turbo-stream></turbo-stream>', true);
+        new SapiPublisher($frankenphp, $hub, 'frankenphp')->publish([[new StreamUpdate(['phem:*'], '<turbo-stream></turbo-stream>', true)]]);
 
         self::assertSame([['topics' => ['phem:*'], 'data' => '<turbo-stream></turbo-stream>', 'private' => true]], self::withoutTime($frankenphp));
         self::assertSame([], $hub->updates());
@@ -38,7 +39,7 @@ final class SapiPublisherTest extends TestCase
         $frankenphp = new MemoryPublisher();
         $hub = new MemoryPublisher();
 
-        new SapiPublisher($frankenphp, $hub, $sapi)->publish(['phem:*'], '<turbo-stream></turbo-stream>', false);
+        new SapiPublisher($frankenphp, $hub, $sapi)->publish([[new StreamUpdate(['phem:*'], '<turbo-stream></turbo-stream>')]]);
 
         self::assertSame([], $frankenphp->updates());
         self::assertSame([['topics' => ['phem:*'], 'data' => '<turbo-stream></turbo-stream>', 'private' => false]], self::withoutTime($hub));
