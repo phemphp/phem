@@ -20,6 +20,12 @@ that break the code of an application start with **Breaking**.
 - `phemc` checks the name of `phem:stream` on the tag of a component (E032).
 - `ComponentTester` streams into a `phem:stream` element that comes in the markup of a chunk, as the browser
   does. The `in:` of `assertStreamed()` also takes the `phem:stream` element itself.
+- A `Trace` component in the Base UI components (`Phem\Ui\Trace`): the steps of an agent run, one on each
+  line. Base UI has none, so it follows the Trace of shadcn/ui. The other parts are `TraceLine`,
+  `TraceIcon`, `TraceTitle`, `TraceDescription`, `TraceCollapsible`, `TraceCollapsibleTrigger` and
+  `TraceCollapsibleContent`. `status` is `done`, `running`, `pending` or `error`. The details of a step open
+  and close with the `phem-collapsible` controller. Unlike in shadcn/ui, a line is a link or a button with
+  `tag`, and the trigger is the line itself, with no `TraceLine` in it.
 - Fix: `loop` works in the children and the slots of a component in a `{% for %}`. `loop.last`, `loop.index`
   and the other values failed with "Variable "loop" does not exist" when only a slot read them, and in two
   nested loops, a slot could read the `loop` of the outer one.

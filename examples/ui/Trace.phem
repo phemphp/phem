@@ -1,0 +1,332 @@
+<?phem
+
+namespace Phem\Ui\Examples;
+
+use Phem\Attribute\{Component, State};
+use Phem\Node;
+use Phem\Ui\{CodeBlockContent, Dialog};
+
+use function Phem\Ui\{Button, CheckIcon, CodeBlock, DialogClose, DialogDescription, DialogPopup, DialogTitle, FileIcon, Spinner, Trace, TraceCollapsible, TraceCollapsibleContent, TraceCollapsibleTrigger, TraceDescription, TraceIcon, TraceLine, TraceTitle, XIcon};
+
+// The icons of the steps: the paths of an `<svg>` of 16 px.
+const TRACE_ICONS = [
+    'search' => 'M11.5 7a4.5 4.5 0 1 1-9 0 4.5 4.5 0 0 1 9 0Zm-1.3 3.2 3.3 3.3',
+    'terminal' => 'M2.5 3.5h11v9h-11zM5 6.5 6.5 8 5 9.5M8 10h3',
+    'edit' => 'm3 13 .7-3L11 2.7 13.3 5 6 12.3zM9.5 4.2l2.3 2.3',
+    'idea' => 'M6 12.5h4M6.5 14.5h3M5.8 10.5C4.7 9.8 4 8.6 4 7.2a4 4 0 0 1 8 0c0 1.4-.7 2.6-1.8 3.3z',
+    'pending' => 'M13.5 8a5.5 5.5 0 1 1-11 0 5.5 5.5 0 0 1 11 0Z',
+    'external' => 'M5 11l6-6M6 5h5v5',
+];
+
+/**
+ * The steps of an agent run: what it did, what it does now, and the details of each step.
+ */
+#[Component]
+function TraceHeroDemo(): Node
+{
+    return (
+        <Trace className="max-w-sm">
+            <TraceCollapsible>
+                <TraceCollapsibleTrigger>
+                    <TraceIcon><TraceDemoIcon name="search" /></TraceIcon>
+                    <TraceTitle>Searched for the invoice template</TraceTitle>
+                    <TraceDescription>2 files</TraceDescription>
+                </TraceCollapsibleTrigger>
+                <TraceCollapsibleContent>
+                    <div>templates/invoice.html.twig</div>
+                    <div>templates/invoice_total.html.twig</div>
+                </TraceCollapsibleContent>
+            </TraceCollapsible>
+            <TraceLine>
+                <TraceIcon><TraceDemoIcon name="edit" /></TraceIcon>
+                <TraceTitle>Edited invoice_total.html.twig</TraceTitle>
+                <TraceDescription>+4 −1</TraceDescription>
+            </TraceLine>
+            <TraceLine status="running">
+                <TraceIcon><Spinner /></TraceIcon>
+                <TraceTitle>Running the tests</TraceTitle>
+            </TraceLine>
+        </Trace>
+    );
+}
+
+/**
+ * Status: the `status` changes the look of a line. Also say it in the title, for a screen reader.
+ */
+#[Component]
+function TraceStatusDemo(): Node
+{
+    return (
+        <Trace className="max-w-sm">
+            <TraceLine>
+                <TraceIcon><CheckIcon /></TraceIcon>
+                <TraceTitle>Installed the packages</TraceTitle>
+            </TraceLine>
+            <TraceLine status="error">
+                <TraceIcon><XIcon /></TraceIcon>
+                <TraceTitle>Failed to build the assets</TraceTitle>
+            </TraceLine>
+            <TraceLine status="running">
+                <TraceIcon><Spinner /></TraceIcon>
+                <TraceTitle>Building the assets again</TraceTitle>
+            </TraceLine>
+            <TraceLine status="pending">
+                <TraceIcon><TraceDemoIcon name="pending" /></TraceIcon>
+                <TraceTitle>Deploy the new version</TraceTitle>
+            </TraceLine>
+        </Trace>
+    );
+}
+
+/**
+ * Description: a short detail after the title. A long title is cut, and the description is not.
+ */
+#[Component]
+function TraceDescriptionDemo(): Node
+{
+    return (
+        <Trace className="max-w-xs">
+            <TraceLine>
+                <TraceIcon><TraceDemoIcon name="edit" /></TraceIcon>
+                <TraceTitle>Edited OrderController.php</TraceTitle>
+                <TraceDescription>+18 −3</TraceDescription>
+            </TraceLine>
+            <TraceLine>
+                <TraceIcon><FileIcon /></TraceIcon>
+                <TraceTitle>Read config/packages/messenger.yaml and services.yaml</TraceTitle>
+                <TraceDescription>74 lines</TraceDescription>
+            </TraceLine>
+            <TraceLine>
+                <TraceIcon><TraceDemoIcon name="terminal" /></TraceIcon>
+                <TraceTitle>Ran the migrations</TraceTitle>
+                <TraceDescription>1.2 s</TraceDescription>
+            </TraceLine>
+        </Trace>
+    );
+}
+
+/**
+ * Details: a `TraceCollapsible` shows the output of a command. With `defaultOpen`, it is open on load.
+ */
+#[Component]
+function TraceCollapsibleDemo(): Node
+{
+    $output = <<<'TXT'
+        1) OrderTest::testTheTotalHasTheTaxes
+        Failed asserting that 100 is 121.
+        TXT;
+
+    return (
+        <Trace className="max-w-sm">
+            <TraceCollapsible>
+                <TraceCollapsibleTrigger>
+                    <TraceIcon><TraceDemoIcon name="terminal" /></TraceIcon>
+                    <TraceTitle>Ran php --version</TraceTitle>
+                </TraceCollapsibleTrigger>
+                <TraceCollapsibleContent>PHP 8.5.1 (cli)</TraceCollapsibleContent>
+            </TraceCollapsible>
+            <TraceCollapsible defaultOpen>
+                <TraceCollapsibleTrigger status="error">
+                    <TraceIcon><TraceDemoIcon name="terminal" /></TraceIcon>
+                    <TraceTitle>1 of 24 tests failed</TraceTitle>
+                    <TraceDescription>3.4 s</TraceDescription>
+                </TraceCollapsibleTrigger>
+                <TraceCollapsibleContent>
+                    <CodeBlock size="sm"><CodeBlockContent code={{ output }} /></CodeBlock>
+                </TraceCollapsibleContent>
+            </TraceCollapsible>
+        </Trace>
+    );
+}
+
+/**
+ * Steps in a step: the details of a `TraceCollapsible` can be another `Trace`, for example for the
+ * reasoning or the plan of an agent.
+ */
+#[Component]
+function TraceNestedDemo(): Node
+{
+    return (
+        <Trace className="max-w-sm">
+            <TraceCollapsible defaultOpen>
+                <TraceCollapsibleTrigger>
+                    <TraceTitle>Worked for 42 seconds</TraceTitle>
+                    <TraceDescription>3 steps</TraceDescription>
+                </TraceCollapsibleTrigger>
+                <TraceCollapsibleContent>
+                    <Trace>
+                        <TraceCollapsible>
+                            <TraceCollapsibleTrigger>
+                                <TraceIcon><TraceDemoIcon name="idea" /></TraceIcon>
+                                <TraceTitle>Thought about the dates</TraceTitle>
+                            </TraceCollapsibleTrigger>
+                            <TraceCollapsibleContent>The report uses the time zone of the server. The user is in Madrid, so an order after 11 PM goes to the wrong day.</TraceCollapsibleContent>
+                        </TraceCollapsible>
+                        <TraceLine>
+                            <TraceIcon><FileIcon /></TraceIcon>
+                            <TraceTitle>Read ReportQuery.php</TraceTitle>
+                        </TraceLine>
+                        <TraceLine>
+                            <TraceIcon><TraceDemoIcon name="edit" /></TraceIcon>
+                            <TraceTitle>Edited ReportQuery.php</TraceTitle>
+                            <TraceDescription>+6 −2</TraceDescription>
+                        </TraceLine>
+                    </Trace>
+                </TraceCollapsibleContent>
+            </TraceCollapsible>
+        </Trace>
+    );
+}
+
+/**
+ * Sources: with `tag="a"`, a line is a link. When it opens a new tab, say it in the title.
+ */
+#[Component]
+function TraceSourcesDemo(): Node
+{
+    $sources = [
+        'https://symfony.com/doc/current/messenger.html' => 'Messenger: Sync & Queued Message Handling',
+        'https://www.php.net/manual/en/class.datetimezone.php' => 'The DateTimeZone class',
+    ];
+
+    return (
+        <Trace className="max-w-sm">
+            <TraceCollapsible defaultOpen>
+                <TraceCollapsibleTrigger>
+                    <TraceIcon><TraceDemoIcon name="search" /></TraceIcon>
+                    <TraceTitle>Used 2 sources</TraceTitle>
+                </TraceCollapsibleTrigger>
+                <TraceCollapsibleContent>
+                    <Trace>
+                        {% for url, title in sources %}
+                            <TraceLine key={{ url }} tag="a" href={{ url }} target="_blank" rel="noreferrer">
+                                <TraceTitle>{{ title }}<span className="sr-only"> (opens in a new tab)</span></TraceTitle>
+                                <TraceIcon><TraceDemoIcon name="external" /></TraceIcon>
+                            </TraceLine>
+                        {% endfor %}
+                    </Trace>
+                </TraceCollapsibleContent>
+            </TraceCollapsible>
+        </Trace>
+    );
+}
+
+/**
+ * Dialog: in a `Dialog`, a line with `tag="button"` and `data-phem-dialog-target="trigger"` opens it.
+ */
+#[Component]
+function TraceDialogDemo(): Node
+{
+    return (
+        <Trace className="max-w-sm">
+            <Dialog>
+                <TraceLine tag="button" data-phem-dialog-target="trigger">
+                    <TraceIcon><TraceDemoIcon name="edit" /></TraceIcon>
+                    <TraceTitle>Edited Price.php</TraceTitle>
+                    <TraceDescription>+1 −1</TraceDescription>
+                </TraceLine>
+                <DialogPopup>
+                    <DialogTitle>Price.php</DialogTitle>
+                    <DialogDescription>The total now has the taxes.</DialogDescription>
+                    <DialogClose className="self-end">Close</DialogClose>
+                </DialogPopup>
+            </Dialog>
+        </Trace>
+    );
+}
+
+/**
+ * Live run: the steps change while the job runs. With `defaultOpen={{ running }}`, the step that runs shows
+ * its details, and they close when it ends. Here the page asks for the state with `phem:poll`.
+ */
+#[Component]
+final class TraceLiveDemo
+{
+    private const array STEPS = [
+        ['Read the orders', 'Reading the orders', 'The orders of December.'],
+        ['Check the totals', 'Checking the totals', 'Each total against its lines.'],
+        ['Write the report', 'Writing the report', 'The totals go in report.csv.'],
+    ];
+
+    /** The number of the step that runs, or null before the first run. */
+    #[State] public ?int $step = null;
+
+    public function start(): void
+    {
+        $this->step = 0;
+    }
+
+    public function refresh(): void
+    {
+        $this->step = min(($this->step ?? 0) + 1, \count(self::STEPS));
+    }
+
+    public function render(): Node
+    {
+        $steps = self::STEPS;
+        $working = null !== $this->step && $this->step < \count($steps);
+        $summary = match (true) {
+            null === $this->step => 'Ready to start',
+            $working => \sprintf('Step %d of %d', $this->step + 1, \count($steps)),
+            default => 'Report ready',
+        };
+
+        return (
+            <div onPoll={{ refresh }} phem:poll={{ working ? 1500 : null }} className="flex w-full max-w-sm flex-col items-start gap-4">
+                <Trace>
+                    {% for index, texts in steps %}
+                        {% if step is null or index > step %}
+                            <TraceLine key={{ 'pending-' ~ index }} status="pending">
+                                <TraceIcon><TraceDemoIcon name="pending" /></TraceIcon>
+                                <TraceTitle>{{ texts[0] }}</TraceTitle>
+                            </TraceLine>
+                        {% else %}
+                            {% set running = index == step %}
+                            <TraceCollapsible key={{ index }} defaultOpen={{ running }}>
+                                <TraceCollapsibleTrigger status={{ running ? 'running' : 'done' }}>
+                                    <TraceIcon>{% if running %}<Spinner />{% else %}<CheckIcon />{% endif %}</TraceIcon>
+                                    <TraceTitle>{{ running ? texts[1] : texts[0] }}</TraceTitle>
+                                </TraceCollapsibleTrigger>
+                                <TraceCollapsibleContent>{{ texts[2] }}</TraceCollapsibleContent>
+                            </TraceCollapsible>
+                        {% endif %}
+                    {% endfor %}
+                </Trace>
+                <p role="status" className="text-sm text-muted-foreground">{{ summary }}</p>
+                <Button onClick={{ start }} disabled={{ working }} focusableWhenDisabled>Create the report</Button>
+            </div>
+        );
+    }
+}
+
+/**
+ * RTL: in a right-to-left text (`dir`), the icons are on the right, and the caret points to the left.
+ */
+#[Component]
+function TraceRtlDemo(): Node
+{
+    return (
+        <Trace dir="rtl" className="max-w-sm">
+            <TraceCollapsible>
+                <TraceCollapsibleTrigger>
+                    <TraceIcon><TraceDemoIcon name="search" /></TraceIcon>
+                    <TraceTitle>تم البحث في الملفات</TraceTitle>
+                </TraceCollapsibleTrigger>
+                <TraceCollapsibleContent>تم العثور على ملفين.</TraceCollapsibleContent>
+            </TraceCollapsible>
+            <TraceLine>
+                <TraceIcon><CheckIcon /></TraceIcon>
+                <TraceTitle>اكتمل التقرير</TraceTitle>
+            </TraceLine>
+        </Trace>
+    );
+}
+
+// An icon of a step.
+#[Component]
+function TraceDemoIcon(string $name): Node
+{
+    $path = TRACE_ICONS[$name];
+
+    return <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor"><path d={{ path }} /></svg>;
+}
