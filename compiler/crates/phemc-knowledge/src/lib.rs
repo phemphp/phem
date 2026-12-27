@@ -91,15 +91,15 @@ impl Knowledge {
 
         for d in &self.library.docs {
             let kind = if d.package.is_some() { "guide" } else { "doc" };
-            out.push(Chunk { key: d.key.clone(), kind, context: d.context_of(None), text: d.md.intro.clone(), scored_context: true });
+            out.push(Chunk { key: d.key.clone(), kind, context: d.context_of(None), aliases: String::new(), text: d.md.intro.clone(), scored_context: true });
             for s in &d.md.sections {
-                out.push(Chunk { key: d.section_key(s), kind, context: d.context_of(Some(s)), text: d.md.body_of(s).to_string(), scored_context: true });
+                out.push(Chunk { key: d.section_key(s), kind, context: d.context_of(Some(s)), aliases: String::new(), text: d.md.body_of(s).to_string(), scored_context: true });
             }
         }
 
         for c in &self.catalog.components {
             let props: Vec<&str> = c.props.iter().map(|p| p.name.as_str()).collect();
-            let mut text = format!("{}\n\nProps: {}\n\nAlso called: {}", c.doc.join("\n\n"), props.join(", "), c.aliases.join(", "));
+            let mut text = format!("{}\n\nProps: {}", c.doc.join("\n\n"), props.join(", "));
 
             // The description of a prop is a part of the doc of the component: a search for what
             // a prop does finds the component.
@@ -113,7 +113,7 @@ impl Knowledge {
                 text.push_str(&format!("\n\nParts: {}", parts.join(", ")));
             }
 
-            out.push(Chunk { key: c.fqcn.clone(), kind: "component", context: self.catalog.context_of(c), text, scored_context: false });
+            out.push(Chunk { key: c.fqcn.clone(), kind: "component", context: self.catalog.context_of(c), aliases: c.aliases.join(", "), text, scored_context: false });
         }
 
         for e in &self.examples {
@@ -122,7 +122,7 @@ impl Knowledge {
             // The context lists the components that the example uses: it would rank the
             // example with each of them, so the index reads only the family.
             let text = format!("{}\n\nExample of {}. {}", e.doc.join("\n\n"), e.family, aliases.join(", "));
-            out.push(Chunk { key: e.key.clone(), kind: "example", context: e.context(), text, scored_context: false });
+            out.push(Chunk { key: e.key.clone(), kind: "example", context: e.context(), aliases: String::new(), text, scored_context: false });
         }
 
         out

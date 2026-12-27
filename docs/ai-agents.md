@@ -195,7 +195,7 @@ The Description column is the first sentence of the prop's docblock: the docbloc
 
 ### Search Output
 
-`phemc search` ranks matches using BM25. It searches headings, aliases and prop descriptions. `DialogPopup` matches both `dialog` and `popup`. Error codes like `E042` stay intact.
+`phemc search` ranks matches using BM25. It searches headings, aliases and prop descriptions. A component's aliases count as much as its name, however long its docblock is. `DialogPopup` matches both `dialog` and `popup`. Error codes like `E042` stay intact.
 
 ```text
 $ phemc search "dialog with a form"

@@ -14,7 +14,10 @@ pub struct Chunk {
     pub kind: &'static str,
     /// Where the chunk is: the doc and its headings, or the family of a component.
     pub context: String,
-    /// The text that the index reads, with the context.
+    /// The other names of the chunk (the aliases of a component): they count as much as the key.
+    #[serde(skip)]
+    pub aliases: String,
+    /// The text that the index reads, with the names and the context.
     #[serde(skip)]
     pub text: String,
     /// Whether the index reads the context. The context of a component repeats the name of its
@@ -34,9 +37,9 @@ pub struct Hit {
     pub summary: String,
 }
 
-// The weights of the fields: a word of the key or of the context counts more than a word of
-// the text.
-const KEY_WEIGHT: f64 = 3.0;
+// The weights of the fields: a word of the key, of an alias or of the context counts more than a
+// word of the text.
+const KEY_WEIGHT: f64 = 5.0;
 const CONTEXT_WEIGHT: f64 = 2.0;
 const K1: f64 = 1.2;
 const B: f64 = 0.75;
@@ -45,8 +48,6 @@ pub struct Index {
     chunks: Vec<Chunk>,
     /// The weighted frequency of each term in each chunk.
     terms: Vec<HashMap<String, f64>>,
-    lengths: Vec<f64>,
-    average: f64,
     /// The number of chunks with each term.
     df: HashMap<String, usize>,
 }
@@ -56,13 +57,31 @@ impl Index {
         let mut terms = Vec::with_capacity(chunks.len());
         let mut df: HashMap<String, usize> = HashMap::new();
 
-        for c in &chunks {
+        // The text and the context, with the weight of each word.
+        let bodies: Vec<Vec<(String, f64)>> = chunks
+            .iter()
+            .map(|c| {
+                let context = if c.scored_context { c.context.as_str() } else { "" };
+                let words = tokens(context).into_iter().map(|t| (t, CONTEXT_WEIGHT));
+
+                words.chain(tokens(&c.text).into_iter().map(|t| (t, 1.0))).collect()
+            })
+            .collect();
+        let lengths: Vec<f64> = bodies.iter().map(|b| b.iter().map(|(_, weight)| weight).sum()).collect();
+        let average = (lengths.iter().sum::<f64>() / lengths.len().max(1) as f64).max(1.0);
+
+        for ((c, body), length) in chunks.iter().zip(bodies).zip(lengths) {
             let mut tf: HashMap<String, f64> = HashMap::new();
-            let context = if c.scored_context { c.context.as_str() } else { "" };
-            for (text, weight) in [(c.key.as_str(), KEY_WEIGHT), (context, CONTEXT_WEIGHT), (c.text.as_str(), 1.0)] {
-                for t in tokens(text) {
-                    *tf.entry(t).or_default() += weight;
-                }
+
+            // The names have no normalization by the length: a long doc does not make the names of
+            // its chunk less important.
+            for t in tokens(&c.key).into_iter().chain(tokens(&c.aliases)) {
+                *tf.entry(t).or_default() += KEY_WEIGHT;
+            }
+
+            let norm = 1.0 - B + B * length / average;
+            for (t, weight) in body {
+                *tf.entry(t).or_default() += weight / norm;
             }
 
             for t in tf.keys() {
@@ -72,10 +91,7 @@ impl Index {
             terms.push(tf);
         }
 
-        let lengths: Vec<f64> = terms.iter().map(|tf| tf.values().sum()).collect();
-        let average = if lengths.is_empty() { 1.0 } else { lengths.iter().sum::<f64>() / lengths.len() as f64 };
-
-        Index { chunks, terms, lengths, average, df }
+        Index { chunks, terms, df }
     }
 
     pub fn chunks(&self) -> &[Chunk] {
@@ -100,7 +116,7 @@ impl Index {
 
                 let df = self.df[t] as f64;
                 let idf = (1.0 + (n - df + 0.5) / (df + 0.5)).ln();
-                score += idf * tf * (K1 + 1.0) / (tf + K1 * (1.0 - B + B * self.lengths[i] / self.average));
+                score += idf * tf * (K1 + 1.0) / (tf + K1);
             }
 
             if score > 0.0 {
@@ -338,7 +354,7 @@ mod tests {
     use super::*;
 
     fn chunk(key: &str, context: &str, text: &str) -> Chunk {
-        Chunk { key: key.into(), kind: "doc", context: context.into(), text: text.into(), scored_context: true }
+        Chunk { key: key.into(), kind: "doc", context: context.into(), aliases: String::new(), text: text.into(), scored_context: true }
     }
 
     #[test]
@@ -367,6 +383,18 @@ mod tests {
         // A context that the index doesn't read.
         let index = Index::new(vec![Chunk { scored_context: false, ..chunk("arrow", "part of Popover", "An arrow.") }, chunk("tooltip", "Tooltip", "A popup.")]);
         assert!(index.search("popover", 20).is_empty());
+    }
+
+    #[test]
+    fn an_alias_counts_as_a_name() {
+        let doc = "A calendar that selects a day. ".repeat(50);
+        let mut chunks = vec![Chunk { aliases: "date picker".into(), ..chunk("Calendar", "", &doc) }];
+        for name in ["CalendarBasicDemo", "CalendarRangeDemo", "CalendarTimeDemo"] {
+            chunks.push(chunk(name, "", "Example of Calendar. date picker"));
+        }
+
+        // The long doc of the component does not put its alias behind the short examples.
+        assert_eq!(Index::new(chunks).search("date picker", 1)[0].key, "Calendar");
     }
 
     #[test]

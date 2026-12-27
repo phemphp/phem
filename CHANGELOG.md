@@ -15,6 +15,9 @@ that break the code of an application start with **Breaking**.
   shadcn/ui, the footer is after the content and not in it, so the avatar stays next to the bubble with a
   footer of any height.
 - A `Bubble` with no `align` and the attachments of an `AttachmentGroup` are on the side of their `Message`.
+- `phemc search` ranks a component higher for its `@aliases`: an alias counts as much as the name, and a long
+  doc does not make the names less important. A search for "date picker" now gives `Calendar` in the
+  second place, not after all its examples.
 - An `Attachment` component in the Base UI components (`Phem\Ui\Attachment`): a file or an image of a
   message or of a form. Base UI has none, so it follows the Attachment of shadcn/ui, with no controller.
   The other parts are `AttachmentMedia`, `AttachmentContent`, `AttachmentTitle`, `AttachmentDescription`,
