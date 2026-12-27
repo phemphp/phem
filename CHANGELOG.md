@@ -8,6 +8,8 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- Fix: a form with more fields than the `max_input_vars` of PHP (1,000 by default) lost the fields after it, with
+  only a warning in the log. `$request->request` and `#[MapForm]` get all the fields of an event now.
 - Fix: a request that pushes to many topics waited up to 2 seconds for each one when the Mercure hub (with its
   HTTP API) did not answer: 3 topics took 6 seconds. The pushes go at the same time now, and the request waits up
   to 2 seconds for all of them. The same for a purge of more than 100 cache tags.

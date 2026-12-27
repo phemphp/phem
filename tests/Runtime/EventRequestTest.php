@@ -46,6 +46,25 @@ final class EventRequestTest extends TestCase
         self::assertSame(['tags' => ['a', 'b'], 'role' => 'y', 'action' => 'delete'], $copy->request->all(), 'as PHP parses a POST body');
     }
 
+    public function testAFormWithMoreFieldsThanMaxInputVarsKeepsAllOfThem(): void
+    {
+        self::assertSame('1000', \ini_get('max_input_vars'), 'the default of PHP, which a script cannot change');
+
+        $form = [];
+        $rows = [];
+        for ($i = 0; $i < 700; ++$i) {
+            $form[] = ["rows[$i][name]", "Row $i"];
+            $form[] = ["rows[$i][tags][]", 'a'];
+            $form[] = ["rows[$i][tags][]", 'b'];
+            $form[] = ['ids[]', (string) $i];
+            $rows[] = ['name' => "Row $i", 'tags' => ['a', 'b']];
+        }
+
+        $copy = EventRequest::of(Request::create('/_phem/event', 'POST'), ['type' => 'submit', 'form' => [...$form, ['action', 'save']]]);
+
+        self::assertSame(['rows' => $rows, 'ids' => array_map(strval(...), range(0, 699)), 'action' => 'save'], $copy->request->all());
+    }
+
     public function testAnEventOfAFormHasItsTouchedFields(): void
     {
         $change = EventRequest::of(Request::create('/_phem/event', 'POST'), ['type' => 'input', 'form' => [['account[email]', 'ada']], 'touched' => ['account[email]']]);
