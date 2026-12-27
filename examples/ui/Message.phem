@@ -1,0 +1,392 @@
+<?phem
+
+namespace Phem\Ui\Examples;
+
+use Phem\Attribute\{Component, State};
+use Phem\Node;
+use Phem\Ui\{Bubble, Message};
+
+use function Phem\Ui\{Attachment, AttachmentContent, AttachmentDescription, AttachmentGroup, AttachmentMedia, AttachmentTitle, AttachmentTrigger, Avatar, AvatarFallback, AvatarImage, BubbleContent, BubbleGroup, BubbleReactions, CheckIcon, CopyIcon, FileIcon, InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput, InputGroupText, Marker, MarkerContent, MarkerIcon, MessageAction, MessageAvatar, MessageContent, MessageFooter, MessageGroup, MessageHeader, Spinner, Toggle};
+
+/**
+ * One message of a conversation, with the avatar of its sender, a header and a footer.
+ */
+#[Component]
+function MessageHeroDemo(): Node
+{
+    return (
+        <div className="flex w-full max-w-sm flex-col gap-6">
+            <Message align="end">
+                <MessageAvatar><Avatar role="img" aria-label="Omar">OM</Avatar></MessageAvatar>
+                <MessageContent>
+                    <Bubble>
+                        <BubbleContent>I deploy the new version now.</BubbleContent>
+                    </Bubble>
+                </MessageContent>
+            </Message>
+            <Message>
+                <MessageAvatar>
+                    <Avatar>
+                        <AvatarImage src="https://images.unsplash.com/photo-1543610892-0b1f7e6d8ac1?w=128&h=128&dpr=2&q=80" alt="Lena" />
+                        <AvatarFallback delay={{ 600 }}>LT</AvatarFallback>
+                    </Avatar>
+                </MessageAvatar>
+                <MessageContent>
+                    <BubbleGroup>
+                        <Bubble variant="secondary">
+                            <BubbleContent>It is Friday, 4:55 PM.</BubbleContent>
+                        </Bubble>
+                        <Bubble variant="secondary">
+                            <BubbleContent>Can it wait until Monday?</BubbleContent>
+                            <BubbleReactions role="img" aria-label="Reaction: thumbs up">👍</BubbleReactions>
+                        </Bubble>
+                    </BubbleGroup>
+                </MessageContent>
+            </Message>
+            <Message align="end">
+                <MessageAvatar><Avatar role="img" aria-label="Omar">OM</Avatar></MessageAvatar>
+                <MessageContent>
+                    <Bubble>
+                        <BubbleContent>You are right. Monday it is.</BubbleContent>
+                    </Bubble>
+                </MessageContent>
+                <MessageFooter>Delivered</MessageFooter>
+            </Message>
+        </div>
+    );
+}
+
+/**
+ * Alignment: with `align="end"`, the avatar, the bubble and the footer are on the side of the user. The
+ * `Bubble` needs no `align`.
+ */
+#[Component]
+function MessageAlignmentDemo(): Node
+{
+    return (
+        <div className="flex w-full max-w-sm flex-col gap-6">
+            <Message>
+                <MessageAvatar>
+                    <Avatar>
+                        <AvatarImage src="https://images.unsplash.com/photo-1543610892-0b1f7e6d8ac1?w=128&h=128&dpr=2&q=80" alt="Lena" />
+                        <AvatarFallback delay={{ 600 }}>LT</AvatarFallback>
+                    </Avatar>
+                </MessageAvatar>
+                <MessageContent>
+                    <Bubble variant="secondary">
+                        <BubbleContent>The build failed while it installed the packages.</BubbleContent>
+                    </Bubble>
+                </MessageContent>
+            </Message>
+            <Message align="end">
+                <MessageAvatar><Avatar role="img" aria-label="Omar">OM</Avatar></MessageAvatar>
+                <MessageContent>
+                    <Bubble>
+                        <BubbleContent>Can you send me the error?</BubbleContent>
+                    </Bubble>
+                </MessageContent>
+            </Message>
+        </div>
+    );
+}
+
+/**
+ * Group: a `MessageGroup` keeps the messages of one sender together. An empty `MessageAvatar` keeps the
+ * bubbles in one column.
+ */
+#[Component]
+function MessageGroupDemo(): Node
+{
+    return (
+        <MessageGroup className="max-w-sm">
+            <Message>
+                <MessageAvatar />
+                <MessageContent>
+                    <Bubble variant="secondary">
+                        <BubbleContent>I read the logs.</BubbleContent>
+                    </Bubble>
+                </MessageContent>
+            </Message>
+            <Message>
+                <MessageAvatar>
+                    <Avatar>
+                        <AvatarImage src="https://images.unsplash.com/photo-1543610892-0b1f7e6d8ac1?w=128&h=128&dpr=2&q=80" alt="Lena" />
+                        <AvatarFallback delay={{ 600 }}>LT</AvatarFallback>
+                    </Avatar>
+                </MessageAvatar>
+                <MessageContent>
+                    <Bubble variant="secondary">
+                        <BubbleContent>The server had no space on its disk, so the build stopped.</BubbleContent>
+                    </Bubble>
+                </MessageContent>
+            </Message>
+        </MessageGroup>
+    );
+}
+
+/**
+ * Header and footer: a `MessageHeader` is above the bubble, for example for the name of the sender. A
+ * `MessageFooter` is below it, for example for the state of the message.
+ */
+#[Component]
+function MessageHeaderDemo(): Node
+{
+    return (
+        <div className="flex w-full max-w-sm flex-col gap-6">
+            <Message>
+                <MessageAvatar>
+                    <Avatar>
+                        <AvatarImage src="https://images.unsplash.com/photo-1543610892-0b1f7e6d8ac1?w=128&h=128&dpr=2&q=80" alt="Lena" />
+                        <AvatarFallback delay={{ 600 }}>LT</AvatarFallback>
+                    </Avatar>
+                </MessageAvatar>
+                <MessageContent>
+                    <MessageHeader>
+                        <span className="text-foreground">Lena</span>
+                        <time dateTime="2026-03-02T09:41">9:41 AM</time>
+                    </MessageHeader>
+                    <Bubble variant="secondary">
+                        <BubbleContent>The report is ready. Do you want to read it first?</BubbleContent>
+                    </Bubble>
+                </MessageContent>
+            </Message>
+            <Message align="end">
+                <MessageContent>
+                    <Bubble>
+                        <BubbleContent>Yes, send it to me, please.</BubbleContent>
+                    </Bubble>
+                </MessageContent>
+                <MessageFooter>Read at 9:43 AM</MessageFooter>
+            </Message>
+        </div>
+    );
+}
+
+/**
+ * Actions: each `MessageAction` in the footer is a small button. The first one copies the text of the
+ * bubble with the `phem-clipboard` controller.
+ */
+#[Component]
+function MessageActionsDemo(): Node
+{
+    return (
+        <div className="flex w-full max-w-sm flex-col gap-6">
+            <Message data-controller="phem-clipboard">
+                <MessageContent>
+                    <Bubble variant="secondary">
+                        <BubbleContent data-phem-clipboard-target="source">Delete the old images to free some space, then start the build again.</BubbleContent>
+                    </Bubble>
+                </MessageContent>
+                <MessageFooter>
+                    <MessageAction aria-label="Copy the message" data-action="phem-clipboard#copy">
+                        <CopyIcon className="group-data-copied/message:hidden" />
+                        <CheckIcon className="hidden group-data-copied/message:block" />
+                    </MessageAction>
+                    <Toggle aria-label="Good answer" className="size-6 border-transparent bg-transparent p-0">👍</Toggle>
+                    <Toggle aria-label="Bad answer" className="size-6 border-transparent bg-transparent p-0">👎</Toggle>
+                    <span data-phem-clipboard-target="feedback" role="status" className="sr-only" />
+                </MessageFooter>
+            </Message>
+            <Message align="end">
+                <MessageContent>
+                    <Bubble>
+                        <BubbleContent>It works now. Thank you!</BubbleContent>
+                    </Bubble>
+                </MessageContent>
+                <MessageFooter>
+                    <span className="text-destructive">Not sent</span>
+                    <MessageAction>Try again</MessageAction>
+                </MessageFooter>
+            </Message>
+        </div>
+    );
+}
+
+/**
+ * Attachments: an `Attachment` or an `AttachmentGroup` is above or below the bubble, on the side of the
+ * message.
+ */
+#[Component]
+function MessageAttachmentDemo(): Node
+{
+    return (
+        <div className="flex w-full max-w-sm flex-col gap-6">
+            <Message align="end">
+                <MessageContent>
+                    <AttachmentGroup aria-label="Files of the message">
+                        <Attachment size="sm" role="listitem">
+                            <AttachmentMedia><FileIcon /></AttachmentMedia>
+                            <AttachmentContent>
+                                <AttachmentTitle>march.csv</AttachmentTitle>
+                                <AttachmentDescription>CSV · 86 KB</AttachmentDescription>
+                            </AttachmentContent>
+                        </Attachment>
+                        <Attachment size="sm" role="listitem">
+                            <AttachmentMedia><FileIcon /></AttachmentMedia>
+                            <AttachmentContent>
+                                <AttachmentTitle>april.csv</AttachmentTitle>
+                                <AttachmentDescription>CSV · 91 KB</AttachmentDescription>
+                            </AttachmentContent>
+                        </Attachment>
+                    </AttachmentGroup>
+                    <Bubble>
+                        <BubbleContent>Can you make a report from these two files?</BubbleContent>
+                    </Bubble>
+                </MessageContent>
+            </Message>
+            <Message>
+                <MessageAvatar>
+                    <Avatar>
+                        <AvatarImage src="https://images.unsplash.com/photo-1543610892-0b1f7e6d8ac1?w=128&h=128&dpr=2&q=80" alt="Lena" />
+                        <AvatarFallback delay={{ 600 }}>LT</AvatarFallback>
+                    </Avatar>
+                </MessageAvatar>
+                <MessageContent>
+                    <Bubble variant="secondary">
+                        <BubbleContent>Yes. Here it is.</BubbleContent>
+                    </Bubble>
+                    <Attachment>
+                        <AttachmentMedia><FileIcon /></AttachmentMedia>
+                        <AttachmentContent>
+                            <AttachmentTitle>sales-report.pdf</AttachmentTitle>
+                            <AttachmentDescription>PDF · 2.4 MB</AttachmentDescription>
+                        </AttachmentContent>
+                        <AttachmentTrigger tag="a" href="#sales-report" aria-label="Open sales-report.pdf" />
+                    </Attachment>
+                </MessageContent>
+            </Message>
+        </div>
+    );
+}
+
+/**
+ * Assistant: the answer of an assistant is a `ghost` bubble with the full width, and its avatar is at the
+ * top. A `Marker` with `role="status"` shows the work in progress.
+ */
+#[Component]
+function MessageAssistantDemo(): Node
+{
+    return (
+        <div className="flex w-full max-w-sm flex-col gap-6">
+            <Message align="end">
+                <MessageContent>
+                    <Bubble variant="secondary">
+                        <BubbleContent>Why is the page slow?</BubbleContent>
+                    </Bubble>
+                </MessageContent>
+            </Message>
+            <Message>
+                <MessageAvatar className="self-start"><Avatar role="img" aria-label="Assistant">AI</Avatar></MessageAvatar>
+                <MessageContent>
+                    <Bubble variant="ghost">
+                        <BubbleContent>
+                            <p>The page reads the orders one by one: 212 queries for 200 orders.</p>
+                            <p>Read all the orders in one query. I look for the place in the code.</p>
+                        </BubbleContent>
+                    </Bubble>
+                    <Marker role="status">
+                        <MarkerIcon><Spinner role={{ null }} aria-label={{ null }} /></MarkerIcon>
+                        <MarkerContent>Reading 4 files</MarkerContent>
+                    </Marker>
+                </MessageContent>
+            </Message>
+        </div>
+    );
+}
+
+/**
+ * Send a message: a form adds a message to the state of the component. `phem:loading` shows that the
+ * message is on its way.
+ */
+#[Component]
+final class MessageSendDemo
+{
+    /** @var list<string> The messages of the user. */
+    #[State] public array $messages = [];
+    /** The text of the input. */
+    #[State] public string $text = '';
+
+    public function send(): void
+    {
+        if ('' === $text = trim($this->text)) {
+            return;
+        }
+
+        $this->messages[] = $text;
+        $this->text = '';
+    }
+
+    public function render(): Node
+    {
+        return (
+            <div className="flex w-full max-w-sm flex-col gap-4">
+                <Message>
+                    <MessageAvatar>
+                        <Avatar>
+                            <AvatarImage src="https://images.unsplash.com/photo-1543610892-0b1f7e6d8ac1?w=128&h=128&dpr=2&q=80" alt="Lena" />
+                            <AvatarFallback delay={{ 600 }}>LT</AvatarFallback>
+                        </Avatar>
+                    </MessageAvatar>
+                    <MessageContent>
+                        <Bubble variant="secondary">
+                            <BubbleContent>Hi! How can I help you?</BubbleContent>
+                        </Bubble>
+                    </MessageContent>
+                </Message>
+                <div role="log" aria-label="Your messages" className="flex flex-col gap-2">
+                    {% for index, message in messages %}
+                        <Message key={{ index }} align="end">
+                            <MessageContent>
+                                <Bubble>
+                                    <BubbleContent>{{ message }}</BubbleContent>
+                                </Bubble>
+                            </MessageContent>
+                            {% if index == messages|length - 1 %}
+                                <MessageFooter>Sent</MessageFooter>
+                            {% endif %}
+                        </Message>
+                    {% endfor %}
+                </div>
+                <form onSubmit={{ send }}>
+                    <InputGroup>
+                        <InputGroupInput phem:bind={{ text }} required autocomplete="off" aria-label="Message" placeholder="Write a message..." />
+                        <InputGroupAddon align="inline-end">
+                            <InputGroupText phem:loading={{ send }} role="status">Sending</InputGroupText>
+                            <InputGroupButton type="submit">Send</InputGroupButton>
+                        </InputGroupAddon>
+                    </InputGroup>
+                </form>
+            </div>
+        );
+    }
+}
+
+/**
+ * RTL: in a right-to-left text (`dir`), the messages of the user are on the left.
+ */
+#[Component]
+function MessageRtlDemo(): Node
+{
+    return (
+        <div dir="rtl" className="flex w-full max-w-sm flex-col gap-6">
+            <Message>
+                <MessageAvatar><Avatar role="img" aria-label="لينا">ل</Avatar></MessageAvatar>
+                <MessageContent>
+                    <MessageHeader>لينا</MessageHeader>
+                    <Bubble variant="secondary">
+                        <BubbleContent>هل وجدت المشكلة؟</BubbleContent>
+                    </Bubble>
+                </MessageContent>
+            </Message>
+            <Message align="end">
+                <MessageAvatar><Avatar role="img" aria-label="عمر">ع</Avatar></MessageAvatar>
+                <MessageContent>
+                    <Bubble>
+                        <BubbleContent>نعم، وجدتها.</BubbleContent>
+                    </Bubble>
+                </MessageContent>
+                <MessageFooter>تم الإرسال</MessageFooter>
+            </Message>
+        </div>
+    );
+}

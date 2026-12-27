@@ -33,7 +33,7 @@ enum BubbleVariant: string
     }
 }
 
-/** The side of the conversation where a bubble is, or the end of the bubble where its reactions are. */
+/** The side of the conversation where a message or a bubble is, or the end of the bubble where its reactions are. */
 enum BubbleAlign: string
 {
     case Start = 'start';
@@ -50,8 +50,8 @@ enum BubbleSide: string
 /**
  * A message of a conversation in a colored box: the Bubble of shadcn/ui (Base UI has none).
  *
- * It is only the box of the text. It has the width of its text, up to 80% of the conversation. Put
- * the name of the sender and the time next to it.
+ * It is only the box of the text. It has the width of its text, up to 80% of the conversation. For the
+ * avatar, the name of the sender and the actions, put it in a Message.
  *
  * It renders a `<div>` with no role. The color and the side do not tell a screen reader who sent the
  * message: give the name of the sender in a text, that can be `sr-only`.
@@ -69,17 +69,29 @@ class Bubble
     #[Prop] public BubbleVariant $variant = BubbleVariant::Default;
     /**
      * The side of the conversation: `start`, for example for the messages of the others, or `end`, for
-     * the messages of the user.
+     * the messages of the user. With no value, it is the side of the Message, or `start` with no Message.
      */
-    #[Prop] public BubbleAlign $align = BubbleAlign::Start;
+    #[Prop] public ?BubbleAlign $align = null;
+    #[Context] public ?Message $message = null;
     /** The BubbleContent, and the BubbleReactions when it has some. */
     #[Prop] public ?Html $children = null;
     #[Prop(rest: true)] public array $attrs = [];
 
+    /** The side of the conversation: the `align` of the bubble, or of its message. */
+    public function side(): BubbleAlign
+    {
+        return $this->align ?? $this->message?->align ?? BubbleAlign::Start;
+    }
+
     public function render(): Node
     {
+        $align = $this->side();
         $width = BubbleVariant::Ghost === $this->variant ? 'max-w-full' : 'max-w-[80%]';
-        $side = BubbleAlign::End === $this->align ? 'ms-auto' : '';
+        $side = match (true) {
+            BubbleAlign::End === $align => 'ms-auto',
+            null !== $this->message => 'me-auto',
+            default => '',
+        };
 
         return (
             <div
@@ -110,7 +122,7 @@ class Bubble
 function BubbleContent(#[Context] Bubble $bubble, string $tag = 'div', ?Html $children = null, mixed ...$rest): Node
 {
     $variant = $bubble->variant->classes();
-    $side = BubbleAlign::End === $bubble->align ? 'self-end' : 'self-start';
+    $side = BubbleAlign::End === $bubble->side() ? 'self-end' : 'self-start';
 
     return (
         <Dynamic

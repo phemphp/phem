@@ -219,7 +219,7 @@ function AttachmentTrigger(string $tag = 'button', mixed ...$rest): Node
 
 /**
  * A list of attachments in one row (`role="list"`). When the attachments are wider than the row, it
- * scrolls, and it fades at the side that has more attachments.
+ * scrolls, and it fades at the side that has more attachments. In a Message, they are on its side.
  *
  * Give each Attachment `role="listitem"`, and label the list with `aria-label`. When the attachments
  * have no trigger and no actions, add `tabindex="0"`, so that the arrow keys can scroll the list. To
@@ -234,7 +234,7 @@ function AttachmentGroup(?Html $children = null, mixed ...$rest): Node
         <div
             data-slot="attachment-group"
             role="list"
-            className={{ classes('flex w-full min-w-0 snap-x snap-mandatory scroll-px-10 scroll-fade-x gap-3 overflow-x-auto overscroll-x-contain focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring **:data-[slot=attachment]:snap-start') }}
+            className={{ classes('flex w-full min-w-0 snap-x snap-mandatory scroll-px-10 scroll-fade-x gap-3 overflow-x-auto overscroll-x-contain focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring **:data-[slot=attachment]:snap-start group-data-[align=end]/message:justify-end-safe') }}
             {{ ...rest }}
         >
             {{ children }}

@@ -470,6 +470,70 @@ final class BasicsTest extends BaseUiTestCase
         self::assertGreaterThan($rtl->locator('[data-slot="marker-content"]')->first()->evaluate($box)['right'], $rtl->locator('[data-slot="marker-icon"]')->evaluate($box)['left']);
     }
 
+    public function testMessage(): void
+    {
+        $page = $this->visitComponent('message');
+        $region = static fn (string $name) => $page->getByRole('region', ['name' => $name, 'exact' => true]);
+        $box = <<<'JS'
+            el => {
+                const { left, right, top, bottom, width, height } = el.getBoundingClientRect()
+
+                return { left, right, top, bottom, width, height }
+            }
+            JS;
+        $part = static fn (string $name, int $message, string $slot) => $region($name)->locator('[data-slot="message"]')->nth($message)->locator('[data-slot="'.$slot.'"]')->last()->evaluate($box);
+
+        // The avatar is at the side of the message, and the bubble is next to it.
+        $start = $part('Alignment', 0, 'bubble-content');
+        $end = $part('Alignment', 1, 'bubble-content');
+        self::assertEqualsWithDelta(8, $start['left'] - $part('Alignment', 0, 'message-avatar')['right'], 0.1);
+        self::assertEqualsWithDelta(8, $part('Alignment', 1, 'message-avatar')['left'] - $end['right'], 0.1);
+
+        // The avatar stays at the bottom of the bubble, above the footer.
+        $bubble = $part('Demo', 2, 'bubble-content');
+        self::assertEqualsWithDelta($bubble['bottom'], $part('Demo', 2, 'message-avatar')['bottom'], 0.1);
+        self::assertGreaterThanOrEqual($bubble['bottom'], $part('Demo', 2, 'message-footer')['top']);
+
+        // The empty avatar keeps the bubbles of a group in one column.
+        self::assertEqualsWithDelta($part('Group', 0, 'bubble-content')['left'], $part('Group', 1, 'bubble-content')['left'], 0.1);
+
+        // With no avatar, the bubble is at the side of the message.
+        self::assertEqualsWithDelta($part('Header and footer', 1, 'message-content')['right'], $part('Header and footer', 1, 'bubble-content')['right'], 0.1);
+        self::assertGreaterThanOrEqual($part('Header and footer', 0, 'message-header')['bottom'], $part('Header and footer', 0, 'bubble-content')['top']);
+
+        // The copy button copies the text of the bubble, and tells it.
+        $page->context()->grantPermissions(['clipboard-read', 'clipboard-write']);
+        $actions = $region('Actions');
+        $actions->getByRole('button', ['name' => 'Copy the message'])->click();
+        expect($actions->getByRole('status'))->toHaveText('Copied');
+        self::assertSame('Delete the old images to free some space, then start the build again.', $page->evaluate('() => navigator.clipboard.readText()'));
+
+        // The files are on the side of the message.
+        self::assertEqualsWithDelta($part('Attachments', 0, 'bubble-content')['right'], $part('Attachments', 0, 'attachment')['right'], 0.1);
+        self::assertEqualsWithDelta($part('Attachments', 1, 'bubble-content')['left'], $part('Attachments', 1, 'attachment')['left'], 0.1);
+
+        // The avatar of the assistant is at the top of its answer.
+        self::assertEqualsWithDelta($part('Assistant', 1, 'message-content')['top'], $part('Assistant', 1, 'message-avatar')['top'], 0.1);
+
+        // The form adds the message, and only the last message has the footer.
+        $send = $region('Send a message');
+        $input = $send->getByRole('textbox', ['name' => 'Message']);
+
+        foreach (['Where is my order?', 'It is late.'] as $text) {
+            $input->fill($text);
+            $input->press('Enter');
+            expect($send->getByRole('log')->getByText($text, ['exact' => true]))->toBeVisible();
+            expect($input)->toHaveValue('');
+        }
+
+        expect($send->getByRole('log')->locator('[data-slot="message"]'))->toHaveCount(2);
+        expect($send->getByText('Sent', ['exact' => true]))->toHaveCount(1);
+
+        // In a right-to-left text, the messages of the user are on the left.
+        self::assertLessThan($part('RTL', 0, 'bubble-content')['left'], $part('RTL', 1, 'bubble-content')['left']);
+        self::assertLessThan($part('RTL', 1, 'bubble-content')['left'], $part('RTL', 1, 'message-avatar')['right']);
+    }
+
     public function testBubble(): void
     {
         $page = $this->visitComponent('bubble');

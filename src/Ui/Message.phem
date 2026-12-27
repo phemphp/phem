@@ -1,0 +1,134 @@
+<?phem
+
+namespace Phem\Ui;
+
+use Phem\Attribute\{Component, Context, Prop, Provide};
+use Phem\{Html, Node};
+
+/**
+ * One message of a conversation, with the avatar of its sender: the Message of shadcn/ui (Base UI has
+ * none).
+ *
+ * It is only the layout: the avatar at the side, the content next to it, and the footer below the
+ * content. Put the text in a Bubble. A Bubble in the message is on the side of the message, so it needs
+ * no `align`.
+ *
+ * It renders a `<div>` with no role. The color and the side do not tell a screen reader who sent the
+ * message: give the name of the sender in a MessageHeader or in the `alt` of the AvatarImage.
+ *
+ * @aliases chat message, chat row, conversation, comment, assistant message, AI response, direct message
+ */
+#[Component, Provide]
+class Message
+{
+    /**
+     * The side of the conversation: `start`, for example for the messages of the others, or `end`, for
+     * the messages of the user.
+     */
+    #[Prop] public BubbleAlign $align = BubbleAlign::Start;
+    /** The parts of the message: a MessageAvatar, a MessageContent and a MessageFooter. */
+    #[Prop] public ?Html $children = null;
+    #[Prop(rest: true)] public array $attrs = [];
+
+    public function render(): Node
+    {
+        // With no avatar, the content has the only column, and no space next to it.
+        $columns = BubbleAlign::End === $this->align
+            ? 'has-data-[slot=message-avatar]:grid-cols-[minmax(0,1fr)_auto]'
+            : 'has-data-[slot=message-avatar]:grid-cols-[auto_minmax(0,1fr)]';
+
+        return (
+            <div
+                data-slot="message"
+                data-align={{ align.value }}
+                className={{ classes('group/message relative grid w-full min-w-0 grid-cols-[minmax(0,1fr)] gap-x-2 gap-y-1.5 text-sm', columns) }}
+                {{ ...attrs }}
+            >
+                {{ children }}
+            </div>
+        );
+    }
+}
+
+/**
+ * The place of the Avatar, at the bottom of the content and above the footer. For an avatar at the top
+ * of a long message, use `className="self-start"`.
+ *
+ * In a MessageGroup, give the messages with no avatar an empty MessageAvatar: it keeps the texts in one
+ * column. It is 2rem wide, as the Avatar. For a larger avatar, give each MessageAvatar the same width,
+ * for example `className="w-10"`.
+ *
+ * @param ?Html $children The Avatar.
+ */
+#[Component]
+function MessageAvatar(#[Context] Message $message, ?Html $children = null, mixed ...$rest): Node
+{
+    $column = BubbleAlign::End === $message->align ? '-col-end-1' : 'col-start-1';
+
+    return <div data-slot="message-avatar" className={{ classes('row-start-1 flex min-w-8 items-center justify-center self-end', column) }} {{ ...rest }}>{{ children }}</div>;
+}
+
+/**
+ * The content of the message, in a column on the side of the message.
+ *
+ * @param ?Html $children A MessageHeader, and one or more Bubble, Attachment or Marker.
+ */
+#[Component]
+function MessageContent(#[Context] Message $message, ?Html $children = null, mixed ...$rest): Node
+{
+    $side = BubbleAlign::End === $message->align ? 'col-start-1 items-end' : '-col-end-1 items-start';
+
+    return <div data-slot="message-content" className={{ classes('row-start-1 flex min-w-0 flex-col gap-2.5 wrap-break-word', side) }} {{ ...rest }}>{{ children }}</div>;
+}
+
+/**
+ * The text above the bubble, for example the name of the sender and the time. It is the first part of
+ * the MessageContent.
+ *
+ * @param ?Html $children The text.
+ */
+#[Component]
+function MessageHeader(?Html $children = null, mixed ...$rest): Node
+{
+    return <div data-slot="message-header" className={{ classes('flex max-w-full min-w-0 flex-wrap items-center gap-x-2 px-3 text-xs font-medium wrap-anywhere text-muted-foreground group-has-[[data-slot=bubble][data-variant=ghost]]/message:px-0') }} {{ ...rest }}>{{ children }}</div>;
+}
+
+/**
+ * The line below the content, for example the state of the message ("Read") or its actions. It is after
+ * the MessageContent, not in it: the avatar then stays next to the bubble.
+ *
+ * For a state that changes, add `role="status"` to its text: a screen reader then reads the new text.
+ *
+ * @param ?Html $children The text, and the MessageAction parts.
+ */
+#[Component]
+function MessageFooter(#[Context] Message $message, ?Html $children = null, mixed ...$rest): Node
+{
+    $side = BubbleAlign::End === $message->align ? 'col-start-1 justify-end' : '-col-end-1';
+
+    return <div data-slot="message-footer" className={{ classes('row-start-2 flex min-w-0 flex-wrap items-center gap-1 px-3 text-xs font-medium wrap-anywhere text-muted-foreground group-has-[[data-slot=bubble][data-variant=ghost]]/message:px-0', side) }} {{ ...rest }}>{{ children }}</div>;
+}
+
+/**
+ * An action of the message: a small Button with an icon or a short text, for example to copy the
+ * message or to send it again. An icon button needs an `aria-label`, for example "Copy the message".
+ *
+ * @param ?Html $children The icon or the text of the button.
+ */
+#[Component]
+function MessageAction(?Html $children = null, mixed ...$rest): Node
+{
+    return <Button data-slot="message-action" className={{ classes('h-6 min-w-6 gap-1 border-transparent bg-transparent px-1 text-xs text-muted-foreground hover:text-foreground') }} {{ ...rest }}>{{ children }}</Button>;
+}
+
+/**
+ * The consecutive messages of one sender, with less space between them than between two senders. The
+ * `align` is on each Message.
+ *
+ * @param ?Html $children The messages.
+ */
+#[Component]
+function MessageGroup(?Html $children = null, mixed ...$rest): Node
+{
+    return <div data-slot="message-group" className={{ classes('flex w-full min-w-0 flex-col gap-2') }} {{ ...rest }}>{{ children }}</div>;
+}
