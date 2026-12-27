@@ -14,6 +14,7 @@ declare(strict_types=1);
 namespace Phem\Http;
 
 use Symfony\Component\HttpFoundation\File\UploadedFile;
+use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 
 /**
  * Puts a file at the keys of its field name, as PHP does for a multipart body: `photo`,
@@ -22,6 +23,11 @@ use Symfony\Component\HttpFoundation\File\UploadedFile;
  */
 final class FileTree
 {
+    /**
+     * The maximum number of `[key]` in a field name, as the `max_input_nesting_level` of PHP.
+     */
+    private const MAX_DEPTH = 64;
+
     /**
      * The size of the uploaded files of a tree, together. A file with an upload error does not
      * count.
@@ -44,11 +50,17 @@ final class FileTree
      * @param array<mixed> $tree
      *
      * @return array<mixed>
+     *
+     * @throws BadRequestHttpException when the name has too many keys: it does not come from a form
      */
     public static function insert(array $tree, string $name, mixed $file): array
     {
         $base = str_starts_with($name, '[') ? $name : explode('[', $name, 2)[0];
         preg_match_all('/\[([^\]]*)\]/', substr($name, \strlen($base)), $m);
+
+        if (\count($m[1]) > self::MAX_DEPTH) {
+            throw new BadRequestHttpException(\sprintf('The name of a file field can have a maximum of %d keys.', self::MAX_DEPTH));
+        }
 
         return self::insertAt($tree, [$base, ...$m[1]], $file);
     }

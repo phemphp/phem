@@ -37,6 +37,8 @@ final class RootTagTest extends TestCase
         yield 'a < in the text' => ['<p>1 < 2</p>', '<p data-phem-c="phem1">1 < 2</p>'];
         yield 'an option' => ['<option value="1">One</option>', '<option value="1" data-phem-c="phem1">One</option>'];
         yield 'a child component inside' => ['<ul><li data-phem-c="phem2">a</li></ul>', '<ul data-phem-c="phem1"><li data-phem-c="phem2">a</li></ul>'];
+        $attributes = implode('', array_map(static fn (int $i): string => ' data-a'.$i.'="1"', range(1, 20_000)));
+        yield 'thousands of attributes' => ['<p'.$attributes.'>a</p>', '<p'.$attributes.' data-phem-c="phem1">a</p>'];
         yield 'a marker in a value' => ['<li title="see data-phem-c=x">a</li>', '<li title="see data-phem-c=x" data-phem-c="phem1">a</li>'];
     }
 
