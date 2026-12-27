@@ -2738,8 +2738,9 @@ export default class PhemController extends Controller {
 
     const controls = new Map()
     for (const control of form.elements) {
-      // The Stop button of the event stays usable.
-      if (control.hasAttribute("data-phem-cancel")) continue
+      // The Stop button of the event stays usable. A disabled `<fieldset>` disables all its controls: the
+      // text fields and the buttons in it would lose the focus. Each control has its own lock.
+      if (control instanceof HTMLFieldSetElement || control.hasAttribute("data-phem-cancel")) continue
 
       const lock = lockControl(control)
       if (lock) controls.set(control, lock)

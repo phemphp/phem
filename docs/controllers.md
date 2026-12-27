@@ -62,7 +62,8 @@ Style a controller's current state with CSS selectors like `[data-open]` or Tail
 | `data-disabled` | An item, a tab | The element is disabled |
 | `data-readonly`, `data-required` | A form control | The control is read-only or required |
 | `data-orientation` | The parts of `phem-tabs` | `horizontal` or `vertical` |
-| `data-active` | A tab, a link of `phem-scrollspy`, a mark of `phem-chart` | The tab is selected, the link's section is in view, or the pointer is on the mark |
+| `data-active` | A tab, a link of `phem-scrollspy`, a mark of `phem-chart`, a question of `phem-questionnaire` | The tab is selected, the link's section is in view, the pointer is on the mark, or the question shows |
+| `data-status` | A question and a button of `phem-questionnaire` | `unanswered`, `answered` or `skipped` |
 | `data-starting-style`, `data-ending-style` | A part that opens or closes | The first frame of the open, and the duration of the close |
 | `data-instant` | A popup | The change shouldn't animate (see [Animations](#animations)) |
 
@@ -2282,6 +2283,98 @@ A fieldset needs no controller. Use a `<fieldset>` with a `<legend>`. A `disable
 
 Style the legend of a disabled fieldset with `fieldset:disabled > legend`.
 
+## Ask One Question at a Time
+
+`phem-questionnaire` splits a form into questions and shows one at a time, for a survey or a setup in steps. All the questions stay in the page, so moving between them sends no request, and the form submits all the answers at once:
+
+```html
+<form onSubmit={{ save }} data-controller="phem-questionnaire">
+    <p role="progressbar" aria-label="Progress" data-phem-questionnaire-target="progress">
+        Question <span data-phem-questionnaire-target="current"></span> of <span data-phem-questionnaire-target="count"></span>
+    </p>
+
+    <fieldset name="plan" data-phem-questionnaire-target="item" data-phem-questionnaire-required>
+        <legend>Which plan do you want?</legend>
+        <label><input type="radio" name="plan" value="plus" data-phem-questionnaire-target="choice" /> Plus</label>
+        <label><input type="radio" name="plan" value="pro" data-phem-questionnaire-target="choice" /> Pro</label>
+        <input name="plan" aria-label="Another plan" data-phem-questionnaire-target="input" />
+        <p role="alert" data-phem-questionnaire-target="error" hidden>Choose a plan.</p>
+    </fieldset>
+
+    <fieldset name="notes" data-phem-questionnaire-target="item">
+        <legend>Do we need to know something else?</legend>
+        <textarea name="notes" aria-label="Notes"></textarea>
+    </fieldset>
+
+    <button type="button" data-phem-questionnaire-target="previous">Previous</button>
+    <button type="button" data-phem-questionnaire-target="skip">Skip</button>
+    <button type="button" data-phem-questionnaire-target="next">Next</button>
+    <button type="submit" data-phem-questionnaire-target="submit">Send</button>
+</form>
+```
+
+Each `item` is a `<fieldset>` with its own `name`. The controller shows only the buttons that apply: **Previous** from the second question on, **Skip** on an optional question, and **Next** or the submit button. Going to another question gives it the focus, so a screen reader reads its title.
+
+Set `data-phem-questionnaire-item-value="notes"` to open a question by its name. Rendering a new value from a handler opens that question. The answers without `phem:bind` belong to the user, so an event doesn't reset them.
+
+A `disabled` question doesn't show, count or send anything. Use it with [`phem-depends`](#show-a-section-from-the-value-of-a-field) for a question that depends on another answer.
+
+### Accept Another Answer
+
+A `choice` part is a native radio or checkbox, and an `input` part is a text field for an answer that isn't in the list. In a question with radios, there's only one answer: typing a text unchecks the radio, and choosing a radio empties the text. With checkboxes, the form sends both. An empty `input` sends nothing.
+
+Any other form control works as an answer too, like the `<textarea>` above.
+
+### Check the Answers
+
+A question with `data-phem-questionnaire-required` needs an answer before the user can go on. The controls also check their own constraints, such as `type="email"`. If the answer isn't valid, the `error` parts of the question show, and the control gets the focus. An `error` part without text shows the browser's message, in the user's language.
+
+An optional question never stops the user. **Skip** also empties its answer, and submits the form on the last question.
+
+The submit checks all the questions, opens the first one that isn't valid, and dispatches `phem-questionnaire:invalid` with its name in `detail.item`.
+
+### Show the Server Errors of a Question
+
+Add `data-phem-questionnaire-invalid` to a question whose answer the server refused. A `phem:bind` control with an error doesn't need it. After the submit, the first question with a server error opens:
+
+```html
+<fieldset name="day" data-phem-questionnaire-target="item">
+    <legend>Which day?</legend>
+    <input type="date" phem:bind={{ day }} aria-label="Day" />
+    <p phem:error={{ day }} data-phem-questionnaire-target="error" />
+</fieldset>
+```
+
+The message goes away when the user changes the answer. It doesn't keep them from moving to another question.
+
+### Questionnaire Keyboard
+
+| Key | What it does |
+|---|---|
+| Enter | In a choice or a text field, goes to the next question, or submits the form on the last one |
+| Ctrl+Enter, Cmd+Enter | Does the same from any element, for example a `<textarea>` |
+| Arrow Up, Arrow Down | Go through the choices and the empty `input` |
+| Arrow Left, Arrow Right | Go to the previous or the next question. On a radio or in a field, they keep their usual job |
+
+To choose an answer with a key, set `data-phem-questionnaire-shortcuts-value` to `letters` (A to Z) or `numbers` (1 to 9). Put a `shortcut` part in the label of each choice to show its key:
+
+```html
+<label>
+    <input type="radio" name="plan" value="plus" data-phem-questionnaire-target="choice" /> Plus
+    <kbd data-phem-questionnaire-target="shortcut" aria-hidden="true"></kbd>
+</label>
+```
+
+### Style the Questions
+
+Each question and each button gets `data-status`: `unanswered`, `answered` or `skipped`. The question that shows has `data-active`, and `data-invalid` while it has an error. The `progress` part gets `--questionnaire-current` and `--questionnaire-count`, so you can draw a bar in CSS.
+
+When another question opens, the controller dispatches `phem-questionnaire:change` with `item`, `current`, `count` and `source` (see [The source of a change](#the-source-of-a-change)). The `next`, `previous` and `skip` actions work from any element of the form.
+
+A `<legend>` names its question only as the first child of the `<fieldset>`. For a title in another place, mark it as the `title` part. A `description` part is read with the title.
+
+All the questions show until the controller connects. The [Questionnaire component](https://phem.dev/ui/questionnaire/) builds this markup for you, and its theme shows only the first question from the start.
+
 ## Edit a Number With Steps
 
 `phem-number-field` is a text input for a number, with increment and decrement buttons, arrow keys, an optional mouse wheel, a scrub area and the locale's number format:
@@ -3969,6 +4062,7 @@ Each controller has its own key in `assets/controllers.json`, under `@phem/phem`
 | `otp-field` | `phem-otp-field` | [One-time code](#enter-a-one-time-code) |
 | `palette` | `phem-palette` | [Palette](#let-the-user-pick-a-palette) |
 | `popover` | `phem-popover` | [Popover](#show-a-popover) |
+| `questionnaire` | `phem-questionnaire` | [Questionnaire](#ask-one-question-at-a-time) |
 | `radio-group` | `phem-radio-group` | [Radio group](#choose-one-option-in-a-radio-group) |
 | `resizable` | `phem-resizable` | [Resizable panels](#resize-panels) |
 | `reveal` | `phem-reveal` | [Password](#show-the-text-of-a-password) |

@@ -230,3 +230,13 @@
   expect: [Phem\Ui\Examples\TraceReasoningDemo]
 - query: step with details that open and close
   expect: [Phem\Ui\TraceCollapsible]
+- query: form that asks one question at a time
+  expect: [Phem\Ui\Questionnaire]
+- query: multi-step form
+  expect: [Phem\Ui\Questionnaire]
+- query: survey with a choice or another answer
+  expect: [Phem\Ui\Questionnaire, Phem\Ui\Examples\QuestionnaireHeroDemo]
+- query: question that depends on the answer of another question
+  expect: [Phem\Ui\Examples\QuestionnaireConditionalDemo]
+- query: continue a saved draft of a questionnaire
+  expect: [Phem\Ui\Examples\QuestionnaireResumeDemo]

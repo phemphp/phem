@@ -40,6 +40,10 @@
                 "enabled": true,
                 "fetch": "eager"
             },
+            "questionnaire": {
+                "enabled": true,
+                "fetch": "eager"
+            },
             "resizable": {
                 "enabled": true,
                 "fetch": "eager"

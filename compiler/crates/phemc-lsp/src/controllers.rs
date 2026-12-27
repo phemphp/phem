@@ -364,6 +364,13 @@ pub const BUILT_IN: &[BuiltIn] = &[
         values: &[("open", "Boolean"), ("trigger-id", "String"), ("dismiss", "Boolean"), ("open-on-hover", "Boolean"), ("delay", "Number"), ("close-delay", "Number"), ("side", "String"), ("align", "String"), ("side-offset", "Number"), ("align-offset", "Number"), ("collision-padding", "Number"), ("collision-padding-inline", "Number"), ("flip", "Boolean"), ("arrow-padding", "Number")],
     },
     BuiltIn {
+        name: "phem-questionnaire",
+        summary: "shows a form one question at a time",
+        doc: "controllers#ask-one-question-at-a-time",
+        targets: &["item", "title", "description", "choice", "shortcut", "input", "error", "previous", "skip", "next", "submit", "progress", "current", "count"],
+        values: &[("item", "String"), ("shortcuts", "String")],
+    },
+    BuiltIn {
         name: "phem-radio-group",
         summary: "makes a group of radio buttons from elements that are not native inputs",
         doc: "controllers#choose-one-option-in-a-radio-group",
@@ -591,7 +598,7 @@ mod tests {
         // In the order of the names, and no other controller.
         names.sort();
         assert_eq!(BUILT_IN.iter().map(|c| c.name).collect::<Vec<_>>(), names);
-        assert_eq!(BUILT_IN.len(), 47);
+        assert_eq!(BUILT_IN.len(), 48);
     }
 
     /// The anchor of a heading, as the website makes it: lowercase letters and digits, with `-`

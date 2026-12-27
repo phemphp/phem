@@ -1324,6 +1324,23 @@ describe("the lock of a form submit", () => {
     expect(document.querySelector("[name=title]").readOnly).toBe(false)
   })
 
+  it("locks the controls of a fieldset, not the fieldset, so a text field keeps the focus", async () => {
+    const markup = `<form data-phem-on-submit="c1.save"><fieldset id="group"><input name="title"><input id="done" type="checkbox"></fieldset></form>`
+    await mount(markup)
+    const reply = hold()
+    const done = nextDone()
+    document.querySelector("form").requestSubmit()
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(1))
+
+    expect(document.getElementById("group").disabled).toBe(false)
+    expect(document.querySelector("[name=title]").readOnly).toBe(true)
+    expect(document.getElementById("done").disabled).toBe(true)
+
+    reply(markup)
+    await done
+    expect(document.getElementById("done").disabled).toBe(false)
+  })
+
   it("does not unlock a button that the page made aria-disabled", async () => {
     const markup = form.replace('id="preview"', 'id="preview" aria-disabled="true"')
     await mount(markup)

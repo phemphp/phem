@@ -1,0 +1,427 @@
+<?phem
+
+namespace Phem\Ui;
+
+use Phem\Attribute\{Component, Context, Prop, Provide};
+use Phem\{Bound, Dynamic, Html, Node};
+
+/** The keys that choose an answer: A to Z, or 1 to 9. */
+enum QuestionnaireShortcuts: string
+{
+    case Letters = 'letters';
+    case Numbers = 'numbers';
+}
+
+/**
+ * A form that asks one question at a time: the Questionnaire of shadcn/ui (Base UI has none), on the
+ * `phem-questionnaire` controller. Use it for a survey, a setup in steps, or the questions of an assistant
+ * to the user.
+ *
+ * It renders a `<form>`: read the answers in its `onSubmit` handler, for example with `#[MapForm]`, or bind
+ * each question to a state with `phem:bind`. All the questions are in the page, so going from one to another
+ * sends no request, and an event keeps the answers. The submit checks all of them, and opens the first one
+ * with an error. An error of the server opens its question too.
+ *
+ * Do not put it in another `<form>`. With no JavaScript, the page shows all the questions.
+ *
+ * @aliases survey, quiz, wizard, stepper, multi-step form, step by step form, onboarding, poll, clarifying questions
+ */
+#[Component, Provide]
+class Questionnaire
+{
+    /**
+     * The `name` of the question that shows first (by default, the first question). A render with a new
+     * value opens this question.
+     */
+    #[Prop] public ?string $item = null;
+    /**
+     * The keys that choose an answer while the focus is in the form: `letters` (A to Z) or `numbers` (1 to
+     * 9). Each choice shows its key.
+     */
+    #[Prop] public ?QuestionnaireShortcuts $shortcuts = null;
+    /** A QuestionnaireProgress, the QuestionnaireItem parts and the QuestionnaireActions. */
+    #[Prop] public ?Html $children = null;
+    #[Prop(rest: true)] public array $attrs = [];
+
+    public function render(): Node
+    {
+        return (
+            <form
+                data-slot="questionnaire"
+                data-controller="phem-questionnaire"
+                data-phem-questionnaire-item-value={{ item }}
+                data-phem-questionnaire-shortcuts-value={{ shortcuts?.value }}
+                className={{ classes('flex w-full min-w-0 flex-col gap-4 text-foreground') }}
+                {{ ...attrs }}
+            >
+                {{ children }}
+            </form>
+        );
+    }
+}
+
+/**
+ * The place of the user in the questions: "Question 1 of 3". A screen reader reads it as a progress bar.
+ *
+ * For your own text, or another language, use a QuestionnaireCurrent and a QuestionnaireCount in it. To draw a
+ * bar, use its `--questionnaire-current` and `--questionnaire-count` CSS variables.
+ *
+ * @param ?Html $children Your own content, in place of "Question 1 of 3".
+ */
+#[Component]
+function QuestionnaireProgress(?Html $children = null, mixed ...$rest): Node
+{
+    return (
+        <div
+            data-slot="questionnaire-progress"
+            data-phem-questionnaire-target="progress"
+            role="progressbar"
+            aria-label="Progress"
+            className={{ classes('min-h-[1lh] w-fit text-xs font-medium text-muted-foreground tabular-nums') }}
+            {{ ...rest }}
+        >
+            {% if children is not null %}
+                {{ children }}
+            {% else %}
+                Question <QuestionnaireCurrent /> of <QuestionnaireCount />
+            {% endif %}
+        </div>
+    );
+}
+
+/** The number of the question that shows (from 1), for the text of a QuestionnaireProgress. */
+#[Component]
+function QuestionnaireCurrent(mixed ...$rest): Node
+{
+    return <span data-slot="questionnaire-current" data-phem-questionnaire-target="current" {{ ...rest }} />;
+}
+
+/** The number of questions, for the text of a QuestionnaireProgress. A disabled question does not count. */
+#[Component]
+function QuestionnaireCount(mixed ...$rest): Node
+{
+    return <span data-slot="questionnaire-count" data-phem-questionnaire-target="count" {{ ...rest }} />;
+}
+
+/**
+ * One question: a `<fieldset>`. Its answers are QuestionnaireChoice parts, a QuestionnaireInput, or other
+ * controls, such as a Textarea or a Select.
+ *
+ * Bind its choices to a state with `phem:bind`: a `?string` property, or an `array` with `multiple`.
+ */
+#[Component, Provide]
+class QuestionnaireItem
+{
+    /**
+     * The name of the question: the choices and the input send their value with it. Each question has its
+     * own name. With `multiple`, they send a list (`name[]`).
+     */
+    #[Prop] public string $name;
+    /** The user must answer. By default, the user can go on with no answer. */
+    #[Prop] public bool $required = false;
+    /** The user can choose more than one answer: the choices are checkboxes. */
+    #[Prop] public bool $multiple = false;
+    /** Takes the question out: it does not show, it does not count, and it sends nothing. */
+    #[Prop] public bool $disabled = false;
+    /**
+     * The answer has an error of the server, for example `validation.hasError('plan')`: the question opens
+     * after the submit. A question with `phem:bind` and a `phem:error` does not need it.
+     */
+    #[Prop] public bool $invalid = false;
+    /**
+     * The value of the choice that is checked at first, when the browser keeps the answer. With `multiple`, a
+     * list of values.
+     *
+     * @var string|list<string>|null
+     */
+    #[Prop] public string|array|null $defaultValue = null;
+    /** The answer, bound to a state with `phem:bind`. */
+    #[Prop] public ?Bound $value = null;
+    /** The parts of the question: a title, a description, the choices and an error. */
+    #[Prop] public ?Html $children = null;
+    #[Prop(rest: true)] public array $attrs = [];
+    #[Context] public Questionnaire $questionnaire;
+
+    /** The name of the controls of the answer. */
+    public function field(): string
+    {
+        return $this->multiple ? $this->name.'[]' : $this->name;
+    }
+
+    public function isDefault(string $value): bool
+    {
+        return \in_array($value, (array) $this->defaultValue, true);
+    }
+
+    public function render(): Node
+    {
+        // The first question shows before the script runs: see the theme.
+        $active = !$this->disabled && $this->name === $this->questionnaire->item;
+
+        return (
+            <fieldset
+                data-slot="questionnaire-item"
+                data-phem-questionnaire-target="item"
+                data-phem-questionnaire-required={{ required ? '' : null }}
+                data-phem-questionnaire-invalid={{ invalid ? '' : null }}
+                name={{ name }}
+                disabled={{ disabled }}
+                tabindex="-1"
+                data-active={{ active ? '' : null }}
+                data-invalid={{ invalid ? '' : null }}
+                className={{ classes('group/questionnaire-item flex min-w-0 flex-col gap-4 outline-none disabled:hidden [&[hidden]]:hidden') }}
+                {{ ...attrs }}
+            >
+                {{ children }}
+            </fieldset>
+        );
+    }
+}
+
+/**
+ * The text of the question: a `<legend>`, so it names the group of answers. When it is not the first child
+ * of the QuestionnaireItem, for example in a CardHeader, use another `tag`.
+ *
+ * @param string $tag The element of the title: `legend`, or for example `h2` or `div`.
+ * @param ?Html $children The text of the question.
+ */
+#[Component]
+function QuestionnaireTitle(string $tag = 'legend', ?Html $children = null, mixed ...$rest): Node
+{
+    // A `<legend>` is not a flex item: it has a margin in place of the gap.
+    return (
+        <Dynamic
+            data-slot="questionnaire-title"
+            tag={{ tag }}
+            data-phem-questionnaire-target="title"
+            className={{ classes('text-base leading-snug font-bold text-pretty', 'legend' === tag ? 'mb-4 has-[+[data-slot=questionnaire-description]]:mb-1' : '') }}
+            {{ ...rest }}
+        >
+            {{ children }}
+        </Dynamic>
+    );
+}
+
+/**
+ * A help text of the question. A screen reader reads it with the title.
+ *
+ * @param ?Html $children The help text.
+ */
+#[Component]
+function QuestionnaireDescription(?Html $children = null, mixed ...$rest): Node
+{
+    return <p data-slot="questionnaire-description" data-phem-questionnaire-target="description" className={{ classes('text-sm text-pretty text-muted-foreground') }} {{ ...rest }}>{{ children }}</p>;
+}
+
+/**
+ * The answers of the question, one below the other.
+ *
+ * @param ?Html $children The QuestionnaireChoice parts and a QuestionnaireInput.
+ */
+#[Component]
+function QuestionnaireChoices(?Html $children = null, mixed ...$rest): Node
+{
+    return <div data-slot="questionnaire-choices" className={{ classes('grid min-w-0 gap-2') }} {{ ...rest }}>{{ children }}</div>;
+}
+
+/**
+ * One answer to choose: a native radio, or a checkbox in a question with `multiple`, in a box that the user
+ * can click.
+ *
+ * `className` goes on the box, and the other attributes go on the `<input>`.
+ */
+#[Component]
+class QuestionnaireChoice
+{
+    /** The value of the answer. */
+    #[Prop] public string $value;
+    /** The user can't choose the answer. */
+    #[Prop] public bool $disabled = false;
+    /** The state of the question by default. Bind the QuestionnaireItem, not the choice. */
+    #[Prop] public ?Bound $answer = null { get => $this->answer ?? $this->item->value; }
+    /** The text of the answer, and a QuestionnaireChoiceDescription. */
+    #[Prop] public ?Html $children = null;
+    #[Prop(rest: true)] public array $attrs = [];
+    #[Context] public Questionnaire $questionnaire;
+    #[Context] public QuestionnaireItem $item;
+
+    public function render(): Node
+    {
+        $multiple = $this->item->multiple;
+        $name = $this->item->field();
+        $default = $this->item->isDefault($this->value);
+        $hasKeys = null !== $this->questionnaire->shortcuts;
+        $look = 'peer m-0 size-4 cursor-[inherit] appearance-none border border-input bg-background outline-none checked:bg-primary disabled:border-disabled-border forced-colors:appearance-auto';
+
+        // The classes of the caller go on the box, and the other attributes on the input.
+        $class = ['className' => true, 'class' => true];
+        $box = array_intersect_key($this->attrs, $class);
+        $control = array_diff_key($this->attrs, $class);
+
+        return (
+            <label
+                data-slot="questionnaire-choice"
+                className={{ classes('group/questionnaire-choice relative flex min-h-11 cursor-pointer items-start gap-2.5 rounded-control border border-input bg-background px-3 py-2.5 text-start text-sm leading-snug text-foreground select-none hover:bg-accent has-checked:bg-accent has-checked:inset-ring has-checked:inset-ring-input group-data-invalid/questionnaire-item:border-destructive has-focus-visible:outline-2 has-focus-visible:-outline-offset-1 has-focus-visible:outline-ring has-disabled:cursor-not-allowed has-disabled:border-disabled-border has-disabled:bg-background has-disabled:text-disabled-foreground has-disabled:opacity-(--disabled-opacity)') }}
+                {{ ...box }}
+            >
+                <span data-slot="questionnaire-choice-indicator" className="relative mt-px flex size-4 shrink-0">
+                    {% if multiple %}
+                        <input
+                            data-slot="questionnaire-choice-input"
+                            type="checkbox"
+                            data-phem-questionnaire-target="choice"
+                            name={{ name }}
+                            value={{ value }}
+                            phem:bind={{ answer }}
+                            checked={{ default }}
+                            disabled={{ disabled }}
+                            className={{ classes(look, 'rounded-control') }}
+                            {{ ...control }}
+                        />
+                        <CheckIcon className="pointer-events-none absolute inset-0 m-auto hidden text-primary-foreground peer-checked:block forced-colors:hidden" />
+                    {% else %}
+                        <input
+                            data-slot="questionnaire-choice-input"
+                            type="radio"
+                            data-phem-questionnaire-target="choice"
+                            name={{ name }}
+                            value={{ value }}
+                            phem:bind={{ answer }}
+                            checked={{ default }}
+                            disabled={{ disabled }}
+                            className={{ classes(look, 'rounded-full') }}
+                            {{ ...control }}
+                        />
+                        <span className="pointer-events-none absolute inset-0 m-auto hidden size-2 rounded-full bg-primary-foreground peer-checked:block forced-colors:hidden" />
+                    {% endif %}
+                </span>
+                <span data-slot="questionnaire-choice-label" className="flex min-w-0 flex-1 flex-col gap-0.5 wrap-break-word">{{ children }}</span>
+                {% if hasKeys %}
+                    <Kbd data-slot="questionnaire-choice-shortcut" data-phem-questionnaire-target="shortcut" aria-hidden="true" className="ms-auto shrink-0 [&[hidden]]:hidden" />
+                {% endif %}
+            </label>
+        );
+    }
+}
+
+/**
+ * A second line in a QuestionnaireChoice, below its text.
+ *
+ * @param ?Html $children The text.
+ */
+#[Component]
+function QuestionnaireChoiceDescription(?Html $children = null, mixed ...$rest): Node
+{
+    // The muted color has not enough contrast on the accent color.
+    return <span data-slot="questionnaire-choice-description" className={{ classes('text-muted-foreground group-hover/questionnaire-choice:text-accent-foreground group-has-checked/questionnaire-choice:text-accent-foreground group-has-disabled/questionnaire-choice:text-inherit') }} {{ ...rest }}>{{ children }}</span>;
+}
+
+/**
+ * A text field for the answer of the user, alone or after the choices. In a question with one answer, a text
+ * unchecks the choice, and a choice empties the text.
+ *
+ * It sends its text with the name of the question. When the question is bound with `phem:bind`, bind the text
+ * to its own property. Give it an `aria-label`: a placeholder is not a label.
+ *
+ * @param ?string $defaultValue The first text, when the browser keeps it.
+ * @param ?Bound $value The text, bound to a state with `phem:bind`.
+ */
+#[Component]
+function QuestionnaireInput(
+    #[Context] QuestionnaireItem $item,
+    ?string $defaultValue = null,
+    ?Bound $value = null,
+    mixed ...$rest,
+): Node {
+    $name = $item->field();
+
+    return (
+        <input
+            data-slot="questionnaire-input"
+            type="text"
+            data-phem-questionnaire-target="input"
+            name={{ name }}
+            phem:bind={{ value }}
+            value={{ defaultValue }}
+            className={{ classes('h-11 w-full min-w-0 rounded-control border border-input bg-background px-3 text-sm font-normal text-foreground placeholder:text-muted-foreground group-data-invalid/questionnaire-item:border-destructive focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-ring disabled:border-disabled-border disabled:text-disabled-foreground any-pointer-coarse:text-base') }}
+            {{ ...rest }}
+        />
+    );
+}
+
+/**
+ * The error of the question. It shows when the user goes on with no answer, or with a value that is not
+ * valid. With no text, it shows the message of the browser, in the language of the browser.
+ *
+ * For an error of the server, put the message in it, or add a second one with `phem:error`.
+ *
+ * @param ?Html $children The message.
+ */
+#[Component]
+function QuestionnaireError(?Html $children = null, mixed ...$rest): Node
+{
+    return <p data-slot="questionnaire-error" data-phem-questionnaire-target="error" role="alert" hidden className={{ classes('text-sm text-destructive [&[hidden]]:hidden') }} {{ ...rest }}>{{ children }}</p>;
+}
+
+/**
+ * The row of the buttons. Each button shows only when it applies to the question.
+ *
+ * @param ?Html $children A QuestionnairePrevious, a QuestionnaireSkip, a QuestionnaireNext and a
+ *                        QuestionnaireSubmit.
+ */
+#[Component]
+function QuestionnaireActions(?Html $children = null, mixed ...$rest): Node
+{
+    return <div data-slot="questionnaire-actions" className={{ classes('flex min-h-control w-full flex-wrap items-center justify-end gap-2') }} {{ ...rest }}>{{ children }}</div>;
+}
+
+/**
+ * The button of the previous question. It is hidden on the first one.
+ *
+ * @param ?Html $children The text of the button: "Previous" by default.
+ */
+#[Component]
+function QuestionnairePrevious(?Html $children = null, mixed ...$rest): Node
+{
+    return <Button data-slot="questionnaire-previous" data-phem-questionnaire-target="previous" className={{ classes('me-auto [&[hidden]]:hidden') }} {{ ...rest }}>{{ children ?? 'Previous' }}</Button>;
+}
+
+/**
+ * The button that goes on with no answer: it empties the answer. It shows on a question that is not
+ * `required`. On the last question, it submits the form.
+ *
+ * @param ?Html $children The text of the button: "Skip" by default.
+ */
+#[Component]
+function QuestionnaireSkip(?Html $children = null, mixed ...$rest): Node
+{
+    return <Button data-slot="questionnaire-skip" data-phem-questionnaire-target="skip" className={{ classes('[&[hidden]]:hidden') }} {{ ...rest }}>{{ children ?? 'Skip' }}</Button>;
+}
+
+/**
+ * The button of the next question. It is hidden on the last one. It stays enabled with no answer, so a
+ * click shows the error: for another look, use its `data-status`, for example
+ * `className="data-[status=unanswered]:opacity-50"`.
+ *
+ * @param ?Html $children The text of the button: "Next" by default.
+ */
+#[Component]
+function QuestionnaireNext(?Html $children = null, mixed ...$rest): Node
+{
+    $look = Style::QUESTIONNAIRE_ACTION;
+
+    return <Button data-slot="questionnaire-next" data-phem-questionnaire-target="next" className={{ classes(look) }} {{ ...rest }}>{{ children ?? 'Next' }}</Button>;
+}
+
+/**
+ * The submit button of the form. It shows on the last question.
+ *
+ * @param ?Html $children The text of the button: "Submit" by default.
+ */
+#[Component]
+function QuestionnaireSubmit(?Html $children = null, mixed ...$rest): Node
+{
+    $look = Style::QUESTIONNAIRE_ACTION;
+
+    return <Button data-slot="questionnaire-submit" type="submit" data-phem-questionnaire-target="submit" className={{ classes(look) }} {{ ...rest }}>{{ children ?? 'Submit' }}</Button>;
+}
