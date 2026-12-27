@@ -2404,7 +2404,7 @@ export default class PhemController extends Controller {
     const id = ++this.lastId
     const send = (ids) => this.enqueue(el, attr, handler, payload, ids, end)
     const wait = this.timing(el, type)
-    this.notify(el, handler, "queue", { id })
+    this.notify(el, handler, "queue", { id, type })
 
     if (wait) {
       this.defer(el, attr, wait, id, send, handler)

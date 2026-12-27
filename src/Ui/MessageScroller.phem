@@ -1,0 +1,172 @@
+<?phem
+
+namespace Phem\Ui;
+
+use Phem\Attribute\Component;
+use Phem\{Html, Node};
+
+/** The first scroll position of a conversation. */
+enum MessageScrollerPosition: string
+{
+    case Start = 'start';
+    case End = 'end';
+    case LastAnchor = 'last-anchor';
+}
+
+/** The end of the conversation where a MessageScrollerButton scrolls. */
+enum MessageScrollerDirection: string
+{
+    case Start = 'start';
+    case End = 'end';
+}
+
+/**
+ * The scroll of a conversation: the Message Scroller of shadcn/ui (Base UI has none), on the
+ * `phem-message-scroller` controller.
+ *
+ * At the end of the conversation, the new messages stay in view, also a message that grows while its
+ * text comes. A user who scrolls up to read keeps their place: when messages come, when older messages
+ * load above, and when an image loads. It works with the events of the page, the streamed handlers, the
+ * feeds and the pushes, so it needs no `phem:keep-scroll`.
+ *
+ * It fills its parent: give the parent a height, or give the MessageScroller one, for example
+ * `className="h-96"`.
+ *
+ * @param bool $autoScroll Follow the new messages while the user is at the end. With `false`, only a new
+ *                         anchor scrolls (the `scrollAnchor` of a MessageScrollerItem).
+ * @param MessageScrollerPosition $defaultScrollPosition The first position: `end`, `start`, or
+ *                                                       `last-anchor`, the start of the last turn, for a
+ *                                                       saved conversation with long answers.
+ * @param ?Html $children A MessageScrollerViewport and a MessageScrollerButton.
+ * @aliases chat scroll, message list, chat log, transcript, scroll to bottom, stick to bottom, auto scroll, jump to latest, AI chat
+ */
+#[Component]
+function MessageScroller(
+    bool $autoScroll = true,
+    MessageScrollerPosition $defaultScrollPosition = MessageScrollerPosition::End,
+    ?Html $children = null,
+    mixed ...$rest,
+): Node {
+    return (
+        <div
+            data-slot="message-scroller"
+            data-controller="phem-message-scroller"
+            data-phem-message-scroller-auto-scroll-value={{ autoScroll ? null : 'false' }}
+            data-phem-message-scroller-default-scroll-position-value={{ defaultScrollPosition.value }}
+            className={{ classes('group/message-scroller relative flex size-full min-h-0 min-w-0 flex-col') }}
+            {{ ...rest }}
+        >
+            {{ children }}
+        </div>
+    );
+}
+
+/**
+ * The element that scrolls. It takes the focus, so the keyboard can scroll it. Its name for a screen
+ * reader is "Messages": set another one with `aria-label`.
+ *
+ * @param ?Html $children The MessageScrollerContent.
+ */
+#[Component]
+function MessageScrollerViewport(?Html $children = null, mixed ...$rest): Node
+{
+    // `flex-col-reverse` opens at the end before the scripts run. For `last-anchor`, see the theme.
+    return (
+        <div
+            data-slot="message-scroller-viewport"
+            data-phem-message-scroller-target="viewport"
+            role="region"
+            aria-label="Messages"
+            tabindex="0"
+            className={{ classes('flex min-h-0 min-w-0 flex-1 flex-col-reverse overflow-x-hidden overflow-y-auto overscroll-contain [scrollbar-gutter:stable] [scrollbar-width:thin] group-data-[phem-message-scroller-default-scroll-position-value=start]/message-scroller:flex-col focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring') }}
+            {{ ...rest }}
+        >
+            {{ children }}
+        </div>
+    );
+}
+
+/**
+ * The messages, one below the other. It is a `log`: a screen reader reads the new messages. While an
+ * answer comes in parts, `aria-busy="true"` makes it wait for the full answer. A `phem:stream` element
+ * has it already.
+ *
+ * @param ?Html $children The MessageScrollerItem parts.
+ */
+#[Component]
+function MessageScrollerContent(?Html $children = null, mixed ...$rest): Node
+{
+    return (
+        <div
+            data-slot="message-scroller-content"
+            data-phem-message-scroller-target="content"
+            role="log"
+            className={{ classes('flex min-h-full shrink-0 flex-col gap-6') }}
+            {{ ...rest }}
+        >
+            {{ children }}
+        </div>
+    );
+}
+
+/**
+ * One row of the conversation: a Message, a Marker, or a button that loads older messages. Give it a
+ * `key`, so a render finds its message again, and an `id` when a link goes to it (`href="#message-42"`).
+ *
+ * A link to it, and a new anchor, leave 4rem above it for the end of the message before it. For another
+ * space, use for example `className="scroll-mt-8"`.
+ *
+ * @param bool $scrollAnchor The row starts a turn, for example the question of the user: when it is new,
+ *                           it goes to the top, and the answer grows below it.
+ * @param ?Html $children The Message or the Marker.
+ */
+#[Component]
+function MessageScrollerItem(bool $scrollAnchor = false, ?Html $children = null, mixed ...$rest): Node
+{
+    return (
+        <div
+            data-slot="message-scroller-item"
+            data-phem-message-scroller-target="item"
+            data-phem-message-scroller-anchor={{ scrollAnchor ? '' : null }}
+            className={{ classes('relative min-w-0 shrink-0 scroll-mt-16') }}
+            {{ ...rest }}
+        >
+            {{ children }}
+        </div>
+    );
+}
+
+/**
+ * A round Button over the messages that scrolls to the end, or to the start. It shows only while there
+ * are messages out of view on that side. Its name is "Scroll to the end" or "Scroll to the start": set
+ * another one with `aria-label`.
+ *
+ * @param MessageScrollerDirection $direction Where the button scrolls: `end` or `start`.
+ * @param ?Html $children Your own icon or text, in place of the arrow.
+ */
+#[Component]
+function MessageScrollerButton(
+    MessageScrollerDirection $direction = MessageScrollerDirection::End,
+    ?Html $children = null,
+    mixed ...$rest,
+): Node {
+    $isEnd = MessageScrollerDirection::End === $direction;
+
+    return (
+        <Button
+            data-slot="message-scroller-button"
+            data-phem-message-scroller-target={{ direction.value }}
+            data-direction={{ direction.value }}
+            aria-label={{ children is not null ? null : (isEnd ? 'Scroll to the end' : 'Scroll to the start') }}
+            inert
+            className={{ classes('absolute inset-x-0 mx-auto w-fit min-w-control rounded-full px-0 opacity-0 shadow-sm transition-[opacity,translate] duration-200 data-visible:translate-y-0 data-visible:opacity-100 motion-reduce:transition-none', isEnd ? 'bottom-4 translate-y-2' : 'top-4 -translate-y-2', children is not null ? 'px-3' : '') }}
+            {{ ...rest }}
+        >
+            {% if children is not null %}
+                {{ children }}
+            {% else %}
+                <ArrowDownIcon className={{ isEnd ? null : 'rotate-180' }} />
+            {% endif %}
+        </Button>
+    );
+}

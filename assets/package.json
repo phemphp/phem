@@ -288,6 +288,12 @@
                 "fetch": "lazy",
                 "enabled": false
             },
+            "message-scroller": {
+                "name": "phem-message-scroller",
+                "main": "dist/phem_message_scroller_controller.js",
+                "fetch": "lazy",
+                "enabled": false
+            },
             "calendar": {
                 "name": "phem-calendar",
                 "main": "dist/phem_calendar_controller.js",

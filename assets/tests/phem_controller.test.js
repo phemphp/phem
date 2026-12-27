@@ -2611,7 +2611,7 @@ describe("phem:queue, phem:send, phem:receive and phem:done", () => {
     await done
 
     expect(events).toEqual([
-      ["queue", { handler: "c1.star", id: 1 }, 0],
+      ["queue", { handler: "c1.star", id: 1, type: "click" }, 0],
       ["send", { handler: "c1.star", ids: [1] }, 0],
       ["receive", { handler: "c1.star", ids: [1] }, "Star"],
       ["done", { handler: "c1.star", ids: [1], ok: true, status: 200 }, "Unstar"],

@@ -84,7 +84,7 @@ function containers(stream) {
 // the deepest element at the top of the container (never a list around the items), with its
 // distance from the top. The item is the innermost element with a key around it: the render
 // can replace the element, and the browser finds the item again by its keys.
-function position(container) {
+export function position(container) {
   const id = realId(container)
   const end = container.getAttribute("data-phem-keep-scroll") === "end"
   // The root of the container: the render can replace the container, and the browser finds it
@@ -113,28 +113,33 @@ function firstInView(parent, top) {
   return null
 }
 
-function restore({ container, root, id, atEnd, anchor, offset, path, itemOffset }) {
+// Puts the view back at the position. Returns false when no element of the position is left.
+export function restore({ container, root, id, atEnd, anchor, offset, path, itemOffset }) {
   // A render that replaced the container: the new element with the same id, in the same root.
   const el = container.isConnected ? container : elementById(root, id)
-  if (!el) return
+  if (!el) return false
 
   if (atEnd) {
     if (el.scrollTop !== el.scrollHeight - el.clientHeight) el.scrollTop = el.scrollHeight
-    return
+    return true
   }
 
   // The element in view, when the render kept it in its item. Else the element of the item,
   // found by its keys: the morph can give an element to another item.
   const item = path ? find(el, path) : null
   const [target, distance] = anchor?.isConnected && el.contains(anchor) && (!path || item?.contains(anchor)) ? [anchor, offset] : item ? [item, itemOffset] : []
-  if (!target) return
+  // An element with no box has no place: the render hid it.
+  const box = target?.getBoundingClientRect()
+  if (!box || box.bottom <= box.top) return false
 
-  const delta = target.getBoundingClientRect().top - el.getBoundingClientRect().top - distance
+  const delta = box.top - el.getBoundingClientRect().top - distance
   if (Math.abs(delta) >= 1) el.scrollTop += delta
+
+  return true
 }
 
 // The key of an element: its `data-phem-key`, or an id that is not temporary.
-function keyOf(el) {
+export function keyOf(el) {
   if (el.hasAttribute("data-phem-key")) return { name: "data-phem-key", value: el.getAttribute("data-phem-key") }
 
   const id = realId(el)

@@ -32,7 +32,7 @@ Then the session also changes `docs/controllers.md` and runs `make test`.
 
 ## Progress
 
-23 of 26 done. The 3 items of "To decide" are not in this count.
+24 of 26 done. The 3 items of "To decide" are not in this count.
 
 ## Phase 1: static components (no controller)
 
@@ -76,7 +76,7 @@ These are new in shadcn. Read each page first, because the anatomy can change. T
 - [x] **Bubble** (`bubble`): a chat message bubble: content, reactions and group, seven variants, and a side of the conversation (`align`). A bubble can be a link or a button.
 - [x] **Attachment** (`attachment`): a file attached to a message or a form: media, content, actions, a trigger over the full card, the states of an upload, three sizes, two orientations, and a group that scrolls.
 - [x] **Message** (`message`): a chat message: avatar, content, header, footer, actions and group, on a side of the conversation (`align`). Uses `Bubble`, `Avatar` and `Attachment`.
-- [ ] **Message Scroller** (`message-scroller`): a message list that stays at the bottom when new messages come. Needs a controller, and must work with the morph and the Mercure pushes.
+- [x] **Message Scroller** (`message-scroller`): the scroll of a conversation on the new `phem-message-scroller` controller: it follows the end, keeps the place of a user who reads, puts a new question at the top, opens at the end or at the last turn, and has a button back to the end. Works with the morph, the streams, the feeds and the Mercure pushes.
 - [ ] **Trace** (`trace`): the steps of an agent run (a timeline). Check if `Collapsible` covers the open and close behavior.
 - [ ] **Questionnaire** (`questionnaire`): a form with many questions, one step at a time. Uses `RadioGroup`, `Checkbox` and `Field`.
 

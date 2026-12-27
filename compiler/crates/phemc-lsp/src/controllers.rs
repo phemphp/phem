@@ -315,6 +315,13 @@ pub const BUILT_IN: &[BuiltIn] = &[
         values: &[("orientation", "String"), ("loop-focus", "Boolean"), ("modal", "Boolean"), ("disabled", "Boolean")],
     },
     BuiltIn {
+        name: "phem-message-scroller",
+        summary: "follows the new messages of a conversation, and keeps the place of a user who reads an old one",
+        doc: "controllers#scroll-a-conversation",
+        targets: &["viewport", "content", "item", "start", "end"],
+        values: &[("auto-scroll", "Boolean"), ("default-scroll-position", "String")],
+    },
+    BuiltIn {
         name: "phem-navigation-menu",
         summary: "shows the links of a site, with a panel of links under some items",
         doc: "controllers#build-a-navigation-menu",
@@ -584,7 +591,7 @@ mod tests {
         // In the order of the names, and no other controller.
         names.sort();
         assert_eq!(BUILT_IN.iter().map(|c| c.name).collect::<Vec<_>>(), names);
-        assert_eq!(BUILT_IN.len(), 46);
+        assert_eq!(BUILT_IN.len(), 47);
     }
 
     /// The anchor of a heading, as the website makes it: lowercase letters and digits, with `-`

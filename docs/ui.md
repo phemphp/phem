@@ -16,7 +16,7 @@ Each page shows live examples, the PHP imports you need, and the available props
 | Menus | [Command](https://phem.dev/ui/command/), [Context Menu](https://phem.dev/ui/context-menu/), [Menu](https://phem.dev/ui/menu/), [Menubar](https://phem.dev/ui/menubar/) |
 | Overlays | [Alert Dialog](https://phem.dev/ui/alert-dialog/), [Dialog](https://phem.dev/ui/dialog/), [Drawer](https://phem.dev/ui/drawer/), [Popover](https://phem.dev/ui/popover/), [Preview Card](https://phem.dev/ui/preview-card/), [Tooltip](https://phem.dev/ui/tooltip/) |
 | Layout | [Accordion](https://phem.dev/ui/accordion/), [Aspect Ratio](https://phem.dev/ui/aspect-ratio/), [Card](https://phem.dev/ui/card/), [Carousel](https://phem.dev/ui/carousel/), [Collapsible](https://phem.dev/ui/collapsible/), [Resizable](https://phem.dev/ui/resizable/), [Scroll Area](https://phem.dev/ui/scroll-area/), [Separator](https://phem.dev/ui/separator/), [Sidebar](https://phem.dev/ui/sidebar/) |
-| Data display | [Attachment](https://phem.dev/ui/attachment/), [Avatar](https://phem.dev/ui/avatar/), [Badge](https://phem.dev/ui/badge/), [Bubble](https://phem.dev/ui/bubble/), [Chart](https://phem.dev/ui/chart/), [Code Block](https://phem.dev/ui/code-block/), [Empty](https://phem.dev/ui/empty/), [Item](https://phem.dev/ui/item/), [Kbd](https://phem.dev/ui/kbd/), [Marker](https://phem.dev/ui/marker/), [Message](https://phem.dev/ui/message/), [Meter](https://phem.dev/ui/meter/), [Table](https://phem.dev/ui/table/) |
+| Data display | [Attachment](https://phem.dev/ui/attachment/), [Avatar](https://phem.dev/ui/avatar/), [Badge](https://phem.dev/ui/badge/), [Bubble](https://phem.dev/ui/bubble/), [Chart](https://phem.dev/ui/chart/), [Code Block](https://phem.dev/ui/code-block/), [Empty](https://phem.dev/ui/empty/), [Item](https://phem.dev/ui/item/), [Kbd](https://phem.dev/ui/kbd/), [Marker](https://phem.dev/ui/marker/), [Message](https://phem.dev/ui/message/), [Message Scroller](https://phem.dev/ui/message-scroller/), [Meter](https://phem.dev/ui/meter/), [Table](https://phem.dev/ui/table/) |
 | Feedback | [Alert](https://phem.dev/ui/alert/), [Progress](https://phem.dev/ui/progress/), [Skeleton](https://phem.dev/ui/skeleton/), [Spinner](https://phem.dev/ui/spinner/), [Toast](https://phem.dev/ui/toast/) |
 
 ## Set Up the Components
@@ -179,3 +179,40 @@ The bubble, the attachments and the footer follow the side of the message, so yo
 Screen readers don't announce the side or the color, so name the sender in the avatar's `alt` or in a `MessageHeader`.
 
 If you're coming from shadcn/ui, note that its footer goes inside the content.
+
+### Scroll the Messages
+
+Put the messages in a [Message Scroller](https://phem.dev/ui/message-scroller/), and give it a height. It needs the `message-scroller` controller in `assets/controllers.json`:
+
+```php
+<MessageScroller className="h-96">
+    <MessageScrollerViewport>
+        <MessageScrollerContent>
+            {% for message in messages %}
+                <MessageScrollerItem key={{ message.id }} scrollAnchor={{ message.mine }}>
+                    <Message align={{ message.mine ? 'end' : 'start' }}>...</Message>
+                </MessageScrollerItem>
+            {% endfor %}
+        </MessageScrollerContent>
+    </MessageScrollerViewport>
+    <MessageScrollerButton />
+</MessageScroller>
+```
+
+New messages stay in view while the user is at the end. If they scroll up to read, their place doesn't change, and the button takes them back. With `scrollAnchor`, a new message of the user moves to the top and the answer appears below it, which suits a chat with an assistant. Leave it out for a chat between people.
+
+To load older messages, put the button in the first `MessageScrollerItem`. The messages in view stay in place when the older ones appear above.
+
+In a [feed](feeds.md), the items go in the rows:
+
+```php
+<ul phem:feed={{ messages }} className="flex flex-col gap-6">
+    {% for message in messages %}
+        <li><MessageScrollerItem>...</MessageScrollerItem></li>
+    {% endfor %}
+</ul>
+```
+
+To stream an answer, add `phem:stream="answer"` to the `MessageScrollerItem` itself. A `phem:stream` element in the children of a `Bubble` doesn't get the text, because it belongs to the bubble's component. See the streamed example on the [Message Scroller page](https://phem.dev/ui/message-scroller/).
+
+If you're coming from shadcn/ui, there's no provider, and `autoScroll` is on by default. Use the item's `id` instead of `messageId`, `scroll-mt-*` instead of `scrollPreviousItemPeek`, and links instead of `scrollToMessage()`.

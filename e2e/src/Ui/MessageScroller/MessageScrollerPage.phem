@@ -1,0 +1,90 @@
+<?phem
+
+namespace App\Ui\MessageScroller;
+
+use App\Chat;
+use App\Ui\Sidebar\SidebarDocument;
+use Phem\Attribute\{Broadcast, BroadcastKey, Component, Page, Path, Prop, State};
+use Phem\{Feed, Node};
+use Phem\Stream\Streams;
+
+use function Phem\Ui\{MessageScroller, MessageScrollerButton, MessageScrollerContent, MessageScrollerItem, MessageScrollerViewport};
+
+// A chat room in a MessageScroller (see BaseUi\MessageScrollerTest): the messages are a feed, and each
+// one goes to the other browsers. A message with a "?" starts a turn.
+#[Component, Broadcast(handlers: false)]
+final class ScrollerRoom
+{
+    #[Prop, BroadcastKey] public string $room;
+    #[State] public string $draft = '';
+    #[State] public ?int $oldest = null;
+    public Feed $messages;
+
+    public function __construct(
+        private readonly Chat $chat,
+        private readonly Streams $streams,
+    ) {
+    }
+
+    public function mount(): void
+    {
+        $latest = $this->chat->latest($this->room, 4);
+        $this->messages->append(...$latest);
+        $this->oldest = $latest[0]->id ?? null;
+    }
+
+    public function send(): void
+    {
+        $message = $this->chat->add($this->room, $this->draft);
+        $this->messages->append($message);
+        $this->draft = '';
+        $this->streams->toComponent(self::class, ['room' => $this->room])->feed('messages')->append($message);
+    }
+
+    public function older(): void
+    {
+        $older = null !== $this->oldest ? $this->chat->before($this->room, $this->oldest, 2) : [];
+        $this->messages->prepend(...$older);
+        $this->oldest = $older[0]->id ?? null;
+    }
+
+    public function render(): Node
+    {
+        return (
+            <section style="width: 300px">
+                <div style="height: 200px">
+                    <MessageScroller>
+                        <MessageScrollerViewport>
+                            <MessageScrollerContent>
+                                {% if oldest %}
+                                    <MessageScrollerItem key="older"><button type="button" onClick={{ older }}>Older</button></MessageScrollerItem>
+                                {% endif %}
+                                <ul phem:feed={{ messages }}>
+                                    {% for message in messages %}
+                                        <li><MessageScrollerItem scrollAnchor={{ message.text ends with '?' }}><p style="height: 80px">{{ message.text }}</p></MessageScrollerItem></li>
+                                    {% endfor %}
+                                </ul>
+                            </MessageScrollerContent>
+                        </MessageScrollerViewport>
+                        <MessageScrollerButton />
+                    </MessageScroller>
+                </div>
+                <form onSubmit={{ send }}>
+                    <input name="draft" aria-label="Message" phem:bind={{ draft }} />
+                    <button>Send</button>
+                </form>
+            </section>
+        );
+    }
+}
+
+#[Page('/message-scroller/{room}')]
+final class MessageScrollerPage
+{
+    #[Path] public string $room;
+
+    public function render(): Node
+    {
+        return <SidebarDocument title="Room"><ScrollerRoom key={{ room }} room={{ room }} /></SidebarDocument>;
+    }
+}

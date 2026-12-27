@@ -21,6 +21,13 @@ function MinusIcon(mixed ...$rest): Node
     return <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="square" stroke-linejoin="round" className={{ classes('block') }} {{ ...rest }}><path d="M1.5 8h13" /></svg>;
 }
 
+/** An icon: an arrow down. It inherits the color of the text (`currentColor`). */
+#[Component]
+function ArrowDownIcon(mixed ...$rest): Node
+{
+    return <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="square" stroke-linejoin="round" className={{ classes('block') }} {{ ...rest }}><path d="M8 2.5v11M3.5 9L8 13.5 12.5 9" /></svg>;
+}
+
 /** An icon: a caret to the right. It inherits the color of the text (`currentColor`). */
 #[Component]
 function CaretRightIcon(mixed ...$rest): Node

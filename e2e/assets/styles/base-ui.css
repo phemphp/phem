@@ -71,6 +71,7 @@
 @source "../../src/BaseUi";
 @source "../../src/Ui/Sidebar";
 @source "../../src/Ui/Resizable";
+@source "../../src/Ui/MessageScroller";
 @source "../../../examples/ui";
 
 /* The pulse of a toast that an update with the same id replays (the Toast demo). */
