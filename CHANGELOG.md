@@ -8,6 +8,9 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- `phem_controller.js` finds the elements of all the components that the server did not send with one search of
+  the page. It searched the page for each one. An event of a page with 2,000 such components takes 1.7 s in the
+  browser, and took 3.8 s.
 - The answer of an event has only the components whose HTML changed. When a component changes, each component in
   it that renders the same HTML as before is a short placeholder, and the browser keeps its element. A click that
   changes one text of a page with a table of 50 orders sends 1.7 KB, and sent 397 KB before. An attribute that a

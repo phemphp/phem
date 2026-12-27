@@ -699,6 +699,14 @@ function componentIds(root) {
 // the element by its id, and keeps the element as it is. A placeholder `<first>..<last>` is a run
 // of components (see keptRun()). False when the state before the event does not have a run.
 function keptElements(content, page, state) {
+  // The elements of the page by fiber id. One search for all the placeholders: a search for each
+  // one reads a long list again for each of its rows. The first element of an id wins.
+  let elements = null
+  const elementOf = (id) => {
+    elements ??= new Map([...page.querySelectorAll(`[${FIBER}]`)].reverse().map((el) => [el.getAttribute(FIBER), el]))
+    return elements.get(id)
+  }
+
   for (const placeholder of content.querySelectorAll("template[data-phem-keep]")) {
     const keep = placeholder.getAttribute("data-phem-keep")
     const ids = keep.includes("..") ? keptRun(state, ...keep.split("..")) : [keep]
@@ -706,7 +714,7 @@ function keptElements(content, page, state) {
 
     const copies = []
     for (const id of ids) {
-      const el = page.querySelector(`[${FIBER}="${id}"]`)
+      const el = elementOf(id)
       if (!el) continue
 
       const copy = el.cloneNode(false)

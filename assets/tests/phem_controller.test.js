@@ -638,6 +638,24 @@ describe("the components with the fiber id on their root element", () => {
     expect(document.querySelector("template")).toBeNull()
   })
 
+  it("finds the elements of all the kept components with one search of the page", async () => {
+    const ids = Array.from({ length: 50 }, (_, i) => `r${i + 1}`)
+    await mount(table(ids.map((id) => row(id, id)).join("")))
+    const before = [...document.querySelectorAll("tbody > tr")]
+
+    respond(table(ids.map((id) => `<template data-phem-keep="${id}"></template>`).join("") + row("r51", "New")))
+    const root = document.getElementById("phem-root")
+    const search = vi.spyOn(root, "querySelector")
+    const done = nextDone()
+    click("button")
+    await done
+
+    const rows = [...document.querySelectorAll("tbody > tr")]
+    expect(rows).toHaveLength(51)
+    expect(before.every((tr, i) => tr === rows[i])).toBe(true)
+    expect(search.mock.calls.filter(([selector]) => /data-phem-c="r\d+"/.test(selector))).toEqual([])
+  })
+
   it("loads the page again when the state does not have a run of components", async () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => {})
     const reload = vi.spyOn(PhemController.prototype, "reload").mockImplementation(() => {})
