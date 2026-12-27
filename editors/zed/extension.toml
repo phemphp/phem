@@ -15,5 +15,5 @@ language_ids = { Phem = "phem" }
 # it parses the PHP code, the markup and the Twig code. Pin a commit that is on `main`.
 [grammars.phem]
 repository = "https://github.com/phemphp/phem"
-commit = "3c55ce85fedb170eb2ed68bbb8d723a006316cdd"
+commit = "e6aad7cc99faff8f19701a48350721181ea5e90b"
 path = "editors/tree-sitter-phem"
