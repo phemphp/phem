@@ -19,6 +19,9 @@ final class ChartLabelList
     /** The lowest share of a slice with a label: a smaller slice has no space for it. */
     private const float LOWEST_SHARE = 0.05;
 
+    /** A label on a color has the background of the page: its text is readable on each color. */
+    private const string PILL = '-translate-1/2 rounded-control bg-background px-1';
+
     /** @return list<array{text: string, style: string, className: string}> */
     public static function pie(ChartPie $pie): array
     {
@@ -29,13 +32,42 @@ final class ChartLabelList
                 continue;
             }
 
-            [$x, $y] = $pie->center($row);
+            [$x, $y] = $pie->anchor($row);
 
-            // The label has the background of the page: a text is readable on each color.
-            $labels[] = ['text' => round($share * 100).'%', 'style' => \sprintf('left: %s%%; top: %s%%', round($x, 3), round($y, 3)), 'className' => '-translate-1/2 rounded-control bg-background px-1'];
+            $labels[] = ['text' => round($share * 100).'%', 'style' => \sprintf('left: %s%%; top: %s%%', round($x, 3), round($y, 3)), 'className' => self::PILL];
         }
 
         return $labels;
+    }
+
+    /** @return list<array{text: string, style: string, className: string}> */
+    public static function radar(ChartRadar $radar, ChartFormat $format): array
+    {
+        $labels = [];
+
+        foreach ($radar->plot->rows->values as $series => $values) {
+            foreach ($values as $row => $value) {
+                if (null !== $value && null !== $point = $radar->point($series, $row)) {
+                    $labels[] = [$format->value($value), $point];
+                }
+            }
+        }
+
+        return self::round($labels);
+    }
+
+    /** @return list<array{text: string, style: string, className: string}> */
+    public static function radial(ChartRadial $radial, ChartFormat $format): array
+    {
+        $labels = [];
+
+        foreach (array_keys($radial->plot->rows->categories) as $row) {
+            foreach ($radial->ends($row) as $end) {
+                $labels[] = [$format->value($end['total']), $end['point']];
+            }
+        }
+
+        return self::round($labels);
     }
 
     /** @return list<array{text: string, style: string, className: string}> */
@@ -65,6 +97,16 @@ final class ChartLabelList
         $longest = max([0, ...array_map(static fn (array $label): int => mb_strwidth($label[0]), $labels)]);
 
         return array_map(static fn (array $label): array => self::label($plot->horizontal, $count, $longest, ...$label), $labels);
+    }
+
+    /**
+     * @param list<array{string, array{float, float}}> $labels
+     *
+     * @return list<array{text: string, style: string, className: string}>
+     */
+    private static function round(array $labels): array
+    {
+        return array_map(static fn (array $label): array => $label + ['className' => self::PILL.' leading-[1.2]'], ChartRoundText::at($labels));
     }
 
     /**

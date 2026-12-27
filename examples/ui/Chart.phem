@@ -9,7 +9,7 @@ use Phem\Ui\Chart;
 use function Phem\Ui\{Card, CardContent, CardDescription, CardHeader, CardTitle, ChartGrid, ChartLabels, ChartLegend, ChartOverlay, ChartTooltip, ChartXAxis, ChartYAxis, NativeSelect, NativeSelectOption};
 
 /**
- * Bars, lines, areas or a pie. The server draws the chart, so the page loads no chart library.
+ * Bars, lines, areas, a pie, a radar or radial bars. The server draws the chart, so the page loads no chart library.
  */
 #[Component]
 function ChartHeroDemo(): Node
@@ -296,6 +296,138 @@ function ChartDonutDemo(): Node
             <ChartOverlay>
                 <span className="text-2xl font-semibold">925</span>
                 <span className="text-muted-foreground">Visitors</span>
+            </ChartOverlay>
+            <ChartTooltip />
+            <ChartLegend />
+        </Chart>
+    );
+}
+
+/**
+ * Radar: each row is a corner, and each series is a shape. `ChartXAxis` puts the names around the web.
+ */
+#[Component]
+function ChartRadarDemo(): Node
+{
+    $laptops = [
+        ['feature' => 'Battery', 'air' => 92, 'pro' => 74],
+        ['feature' => 'Speed', 'air' => 68, 'pro' => 95],
+        ['feature' => 'Screen', 'air' => 75, 'pro' => 90],
+        ['feature' => 'Sound', 'air' => 60, 'pro' => 84],
+        ['feature' => 'Weight', 'air' => 94, 'pro' => 58],
+        ['feature' => 'Price', 'air' => 85, 'pro' => 45],
+    ];
+
+    return (
+        <Chart
+            type="radar"
+            max={{ 100 }}
+            label="Scores of two laptops"
+            data={{ laptops }}
+            category="feature"
+            series={{ {air: 'Air', pro: 'Pro'} }}
+            className="h-72 max-w-sm"
+        >
+            <ChartGrid />
+            <ChartXAxis />
+            <ChartTooltip />
+            <ChartLegend />
+        </Chart>
+    );
+}
+
+/**
+ * Radar lines: a series with the type `line` has no area. `dots` shows the points, and `shape="circle"`
+ * makes a round grid. `ChartYAxis` shows its numbers.
+ */
+#[Component]
+function ChartRadarLineDemo(): Node
+{
+    $visitors = [
+        ['month' => 'January', 'short' => 'Jan', 'desktop' => 186, 'mobile' => 80],
+        ['month' => 'February', 'short' => 'Feb', 'desktop' => 305, 'mobile' => 200],
+        ['month' => 'March', 'short' => 'Mar', 'desktop' => 237, 'mobile' => 120],
+        ['month' => 'April', 'short' => 'Apr', 'desktop' => 173, 'mobile' => 190],
+        ['month' => 'May', 'short' => 'May', 'desktop' => 209, 'mobile' => 130],
+        ['month' => 'June', 'short' => 'Jun', 'desktop' => 214, 'mobile' => 140],
+    ];
+
+    return (
+        <Chart
+            type="radar"
+            dots
+            label="Visitors by month"
+            data={{ visitors }}
+            category="month"
+            series={{ {desktop: {label: 'Desktop', type: 'line'}, mobile: {label: 'Mobile', type: 'line'}} }}
+            className="h-72 max-w-sm"
+        >
+            <ChartGrid shape="circle" />
+            <ChartXAxis field="short" />
+            <ChartYAxis />
+            <ChartTooltip />
+            <ChartLegend />
+        </Chart>
+    );
+}
+
+/**
+ * Radial: each row is a ring, and the first one is outside. An `endAngle` of 270 leaves a space for the names of
+ * a `ChartYAxis`.
+ */
+#[Component]
+function ChartRadialDemo(): Node
+{
+    $browsers = [
+        ['browser' => 'Chrome', 'visitors' => 275],
+        ['browser' => 'Safari', 'visitors' => 200],
+        ['browser' => 'Firefox', 'visitors' => 187],
+        ['browser' => 'Edge', 'visitors' => 173],
+        ['browser' => 'Other', 'visitors' => 90],
+    ];
+
+    return (
+        <Chart
+            type="radial"
+            endAngle={{ 270 }}
+            label="Visitors by browser"
+            data={{ browsers }}
+            category="browser"
+            series={{ {visitors: 'Visitors'} }}
+            className="h-72 max-w-sm"
+        >
+            <ChartYAxis />
+            <ChartTooltip />
+        </Chart>
+    );
+}
+
+/**
+ * Gauge: one row makes one ring. `startAngle` and `endAngle` open the circle, `max` is its end, and a
+ * `ChartOverlay` puts the number in the middle.
+ */
+#[Component]
+function ChartGaugeDemo(): Node
+{
+    $storage = [['disk' => 'Storage', 'photos' => 86, 'documents' => 42]];
+
+    return (
+        <Chart
+            type="radial"
+            stack="normal"
+            startAngle={{ -120 }}
+            endAngle={{ 120 }}
+            innerRadius={{ 75 }}
+            max={{ 200 }}
+            label="Storage in GB"
+            data={{ storage }}
+            category="disk"
+            series={{ {photos: 'Photos', documents: 'Documents'} }}
+            className="h-64 max-w-sm"
+        >
+            <ChartOverlay>
+                <span className="text-2xl font-semibold">128 GB</span>
+                <span className="text-muted-foreground">of 200 GB</span>
             </ChartOverlay>
             <ChartTooltip />
             <ChartLegend />

@@ -4,7 +4,7 @@ namespace Phem\Tests\Ui\App;
 
 use Phem\Attribute\Component;
 use Phem\Node;
-use Phem\Ui\{Chart, ChartColorBy, ChartCurve, ChartStack, ChartType, Orientation};
+use Phem\Ui\{Chart, ChartColorBy, ChartCurve, ChartGridShape, ChartStack, ChartType, Orientation};
 
 use function Phem\Ui\{ChartGrid, ChartLabels, ChartLegend, ChartOverlay, ChartTooltip, ChartXAxis, ChartYAxis};
 
@@ -26,7 +26,10 @@ function ChartDemo(
     bool $dots = false,
     ?float $min = null,
     ?float $max = null,
-    float $innerRadius = 0,
+    ?float $innerRadius = null,
+    float $startAngle = 0,
+    float $endAngle = 360,
+    ChartGridShape $shape = ChartGridShape::Polygon,
     array $colors = [],
     array $format = [],
     ?string $locale = null,
@@ -35,9 +38,9 @@ function ChartDemo(
     bool $axes = true,
 ): Node {
     return (
-        <Chart id="chart" data={{ data }} category="name" series={{ series }} type={{ type }} stack={{ stack }} orientation={{ orientation }} curve={{ curve }} colorBy={{ colorBy }} dots={{ dots }} min={{ min }} max={{ max }} innerRadius={{ innerRadius }} colors={{ colors }} format={{ format }} locale={{ locale }} label={{ label }} className="h-64" style="color: red">
+        <Chart id="chart" data={{ data }} category="name" series={{ series }} type={{ type }} stack={{ stack }} orientation={{ orientation }} curve={{ curve }} colorBy={{ colorBy }} dots={{ dots }} min={{ min }} max={{ max }} innerRadius={{ innerRadius }} startAngle={{ startAngle }} endAngle={{ endAngle }} colors={{ colors }} format={{ format }} locale={{ locale }} label={{ label }} className="h-64" style="color: red">
             {% if axes %}
-                <ChartGrid />
+                <ChartGrid shape={{ shape }} />
                 <ChartXAxis field={{ field }} />
                 <ChartYAxis />
             {% endif %}

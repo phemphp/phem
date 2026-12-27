@@ -19,6 +19,9 @@ use Phem\Ui\ChartCurve;
 use Phem\Ui\ChartFormat;
 use Phem\Ui\ChartPie;
 use Phem\Ui\ChartPlot;
+use Phem\Ui\ChartRadar;
+use Phem\Ui\ChartRadial;
+use Phem\Ui\ChartRoundText;
 use Phem\Ui\ChartRows;
 use Phem\Ui\ChartScale;
 use Phem\Ui\ChartSeries;
@@ -107,6 +110,135 @@ final class ChartTest extends UiTestCase
             ->assertSelectorNotExists('[data-slot="chart-cursor"]');
     }
 
+    /** Each point of the tooltip has its own place: the corners are around the center. */
+    public function testARadar(): void
+    {
+        $data = [...self::DATA, ['name' => 'Four', 'short' => '4', 'a' => 20, 'b' => 20]];
+
+        $this->mount(self::DEMO, ['data' => $data, 'type' => 'radar', 'dots' => true, 'field' => 'short'])
+            ->assertSelectorExists('[data-type="radar"][data-phem-chart-axis-value="angle"]')
+            ->assertSelectorExists('path[data-slot="chart-line"][d="M50 37.5L75.625 50L50 100L25 50Z"][style="--chart-color: var(--chart-1)"]')
+            // The corner "Two" has no value: the shape is open there, and its area goes to the center.
+            ->assertSelectorExists('path[data-slot="chart-line"][d="M50 62.5L25 50L50 12.5"]')
+            ->assertSelectorExists('path[data-slot="chart-area"][d="M50 62.5L25 50L50 12.5L50 50Z"]')
+            ->assertSelectorCount(7, '[data-slot="chart-dot"]')
+            ->assertSelectorExists('tr[data-phem-chart-x="75.625"][data-phem-chart-y="50"] > td[data-phem-chart-x="75.625"][data-phem-chart-y="50"] + td:not([data-phem-chart-x]):empty')
+            ->assertSelectorCount(8, '[data-slot="chart-grid"] path')
+            ->assertSelectorTextContains('[data-slot="chart-x-axis"]', '1234')
+            ->assertSelectorTextContains('[data-slot="chart-y-axis"]', '010203040')
+            ->assertSelectorTextContains('[data-slot="chart-legend"]', 'Beta')
+            ->assertSelectorCount(2, '[data-phem-chart-target="dot"][hidden]')
+            ->assertSelectorNotExists('[data-slot="chart-cursor"], [data-slot="chart-bar"]');
+    }
+
+    public function testARadarOfLinesHasNoArea(): void
+    {
+        $this->mount(self::DEMO, ['data' => self::DATA, 'type' => 'radar', 'series' => ['a' => ['type' => 'line']], 'shape' => 'circle'])
+            ->assertSelectorExists('[data-slot="chart-line"]')
+            ->assertSelectorNotExists('[data-slot="chart-area"]')
+            ->assertSelectorExists('[data-slot="chart-grid"] path[d^="M50 37.5A12.5 12.5"]');
+    }
+
+    /** A value out of the axis stays on its end, and it has no point. */
+    public function testTheEndsOfARadar(): void
+    {
+        $series = ChartSeries::all(['a' => 'A'], ChartType::Radar, ChartStack::None);
+        $radar = new ChartRadar(new ChartPlot($series, ChartRows::of([['n' => 'One', 'a' => 5], ['n' => 'Two', 'a' => 15], ['n' => 'Three', 'a' => 30], ['n' => 'Four', 'a' => null]], 'n', $series), min: 10, max: 20));
+
+        self::assertSame('M50 50L75 50L50 100', $radar->paths(0)['line']);
+        self::assertSame([null, [75.0, 50.0], null, null], array_map(static fn (int $row): ?array => $radar->point(0, $row), range(0, 3)));
+
+        // The tooltip of an empty row is almost at the center, in the direction of its corner.
+        self::assertSame([49.0, 50.0], $radar->anchor(3));
+    }
+
+    /** A point between two empty values has no line: a dot shows it. The last corner is next to the first. */
+    public function testTheLonePointsOfARadar(): void
+    {
+        $lone = static function (array $values): array {
+            $series = ChartSeries::all(['a' => 'A'], ChartType::Radar, ChartStack::None);
+
+            return (new ChartRadar(new ChartPlot($series, ChartRows::of(array_map(static fn (?int $value): array => ['n' => 'x', 'a' => $value], $values), 'n', $series))))->lonePoints(0);
+        };
+
+        self::assertSame([2], $lone([1, null, 3, null, 5]));
+        self::assertSame([0], $lone([1, null, null]));
+        self::assertSame([0], $lone([1]));
+        self::assertSame([], $lone([1, 2, 3]));
+        self::assertSame([], $lone([null, null]));
+    }
+
+    public function testARadialChart(): void
+    {
+        $this->mount(self::DEMO, ['data' => self::DATA, 'type' => 'radial', 'series' => ['b' => 'Beta'], 'colors' => ['Three' => 'red'], 'field' => 'short'])
+            ->assertSelectorExists('[data-type="radial"][data-phem-chart-axis-value="none"]')
+            ->assertSelectorCount(3, '[data-slot="chart-ring"][data-phem-chart-target="mark"]')
+            ->assertSelectorCount(3, '[data-slot="chart-track"]')
+            ->assertSelectorCount(2, '[data-slot="chart-bar"]')
+            ->assertSelectorExists('[data-phem-chart-index="2"] > [data-slot="chart-bar"][style="--chart-color: red"]')
+            ->assertSelectorExists('tr[data-phem-chart-color="var(--chart-1)"]')
+            ->assertSelectorCount(3, '[data-slot="chart-legend"] > li')
+            ->assertSelectorTextContains('[data-slot="chart-labels"]', '3010')
+            ->assertSelectorTextContains('[data-slot="chart-y-axis"]', 'OneTwoThree')
+            // The end of the axis (30) is at the place of its start.
+            ->assertSelectorCount(3, '[data-slot="chart-x-axis"] span')
+            ->assertSelectorTextContains('[data-slot="chart-x-axis"]', '01020')
+            ->assertSelectorNotExists('[data-slot="chart-cursor"], [data-slot="chart-active-dot"]');
+    }
+
+    public function testTheSeriesOfARadialChart(): void
+    {
+        // Side by side in their ring, or one after the other in a stack.
+        $this->mount(self::DEMO, ['data' => self::DATA, 'type' => 'radial', 'endAngle' => 270])
+            ->assertSelectorCount(5, '[data-slot="chart-bar"]')
+            ->assertSelectorCount(2, '[data-slot="chart-legend"] > li')
+            ->assertSelectorExists('[data-slot="chart-bar"][style="--chart-color: var(--chart-2)"]')
+            ->assertSelectorTextContains('[data-slot="chart-x-axis"]', '010203040');
+
+        $this->mount(self::DEMO, ['data' => self::DATA, 'type' => 'radial', 'endAngle' => 270, 'stack' => 'percent'])
+            ->assertSelectorTextContains('[data-slot="chart-x-axis"]', '0%25%50%75%100%');
+    }
+
+    public function testTheRings(): void
+    {
+        $plot = self::plot(['a' => [10, 40]]);
+        $radial = new ChartRadial($plot, 0, 180, 0);
+
+        // Two rings of 22.222 with a space of 5.556 between them. The first one is outside.
+        self::assertSame('M50 0A50 50 0 0 1 69.134 3.806A50 50 0 0 1 85.355 14.645L69.642 30.358A27.778 27.778 0 0 0 60.63 24.337A27.778 27.778 0 0 0 50 22.222Z', $radial->bars(0)[0]['path']);
+        self::assertSame($radial->track(1), $radial->bars(1)[0]['path']);
+        self::assertSame([[0.0, 0.0], [10.0, 0.125], [20.0, 0.25], [30.0, 0.375], [40.0, 0.5]], array_map(array_values(...), $radial->ticks()));
+
+        // A stack: its first bar ends a little before the second one.
+        $stack = new ChartRadial(self::plot(['a' => [20], 'b' => [20]], ChartStack::Normal), 0, 180, 50);
+        self::assertStringStartsWith('M50 0A50 50 0 0 1 84.881 14.176A50 50 0 0 1 99.982 48.667L', $stack->bars(0)[0]['path']);
+        self::assertStringStartsWith('M100 50', $stack->bars(0)[1]['path']);
+        self::assertSame([40.0], array_column($stack->ends(0), 'total'));
+    }
+
+    /** Around the circle, each second text hides first. */
+    public function testTheTextsAroundHideByStep(): void
+    {
+        $labels = ChartRoundText::around(array_fill(0, 24, 'Name'), array_map(static fn (int $row): float => $row / 24.0, range(0, 23)));
+        $needed = array_map(static fn (array $label): float => (float) explode(' - ', explode('max-height: ', $label['style'])[1] ?? ' - 0')[1], $labels);
+
+        self::assertSame(0.0, $needed[0]);
+        self::assertGreaterThan($needed[2], $needed[1]);
+        self::assertGreaterThan($needed[4], $needed[2]);
+        self::assertSame($needed[1], $needed[23]);
+        self::assertStringStartsWith('left: calc(50% + (50% + 0.5rem) * 1); top: calc(50% + (50% + 0.5rem) * 0); translate: 0% -50%;', $labels[6]['style']);
+        self::assertStringContainsString('translate: -50% -100%; max-width: 100cqw', $labels[0]['style']);
+    }
+
+    public function testALabelAtTheSamePlaceDoesNotShow(): void
+    {
+        $labels = ChartRoundText::at([['10', [50.0, 0.0]], ['20', [50.0, 0.0]], ['30', [50.0, 50.0]]]);
+
+        self::assertSame(['10', '30'], array_column($labels, 'text'));
+        self::assertSame('left: 50%; top: 0%', $labels[0]['style']);
+        self::assertSame('left: 50%; top: 50%; max-height: calc((var(--chart-size) - 2.4em) * 9999)', $labels[1]['style']);
+    }
+
     /** @param array<string, mixed> $props */
     #[DataProvider('mistakes')]
     public function testAMistakeHasAClearMessage(array $props, string $message): void
@@ -121,7 +253,15 @@ final class ChartTest extends UiTestCase
     {
         yield 'two series in a pie' => [['type' => 'pie', 'axes' => false], 'A pie, or a Chart with a color for each category, has one series.'];
         yield 'an axis in a pie' => [['type' => 'pie', 'series' => ['a' => 'A']], 'A pie has no ChartGrid.'];
-        yield 'a pie in bars' => [['series' => ['a' => ['type' => 'pie']]], 'A pie has one series'];
+        yield 'a pie in bars' => [['series' => ['a' => ['type' => 'pie']]], 'cannot have a series of the type "pie"'];
+        yield 'bars in a radar' => [['type' => 'radar', 'series' => ['a' => ['type' => 'bar']]], 'A Chart of the type "radar" cannot have a series of the type "bar"'];
+        yield 'a line in a radial chart' => [['type' => 'radial', 'series' => ['a' => 'A', 'b' => ['type' => 'line']]], 'cannot have a series of the type "line"'];
+        yield 'a stack in a radar' => [['type' => 'radar', 'stack' => 'normal'], 'A radar has no stack'];
+        yield 'a color for each corner' => [['type' => 'radar', 'colorBy' => 'category', 'series' => ['a' => 'A']], 'a color for each category, has one series'];
+        yield 'a negative ring' => [['type' => 'radial', 'data' => [['name' => 'One', 'a' => -1, 'b' => 2]]], 'A radial Chart has no negative value'];
+        yield 'an end before the start' => [['type' => 'radial', 'startAngle' => 90, 'endAngle' => 0], 'The "endAngle" of a Chart (0) must be higher'];
+        yield 'more than a turn' => [['type' => 'radial', 'endAngle' => 361], 'by 360 at most'];
+        yield 'names of rings with no space' => [['type' => 'radial', 'startAngle' => -90, 'endAngle' => 90], 'use the "startAngle" 0'];
         yield 'horizontal lines' => [['type' => 'line', 'orientation' => 'horizontal'], 'A horizontal Chart has only bars.'];
         yield 'an unknown option' => [['series' => ['a' => ['colour' => 'red']]], 'unknown option "colour"'];
         yield 'a line in percent stacks' => [['stack' => 'percent', 'series' => ['a' => 'A', 'b' => ['type' => 'line']]], 'each series must be in a stack'];
@@ -136,6 +276,8 @@ final class ChartTest extends UiTestCase
     #[TestWith([['type' => 'area', 'stack' => 'percent']])]
     #[TestWith([['orientation' => 'horizontal']])]
     #[TestWith([['type' => 'pie', 'series' => ['a' => 'A'], 'axes' => false]])]
+    #[TestWith([['type' => 'radar', 'dots' => true]])]
+    #[TestWith([['type' => 'radial']])]
     public function testNoRowsRenderAnEmptyChart(array $props): void
     {
         $this->mount(self::DEMO, $props + ['data' => []])
