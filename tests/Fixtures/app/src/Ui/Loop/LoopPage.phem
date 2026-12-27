@@ -1,0 +1,113 @@
+<?phem
+
+namespace App\Ui\Loop;
+
+use Phem\Attribute\{Component, Page, Path, Prop, State};
+use Phem\Html;
+use Phem\Node;
+use Phem\Suspense;
+
+use function App\Ui\Layout\Document;
+
+// The `loop` of a `{% for %}` in the slots of a component (tests/Runtime/LoopInSlotsTest.php).
+
+/** A template component: only markup. */
+#[Component]
+function LoopBox(?Html $children = null, ?Html $footer = null): Node
+{
+    return <div>{{ children }}{{ footer }}</div>;
+}
+
+/** A function component: PHP before the markup. */
+#[Component]
+function LoopCard(?Html $children = null): Node
+{
+    $tag = strtolower('B');
+
+    return <section data-tag={{ tag }}>{{ children }}</section>;
+}
+
+/** A component with state: a click renders it alone, with the slot of its parent. */
+#[Component]
+final class LoopPanel
+{
+    #[Prop] public ?Html $children = null;
+    #[State] public int $opens = 0;
+
+    public function open(): void
+    {
+        ++$this->opens;
+    }
+
+    public function render(): Node
+    {
+        return <article><button onClick={{ open }}>{{ opens }}</button>{{ children }}</article>;
+    }
+}
+
+/** A template component that gives its slot to a component with state. */
+#[Component]
+function LoopWrapper(?Html $children = null): Node
+{
+    return <LoopPanel>{{ children }}</LoopPanel>;
+}
+
+/** One list for each request: a list with an error does not hide the other lists. */
+#[Page('/loop/{list}')]
+final class LoopPage
+{
+    #[Path] public string $list = '';
+    public array $rows = ['a', 'b', 'c'];
+    public array $columns = ['x', 'y'];
+
+    /** @return iterable<string> */
+    private function letters(): iterable
+    {
+        yield from $this->rows;
+    }
+
+    public function render(): Node
+    {
+        $letters = $this->letters();
+
+        return (
+            <Document>
+                {% if list == 'template' %}
+                    {% for r in rows %}<LoopBox key={{ r }}><i>{{ r }} {{ loop.index }} {{ loop.index0 }} {{ loop.revindex }} {{ loop.revindex0 }} {{ loop.length }} {{ loop.first ? 'first' : '-' }} {{ loop.last ? 'last' : '-' }}</i></LoopBox>{% endfor %}
+                {% elseif list == 'function' %}
+                    {% for r in rows %}<LoopCard key={{ r }}><i>{{ r }} {{ loop.index }} {{ loop.last ? 'last' : '-' }}</i></LoopCard>{% endfor %}
+                {% elseif list == 'class' %}
+                    {% for r in rows %}<LoopPanel key={{ r }}><i>{{ r }} {{ loop.index }}/{{ loop.length }} {{ loop.last ? 'last' : '-' }}</i></LoopPanel>{% endfor %}
+                {% elseif list == 'named' %}
+                    {% for r in rows %}<LoopBox key={{ r }}><LoopBox.footer><i>{{ r }} {{ loop.index }}</i></LoopBox.footer></LoopBox>{% endfor %}
+                {% elseif list == 'prop' %}
+                    {% for r in rows %}<LoopBox key={{ r }} footer={{ <i>{{ r }} {{ loop.index }}</i> }} />{% endfor %}
+                {% elseif list == 'deep' %}
+                    {% for r in rows %}<LoopBox key={{ r }}><LoopCard><LoopBox><i>{{ r }} {{ loop.index }}</i></LoopBox></LoopCard></LoopBox>{% endfor %}
+                {% elseif list == 'if' %}
+                    {% for r in rows %}<LoopBox key={{ r }}>{% if not loop.last %}<i>{{ r }}</i>{% endif %}</LoopBox>{% endfor %}
+                {% elseif list == 'attribute' %}
+                    {% for r in rows %}<LoopBox key={{ r }}><i class={{ loop.first ? 'first' : 'rest' }}>{{ r }}</i></LoopBox>{% endfor %}
+                {% elseif list == 'inner' %}
+                    {% for r in rows %}<b key={{ r }}>{{ loop.index }}</b>{% for c in columns %}<LoopBox key={{ c }}><i>{{ r }}{{ c }} {{ loop.index }}/{{ loop.length }}</i></LoopBox>{% endfor %}{% endfor %}
+                {% elseif list == 'parent' %}
+                    {% for r in rows %}{% for c in columns %}<LoopBox key={{ c }}><i>{{ r }}{{ c }} {{ loop.parent.loop.index }}.{{ loop.index }}</i></LoopBox>{% endfor %}{% endfor %}
+                {% elseif list == 'own' %}
+                    {% for r in rows %}<LoopBox key={{ r }}>{% for c in columns %}<i key={{ c }}>{{ r }}{{ c }} {{ loop.parent.loop.index }}.{{ loop.index }}</i>{% endfor %}</LoopBox>{% endfor %}
+                {% elseif list == 'sequence' %}
+                    {% for r in rows %}<LoopBox key={{ r }}>{% for n in 1..loop.index %}<i key={{ n }}>{{ r }}{{ n }}</i>{% endfor %}</LoopBox>{% endfor %}
+                {% elseif list == 'context' %}
+                    {% for r in rows %}<LoopBox key={{ r }}><i>{{ r }} {{ _context.loop.index }}</i></LoopBox>{% endfor %}
+                {% elseif list == 'wrapped' %}
+                    {% for r in rows %}<LoopWrapper key={{ r }}><i>{{ r }} {{ loop.index }}/{{ loop.length }} {{ loop.last ? 'last' : '-' }}</i></LoopWrapper>{% endfor %}
+                {% elseif list == 'outer' %}
+                    {% for r in rows %}{% for c in columns %}<LoopPanel key={{ r ~ c }}><i>{{ r }}{{ c }} {{ loop.parent.loop.index }}.{{ loop.index }}</i></LoopPanel>{% endfor %}{% endfor %}
+                {% elseif list == 'suspense' %}
+                    {% for r in rows %}<Suspense key={{ r }}><LoopCard><i>{{ r }} {{ loop.index }}</i></LoopCard></Suspense>{% endfor %}
+                {% elseif list == 'generator' %}
+                    {% for r in letters %}<LoopPanel key={{ r }}><i>{{ r }} {{ loop.index }}</i></LoopPanel>{% endfor %}
+                {% endif %}
+            </Document>
+        );
+    }
+}

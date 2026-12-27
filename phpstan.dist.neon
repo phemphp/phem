@@ -9,9 +9,10 @@ parameters:
         - config
         - tests
     # mercure_publish() of the FrankenPHP SAPI (see Phem\Stream\FrankenPhpPublisher), and the
-    # classes of the .phem fixtures that the tests use.
+    # classes of the .phem fixtures that the tests use. The classes of Twig 4, with Twig 3.
     scanFiles:
         - stubs/frankenphp.php
+        - stubs/twig4.php
         - stubs/fixtures.php
     # The PHP that phemc, Twig and Symfony generate in the var/ of the test apps.
     excludePaths:

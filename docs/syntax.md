@@ -229,6 +229,19 @@ function ShoppingList(array $products): Node
 }
 ```
 
+Twig's `loop` variable works inside the children and the slots of a component too. It's the `loop` of the `{% for %}` around the component:
+
+```php
+{% for product in products %}
+    <Card key={{ product.id }} title={{ product.title }}>
+        <p>{{ loop.index }} of {{ loop.length }}</p>
+        {% if not loop.last %}<hr />{% endif %}
+    </Card>
+{% endfor %}
+```
+
+The component itself doesn't see the caller's `loop`. If its own markup needs the position, pass it as a prop: `<Row number={{ loop.index }} />`.
+
 An array of markup prints as a list too:
 
 ```php

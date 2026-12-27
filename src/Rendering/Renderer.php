@@ -28,6 +28,7 @@ use Phem\Root;
 use Phem\Slot;
 use Phem\State\StateObjects;
 use Phem\Stream\BroadcastKeys;
+use Phem\Twig\LoopSnapshot;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Contracts\Service\ResetInterface;
 use Twig\Error\Error as TwigError;
@@ -84,6 +85,7 @@ final class Renderer implements ResetInterface
         private readonly RootElement $rootElement = new RootElement(),
         private readonly FieldErrors $fieldErrors = new FieldErrors(),
         private readonly ?PersistentLayout $persistent = null,
+        private readonly LoopSnapshot $loops = new LoopSnapshot(),
     ) {
         $this->keys = new KeyScopes();
     }
@@ -624,7 +626,8 @@ final class Renderer implements ResetInterface
         $fiber->depth = $this->depth + 2;
         $fiber->props = $props;
         $fiber->slots = $slots;
-        $fiber->caller = $caller;
+        // A later render of the fiber alone gets the `loop` of now.
+        $fiber->caller = $this->loops->of($caller);
 
         if (null !== $parent) {
             $parent->children[] = $fiber;
@@ -649,7 +652,14 @@ final class Renderer implements ResetInterface
             return $root ? $this->rootElement->render($props, $tree->rootToken(), $fiber->wrapped()) : $fiber->output();
         }
 
-        $this->renderFiber($tree, $fiber, $def);
+        // This render uses the live `loop`: in Twig 4, `loop.changed()` compares with the last item.
+        [$kept, $fiber->caller] = [$fiber->caller, $caller];
+
+        try {
+            $this->renderFiber($tree, $fiber, $def);
+        } finally {
+            $fiber->caller = $kept;
+        }
 
         if ($tree->detached) {
             return $fiber->html;
