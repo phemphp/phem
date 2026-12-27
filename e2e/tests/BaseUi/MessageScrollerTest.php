@@ -86,22 +86,28 @@ final class MessageScrollerTest extends BaseUiTestCase
         $viewport = self::viewport($demo);
         $ask = $demo->getByRole('button', ['name' => 'Ask a question']);
 
-        // Each frame of the two answers: the end of the last message is never below the viewport.
+        // Each frame of the two answers: the end of the last message is never below the viewport. A new
+        // observer runs after the one of the controller and before the paint, so it sees what the user
+        // sees. A timer can run between the text of a chunk and the next frame.
         $viewport->evaluate(<<<'JS'
             (el) => {
                 window.below = 0
-                const check = () => {
-                    const last = [...el.querySelectorAll('[data-slot="message-scroller-item"]')].findLast((item) => item.offsetHeight > 0)
-                    if (last) window.below = Math.max(window.below, last.getBoundingClientRect().bottom - el.getBoundingClientRect().bottom)
-                    requestAnimationFrame(() => setTimeout(check))
-                }
+                const check = () => requestAnimationFrame(() => {
+                    const observer = new ResizeObserver(() => {
+                        observer.disconnect()
+                        const last = [...el.querySelectorAll('[data-slot="message-scroller-item"]')].findLast((item) => item.offsetHeight > 0)
+                        if (last) window.below = Math.max(window.below, last.getBoundingClientRect().bottom - el.getBoundingClientRect().bottom)
+                        check()
+                    })
+                    observer.observe(el)
+                })
                 check()
             }
             JS);
 
         foreach ([2, 4] as $count) {
             $ask->click();
-            expect($demo->locator('[data-slot="message-scroller-item"]:not([data-phem-stream])'))->toHaveCount($count, ['timeout' => 15_000]);
+            expect($demo->locator('[data-slot="message-scroller-item"]:not(:has([data-phem-stream]))'))->toHaveCount($count, ['timeout' => 15_000]);
         }
 
         self::assertTrue(self::atEnd($viewport));

@@ -73,7 +73,7 @@ async function frames(text, cut = 7) {
 
 const CHAT = `
   <form data-phem-on-submit="c1.ask">
-    <p id="answer" data-phem-stream="answer"><i>Ask me</i></p>
+    <p id="answer" data-phem-stream="c1.answer"><i>Ask me</i></p>
     <button id="send">Send</button>
     <button id="stop" type="button" data-phem-cancel="c1.ask">Stop</button>
   </form>`
@@ -145,7 +145,7 @@ describe("a streamed event", () => {
     stream.send("chunk", { fiber: "c1", target: "answer", html: "<b>was</b> a physicist", replace: true })
     await vi.waitFor(() => expect(document.getElementById("answer").innerHTML).toBe("<b>was</b> a physicist"))
 
-    stream.send("answer", answer(`<p id="answer" data-phem-stream="answer"></p><ol><li>Marie Curie was a physicist</li></ol>`))
+    stream.send("answer", answer(`<p id="answer" data-phem-stream="c1.answer"></p><ol><li>Marie Curie was a physicist</li></ol>`))
     stream.close()
 
     expect((await done).detail).toEqual({ handler: "c1.ask", ids: [1], ok: true, status: 200 })
@@ -156,6 +156,29 @@ describe("a streamed event", () => {
       ["answer", { handler: "c1.ask", target: "answer" }],
       ["answer", { handler: "c1.ask", target: "answer" }],
     ])
+  })
+
+  // The markup of c1 in the children of c2, that has a target with the same name.
+  it("shows a chunk in an element that is in another component", async () => {
+    await mount(`
+      <div data-phem-c="c1">
+        <div data-phem-c="c2"><p id="other" data-phem-stream="c2.answer"></p><p id="answer" data-phem-stream="c1.answer"></p></div>
+        <button id="ask" data-phem-on-click="c1.ask">Ask</button>
+      </div>`)
+    const next = respondStream()
+    click("#ask")
+    const stream = await next
+
+    stream.send("chunk", { fiber: "c1", target: "answer", text: "Marie" })
+    await vi.waitFor(() => expect(document.getElementById("answer").textContent).toBe("Marie"))
+    expect(document.getElementById("other").textContent).toBe("")
+
+    stream.send("chunk", { fiber: "c2", target: "answer", text: "Pierre" })
+    await vi.waitFor(() => expect(document.getElementById("other").textContent).toBe("Pierre"))
+    expect(document.getElementById("answer").textContent).toBe("Marie")
+
+    stream.send("answer", { reload: true })
+    stream.close()
   })
 
   it("puts the old content back and shows the error of an error frame", async () => {
@@ -278,7 +301,7 @@ describe("phem:cancel", () => {
   })
 
   it("sends a new event of the handler after a stop, also when the stopped one waited", async () => {
-    const PICK = `<select id="pick" data-phem-on-change="c1.ask"><option>a</option></select><p data-phem-stream="answer"></p><button id="stop" type="button" data-phem-cancel="c1.ask">Stop</button>`
+    const PICK = `<select id="pick" data-phem-on-change="c1.ask"><option>a</option></select><p data-phem-stream="c1.answer"></p><button id="stop" type="button" data-phem-cancel="c1.ask">Stop</button>`
     const change = () => document.getElementById("pick").dispatchEvent(new Event("change", { bubbles: true }))
     await mount(PICK)
     const next = respondStream()

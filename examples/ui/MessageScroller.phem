@@ -119,8 +119,8 @@ final class MessageScrollerSendDemo
 
 /**
  * Streamed answer: the text of the answer comes in parts, and the scroller follows it. Scroll up while it
- * comes to stop there. The two rows with `phem:stream` get the parts. They have the keys of the next question
- * and answer, so the final render keeps them.
+ * comes to stop there. The last two rows show while their `phem:stream` element gets the parts. They have the
+ * keys of the next question and answer, so the final render keeps them.
  */
 #[Component]
 final class MessageScrollerStreamDemo
@@ -131,7 +131,7 @@ final class MessageScrollerStreamDemo
     #[Streamed]
     public function ask(Reply $reply): void
     {
-        $reply->stream->append('question', <Bubble align="end"><BubbleContent>Explain how bread rises.</BubbleContent></Bubble>);
+        $reply->stream->append('question', 'Explain how bread rises.');
 
         $answer = 'Yeast eats the sugar in the flour and makes a gas. The gas cannot leave the dough, because the flour and the water make a net that holds it. So the dough gets bubbles, and it grows. In a warm kitchen this takes about one hour. In the fridge it takes one night, and the bread has more taste. In the oven, the heat makes the bubbles larger for some minutes. Then the net gets hard, and the bread keeps its shape. If the dough rests for too long, the net breaks: the gas goes out, and the bread stays flat.';
 
@@ -158,8 +158,12 @@ final class MessageScrollerStreamDemo
                                     <Bubble variant="ghost"><BubbleContent>{{ answer }}</BubbleContent></Bubble>
                                 </MessageScrollerItem>
                             {% endfor %}
-                            <MessageScrollerItem key={{ 'question-' ~ answers|length }} phem:stream="question" scrollAnchor className="not-aria-busy:hidden" />
-                            <MessageScrollerItem key={{ 'answer-' ~ answers|length }} phem:stream="answer" className="text-sm leading-relaxed not-aria-busy:hidden" />
+                            <MessageScrollerItem key={{ 'question-' ~ answers|length }} scrollAnchor className="not-has-aria-busy:hidden">
+                                <Bubble align="end"><BubbleContent phem:stream="question" /></Bubble>
+                            </MessageScrollerItem>
+                            <MessageScrollerItem key={{ 'answer-' ~ answers|length }} className="not-has-aria-busy:hidden">
+                                <Bubble variant="ghost"><BubbleContent phem:stream="answer" /></Bubble>
+                            </MessageScrollerItem>
                         </MessageScrollerContent>
                     </MessageScrollerViewport>
                     <MessageScrollerButton />

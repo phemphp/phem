@@ -213,6 +213,14 @@ In a [feed](feeds.md), the items go in the rows:
 </ul>
 ```
 
-To stream an answer, add `phem:stream="answer"` to the `MessageScrollerItem` itself. A `phem:stream` element in the children of a `Bubble` doesn't get the text, because it belongs to the bubble's component. See the streamed example on the [Message Scroller page](https://phem.dev/ui/message-scroller/).
+To [stream an answer](events.md#stream-a-handlers-output), add `phem:stream` to the `BubbleContent` that shows it. The `className` hides the row until the text starts to arrive:
+
+```php
+<MessageScrollerItem key={{ 'answer-' ~ answers|length }} className="not-has-aria-busy:hidden">
+    <Bubble variant="ghost"><BubbleContent phem:stream="answer" /></Bubble>
+</MessageScrollerItem>
+```
+
+See the streamed example on the [Message Scroller page](https://phem.dev/ui/message-scroller/).
 
 If you're coming from shadcn/ui, there's no provider, and `autoScroll` is on by default. Use the item's `id` instead of `messageId`, `scroll-mt-*` instead of `scrollPreviousItemPeek`, and links instead of `scrollToMessage()`.

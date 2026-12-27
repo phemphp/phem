@@ -171,7 +171,6 @@ final class Attributes
             'phem:modal' => self::flag('data-phem-modal'),
             'phem:keep-scroll' => self::keepScroll(...),
             'phem:prefetch' => self::prefetch(...),
-            'phem:stream' => self::streamTarget(...),
         ];
     }
 
@@ -216,20 +215,31 @@ final class Attributes
     }
 
     /**
-     * `phem:stream="answer"` → `data-phem-stream="answer"`: the element that gets the chunks of a
-     * #[Streamed] handler of its component (see Phem\ReplyStream). Null or false renders nothing.
+     * `phem:stream="answer"` → `data-phem-stream="<fiber>.answer"`: the element that gets the
+     * chunks of a #[Streamed] handler of its component (see Phem\ReplyStream). The target has the
+     * fiber id of the component already (see Phem\Twig\PhemRuntime::streamTarget()), or none
+     * outside a page. Null or false renders nothing.
      */
-    public static function streamTarget(mixed $name): Markup
+    public static function streamTarget(mixed $target): Markup
     {
-        if (null === $name || false === $name) {
+        if (null === $target || false === $target) {
             return new Markup('', 'UTF-8');
         }
 
-        if (!\is_string($name) || 1 !== preg_match('/^[A-Za-z][A-Za-z0-9_-]*$/D', $name)) {
-            throw new \InvalidArgumentException(\sprintf('"phem:stream" takes a name: letters, digits, "_" and "-", starting with a letter, %s given.', \is_string($name) ? '"'.$name.'"' : '"'.get_debug_type($name).'"'));
+        if (!\is_string($target) || !self::isStreamName(preg_replace('/^phem[0-9a-f]{12}\./', '', $target) ?? '')) {
+            throw new \InvalidArgumentException(\sprintf('"phem:stream" takes a name: letters, digits, "_" and "-", starting with a letter, %s given.', \is_string($target) ? '"'.$target.'"' : '"'.get_debug_type($target).'"'));
         }
 
-        return new Markup(\sprintf('data-phem-stream="%s"', $name), 'UTF-8');
+        return new Markup(\sprintf('data-phem-stream="%s"', $target), 'UTF-8');
+    }
+
+    /**
+     * Whether a text is a name of `phem:stream`: letters, digits, `_` and `-`, starting with a
+     * letter.
+     */
+    public static function isStreamName(string $name): bool
+    {
+        return 1 === preg_match('/^[A-Za-z][A-Za-z0-9_-]*$/D', $name);
     }
 
     /**

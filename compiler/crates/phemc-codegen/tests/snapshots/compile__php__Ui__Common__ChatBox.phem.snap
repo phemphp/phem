@@ -26,7 +26,8 @@ final class ChatBox
         $stop = ['phem:cancel' => $this->ask(...), 'phem:stream' => 'status'];
 
         return (
-            new \Phem\Element('Ui/Common/ChatBox.0.twig', ['target' => $this->target, 'ask' => $this->ask(...), 'stop' => $stop])
+            new \Phem\Element('Ui/Common/ChatBox.0.twig', ['target' => $this->target, 'ask' => $this->ask(...), 'stop' => $stop, 'this' => $this ?? null])
+
 
 
 

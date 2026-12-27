@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace Phem;
 
+use Phem\Dom\Attributes;
 use Phem\Rendering\StreamChunk;
 use Phem\Rendering\StreamOutput;
 
@@ -95,7 +96,7 @@ final class ReplyStream
             throw new \LogicException(\sprintf('Add #[Streamed] to %s to stream its output with $reply->stream.', $this->handler));
         }
 
-        if (1 !== preg_match('/^[A-Za-z][A-Za-z0-9_-]*$/D', $target)) {
+        if (!Attributes::isStreamName($target)) {
             throw new \InvalidArgumentException(\sprintf('The target of a stream is the name of a `phem:stream` element: letters, digits, "_" and "-", starting with a letter, "%s" given.', $target));
         }
 

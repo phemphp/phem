@@ -28,6 +28,7 @@ final class ChatBox
                 <button onClick={{ ask }}>Ask</button>
                 <button type="button" phem:cancel={{ ask }} phem:loading={{ ask }}>Stop</button>
                 <span {{ ...stop }} phem:stream="progress"></span>
+                <ClassButton className="p-1" phem:stream="label" />
             </section>
         );
     }

@@ -8,6 +8,18 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- **Breaking**: `phem:stream="answer"` renders `data-phem-stream="<component id>.answer"`, not
+  `data-phem-stream="answer"`. To find the element in a test or in CSS, use its `id` or
+  `[data-phem-stream$=".answer"]`. Run `phemc build` again.
+- Fix: a `phem:stream` element in the children of another component gets its text, for example in a `Bubble`,
+  also when more components are around it. It belongs to the component that writes the markup. The same is
+  true for `phem:stream` on the tag of a component (`<BubbleContent phem:stream="answer" />`) and in markup
+  that goes to a prop.
+- Fix: a `phem:stream` element in the markup of a page gets its text in the browser, and shows its server
+  render again after the event.
+- `phemc` checks the name of `phem:stream` on the tag of a component (E032).
+- `ComponentTester` streams into a `phem:stream` element that comes in the markup of a chunk, as the browser
+  does. The `in:` of `assertStreamed()` also takes the `phem:stream` element itself.
 - Fix: `loop` works in the children and the slots of a component in a `{% for %}`. `loop.last`, `loop.index`
   and the other values failed with "Variable "loop" does not exist" when only a slot read them, and in two
   nested loops, a slot could read the `loop` of the outer one.

@@ -220,7 +220,7 @@ $this->mount(ChatBox::class)
     ->assertSee('Marie Curie was a physicist');
 ```
 
-The text must match the whole content, with the white space collapsed. When several components have the same target name, pass a selector of an element in the right one: `assertStreamed('answer', 'Hi', in: '#support-chat')`. A chunk to a name that the component doesn't have fails the test.
+The text must match the whole content, with the white space collapsed. When several components have the same target name, pass a selector of an element in the right one, or of the `phem:stream` element itself: `assertStreamed('answer', 'Hi', in: '#support-chat')`. A chunk to a name that the component doesn't have fails the test.
 
 To test a Stop button, or a user who closes the tab, call `closeStreamAfter()` before the action. The browser closes the stream after that many chunks: the `append()` that sends the last of them throws `Phem\StreamClosed`, and the page gets no answer, so it keeps its state from before the event:
 

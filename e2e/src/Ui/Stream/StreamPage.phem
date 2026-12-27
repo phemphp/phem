@@ -2,8 +2,8 @@
 
 namespace App\Ui\Stream;
 
-use Phem\Attribute\{Component, Page, State, Streamed};
-use Phem\{Node, Reply};
+use Phem\Attribute\{Component, Page, Prop, State, Streamed};
+use Phem\{Html, Node, Reply};
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 
 use function App\Ui\Layout\Document;
@@ -64,14 +64,64 @@ final class Assistant
     }
 }
 
+// A component around the children of another component.
+#[Component]
+final class Frame
+{
+    #[Prop] public ?Html $children = null;
+
+    public function render(): Node
+    {
+        return <div className="frame">{{ children }}</div>;
+    }
+}
+
+// Its targets are in the children of other components: one, and two deep.
+#[Component]
+final class FramedAssistant
+{
+    #[Streamed]
+    public function ask(Reply $reply): void
+    {
+        foreach (['one', 'two'] as $target) {
+            $reply->stream->append($target, 'Marie ');
+            $reply->stream->append($target, 'Curie');
+        }
+
+        // The next chunk goes into the markup of this one.
+        $reply->stream->append('one', <Frame><b phem:stream="born"></b></Frame>);
+        $reply->stream->append('born', '1867');
+    }
+
+    public function render(): Node
+    {
+        return (
+            <section>
+                <Frame><p id="one" phem:stream="one"></p></Frame>
+                <Frame><Frame><p id="two" phem:stream="two"></p></Frame></Frame>
+                <button id="framed" onClick={{ ask }}>Ask</button>
+            </section>
+        );
+    }
+}
+
 #[Page('/stream')]
 final class StreamPage
 {
+    #[Streamed]
+    public function greet(Reply $reply): void
+    {
+        $reply->stream->append('greeting', 'Hello');
+    }
+
     public function render(): Node
     {
         return (
             <Document>
                 <Assistant />
+                <FramedAssistant />
+                <p id="greeting" phem:stream="greeting"></p>
+                <button id="greet" onClick={{ greet }}>Greet</button>
             </Document>
         );
     }

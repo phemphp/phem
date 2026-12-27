@@ -20,6 +20,7 @@ use Phem\Dom\KeyFilter;
 use Phem\Event;
 use Phem\Form\TouchedFields;
 use Phem\Http\EventPayload;
+use Phem\Rendering\PathScope;
 use Phem\Stream\TurboStream;
 use Phem\Test\Internal\AnnounceTexts;
 use Phem\Test\Internal\Browser;
@@ -843,8 +844,8 @@ final class ComponentTester
     /**
      * Asserts that a #[Streamed] handler of the last action sent this text to a
      * `phem:stream="<target>"` element, as the browser shows it before the morph of the answer
-     * (white space collapses). `$in` is a selector of an element of the component, when
-     * more than one component has the target.
+     * (white space collapses). `$in` is a selector of an element of the component, or of the
+     * `phem:stream` element, when more than one component has the target.
      */
     public function assertStreamed(string $target, string $content, ?string $in = null): self
     {
@@ -891,7 +892,7 @@ final class ComponentTester
      */
     private function streamedTexts(string $target, ?string $in): array
     {
-        $fiber = null !== $in ? $this->element($in)->closest('[data-phem-c]')?->getAttribute('data-phem-c') : null;
+        $fiber = null !== $in ? $this->streamFiber($this->element($in), $target) : null;
         $texts = [];
         foreach ($this->streamed as $streamed) {
             if ($target === $streamed['target'] && (null === $fiber || $fiber === $streamed['fiber'])) {
@@ -900,6 +901,20 @@ final class ComponentTester
         }
 
         return $texts;
+    }
+
+    /**
+     * The component of an element for assertStreamed(): of its own `phem:stream` element, that can
+     * be in the children of another component, or the component around it.
+     */
+    private function streamFiber(Element $element, string $target): ?string
+    {
+        $stream = $element->closest('[data-phem-stream$=".'.$target.'"]')?->getAttribute('data-phem-stream');
+        if (null !== $stream) {
+            return PathScope::fiberOf($stream);
+        }
+
+        return $element->closest('[data-phem-c]')?->getAttribute('data-phem-c');
     }
 
     /**
@@ -920,10 +935,7 @@ final class ComponentTester
             $target = (string) ($chunk['target'] ?? '');
             $key = $fiber.' '.$target;
             if (!isset($copies[$key])) {
-                $element = $this->streamTarget($fiber, $target) ?? Assert::fail(\sprintf('A #[Streamed] handler sent a chunk to "%s", but its component has no `phem:stream="%s"` element.', $target, $target));
-                $copy = $element->cloneNode(true);
-                \assert($copy instanceof Element);
-                $copies[$key] = [$fiber, $target, $copy];
+                $copies[$key] = [$fiber, $target, $this->streamTarget($fiber, $target, array_column($copies, 2))];
             }
 
             $copy = $copies[$key][2];
@@ -942,19 +954,25 @@ final class ComponentTester
     }
 
     /**
-     * The `phem:stream="<target>"` element of a component, not of a component in it.
+     * The `phem:stream="<target>"` element of a component, also in the children that it gives to
+     * another component: the element in the markup of a chunk, or a copy of the one of the page.
+     *
+     * @param list<Element> $copies the elements that got a chunk
      */
-    private function streamTarget(string $fiber, string $target): ?Element
+    private function streamTarget(string $fiber, string $target, array $copies): Element
     {
-        $root = $this->component($fiber);
-        $scope = $root ?? $this->document;
-        foreach ($scope->querySelectorAll('[data-phem-stream="'.$target.'"]') as $element) {
-            if ($element->closest('[data-phem-c]') === $root) {
+        $selector = '[data-phem-stream="'.$fiber.'.'.$target.'"]';
+        foreach ($copies as $copy) {
+            if (null !== $element = $copy->querySelector($selector)) {
                 return $element;
             }
         }
 
-        return null;
+        $element = $this->document->querySelector($selector) ?? Assert::fail(\sprintf('A #[Streamed] handler sent a chunk to "%s", but its component has no `phem:stream="%s"` element.', $target, $target));
+        $copy = $element->cloneNode(true);
+        \assert($copy instanceof Element);
+
+        return $copy;
     }
 
     // --- The browser -----------------------------------------------------------------------

@@ -3,7 +3,6 @@
 // (the JSON answer of any event) or one `error` frame (`{status, retryAfter}`).
 
 const STREAM_ATTRIBUTE = "data-phem-stream"
-const FIBER = "data-phem-c"
 
 // True when the response of an event is a stream.
 export function isEventStream(response) {
@@ -122,18 +121,10 @@ export class StreamTargets {
     return el
   }
 
-  // The `phem:stream="<target>"` element of the component with this fiber id, not of a
-  // component in it.
+  // The `phem:stream="<target>"` element of the component with this fiber id. The attribute has
+  // the id, because the element can be in the HTML of another component, that got it as children.
   find(fiber, target) {
-    const selector = `[${FIBER}="${CSS.escape(fiber)}"]`
-    const component = this.root.matches(selector) ? this.root : this.root.querySelector(selector)
-    if (!component) return null
-
-    for (const el of component.querySelectorAll(`[${STREAM_ATTRIBUTE}="${CSS.escape(target)}"]`)) {
-      if (el.closest(`[${FIBER}]`) === component) return el
-    }
-
-    return null
+    return this.root.querySelector(`[${STREAM_ATTRIBUTE}="${CSS.escape(`${fiber}.${target}`)}"]`)
   }
 
   // The event failed or stopped: each element gets its children back.
