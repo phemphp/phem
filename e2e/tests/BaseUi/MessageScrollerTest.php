@@ -86,16 +86,25 @@ final class MessageScrollerTest extends BaseUiTestCase
         $viewport = self::viewport($demo);
         $ask = $demo->getByRole('button', ['name' => 'Ask a question']);
 
-        // Each frame of the two answers: the end of the last message is never below the viewport.
+        // Each frame of the two answers: the end of the last message is never below the viewport. A new
+        // observer runs after the observer of the controller and before the paint, so it reads what the
+        // user sees. A timer after the frame can run after the next part of the answer, before its frame.
         $viewport->evaluate(<<<'JS'
             (el) => {
                 window.below = 0
                 const check = () => {
                     const last = [...el.querySelectorAll('[data-slot="message-scroller-item"]')].findLast((item) => item.offsetHeight > 0)
                     if (last) window.below = Math.max(window.below, last.getBoundingClientRect().bottom - el.getBoundingClientRect().bottom)
-                    requestAnimationFrame(() => setTimeout(check))
                 }
-                check()
+                const frame = () => {
+                    const observer = new ResizeObserver(() => {
+                        check()
+                        observer.disconnect()
+                    })
+                    observer.observe(el)
+                    requestAnimationFrame(frame)
+                }
+                requestAnimationFrame(frame)
             }
             JS);
 
