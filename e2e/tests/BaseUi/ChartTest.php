@@ -51,7 +51,7 @@ final class ChartTest extends BaseUiTestCase
     public function testTheKeyboardShowsTheNumbers(): void
     {
         $page = $this->visitComponent('chart');
-        $chart = $page->getByRole('region', ['name' => 'Lines'])->locator('[data-slot="chart"]');
+        $chart = $page->getByRole('region', ['name' => 'Lines', 'exact' => true])->locator('[data-slot="chart"]');
         $status = $chart->getByRole('status');
 
         $chart->locator('[data-slot="chart-plot"]')->focus();
@@ -98,6 +98,77 @@ final class ChartTest extends BaseUiTestCase
 
         // The corner of the box is not in the pie.
         $this->movePointer($page, $chart, 0.02, 0.02);
+        expect($tooltip)->toBeHidden();
+    }
+
+    /** The pointer finds the corner in its direction, and the dots are on the corners of the shapes. */
+    public function testTheCornersOfARadar(): void
+    {
+        $page = $this->visitComponent('chart');
+        $chart = $page->getByRole('region', ['name' => 'Radar', 'exact' => true])->locator('[data-slot="chart"]');
+        $tooltip = $chart->locator('[data-slot="chart-tooltip-popup"]');
+
+        // On the right and a little up: the second of six corners.
+        $this->movePointer($page, $chart, 0.8, 0.4);
+        expect($tooltip->locator('[data-slot="chart-tooltip-label"]'))->toHaveText('Speed');
+        expect($tooltip)->toContainText('95');
+
+        self::assertTrue($chart->evaluate(<<<'JS'
+            (el) => [...el.querySelectorAll('[data-slot="chart-active-dot"]')].every((dot, index) => {
+                const line = el.querySelectorAll('[data-slot="chart-line"]')[index]
+                const box = dot.getBoundingClientRect()
+                const [x, y] = line.getAttribute('d').split('L')[1].split(' ').map(Number)
+                const corner = new DOMPoint(x, y).matrixTransform(line.getScreenCTM())
+
+                return Math.hypot(box.left + box.width / 2 - corner.x, box.top + box.height / 2 - corner.y) < 1
+            })
+            JS));
+
+        $page->mouse()->move(0, 0);
+        expect($tooltip)->toBeHidden();
+    }
+
+    /** The names around the web are in the chart, and not on the web. */
+    public function testTheNamesAroundARadar(): void
+    {
+        $page = $this->visitComponent('chart', newBrowser: true);
+        $chart = $page->getByRole('region', ['name' => 'Radar', 'exact' => true])->locator('[data-slot="chart"]');
+
+        foreach ([260, 700] as $width) {
+            $page->setViewportSize($width, 800);
+
+            self::assertSame([], $chart->evaluate(<<<'JS'
+                (el) => {
+                    const chart = el.getBoundingClientRect(), plot = el.querySelector('[data-slot="chart-plot"]').getBoundingClientRect()
+                    const radius = plot.width / 2, x = plot.left + radius, y = plot.top + radius
+
+                    return [...el.querySelectorAll('[data-slot="chart-x-axis"] span')].filter((name) => {
+                        const box = name.getBoundingClientRect()
+                        const away = Math.hypot(Math.max(box.left - x, 0, x - box.right), Math.max(box.top - y, 0, y - box.bottom))
+
+                        return box.left < chart.left - 1 || box.right > chart.right + 1 || away < radius
+                    }).map((name) => name.textContent)
+                }
+                JS));
+        }
+    }
+
+    public function testARingShowsItsNumber(): void
+    {
+        $page = $this->visitComponent('chart');
+        $chart = $page->getByRole('region', ['name' => 'Radial'])->locator('[data-slot="chart"]');
+        $tooltip = $chart->locator('[data-slot="chart-tooltip-popup"]');
+
+        // The outer ring, then the background of the inner one.
+        $this->movePointer($page, $chart, 0.97, 0.5);
+        expect($tooltip)->toContainText('Chrome');
+        expect($tooltip)->toContainText('275');
+        $this->movePointer($page, $chart, 0.5, 0.68);
+        expect($tooltip)->toContainText('Other');
+        expect($chart->locator('[data-slot="chart-ring"][data-active]'))->toHaveCount(1);
+
+        // The hole has no ring.
+        $this->movePointer($page, $chart, 0.5, 0.5);
         expect($tooltip)->toBeHidden();
     }
 

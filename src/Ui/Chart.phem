@@ -6,12 +6,14 @@ use Phem\Attribute\{Component, Context, Prop, Provide};
 use Phem\{Html, Node};
 
 /**
- * A chart of numbers: bars, lines, areas or a pie. It follows the Chart of shadcn/ui (Base UI has
+ * A chart of numbers: bars, lines, areas, a pie, a radar or radial bars. It follows the Chart of shadcn/ui (Base UI has
  * none), but the server draws it: the page loads no chart library, and the chart shows with no script.
  *
  * Give the rows in `data`, the key of their names in `category`, and the keys of their numbers in
  * `series`. Then add the parts that you need: a ChartGrid, a ChartXAxis, a ChartYAxis, a ChartTooltip,
  * a ChartLegend, ChartLabels. Their order does not matter.
+ *
+ * A `radar` has a corner for each row, and a `radial` chart has a ring for each row.
  *
  * The chart has the width of its parent, and a ratio of 16 by 9. For a fixed height, use
  * `className="h-64"`.
@@ -21,7 +23,7 @@ use Phem\{Html, Node};
  *
  * The ChartTooltip uses the `phem-chart` controller.
  *
- * @aliases graph, plot, bar chart, column chart, line chart, area chart, pie chart, donut chart, data visualization, statistics, dashboard, recharts
+ * @aliases graph, plot, bar chart, column chart, line chart, area chart, pie chart, donut chart, radar chart, spider chart, radial bar chart, gauge, data visualization, statistics, dashboard, recharts
  */
 #[Component, Provide]
 class Chart
@@ -38,30 +40,34 @@ class Chart
     /**
      * The numbers to show: the label of each key of the rows, for example `{desktop: 'Desktop'}`. In
      * place of a label, a series can have options: `label`, `color` (a CSS color), `type` (`line`, for a
-     * line over bars) and `stack` (the name of its stack, or `false`).
+     * line over bars, or for a radar with no area) and `stack` (the name of its stack, or `false`).
      *
      * @var array<string, string|array{label?: string, color?: string, type?: ChartType|string, stack?: string|false}>
      */
     #[Prop] public array $series;
-    /** How to draw the numbers: `bar`, `line`, `area` or `pie`. */
+    /** How to draw the numbers: `bar`, `line`, `area`, `pie`, `radar` or `radial`. */
     #[Prop] public ChartType $type = ChartType::Bar;
     /** What the chart shows, for a screen reader. By default, the labels of the series. */
     #[Prop] public ?string $label = null;
-    /** Stacks the bars or the areas: `none`, `normal`, or `percent` for stacks of 100%. */
+    /** Stacks the bars, the areas or the rings of a `radial` chart: `none`, `normal`, or `percent` for stacks of 100%. */
     #[Prop] public ChartStack $stack = ChartStack::None;
     /** The direction of the bars: `vertical`, or `horizontal` for long names. */
     #[Prop] public Orientation $orientation = Orientation::Vertical;
     /** The line between two points: `linear`, `smooth` or `step`. */
     #[Prop] public ChartCurve $curve = ChartCurve::Linear;
-    /** Shows a dot at each point of the lines and of the areas. */
+    /** Shows a dot at each point of the lines, of the areas and of a `radar`. */
     #[Prop] public bool $dots = false;
     /** The start of the axis of the numbers. By default, zero, or lower for a negative number. */
     #[Prop] public ?float $min = null;
     /** The end of the axis of the numbers. By default, a round number above the highest one. */
     #[Prop] public ?float $max = null;
-    /** The size of the hole of a `pie`, in percent: `60` makes a donut. */
-    #[Prop] public float $innerRadius = 0;
-    /** What has its own color: each `series`, or each `category` (one series of bars). A pie always has a color for each category. */
+    /** The size of the hole, in percent: `60` makes a donut of a `pie`. By default, `0` for a `pie` and `30` for a `radial` chart. */
+    #[Prop] public ?float $innerRadius = null;
+    /** The start of the rings of a `radial` chart, in degrees, clockwise from the top: `-90` is on the left. */
+    #[Prop] public float $startAngle = 0;
+    /** The end of the rings of a `radial` chart. With a `startAngle` of `-90`, `90` makes a half circle. */
+    #[Prop] public float $endAngle = 360;
+    /** What has its own color: each `series`, or each `category` (one series of bars). A pie and a `radial` chart with one series always have a color for each category. */
     #[Prop] public ChartColorBy $colorBy = ChartColorBy::Series;
     /**
      * The colors of the categories, by name, for example `{Chrome: 'var(--chart-3)'}`. The others have
@@ -91,13 +97,13 @@ class Chart
 
     public function isHorizontal(): bool
     {
-        return Orientation::Horizontal === $this->orientation && !$this->isPie();
+        return Orientation::Horizontal === $this->orientation && !$this->type->isRound();
     }
 
     /** Whether each category has its color. */
     public function hasCategoryColors(): bool
     {
-        return $this->isPie() || ChartColorBy::Category === $this->colorBy;
+        return $this->isPie() || (ChartType::Radial === $this->type && 1 === count($this->series)) || ChartColorBy::Category === $this->colorBy;
     }
 
     /** @return list<ChartSeries> */
@@ -119,12 +125,32 @@ class Chart
 
     public function plot(): ChartPlot
     {
-        return new ChartPlot($this->allSeries(), $this->rows(), $this->stack, $this->orientation, $this->min, $this->max);
+        return new ChartPlot($this->allSeries(), $this->rows(), $this->stack, $this->isHorizontal() ? Orientation::Horizontal : Orientation::Vertical, $this->min, $this->max);
     }
 
     public function pie(): ChartPie
     {
-        return new ChartPie($this->rows()->values[0], $this->innerRadius);
+        return new ChartPie($this->rows()->values[0], $this->innerRadius ?? 0);
+    }
+
+    public function radar(): ChartRadar
+    {
+        return new ChartRadar($this->plot());
+    }
+
+    public function radial(): ChartRadial
+    {
+        return new ChartRadial($this->plot(), $this->startAngle, $this->endAngle, $this->innerRadius ?? 30);
+    }
+
+    public function shape(): ChartShape
+    {
+        return match ($this->type) {
+            ChartType::Pie => $this->pie(),
+            ChartType::Radar => $this->radar(),
+            ChartType::Radial => $this->radial(),
+            default => $this->plot(),
+        };
     }
 
     public function formatter(): ChartFormat
@@ -164,31 +190,27 @@ class Chart
     /**
      * The rows of the table, with their place in the plot in percent, for the tooltip.
      *
-     * @return list<array{name: string, x: float, y: float, color: ?string, cells: list<array{text: string, y: ?float}>}>
+     * @return list<array{name: string, x: float, y: float, color: ?string, cells: list<array{text: string, x: ?float, y: ?float}>}>
      */
     public function table(): array
     {
         $rows = $this->rows();
         $format = $this->formatter();
-        $pie = $this->isPie() ? $this->pie() : null;
-        $plot = $this->isPie() ? null : $this->plot();
+        $shape = $this->shape();
         $table = [];
 
         foreach ($rows->categories as $row => $name) {
-            [$x, $y] = match (true) {
-                null !== $pie => $pie->center($row),
-                $plot->horizontal => [$plot->top($row), $plot->place($row)],
-                default => [$plot->place($row), 100 - $plot->top($row)],
-            };
-
+            [$x, $y] = $shape->anchor($row);
             $cells = [];
 
             foreach ($rows->values as $series => $values) {
-                $end = $plot?->end($series, $row);
+                [$left, $top] = $shape->point($series, $row) ?? [null, null];
 
                 $cells[] = [
                     'text' => null === $values[$row] ? '' : $format->value($values[$row]),
-                    'y' => null === $end || $plot->horizontal ? null : round(100 - $end, 3),
+                    // The points of a radar are not above each other.
+                    'x' => null === $left || !$this->type->isRound() ? null : round($left, 3),
+                    'y' => null === $top ? null : round($top, 3),
                 ];
             }
 
@@ -198,25 +220,43 @@ class Chart
         return $table;
     }
 
+    /** The space on each side of a round chart for the texts around it: the longest one. */
+    private function roundSpace(): string
+    {
+        $texts = match ($this->type) {
+            ChartType::Radar => $this->rows()->categories,
+            ChartType::Radial => $this->formatter()->ticks($this->plot()->scale, ChartStack::Percent === $this->stack),
+            default => [],
+        };
+
+        return max([0, ...array_map(mb_strwidth(...), $texts)]).'ch + 0.5rem';
+    }
+
     public function render(): Node
     {
         $all = $this->allSeries();
         $table = $this->table();
         $title = $this->label ?? implode(', ', array_map(static fn (ChartSeries $one): string => $one->label, $all));
-        $axis = match (true) {
-            $this->isPie() => 'none',
-            $this->isHorizontal() => 'y',
-            default => 'x',
-        };
+        $isRound = $this->type->isRound();
 
         // The size of the band of a category, for the bars and the highlight.
         $style = '--chart-band: '.round(100 / max(1, count($table)), 3).'%';
         $attrs = $this->attrs;
 
+        if ($isRound) {
+            $style .= '; --chart-names: '.$this->roundSpace();
+        }
+
         if (null !== $own = $attrs['style'] ?? null) {
             $style .= '; '.$own;
             unset($attrs['style']);
         }
+
+        // A round chart is a square in the middle of its space. The texts around it make it smaller, and a
+        // label of a radar or of a radial chart can be on its edge.
+        $space = $isRound
+            ? '[--chart-size:min(100cqw,100cqh)] [&:not([data-type=pie],:has([data-slot=chart-x-axis])):has([data-slot=chart-labels])]:[--chart-size:min(100cqw-4rem,100cqh-1.25rem)] has-data-[slot=chart-x-axis]:[--chart-size:min(100cqw-2*min(var(--chart-names),5.5rem,28cqw),100cqh-3rem)]'
+            : 'pt-2 has-data-[slot=chart-labels]:pt-6 data-[orientation=horizontal]:has-data-[slot=chart-labels]:pe-12 data-[orientation=horizontal]:has-data-[slot=chart-labels]:pt-2';
 
         return (
             <div
@@ -224,9 +264,9 @@ class Chart
                 data-type={{ type.value }}
                 data-orientation={{ orientation.value }}
                 data-controller="phem-chart"
-                data-phem-chart-axis-value={{ axis }}
+                data-phem-chart-axis-value={{ this.shape().axis() }}
                 style={{ style }}
-                className={{ classes('relative isolate grid aspect-video w-full min-w-0 grid-cols-[fit-content(40%)_minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)_auto_auto] pt-2 text-xs text-foreground has-data-[slot=chart-labels]:pt-6 data-[orientation=horizontal]:has-data-[slot=chart-labels]:pe-12 data-[orientation=horizontal]:has-data-[slot=chart-labels]:pt-2 data-[type=pie]:pt-0 data-[type=pie]:has-data-[slot=chart-labels]:pt-0') }}
+                className={{ classes('relative isolate grid aspect-video w-full min-w-0 grid-cols-[fit-content(40%)_minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)_auto_auto] text-xs text-foreground', space) }}
                 {{ ...attrs }}
             >
                 <div data-slot="chart-table" className="sr-only">
@@ -242,21 +282,21 @@ class Chart
                             {% for row in table %}
                                 <tr data-phem-chart-target="row" data-phem-chart-x={{ row.x }} data-phem-chart-y={{ row.y }} data-phem-chart-color={{ row.color }}>
                                     <th scope="row">{{ row.name }}</th>
-                                    {% for cell in row.cells %}<td data-phem-chart-y={{ cell.y }}>{{ cell.text }}</td>{% endfor %}
+                                    {% for cell in row.cells %}<td data-phem-chart-x={{ cell.x }} data-phem-chart-y={{ cell.y }}>{{ cell.text }}</td>{% endfor %}
                                 </tr>
                             {% endfor %}
                         </tbody>
                     </table>
                 </div>
-                <div className={{ this.isPie() ? 'col-span-2 col-start-1 row-start-2 grid place-items-center [container-type:size]' : 'col-start-2 row-start-2 grid' }}>
+                <div className={{ isRound ? 'col-span-2 col-start-1 row-start-2 grid place-items-center [container-type:size]' : 'col-start-2 row-start-2 grid' }}>
                     <div
                         data-slot="chart-plot"
                         data-phem-chart-target="plot"
                         role="img"
                         aria-label={{ title }}
-                        className={{ ['relative touch-pan-y outline-offset-2 outline-ring focus-visible:outline-2', {'size-[min(100cqw,100cqh)]': this.isPie()}] }}
+                        className={{ ['relative touch-pan-y outline-offset-2 outline-ring focus-visible:outline-2', {'size-(--chart-size)': isRound}] }}
                     >
-                        {% if this.isPie() %}<ChartSlices />{% else %}<ChartMarks />{% endif %}
+                        {% if type.value == 'pie' %}<ChartSlices />{% elseif type.value == 'radar' %}<ChartWeb />{% elseif type.value == 'radial' %}<ChartRings />{% else %}<ChartMarks />{% endif %}
                     </div>
                 </div>
                 {{ children }}
@@ -366,20 +406,87 @@ function ChartSlices(#[Context] Chart $chart): Node
     );
 }
 
+/** The shapes of a radar Chart. The Chart renders it. */
+#[Component]
+function ChartWeb(#[Context] Chart $chart): Node
+{
+    $radar = $chart->radar();
+    $areas = $lines = $dots = [];
+
+    foreach ($radar->plot->series as $index => $one) {
+        $paths = $radar->paths($index);
+        $style = '--chart-color: '.$one->color;
+        $lines[] = ['path' => $paths['line'], 'style' => $style];
+
+        if (ChartType::Area === $one->type) {
+            $areas[] = ['path' => $paths['area'], 'style' => $style];
+        }
+
+        // A point with no neighbor has no line: its dot always shows.
+        foreach ($chart->dots ? array_keys($radar->plot->rows->categories) : $radar->lonePoints($index) as $row) {
+            if (null !== $point = $radar->point($index, $row)) {
+                $dots[] = ['path' => ChartCurve::command('M', ...$point).'h0', 'style' => $style];
+            }
+        }
+    }
+
+    // A dot is a line with no length and with round ends: it has the same size in each chart.
+    return (
+        <svg data-slot="chart-web" aria-hidden="true" viewBox="0 0 100 100" className="size-full overflow-visible forced-color-adjust-none">
+            {% for area in areas %}<path data-slot="chart-area" d={{ area.path }} style={{ area.style }} className="fill-(--chart-color) opacity-20" />{% endfor %}
+            {% for line in lines %}<path data-slot="chart-line" d={{ line.path }} style={{ line.style }} vector-effect="non-scaling-stroke" className="fill-none stroke-(--chart-color) stroke-2 [stroke-linecap:round] [stroke-linejoin:round]" />{% endfor %}
+            {% for dot in dots %}
+                <path d={{ dot.path }} vector-effect="non-scaling-stroke" className="stroke-background stroke-12 [stroke-linecap:round]" />
+                <path data-slot="chart-dot" d={{ dot.path }} style={{ dot.style }} vector-effect="non-scaling-stroke" className="stroke-(--chart-color) stroke-8 [stroke-linecap:round]" />
+            {% endfor %}
+        </svg>
+    );
+}
+
+/** The rings of a radial Chart. The Chart renders it. */
+#[Component]
+function ChartRings(#[Context] Chart $chart): Node
+{
+    $radial = $chart->radial();
+    $rings = [];
+
+    foreach ($radial->plot->rows->categories as $row => $name) {
+        $bars = array_map(static fn (array $bar): array => [
+            'path' => $bar['path'],
+            'style' => '--chart-color: '.($chart->hasCategoryColors() ? $chart->categoryColor($row, $name) : $radial->plot->series[$bar['series']]->color),
+        ], $radial->bars($row));
+
+        $rings[] = ['band' => $radial->band($row), 'track' => $radial->track($row), 'bars' => $bars];
+    }
+
+    // The band has no color: the pointer also finds the ring in the space between two rings.
+    return (
+        <svg data-slot="chart-rings" aria-hidden="true" viewBox="0 0 100 100" className="size-full overflow-visible forced-color-adjust-none">
+            {% for index, ring in rings %}
+                <g data-slot="chart-ring" data-phem-chart-target="mark" data-phem-chart-index={{ index }} className="transition-opacity data-active:opacity-80">
+                    <path d={{ ring.band }} className="fill-transparent" />
+                    <path data-slot="chart-track" d={{ ring.track }} className="fill-foreground/8" />
+                    {% for bar in ring.bars %}<path data-slot="chart-bar" d={{ bar.path }} style={{ bar.style }} className="fill-(--chart-color)" />{% endfor %}
+                </g>
+            {% endfor %}
+        </svg>
+    );
+}
+
 /**
- * A layer over the plot of a Chart, with no axis: for your own content. In a pie, the content is in the
- * middle, for example the total of a donut. The pointer goes through the layer.
+ * A layer over the plot of a Chart, with no axis: for your own content. In a round chart, the content is
+ * in the middle, for example the total of a donut. The pointer goes through the layer.
  *
  * @param ?Html $children The content of the layer.
  */
 #[Component]
 function ChartOverlay(#[Context] Chart $chart, ?Html $children = null, mixed ...$rest): Node
 {
-    // The square of the pie, in the middle of its space.
-    if ($chart->isPie()) {
+    // The square of the circle, in the middle of its space.
+    if ($chart->type->isRound()) {
         return (
             <div data-slot="chart-overlay" className={{ classes('pointer-events-none col-span-2 col-start-1 row-start-2 grid place-items-center [container-type:size]') }} {{ ...rest }}>
-                <div className="relative flex size-[min(100cqw,100cqh)] flex-col items-center justify-center">{{ children }}</div>
+                <div className="relative flex size-(--chart-size) flex-col items-center justify-center">{{ children }}</div>
             </div>
         );
     }
@@ -387,11 +494,33 @@ function ChartOverlay(#[Context] Chart $chart, ?Html $children = null, mixed ...
     return <div data-slot="chart-overlay" className={{ classes('pointer-events-none relative col-start-2 row-start-2') }} {{ ...rest }}>{{ children }}</div>;
 }
 
-/** The lines of the axis of the numbers, behind the values. The line of zero is darker. */
+/**
+ * The lines of the axis of the numbers, behind the values. The line of zero is darker. A radar has a web,
+ * with a line to each corner.
+ *
+ * @param ChartGridShape $shape The shape of the web of a radar: `polygon` or `circle`.
+ */
 #[Component]
-function ChartGrid(#[Context] Chart $chart, mixed ...$rest): Node
+function ChartGrid(#[Context] Chart $chart, ChartGridShape $shape = ChartGridShape::Polygon, mixed ...$rest): Node
 {
-    $plot = $chart->isPie() ? throw new \LogicException('A pie has no ChartGrid.') : $chart->plot();
+    $paths = match ($chart->type) {
+        ChartType::Pie => throw new \LogicException('A pie has no ChartGrid.'),
+        ChartType::Radar => $chart->radar()->grid($shape),
+        ChartType::Radial => $chart->radial()->grid(),
+        default => null,
+    };
+
+    if (null !== $paths) {
+        return (
+            <ChartOverlay data-slot="chart-grid" aria-hidden="true" className={{ classes('-z-1') }} {{ ...rest }}>
+                <svg viewBox="0 0 100 100" className="absolute inset-0 size-full overflow-visible">
+                    {% for path in paths %}<path d={{ path.path }} vector-effect="non-scaling-stroke" className={{ ['fill-none', path.isZero ? 'stroke-muted-foreground' : 'stroke-separator'] }} />{% endfor %}
+                </svg>
+            </ChartOverlay>
+        );
+    }
+
+    $plot = $chart->plot();
     $lines = array_map(static fn (float $tick): array => [
         'style' => ($plot->horizontal ? 'inset-inline-start: ' : 'bottom: ').round($plot->scale->position($tick), 3).'%',
         'isZero' => 0.0 === $tick,
@@ -410,13 +539,42 @@ function ChartGrid(#[Context] Chart $chart, mixed ...$rest): Node
  * The axis below the plot: the categories, or the numbers of horizontal bars. When the chart is too
  * narrow for all the names, some of them do not show.
  *
+ * In a radar, the names are around the web. In a radial chart, the numbers are around the rings.
+ *
  * @param ?string $field The key of a shorter name in the rows, for example `short` for `Jan`. The tooltip
  *                       keeps the full name.
  */
 #[Component]
 function ChartXAxis(#[Context] Chart $chart, ?string $field = null, mixed ...$rest): Node
 {
-    $labels = ChartAxis::of($chart->isPie() ? throw new \LogicException('A pie has no ChartXAxis.') : $chart->plot(), $chart->formatter(), Orientation::Horizontal, ChartStack::Percent === $chart->stack, null === $field ? null : array_values($chart->data), $field);
+    $data = null === $field ? null : array_values($chart->data);
+    $isPercent = ChartStack::Percent === $chart->stack;
+
+    $round = null;
+
+    if (ChartType::Radar === $chart->type) {
+        $radar = $chart->radar();
+        $names = ChartAxis::names($radar->plot->rows, $data, $field);
+        $round = ChartRoundText::around($names, array_map($radar->turn(...), array_keys($names)));
+    }
+
+    if (ChartType::Radial === $chart->type) {
+        $radial = $chart->radial();
+        $turns = array_column($radial->ticks(), 'turn');
+        $round = ChartRoundText::around(array_slice($chart->formatter()->ticks($radial->plot->scale, $isPercent), 0, count($turns)), $turns);
+    }
+
+    if (null !== $round) {
+        $isNumber = ChartType::Radial === $chart->type;
+
+        return (
+            <ChartOverlay data-slot="chart-x-axis" aria-hidden="true" className={{ classes('text-muted-foreground tabular-nums') }} {{ ...rest }}>
+                {% for label in round %}<span style={{ label.style }} className="absolute truncate">{% if isNumber %}<bdi dir="ltr">{{ label.text }}</bdi>{% else %}{{ label.text }}{% endif %}</span>{% endfor %}
+            </ChartOverlay>
+        );
+    }
+
+    $labels = ChartAxis::of($chart->isPie() ? throw new \LogicException('A pie has no ChartXAxis.') : $chart->plot(), $chart->formatter(), Orientation::Horizontal, $isPercent, $data, $field);
 
     return (
         <div data-slot="chart-x-axis" aria-hidden="true" className={{ classes('relative col-start-2 row-start-3 mt-2 h-lh text-muted-foreground tabular-nums') }} {{ ...rest }}>
@@ -429,12 +587,35 @@ function ChartXAxis(#[Context] Chart $chart, ?string $field = null, mixed ...$re
  * The axis at the start of the plot: the numbers, or the categories of horizontal bars. It has the
  * width of its longest text.
  *
- * @param ?string $field The key of a shorter name in the rows, for horizontal bars.
+ * In a radar, the numbers go from the center to the top. In a radial chart, the names are before the start
+ * of the rings: an `endAngle` of `270` leaves them their space.
+ *
+ * @param ?string $field The key of a shorter name in the rows, for horizontal bars and for rings.
  */
 #[Component]
 function ChartYAxis(#[Context] Chart $chart, ?string $field = null, mixed ...$rest): Node
 {
-    $labels = ChartAxis::of($chart->isPie() ? throw new \LogicException('A pie has no ChartYAxis.') : $chart->plot(), $chart->formatter(), Orientation::Vertical, ChartStack::Percent === $chart->stack, null === $field ? null : array_values($chart->data), $field);
+    $data = null === $field ? null : array_values($chart->data);
+
+    $round = match ($chart->type) {
+        ChartType::Pie => throw new \LogicException('A pie has no ChartYAxis.'),
+        ChartType::Radar => ChartAxis::radar($chart->radar(), $chart->formatter()),
+        ChartType::Radial => ChartAxis::radial($chart->radial(), $data, $field),
+        default => null,
+    };
+
+    if (null !== $round) {
+        // The names of a full circle are over the end of the rings.
+        $isOver = ChartType::Radial === $chart->type && !$chart->radial()->isOpen();
+
+        return (
+            <ChartOverlay data-slot="chart-y-axis" aria-hidden="true" className={{ classes('text-muted-foreground tabular-nums') }} {{ ...rest }}>
+                {% for label in round %}<span style={{ label.style }} className={{ ['absolute right-1/2 max-w-1/2 -translate-y-1/2 truncate pr-1.5 leading-[1.2]', {'bg-background pl-1': isOver}] }}>{% if label.isNumber %}<bdi dir="ltr">{{ label.text }}</bdi>{% else %}{{ label.text }}{% endif %}</span>{% endfor %}
+            </ChartOverlay>
+        );
+    }
+
+    $labels = ChartAxis::of($chart->plot(), $chart->formatter(), Orientation::Vertical, ChartStack::Percent === $chart->stack, $data, $field);
 
     return (
         <div data-slot="chart-y-axis" aria-hidden="true" className={{ classes('col-start-1 row-start-2 grid min-w-0 max-w-40 grid-rows-[minmax(0,1fr)] pe-2 text-end text-muted-foreground tabular-nums') }} {{ ...rest }}>
@@ -444,7 +625,7 @@ function ChartYAxis(#[Context] Chart $chart, ?string $field = null, mixed ...$re
 }
 
 /**
- * The names of the colors: the series, or the categories of a pie. A chart with one series does not
+ * The names of the colors: the series, or the categories of a pie or of a radial chart. A chart with one series does not
  * need it.
  *
  * @param Side $side The place of the legend: `bottom` or `top`.
@@ -472,16 +653,25 @@ function ChartLegend(#[Context] Chart $chart, Side $side = Side::Bottom, mixed .
 }
 
 /**
- * The numbers on the plot: at the end of the bars, above the points of the lines, or the percents of the
- * slices of a pie. A stack has its total. The labels of the bars do not show when they do not fit.
+ * The numbers on the plot: at the end of the bars, above the points of the lines, on the points of a
+ * radar, or the percents of the slices of a pie. A stack has its total. The labels of the bars, of a radar
+ * and of a radial chart do not show when they do not fit.
  */
 #[Component]
 function ChartLabels(#[Context] Chart $chart, mixed ...$rest): Node
 {
-    $labels = $chart->isPie() ? ChartLabelList::pie($chart->pie()) : ChartLabelList::plot($chart->plot(), $chart->formatter());
+    $labels = match ($chart->type) {
+        ChartType::Pie => ChartLabelList::pie($chart->pie()),
+        ChartType::Radar => ChartLabelList::radar($chart->radar(), $chart->formatter()),
+        ChartType::Radial => ChartLabelList::radial($chart->radial(), $chart->formatter()),
+        default => ChartLabelList::plot($chart->plot(), $chart->formatter()),
+    };
+
+    // The labels take their limits from the size of the plot. A round chart already has a container.
+    $container = $chart->type->isRound() ? '' : '[container-type:size]';
 
     return (
-        <ChartOverlay data-slot="chart-labels" aria-hidden="true" className={{ classes('tabular-nums [&:not([data-type=pie]_*)]:[container-type:size]') }} {{ ...rest }}>
+        <ChartOverlay data-slot="chart-labels" aria-hidden="true" className={{ classes('tabular-nums', container) }} {{ ...rest }}>
             {% for label in labels %}<span style={{ label.style }} className={{ ['absolute overflow-hidden whitespace-nowrap', label.className] }}><bdi dir="ltr">{{ label.text }}</bdi></span>{% endfor %}
         </ChartOverlay>
     );
@@ -497,25 +687,29 @@ function ChartLabels(#[Context] Chart $chart, mixed ...$rest): Node
 #[Component]
 function ChartTooltip(#[Context] Chart $chart, bool $hideLabel = false, bool $hideCursor = false, mixed ...$rest): Node
 {
-    $isPie = $chart->isPie();
+    $isRound = $chart->type->isRound();
+    $hasDots = !in_array($chart->type, [ChartType::Pie, ChartType::Radial], true);
     $byCategory = $chart->hasCategoryColors();
     $series = $chart->allSeries();
-    $plot = $isPie ? null : $chart->plot();
+    $plot = $isRound ? null : $chart->plot();
 
     // The highlight is the band of the bars, or a line at the point.
     $cursor = match (true) {
-        $isPie || $hideCursor => null,
+        $isRound || $hideCursor => null,
         $plot->horizontal => '-z-1 inset-x-0 top-[calc(var(--chart-y)-var(--chart-band)/2)] h-(--chart-band) bg-muted/50',
         $plot->band => '-z-1 inset-y-0 start-[calc(var(--chart-x)-var(--chart-band)/2)] w-(--chart-band) bg-muted/50',
         default => 'inset-y-0 start-(--chart-x) border-s border-muted-foreground',
     };
 
+    // A radar has the same direction in each language.
+    $dot = $isRound ? 'left-(--chart-x) -ml-1' : 'start-(--chart-x) -ms-1';
+
     return (
-        <ChartOverlay data-slot="chart-tooltip" className={{ isPie ? 'z-10' : null }}>
+        <ChartOverlay data-slot="chart-tooltip" className={{ isRound ? 'z-10' : null }}>
             {% if cursor %}<div data-slot="chart-cursor" aria-hidden="true" data-phem-chart-target="cursor" hidden className={{ ['absolute', cursor] }} />{% endif %}
-            {% if not isPie %}
+            {% if hasDots %}
                 {% for index, one in series %}
-                    {% if one.type.value != 'bar' %}<span aria-hidden="true" data-slot="chart-active-dot" data-phem-chart-target="dot" data-phem-chart-series={{ index }} hidden style={{ '--chart-color: ' ~ one.color }} className="absolute start-(--chart-x) top-(--chart-y) -ms-1 -mt-1 size-2 rounded-full bg-(--chart-color) ring-2 ring-background forced-color-adjust-none" />{% endif %}
+                    {% if one.type.value != 'bar' %}<span aria-hidden="true" data-slot="chart-active-dot" data-phem-chart-target="dot" data-phem-chart-series={{ index }} hidden style={{ '--chart-color: ' ~ one.color }} className={{ ['absolute top-(--chart-y) -mt-1 size-2 rounded-full bg-(--chart-color) ring-2 ring-background forced-color-adjust-none', dot] }} />{% endif %}
                 {% endfor %}
             {% endif %}
             <div

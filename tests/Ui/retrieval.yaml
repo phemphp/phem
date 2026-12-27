@@ -66,6 +66,10 @@
   expect: [Phem\Ui\CodeBlock]
 - query: bar chart
   expect: [Phem\Ui\Chart]
+- query: radar chart
+  expect: [Phem\Ui\Chart, Phem\Ui\Examples\ChartRadarDemo]
+- query: gauge in a half circle
+  expect: [Phem\Ui\Examples\ChartGaugeDemo]
 - query: donut chart with a total in the middle
   expect: [Phem\Ui\Examples\ChartDonutDemo, Phem\Ui\ChartOverlay]
 - query: autocomplete search input

@@ -36,9 +36,8 @@ final class ChartAxis
             $texts = $format->ticks($plot->scale, $percent);
             $places = array_map($plot->scale->position(...), $plot->scale->ticks());
         } else {
-            $names = $plot->rows->categories;
-            $texts = null === $field ? $names : array_map(static fn (int $row): string => ChartRows::text(ChartRows::field($data[$row] ?? [], $field)), array_keys($names));
-            $places = array_map($plot->place(...), array_keys($names));
+            $texts = self::names($plot->rows, $data, $field);
+            $places = array_map($plot->place(...), array_keys($texts));
         }
 
         // The numbers of the axis at the start go up, and the names of horizontal bars go down.
@@ -57,6 +56,63 @@ final class ChartAxis
         }
 
         return $labels;
+    }
+
+    /**
+     * The names of the categories, or the texts of `$field`.
+     *
+     * @param ?list<array<string, mixed>|object> $data
+     *
+     * @return list<string>
+     */
+    public static function names(ChartRows $rows, ?array $data = null, ?string $field = null): array
+    {
+        return null === $field ? $rows->categories : array_map(static fn (int $row): string => ChartRows::text(ChartRows::field($data[$row] ?? [], $field)), array_keys($rows->categories));
+    }
+
+    /**
+     * The numbers of a radar, on the line from the center to the top.
+     *
+     * @return list<array{text: string, style: string, isNumber: bool}>
+     */
+    public static function radar(ChartRadar $radar, ChartFormat $format): array
+    {
+        $scale = $radar->plot->scale;
+        $places = array_map(static fn (float $tick): float => 50 - $scale->position($tick) / 2, $scale->ticks());
+
+        return self::fromTop($format->ticks($scale), $places, true);
+    }
+
+    /**
+     * The names of the rings of a radial chart, before the start of the rings.
+     *
+     * @param ?list<array<string, mixed>|object> $data
+     *
+     * @return list<array{text: string, style: string, isNumber: bool}>
+     */
+    public static function radial(ChartRadial $radial, ?array $data = null, ?string $field = null): array
+    {
+        if (!$radial->startsAtTop()) {
+            throw new \LogicException('A radial Chart with a ChartYAxis starts at the top: use the "startAngle" 0.');
+        }
+
+        $names = self::names($radial->plot->rows, $data, $field);
+
+        return self::fromTop($names, array_map(static fn (int $row): float => 50 - $radial->middle($row), array_keys($names)), false);
+    }
+
+    /**
+     * @param list<string> $texts
+     * @param list<float>  $places in percent from the top
+     *
+     * @return list<array{text: string, style: string, isNumber: bool}>
+     */
+    private static function fromTop(array $texts, array $places, bool $isNumber): array
+    {
+        $space = \count($places) > 1 ? abs($places[1] - $places[0]) : 100.0;
+
+        // The texts have no space above and below them: a ring can be thin.
+        return array_map(static fn (int $index): array => ['text' => $texts[$index], 'isNumber' => $isNumber, 'style' => 'top: '.round($places[$index], 3).'%'.self::limit('height', $index, $space, '1.2em')], array_keys($texts));
     }
 
     /** The place of a text below the plot. A text at an end of the axis stays in the chart. */

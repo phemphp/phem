@@ -67,7 +67,7 @@ Each of these needs new behavior in the core (`assets/`), with JS tests and e2e 
 
 - [x] **Resizable** (`resizable`): panel groups with a drag handle, on the new `phem-resizable` controller: pointer drag, arrow keys, Home, End and Enter, min and max sizes in percent or in px, panels that collapse, horizontal and vertical, nested groups, and the sizes in a cookie.
 - [x] **Code Block** (`code-block`): a code display with a copy button on `phem-clipboard`. The syntax highlight runs on the server, with the optional `tempest/highlight` package.
-- [x] **Chart** (`chart`): bars, lines, areas and pies that the server draws, with a grid, axes, a legend, labels, and a tooltip on the new `phem-chart` controller. No chart library. Radar and radial charts are not in it.
+- [x] **Chart** (`chart`): bars, lines, areas, pies, radars and radial bars that the server draws, with a grid, axes, a legend, labels, and a tooltip on the new `phem-chart` controller. No chart library.
 
 ## Phase 4: chat and AI components
 

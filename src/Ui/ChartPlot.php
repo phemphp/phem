@@ -17,7 +17,7 @@ namespace Phem\Ui;
  * The places of the values of a bar, line or area Chart. A place is a percent of the plot, from the
  * start of its axis, so the browser gives the sizes: the server does not know them.
  */
-final readonly class ChartPlot
+final readonly class ChartPlot implements ChartShape
 {
     public ChartScale $scale;
 
@@ -59,6 +59,25 @@ final readonly class ChartPlot
         [$low, $high] = $percent ? [min($ends) < -1e-6 ? -100.0 : 0.0, max($ends) > 1e-6 || min($ends) >= -1e-6 ? 100.0 : 0.0] : [min($ends), max($ends)];
 
         $this->scale = ChartScale::of($low, $high, min: $min, max: $max, integers: $integers && !$percent);
+    }
+
+    public function axis(): string
+    {
+        return $this->horizontal ? 'y' : 'x';
+    }
+
+    /** The end of the longest bar, or the highest point. */
+    public function anchor(int $row): array
+    {
+        return $this->horizontal ? [$this->top($row), $this->place($row)] : [$this->place($row), 100 - $this->top($row)];
+    }
+
+    /** The end of a value. A horizontal bar has no point. */
+    public function point(int $series, int $row): ?array
+    {
+        $end = $this->end($series, $row);
+
+        return null === $end || $this->horizontal ? null : [$this->place($row), 100 - $end];
     }
 
     /** The place of a category, in percent. */
