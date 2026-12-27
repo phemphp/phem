@@ -72,6 +72,10 @@
                 "enabled": true,
                 "fetch": "lazy"
             },
+            "message-scroller": {
+                "enabled": true,
+                "fetch": "lazy"
+            },
             "resizable": {
                 "enabled": true,
                 "fetch": "lazy"

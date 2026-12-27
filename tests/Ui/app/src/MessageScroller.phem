@@ -1,0 +1,28 @@
+<?phem
+
+namespace Phem\Tests\Ui\App;
+
+use Phem\Attribute\Component;
+use Phem\Node;
+use Phem\Ui\MessageScrollerPosition;
+
+use function Phem\Ui\{MessageScroller, MessageScrollerButton, MessageScrollerContent, MessageScrollerItem, MessageScrollerViewport};
+
+/** A conversation of two messages, with the two buttons. */
+#[Component]
+function MessageScrollerDemo(bool $autoScroll = true, MessageScrollerPosition $position = MessageScrollerPosition::End): Node
+{
+    return (
+        <MessageScroller id="chat" autoScroll={{ autoScroll }} defaultScrollPosition={{ position }} className="h-96">
+            <MessageScrollerViewport aria-label="Messages of the order">
+                <MessageScrollerContent className="gap-2">
+                    <MessageScrollerItem id="question" scrollAnchor>Where is my order?</MessageScrollerItem>
+                    <MessageScrollerItem id="answer">It comes tomorrow.</MessageScrollerItem>
+                </MessageScrollerContent>
+            </MessageScrollerViewport>
+            <MessageScrollerButton id="start" direction="start" aria-label="First message" />
+            <MessageScrollerButton id="end" />
+            <MessageScrollerButton id="text">New messages</MessageScrollerButton>
+        </MessageScroller>
+    );
+}

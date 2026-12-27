@@ -181,6 +181,8 @@ For a chat, use `phem:keep-scroll="end"`. When the list is scrolled to the botto
 > [!NOTE]
 > With `flex-direction: column-reverse`, the browser already keeps the end in view. Use plain `phem:keep-scroll` there, not `"end"`.
 
+For a full chat, with a button that goes back to the end and questions that move to the top, use [`phem-message-scroller`](controllers.md#scroll-a-conversation) instead of `phem:keep-scroll`.
+
 To scroll to a new item after an event, see [Scroll to a new item after an event](events.md#scroll-to-a-new-item-after-an-event).
 
 ## Push Changes to Other Browsers

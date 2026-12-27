@@ -111,7 +111,8 @@ function MessageFooter(#[Context] Message $message, ?Html $children = null, mixe
 
 /**
  * An action of the message: a small Button with an icon or a short text, for example to copy the
- * message or to send it again. An icon button needs an `aria-label`, for example "Copy the message".
+ * answer of an assistant or to send a message again. An icon button needs an `aria-label`, for
+ * example "Copy the message".
  *
  * @param ?Html $children The icon or the text of the button.
  */

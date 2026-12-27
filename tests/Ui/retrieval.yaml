@@ -216,3 +216,9 @@
   expect: [Phem\Ui\Examples\DatePickerPresetsDemo]
 - query: date of birth field
   expect: [Phem\Ui\Examples\DatePickerBirthDemo]
+- query: chat that scrolls to the bottom when a message comes
+  expect: [Phem\Ui\MessageScroller]
+- query: message scroller
+  expect: [Phem\Ui\MessageScroller]
+- query: load older messages of a chat without a jump
+  expect: [Phem\Ui\Examples\MessageScrollerHistoryDemo]

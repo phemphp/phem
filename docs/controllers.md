@@ -56,6 +56,7 @@ Style a controller's current state with CSS selectors like `[data-open]` or Tail
 | `data-pressed` | A toggle button, a toggle group item, the trigger of a menu, context menu, popover or select | The button is pressed, or its popup is open |
 | `data-checked`, `data-unchecked`, `data-indeterminate` | A switch, checkbox or radio, and its indicator | The control is checked, unchecked or mixed |
 | `data-valid`, `data-invalid`, `data-dirty`, `data-touched`, `data-filled`, `data-focused` | The parts of a field | The validation state and the user's input |
+| `data-visible` | A scroll button of `phem-message-scroller`, a scroll arrow of `phem-select` | There is more content on its side |
 | `data-dragging`, `data-scrolling` | A slider, a handle of `phem-resizable`, a scroll area | The user drags a thumb or a handle, or scrolls |
 | `data-collapsed` | A panel of `phem-resizable` | The panel is collapsed |
 | `data-disabled` | An item, a tab | The element is disabled |
@@ -2563,6 +2564,72 @@ To show the scrollbars only while hovering or scrolling:
 }
 ```
 
+## Scroll a Conversation
+
+`phem-message-scroller` scrolls a list of messages the way people expect from a chat. While you're at the end, new messages stay in view. Once you scroll up to read, nothing moves you.
+
+```html
+<div data-controller="phem-message-scroller">
+    <div data-phem-message-scroller-target="viewport" class="viewport" tabindex="0" role="region" aria-label="Messages">
+        <div data-phem-message-scroller-target="content" class="content" role="log">
+            <div data-phem-message-scroller-target="item" id="message-1">...</div>
+            <div data-phem-message-scroller-target="item" id="message-2">...</div>
+        </div>
+    </div>
+    <button type="button" data-phem-message-scroller-target="end" inert>Scroll to the end</button>
+</div>
+```
+
+```css
+.viewport { display: flex; flex-direction: column-reverse; height: 400px; overflow-y: auto; }
+.content { flex-shrink: 0; min-height: 100%; }
+[data-phem-message-scroller-target="end"]:not([data-visible]) { visibility: hidden; }
+```
+
+With `column-reverse`, the browser opens the list at the end before the controller loads, so the page doesn't jump. The controller switches it to `column` when it connects. The messages keep their normal order in the HTML.
+
+It handles every way a list can change: an event, a [streamed answer](events.md#stream-a-handlers-output), a [feed](feeds.md), a push, or an image that loads. Don't add `phem:keep-scroll` to the same element.
+
+Give each item an `id` or a [`key`](syntax.md), so the controller recognizes a message after a render. In a feed, wrap the item in the `<li>`, which already has an `id`.
+
+### Follow New Messages
+
+The list follows its end until the user scrolls up or selects text in it. Scrolling back to the end, or clicking the `end` part, starts it again. If a single new message is taller than the viewport, the list shows its start, so the user can read it from the top.
+
+Anywhere else, the message in view stays in place. When older messages load above it, the user keeps reading the same one.
+
+Set `data-phem-message-scroller-auto-scroll-value="false"` to never follow. The button then tells the user that there's more below.
+
+### Start a Turn at the Top
+
+In a chat with an assistant, add `data-phem-message-scroller-anchor` to each question:
+
+```html
+<div data-phem-message-scroller-target="item" data-phem-message-scroller-anchor id="message-7">How do I...</div>
+```
+
+A new question moves to the top of the list, and the answer fills the free space below it. When the answer reaches the bottom, the list follows it. Use `scroll-margin-top` on the item to keep the end of the previous message visible above the question.
+
+If the user is reading an older message, only their own event moves them to the new question. One that comes from a push or a poll doesn't.
+
+### Choose the First Position
+
+| `default-scroll-position` value | The list opens |
+|---|---|
+| `end` (default) | At the last message |
+| `start` | At the first message |
+| `last-anchor` | At the last question, when its answer is too long to fit |
+
+If the URL has the hash of a message, as in `/chat/42#message-7`, the list opens there instead. Links to a message work too, and you can mark the current one with [`phem-scrollspy`](#mark-the-section-in-view).
+
+### Show the Scroll Buttons
+
+The `end` part scrolls to the end, and an optional `start` part to the start. Each one has `data-visible` while there are messages out of view on its side, and is `inert` otherwise. The root and the viewport get `data-overflow-y-start` and `data-overflow-y-end` in the same cases.
+
+When one of them changes, the controller dispatches `phem-message-scroller:change` with `atStart` and `atEnd`. You can use it, for example, to mark the messages as read. A script can call `scrollToStart()` and `scrollToEnd()` on the controller.
+
+The [Message Scroller component](https://phem.dev/ui/message-scroller/) builds this markup for you.
+
 ## Scroll Through Slides in a Carousel
 
 `phem-carousel` turns a native scroll container into a carousel. The browser does the scrolling and the snapping, so touch, the trackpad and their momentum work as usual, and the slides scroll even before the controller loads. The controller adds the buttons, the arrow keys, a mouse drag, an autoplay and the selected slide:
@@ -3895,6 +3962,7 @@ Each controller has its own key in `assets/controllers.json`, under `@phem/phem`
 | `install` | `phem-install` | [Add an install button](pwa.md#add-an-install-button) |
 | `menu` | `phem-menu` | [Menu](#build-a-menu-of-actions) |
 | `menubar` | `phem-menubar` | [Menu bar](#build-a-menu-bar) |
+| `message-scroller` | `phem-message-scroller` | [Messages](#scroll-a-conversation) |
 | `navigation-menu` | `phem-navigation-menu` | [Navigation menu](#build-a-navigation-menu) |
 | `number-field` | `phem-number-field` | [Number field](#edit-a-number-with-steps) |
 | `optimistic` | `phem-optimistic` | [Update the page before the server answers](client-side.md#update-the-page-before-the-server-answers) |

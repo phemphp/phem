@@ -13,6 +13,18 @@ that break the code of an application start with **Breaking**.
   nested loops, a slot could read the `loop` of the outer one.
 - Fix: with Twig 4, a component that renders alone after an event, or in a streamed `<Suspense>`, keeps the
   `loop` of its slot. It got the values of the end of the loop.
+- A `MessageScroller` component in the Base UI components (`Phem\Ui\MessageScroller`): the scroll of a
+  conversation. Base UI has none, so it follows the Message Scroller of shadcn/ui. The other parts are
+  `MessageScrollerViewport`, `MessageScrollerContent`, `MessageScrollerItem` and `MessageScrollerButton`. The
+  new messages stay in view while the user is at the end, and a user who reads an old message keeps their
+  place. `scrollAnchor` puts a new question at the top, with the answer below it, and
+  `defaultScrollPosition` is `end`, `start` or `last-anchor`. Unlike in shadcn/ui, `autoScroll` is on by
+  default. An `ArrowDownIcon` in the icons.
+- A `phem-message-scroller` controller: the scroll of a conversation, with the events, the streamed
+  handlers, the feeds and the pushes. Enable `message-scroller` in `assets/controllers.json`.
+- `phem:queue` gives the `type` of its event in `detail.type`, for example `click`, or `poll`, `load` and
+  `visible` for an event that the browser sends with no action of the user.
+- Fix `phem:keep-scroll` when a render hides the item in view: the list does not scroll to another place.
 - A `Message` component in the Base UI components (`Phem\Ui\Message`): one message of a conversation, with
   the avatar of its sender. Base UI has none, so it follows the Message of shadcn/ui, with no controller.
   The other parts are `MessageAvatar`, `MessageContent`, `MessageHeader`, `MessageFooter`, `MessageAction`

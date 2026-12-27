@@ -56,7 +56,7 @@ The element that sent an event receives these browser events. Each one has the `
 | Event | When |
 |---|---|
 | `phem:before-queue` | Before the event joins the queue. Call `preventDefault()` to cancel it (see [Hold an event](#hold-an-event-and-send-it-later)) |
-| `phem:queue` | The event joins the queue. `detail.id` is the DOM event's id |
+| `phem:queue` | The event joins the queue. `detail.id` is the DOM event's id, and `detail.type` its type, such as `click`, or `load`, `poll` or `visible` for an event that the browser sends by itself |
 | `phem:send` | The request starts |
 | `phem:receive` | The server accepted the event, before the morph |
 | `phem:done` | The event ended. `detail.ok` is `false` if it failed. For a redirect, `detail.redirect` is the URL, and this event fires before the visit. For an event that a [`phem:cancel` button](events.md#stop-a-stream) stopped, `detail.cancelled` is `true` |

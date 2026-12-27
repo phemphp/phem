@@ -168,6 +168,15 @@ describe("phem:keep-scroll", () => {
     expect(firstInView()).toEqual(["Item 4", -20])
   })
 
+  it("does not move when the render hides the item in view", async () => {
+    await mount(list(range(1, 10)))
+    scrollTo(170)
+
+    await event(list(range(1, 10), { 4: "hidden" }))
+
+    expect(document.querySelector(".list").scrollTop).toBe(170)
+  })
+
   it("keeps the position when the render replaces the container", async () => {
     const container = (keys) => `<div id="box" class="list" data-phem-keep-scroll><ul>${keyed(keys)}</ul></div>`
     await mount(container(range(1, 10)))

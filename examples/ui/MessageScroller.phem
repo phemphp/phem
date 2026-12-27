@@ -1,0 +1,292 @@
+<?phem
+
+namespace Phem\Ui\Examples;
+
+use Phem\Attribute\{Component, State, Streamed};
+use Phem\{Node, Reply};
+use Phem\Ui\{Bubble, Message};
+
+use function Phem\Ui\{BubbleContent, Button, InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput, Marker, MarkerContent, MessageContent, MessageHeader, MessageScroller, MessageScrollerButton, MessageScrollerContent, MessageScrollerItem, MessageScrollerViewport};
+
+/**
+ * The messages of a conversation, open at the last one. Scroll up, and a button goes back to the end.
+ */
+#[Component]
+function MessageScrollerHeroDemo(): Node
+{
+    $messages = [
+        ['Lena', 'Did somebody book the train to Porto?'],
+        ['Omar', 'Not yet. I look at the times now.'],
+        ['You', 'I can leave after 2 PM.'],
+        ['Omar', 'There is one at 2:40 PM. It arrives at 5:30 PM, with one change in Coimbra.'],
+        ['Lena', 'One change is fine for me.'],
+        ['You', 'For me too. How much is it?'],
+        ['Omar', '32 euros for each person, or 27 with the return on Sunday.'],
+        ['Lena', 'Take the return, please.'],
+        ['You', 'Yes, with the return.'],
+        ['Omar', 'Done! I sent you the tickets.'],
+    ];
+
+    return (
+        <MessageScroller className="h-80 w-full max-w-sm rounded-control border border-border">
+            <MessageScrollerViewport>
+                <MessageScrollerContent className="p-4">
+                    {% for index, message in messages %}
+                        <MessageScrollerItem key={{ index }}>
+                            <Message align={{ message[0] == 'You' ? 'end' : 'start' }}>
+                                <MessageContent>
+                                    <MessageHeader>{{ message[0] }}</MessageHeader>
+                                    <Bubble variant={{ message[0] == 'You' ? 'default' : 'secondary' }}>
+                                        <BubbleContent>{{ message[1] }}</BubbleContent>
+                                    </Bubble>
+                                </MessageContent>
+                            </Message>
+                        </MessageScrollerItem>
+                    {% endfor %}
+                </MessageScrollerContent>
+            </MessageScrollerViewport>
+            <MessageScrollerButton />
+        </MessageScroller>
+    );
+}
+
+/**
+ * Send a message: with `scrollAnchor`, the new message of the user goes to the top, and the answer comes
+ * below it. The end of the message before stays in view.
+ */
+#[Component]
+final class MessageScrollerSendDemo
+{
+    /** @var list<string> The questions of the user. */
+    #[State] public array $questions = ['What can I cook with rice and eggs?'];
+    /** The text of the input. */
+    #[State] public string $text = '';
+
+    public function send(): void
+    {
+        if ('' === $text = trim($this->text)) {
+            return;
+        }
+
+        $this->questions[] = $text;
+        $this->text = '';
+    }
+
+    public function render(): Node
+    {
+        return (
+            <div className="flex h-96 w-full max-w-sm flex-col gap-3">
+                <MessageScroller>
+                    <MessageScrollerViewport>
+                        <MessageScrollerContent className="pe-2">
+                            {% for index, question in questions %}
+                                <MessageScrollerItem key={{ 'question-' ~ index }} scrollAnchor>
+                                    <Message align="end">
+                                        <MessageContent>
+                                            <Bubble><BubbleContent>{{ question }}</BubbleContent></Bubble>
+                                        </MessageContent>
+                                    </Message>
+                                </MessageScrollerItem>
+                                <MessageScrollerItem key={{ 'answer-' ~ index }}>
+                                    <Message>
+                                        <MessageContent>
+                                            <Bubble variant="ghost">
+                                                <BubbleContent>
+                                                    <p>Fried rice is quick. Use rice of the day before: it is dry, so it does not stick.</p>
+                                                    <p>Fry the eggs first and take them out. Then fry the rice with a little oil and soy sauce, and put the eggs back at the end.</p>
+                                                </BubbleContent>
+                                            </Bubble>
+                                        </MessageContent>
+                                    </Message>
+                                </MessageScrollerItem>
+                            {% endfor %}
+                        </MessageScrollerContent>
+                    </MessageScrollerViewport>
+                    <MessageScrollerButton />
+                </MessageScroller>
+                <form onSubmit={{ send }}>
+                    <InputGroup>
+                        <InputGroupInput phem:bind={{ text }} required autocomplete="off" aria-label="Question" placeholder="Ask a question..." />
+                        <InputGroupAddon align="inline-end">
+                            <InputGroupButton type="submit">Send</InputGroupButton>
+                        </InputGroupAddon>
+                    </InputGroup>
+                </form>
+            </div>
+        );
+    }
+}
+
+/**
+ * Streamed answer: the text of the answer comes in parts, and the scroller follows it. Scroll up while it
+ * comes to stop there. The two rows with `phem:stream` get the parts. They have the keys of the next question
+ * and answer, so the final render keeps them.
+ */
+#[Component]
+final class MessageScrollerStreamDemo
+{
+    /** @var list<string> The answers. */
+    #[State] public array $answers = [];
+
+    #[Streamed]
+    public function ask(Reply $reply): void
+    {
+        $reply->stream->append('question', <Bubble align="end"><BubbleContent>Explain how bread rises.</BubbleContent></Bubble>);
+
+        $answer = 'Yeast eats the sugar in the flour and makes a gas. The gas cannot leave the dough, because the flour and the water make a net that holds it. So the dough gets bubbles, and it grows. In a warm kitchen this takes about one hour. In the fridge it takes one night, and the bread has more taste. In the oven, the heat makes the bubbles larger for some minutes. Then the net gets hard, and the bread keeps its shape. If the dough rests for too long, the net breaks: the gas goes out, and the bread stays flat.';
+
+        foreach (explode(' ', $answer) as $word) {
+            $reply->stream->append('answer', $word.' ');
+            usleep(15_000);
+        }
+
+        $this->answers[] = $answer;
+    }
+
+    public function render(): Node
+    {
+        return (
+            <div className="flex h-72 w-full max-w-sm flex-col gap-3">
+                <MessageScroller>
+                    <MessageScrollerViewport>
+                        <MessageScrollerContent className="pe-2">
+                            {% for index, answer in answers %}
+                                <MessageScrollerItem key={{ 'question-' ~ index }} scrollAnchor>
+                                    <Bubble align="end"><BubbleContent>Explain how bread rises.</BubbleContent></Bubble>
+                                </MessageScrollerItem>
+                                <MessageScrollerItem key={{ 'answer-' ~ index }}>
+                                    <Bubble variant="ghost"><BubbleContent>{{ answer }}</BubbleContent></Bubble>
+                                </MessageScrollerItem>
+                            {% endfor %}
+                            <MessageScrollerItem key={{ 'question-' ~ answers|length }} phem:stream="question" scrollAnchor className="not-aria-busy:hidden" />
+                            <MessageScrollerItem key={{ 'answer-' ~ answers|length }} phem:stream="answer" className="text-sm leading-relaxed not-aria-busy:hidden" />
+                        </MessageScrollerContent>
+                    </MessageScrollerViewport>
+                    <MessageScrollerButton />
+                </MessageScroller>
+                <Button onClick={{ ask }} phem:lock>Ask a question</Button>
+            </div>
+        );
+    }
+}
+
+/**
+ * Older messages: they come above, and the message that you read stays at its place.
+ */
+#[Component]
+final class MessageScrollerHistoryDemo
+{
+    /** The number of the first message in the page. */
+    #[State] public int $first = 21;
+
+    public function older(): void
+    {
+        $this->first = max(1, $this->first - 10);
+    }
+
+    public function render(): Node
+    {
+        return (
+            <MessageScroller className="h-72 w-full max-w-sm">
+                <MessageScrollerViewport>
+                    <MessageScrollerContent className="gap-2 pe-2">
+                        {% if first > 1 %}
+                            <MessageScrollerItem key="older" className="flex justify-center">
+                                <Button onClick={{ older }}>Load older messages</Button>
+                            </MessageScrollerItem>
+                        {% endif %}
+                        {% for number in first..30 %}
+                            <MessageScrollerItem key={{ number }}>
+                                <Bubble variant="secondary" align={{ number % 3 == 0 ? 'end' : 'start' }}>
+                                    <BubbleContent>Message {{ number }}</BubbleContent>
+                                </Bubble>
+                            </MessageScrollerItem>
+                        {% endfor %}
+                    </MessageScrollerContent>
+                </MessageScrollerViewport>
+                <MessageScrollerButton />
+            </MessageScroller>
+        );
+    }
+}
+
+/**
+ * Saved conversation: with `defaultScrollPosition="last-anchor"`, a conversation with a long answer opens
+ * at the last question, not at the end of the answer.
+ */
+#[Component]
+function MessageScrollerSavedDemo(): Node
+{
+    return (
+        <MessageScroller defaultScrollPosition="last-anchor" className="h-72 w-full max-w-sm">
+            <MessageScrollerViewport>
+                <MessageScrollerContent className="pe-2">
+                    <MessageScrollerItem scrollAnchor>
+                        <Bubble align="end"><BubbleContent>Which plants need little water?</BubbleContent></Bubble>
+                    </MessageScrollerItem>
+                    <MessageScrollerItem>
+                        <Bubble variant="ghost">
+                            <BubbleContent>
+                                <p>Aloe, jade and snake plants keep water in their leaves. Water them every two or three weeks, and less in winter.</p>
+                            </BubbleContent>
+                        </Bubble>
+                    </MessageScrollerItem>
+                    <MessageScrollerItem scrollAnchor>
+                        <Bubble align="end"><BubbleContent>How do I move an aloe to a new pot?</BubbleContent></Bubble>
+                    </MessageScrollerItem>
+                    <MessageScrollerItem>
+                        <Bubble variant="ghost">
+                            <BubbleContent>
+                                <p>Take a pot that is a little larger than the old one, with a hole at the bottom.</p>
+                                <p>Do not water the plant for some days before. Dry soil comes off the roots, and wet roots break.</p>
+                                <p>Put soil for cactus in the pot, then the plant, then more soil. The leaves must stay above the soil, or they get soft.</p>
+                                <p>Wait one week before you water it. The small cuts in the roots close in that time.</p>
+                            </BubbleContent>
+                        </Bubble>
+                    </MessageScrollerItem>
+                </MessageScrollerContent>
+            </MessageScrollerViewport>
+            <MessageScrollerButton />
+        </MessageScroller>
+    );
+}
+
+/**
+ * Jump to a message: a link goes to the `id` of a `MessageScrollerItem`. The `phem-scrollspy` controller
+ * marks the link of the part in view.
+ */
+#[Component]
+function MessageScrollerJumpDemo(): Node
+{
+    $days = ['monday' => 'Monday', 'tuesday' => 'Tuesday', 'wednesday' => 'Wednesday'];
+
+    return (
+        <div className="flex w-full max-w-sm flex-col gap-3">
+            <nav data-controller="phem-scrollspy" aria-label="Days" className="flex gap-4 text-sm">
+                {% for id, day in days %}
+                    <a href="#messages-{{ id }}" data-phem-scrollspy-target="link" className="text-muted-foreground underline-offset-3 hover:underline data-active:text-foreground data-active:underline">{{ day }}</a>
+                {% endfor %}
+            </nav>
+            <MessageScroller className="h-64">
+                <MessageScrollerViewport>
+                    <MessageScrollerContent className="gap-2 pe-2">
+                        {% for id, day in days %}
+                            <MessageScrollerItem id="messages-{{ id }}" className="scroll-mt-0">
+                                <Marker variant="separator"><MarkerContent>{{ day }}</MarkerContent></Marker>
+                            </MessageScrollerItem>
+                            {% for number in 1..6 %}
+                                <MessageScrollerItem key={{ id ~ '-' ~ number }}>
+                                    <Bubble variant="secondary" align={{ number is even ? 'end' : 'start' }}>
+                                        <BubbleContent>{{ day }}, message {{ number }}</BubbleContent>
+                                    </Bubble>
+                                </MessageScrollerItem>
+                            {% endfor %}
+                        {% endfor %}
+                    </MessageScrollerContent>
+                </MessageScrollerViewport>
+                <MessageScrollerButton direction="start" />
+                <MessageScrollerButton />
+            </MessageScroller>
+        </div>
+    );
+}

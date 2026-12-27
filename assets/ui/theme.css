@@ -279,3 +279,18 @@
     & .hl-comment { color: var(--syntax-comment); }
     & .hl-deletion { color: var(--destructive); }
 }
+
+/*
+ * A MessageScroller with `defaultScrollPosition="last-anchor"` opens at its last turn before the scripts
+ * run, in a browser with `scroll-initial-target`. The browser does not use the `scroll-margin` of the
+ * target, so the target is a point above the turn.
+ */
+[data-slot='message-scroller'][data-phem-message-scroller-default-scroll-position-value='last-anchor'] [data-slot='message-scroller-content'] > [data-slot='message-scroller-item']:nth-last-child(1 of [data-phem-message-scroller-anchor])::before {
+    position: absolute;
+    top: -4rem;
+    width: 1px;
+    height: 1px;
+    content: '';
+    scroll-initial-target: nearest;
+    scroll-snap-align: start;
+}
