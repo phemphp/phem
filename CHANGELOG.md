@@ -8,6 +8,21 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- A `Questionnaire` component in the Base UI components (`Phem\Ui\Questionnaire`): a form that asks one
+  question at a time. Base UI has none, so it follows the Questionnaire of shadcn/ui. The other parts are
+  `QuestionnaireProgress`, `QuestionnaireCurrent`, `QuestionnaireCount`, `QuestionnaireItem`,
+  `QuestionnaireTitle`, `QuestionnaireDescription`, `QuestionnaireChoices`, `QuestionnaireChoice`,
+  `QuestionnaireChoiceDescription`, `QuestionnaireInput`, `QuestionnaireError`, `QuestionnaireActions`,
+  `QuestionnairePrevious`, `QuestionnaireSkip`, `QuestionnaireNext` and `QuestionnaireSubmit`. The form sends
+  all the answers in one submit, for `#[MapForm]`, or `phem:bind` on a `QuestionnaireItem` keeps the answer in
+  the state. Unlike in shadcn/ui, an optional question with no answer does not stop the user, and the answers
+  at the start go in the `defaultValue` of the item.
+- A `phem-questionnaire` controller (the `questionnaire` key of `assets/controllers.json`): it shows one
+  `<fieldset>` of a form at a time, checks the answer before it goes on, opens the first question with an
+  error of the browser or of the server, and has keys for the answers.
+- Fix: a text field or a button in a `<fieldset>` keeps the focus while its form submits. The submit disabled
+  the `<fieldset>`, and with it all its controls. Now it locks only the controls, as in a form with no
+  `<fieldset>`.
 - **Breaking**: `phem:stream="answer"` renders `data-phem-stream="<component id>.answer"`, not
   `data-phem-stream="answer"`. To find the element in a test or in CSS, use its `id` or
   `[data-phem-stream$=".answer"]`. Run `phemc build` again.

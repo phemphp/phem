@@ -1,0 +1,424 @@
+<?phem
+
+namespace Phem\Ui\Examples;
+
+use Phem\Attribute\{Component, MapForm, State, Validated};
+use Phem\{Node, Validation};
+use Phem\Ui\{Card, Dialog, NativeSelect, Questionnaire, QuestionnaireItem};
+use Symfony\Component\Validator\Constraints as Assert;
+
+use function Phem\Ui\{CardAction, CardContent, CardDescription, CardFooter, CardHeader, CardTitle, DialogClose, DialogDescription, DialogPopup, DialogTitle, DialogTrigger, NativeSelectOption, QuestionnaireActions, QuestionnaireChoice, QuestionnaireChoiceDescription, QuestionnaireChoices, QuestionnaireDescription, QuestionnaireError, QuestionnaireInput, QuestionnaireNext, QuestionnairePrevious, QuestionnaireProgress, QuestionnaireSkip, QuestionnaireSubmit, QuestionnaireTitle, Textarea};
+
+// The answers of the examples: a question that the user skips sends nothing, so it is null or empty.
+final class PlanningAnswers
+{
+    public ?string $direction = null;
+    /** @var list<string> */
+    public array $updates = [];
+    public ?string $review = null;
+}
+
+/**
+ * The questions of an assistant before it starts: a choice or another answer, more than one choice, and a
+ * question that the user can skip.
+ */
+#[Component]
+final class QuestionnaireHeroDemo
+{
+    #[State] public ?string $summary = null;
+
+    public function save(#[MapForm] PlanningAnswers $answers): void
+    {
+        $this->summary = \sprintf(
+            'Build: %s. Updates: %s. Review: %s.',
+            $answers->direction ?? 'no answer',
+            implode(', ', $answers->updates) ?: 'none',
+            $answers->review ?? 'not decided',
+        );
+    }
+
+    public function render(): Node
+    {
+        return (
+            <div className="flex w-full max-w-md flex-col gap-4">
+                <Questionnaire onSubmit={{ save }}>
+                    <QuestionnaireProgress />
+                    <QuestionnaireItem name="direction" required>
+                        <QuestionnaireTitle>What should we build first?</QuestionnaireTitle>
+                        <QuestionnaireDescription>Choose one, or write your own.</QuestionnaireDescription>
+                        <QuestionnaireChoices>
+                            <QuestionnaireChoice value="search">
+                                <span className="font-medium">Search</span>
+                                <QuestionnaireChoiceDescription>Find a product by its name or its brand.</QuestionnaireChoiceDescription>
+                            </QuestionnaireChoice>
+                            <QuestionnaireChoice value="wishlist">
+                                <span className="font-medium">Wishlist</span>
+                                <QuestionnaireChoiceDescription>Keep a product for later.</QuestionnaireChoiceDescription>
+                            </QuestionnaireChoice>
+                            <QuestionnaireChoice value="reviews">
+                                <span className="font-medium">Reviews</span>
+                                <QuestionnaireChoiceDescription>Read what other people think.</QuestionnaireChoiceDescription>
+                            </QuestionnaireChoice>
+                            <QuestionnaireInput aria-label="Something else" placeholder="Something else..." />
+                        </QuestionnaireChoices>
+                        <QuestionnaireError>Choose an answer, or write one.</QuestionnaireError>
+                    </QuestionnaireItem>
+                    <QuestionnaireItem name="updates" multiple required>
+                        <QuestionnaireTitle>What should each update include?</QuestionnaireTitle>
+                        <QuestionnaireDescription>Select all that apply.</QuestionnaireDescription>
+                        <QuestionnaireChoices>
+                            <QuestionnaireChoice value="progress">Progress</QuestionnaireChoice>
+                            <QuestionnaireChoice value="decisions">Decisions</QuestionnaireChoice>
+                            <QuestionnaireChoice value="risks">Risks</QuestionnaireChoice>
+                        </QuestionnaireChoices>
+                        <QuestionnaireError>Choose at least one.</QuestionnaireError>
+                    </QuestionnaireItem>
+                    <QuestionnaireItem name="review">
+                        <QuestionnaireTitle>When do you want to review it?</QuestionnaireTitle>
+                        <QuestionnaireDescription>Skip this question if you do not know yet.</QuestionnaireDescription>
+                        <QuestionnaireChoices>
+                            <QuestionnaireChoice value="this week">This week</QuestionnaireChoice>
+                            <QuestionnaireChoice value="next week">Next week</QuestionnaireChoice>
+                        </QuestionnaireChoices>
+                    </QuestionnaireItem>
+                    <QuestionnaireActions>
+                        <QuestionnairePrevious />
+                        <QuestionnaireSkip />
+                        <QuestionnaireNext />
+                        <QuestionnaireSubmit>Send answers</QuestionnaireSubmit>
+                    </QuestionnaireActions>
+                </Questionnaire>
+                <output className="text-sm text-muted-foreground">{{ summary }}</output>
+            </div>
+        );
+    }
+}
+
+/**
+ * Choose with a key: with `shortcuts`, each choice shows its letter or its number. The key works while the
+ * focus is in the form, and not in a text field. Enter goes to the next question.
+ */
+#[Component]
+function QuestionnaireShortcutsDemo(): Node
+{
+    $questions = [
+        'size' => ['What is the size of your team?', ['Only me', '2 to 10 people', 'More than 10 people']],
+        'role' => ['What do you do?', ['Design', 'Development', 'Support', 'Something else']],
+    ];
+
+    return (
+        <Questionnaire shortcuts="letters" className="max-w-md">
+            <QuestionnaireProgress />
+            {% for name, question in questions %}
+                <QuestionnaireItem key={{ name }} name={{ name }} required>
+                    <QuestionnaireTitle>{{ question[0] }}</QuestionnaireTitle>
+                    <QuestionnaireChoices>
+                        {% for choice in question[1] %}
+                            <QuestionnaireChoice key={{ choice }} value={{ choice }}>{{ choice }}</QuestionnaireChoice>
+                        {% endfor %}
+                    </QuestionnaireChoices>
+                    <QuestionnaireError />
+                </QuestionnaireItem>
+            {% endfor %}
+            <QuestionnaireActions>
+                <QuestionnairePrevious />
+                <QuestionnaireNext />
+                <QuestionnaireSubmit />
+            </QuestionnaireActions>
+        </Questionnaire>
+    );
+}
+
+/**
+ * Bind the answers to the state: with `phem:bind` on each question, the handler reads them in the
+ * properties. After the submit, the first question with an error of the server opens: choose Monday to see
+ * it.
+ */
+#[Component]
+final class QuestionnaireBoundDemo
+{
+    #[State, Assert\NotNull(message: 'Choose a workshop.')]
+    public ?string $workshop = null;
+    #[State, Assert\NotEqualTo('monday', message: 'Monday is full. Choose another day.')]
+    public ?string $day = null;
+    #[State] public string $notes = '';
+    #[State] public Validation $validation;
+    #[State] public ?string $booked = null;
+
+    #[Validated]
+    public function book(): void
+    {
+        $this->booked = \sprintf('%s, on %s', $this->workshop, $this->day);
+    }
+
+    public function render(): Node
+    {
+        return (
+            <div className="flex w-full max-w-md flex-col gap-4">
+                <Questionnaire onSubmit={{ book }}>
+                    <QuestionnaireProgress />
+                    <QuestionnaireItem name="workshop" phem:bind={{ workshop }} required>
+                        <QuestionnaireTitle>Which workshop?</QuestionnaireTitle>
+                        <QuestionnaireChoices>
+                            <QuestionnaireChoice value="Pottery">Pottery</QuestionnaireChoice>
+                            <QuestionnaireChoice value="Printing">Printing</QuestionnaireChoice>
+                        </QuestionnaireChoices>
+                        <QuestionnaireError>Choose a workshop.</QuestionnaireError>
+                    </QuestionnaireItem>
+                    <QuestionnaireItem name="day" phem:bind={{ day }} required>
+                        <QuestionnaireTitle>Which day?</QuestionnaireTitle>
+                        <QuestionnaireChoices>
+                            <QuestionnaireChoice value="monday">Monday</QuestionnaireChoice>
+                            <QuestionnaireChoice value="friday">Friday</QuestionnaireChoice>
+                        </QuestionnaireChoices>
+                        <QuestionnaireError>Choose a day.</QuestionnaireError>
+                        <QuestionnaireError phem:error={{ day }} />
+                    </QuestionnaireItem>
+                    <QuestionnaireItem name="notes">
+                        <QuestionnaireTitle>Do we need to know something else?</QuestionnaireTitle>
+                        <QuestionnaireDescription>For example, an allergy.</QuestionnaireDescription>
+                        <Textarea phem:bind={{ notes }} rows="3" aria-label="Notes" className="w-full" />
+                    </QuestionnaireItem>
+                    <QuestionnaireActions>
+                        <QuestionnairePrevious />
+                        <QuestionnaireSkip />
+                        <QuestionnaireNext />
+                        <QuestionnaireSubmit>Book</QuestionnaireSubmit>
+                    </QuestionnaireActions>
+                </Questionnaire>
+                <output className="text-sm text-muted-foreground">{{ booked ? 'Booked: ' ~ booked }}</output>
+            </div>
+        );
+    }
+}
+
+/**
+ * Continue a saved draft: `item` opens a question, and `defaultValue` checks the saved answers.
+ */
+#[Component]
+function QuestionnaireResumeDemo(): Node
+{
+    return (
+        <Questionnaire item="files" className="max-w-md">
+            <QuestionnaireProgress />
+            <QuestionnaireItem name="task" defaultValue="tests" required>
+                <QuestionnaireTitle>What should the agent do?</QuestionnaireTitle>
+                <QuestionnaireChoices>
+                    <QuestionnaireChoice value="fix">Fix the bug</QuestionnaireChoice>
+                    <QuestionnaireChoice value="tests">Write the tests</QuestionnaireChoice>
+                </QuestionnaireChoices>
+                <QuestionnaireError />
+            </QuestionnaireItem>
+            <QuestionnaireItem name="files" multiple defaultValue={{ ['cart'] }} required>
+                <QuestionnaireTitle>Which parts can it change?</QuestionnaireTitle>
+                <QuestionnaireChoices>
+                    <QuestionnaireChoice value="cart">The cart</QuestionnaireChoice>
+                    <QuestionnaireChoice value="checkout">The checkout</QuestionnaireChoice>
+                    <QuestionnaireChoice value="payment" disabled>
+                        The payment
+                        <QuestionnaireChoiceDescription>Your role can't change it.</QuestionnaireChoiceDescription>
+                    </QuestionnaireChoice>
+                </QuestionnaireChoices>
+                <QuestionnaireError />
+            </QuestionnaireItem>
+            <QuestionnaireItem name="instructions">
+                <QuestionnaireTitle>Do you have more instructions?</QuestionnaireTitle>
+                <QuestionnaireInput defaultValue="Run the linter too." aria-label="Instructions" />
+            </QuestionnaireItem>
+            <QuestionnaireActions>
+                <QuestionnairePrevious />
+                <QuestionnaireSkip />
+                <QuestionnaireNext />
+                <QuestionnaireSubmit />
+            </QuestionnaireActions>
+        </Questionnaire>
+    );
+}
+
+/**
+ * A question that depends on an answer: the region applies only to the cloud. The `phem-depends` controller
+ * enables the question in the browser, and the questionnaire counts only the enabled ones.
+ */
+#[Component]
+function QuestionnaireConditionalDemo(): Node
+{
+    return (
+        <div data-controller="phem-depends" className="w-full max-w-md">
+            <Questionnaire>
+                <QuestionnaireProgress />
+                <QuestionnaireItem name="runtime" defaultValue="local" required>
+                    <QuestionnaireTitle>Where does the app run?</QuestionnaireTitle>
+                    <QuestionnaireChoices>
+                        <QuestionnaireChoice value="local" data-phem-depends-target="field">On your computer</QuestionnaireChoice>
+                        <QuestionnaireChoice value="cloud" data-phem-depends-target="field">In the cloud</QuestionnaireChoice>
+                    </QuestionnaireChoices>
+                </QuestionnaireItem>
+                <div data-phem-depends-target="panel" data-phem-depends-match="cloud" hidden>
+                    <QuestionnaireItem name="region" required>
+                        <QuestionnaireTitle>In which region?</QuestionnaireTitle>
+                        <NativeSelect name="region" aria-label="Region" className="w-full">
+                            <NativeSelectOption value="">Select a region</NativeSelectOption>
+                            <NativeSelectOption value="paris">Paris</NativeSelectOption>
+                            <NativeSelectOption value="tokyo">Tokyo</NativeSelectOption>
+                        </NativeSelect>
+                        <QuestionnaireError>Select a region.</QuestionnaireError>
+                    </QuestionnaireItem>
+                </div>
+                <QuestionnaireItem name="logs" required>
+                    <QuestionnaireTitle>How long do you keep the logs?</QuestionnaireTitle>
+                    <QuestionnaireChoices>
+                        <QuestionnaireChoice value="week">One week</QuestionnaireChoice>
+                        <QuestionnaireChoice value="month">One month</QuestionnaireChoice>
+                    </QuestionnaireChoices>
+                    <QuestionnaireError />
+                </QuestionnaireItem>
+                <QuestionnaireActions>
+                    <QuestionnairePrevious />
+                    <QuestionnaireNext />
+                    <QuestionnaireSubmit />
+                </QuestionnaireActions>
+            </Questionnaire>
+        </div>
+    );
+}
+
+/**
+ * Show the progress as a bar: the bar takes its width from the CSS variables of the progress. The new
+ * question fades in, with the `starting:` variant of Tailwind CSS.
+ */
+#[Component]
+function QuestionnaireProgressBarDemo(): Node
+{
+    $questions = [
+        'sleep' => 'How did you sleep?',
+        'energy' => 'How is your energy?',
+        'mood' => 'How is your mood?',
+    ];
+
+    return (
+        <Questionnaire className="max-w-md">
+            <QuestionnaireProgress aria-label="Check-in progress" className="h-1.5 min-h-0 w-full bg-muted">
+                <div className="h-full w-[calc(100%*var(--questionnaire-current,0)/var(--questionnaire-count,1))] bg-primary transition-[width] duration-300 motion-reduce:transition-none" />
+            </QuestionnaireProgress>
+            {% for name, title in questions %}
+                <QuestionnaireItem key={{ name }} name={{ name }} required className="transition-[opacity,translate] duration-300 motion-reduce:transition-none starting:translate-y-2 starting:opacity-0">
+                    <QuestionnaireTitle>{{ title }}</QuestionnaireTitle>
+                    <QuestionnaireChoices className="grid-cols-3">
+                        <QuestionnaireChoice value="good">Good</QuestionnaireChoice>
+                        <QuestionnaireChoice value="ok">OK</QuestionnaireChoice>
+                        <QuestionnaireChoice value="bad">Bad</QuestionnaireChoice>
+                    </QuestionnaireChoices>
+                    <QuestionnaireError />
+                </QuestionnaireItem>
+            {% endfor %}
+            <QuestionnaireActions>
+                <QuestionnairePrevious />
+                <QuestionnaireNext className="data-[status=unanswered]:opacity-50" />
+                <QuestionnaireSubmit className="data-[status=unanswered]:opacity-50" />
+            </QuestionnaireActions>
+        </Questionnaire>
+    );
+}
+
+/**
+ * In a Card: the title and the description of each question go in the CardHeader. A title in another
+ * element is not a `<legend>`: give it a `tag`.
+ */
+#[Component]
+function QuestionnaireCardDemo(): Node
+{
+    return (
+        <Questionnaire shortcuts="numbers" className="max-w-md">
+            <Card className="w-full">
+                <QuestionnaireItem name="plan" required>
+                    <CardHeader>
+                        <CardTitle><QuestionnaireTitle tag="h3">Which plan do you want?</QuestionnaireTitle></CardTitle>
+                        <CardDescription><QuestionnaireDescription>You can change it later.</QuestionnaireDescription></CardDescription>
+                        <CardAction><QuestionnaireProgress /></CardAction>
+                    </CardHeader>
+                    <CardContent className="flex flex-col gap-2">
+                        <QuestionnaireChoices>
+                            <QuestionnaireChoice value="plus">Plus</QuestionnaireChoice>
+                            <QuestionnaireChoice value="pro">Pro</QuestionnaireChoice>
+                        </QuestionnaireChoices>
+                        <QuestionnaireError />
+                    </CardContent>
+                </QuestionnaireItem>
+                <QuestionnaireItem name="billing" required>
+                    <CardHeader>
+                        <CardTitle><QuestionnaireTitle tag="h3">How do you want to pay?</QuestionnaireTitle></CardTitle>
+                        <CardDescription><QuestionnaireDescription>One year costs less.</QuestionnaireDescription></CardDescription>
+                        <CardAction><QuestionnaireProgress /></CardAction>
+                    </CardHeader>
+                    <CardContent className="flex flex-col gap-2">
+                        <QuestionnaireChoices>
+                            <QuestionnaireChoice value="month">Each month</QuestionnaireChoice>
+                            <QuestionnaireChoice value="year">Each year</QuestionnaireChoice>
+                        </QuestionnaireChoices>
+                        <QuestionnaireError />
+                    </CardContent>
+                </QuestionnaireItem>
+                <CardFooter>
+                    <QuestionnaireActions>
+                        <QuestionnairePrevious />
+                        <QuestionnaireNext />
+                        <QuestionnaireSubmit>Subscribe</QuestionnaireSubmit>
+                    </QuestionnaireActions>
+                </CardFooter>
+            </Card>
+        </Questionnaire>
+    );
+}
+
+/**
+ * In a Dialog: "Cancel" closes the dialog, and the answers stay for the next time. The dialog closes when the
+ * server has the answers.
+ */
+#[Component]
+final class QuestionnaireDialogDemo
+{
+    #[State] public ?string $sent = null;
+
+    public function send(#[MapForm] PlanningAnswers $answers): void
+    {
+        $this->sent = $answers->direction;
+    }
+
+    public function render(): Node
+    {
+        return (
+            <Dialog>
+                <DialogTrigger>Answer the assistant</DialogTrigger>
+                <output className="text-sm text-muted-foreground">{{ sent ? 'Sent: ' ~ sent }}</output>
+                <DialogPopup>
+                    <DialogTitle>The assistant needs your help</DialogTitle>
+                    <DialogDescription>Two questions before the change starts.</DialogDescription>
+                    <Questionnaire onSubmit={{ send }} data-action="phem:receive->phem-dialog#close">
+                        <QuestionnaireItem name="direction" required>
+                            <QuestionnaireTitle>What can it change?</QuestionnaireTitle>
+                            <QuestionnaireChoices>
+                                <QuestionnaireChoice value="one file">Only this file</QuestionnaireChoice>
+                                <QuestionnaireChoice value="all files">All the files</QuestionnaireChoice>
+                            </QuestionnaireChoices>
+                            <QuestionnaireError />
+                        </QuestionnaireItem>
+                        <QuestionnaireItem name="review" required>
+                            <QuestionnaireTitle>Do you want to see the change first?</QuestionnaireTitle>
+                            <QuestionnaireChoices>
+                                <QuestionnaireChoice value="yes">Yes, show me the change</QuestionnaireChoice>
+                                <QuestionnaireChoice value="no">No, save it</QuestionnaireChoice>
+                            </QuestionnaireChoices>
+                            <QuestionnaireError />
+                        </QuestionnaireItem>
+                        <QuestionnaireActions>
+                            <QuestionnairePrevious />
+                            <DialogClose>Cancel</DialogClose>
+                            <QuestionnaireNext />
+                            <QuestionnaireSubmit>Send</QuestionnaireSubmit>
+                        </QuestionnaireActions>
+                    </Questionnaire>
+                </DialogPopup>
+            </Dialog>
+        );
+    }
+}

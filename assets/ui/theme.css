@@ -294,3 +294,28 @@
     scroll-initial-target: nearest;
     scroll-snap-align: start;
 }
+
+/*
+ * A Questionnaire before its script runs (then it has `data-current`): the first question shows, or the
+ * question of the `item` prop, and the buttons that apply to it. With no JavaScript, all the questions show.
+ */
+@media (scripting: enabled) {
+    [data-slot='questionnaire']:not([data-current]) {
+        &:not(:has([data-slot='questionnaire-item'][data-active])) [data-slot='questionnaire-item']:not(:disabled) ~ [data-slot='questionnaire-item'],
+        &:has([data-slot='questionnaire-item'][data-active]) [data-slot='questionnaire-item']:not([data-active]),
+        &:has([data-slot='questionnaire-item']:not(:disabled) ~ [data-slot='questionnaire-item']:not(:disabled)) [data-slot='questionnaire-submit'],
+        &:not(:has([data-slot='questionnaire-item']:not(:disabled) ~ [data-slot='questionnaire-item']:not(:disabled))) [data-slot='questionnaire-next'] {
+            display: none;
+        }
+
+        & :is([data-slot='questionnaire-progress'], [data-slot='questionnaire-previous'], [data-slot='questionnaire-skip']) {
+            visibility: hidden;
+        }
+    }
+}
+
+@media (scripting: none) {
+    :is([data-slot='questionnaire-progress'], [data-slot='questionnaire-previous'], [data-slot='questionnaire-skip'], [data-slot='questionnaire-next']) {
+        display: none;
+    }
+}

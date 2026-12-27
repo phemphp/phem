@@ -76,6 +76,10 @@
                 "enabled": true,
                 "fetch": "lazy"
             },
+            "questionnaire": {
+                "enabled": true,
+                "fetch": "lazy"
+            },
             "resizable": {
                 "enabled": true,
                 "fetch": "lazy"

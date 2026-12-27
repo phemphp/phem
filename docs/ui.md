@@ -9,7 +9,7 @@ Each page shows live examples, the PHP imports you need, and the available props
 | Category | Components |
 |---|---|
 | Buttons | [Button](https://phem.dev/ui/button/), [Button Group](https://phem.dev/ui/button-group/), [Toggle](https://phem.dev/ui/toggle/), [Toggle Group](https://phem.dev/ui/toggle-group/), [Toolbar](https://phem.dev/ui/toolbar/) |
-| Forms | [Field](https://phem.dev/ui/field/), [Fieldset](https://phem.dev/ui/fieldset/), [Form](https://phem.dev/ui/form/), [Label](https://phem.dev/ui/label/) |
+| Forms | [Field](https://phem.dev/ui/field/), [Fieldset](https://phem.dev/ui/fieldset/), [Form](https://phem.dev/ui/form/), [Label](https://phem.dev/ui/label/), [Questionnaire](https://phem.dev/ui/questionnaire/) |
 | Inputs | [Calendar](https://phem.dev/ui/calendar/), [Date Picker](https://phem.dev/ui/date-picker/), [Input](https://phem.dev/ui/input/), [Input Group](https://phem.dev/ui/input-group/), [Number Field](https://phem.dev/ui/number-field/), [OTP Field](https://phem.dev/ui/otp-field/), [Slider](https://phem.dev/ui/slider/), [Textarea](https://phem.dev/ui/textarea/) |
 | Selection | [Autocomplete](https://phem.dev/ui/autocomplete/), [Checkbox](https://phem.dev/ui/checkbox/), [Checkbox Group](https://phem.dev/ui/checkbox-group/), [Combobox](https://phem.dev/ui/combobox/), [Native Select](https://phem.dev/ui/native-select/), [Radio Group](https://phem.dev/ui/radio-group/), [Select](https://phem.dev/ui/select/), [Switch](https://phem.dev/ui/switch/) |
 | Navigation | [Breadcrumb](https://phem.dev/ui/breadcrumb/), [Navigation Menu](https://phem.dev/ui/navigation-menu/), [Pagination](https://phem.dev/ui/pagination/), [Tabs](https://phem.dev/ui/tabs/) |
@@ -153,6 +153,55 @@ An [Attachment](https://phem.dev/ui/attachment/) shows a file, but it doesn't up
 The last attachment shows only while the files upload. The `state` changes the look, so also write it in the description: screen readers don't announce the `state`.
 
 The title of a file that uploads has a moving light, and an `AttachmentGroup` fades at the side with more files. Both come from classes of the theme that you can use on your own elements: `shimmer` on a text, and `scroll-fade-x` on a row with `overflow-x-auto`. Set `--scroll-fade-size` to change the width of the fade (`2.5rem` by default).
+
+## Ask One Question at a Time
+
+A [Questionnaire](https://phem.dev/ui/questionnaire/) is a form that shows one question at a time, for a survey, a setup in steps, or the questions of an assistant. It needs the `questionnaire` controller in `assets/controllers.json`:
+
+```php
+<Questionnaire onSubmit={{ save }}>
+    <QuestionnaireProgress />
+    <QuestionnaireItem name="plan" required>
+        <QuestionnaireTitle>Which plan do you want?</QuestionnaireTitle>
+        <QuestionnaireChoices>
+            <QuestionnaireChoice value="plus">Plus</QuestionnaireChoice>
+            <QuestionnaireChoice value="pro">Pro</QuestionnaireChoice>
+            <QuestionnaireInput aria-label="Another plan" placeholder="Another plan..." />
+        </QuestionnaireChoices>
+        <QuestionnaireError>Choose a plan.</QuestionnaireError>
+    </QuestionnaireItem>
+    <QuestionnaireItem name="extras" multiple>...</QuestionnaireItem>
+    <QuestionnaireActions>
+        <QuestionnairePrevious />
+        <QuestionnaireSkip />
+        <QuestionnaireNext />
+        <QuestionnaireSubmit />
+    </QuestionnaireActions>
+</Questionnaire>
+```
+
+Moving between the questions sends no request. The submit sends all the answers, so `save` can read them with [`#[MapForm]`](forms.md): `plan` is a string, and `extras` is a list because of `multiple`. A skipped question sends nothing.
+
+To keep the answers in the state instead, put `phem:bind` on the `QuestionnaireItem`. If the server finds an error, its question opens again. Add a second `QuestionnaireError` for the message:
+
+```php
+<QuestionnaireItem name="day" phem:bind={{ day }} required>
+    <QuestionnaireTitle>Which day?</QuestionnaireTitle>
+    <QuestionnaireChoices>...</QuestionnaireChoices>
+    <QuestionnaireError>Choose a day.</QuestionnaireError>
+    <QuestionnaireError phem:error={{ day }} />
+</QuestionnaireItem>
+```
+
+A question doesn't need choices. Put a `Textarea`, a `NativeSelect` or another control in it. For the keys, the errors and the events, see the [`phem-questionnaire` controller](controllers.md#ask-one-question-at-a-time).
+
+If you're coming from shadcn/ui, note these differences:
+
+- There's no `items` list: the questions are the `QuestionnaireItem` parts, and `item` opens one by its name.
+- The checked answers go in the `defaultValue` of the `QuestionnaireItem`, not on each choice.
+- **Next** goes on from an optional question without an answer. Set `required` to demand one.
+- In a question with one answer, a text in the `QuestionnaireInput` replaces the choice.
+- For a title outside the top of the question, like in a `CardHeader`, set a `tag` such as `h3`.
 
 ## Build a Conversation
 

@@ -1,0 +1,80 @@
+<?phem
+
+namespace Phem\Tests\Ui\App;
+
+use Phem\Attribute\{Component, State, Validated};
+use Phem\{Node, Validation};
+use Phem\Ui\{Questionnaire, QuestionnaireChoice, QuestionnaireItem, QuestionnaireShortcuts};
+use Symfony\Component\Validator\Constraints as Assert;
+
+use function Phem\Ui\{QuestionnaireActions, QuestionnaireChoices, QuestionnaireCount, QuestionnaireCurrent, QuestionnaireDescription, QuestionnaireError, QuestionnaireInput, QuestionnaireNext, QuestionnairePrevious, QuestionnaireProgress, QuestionnaireSkip, QuestionnaireSubmit, QuestionnaireTitle};
+
+/** Two questions: a choice or a text, and a list of choices. */
+#[Component]
+function QuestionnaireDemo(?string $item = null, ?QuestionnaireShortcuts $shortcuts = null, bool $disabled = false, bool $invalid = false): Node
+{
+    return (
+        <Questionnaire id="setup" item={{ item }} shortcuts={{ shortcuts }} className="gap-8">
+            <QuestionnaireProgress id="progress" />
+            <QuestionnaireProgress id="text" aria-label="Pasos">Paso <QuestionnaireCurrent /> de <QuestionnaireCount /></QuestionnaireProgress>
+            <QuestionnaireItem id="plan" name="plan" defaultValue="pro" invalid={{ invalid }} required>
+                <QuestionnaireTitle>Which plan?</QuestionnaireTitle>
+                <QuestionnaireDescription>Choose one.</QuestionnaireDescription>
+                <QuestionnaireChoices>
+                    <QuestionnaireChoice id="plus" value="plus" className="px-6">Plus</QuestionnaireChoice>
+                    <QuestionnaireChoice id="pro" value="pro">Pro</QuestionnaireChoice>
+                    <QuestionnaireChoice id="team" value="team" disabled>Team</QuestionnaireChoice>
+                    <QuestionnaireInput id="other" aria-label="Another plan" />
+                </QuestionnaireChoices>
+                <QuestionnaireError id="error" />
+            </QuestionnaireItem>
+            <QuestionnaireItem id="extras" name="extras" multiple defaultValue={{ ['mail', 'chat'] }} disabled={{ disabled }}>
+                <QuestionnaireTitle tag="h2">Which extras?</QuestionnaireTitle>
+                <QuestionnaireChoice id="mail" value="mail">Mail</QuestionnaireChoice>
+                <QuestionnaireChoice id="phone" value="phone">Phone</QuestionnaireChoice>
+                <QuestionnaireInput id="extra" defaultValue="Fax" aria-label="Another extra" />
+            </QuestionnaireItem>
+            <QuestionnaireActions>
+                <QuestionnairePrevious />
+                <QuestionnaireSkip />
+                <QuestionnaireNext>Continue</QuestionnaireNext>
+                <QuestionnaireSubmit />
+            </QuestionnaireActions>
+        </Questionnaire>
+    );
+}
+
+/** Two questions that are bound to the state. */
+#[Component]
+final class QuestionnaireBound
+{
+    #[State, Assert\NotEqualTo('pro', message: 'Pro is full.')]
+    public ?string $plan = 'pro';
+    /** @var list<string> */
+    #[State] public array $extras = ['mail'];
+    #[State] public string $other = 'Fax';
+    #[State] public Validation $validation;
+
+    #[Validated]
+    public function save(): void
+    {
+    }
+
+    public function render(): Node
+    {
+        return (
+            <Questionnaire onSubmit={{ save }}>
+                <QuestionnaireItem name="plan" phem:bind={{ plan }}>
+                    <QuestionnaireChoice id="plus" value="plus">Plus</QuestionnaireChoice>
+                    <QuestionnaireChoice id="pro" value="pro">Pro</QuestionnaireChoice>
+                    <QuestionnaireError className="full" phem:error={{ plan }} />
+                </QuestionnaireItem>
+                <QuestionnaireItem name="extras" phem:bind={{ extras }} multiple>
+                    <QuestionnaireChoice id="mail" value="mail">Mail</QuestionnaireChoice>
+                    <QuestionnaireChoice id="phone" value="phone">Phone</QuestionnaireChoice>
+                    <QuestionnaireInput id="other" phem:bind={{ other }} aria-label="Another extra" />
+                </QuestionnaireItem>
+            </Questionnaire>
+        );
+    }
+}

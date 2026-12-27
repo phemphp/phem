@@ -294,6 +294,12 @@
                 "fetch": "lazy",
                 "enabled": false
             },
+            "questionnaire": {
+                "name": "phem-questionnaire",
+                "main": "dist/phem_questionnaire_controller.js",
+                "fetch": "lazy",
+                "enabled": false
+            },
             "calendar": {
                 "name": "phem-calendar",
                 "main": "dist/phem_calendar_controller.js",

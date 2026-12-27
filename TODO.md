@@ -32,7 +32,7 @@ Then the session also changes `docs/controllers.md` and runs `make test`.
 
 ## Progress
 
-25 of 26 done. The 3 items of "To decide" are not in this count.
+26 of 26 done. The 3 items of "To decide" are not in this count.
 
 ## Phase 1: static components (no controller)
 
@@ -78,7 +78,7 @@ These are new in shadcn. Read each page first, because the anatomy can change. T
 - [x] **Message** (`message`): a chat message: avatar, content, header, footer, actions and group, on a side of the conversation (`align`). Uses `Bubble`, `Avatar` and `Attachment`.
 - [x] **Message Scroller** (`message-scroller`): the scroll of a conversation on the new `phem-message-scroller` controller: it follows the end, keeps the place of a user who reads, puts a new question at the top, opens at the end or at the last turn, and has a button back to the end. Works with the morph, the streams, the feeds and the Mercure pushes.
 - [x] **Trace** (`trace`): the steps of an agent run: lines with an icon, a title and a description, four states, links and buttons (`tag`), and details that open and close. `Collapsible` covers the open and close behavior, so there is no new controller.
-- [ ] **Questionnaire** (`questionnaire`): a form with many questions, one step at a time. Uses `RadioGroup`, `Checkbox` and `Field`.
+- [x] **Questionnaire** (`questionnaire`): a form that asks one question at a time, on the new `phem-questionnaire` controller: one or more choices, another answer in a text field, optional questions to skip, questions that depend on an answer, errors of the browser and of the server, and keys for the answers. The choices are native radios and checkboxes, so `RadioGroup`, `Checkbox` and `Field` are not in it.
 
 ## To decide
 

@@ -65,6 +65,9 @@ final class Style
     /** A link or a trigger of a navigation menu in a content: a card with a title and a description. */
     public const string NAVIGATION_CARD = 'relative block h-full w-full border-0 bg-transparent p-2 text-left text-sm font-normal text-inherit no-underline hover:bg-accent focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-ring';
 
+    /** The button of a Questionnaire that goes on: the main action. */
+    public const string QUESTIONNAIRE_ACTION = 'border-primary bg-primary text-primary-foreground hover:bg-primary/90 active:not-data-disabled:not-aria-disabled:bg-primary/80 focus-visible:outline-offset-2 [&[hidden]]:hidden';
+
     /** The text of a label: a Label or a FieldLabel. */
     public const string LABEL = 'text-sm font-bold text-foreground data-disabled:text-disabled-foreground data-disabled:opacity-(--disabled-opacity)';
 
