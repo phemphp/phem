@@ -5,6 +5,8 @@
 - Completion and hover docs for the new `phem-resizable` controller: its parts and its values.
 - Completion and hover docs for the new `phem-chart` controller: its parts and its values.
 - Completion and hover docs for the new `phem-message-scroller` controller: its parts and its values.
+- The language server reports a `phem:stream` with no name, or with a name that is not valid, on the tag of a
+  component too (E032).
 
 ## 0.33.0
 
