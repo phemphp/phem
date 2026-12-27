@@ -50,6 +50,10 @@ final class Tree
      */
     private array $handlerCounts = [];
     /**
+     * @var array<string, string> handler id => the id of the fiber whose markup has the handler
+     */
+    private array $handlerOwners = [];
+    /**
      * @var array<string, true> the ids of the handlers that no event can call
      */
     private array $offHandlers = [];
@@ -87,6 +91,7 @@ final class Tree
      * @param list<FeedItem>                      $feedItems the items of the feeds that the browser sent (see FeedBinder)
      * @param string                              $idScope   what makes the stable ids of a tree outside a page unique in the document (see StableIds)
      * @param array<string, array<string, mixed>> $persisted identity => the state of a persistent component that the browser sent with a visit (see Phem\State\PersistedState)
+     * @param string|null                         $streams   the id of the component whose handler streams the markup of a detached tree: its `phem:stream` elements belong to it
      * @param ListenerIndex                       $listeners the components with #[On] of the last render, in the browser
      */
     public function __construct(
@@ -102,6 +107,7 @@ final class Tree
         public readonly string $idScope = '',
         private array $persisted = [],
         public readonly ListenerIndex $listeners = new ListenerIndex(),
+        public readonly ?string $streams = null,
     ) {
         $this->head = new HeadTags();
     }
@@ -197,6 +203,7 @@ final class Tree
         $this->rootFiber = null;
         $this->handlers = [];
         $this->handlerCounts = [];
+        $this->handlerOwners = [];
         $this->offHandlers = [];
         $this->binds = [];
     }
@@ -246,9 +253,10 @@ final class Tree
     /**
      * Registers an event handler of the current fiber. Its id is stable between requests: the
      * fiber and the fingerprint of the handler (see HandlerFingerprint), not its position. With
-     * `$callable` false, the handler gets its id but no event can call it (see isOff()).
+     * `$callable` false, the handler gets its id but no event can call it (see isOff()). The owner
+     * is the fiber of the markup, when it is not the current one (see Fiber::$owner).
      */
-    public function addHandler(\Closure $handler, string $fingerprint, bool $callable = true): string
+    public function addHandler(\Closure $handler, string $fingerprint, bool $callable = true, ?Fiber $owner = null): string
     {
         $base = ($this->top()->id ?? 'x').'.'.$fingerprint;
         $n = $this->handlerCounts[$base] = ($this->handlerCounts[$base] ?? 0) + 1;
@@ -260,7 +268,20 @@ final class Tree
             $this->offHandlers[$id] = true;
         }
 
+        if (null !== $owner) {
+            $this->handlerOwners[$id] = $owner->id;
+        }
+
         return $id;
+    }
+
+    /**
+     * The id of the fiber whose markup has a handler of the last pass: for a handler in the
+     * children of a component, the fiber that wrote them.
+     */
+    public function handlerOwner(string $id): string
+    {
+        return $this->handlerOwners[$id] ?? PathScope::fiberOf($id);
     }
 
     /**
@@ -369,6 +390,7 @@ final class Tree
         $prefix = $fiber->id.'.';
         $this->handlers = array_filter($this->handlers, static fn (string $id): bool => !str_starts_with($id, $prefix), \ARRAY_FILTER_USE_KEY);
         $this->handlerCounts = array_filter($this->handlerCounts, static fn (string $base): bool => !str_starts_with($base, $prefix), \ARRAY_FILTER_USE_KEY);
+        $this->handlerOwners = array_filter($this->handlerOwners, static fn (string $id): bool => !str_starts_with($id, $prefix), \ARRAY_FILTER_USE_KEY);
         $this->offHandlers = array_filter($this->offHandlers, static fn (string $id): bool => !str_starts_with($id, $prefix), \ARRAY_FILTER_USE_KEY);
         $this->binds = array_filter($this->binds, static fn (array $bind): bool => $bind[0] !== $fiber->id);
     }
@@ -454,7 +476,7 @@ final class Tree
         foreach ($this->rendered() as $f) {
             // A fiber that the shape does not know compares with the pass before.
             $before = $this->shape->hashOf($f->id) ?? (isset($f->ownHtml[$this->pass - 1]) ? TreeShape::hash($f->ownHtml[$this->pass - 1]) : null);
-            if (!$f->holdsRoot && (isset($this->stale[$f->id]) || TreeShape::hash($f->ownHtml[$this->pass] ?? '') !== $before)) {
+            if (!$f->holdsRoot && ($this->sendsStale($f) || TreeShape::hash($f->ownHtml[$this->pass] ?? '') !== $before)) {
                 $changed[$f->id] = $f;
             }
         }
@@ -471,6 +493,16 @@ final class Tree
         }
 
         return $out;
+    }
+
+    /**
+     * Whether the HTML of a fiber goes to the browser because it is stale. A stale component around
+     * the root element (the page) has no element of its own in the browser: its content is in the
+     * fiber of the root.
+     */
+    private function sendsStale(Fiber $fiber): bool
+    {
+        return isset($this->stale[$fiber->id]) || ($fiber === $this->rootFiber && $this->refreshes($fiber));
     }
 
     /**

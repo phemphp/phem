@@ -161,12 +161,14 @@ final class Renderer implements ResetInterface
      * @param string|null $idScope the scope of the stable ids of a push that changes its target in
      *                             place, so that the next push of the target gets the same ids (see
      *                             StableIds), or null for a random scope
+     * @param string|null $streams the id of the component whose handler streams the markup: it gets
+     *                             the `phem:stream` elements of the markup, or null for a push
      */
-    public function detached(Node $markup, ?string $idScope = null): string
+    public function detached(Node $markup, ?string $idScope = null, ?string $streams = null): string
     {
         // A push goes into a page that other pushes changed: a random scope keeps its stable ids
         // apart. The markup of a push gets no events, so its ids do not need to stay the same.
-        $tree = new Tree(detached: true, idScope: $idScope ?? bin2hex(random_bytes(6)));
+        $tree = new Tree(detached: true, idScope: $idScope ?? bin2hex(random_bytes(6)), streams: $streams);
         $tree->begin();
 
         // Its own pass, inside the pass of the page (a push in mount()): the slots of the page
@@ -312,7 +314,7 @@ final class Renderer implements ResetInterface
     {
         $this->notDetached('an event handler');
 
-        return $this->tree?->addHandler($handler, $this->fingerprints->of($handler), $callable);
+        return $this->tree?->addHandler($handler, $this->fingerprints->of($handler), $callable, $this->owner);
     }
 
     /**
@@ -459,6 +461,29 @@ final class Renderer implements ResetInterface
     public function fiberOf(object $instance): ?Fiber
     {
         return $this->tree?->fiberOf($instance);
+    }
+
+    /**
+     * The id of the fiber that gets the chunks of a `phem:stream` element that renders now: the
+     * component of its markup, not the component around it (a `<Bubble>` prints the children of
+     * another component). Null outside a page.
+     *
+     * @param object|null $component the class component of the markup, or null in a function
+     */
+    public function streamFiber(?object $component = null): ?string
+    {
+        if (null === $this->tree) {
+            return null;
+        }
+
+        // The fibers of a detached tree are not in the page.
+        if ($this->tree->detached) {
+            return $this->tree->streams;
+        }
+
+        $fiber = (null !== $component ? $this->tree->fiberOf($component) : null) ?? $this->owner;
+
+        return $fiber?->id;
     }
 
     /**

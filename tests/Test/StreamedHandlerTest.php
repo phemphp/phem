@@ -27,6 +27,8 @@ final class StreamedHandlerTest extends KernelTestCase
 
     // Compiled from tests/Fixtures/app by phemc (PHPStan does not see them).
     private const CHAT = 'App\Ui\Stream\Chat';
+    private const SLOT_CHAT = 'App\Ui\Stream\SlotChat';
+    private const FUNCTION_CHAT = 'App\Ui\Stream\FunctionChat';
     private const WRONG_CANCEL = 'App\Ui\Stream\WrongCancel';
 
     protected static function getKernelClass(): string
@@ -37,7 +39,7 @@ final class StreamedHandlerTest extends KernelTestCase
     public function testRendersTheTargetsAndTheStopButton(): void
     {
         $this->mount(self::CHAT)
-            ->assertSelectorExists('p#answer[data-phem-stream="answer"]')
+            ->assertSelectorExists('p#answer[data-phem-stream$=".answer"]')
             ->assertSelectorExists('button#stop[data-phem-cancel][data-phem-loading][hidden]')
             ->assertSelectorNotExists('button#stop[data-phem-cancel=""]');
     }
@@ -156,6 +158,52 @@ final class StreamedHandlerTest extends KernelTestCase
         $this->expectException(\InvalidArgumentException::class);
 
         $this->mount(self::CHAT)->closeStreamAfter(0);
+    }
+
+    /**
+     * The targets are in the children (one and two components deep), a markup prop and an attribute
+     * of other components, and in a template component.
+     */
+    public function testStreamsToTheMarkupThatAComponentGivesToOtherComponents(): void
+    {
+        foreach ([$this->mount(self::SLOT_CHAT), $this->visit('/slot-stream')] as $tester) {
+            $tester->click('#ask');
+
+            foreach (['answer', 'panel', 'attribute', 'title', 'line', 'dynamic'] as $target) {
+                $tester
+                    ->assertStreamed($target, 'The '.$target)
+                    ->assertStreamed($target, 'The '.$target, in: '#'.$target)
+                    ->assertSelectorExists('#'.$target.':empty');
+            }
+
+            $tester->assertNotStreamed('answer', in: '#note');
+        }
+    }
+
+    public function testAComponentInTheChildrenKeepsItsOwnTarget(): void
+    {
+        foreach ([$this->mount(self::SLOT_CHAT), $this->visit('/slot-stream')] as $tester) {
+            $tester->click('#write')
+                ->assertStreamed('answer', 'A note', in: '#note')
+                ->assertNotStreamed('answer', in: '#answer');
+        }
+    }
+
+    public function testStreamsIntoTheMarkupOfAChunk(): void
+    {
+        foreach ([$this->mount(self::SLOT_CHAT), $this->visit('/slot-stream')] as $tester) {
+            $tester->click('#nested')->assertStreamed('answer', 'Nested');
+        }
+    }
+
+    public function testAFunctionComponentStreamsToTheChildrenOfAnotherComponent(): void
+    {
+        $this->mount(self::FUNCTION_CHAT)->click('#ask')->assertStreamed('answer', 'A function');
+    }
+
+    public function testAPageStreamsToItsOwnTarget(): void
+    {
+        $this->visit('/slot-stream')->click('#greet')->assertStreamed('greeting', 'Hello');
     }
 
     private function assertFails(\Closure $action, string $message): void

@@ -1107,10 +1107,8 @@ impl<'a> Lowerer<'a> {
                     }
 
                     if name == STREAM {
-                        match self.stream_value(*name_span, value, a.span) {
-                            Some(StreamName::Text { text, .. }) => hash.push(format!("{}: {}", php_str(name), php_str(&text))),
-                            Some(StreamName::Expr(c)) => hash.push(format!("{}: {c}", php_str(name))),
-                            None => {}
+                        if let Some(args) = self.stream_args(*name_span, value, a.span) {
+                            hash.push(format!("{}: phem_stream_target({args})", php_str(name)));
                         }
 
                         continue;
@@ -1438,24 +1436,33 @@ impl<'a> Lowerer<'a> {
         }
     }
 
+    /// The arguments of phem_stream() and phem_stream_target(): the name of the target, and `this`
+    /// in a class component. The element belongs to the component of the markup, also when it
+    /// renders in another component (the children of a `<Bubble>`).
+    fn stream_args(&mut self, name_span: Span, value: &AttrValue, span: Span) -> Option<String> {
+        let name = self.stream_name(name_span, value, span)?;
+
+        Some(if self.class.is_some() { format!("{name}, this") } else { name })
+    }
+
     /// The value of `phem:stream`: a text with the name of the target (`phem:stream="answer"`), or
     /// an expression. Only a literal can be checked here. The runtime checks the other values
     /// (`Attributes::streamTarget()`).
-    fn stream_value(&mut self, name_span: Span, value: &AttrValue, span: Span) -> Option<StreamName> {
+    fn stream_name(&mut self, name_span: Span, value: &AttrValue, span: Span) -> Option<String> {
         match value {
-            AttrValue::Quoted { parts, raw, quote } if !has_expr(parts) => {
+            AttrValue::Quoted { parts, .. } if !has_expr(parts) => {
                 let text: String = parts.iter().map(|p| if let StrPart::Lit(s) = p { s.as_str() } else { "" }).collect();
                 self.check_stream_name(&text, span);
-                Some(StreamName::Text { html: format!("{quote}{raw}{quote}"), text })
+                Some(php_str(&text))
             }
-            AttrValue::Quoted { parts, .. } => Some(StreamName::Expr(self.quoted_expr(parts, span))),
+            AttrValue::Quoted { parts, .. } => Some(self.quoted_expr(parts, span)),
             AttrValue::Expr(x) => {
                 let c = self.expr_code(x);
                 if let Some(text) = string_literal(&c) {
                     self.check_stream_name(&text, x.span);
                 }
 
-                Some(StreamName::Expr(c))
+                Some(format!("({c})"))
             }
             AttrValue::None => {
                 self.error(codes::BAD_ATTRIBUTE, format!("`{STREAM}` takes a name"), name_span).help =
@@ -1932,10 +1939,8 @@ impl<'a> Lowerer<'a> {
                 }
 
                 if name == STREAM {
-                    match self.stream_value(*name_span, value, a.span) {
-                        Some(StreamName::Text { html, .. }) => out.push_str(&format!("{ws}data-phem-stream={html}")),
-                        Some(StreamName::Expr(c)) => out.push_str(&format!("{ws}{{{{ phem_stream({c}) }}}}")),
-                        None => {}
+                    if let Some(args) = self.stream_args(*name_span, value, a.span) {
+                        out.push_str(&format!("{ws}{{{{ phem_stream({args}) }}}}"));
                     }
 
                     return;
@@ -2104,6 +2109,11 @@ impl<'a> Lowerer<'a> {
                 }
                 AttrKind::Plain { name, name_span, value } => {
                     let v = match value {
+                        // The target of this component, not of the child that renders it.
+                        _ if name == STREAM => match self.stream_args(*name_span, value, a.span) {
+                            Some(args) => format!("phem_stream_target({args})"),
+                            None => continue,
+                        },
                         AttrValue::None => "true".to_string(),
                         AttrValue::Expr(x) => {
                             let c = if event_name(name).is_some() { self.handler_expr_code(x) } else { self.expr_code(x) };
@@ -3106,12 +3116,6 @@ const KEY_MODIFIERS: &[&str] = &["ctrl", "shift", "alt", "meta", "mod"];
 /// The value of `phem:key`: a static text (as it is in the markup, with its quotes, and as a
 /// text), or a Twig expression.
 enum KeyFilterValue {
-    Text { html: String, text: String },
-    Expr(String),
-}
-
-/// The value of `phem:stream`: a literal name (its HTML and its text), or an expression.
-enum StreamName {
     Text { html: String, text: String },
     Expr(String),
 }

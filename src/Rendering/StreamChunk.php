@@ -15,7 +15,7 @@ namespace Phem\Rendering;
 
 /**
  * A chunk of a `#[Streamed]` handler (see Phem\ReplyStream): text or HTML for the
- * `phem:stream="<target>"` element of a component, at the end of the element or in the place of
+ * `phem:stream="<target>"` element of a component (`data-phem-stream="<fiber>.<target>"`), at the end of the element or in the place of
  * its content.
  *
  * @internal

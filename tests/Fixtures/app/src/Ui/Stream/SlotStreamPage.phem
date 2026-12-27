@@ -1,0 +1,146 @@
+<?phem
+
+namespace App\Ui\Stream;
+
+use Phem\Attribute\{Component, Context, Page, Prop, Provide, State, Streamed};
+use Phem\{Html, Node, Reply};
+
+use function App\Ui\Layout\Document;
+
+// The `phem:stream` elements that a component gives to other components, in their children, their
+// props and their attributes.
+
+// A class component around the children of another component, as the Bubble of Phem\Ui.
+#[Component, Provide]
+final class Box
+{
+    #[State] public int $renders = 0;
+    #[Prop] public ?Html $title = null;
+    #[Prop] public ?Html $children = null;
+    #[Prop(rest: true)] public array $attrs = [];
+
+    public function render(): Node
+    {
+        return <div {{ ...attrs }}>{{ title }}{{ children }}</div>;
+    }
+}
+
+// A function component with its own HTML in the page, because it reads a context.
+#[Component]
+function BoxPanel(#[Context] Box $box, ?Html $children = null, mixed ...$rest): Node
+{
+    return <section {{ ...rest }}>{{ children }}</section>;
+}
+
+// A template component.
+#[Component]
+function Line(string $id): Node
+{
+    return <p id={{ id }} phem:stream="line"></p>;
+}
+
+// It has a target with the name of a target of its parent.
+#[Component]
+final class Note
+{
+    #[Streamed]
+    public function write(Reply $reply): void
+    {
+        $reply->stream->append('answer', 'A note');
+    }
+
+    public function render(): Node
+    {
+        return (
+            <aside>
+                <p id="note" phem:stream="answer"></p>
+                <button id="write" onClick={{ write }}>Write</button>
+            </aside>
+        );
+    }
+}
+
+#[Component]
+final class SlotChat
+{
+    #[State] public string $target = 'dynamic';
+
+    #[Streamed]
+    public function ask(Reply $reply): void
+    {
+        foreach (['answer', 'panel', 'attribute', 'title', 'line', 'dynamic'] as $target) {
+            $reply->stream->append($target, 'The ');
+            $reply->stream->append($target, $target);
+        }
+    }
+
+    // The second chunk goes into the markup of the first one.
+    #[Streamed]
+    public function nested(Reply $reply): void
+    {
+        $reply->stream->append('answer', <Box><BoxPanel><b phem:stream="token"></b></BoxPanel></Box>);
+        $reply->stream->append('token', 'Nested');
+    }
+
+    public function render(): Node
+    {
+        $title = <h2 id="title" phem:stream="title"></h2>;
+
+        return (
+            <div id="chat">
+                <Box>
+                    <Note />
+                    <p id="answer" phem:stream="answer"></p>
+                </Box>
+                <Box title={{ title }}>
+                    <BoxPanel>
+                        <p id="panel" phem:stream="panel"></p>
+                        <Line id="line" />
+                    </BoxPanel>
+                </Box>
+                <Box id="attribute" phem:stream="attribute" />
+                <Box><BoxPanel id="dynamic" phem:stream={{ target }} /></Box>
+                <button id="ask" onClick={{ ask }}>Ask</button>
+                <button id="nested" onClick={{ nested }}>Nested</button>
+            </div>
+        );
+    }
+}
+
+// A handler of a function component: its button and its target are in two other components.
+#[Component]
+function FunctionChat(#[Context] ?Box $box = null): Node
+{
+    $ask = #[Streamed] static function (Reply $reply): void {
+        $reply->stream->append('answer', 'A function');
+    };
+
+    return (
+        <div>
+            <Box><p id="answer" phem:stream="answer"></p></Box>
+            <Box><button id="ask" onClick={{ ask }}>Ask</button></Box>
+        </div>
+    );
+}
+
+// Two chats, and the target of the page itself: it is in the document.
+#[Page('/slot-stream')]
+final class SlotStreamPage
+{
+    #[Streamed]
+    public function greet(Reply $reply): void
+    {
+        $reply->stream->append('greeting', 'Hello');
+    }
+
+    public function render(): Node
+    {
+        return (
+            <Document>
+                <p id="greeting" phem:stream="greeting"></p>
+                <button id="greet" onClick={{ greet }}>Greet</button>
+                <SlotChat />
+            </Document>
+        );
+    }
+}

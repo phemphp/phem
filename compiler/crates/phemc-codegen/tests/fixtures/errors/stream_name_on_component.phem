@@ -1,0 +1,5 @@
+<?phem // expect: E032
+use Phem\Attribute\Component;
+#[Component]
+function Box(mixed ...$rest) { return <div {{ ...rest }} />; }
+function App() { return <Box phem:stream="the answer" />; }

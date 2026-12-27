@@ -435,6 +435,12 @@ fn emit_file(input: &SourceInput, lexed: &Lexed, info: &FileInfo, reg: &Registry
         if class.is_some() && (lowerer.calls_methods || content.contains("phem_bind(") || content.contains("phem_bound(") || content.contains("phem_error(") || content.contains("phem_feed(")) && !vars.iter().any(|v| v.starts_with("'this' =>")) {
             vars.push("'this' => $this".to_string());
         }
+
+        // A `phem:stream` element also gives its component. A static method has none.
+        if class.is_some() && (content.contains("phem_stream(") || content.contains("phem_stream_target(")) && !vars.iter().any(|v| v.starts_with("'this' =>")) {
+            vars.push("'this' => $this ?? null".to_string());
+        }
+
         let newlines = m.span.text(src).matches('\n').count();
         let call = format!("new \\Phem\\Element({}, [{}]){}", php_str(&name), vars.join(", "), "\n".repeat(newlines));
         edits.push((m.span, call));

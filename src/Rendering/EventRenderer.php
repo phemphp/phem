@@ -294,7 +294,7 @@ final class EventRenderer
 
     /**
      * The stream of a handler call: its chunks go to the component of the handler (the object of
-     * its closure, as a closure prop of a child), or nowhere for a handler without #[Streamed].
+     * its closure, as a closure prop of a child, or the component of the markup), or nowhere for a handler without #[Streamed].
      * $streams tells whether the response of the event sent its headers before the handlers.
      */
     private function stream(Tree $tree, string $handler, \Closure $closure, ?StreamOutput $output, bool $streams): ReplyStream
@@ -306,9 +306,9 @@ final class EventRenderer
         }
 
         $object = $function->getClosureThis();
-        $fiber = (null !== $object ? $tree->fiberOf($object)?->id : null) ?? PathScope::fiberOf($handler);
+        $fiber = (null !== $object ? $tree->fiberOf($object)?->id : null) ?? $tree->handlerOwner($handler);
 
-        return new ReplyStream($output, $fiber, fn (Node $markup): string => $this->renderer->detached($markup), $name);
+        return new ReplyStream($output, $fiber, fn (Node $markup): string => $this->renderer->detached($markup, streams: $fiber), $name);
     }
 
     /**

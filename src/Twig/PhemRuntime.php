@@ -36,7 +36,7 @@ use Twig\Template;
 
 /**
  * The Twig runtime of the compiled templates: `{% phem_component %}`, `phem_on()`, `phem_loading()`,
- * `phem_progress()`, `phem_cancel()`, `phem_bind()`, `phem_error()`, `phem_class()`, `phem_attrs()`, `phem_head`
+ * `phem_progress()`, `phem_cancel()`, `phem_stream()`, `phem_bind()`, `phem_error()`, `phem_class()`, `phem_attrs()`, `phem_head`
  * and `head()`.
  */
 final class PhemRuntime implements RuntimeExtensionInterface, ResetInterface
@@ -263,6 +263,31 @@ final class PhemRuntime implements RuntimeExtensionInterface, ResetInterface
         return $this->handlerScope('cancel', $handler, false);
     }
 
+    /**
+     * `phem:stream="answer"` → `data-phem-stream="<fiber>.answer"`: the element gets the chunks
+     * that a #[Streamed] handler of its component sends to `answer` (see Phem\ReplyStream).
+     */
+    public function stream(mixed $target, ?object $component = null): Markup
+    {
+        return Attributes::streamTarget($this->streamTarget($target, $component));
+    }
+
+    /**
+     * `<Bubble phem:stream="answer">` → the target with the fiber id of the component of the
+     * markup (`this`), so the element of the child gets the chunks of this component. A target that
+     * has its fiber id stays the same, and stream() refuses a value that is not a name.
+     */
+    public function streamTarget(mixed $target, ?object $component = null): mixed
+    {
+        if (!\is_string($target) || !Attributes::isStreamName($target)) {
+            return $target;
+        }
+
+        $fiber = $this->renderer->streamFiber($component);
+
+        return null !== $fiber ? $fiber.'.'.$target : $target;
+    }
+
     private function handlerScope(string $name, mixed $handler, bool $hidden = true): Markup
     {
         if (null === $handler || false === $handler) {
@@ -448,6 +473,7 @@ final class PhemRuntime implements RuntimeExtensionInterface, ResetInterface
                 'phem:loading' === $name => $this->loading($value),
                 'phem:progress' === $name => $this->progress($value),
                 'phem:cancel' === $name => $this->cancel($value),
+                'phem:stream' === $name => $this->stream($value),
                 'phem:bind' === $name => throw new \InvalidArgumentException('"phem:bind" cannot come from a spread: write it on the element, with the name of a #[State] property.'),
                 'phem:error' === $name => throw new \InvalidArgumentException('"phem:error" cannot come from a spread: write it on the element, with the name of a #[State] property.'),
                 'phem:feed' === $name => throw new \InvalidArgumentException('"phem:feed" cannot come from a spread: write it on the element, with the name of a Feed property.'),

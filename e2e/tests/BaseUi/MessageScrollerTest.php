@@ -110,7 +110,7 @@ final class MessageScrollerTest extends BaseUiTestCase
 
         foreach ([2, 4] as $count) {
             $ask->click();
-            expect($demo->locator('[data-slot="message-scroller-item"]:not([data-phem-stream])'))->toHaveCount($count, ['timeout' => 15_000]);
+            expect($demo->locator('[data-slot="message-scroller-item"]:not(:has([data-phem-stream]))'))->toHaveCount($count, ['timeout' => 15_000]);
         }
 
         self::assertTrue(self::atEnd($viewport));

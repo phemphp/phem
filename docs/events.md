@@ -410,7 +410,7 @@ final class ChatBox
 }
 ```
 
-Each `append('answer', $token)` goes to the browser right away and lands at the end of the `phem:stream="answer"` element of the same component. While chunks arrive, the element has `aria-busy="true"`, and the browser dispatches `phem:chunk` on it (with `detail.handler` and `detail.target`), so a script can keep a chat log scrolled to the bottom.
+Each `append('answer', $token)` goes to the browser right away and lands at the end of the component's `phem:stream="answer"` element. While chunks arrive, the element has `aria-busy="true"`, and the browser dispatches `phem:chunk` on it (with `detail.handler` and `detail.target`), so a script can keep a chat log scrolled to the bottom.
 
 When the handler returns, the event ends as any other: the component renders again and the page morphs. The `answer` paragraph is empty in that render, and the new `<li>` shows the full text. Every `phem:stream` element that got a chunk goes back to its server render, even when the handler changed nothing else in the component. So keep the final result in the state or the database, and treat the streamed text as a preview of it.
 
@@ -433,10 +433,20 @@ public function import(Reply $reply): void
 <p phem:stream="progress"></p>
 ```
 
+The element can also be inside another component. It belongs to the component that writes the markup, so `ChatBox` can stream its answer into a [`Bubble`](ui.md):
+
+```php
+<Bubble variant="muted">
+    <BubbleContent phem:stream="answer" />
+</Bubble>
+```
+
+On a component's tag, `phem:stream` is an attribute like any other: `BubbleContent` puts it on its element with `{{ ...rest }}`.
+
 A few rules keep this predictable:
 
 - The handler needs `#[Streamed]`. The response's headers go out before the handler runs, so Phem has to know in advance. Without it, `$reply->stream` throws a `LogicException`.
-- A target name has letters, digits, `_` and `-`, and starts with a letter. The chunk goes to the element in the handler's own component, not in a child component, so two `ChatBox` instances on a page don't mix their answers.
+- A target name has letters, digits, `_` and `-`, and starts with a letter. The chunk goes to the element that the handler's own component writes, not to one that a child component writes in its own `render()`, so two `ChatBox` instances on a page don't mix their answers.
 - The event holds the queue until its answer: other events of the page wait, as they do for any slow handler. `phem:loading`, `phem:lock` and the form's lock last until the answer too.
 - `data-phem-timeout-value` on `<Root>` counts the time between two chunks, not the whole stream. A handler that keeps sending can run longer than the timeout. The PHP time limit restarts at each chunk as well.
 - If the handler throws after some chunks, each `phem:stream` element gets its old content back and the page shows the usual error (see [Handle failed events](failed-events.md)). A `403` or a `429` behaves as it does without a stream.

@@ -63,6 +63,38 @@ final class StreamTest extends E2eTestCase
         expect($page->locator('#log li'))->toHaveCount(0);
     }
 
+    public function testTheChunksGoToTheChildrenOfOtherComponents(): void
+    {
+        $page = $this->visit('/stream');
+        self::assertResponseIsSuccessful();
+        $page->evaluate('() => { window.seen = {}; addEventListener("phem:chunk", (e) => { for (const id of ["one", "two"]) window.seen[id] = document.getElementById(id).textContent }) }');
+        $page->evaluate('() => { window.done = []; addEventListener("phem:done", (e) => window.done.push(e.detail.ok)) }');
+
+        $page->locator('#framed')->click();
+        $page->waitForFunction('() => window.done.length === 1');
+
+        self::assertSame(['one' => 'Marie Curie1867', 'two' => 'Marie Curie'], $page->evaluate('() => window.seen'));
+        self::assertSame([true], $page->evaluate('() => window.done'));
+        // The morph shows the server render of the children again.
+        self::assertSame(['', ''], $page->evaluate('() => ["one", "two"].map((id) => document.getElementById(id).innerHTML)'));
+        expect($page->locator('#one'))->not()->toHaveAttribute('aria-busy', 'true');
+    }
+
+    public function testAPageStreamsToItsOwnElement(): void
+    {
+        $page = $this->visit('/stream');
+        self::assertResponseIsSuccessful();
+        $page->evaluate('() => { window.seen = []; addEventListener("phem:chunk", (e) => window.seen.push(e.target.textContent)) }');
+        $page->evaluate('() => { window.done = []; addEventListener("phem:done", (e) => window.done.push(e.detail.ok)) }');
+
+        $page->locator('#greet')->click();
+        $page->waitForFunction('() => window.done.length === 1');
+
+        self::assertSame(['Hello'], $page->evaluate('() => window.seen'));
+        self::assertSame([true], $page->evaluate('() => window.done'));
+        self::assertSame('', $page->evaluate('() => document.getElementById("greeting").innerHTML'));
+    }
+
     public function testAnErrorAfterAChunkPutsTheOldContentBack(): void
     {
         $page = $this->visit('/stream');
