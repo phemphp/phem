@@ -54,10 +54,11 @@ The extension uses the Phem grammar (`editors/tree-sitter-phem/`, see its README
 `extension.toml` pins a commit of this repository. After a change of the grammar, change the
 `commit` to a commit on `main` that has the change.
 
-The queries in `languages/phem/` are copies of the queries of the
-[Zed PHP extension](https://github.com/zed-extensions/php) (Apache-2.0), without the PHPDoc
-injection, and the queries of the markup and the Twig code after them. Zed uses the last pattern
-that matches a node, so a general pattern comes before a specific pattern. The
+The queries in `languages/phem/` are copies of the queries of the [Zed PHP
+extension](https://github.com/zed-extensions/php) (Apache-2.0), without the PHPDoc injection, and
+the queries of the markup and the Twig code after them. Each file names this source, and
+`LICENSE-APACHE` is the license of these parts. The rest of the extension is MIT (`LICENSE`). Zed
+uses the last pattern that matches a node, so a general pattern comes before a specific pattern. The
 `[jsx_tag_auto_close]` section of `config.toml` gives the node types of the markup to the closing
 tag feature of Zed.
 
@@ -84,10 +85,11 @@ docker run --rm -v "$PWD/editors/zed:/ext" -w /ext rust:1-bookworm \
 
 ## Release
 
-The [Zed extension registry](https://github.com/zed-industries/extensions) publishes the
-extensions. The extension has the `path` `editors/zed` in this repository. A release is a PR to
-the registry that changes the submodule commit and the `version` of `phem` in `extensions.toml`.
-Increase `version` in `extension.toml` and in `Cargo.toml` first, and add the changes to
-`CHANGELOG.md`. The extension runs the `vendor/bin/phemc` of the project, so a change of the
-language server doesn't need a new version: only a change in `editors/zed/` does. Publish the
-first version after the phem release that documents it (see `docs/releasing.md`).
+The [Zed extension registry](https://github.com/zed-industries/extensions) publishes the extensions.
+The extension has the `path` `editors/zed` in this repository. A release is a PR to the registry
+that changes the submodule commit and the `version` of `phem` in `extensions.toml`. Increase
+`version` in `extension.toml` and in `Cargo.toml` first, and add the changes to `CHANGELOG.md`. When
+the registry has the first version, change the install steps in `docs/editors.md`. The extension
+runs the `vendor/bin/phemc` of the project, so a change of the language server doesn't need a new
+version: only a change in `editors/zed/` does. Publish the first version after the phem release that
+documents it (see `docs/releasing.md`).

@@ -1,3 +1,7 @@
+; Based on the PHP extension for Zed (https://github.com/zed-extensions/php),
+; Copyright 2022 - 2025 Zed Industries, Inc., Apache License 2.0 (https://www.apache.org/licenses/LICENSE-2.0).
+; Changed for the Phem language.
+
 (function_definition
   body: (_
     "{"

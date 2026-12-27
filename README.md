@@ -73,7 +73,7 @@ use it:
   [Phem plugin](https://plugins.jetbrains.com/plugin/36117-phem) from the JetBrains Marketplace
   (Settings > Plugins > Marketplace, search for "Phem"). It runs the bundled server with
   Node.js, or a native `phemc` binary.
-- [Zed](editors/zed/README.md): install the Phem extension from the Zed extensions. It runs
+- [Zed](editors/zed/README.md): install the Phem extension from a clone of this repository (see [Zed](docs/editors.md#zed)). It runs
   `vendor/bin/phemc lsp` of your app.
 - [Claude Code](editors/claude-code/README.md): the plugin runs `vendor/bin/phemc lsp` and
   `phemc mcp` of your app, checks each `.phem` file that Claude writes, and gives Claude the

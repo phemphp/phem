@@ -8,6 +8,9 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- Docs: [Editor support](docs/editors.md#zed) shows how to install the Zed extension from a clone, because Zed's
+  registry does not have it yet. The parts of the extension that come from the PHP extension of Zed have their
+  Apache-2.0 notice.
 - Fix: the Tree-sitter grammar (Zed, Neovim, Helix) read a heredoc or a nowdoc of a `.phem` file with a memory
   error, and it could crash the editor. The Zed extension pins the fixed grammar.
 - The Grammar workflow runs `make test-grammar` when a `.phem` file, the grammar or the Zed queries change.
