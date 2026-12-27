@@ -744,7 +744,9 @@ export default class PhemSelectController extends Controller {
     const at = text.getBoundingClientRect()
     const box = popup.getBoundingClientRect()
     const y = v.top + v.height / 2 - (at.top + at.height / 2)
-    const left = clamp(v.left - at.left, PADDING - box.left, view.width - PADDING - box.width - box.left)
+    // The two texts start at the same edge: the right one in a right-to-left popup.
+    const start = getComputedStyle(text).direction === "rtl" ? v.right - at.right : v.left - at.left
+    const left = clamp(start, PADDING - box.left, view.width - PADDING - box.width - box.left)
     style.setProperty("top", `${y}px`)
     style.setProperty("left", `${left}px`)
     style.setProperty("--transform-origin", `${Math.round(v.left + v.width / 2 - left - box.left)}px ${Math.round(at.top - box.top + at.height / 2)}px`)

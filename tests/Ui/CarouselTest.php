@@ -36,8 +36,8 @@ final class CarouselTest extends UiTestCase
             ->assertSelectorCount(3, '[data-slot="carousel-track"] > div[data-slot="carousel-item"][data-phem-carousel-target="item"][role="group"][aria-roledescription="slide"][class~="basis-full"][class~="snap-center"][class~="ps-(--carousel-gap)"][class~="-scroll-ms-(--carousel-gap)"]')
             // The buttons are Buttons, with the label of the app and a caret that turns in a
             // right-to-left carousel.
-            ->assertSelectorExists('button[data-slot="carousel-previous"][type="button"][data-phem-carousel-target="previous"][aria-label="Previous slide"][class~="absolute"][class~="-start-12"][class~="rounded-full"][class~="size-control"]:not([class~="rounded-control"]):not([class~="h-control"]) > svg[aria-hidden="true"][class~="rtl:rotate-180"]')
-            ->assertSelectorExists('button[data-slot="carousel-next"][type="button"][data-phem-carousel-target="next"][aria-label="Next slide"][class~="absolute"][class~="-end-12"] > svg[aria-hidden="true"][class~="rtl:rotate-180"]');
+            ->assertSelectorExists('button[data-slot="carousel-previous"][type="button"][data-phem-carousel-target="previous"][aria-label="Previous slide"][class~="absolute"][class~="-start-12"][class~="rounded-full"][class~="size-control"]:not([class~="rounded-control"]):not([class~="h-control"]) > svg[aria-hidden="true"][class~="[&:dir(rtl)]:rotate-180"]')
+            ->assertSelectorExists('button[data-slot="carousel-next"][type="button"][data-phem-carousel-target="next"][aria-label="Next slide"][class~="absolute"][class~="-end-12"] > svg[aria-hidden="true"][class~="[&:dir(rtl)]:rotate-180"]');
 
         // A default value has no attribute.
         foreach (self::VALUES as $value) {
@@ -74,7 +74,7 @@ final class CarouselTest extends UiTestCase
             ->assertSelectorExists('#track[data-slot="carousel-track"][class~="flex-col"][class~="-mt-(--carousel-gap)"][class~="h-[270px]"]:not([class~="-ms-(--carousel-gap)"])')
             ->assertSelectorCount(3, '[data-slot="carousel-item"][class~="basis-1/2"][class~="snap-start"][class~="pt-(--carousel-gap)"][class~="-scroll-mt-(--carousel-gap)"]:not([class~="basis-full"]):not([class~="ps-(--carousel-gap)"])')
             // The carets of the axis, with no rotation. The children replace a caret.
-            ->assertSelectorExists('[data-slot="carousel-previous"][class~="-top-12"]:not([class~="-start-12"]) > svg:not([class~="rtl:rotate-180"])')
+            ->assertSelectorExists('[data-slot="carousel-previous"][class~="-top-12"]:not([class~="-start-12"]) > svg:not([class~="[&:dir(rtl)]:rotate-180"])')
             ->assertSelectorExists('[data-slot="carousel-next"][class~="-bottom-12"]:not(:has(svg))')
             ->assertSelectorTextContains('[data-slot="carousel-next"]', 'Down');
     }

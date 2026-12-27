@@ -255,14 +255,14 @@ function CommandItem(
 /**
  * The shortcut of a command, at its end. It only shows the keys, and the filter does not search them.
  * With `phem:shortcut` on the CommandItem, the keys also run the command while it is visible: in a
- * CommandDialog, only while the dialog is open.
+ * CommandDialog, only while the dialog is open. The keys are always from left to right.
  *
  * @param ?Html $children The text of the shortcut (`⌘P`), or a Kbd.
  */
 #[Component]
 function CommandShortcut(?Html $children = null, mixed ...$rest): Node
 {
-    return <span data-slot="command-shortcut" data-phem-combobox-aside className={{ classes('ms-auto text-xs tracking-widest text-muted-foreground group-data-highlighted/command-item:text-inherit') }} {{ ...rest }}>{{ children }}</span>;
+    return <span data-slot="command-shortcut" data-phem-combobox-aside className={{ classes('ms-auto text-xs tracking-widest text-muted-foreground group-data-highlighted/command-item:text-inherit') }} {{ ...rest }}><bdi dir="ltr">{{ children }}</bdi></span>;
 }
 
 /** A line between two groups. It shows only between two groups with a command that matches. */

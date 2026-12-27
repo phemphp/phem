@@ -63,7 +63,7 @@ final class Style
     public const string TOOLBAR_BUTTON = 'flex h-control min-w-control items-center justify-center gap-2 rounded-control border-0 bg-transparent px-3 font-[inherit] text-sm leading-none whitespace-nowrap font-normal text-foreground select-none hover:bg-accent active:not-data-disabled:not-data-pressed:bg-accent-active data-pressed:bg-primary data-pressed:text-primary-foreground data-pressed:hover:bg-primary data-pressed:hover:text-primary-foreground focus-visible:bg-transparent focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring data-disabled:text-disabled-foreground data-disabled:opacity-(--disabled-opacity) data-disabled:pointer-events-none';
 
     /** A link or a trigger of a navigation menu in a content: a card with a title and a description. */
-    public const string NAVIGATION_CARD = 'relative block h-full w-full border-0 bg-transparent p-2 text-left text-sm font-normal text-inherit no-underline hover:bg-accent focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-ring';
+    public const string NAVIGATION_CARD = 'relative block h-full w-full border-0 bg-transparent p-2 text-start text-sm font-normal text-inherit no-underline hover:bg-accent focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-ring';
 
     /** The button of a Questionnaire that goes on: the main action. */
     public const string QUESTIONNAIRE_ACTION = 'border-primary bg-primary text-primary-foreground hover:bg-primary/90 active:not-data-disabled:not-aria-disabled:bg-primary/80 focus-visible:outline-offset-2 [&[hidden]]:hidden';

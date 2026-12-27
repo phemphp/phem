@@ -8,7 +8,8 @@ use Phem\{Bound, Html, Node};
 /**
  * One input for each character of a code: Base UI OTPField.Root, on the `phem-otp-field`
  * controller. Put one OTPFieldInput in it for each character. With a `name` (or `phem:bind`), a
- * hidden input keeps the full code for the form.
+ * hidden input keeps the full code for the form. The code is always from left to right: for another
+ * order, set `dir`.
  *
  * @param ?string $defaultValue The code that the field has at first.
  * @param string $validationType The characters that the inputs take: `numeric` (digits), `alpha` (A
@@ -45,6 +46,7 @@ function OTPField(
     return (
         <div
             data-slot="otp-field"
+            dir="ltr"
             data-controller="phem-otp-field"
             data-phem-otp-field-value-value={{ current }}
             data-phem-otp-field-validation-type-value={{ 'numeric' == validationType ? null : validationType }}
@@ -54,7 +56,7 @@ function OTPField(
             data-phem-otp-field-disabled-value={{ disabled ? 'true' : null }}
             data-phem-otp-field-read-only-value={{ readOnly ? 'true' : null }}
             data-phem-otp-field-required-value={{ required ? 'true' : null }}
-            className={{ classes('flex w-full gap-2') }}
+            className={{ classes('flex w-fit max-w-full gap-2') }}
             {{ ...rest }}
         >
             {{ children }}

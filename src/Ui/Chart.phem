@@ -333,7 +333,7 @@ function ChartMarks(#[Context] Chart $chart): Node
                 </div>
             {% endif %}
             {% if lines %}
-                <svg aria-hidden="true" viewBox="0 0 100 100" preserveAspectRatio="none" className={{ ['absolute inset-0 size-full forced-color-adjust-none rtl:-scale-x-100', overflow] }}>
+                <svg aria-hidden="true" viewBox="0 0 100 100" preserveAspectRatio="none" className={{ ['absolute inset-0 size-full forced-color-adjust-none [&:dir(rtl)]:-scale-x-100', overflow] }}>
                     {% for area in areas %}<path data-slot="chart-area" d={{ area.path }} style={{ area.style }} className="fill-(--chart-color) opacity-15" />{% endfor %}
                     {% for line in lines %}<path data-slot="chart-line" d={{ line.path }} style={{ line.style }} vector-effect="non-scaling-stroke" className="fill-none stroke-(--chart-color) stroke-2 [stroke-linecap:round] [stroke-linejoin:round]" />{% endfor %}
                 </svg>
@@ -420,7 +420,7 @@ function ChartXAxis(#[Context] Chart $chart, ?string $field = null, mixed ...$re
 
     return (
         <div data-slot="chart-x-axis" aria-hidden="true" className={{ classes('relative col-start-2 row-start-3 mt-2 h-lh text-muted-foreground tabular-nums') }} {{ ...rest }}>
-            {% for label in labels %}<span style={{ label.style }} className="absolute top-0 -translate-x-1/2 overflow-hidden whitespace-nowrap rtl:translate-x-1/2">{% if label.isNumber %}<bdi dir="ltr">{{ label.text }}</bdi>{% else %}{{ label.text }}{% endif %}</span>{% endfor %}
+            {% for label in labels %}<span style={{ label.style }} className="absolute top-0 -translate-x-1/2 overflow-hidden whitespace-nowrap [&:dir(rtl)]:translate-x-1/2">{% if label.isNumber %}<bdi dir="ltr">{{ label.text }}</bdi>{% else %}{{ label.text }}{% endif %}</span>{% endfor %}
         </div>
     );
 }

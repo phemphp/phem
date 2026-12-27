@@ -195,8 +195,8 @@ function CheckboxGroupParentDemo(): Node
     ];
 
     return (
-        <CheckboxGroup aria-labelledby="parent-apples" allValues={{ apples|keys }} className="ml-4">
-            <label id="parent-apples" className="-ml-4 flex items-center gap-2 text-sm">
+        <CheckboxGroup aria-labelledby="parent-apples" allValues={{ apples|keys }} className="ms-4">
+            <label id="parent-apples" className="-ms-4 flex items-center gap-2 text-sm">
                 <Checkbox parent>
                     <CheckboxIndicator />
                 </Checkbox>
@@ -231,8 +231,8 @@ function CheckboxGroupNestedDemo(): Node
     ];
 
     return (
-        <CheckboxGroup aria-labelledby="user-permissions" allValues={{ ['view-dashboard', 'manage-users', 'access-reports'] }} className="ml-4">
-            <label id="user-permissions" className="-ml-4 flex items-center gap-2 text-sm">
+        <CheckboxGroup aria-labelledby="user-permissions" allValues={{ ['view-dashboard', 'manage-users', 'access-reports'] }} className="ms-4">
+            <label id="user-permissions" className="-ms-4 flex items-center gap-2 text-sm">
                 <Checkbox parent>
                     <CheckboxIndicator />
                 </Checkbox>
@@ -250,8 +250,8 @@ function CheckboxGroupNestedDemo(): Node
                 </Checkbox>
                 Access Reports
             </label>
-            <CheckboxGroup value="manage-users" aria-labelledby="manage-users-caption" allValues={{ users|keys }} className="ml-4">
-                <label id="manage-users-caption" className="-ml-4 flex items-center gap-2 text-sm">
+            <CheckboxGroup value="manage-users" aria-labelledby="manage-users-caption" allValues={{ users|keys }} className="ms-4">
+                <label id="manage-users-caption" className="-ms-4 flex items-center gap-2 text-sm">
                     <Checkbox parent>
                         <CheckboxIndicator />
                     </Checkbox>

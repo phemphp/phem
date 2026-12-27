@@ -183,7 +183,7 @@ final class OverlaysTest extends UiTestCase
             ->assertSelectorExists('[data-slot="menu-submenu-trigger"][class~="ps-4"][class~="pe-2"][class~="text-start"]')
             ->assertSelectorNotExists('[role^="menuitem"][class~="text-left"]')
             // The caret of a submenu points to the submenu.
-            ->assertSelectorExists('[data-slot="menu-submenu-trigger"] > svg[class~="rtl:rotate-180"]');
+            ->assertSelectorExists('[data-slot="menu-submenu-trigger"] > svg[class~="[&:dir(rtl)]:rotate-180"]');
     }
 
     public function testAMenuHasDetachedTriggersAViewportAndAFilter(): void

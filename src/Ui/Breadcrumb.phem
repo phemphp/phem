@@ -88,7 +88,7 @@ function BreadcrumbPage(?Html $children = null, mixed ...$rest): Node
 #[Component]
 function BreadcrumbSeparator(?Html $children = null, mixed ...$rest): Node
 {
-    return <li data-slot="breadcrumb-separator" role="presentation" aria-hidden="true" className={{ classes('[&>svg]:size-3.5') }} {{ ...rest }}>{{ children ? children : <CaretRightIcon className="rtl:rotate-180" /> }}</li>;
+    return <li data-slot="breadcrumb-separator" role="presentation" aria-hidden="true" className={{ classes('[&>svg]:size-3.5') }} {{ ...rest }}>{{ children ? children : <CaretRightIcon className="[&:dir(rtl)]:rotate-180" /> }}</li>;
 }
 
 /**

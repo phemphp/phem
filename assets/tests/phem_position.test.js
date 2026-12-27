@@ -69,6 +69,19 @@ describe("place()", () => {
     expect(at()).toEqual({ left: "296px", top: "340px" })
   })
 
+  it("mirrors the align and its offset in a right-to-left page", () => {
+    document.documentElement.setAttribute("dir", "rtl")
+
+    place(anchor, popup, { side: "bottom", align: "start", alignOffset: 4 })
+    expect(at().left).toBe("296px")
+
+    place(anchor, popup, { side: "bottom", align: "end", alignOffset: 4 })
+    expect(at().left).toBe("404px")
+
+    place(anchor, popup, { side: "bottom", align: "center", alignOffset: 4 })
+    expect(at().left).toBe("346px")
+  })
+
   it("places the popup on each side", () => {
     place(anchor, popup, { side: "top" })
     expect(at()).toEqual({ left: "350px", top: "200px" })

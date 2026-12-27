@@ -123,7 +123,7 @@ function ProgressValue(#[Context] Progress $progress, ?Html $children = null, mi
     $state = $progress->state();
     $text = $progress->text();
 
-    return <span data-slot="progress-value" aria-hidden="true" className={{ classes('text-right text-sm text-foreground') }} {{ ...state }} {{ ...rest }}>{{ children ?? text }}</span>;
+    return <span data-slot="progress-value" aria-hidden="true" className={{ classes('text-end text-sm text-foreground') }} {{ ...state }} {{ ...rest }}>{{ children ?? text }}</span>;
 }
 
 /**

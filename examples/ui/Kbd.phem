@@ -62,11 +62,11 @@ function KbdButtonDemo(): Node
 {
     return (
         <div className="flex flex-wrap items-center gap-2">
-            <Button className="pr-2">
+            <Button className="pe-2">
                 Accept
                 <Kbd>⏎</Kbd>
             </Button>
-            <Button className="pr-2">
+            <Button className="pe-2">
                 Cancel
                 <Kbd>Esc</Kbd>
             </Button>
@@ -115,8 +115,8 @@ function KbdInputDemo(): Node
 {
     return (
         <div className="relative w-64">
-            <Input aria-label="Search" placeholder="Search…" className="w-full pr-12" />
-            <KbdGroup className="pointer-events-none absolute inset-y-0 right-2 my-auto h-5">
+            <Input aria-label="Search" placeholder="Search…" className="w-full pe-12" />
+            <KbdGroup className="pointer-events-none absolute inset-y-0 end-2 my-auto h-5">
                 <Kbd>⌘</Kbd>
                 <Kbd>K</Kbd>
             </KbdGroup>

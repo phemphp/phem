@@ -73,7 +73,7 @@ function CollapsibleTrigger(#[Context] Collapsible $collapsible, ?Html $children
         <Button
             data-slot="collapsible-trigger"
             disabled={{ disabled }}
-            className={{ classes('group justify-between pl-3 pr-2') }}
+            className={{ classes('group justify-between ps-3 pe-2') }}
             {{ ...trigger }}
             {{ ...rest }}
         >

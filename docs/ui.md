@@ -154,6 +154,30 @@ services:
 
 See the [tempest/highlight docs](https://github.com/tempestphp/highlight) for its languages and how to write one. Its markers for emphasis and diffs, such as `{+ added +}`, have no effect here: a code block always shows your code as it is. To mark lines, use `lineVariants`.
 
+## Support Right-to-Left Languages
+
+For a language such as Arabic or Hebrew, set the native `dir` attribute on `<html>`. There's no provider component:
+
+```php
+<html lang="ar" dir="rtl">
+```
+
+The components mirror their layout, icons, popups and arrow keys. For example, ArrowLeft opens a submenu, and a slider starts on the right. You can also set `dir` on one part of a page: `<Carousel dir="rtl">` in an English page, or `<div dir="ltr">` in an Arabic one.
+
+Some parts don't mirror:
+
+- `left` and `right` always mean that side of the screen. A sidebar stays on the left until you set `side="right"`, and the same goes for the `swipeDirection` of a drawer and the `side` of a popup. For a popup, use `inline-start` or `inline-end` to follow the text.
+- Toasts stay at the bottom right.
+- Code blocks, one-time codes and keyboard shortcuts read from left to right. Set `dir` on an `OTPField` to change its order.
+
+If your app has both directions, choose the side from the locale:
+
+```php
+<Drawer swipeDirection={{ rtl ? 'left' : 'right' }}>...</Drawer>
+```
+
+In your own `className`, use the logical Tailwind classes, such as `ps-4`, `me-2`, `end-0` and `text-start`, in place of `pl-4`, `mr-2`, `right-0` and `text-left`. Flip an icon that points to a side with `rtl:rotate-180`.
+
 ## Draw a Chart
 
 The [Chart](https://phem.dev/ui/chart/) is drawn on the server, so the page loads no chart library and the chart shows before any script runs. Give it your rows, the key that names each row, and the keys of the numbers:

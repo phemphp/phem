@@ -144,7 +144,7 @@ function TableHead(#[Context] Table $table, ?string $sortKey = null, Align $alig
             scope="col"
             aria-sort={{ direction ? direction.aria : null }}
             data-sorted={{ direction ? direction.aria : null }}
-            className={{ classes('h-10 px-2 align-middle font-medium whitespace-nowrap text-muted-foreground [&:has([data-slot=checkbox])]:pr-0', text) }}
+            className={{ classes('h-10 px-2 align-middle font-medium whitespace-nowrap text-muted-foreground [&:has([data-slot=checkbox])]:pe-0', text) }}
             {{ ...rest }}
         >
             {% if sortable %}
@@ -192,7 +192,7 @@ function TableCell(bool $header = false, Align $align = Align::Start, ?Html $chi
             data-slot="table-cell"
             tag={{ header ? 'th' : 'td' }}
             scope={{ header ? 'row' : null }}
-            className={{ classes('p-2 align-middle font-normal whitespace-nowrap [&:has([data-slot=checkbox])]:pr-0', text) }}
+            className={{ classes('p-2 align-middle font-normal whitespace-nowrap [&:has([data-slot=checkbox])]:pe-0', text) }}
             {{ ...rest }}
         >
             {{ children }}

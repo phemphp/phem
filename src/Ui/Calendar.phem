@@ -614,14 +614,14 @@ function CalendarPrevious(#[Context] Calendar $calendar, ?Html $children = null,
     if (!$disabled && !$calendar->inBrowser()) {
         return (
             <button data-slot="calendar-previous" type="button" aria-label={{ calendar.previousLabel }} onClick={{ calendar.show(month) }} phem:lock className={{ classes(look) }} {{ ...rest }}>
-                {% if children is not null %}{{ children }}{% else %}<CaretLeftIcon className="rtl:rotate-180" />{% endif %}
+                {% if children is not null %}{{ children }}{% else %}<CaretLeftIcon className="[&:dir(rtl)]:rotate-180" />{% endif %}
             </button>
         );
     }
 
     return (
         <button data-slot="calendar-previous" type="button" data-phem-calendar-target="previous" aria-label={{ calendar.previousLabel }} aria-disabled={{ disabled ? 'true' : null }} data-disabled={{ disabled ? '' : null }} className={{ classes(look) }} {{ ...rest }}>
-            {% if children is not null %}{{ children }}{% else %}<CaretLeftIcon className="rtl:rotate-180" />{% endif %}
+            {% if children is not null %}{{ children }}{% else %}<CaretLeftIcon className="[&:dir(rtl)]:rotate-180" />{% endif %}
         </button>
     );
 }
@@ -643,14 +643,14 @@ function CalendarNext(#[Context] Calendar $calendar, ?Html $children = null, mix
     if (!$disabled && !$calendar->inBrowser()) {
         return (
             <button data-slot="calendar-next" type="button" aria-label={{ calendar.nextLabel }} onClick={{ calendar.show(month) }} phem:lock className={{ classes(look) }} {{ ...rest }}>
-                {% if children is not null %}{{ children }}{% else %}<CaretRightIcon className="rtl:rotate-180" />{% endif %}
+                {% if children is not null %}{{ children }}{% else %}<CaretRightIcon className="[&:dir(rtl)]:rotate-180" />{% endif %}
             </button>
         );
     }
 
     return (
         <button data-slot="calendar-next" type="button" data-phem-calendar-target="next" aria-label={{ calendar.nextLabel }} aria-disabled={{ disabled ? 'true' : null }} data-disabled={{ disabled ? '' : null }} className={{ classes(look) }} {{ ...rest }}>
-            {% if children is not null %}{{ children }}{% else %}<CaretRightIcon className="rtl:rotate-180" />{% endif %}
+            {% if children is not null %}{{ children }}{% else %}<CaretRightIcon className="[&:dir(rtl)]:rotate-180" />{% endif %}
         </button>
     );
 }

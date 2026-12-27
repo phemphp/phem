@@ -168,7 +168,7 @@ export default class PhemContextMenuController extends PhemMenuController {
     const keyboard = x === 0 && y === 0
     if (keyboard) {
       const box = (trigger.contains(document.activeElement) ? document.activeElement : trigger).getBoundingClientRect()
-      x = box.left
+      x = getComputedStyle(trigger).direction === "rtl" ? box.right : box.left
       y = box.bottom
     }
 

@@ -41,7 +41,8 @@ function Kbd(?Html $children = null, mixed ...$rest): Node
  * The keys of one shortcut: it puts the `Kbd` parts, and a text between them (`+`), in a row.
  *
  * It renders a `<kbd>` too: in HTML, a `<kbd>` that contains `<kbd>` elements is one input of
- * many keys. As a key, it has the font of the text around it.
+ * many keys. As a key, it has the font of the text around it. The keys are always from left to
+ * right.
  *
  * @param ?Html $children The `Kbd` parts of the shortcut, with a text between them when it has
  *                        one.
@@ -50,7 +51,7 @@ function Kbd(?Html $children = null, mixed ...$rest): Node
 function KbdGroup(?Html $children = null, mixed ...$rest): Node
 {
     return (
-        <kbd data-slot="kbd-group" className={{ classes('inline-flex items-center gap-1 font-[family-name:inherit]') }} {{ ...rest }}>
+        <kbd data-slot="kbd-group" className={{ classes('inline-flex items-center gap-1 [&:dir(rtl)]:flex-row-reverse font-[family-name:inherit]') }} {{ ...rest }}>
             {{ children }}
         </kbd>
     );

@@ -162,7 +162,7 @@ function SliderValue(#[Context] Slider $slider, mixed ...$rest): Node
 {
     $text = implode(' – ', array_map(static fn (float $v): string => (string) (0.0 == fmod($v, 1) ? (int) $v : $v), $slider->values()));
 
-    return <output data-slot="slider-value" data-phem-slider-target="value" className={{ classes('text-right text-sm text-foreground') }} {{ ...rest }}>{{ text }}</output>;
+    return <output data-slot="slider-value" data-phem-slider-target="value" className={{ classes('text-end text-sm text-foreground') }} {{ ...rest }}>{{ text }}</output>;
 }
 
 /**
@@ -221,7 +221,7 @@ function SliderThumb(#[Context] Slider $slider, int $index = 0, ?string $name = 
     $name ??= $slider->name;
     $style = $slider->vertical()
         ? 'position: absolute; bottom: '.$percent.'%; left: 50%; translate: -50% 50%'
-        : 'position: absolute; inset-inline-start: '.$percent.'%; top: 50%; translate: -50% -50%';
+        : 'position: absolute; inset-inline-start: '.$percent.'%; top: 50%';
     $label = $rest['aria-label'] ?? null;
     unset($rest['aria-label']);
 
@@ -231,7 +231,7 @@ function SliderThumb(#[Context] Slider $slider, int $index = 0, ?string $name = 
             data-phem-slider-target="thumb"
             data-index={{ index }}
             style={{ style }}
-            className={{ classes('size-4 border border-input rounded-control bg-background select-none has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring') }}
+            className={{ classes('size-4 border border-input rounded-control bg-background select-none -translate-1/2 [&:dir(rtl)]:translate-x-1/2 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring') }}
             {{ ...rest }}
         >
             <input type="range" name={{ name }} aria-label={{ label }} min={{ slider.min }} max={{ slider.max }} step={{ slider.step }} value={{ value }} disabled={{ slider.disabled }} className="sr-only" />
