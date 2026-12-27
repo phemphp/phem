@@ -108,7 +108,7 @@ To add a page, add a `.phem` file in `e2e/src/Ui/` and register its services in 
 
 When a test fails, `e2e/var/failures/` gets a screenshot and the HTML of each page.
 
-Wait for a state, never for a time. `expect()` retries until the page matches, and `waitForFunction()` waits for any condition you can write in JavaScript. For the end of an open, a close or a move, call `waitForAnimations()` on the element before you measure it. A fixed wait (`usleep()`, a `setTimeout` promise) passes on your machine and fails on a busy CI runner. Keep it only to check that something *doesn't* happen, and wait first for a later event that proves the browser got that far (see `PrefetchTest`).
+Wait for a state, never for a time. `expect()` retries for 5 seconds until the page matches (`expect($locator)->withTimeout(15_000)` waits longer; PHP silently ignores a `['timeout' => …]` argument on the assertion), and `waitForFunction()` waits for any condition you can write in JavaScript. For the end of an open, a close or a move, call `waitForAnimations()` on the element before you measure it. A fixed wait (`usleep()`, a `setTimeout` promise) passes on your machine and fails on a busy CI runner. Keep it only to check that something *doesn't* happen, and wait first for a later event that proves the browser got that far (see `PrefetchTest`).
 
 Each run gets its own `e2e/var/` inside its container (sessions, database, compiled sources, cache), so two runs can go at the same time. Only `e2e/var/failures/` and the Tailwind CLI in `e2e/var/tailwind/` are on your machine.
 
