@@ -212,15 +212,21 @@ enum Term {
 
 /// Parses the markup literal that starts at `pos` (a `<`). Returns the root node and the end offset.
 pub fn parse_literal(src: &str, pos: usize) -> Result<(Node, usize), Diagnostic> {
-    let mut p = Parser { src, b: src.as_bytes(), pos };
+    let mut p = Parser { src, b: src.as_bytes(), pos, depth: 0 };
     let node = p.parse_root()?;
     Ok((node, p.pos))
 }
+
+/// The maximum number of elements, fragments and Twig blocks inside each other. The compiler walks
+/// the tree with recursion, so deeper markup would overflow the stack of its thread.
+const MAX_DEPTH: usize = 100;
 
 struct Parser<'a> {
     src: &'a str,
     b: &'a [u8],
     pos: usize,
+    /// The number of elements, fragments and Twig blocks around the position.
+    depth: usize,
 }
 
 impl<'a> Parser<'a> {
@@ -259,11 +265,24 @@ impl<'a> Parser<'a> {
     }
 
     fn parse_root(&mut self) -> Result<Node, Diagnostic> {
-        if self.starts_with("<>") {
-            self.parse_fragment()
-        } else {
-            self.parse_element()
+        self.enter(Span::new(self.pos, self.pos + 1))?;
+        let node = if self.starts_with("<>") { self.parse_fragment() } else { self.parse_element() };
+        self.depth -= 1;
+
+        node
+    }
+
+    /// Goes one level down in the markup, at the tag in `span`.
+    fn enter(&mut self, span: Span) -> Result<(), Diagnostic> {
+        if self.depth == MAX_DEPTH {
+            return Err(self
+                .err(codes::TOO_DEEP, format!("the markup has more than {MAX_DEPTH} levels of nested tags"), span)
+                .with_label("too deep")
+                .with_help("move a part of the markup to a component"));
         }
+
+        self.depth += 1;
+        Ok(())
     }
 
     fn parse_fragment(&mut self) -> Result<Node, Diagnostic> {
@@ -470,7 +489,7 @@ impl<'a> Parser<'a> {
             }
 
             while let Some(c) = self.peek() {
-                if c.is_ascii_whitespace() || matches!(c, b'=' | b'>' | b'"' | b'\'' | b'{') || self.starts_with("/>") {
+                if c.is_ascii_whitespace() || matches!(c, b'=' | b'>' | b'"' | b'\'' | b'{' | b'/') {
                     break;
                 }
                 self.pos += 1;
@@ -478,6 +497,12 @@ impl<'a> Parser<'a> {
 
             let name_span = Span::new(start, self.pos);
             let name = name_span.text(self.src).to_string();
+            if name.is_empty() && self.peek() == Some(b'/') {
+                return Err(self
+                    .err(codes::SYNTAX, format!("unexpected `/` in the tag `<{tag}>`"), Span::new(start, start + 1))
+                    .with_help("a self-closing tag ends with `/>`, with no space between the `/` and the `>`"));
+            }
+
             if name.is_empty() {
                 return Err(self.err(codes::SYNTAX, "unexpected character in tag", Span::new(start, start + 1)));
             }
@@ -627,7 +652,9 @@ impl<'a> Parser<'a> {
                 if n == "verbatim" {
                     children.push(self.parse_verbatim(tag)?);
                 } else if is_block_tag(&tag) || self.has_end_tag(&tag.name) {
+                    self.enter(tag.span)?;
                     children.push(self.parse_block(tag)?);
+                    self.depth -= 1;
                 } else {
                     children.push(Node::Tag(tag));
                 }
@@ -704,7 +731,7 @@ impl<'a> Parser<'a> {
         }
 
         let end = format!("end{name}");
-        let mut p = Parser { src: self.src, b: self.b, pos: self.pos };
+        let mut p = Parser { src: self.src, b: self.b, pos: self.pos, depth: self.depth };
         let mut depth = 0;
         while let Some(rel) = p.src[p.pos..].find("{%") {
             p.pos += rel;
@@ -1066,6 +1093,38 @@ mod tests {
         assert_eq!(parse_err("<div>{% if a %}<p>{% endif %}</p></div>").code, codes::MISMATCHED_CLOSE);
         assert_eq!(parse_err("<div>text").code, codes::UNCLOSED);
         assert_eq!(parse_err("<div {% if a %}x{% endif %}></div>").code, codes::BAD_ATTRIBUTE);
+    }
+
+    #[test]
+    fn a_slash_in_a_tag_is_only_at_its_end() {
+        for src in ["<Chart/ ><d/></Chart>", "<kbd / >", "<input disabled/ >", "<a b/c>d</a>"] {
+            let d = parse_err(src);
+            assert_eq!(d.code, codes::SYNTAX, "{src}");
+            assert_eq!(d.message, format!("unexpected `/` in the tag `<{}>`", &src[1..src.find([' ', '/']).unwrap()]), "{src}");
+            assert_eq!(d.span.text(src), "/", "{src}");
+        }
+
+        let Node::Element(e) = parse("<a disabled/>") else { panic!() };
+        assert!(e.self_closing);
+        assert!(matches!(&e.attrs[0].kind, AttrKind::Plain { name, .. } if name == "disabled"));
+        parse("<a href=/a/b>c</a>");
+    }
+
+    #[test]
+    fn too_many_levels() {
+        let nested = |n: usize, open: &str, close: &str| format!("{}x{}", open.repeat(n), close.repeat(n));
+
+        parse(&nested(MAX_DEPTH, "<b>", "</b>"));
+        let src = nested(MAX_DEPTH + 1, "<b>", "</b>");
+        let d = parse_err(&src);
+        assert_eq!(d.code, codes::TOO_DEEP);
+        assert_eq!(d.span.start, MAX_DEPTH * "<b>".len(), "the first tag that is too deep");
+
+        assert_eq!(parse_err(&format!("<p>{}</p>", nested(MAX_DEPTH, "{% if a %}", "{% endif %}"))).code, codes::TOO_DEEP);
+        assert_eq!(parse_err(&nested(MAX_DEPTH, "<b>{{ a ? <i>", "</i> : '' }}</b>")).code, codes::TOO_DEEP);
+
+        // The levels do not add up: the tags are next to each other.
+        parse(&format!("<p>{}</p>", nested(1, "<b>{% if a %}", "{% endif %}</b>").repeat(MAX_DEPTH * 2)));
     }
 
     #[test]

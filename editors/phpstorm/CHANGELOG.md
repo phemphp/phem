@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.28.1
+
+- Fix: the language server crashed on markup with thousands of nested tags. It reports more than 100 levels now
+  (E072).
+- Fix: "Format Document" broke a tag such as `<Chart/ >`. The language server reports the `/` now (E001).
+
 ## 0.28.0
 
 - Completion and hover docs for the new `phem-resizable` controller: its parts and its values.
