@@ -8,6 +8,14 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- Docs: `Drawer` is also the Sheet of shadcn/ui. The Base UI guide (`docs/ui.md`) shows how to open a sheet
+  from each side with `swipeDirection`, and the Drawer page has a new "Sides" example with one sheet for each
+  side.
+- Docs: the classes for headings, paragraphs, lists, quotes and other text, in "Style Your Text" of the Base UI
+  guide. They follow the Typography page of shadcn/ui. There is no Typography component.
+- Fix: a `Drawer` at the top or at the bottom with no `DrawerViewport` is as high as its content. It took almost
+  the full height of the screen.
+
 ## 0.37.0 (2026-12-27)
 
 - A `Questionnaire` component in the Base UI components (`Phem\Ui\Questionnaire`): a form that asks one

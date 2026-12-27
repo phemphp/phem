@@ -84,9 +84,9 @@ These are new in shadcn. Read each page first, because the anatomy can change. T
 
 These items are in the shadcn list, but they are possibly not components for Phem UI.
 
-- [ ] **Typography** (`typography`): shadcn gives only classes, no component. Option: a "Typography" section in `docs/ui.md` with the classes.
+- [x] **Typography** (`typography`): shadcn gives only classes, no component. The classes are in "Style Your Text" in `docs/ui.md`.
 - [ ] **Direction** (`direction`): a React provider for RTL. Phem UI uses the native `dir` attribute (`Menu`, `Carousel`, `Calendar`). Option: check that all components follow `dir="rtl"`, and document it.
-- [ ] **Sheet** (`sheet`): `Drawer` has the alias "sheet" and a `swipeDirection` for each edge. Option: document `Drawer` as the Sheet, with one example for each side.
+- [x] **Sheet** (`sheet`): `Drawer` is the Sheet, with a `swipeDirection` for each edge. See "Open a Sheet From a Side" in `docs/ui.md` and the "Sides" example of `Drawer`.
 
 ## Already in Phem UI
 

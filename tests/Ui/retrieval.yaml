@@ -154,6 +154,8 @@
   expect: [Phem\Ui\Examples\CheckboxGroupParentDemo]
 - query: drawer with snap points
   expect: [Phem\Ui\Examples\DrawerSnapPointsDemo]
+- query: sheet that opens from the left side of the screen
+  expect: [Phem\Ui\Examples\DrawerSidesDemo, Phem\Ui\Drawer]
 - query: mobile navigation sheet
   expect: [Phem\Ui\Examples\DrawerMobileNavDemo]
 - query: menu with a submenu
@@ -240,3 +242,5 @@
   expect: [Phem\Ui\Examples\QuestionnaireConditionalDemo]
 - query: continue a saved draft of a questionnaire
   expect: [Phem\Ui\Examples\QuestionnaireResumeDemo]
+- query: typography classes for headings, paragraphs and quotes
+  expect: [phem/phem#style-your-text]
