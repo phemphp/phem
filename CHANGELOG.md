@@ -8,6 +8,8 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+## 0.37.0 (2026-12-27)
+
 - A `Questionnaire` component in the Base UI components (`Phem\Ui\Questionnaire`): a form that asks one
   question at a time. Base UI has none, so it follows the Questionnaire of shadcn/ui. The other parts are
   `QuestionnaireProgress`, `QuestionnaireCurrent`, `QuestionnaireCount`, `QuestionnaireItem`,
