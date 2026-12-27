@@ -8,6 +8,9 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- Fix: the Tree-sitter grammar (Neovim, Helix) crashed on a `.phem` file with a heredoc or a nowdoc.
+- The Grammar workflow runs `make test-grammar` when a `.phem` file, the grammar or the Zed queries change.
+  `make test-grammar` now fails when the parser crashes. It passed before.
 - The Base UI components (`Phem\Ui`) follow `<html dir="rtl">`, or a `dir` on one part of the page: the
   padding, the text, the switch, the slider, the buttons of a combobox and the `shimmer` light are mirrored.
   See "Support Right-to-Left Languages" in `docs/ui.md`. A part with `dir="ltr"` in a right-to-left page

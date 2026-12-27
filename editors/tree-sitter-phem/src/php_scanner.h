@@ -465,7 +465,12 @@ static bool scan(Scanner *scanner, TSLexer *lexer, const bool *valid_symbols) {
         array_delete(&word);
 
         lexer->mark_end(lexer);
-        array_delete(&array_pop(&scanner->heredocs).word);
+
+        // Not in tree-sitter-php 0.24.2: `array_delete` is a macro that uses its argument several
+        // times, so a pop in the argument removes more than one heredoc.
+        Heredoc closed = array_pop(&scanner->heredocs);
+        array_delete(&closed.word);
+
         return true;
     }
 

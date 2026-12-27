@@ -1,0 +1,32 @@
+name: Grammar
+# Runs `make test-grammar`: the parser of the Tree-sitter grammar is up to date, its corpus tests, the
+# queries of the editors, and all the valid .phem files of the repository parse. It has its own
+# workflow because a .phem file in any directory can use a syntax that the grammar does not know.
+on:
+  push:
+    branches: [main]
+    paths: &paths
+      - "**/*.phem"
+      - "editors/tree-sitter-phem/**"
+      - "editors/zed/languages/phem/**"
+      - "Makefile"
+      - ".github/workflows/grammar.yaml"
+  pull_request:
+    paths: *paths
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  grammar:
+    name: Test the Tree-sitter grammar
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Run the grammar tests
+        run: make test-grammar

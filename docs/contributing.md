@@ -51,6 +51,8 @@ A pull request runs this workflow when it changes the package, the client, the c
 
 The [Components workflow](../.github/workflows/components.yaml) runs the checks of `make test-ui`. It also runs when you only change `docs/`: the search ranks the docs next to the components, so a new section can push a component out of the top 20.
 
+The [Grammar workflow](../.github/workflows/grammar.yaml) runs `make test-grammar` when you change the Tree-sitter grammar, the Zed queries or any `.phem` file. If it says that a valid file doesn't parse, the grammar is missing that syntax: add it to `editors/tree-sitter-phem/grammar.js`, then follow [the grammar's README](../editors/tree-sitter-phem/README.md) to generate the parser again.
+
 ## Test in a Real Browser
 
 The end-to-end tests exercise events, DOM updates and Mercure pushes in Chromium. They use [Playwright PHP for Symfony](https://github.com/playwright-php/playwright-symfony), so you write them as PHPUnit tests.
