@@ -20,6 +20,9 @@ use Twig\Node\Expression\AbstractExpression;
 /**
  * The embed form of `{% phem_component %}`. The body is an embedded template whose blocks are the
  * children and the named slots.
+ *
+ * The `loop` node is not compiled: it shows Twig that the slots read the `loop` of the caller (see
+ * LoopReads).
  */
 #[YieldReady]
 final class ComponentEmbedNode extends ComponentIncludeNode
@@ -27,12 +30,16 @@ final class ComponentEmbedNode extends ComponentIncludeNode
     /**
      * @param list<string> $slots the names of the blocks
      */
-    public function __construct(string $fqcn, string $kind, string $name, int $index, array $slots, ?AbstractExpression $variables, ?AbstractExpression $key, int $lineno)
+    public function __construct(string $fqcn, string $kind, string $name, int $index, array $slots, ?AbstractExpression $variables, ?AbstractExpression $key, ?AbstractExpression $loop, int $lineno)
     {
         parent::__construct($fqcn, $kind, null, $variables, $key, $lineno);
         $this->setAttribute('name', $name);
         $this->setAttribute('index', $index);
         $this->setAttribute('slots', $slots);
+
+        if (null !== $loop) {
+            $this->setNode('loop', $loop);
+        }
     }
 
     protected function addGetTemplate(Compiler $compiler, string $template = ''): void

@@ -28,8 +28,10 @@ use Twig\TokenParser\AbstractTokenParser;
  */
 final class ComponentTokenParser extends AbstractTokenParser
 {
-    public function __construct(private readonly Manifest $manifest)
-    {
+    public function __construct(
+        private readonly Manifest $manifest,
+        private readonly LoopReads $loopReads = new LoopReads(),
+    ) {
     }
 
     public function parse(Token $token): Node
@@ -72,9 +74,10 @@ final class ComponentTokenParser extends AbstractTokenParser
         $stream->expect(Token::BLOCK_END_TYPE);
 
         // The blocks of the body are the slots that the caller gives.
-        $slots = array_map(strval(...), array_keys(iterator_to_array($module->getNode('blocks'))));
+        $blocks = $module->getNode('blocks');
+        $slots = array_map(strval(...), array_keys(iterator_to_array($blocks)));
 
-        return new ComponentEmbedNode($fqcn, $kind, $stream->getSourceContext()->getName(), $module->getAttribute('index'), $slots, $variables, $key, $line);
+        return new ComponentEmbedNode($fqcn, $kind, $stream->getSourceContext()->getName(), $module->getAttribute('index'), $slots, $variables, $key, $this->loopReads->in($blocks), $line);
     }
 
     public function getTag(): string

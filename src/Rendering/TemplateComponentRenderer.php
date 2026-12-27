@@ -16,6 +16,7 @@ namespace Phem\Rendering;
 use Phem\Binding\PropBinder;
 use Phem\Dom\Attributes;
 use Phem\Slot;
+use Phem\Twig\LoopSnapshot;
 use Twig\Template;
 
 /**
@@ -23,8 +24,10 @@ use Twig\Template;
  */
 final class TemplateComponentRenderer
 {
-    public function __construct(private readonly PropBinder $props = new PropBinder())
-    {
+    public function __construct(
+        private readonly PropBinder $props = new PropBinder(),
+        private readonly LoopSnapshot $loops = new LoopSnapshot(),
+    ) {
     }
 
     /**
@@ -39,16 +42,26 @@ final class TemplateComponentRenderer
      */
     public function render(Template $template, string $fqcn, array $props, mixed $key, array $caller, array $slots = [], ?\Closure $pass = null, ?\Closure $within = null): string
     {
+        $kept = $this->loops->of($caller);
+
         $given = [];
         foreach ($slots as $name) {
-            $block = static fn (): string => $template->renderBlock($name, ['_phem_caller' => $caller]);
+            $block = static function () use ($template, $name, &$caller): string {
+                return $template->renderBlock($name, ['_phem_caller' => $caller]);
+            };
             $given[$name] = new Slot(null !== $within ? static fn (): string => $within($block) : $block, $pass);
         }
 
         $vars = $this->props->templateContext($fqcn, $props, $given);
         $vars['_phem_caller'] = $caller;
         $parent = [] !== $slots ? $template->getParent($vars) : false;
-        $html = ($parent ?: $template)->render($vars);
+
+        try {
+            $html = ($parent ?: $template)->render($vars);
+        } finally {
+            // A component of the template can print the slot later, when it renders alone.
+            $caller = $kept;
+        }
 
         return null === $key ? $html : Attributes::keyed($html, (string) $key);
     }

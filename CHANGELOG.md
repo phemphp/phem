@@ -8,6 +8,11 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- Fix: `loop` works in the children and the slots of a component in a `{% for %}`. `loop.last`, `loop.index`
+  and the other values failed with "Variable "loop" does not exist" when only a slot read them, and in two
+  nested loops, a slot could read the `loop` of the outer one.
+- Fix: with Twig 4, a component that renders alone after an event, or in a streamed `<Suspense>`, keeps the
+  `loop` of its slot. It got the values of the end of the loop.
 - A `Message` component in the Base UI components (`Phem\Ui\Message`): one message of a conversation, with
   the avatar of its sender. Base UI has none, so it follows the Message of shadcn/ui, with no controller.
   The other parts are `MessageAvatar`, `MessageContent`, `MessageHeader`, `MessageFooter`, `MessageAction`
