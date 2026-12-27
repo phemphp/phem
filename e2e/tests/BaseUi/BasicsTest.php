@@ -316,6 +316,91 @@ final class BasicsTest extends BaseUiTestCase
         self::assertLessThan($rtl->getByRole('textbox')->evaluate($box)['left'], $rtl->locator('[data-slot="input-group-addon"]')->evaluate($box)['left']);
     }
 
+    public function testAttachment(): void
+    {
+        $page = $this->visitComponent('attachment');
+        $region = static fn (string $name) => $page->getByRole('region', ['name' => $name, 'exact' => true]);
+        $box = <<<'JS'
+            el => {
+                const { left, right, top, bottom, width, height } = el.getBoundingClientRect()
+
+                return { left, right, top, bottom, width, height }
+            }
+            JS;
+
+        // The media is next to the text, or above it with the full width.
+        $images = $region('Image')->locator('[data-slot="attachment"]');
+        $media = $region('Image')->locator('[data-slot="attachment-media"]');
+        $text = $region('Image')->locator('[data-slot="attachment-content"]');
+        self::assertEqualsWithDelta(40, $media->nth(0)->evaluate($box)['width'], 0.1);
+        self::assertGreaterThan($media->nth(0)->evaluate($box)['right'], $text->nth(0)->evaluate($box)['left']);
+        self::assertEqualsWithDelta($images->nth(1)->evaluate($box)['width'] - 18, $media->nth(1)->evaluate($box)['width'], 0.1);
+        self::assertGreaterThan($media->nth(1)->evaluate($box)['bottom'], $text->nth(1)->evaluate($box)['top']);
+
+        // Only the title of a file in progress has the light, and a progress is on its own line.
+        $states = $region('States');
+        foreach (['notes.md' => 'none', 'interview.mp4' => 'phem-shimmer', 'customers.csv' => 'phem-shimmer', 'backup.zip' => 'none', 'invoice.pdf' => 'none'] as $name => $animation) {
+            expect($states->getByText($name, ['exact' => true]))->toHaveCSS('animation-name', $animation);
+        }
+
+        self::assertGreaterThanOrEqual(
+            $states->locator('[data-slot="attachment-content"]')->nth(1)->evaluate($box)['bottom'],
+            $states->getByRole('progressbar', ['name' => 'Upload of interview.mp4'])->evaluate($box)['top'],
+        );
+
+        // The group fades only at the side that has more attachments.
+        $group = $region('Group')->getByRole('list', ['name' => 'Files of the message']);
+        $fade = "(el, [start, end]) => { const css = getComputedStyle(el); return css.getPropertyValue('--phem-fade-start') === start && css.getPropertyValue('--phem-fade-end') === end }";
+        expect($group->getByRole('listitem'))->toHaveCount(5);
+        self::assertTrue($group->evaluate($fade, ['0px', '40px']));
+
+        // A button that is out of the row scrolls into it with the focus.
+        $last = $group->getByRole('button', ['name' => 'Remove slides.key']);
+        $last->focus();
+        $page->waitForFunction("() => { const el = document.querySelector('[aria-label=\"Files of the message\"]'); return el.scrollLeft > 0 && el.scrollLeft + el.clientWidth >= el.scrollWidth - 1 }");
+        $page->waitForFunction("() => { const css = getComputedStyle(document.querySelector('[aria-label=\"Files of the message\"]')); return css.getPropertyValue('--phem-fade-start') === '40px' && parseFloat(css.getPropertyValue('--phem-fade-end')) < 1 }");
+        self::assertLessThanOrEqual($group->evaluate($box)['right'], $last->evaluate($box)['right']);
+
+        // The link is over the full attachment, and the action is above the link.
+        $link = $region('Link');
+        $open = $link->getByRole('link', ['name' => 'Open research-summary.pdf']);
+        self::assertEquals($link->locator('[data-slot="attachment"]')->evaluate($box), $open->evaluate($box));
+        $link->getByRole('button', ['name' => 'Remove research-summary.pdf'])->click();
+        self::assertStringEndsNotWith('#research-summary', $page->url());
+        $open->click();
+        self::assertStringEndsWith('#research-summary', $page->url());
+
+        // The trigger opens the dialog, and it has the focus again after the dialog closes.
+        $preview = $region('Dialog')->getByRole('button', ['name' => 'Preview station.jpg']);
+        $preview->click();
+        $dialog = $page->getByRole('dialog', ['name' => 'station.jpg']);
+        expect($dialog)->toBeVisible();
+        $page->keyboard()->press('Escape');
+        expect($dialog)->toBeHidden();
+        expect($preview)->toBeFocused();
+
+        // The attachments of the composer fit in its box.
+        $composer = $region('In a composer');
+        self::assertLessThan($composer->getByRole('textbox', ['name' => 'Message'])->evaluate($box)['top'], $composer->getByRole('list')->evaluate($box)['bottom'] - 1);
+
+        // The form shows a file after its upload, and removes it.
+        $upload = $region('Upload');
+        $input = $upload->locator('input[type="file"]');
+        $input->setInputFiles([__FILE__]);
+        $upload->getByRole('button', ['name' => 'Attach'])->click();
+        expect($upload->getByText('BasicsTest.php', ['exact' => true]))->toBeVisible();
+        expect($upload->getByText('New files', ['exact' => true]))->toBeHidden();
+        expect($input)->toHaveValue('');
+        $upload->getByRole('button', ['name' => 'Remove BasicsTest.php'])->click();
+        expect($upload->getByText('BasicsTest.php', ['exact' => true]))->toHaveCount(0);
+
+        // In a right-to-left text, the media is on the right and the action on the left.
+        $rtl = $region('RTL');
+        $content = $rtl->locator('[data-slot="attachment-content"]')->evaluate($box);
+        self::assertGreaterThan($content['right'], $rtl->locator('[data-slot="attachment-media"]')->evaluate($box)['left']);
+        self::assertLessThan($content['left'], $rtl->getByRole('button')->evaluate($box)['right']);
+    }
+
     public function testMarker(): void
     {
         $page = $this->visitComponent('marker');

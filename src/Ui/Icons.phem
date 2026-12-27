@@ -93,6 +93,13 @@ function DotsIcon(mixed ...$rest): Node
     return <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="currentColor" className={{ classes('block') }} {{ ...rest }}><path d="M2 7h2v2H2zm5 0h2v2H7zm5 0h2v2h-2z" /></svg>;
 }
 
+/** An icon: a sheet with a folded corner, for a file. It inherits the color of the text (`currentColor`). */
+#[Component]
+function FileIcon(mixed ...$rest): Node
+{
+    return <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linejoin="round" className={{ classes('block') }} {{ ...rest }}><path d="M3.5 1.5h6l3 3v10h-9zm6 0v3h3m-7 4h5m-5 3h5" /></svg>;
+}
+
 /** An icon: a window with a side panel, for a sidebar. It inherits the color of the text (`currentColor`). */
 #[Component]
 function SidebarIcon(mixed ...$rest): Node

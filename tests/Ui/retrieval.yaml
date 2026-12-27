@@ -34,6 +34,10 @@
   expect: [Phem\Ui\Marker]
 - query: divider with a text between two lines
   expect: [Phem\Ui\Marker]
+- query: file attached to a message
+  expect: [Phem\Ui\Attachment]
+- query: card of an uploaded file with its state
+  expect: [Phem\Ui\Attachment]
 - query: chat message bubble
   expect: [Phem\Ui\Bubble]
 - query: emoji reactions on a message

@@ -8,6 +8,15 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- An `Attachment` component in the Base UI components (`Phem\Ui\Attachment`): a file or an image of a
+  message or of a form. Base UI has none, so it follows the Attachment of shadcn/ui, with no controller.
+  The other parts are `AttachmentMedia`, `AttachmentContent`, `AttachmentTitle`, `AttachmentDescription`,
+  `AttachmentActions`, `AttachmentAction`, `AttachmentTrigger` (a link or a button over the attachment) and
+  `AttachmentGroup` (a row that scrolls). `state` is `idle`, `uploading`, `processing`, `error` or `done`,
+  `size` is `default`, `sm` or `xs`, and `orientation` puts the media next to the text or above it. A
+  `FileIcon` in the icons.
+- The `shimmer` and `scroll-fade-x` classes in the theme: a light that moves over a text for work in
+  progress, and a row that fades at the side that has more content.
 - A `Bubble` component in the Base UI components (`Phem\Ui\Bubble`): a message of a conversation in a
   colored box, with `BubbleContent`, `BubbleReactions` and `BubbleGroup`. Base UI has none, so it follows
   the Bubble of shadcn/ui, with no controller. `variant` is `default`, `secondary`, `muted`, `tinted`,

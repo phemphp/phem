@@ -201,6 +201,74 @@
     }
 }
 
+/*
+ * A light that moves over a text, for work in progress. It uses the color of the text, and the text
+ * stays readable at each step. The text does not change for a user who asks for less motion.
+ */
+@utility shimmer {
+    @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+        --shimmer-dim: color-mix(in oklab, currentColor 65%, transparent);
+        background: linear-gradient(90deg, var(--shimmer-dim) 35%, currentColor 50%, var(--shimmer-dim) 65%) 100% 0 / 300% 100%;
+        background-clip: text;
+        -webkit-text-fill-color: transparent;
+        animation: phem-shimmer 2s linear infinite;
+    }
+}
+
+@keyframes phem-shimmer {
+    to { background-position: 0 0; }
+}
+
+/*
+ * A row that scrolls: its content fades at a side that has more content (`--scroll-fade-size`). The
+ * scrollbar is hidden only in a browser that can show the fade.
+ */
+@property --phem-fade-start {
+    syntax: '<length>';
+    inherits: false;
+    initial-value: 0px;
+}
+
+@property --phem-fade-end {
+    syntax: '<length>';
+    inherits: false;
+    initial-value: 0px;
+}
+
+@utility scroll-fade-x {
+    scrollbar-width: thin;
+
+    @supports (animation-timeline: scroll()) {
+        --phem-fade-size: var(--scroll-fade-size, 2.5rem);
+        --phem-fade-to: right;
+        --phem-fade-start-x: 0%;
+        --phem-fade-end-x: 100%;
+        scrollbar-width: none;
+        mask:
+            linear-gradient(black, black) no-clip subtract,
+            linear-gradient(to var(--phem-fade-to), black, transparent) var(--phem-fade-start-x) 0 / var(--phem-fade-start) 100% no-repeat no-clip,
+            linear-gradient(to var(--phem-fade-to), transparent, black) var(--phem-fade-end-x) 0 / var(--phem-fade-end) 100% no-repeat no-clip;
+        animation: phem-fade-start linear both, phem-fade-end linear both;
+        animation-timeline: scroll(self inline);
+        animation-range: 0 var(--phem-fade-size), calc(100% - var(--phem-fade-size)) 100%;
+
+        /* The scroll follows the direction of the text, but a gradient does not. */
+        &:dir(rtl) {
+            --phem-fade-to: left;
+            --phem-fade-start-x: 100%;
+            --phem-fade-end-x: 0%;
+        }
+    }
+}
+
+@keyframes phem-fade-start {
+    to { --phem-fade-start: var(--phem-fade-size); }
+}
+
+@keyframes phem-fade-end {
+    from { --phem-fade-end: var(--phem-fade-size); }
+}
+
 /* The colors of a CodeBlock with a language: the classes of tempest/highlight. */
 [data-slot='code-block-code'] {
     & :is(.hl-keyword, .hl-attribute) { color: var(--syntax-keyword); }
