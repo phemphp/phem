@@ -167,6 +167,75 @@ final class DisclosureTest extends BaseUiTestCase
         self::assertSame(0, $panel->evaluate('panel => Math.round(panel.getBoundingClientRect().height)'));
     }
 
+    public function testTraceOpensTheDetailsOfAStep(): void
+    {
+        $page = $this->visitComponent('trace');
+        $region = static fn (string $name) => $page->getByRole('region', ['name' => $name, 'exact' => true]);
+
+        // The icons are not in the name of the button, and a line with no details is not a button.
+        $trigger = $region('Demo')->getByRole('button', ['name' => 'Searched for the invoice template 2 files', 'exact' => true]);
+        expect($region('Demo')->getByRole('button'))->toHaveCount(1);
+        expect($trigger)->toHaveAttribute('aria-expanded', 'false');
+
+        $trigger->focus();
+        $page->keyboard()->press('Enter');
+        expect($trigger)->toHaveAttribute('aria-expanded', 'true');
+        expect($region('Demo')->getByText('templates/invoice.html.twig', ['exact' => true]))->toBeVisible();
+
+        // A step in a step opens alone, and the step around it grows with it.
+        $nested = $region('Steps in a step');
+        $nested->getByRole('button', ['name' => 'Thought about the dates'])->click();
+        $details = $nested->locator('[data-slot="trace-collapsible-content"]');
+        expect($details->last())->toBeVisible();
+        $this->waitForAnimations($nested);
+        expect($nested->getByRole('button', ['name' => 'Worked for 42 seconds']))->toHaveAttribute('aria-expanded', 'true');
+        self::assertTrue($details->first()->evaluate('el => el.scrollHeight <= el.clientHeight'));
+
+        // A line that is a link, and a line that opens a dialog and gets the focus back.
+        expect($region('Sources')->getByRole('link', ['name' => 'The DateTimeZone class (opens in a new tab)']))->toHaveAttribute('target', '_blank');
+        $line = $region('Dialog')->getByRole('button', ['name' => 'Edited Price.php']);
+        $line->click();
+        expect($page->getByRole('dialog', ['name' => 'Price.php']))->toBeVisible();
+        $page->keyboard()->press('Escape');
+        expect($page->getByRole('dialog', ['name' => 'Price.php']))->toBeHidden();
+        expect($line)->toBeFocused();
+    }
+
+    public function testTraceCutsALongTitleAndNotItsDescription(): void
+    {
+        $page = $this->visitComponent('trace');
+        $line = $page->getByRole('region', ['name' => 'Description', 'exact' => true])->locator('[data-slot="trace-line"]')->nth(1);
+        $cut = 'el => el.scrollWidth > el.clientWidth';
+
+        self::assertTrue($line->locator('[data-slot="trace-title"]')->evaluate($cut));
+        self::assertTrue($line->evaluate('el => el.getBoundingClientRect().right >= el.lastElementChild.getBoundingClientRect().right'));
+        self::assertTrue($line->evaluate('el => el.getBoundingClientRect().right <= el.parentElement.getBoundingClientRect().right'));
+    }
+
+    public function testTraceShowsTheDetailsOfAStepWhileItRuns(): void
+    {
+        $page = $this->visitComponent('trace');
+        $live = $page->getByRole('region', ['name' => 'Live run']);
+
+        // The states are short: the page records the steps that are open while they run.
+        $live->evaluate(<<<'JS'
+            (el) => {
+                window.openSteps = []
+                new MutationObserver(() => {
+                    const title = el.querySelector('[data-status="running"][aria-expanded="true"] [data-slot="trace-title"]')?.textContent
+                    if (title && !window.openSteps.includes(title)) window.openSteps.push(title)
+                }).observe(el, { subtree: true, childList: true, characterData: true, attributes: true })
+            }
+            JS);
+        $live->getByRole('button', ['name' => 'Create the report'])->click();
+
+        expect($live->getByRole('status'))->toHaveText('Report ready', ['timeout' => 15_000]);
+        self::assertSame(['Reading the orders', 'Checking the totals', 'Writing the report'], $page->evaluate('() => window.openSteps'));
+
+        // The details closed at the end of each step.
+        expect($live->locator('[data-slot="trace-collapsible-trigger"][data-status="done"][aria-expanded="false"]'))->toHaveCount(3);
+    }
+
     public function testTabs(): void
     {
         $page = $this->visitComponent('tabs');

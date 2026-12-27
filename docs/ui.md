@@ -16,7 +16,7 @@ Each page shows live examples, the PHP imports you need, and the available props
 | Menus | [Command](https://phem.dev/ui/command/), [Context Menu](https://phem.dev/ui/context-menu/), [Menu](https://phem.dev/ui/menu/), [Menubar](https://phem.dev/ui/menubar/) |
 | Overlays | [Alert Dialog](https://phem.dev/ui/alert-dialog/), [Dialog](https://phem.dev/ui/dialog/), [Drawer](https://phem.dev/ui/drawer/), [Popover](https://phem.dev/ui/popover/), [Preview Card](https://phem.dev/ui/preview-card/), [Tooltip](https://phem.dev/ui/tooltip/) |
 | Layout | [Accordion](https://phem.dev/ui/accordion/), [Aspect Ratio](https://phem.dev/ui/aspect-ratio/), [Card](https://phem.dev/ui/card/), [Carousel](https://phem.dev/ui/carousel/), [Collapsible](https://phem.dev/ui/collapsible/), [Resizable](https://phem.dev/ui/resizable/), [Scroll Area](https://phem.dev/ui/scroll-area/), [Separator](https://phem.dev/ui/separator/), [Sidebar](https://phem.dev/ui/sidebar/) |
-| Data display | [Attachment](https://phem.dev/ui/attachment/), [Avatar](https://phem.dev/ui/avatar/), [Badge](https://phem.dev/ui/badge/), [Bubble](https://phem.dev/ui/bubble/), [Chart](https://phem.dev/ui/chart/), [Code Block](https://phem.dev/ui/code-block/), [Empty](https://phem.dev/ui/empty/), [Item](https://phem.dev/ui/item/), [Kbd](https://phem.dev/ui/kbd/), [Marker](https://phem.dev/ui/marker/), [Message](https://phem.dev/ui/message/), [Message Scroller](https://phem.dev/ui/message-scroller/), [Meter](https://phem.dev/ui/meter/), [Table](https://phem.dev/ui/table/) |
+| Data display | [Attachment](https://phem.dev/ui/attachment/), [Avatar](https://phem.dev/ui/avatar/), [Badge](https://phem.dev/ui/badge/), [Bubble](https://phem.dev/ui/bubble/), [Chart](https://phem.dev/ui/chart/), [Code Block](https://phem.dev/ui/code-block/), [Empty](https://phem.dev/ui/empty/), [Item](https://phem.dev/ui/item/), [Kbd](https://phem.dev/ui/kbd/), [Marker](https://phem.dev/ui/marker/), [Message](https://phem.dev/ui/message/), [Message Scroller](https://phem.dev/ui/message-scroller/), [Meter](https://phem.dev/ui/meter/), [Table](https://phem.dev/ui/table/), [Trace](https://phem.dev/ui/trace/) |
 | Feedback | [Alert](https://phem.dev/ui/alert/), [Progress](https://phem.dev/ui/progress/), [Skeleton](https://phem.dev/ui/skeleton/), [Spinner](https://phem.dev/ui/spinner/), [Toast](https://phem.dev/ui/toast/) |
 
 ## Set Up the Components
@@ -216,3 +216,31 @@ In a [feed](feeds.md), the items go in the rows:
 To stream an answer, add `phem:stream="answer"` to the `MessageScrollerItem` itself. A `phem:stream` element in the children of a `Bubble` doesn't get the text, because it belongs to the bubble's component. See the streamed example on the [Message Scroller page](https://phem.dev/ui/message-scroller/).
 
 If you're coming from shadcn/ui, there's no provider, and `autoScroll` is on by default. Use the item's `id` instead of `messageId`, `scroll-mt-*` instead of `scrollPreviousItemPeek`, and links instead of `scrollToMessage()`.
+
+### Show the Steps of an Agent
+
+A [Trace](https://phem.dev/ui/trace/) lists what an assistant did before it answered: its reasoning, tool calls and sources. Each step is one line, and a step can open to show its details:
+
+```php
+<Trace>
+    <TraceLine>
+        <TraceIcon><FileIcon /></TraceIcon>
+        <TraceTitle>Read OrderController.php</TraceTitle>
+        <TraceDescription>84 lines</TraceDescription>
+    </TraceLine>
+    <TraceCollapsible defaultOpen={{ running }}>
+        <TraceCollapsibleTrigger status={{ running ? 'running' : 'done' }}>
+            <TraceTitle>{{ running ? 'Running the tests' : 'Ran the tests' }}</TraceTitle>
+        </TraceCollapsibleTrigger>
+        <TraceCollapsibleContent>{{ output }}</TraceCollapsibleContent>
+    </TraceCollapsible>
+</Trace>
+```
+
+With `defaultOpen={{ running }}`, the output shows while the tests run and closes when they end. If the user closes it earlier, it stays closed. Opening and closing needs the `collapsible` controller in `assets/controllers.json`; a trace with only `TraceLine` needs no controller.
+
+The `status` is `done`, `running`, `pending` or `error`. It only changes the look, so also say it in the title, as in "Failed to run the tests": screen readers don't announce the `status`.
+
+Set `tag="a"` with an `href` to make a line a link, for example to a source. For a list of steps inside a step, put another `Trace` in the `TraceCollapsibleContent`.
+
+If you're coming from shadcn/ui, don't wrap a `TraceLine` in a link or a trigger. The line takes the `tag`, and the `TraceCollapsibleTrigger` is already a line with its own `status`.

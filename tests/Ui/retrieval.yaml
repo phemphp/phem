@@ -222,3 +222,9 @@
   expect: [Phem\Ui\MessageScroller]
 - query: load older messages of a chat without a jump
   expect: [Phem\Ui\Examples\MessageScrollerHistoryDemo]
+- query: steps of an agent run
+  expect: [Phem\Ui\Trace]
+- query: tool calls and reasoning of an assistant
+  expect: [Phem\Ui\Trace]
+- query: step with details that open and close
+  expect: [Phem\Ui\TraceCollapsible]
