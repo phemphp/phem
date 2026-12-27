@@ -49,6 +49,8 @@ When a job fails, download its `e2e-failures-<number>` artifact from the workflo
 
 A pull request runs this workflow when it changes the package, the client, the compiler, the Base UI examples or the tests themselves. A change only in `docs/` or `website/` doesn't run it.
 
+The [Components workflow](../.github/workflows/components.yaml) runs the checks of `make test-ui`. It also runs when you only change `docs/`: the search ranks the docs next to the components, so a new section can push a component out of the top 20.
+
 ## Test in a Real Browser
 
 The end-to-end tests exercise events, DOM updates and Mercure pushes in Chromium. They use [Playwright PHP for Symfony](https://github.com/playwright-php/playwright-symfony), so you write them as PHPUnit tests.
