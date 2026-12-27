@@ -4,9 +4,9 @@ namespace Phem\Ui\Examples;
 
 use Phem\Attribute\Component;
 use Phem\Node;
-use Phem\Ui\{AlertDialog, Drawer, DrawerViewport, ScrollArea};
+use Phem\Ui\{AlertDialog, Button, Drawer, DrawerViewport, Field, ScrollArea, SwipeDirection};
 
-use function Phem\Ui\{AlertDialogClose, AlertDialogDescription, AlertDialogPopup, AlertDialogTitle, DialogDiscard, DrawerBackdrop, DrawerClose, DrawerContent, DrawerDescription, DrawerIndent, DrawerIndentBackground, DrawerPayload, DrawerPopup, DrawerProvider, DrawerSwipeArea, DrawerTitle, DrawerTrigger, ScrollAreaContent, ScrollAreaScrollbar, ScrollAreaThumb, ScrollAreaViewport};
+use function Phem\Ui\{AlertDialogClose, AlertDialogDescription, AlertDialogPopup, AlertDialogTitle, DialogDiscard, DrawerBackdrop, DrawerClose, DrawerContent, DrawerDescription, DrawerIndent, DrawerIndentBackground, DrawerPayload, DrawerPopup, DrawerProvider, DrawerSwipeArea, DrawerTitle, DrawerTrigger, FieldControl, FieldLabel, ScrollAreaContent, ScrollAreaScrollbar, ScrollAreaThumb, ScrollAreaViewport};
 
 const DRAWER_DELIVERY = [
     ['Name', 'Ada Lovelace'],
@@ -119,6 +119,56 @@ function DrawerPositionDemo(): Node
                 </DrawerPopup>
             </DrawerViewport>
         </Drawer>
+    );
+}
+
+/**
+ * Sides: a sheet on each edge of the screen, with a form.
+ *
+ * Drawer is also the Sheet of shadcn/ui. Its `side` is the `swipeDirection` here: `"up"` for the
+ * top, `"right"`, `"down"` for the bottom, and `"left"`.
+ *
+ * With `min-h-full` on the content and `mt-auto` on the row of buttons, the buttons stay at the
+ * bottom of a sheet that is as high as the screen.
+ */
+#[Component]
+function DrawerSidesDemo(): Node
+{
+    $sides = [
+        'Top' => SwipeDirection::Up,
+        'Right' => SwipeDirection::Right,
+        'Bottom' => SwipeDirection::Down,
+        'Left' => SwipeDirection::Left,
+    ];
+
+    return (
+        <div className="flex flex-wrap gap-2">
+            {% for side, direction in sides %}
+                <Drawer key={{ side }} swipeDirection={{ direction }}>
+                    <DrawerTrigger>{{ side }}</DrawerTrigger>
+                    <DrawerPopup>
+                        <DrawerContent className="flex min-h-full flex-col">
+                            <DrawerTitle>Edit profile</DrawerTitle>
+                            <DrawerDescription>Change your profile here. Save when you are done.</DrawerDescription>
+                            <form method="dialog" className="flex flex-1 flex-col gap-4">
+                                <Field className="max-w-none">
+                                    <FieldLabel>Name</FieldLabel>
+                                    <FieldControl name="name" defaultValue="Ada Lovelace" />
+                                </Field>
+                                <Field className="max-w-none">
+                                    <FieldLabel>Username</FieldLabel>
+                                    <FieldControl name="username" defaultValue="@ada" />
+                                </Field>
+                                <div className="mt-auto flex justify-end gap-3 pt-2">
+                                    <DrawerClose>Cancel</DrawerClose>
+                                    <Button type="submit">Save changes</Button>
+                                </div>
+                            </form>
+                        </DrawerContent>
+                    </DrawerPopup>
+                </Drawer>
+            {% endfor %}
+        </div>
     );
 }
 

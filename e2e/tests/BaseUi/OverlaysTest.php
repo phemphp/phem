@@ -296,6 +296,51 @@ final class OverlaysTest extends BaseUiTestCase
         expect($settings)->toBeHidden();
     }
 
+    public function testDrawerSides(): void
+    {
+        $page = $this->visitComponent('drawer');
+        $region = $page->getByRole('region', ['name' => 'Sides', 'exact' => true]);
+        $sheet = $page->getByRole('dialog', ['name' => 'Edit profile', 'exact' => true]);
+
+        // The edges of the screen that each sheet touches: a sheet at the left or at the right has the
+        // full height, and a sheet at the top or at the bottom has the height of its content.
+        $edges = [
+            'Top' => ['up', 'top right left'],
+            'Right' => ['right', 'top right bottom'],
+            'Bottom' => ['down', 'right bottom left'],
+            'Left' => ['left', 'top bottom left'],
+        ];
+
+        foreach ($edges as $side => [$direction, $touched]) {
+            $region->getByRole('button', ['name' => $side, 'exact' => true])->click();
+            expect($sheet)->toBeVisible();
+            expect($sheet)->toHaveAttribute('data-swipe-direction', $direction);
+            $this->settle($sheet);
+
+            self::assertSame($touched, $sheet->evaluate(<<<'JS'
+                el => {
+                    const box = el.getBoundingClientRect();
+                    const { clientWidth: width, clientHeight: height } = document.documentElement;
+                    const touched = { top: box.top <= 0, right: box.right >= width, bottom: box.bottom >= height, left: box.left <= 0 };
+
+                    return Object.keys(touched).filter((edge) => touched[edge]).join(' ');
+                }
+                JS), $side);
+
+            if (\in_array($side, ['Top', 'Bottom'], true)) {
+                self::assertLessThan($page->evaluate('innerHeight * 0.6'), $sheet->boundingBox()['height'], $side);
+            }
+
+            // The last button is in the screen, above the part of the popup that goes past the edge.
+            $save = $sheet->getByRole('button', ['name' => 'Save changes']);
+            $box = $save->boundingBox();
+            self::assertGreaterThanOrEqual(0, $box['y'], $side);
+            self::assertLessThanOrEqual($page->evaluate('innerHeight'), $box['y'] + $box['height'], $side);
+            $save->click();
+            expect($sheet)->toBeHidden();
+        }
+    }
+
     // Waits for the end of the transitions of the element. The open transition starts in the frame
     // after the open, when the element loses `data-starting-style`.
     private function settle(\Playwright\Locator\LocatorInterface $locator): void

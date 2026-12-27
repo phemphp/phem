@@ -14,7 +14,7 @@ Each page shows live examples, the PHP imports you need, and the available props
 | Selection | [Autocomplete](https://phem.dev/ui/autocomplete/), [Checkbox](https://phem.dev/ui/checkbox/), [Checkbox Group](https://phem.dev/ui/checkbox-group/), [Combobox](https://phem.dev/ui/combobox/), [Native Select](https://phem.dev/ui/native-select/), [Radio Group](https://phem.dev/ui/radio-group/), [Select](https://phem.dev/ui/select/), [Switch](https://phem.dev/ui/switch/) |
 | Navigation | [Breadcrumb](https://phem.dev/ui/breadcrumb/), [Navigation Menu](https://phem.dev/ui/navigation-menu/), [Pagination](https://phem.dev/ui/pagination/), [Tabs](https://phem.dev/ui/tabs/) |
 | Menus | [Command](https://phem.dev/ui/command/), [Context Menu](https://phem.dev/ui/context-menu/), [Menu](https://phem.dev/ui/menu/), [Menubar](https://phem.dev/ui/menubar/) |
-| Overlays | [Alert Dialog](https://phem.dev/ui/alert-dialog/), [Dialog](https://phem.dev/ui/dialog/), [Drawer](https://phem.dev/ui/drawer/), [Popover](https://phem.dev/ui/popover/), [Preview Card](https://phem.dev/ui/preview-card/), [Tooltip](https://phem.dev/ui/tooltip/) |
+| Overlays | [Alert Dialog](https://phem.dev/ui/alert-dialog/), [Dialog](https://phem.dev/ui/dialog/), [Drawer](https://phem.dev/ui/drawer/) (also the Sheet), [Popover](https://phem.dev/ui/popover/), [Preview Card](https://phem.dev/ui/preview-card/), [Tooltip](https://phem.dev/ui/tooltip/) |
 | Layout | [Accordion](https://phem.dev/ui/accordion/), [Aspect Ratio](https://phem.dev/ui/aspect-ratio/), [Card](https://phem.dev/ui/card/), [Carousel](https://phem.dev/ui/carousel/), [Collapsible](https://phem.dev/ui/collapsible/), [Resizable](https://phem.dev/ui/resizable/), [Scroll Area](https://phem.dev/ui/scroll-area/), [Separator](https://phem.dev/ui/separator/), [Sidebar](https://phem.dev/ui/sidebar/) |
 | Data display | [Attachment](https://phem.dev/ui/attachment/), [Avatar](https://phem.dev/ui/avatar/), [Badge](https://phem.dev/ui/badge/), [Bubble](https://phem.dev/ui/bubble/), [Chart](https://phem.dev/ui/chart/), [Code Block](https://phem.dev/ui/code-block/), [Empty](https://phem.dev/ui/empty/), [Item](https://phem.dev/ui/item/), [Kbd](https://phem.dev/ui/kbd/), [Marker](https://phem.dev/ui/marker/), [Message](https://phem.dev/ui/message/), [Message Scroller](https://phem.dev/ui/message-scroller/), [Meter](https://phem.dev/ui/meter/), [Table](https://phem.dev/ui/table/), [Trace](https://phem.dev/ui/trace/) |
 | Feedback | [Alert](https://phem.dev/ui/alert/), [Progress](https://phem.dev/ui/progress/), [Skeleton](https://phem.dev/ui/skeleton/), [Spinner](https://phem.dev/ui/spinner/), [Toast](https://phem.dev/ui/toast/) |
@@ -45,6 +45,80 @@ To change the default colors and border radius, override the [theme variables](.
 Dark mode follows the system setting by default. You can also [let users choose a theme](controllers.md#switch-between-a-light-and-a-dark-theme).
 
 To style a single instance, pass [Tailwind classes](styling.md#merge-tailwind-classes) in `className`. To style the same part everywhere, use its `data-slot` selector in your CSS, such as `[data-slot="dialog-popup"]`.
+
+## Style Your Text
+
+Tailwind removes the browser's styles from headings, lists and quotes. There's no component to bring them back: put the classes on the elements.
+
+```php
+<article>
+    <h1 className="text-4xl font-extrabold tracking-tight text-balance">Moving to a new city</h1>
+    <p className="mt-4 text-xl text-muted-foreground">What we learned from three moves in two years.</p>
+    <h2 className="mt-10 border-b border-border pb-2 text-3xl font-semibold tracking-tight">Before you go</h2>
+    <p className="leading-7 not-first:mt-6">Visit in winter, and take the bus to work.</p>
+    <blockquote className="mt-6 border-s-2 border-border ps-6 italic">A city is its Tuesdays, not its Saturdays.</blockquote>
+</article>
+```
+
+These classes follow the Typography page of shadcn/ui. The colors come from the theme, so they also work in dark mode:
+
+| Text | Element | Classes |
+|---|---|---|
+| Title of the page | `<h1>` | `text-4xl font-extrabold tracking-tight text-balance` |
+| Section | `<h2>` | `mt-10 border-b border-border pb-2 text-3xl font-semibold tracking-tight first:mt-0` |
+| Subsection | `<h3>` | `mt-8 text-2xl font-semibold tracking-tight` |
+| Smaller heading | `<h4>` | `mt-8 text-xl font-semibold tracking-tight` |
+| Paragraph | `<p>` | `leading-7 not-first:mt-6` |
+| Introduction | `<p>` | `mt-4 text-xl text-muted-foreground` |
+| Link | `<a>` | `font-medium text-link underline underline-offset-4` |
+| Quote | `<blockquote>` | `mt-6 border-s-2 border-border ps-6 italic` |
+| List | `<ul>` | `my-6 ms-6 list-disc [&>li]:mt-2` |
+| Numbered list | `<ol>` | `my-6 ms-6 list-decimal [&>li]:mt-2` |
+| Code in a sentence | `<code>` | `rounded bg-muted px-[0.3rem] py-[0.2rem] font-mono text-sm font-semibold` |
+| Large text | `<p>` | `text-lg font-semibold` |
+| Small text | `<small>` | `text-sm leading-none font-medium` |
+| Secondary text | `<p>` | `text-sm text-muted-foreground` |
+
+If a fixed header covers a heading that a link goes to, add `scroll-mt-20` to the heading. For tabular data, use a [Table](https://phem.dev/ui/table/), and for a block of code, a [Code Block](https://phem.dev/ui/code-block/).
+
+If you use the same text style in many places, move the element and its classes to a [component of your app](components.md).
+
+## Open a Sheet From a Side
+
+A sheet is a panel at an edge of the screen, for a form, a cart or a menu that goes with the page behind it. Use a [Drawer](https://phem.dev/ui/drawer/), and choose the edge with `swipeDirection`. It needs the `dialog` controller in `assets/controllers.json`:
+
+```php
+<Drawer swipeDirection="right">
+    <DrawerTrigger>Edit profile</DrawerTrigger>
+    <DrawerPopup>
+        <DrawerContent>
+            <DrawerTitle>Edit profile</DrawerTitle>
+            <DrawerDescription>Change your profile here.</DrawerDescription>
+            <DrawerClose>Close</DrawerClose>
+        </DrawerContent>
+    </DrawerPopup>
+</Drawer>
+```
+
+The sheet slides in from that edge. A swipe back toward the edge closes it, and so do Escape and a click outside.
+
+| Side | `swipeDirection` | Size |
+|---|---|---|
+| Top | `up` | Full width, as high as its content |
+| Right | `right` | Full height, `20rem` wide |
+| Bottom | `down` (default) | Full width, as high as its content |
+| Left | `left` | Full height, `20rem` wide |
+
+To change the width, set it on the `DrawerPopup` and add `3rem`: that part stays hidden past the edge, so a swipe the other way shows no gap. For a sheet of `30rem`, use `className="w-[33rem]"`.
+
+See [a sheet on each side](https://phem.dev/ui/drawer/#sides), with a form and its buttons at the bottom.
+
+If you're coming from shadcn/ui, note these differences:
+
+- `side` is the `swipeDirection` of the `Drawer`, not a prop of the content, and the default is the bottom instead of the right.
+- `SheetContent` is a `DrawerPopup` with a `DrawerContent` in it.
+- There's no `SheetHeader` or `SheetFooter`: use a `<div>`.
+- There's no close button in the corner. Add a `DrawerClose` where you want it.
 
 ## Color the Code of a Code Block
 
