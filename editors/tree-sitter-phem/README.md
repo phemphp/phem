@@ -11,11 +11,9 @@ Each editor has its own capture names, so each editor has its own queries:
   installs them with the parser (`queries` in `install_info`, see `docs/editors.md`).
 - `queries/helix/`: highlights, injections and indents for Helix. Copy them to
   `~/.config/helix/runtime/queries/phem/`.
-- The queries of Zed are in the Zed extension (`editors/zed/languages/phem/`), because Zed reads
-  them from the extension.
 
 The PHP patterns of the queries come from the queries of the Zed PHP extension (Apache-2.0), with
-the capture names of each editor. In the three editors, the last pattern that matches a node
+the capture names of each editor. In both editors, the last pattern that matches a node
 wins, so a general pattern comes before a specific pattern.
 
 ## Example
@@ -139,5 +137,5 @@ Grammar workflow (`.github/workflows/grammar.yaml`):
 - Each valid `.phem` file of the repository parses without an `ERROR` or a `MISSING` node. The
   fixtures in `compiler/crates/phemc-codegen/tests/fixtures/errors/` are not valid on purpose,
   so the test skips them.
-- The queries of Zed, Neovim and Helix use only the node types of the grammar. The test runs them on `test/fixtures/queries.phem`, which has each kind of node
+- The queries of Neovim and Helix use only the node types of the grammar. The test runs them on `test/fixtures/queries.phem`, which has each kind of node
   of the markup.
