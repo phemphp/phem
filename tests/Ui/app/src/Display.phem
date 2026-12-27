@@ -5,8 +5,8 @@ namespace Phem\Tests\Ui\App;
 use Phem\Attribute\Component;
 use Phem\Node;
 
-use function Phem\Ui\{Alert, AlertAction, AlertDescription, AlertTitle, AspectRatio, Attachment, AttachmentAction, AttachmentActions, AttachmentContent, AttachmentDescription, AttachmentGroup, AttachmentMedia, AttachmentTitle, AttachmentTrigger, BubbleContent, BubbleGroup, BubbleReactions, Button, ButtonGroupSeparator, ButtonGroupText, CardAction, CardContent, CardDescription, CardFooter, CardHeader, CardTitle, CheckIcon, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyRoot, EmptyTitle, FileIcon, FieldsetLegend, InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput, InputGroupText, InputGroupTextarea, Item, ItemActions, ItemContent, ItemDescription, ItemFooter, ItemGroup, ItemHeader, ItemMedia, ItemSeparator, ItemTitle, Kbd, KbdGroup, Marker, MarkerContent, MarkerIcon, MenuItem, MenuPopup, MenuTrigger, MeterIndicator, MeterLabel, MeterTrack, MeterValue, ProgressIndicator, ProgressLabel, ProgressTrack, ProgressValue, Skeleton, XIcon};
-use Phem\Ui\{Bubble, BubbleVariant, ButtonGroup, Card, Field, Fieldset, Input, Menu, Meter, Orientation, Progress, Separator};
+use function Phem\Ui\{Alert, AlertAction, AlertDescription, AlertTitle, AspectRatio, Attachment, AttachmentAction, AttachmentActions, AttachmentContent, AttachmentDescription, AttachmentGroup, AttachmentMedia, AttachmentTitle, AttachmentTrigger, Avatar, BubbleContent, BubbleGroup, BubbleReactions, Button, ButtonGroupSeparator, ButtonGroupText, CardAction, CardContent, CardDescription, CardFooter, CardHeader, CardTitle, CheckIcon, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyRoot, EmptyTitle, FileIcon, FieldsetLegend, InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput, InputGroupText, InputGroupTextarea, Item, ItemActions, ItemContent, ItemDescription, ItemFooter, ItemGroup, ItemHeader, ItemMedia, ItemSeparator, ItemTitle, Kbd, KbdGroup, Marker, MarkerContent, MarkerIcon, MenuItem, MenuPopup, MenuTrigger, MeterIndicator, MeterLabel, MeterTrack, MeterValue, MessageAction, MessageAvatar, MessageContent, MessageFooter, MessageGroup, MessageHeader, ProgressIndicator, ProgressLabel, ProgressTrack, ProgressValue, Skeleton, XIcon};
+use Phem\Ui\{Bubble, BubbleAlign, BubbleVariant, ButtonGroup, Card, Field, Fieldset, Input, Menu, Message, Meter, Orientation, Progress, Separator};
 
 #[Component]
 function ProgressDemo(?float $value = 20): Node
@@ -299,4 +299,31 @@ function BubbleDemo(): Node
 function BubbleVariantDemo(BubbleVariant $variant): Node
 {
     return <Bubble variant={{ variant }}><BubbleContent>Hello</BubbleContent></Bubble>;
+}
+
+/** Two messages of one sender: one with all its parts, and one with an empty avatar. */
+#[Component]
+function MessageDemo(BubbleAlign $align = BubbleAlign::Start): Node
+{
+    return (
+        <MessageGroup id="messages">
+            <Message id="first" align={{ align }}>
+                <MessageAvatar />
+                <MessageContent>
+                    <Bubble id="own" align="start"><BubbleContent>Hello</BubbleContent></Bubble>
+                </MessageContent>
+            </Message>
+            <Message id="last" align={{ align }}>
+                <MessageAvatar><Avatar>LT</Avatar></MessageAvatar>
+                <MessageContent>
+                    <MessageHeader>Lena</MessageHeader>
+                    <Bubble id="text"><BubbleContent>How are you?</BubbleContent></Bubble>
+                </MessageContent>
+                <MessageFooter>
+                    Read
+                    <MessageAction aria-label="Copy"><CheckIcon /></MessageAction>
+                </MessageFooter>
+            </Message>
+        </MessageGroup>
+    );
 }

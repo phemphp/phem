@@ -8,6 +8,13 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- A `Message` component in the Base UI components (`Phem\Ui\Message`): one message of a conversation, with
+  the avatar of its sender. Base UI has none, so it follows the Message of shadcn/ui, with no controller.
+  The other parts are `MessageAvatar`, `MessageContent`, `MessageHeader`, `MessageFooter`, `MessageAction`
+  and `MessageGroup`. `align` puts the message on the side of the user (`end`), with all its parts. Unlike in
+  shadcn/ui, the footer is after the content and not in it, so the avatar stays next to the bubble with a
+  footer of any height.
+- A `Bubble` with no `align` and the attachments of an `AttachmentGroup` are on the side of their `Message`.
 - An `Attachment` component in the Base UI components (`Phem\Ui\Attachment`): a file or an image of a
   message or of a form. Base UI has none, so it follows the Attachment of shadcn/ui, with no controller.
   The other parts are `AttachmentMedia`, `AttachmentContent`, `AttachmentTitle`, `AttachmentDescription`,

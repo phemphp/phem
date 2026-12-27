@@ -42,6 +42,10 @@
   expect: [Phem\Ui\Bubble]
 - query: emoji reactions on a message
   expect: [Phem\Ui\BubbleReactions]
+- query: chat message with the avatar of the sender
+  expect: [Phem\Ui\Message, Phem\Ui\MessageAvatar]
+- query: copy button below the answer of an assistant
+  expect: [Phem\Ui\MessageAction]
 - query: native html select
   expect: [Phem\Ui\NativeSelect]
 - query: command palette

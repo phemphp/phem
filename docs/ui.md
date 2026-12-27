@@ -16,7 +16,7 @@ Each page shows live examples, the PHP imports you need, and the available props
 | Menus | [Command](https://phem.dev/ui/command/), [Context Menu](https://phem.dev/ui/context-menu/), [Menu](https://phem.dev/ui/menu/), [Menubar](https://phem.dev/ui/menubar/) |
 | Overlays | [Alert Dialog](https://phem.dev/ui/alert-dialog/), [Dialog](https://phem.dev/ui/dialog/), [Drawer](https://phem.dev/ui/drawer/), [Popover](https://phem.dev/ui/popover/), [Preview Card](https://phem.dev/ui/preview-card/), [Tooltip](https://phem.dev/ui/tooltip/) |
 | Layout | [Accordion](https://phem.dev/ui/accordion/), [Aspect Ratio](https://phem.dev/ui/aspect-ratio/), [Card](https://phem.dev/ui/card/), [Carousel](https://phem.dev/ui/carousel/), [Collapsible](https://phem.dev/ui/collapsible/), [Resizable](https://phem.dev/ui/resizable/), [Scroll Area](https://phem.dev/ui/scroll-area/), [Separator](https://phem.dev/ui/separator/), [Sidebar](https://phem.dev/ui/sidebar/) |
-| Data display | [Attachment](https://phem.dev/ui/attachment/), [Avatar](https://phem.dev/ui/avatar/), [Badge](https://phem.dev/ui/badge/), [Bubble](https://phem.dev/ui/bubble/), [Chart](https://phem.dev/ui/chart/), [Code Block](https://phem.dev/ui/code-block/), [Empty](https://phem.dev/ui/empty/), [Item](https://phem.dev/ui/item/), [Kbd](https://phem.dev/ui/kbd/), [Marker](https://phem.dev/ui/marker/), [Meter](https://phem.dev/ui/meter/), [Table](https://phem.dev/ui/table/) |
+| Data display | [Attachment](https://phem.dev/ui/attachment/), [Avatar](https://phem.dev/ui/avatar/), [Badge](https://phem.dev/ui/badge/), [Bubble](https://phem.dev/ui/bubble/), [Chart](https://phem.dev/ui/chart/), [Code Block](https://phem.dev/ui/code-block/), [Empty](https://phem.dev/ui/empty/), [Item](https://phem.dev/ui/item/), [Kbd](https://phem.dev/ui/kbd/), [Marker](https://phem.dev/ui/marker/), [Message](https://phem.dev/ui/message/), [Meter](https://phem.dev/ui/meter/), [Table](https://phem.dev/ui/table/) |
 | Feedback | [Alert](https://phem.dev/ui/alert/), [Progress](https://phem.dev/ui/progress/), [Skeleton](https://phem.dev/ui/skeleton/), [Spinner](https://phem.dev/ui/spinner/), [Toast](https://phem.dev/ui/toast/) |
 
 ## Set Up the Components
@@ -153,3 +153,29 @@ An [Attachment](https://phem.dev/ui/attachment/) shows a file, but it doesn't up
 The last attachment shows only while the files upload. The `state` changes the look, so also write it in the description: screen readers don't announce the `state`.
 
 The title of a file that uploads has a moving light, and an `AttachmentGroup` fades at the side with more files. Both come from classes of the theme that you can use on your own elements: `shimmer` on a text, and `scroll-fade-x` on a row with `overflow-x-auto`. Set `--scroll-fade-size` to change the width of the fade (`2.5rem` by default).
+
+## Build a Conversation
+
+A [Message](https://phem.dev/ui/message/) lays out one message: the avatar at the side, a [Bubble](https://phem.dev/ui/bubble/) with the text, and a footer below it. Set `align="end"` for the messages of the current user:
+
+```php
+{% for message in messages %}
+    <Message key={{ message.id }} align={{ message.mine ? 'end' : 'start' }}>
+        <MessageAvatar>
+            <Avatar><AvatarImage src={{ message.avatar }} alt={{ message.sender }} /></Avatar>
+        </MessageAvatar>
+        <MessageContent>
+            <Bubble variant={{ message.mine ? 'default' : 'secondary' }}>
+                <BubbleContent>{{ message.text }}</BubbleContent>
+            </Bubble>
+        </MessageContent>
+        <MessageFooter>{{ message.time }}</MessageFooter>
+    </Message>
+{% endfor %}
+```
+
+The bubble, the attachments and the footer follow the side of the message, so you set `align` once. Put the `MessageFooter` after the `MessageContent`, not inside it: that keeps the avatar next to the bubble instead of the footer.
+
+Screen readers don't announce the side or the color, so name the sender in the avatar's `alt` or in a `MessageHeader`.
+
+If you're coming from shadcn/ui, note that its footer goes inside the content.
