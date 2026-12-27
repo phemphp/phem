@@ -247,6 +247,17 @@ A [Trace](https://phem.dev/ui/trace/) lists what an assistant did before it answ
 
 With `defaultOpen={{ running }}`, the output shows while the tests run and closes when they end. If the user closes it earlier, it stays closed. Opening and closing needs the `collapsible` controller in `assets/controllers.json`; a trace with only `TraceLine` needs no controller.
 
+To [stream the reasoning](events.md#stream-a-handlers-output) of an assistant into a step, add `phem:stream` to the details. The `className` hides the step until the text starts to arrive:
+
+```php
+<TraceCollapsible key={{ 'thought-' ~ thoughts|length }} defaultOpen className="not-has-aria-busy:hidden">
+    <TraceCollapsibleTrigger status="running"><TraceTitle>Thinking</TraceTitle></TraceCollapsibleTrigger>
+    <TraceCollapsibleContent phem:stream="thought" />
+</TraceCollapsible>
+```
+
+When the handler ends, render the finished thought with the same `key` and without `defaultOpen`: the step stays in place and closes. See the reasoning example on the [Trace page](https://phem.dev/ui/trace/).
+
 The `status` is `done`, `running`, `pending` or `error`. It only changes the look, so also say it in the title, as in "Failed to run the tests": screen readers don't announce the `status`.
 
 Set `tag="a"` with an `href` to make a line a link, for example to a source. For a list of steps inside a step, put another `Trace` in the `TraceCollapsibleContent`.

@@ -226,5 +226,7 @@
   expect: [Phem\Ui\Trace]
 - query: tool calls and reasoning of an assistant
   expect: [Phem\Ui\Trace]
+- query: stream the reasoning of an assistant
+  expect: [Phem\Ui\Examples\TraceReasoningDemo]
 - query: step with details that open and close
   expect: [Phem\Ui\TraceCollapsible]

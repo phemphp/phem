@@ -2,8 +2,8 @@
 
 namespace Phem\Ui\Examples;
 
-use Phem\Attribute\{Component, State};
-use Phem\Node;
+use Phem\Attribute\{Component, State, Streamed};
+use Phem\{Node, Reply};
 use Phem\Ui\{CodeBlockContent, Dialog};
 
 use function Phem\Ui\{Button, CheckIcon, CodeBlock, DialogClose, DialogDescription, DialogPopup, DialogTitle, FileIcon, Spinner, Trace, TraceCollapsible, TraceCollapsibleContent, TraceCollapsibleTrigger, TraceDescription, TraceIcon, TraceLine, TraceTitle, XIcon};
@@ -294,6 +294,58 @@ final class TraceLiveDemo
                 </Trace>
                 <p role="status" className="text-sm text-muted-foreground">{{ summary }}</p>
                 <Button onClick={{ start }} disabled={{ working }} focusableWhenDisabled>Create the report</Button>
+            </div>
+        );
+    }
+}
+
+/**
+ * Reasoning: the text of a `#[Streamed]` handler goes in an open step, and the step closes when the handler
+ * ends. The last step shows while its `phem:stream` element gets the text. It has the key of the next
+ * thought, so the final render keeps it.
+ */
+#[Component]
+final class TraceReasoningDemo
+{
+    /** @var list<string> The thoughts that ended. */
+    #[State] public array $thoughts = [];
+
+    #[Streamed]
+    public function think(Reply $reply): void
+    {
+        $thought = 'The order has three items, and one of them is not in stock. I can send the two others today, and the last one next week. Two packages cost more than one, so I must ask the customer first.';
+
+        foreach (explode(' ', $thought) as $word) {
+            $reply->stream->append('thought', $word.' ');
+            usleep(40_000);
+        }
+
+        $this->thoughts[] = $thought;
+    }
+
+    public function render(): Node
+    {
+        return (
+            <div className="flex w-full max-w-sm flex-col items-start gap-4">
+                <Trace>
+                    {% for index, thought in thoughts %}
+                        <TraceCollapsible key={{ 'thought-' ~ index }}>
+                            <TraceCollapsibleTrigger>
+                                <TraceIcon><TraceDemoIcon name="idea" /></TraceIcon>
+                                <TraceTitle>Thought about the order</TraceTitle>
+                            </TraceCollapsibleTrigger>
+                            <TraceCollapsibleContent>{{ thought }}</TraceCollapsibleContent>
+                        </TraceCollapsible>
+                    {% endfor %}
+                    <TraceCollapsible key={{ 'thought-' ~ thoughts|length }} defaultOpen className="not-has-aria-busy:hidden">
+                        <TraceCollapsibleTrigger status="running">
+                            <TraceIcon><TraceDemoIcon name="idea" /></TraceIcon>
+                            <TraceTitle>Thinking about the order</TraceTitle>
+                        </TraceCollapsibleTrigger>
+                        <TraceCollapsibleContent phem:stream="thought" />
+                    </TraceCollapsible>
+                </Trace>
+                <Button onClick={{ think }} phem:lock>Think about the order</Button>
             </div>
         );
     }
