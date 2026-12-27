@@ -470,6 +470,80 @@ final class BasicsTest extends BaseUiTestCase
         self::assertGreaterThan($rtl->locator('[data-slot="marker-content"]')->first()->evaluate($box)['right'], $rtl->locator('[data-slot="marker-icon"]')->evaluate($box)['left']);
     }
 
+    public function testBubble(): void
+    {
+        $page = $this->visitComponent('bubble');
+        $region = static fn (string $name) => $page->getByRole('region', ['name' => $name, 'exact' => true]);
+        $box = <<<'JS'
+            el => {
+                const { left, right, top, bottom, width, height } = el.getBoundingClientRect()
+
+                return { left, right, top, bottom, width, height }
+            }
+            JS;
+        $bubbles = static fn (string $name) => $region($name)->locator('[data-slot="bubble"]');
+
+        // Each bubble is on its side. A short text has its own width, and a long one has 80%.
+        $chat = $region('Alignment')->locator('.max-w-sm')->evaluate($box);
+        $short = $bubbles('Alignment')->nth(0)->evaluate($box);
+        $long = $bubbles('Alignment')->nth(1)->evaluate($box);
+        self::assertEqualsWithDelta($chat['left'], $short['left'], 0.1);
+        self::assertEqualsWithDelta($chat['right'], $long['right'], 0.1);
+        self::assertLessThan($long['width'], $short['width']);
+        self::assertEqualsWithDelta($chat['width'] * 0.8, $long['width'], 1);
+
+        // The ghost bubble takes the full width.
+        self::assertGreaterThan($chat['width'] * 0.8, $bubbles('Variants')->nth(6)->evaluate($box)['width']);
+
+        // The reactions overlap the edge of the content, and stay in the box of the bubble.
+        foreach ([0 => 'bottom', 1 => 'bottom', 2 => 'top'] as $index => $side) {
+            $bubble = $bubbles('Reactions')->nth($index);
+            $outer = $bubble->evaluate($box);
+            $content = $bubble->locator('[data-slot="bubble-content"]')->evaluate($box);
+            $reactions = $bubble->locator('[data-slot="bubble-reactions"]')->evaluate($box);
+            self::assertEqualsWithDelta($outer[$side], $reactions[$side], 0.1);
+            self::assertEqualsWithDelta(6, 'top' === $side ? $reactions['bottom'] - $content['top'] : $content['bottom'] - $reactions['top'], 0.1);
+        }
+
+        expect($region('Reactions')->getByRole('img', ['name' => 'Reaction: eyes']))->toBeVisible();
+
+        // A press of a reaction button needs no request.
+        $toggle = $region('Reaction buttons')->getByRole('button', ['name' => 'Thumbs up']);
+        $toggle->click();
+        expect($toggle)->toHaveAttribute('aria-pressed', 'true');
+
+        // A suggested reply is a button with the name of its text, and a hover color.
+        $replies = $region('Links and buttons');
+        $reply = $replies->getByRole('button', ['name' => 'I forgot my password.']);
+        $color = $reply->evaluate('el => getComputedStyle(el).backgroundColor');
+        $reply->hover();
+        expect($reply)->not()->toHaveCSS('background-color', $color);
+        $reply->focus();
+        $page->keyboard()->press('Tab');
+        expect($replies->getByRole('button', ['name' => 'I want to change my order.']))->toHaveCSS('outline-style', 'solid');
+        expect($replies->getByRole('link', ['name' => 'Read the help pages']))->toBeVisible();
+
+        // The button shows the end of a long message, and hides it again.
+        $more = $region('Show more');
+        $end = $more->locator('[data-slot="collapsible-panel"]');
+        expect($end)->toBeHidden();
+        $more->getByRole('button', ['name' => 'Show more'])->click();
+        expect($end)->toBeVisible();
+        $more->getByRole('button', ['name' => 'Show less'])->click();
+        expect($end)->toBeHidden();
+
+        $region('Popover')->getByRole('button', ['name' => 'Show the details'])->click();
+        expect($page->getByText('The photo has 24 MB. The limit is 10 MB.'))->toBeVisible();
+        $page->keyboard()->press('Escape');
+
+        $region('Tooltip')->getByRole('button', ['name' => '3 rockets: Lena, Omar and Ines'])->hover();
+        expect($page->locator('[data-slot="tooltip-popup"]'))->toBeVisible();
+
+        // In a right-to-left text, the messages of the user are on the left.
+        $rtl = $bubbles('RTL');
+        self::assertLessThan($rtl->nth(0)->evaluate($box)['left'], $rtl->nth(1)->evaluate($box)['left']);
+    }
+
     public function testSeparator(): void
     {
         $page = $this->visitComponent('separator');

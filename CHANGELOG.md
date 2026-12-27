@@ -17,6 +17,12 @@ that break the code of an application start with **Breaking**.
   `FileIcon` in the icons.
 - The `shimmer` and `scroll-fade-x` classes in the theme: a light that moves over a text for work in
   progress, and a row that fades at the side that has more content.
+- A `Bubble` component in the Base UI components (`Phem\Ui\Bubble`): a message of a conversation in a
+  colored box, with `BubbleContent`, `BubbleReactions` and `BubbleGroup`. Base UI has none, so it follows
+  the Bubble of shadcn/ui, with no controller. `variant` is `default`, `secondary`, `muted`, `tinted`,
+  `outline`, `ghost` or `destructive`, and `align` is the side of the conversation. With `tag="a"` or
+  `tag="button"` on the content, the bubble is a link or a button. Unlike in shadcn/ui, the reactions take
+  their own space, so they do not cover the next message and do not go out of a short bubble.
 - A `Chart` component in the Base UI components (`Phem\Ui\Chart`): bars, lines, areas or a pie (`type`).
   Base UI has none, so it follows the Chart of shadcn/ui, but the server draws it: the page loads no chart
   library. The series can stack (`stack`), the bars can be horizontal (`orientation`), and a series can be

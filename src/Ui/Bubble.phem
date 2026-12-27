@@ -1,0 +1,180 @@
+<?phem
+
+namespace Phem\Ui;
+
+use Phem\Attribute\{Component, Context, Prop, Provide};
+use Phem\Dynamic;
+use Phem\{Html, Node};
+
+/** The look of a bubble. */
+enum BubbleVariant: string
+{
+    case Default = 'default';
+    case Secondary = 'secondary';
+    case Muted = 'muted';
+    case Tinted = 'tinted';
+    case Outline = 'outline';
+    case Ghost = 'ghost';
+    case Destructive = 'destructive';
+
+    /** The box of the variant. A bubble that is a link or a button also has a hover color. */
+    public function classes(): string
+    {
+        return match ($this) {
+            self::Default => 'bg-primary text-primary-foreground [a&,button&]:hover:bg-primary/80',
+            self::Secondary => 'bg-secondary text-secondary-foreground [a&,button&]:hover:bg-secondary/80',
+            self::Muted => 'bg-muted/50 text-foreground [a&,button&]:hover:bg-muted',
+            self::Tinted => 'bg-primary/10 text-foreground [a&,button&]:hover:bg-primary/20',
+            self::Outline => 'border-border bg-background text-foreground [a&,button&]:hover:bg-accent [a&,button&]:hover:text-accent-foreground',
+            // Its box is not clipped: with no space around the text, the clip would cut the outline of a link.
+            self::Ghost => 'overflow-visible rounded-none border-0 p-0 text-foreground [a&,button&]:hover:bg-muted/50',
+            self::Destructive => 'bg-destructive/10 text-destructive [a&,button&]:hover:bg-destructive/15',
+        };
+    }
+}
+
+/** The side of the conversation where a bubble is, or the end of the bubble where its reactions are. */
+enum BubbleAlign: string
+{
+    case Start = 'start';
+    case End = 'end';
+}
+
+/** The edge of a bubble where its reactions are. */
+enum BubbleSide: string
+{
+    case Top = 'top';
+    case Bottom = 'bottom';
+}
+
+/**
+ * A message of a conversation in a colored box: the Bubble of shadcn/ui (Base UI has none).
+ *
+ * It is only the box of the text. It has the width of its text, up to 80% of the conversation. Put
+ * the name of the sender and the time next to it.
+ *
+ * It renders a `<div>` with no role. The color and the side do not tell a screen reader who sent the
+ * message: give the name of the sender in a text, that can be `sr-only`.
+ *
+ * @aliases chat bubble, chat message, speech bubble, message, conversation, reply, suggestion
+ */
+#[Component, Provide]
+class Bubble
+{
+    /**
+     * The look of the bubble: `default`, with the primary color, `secondary`, `muted`, `tinted`, with a
+     * light primary color, `outline`, `ghost`, a text with no box that can take the full width, or
+     * `destructive`, for an error.
+     */
+    #[Prop] public BubbleVariant $variant = BubbleVariant::Default;
+    /**
+     * The side of the conversation: `start`, for example for the messages of the others, or `end`, for
+     * the messages of the user.
+     */
+    #[Prop] public BubbleAlign $align = BubbleAlign::Start;
+    /** The BubbleContent, and the BubbleReactions when it has some. */
+    #[Prop] public ?Html $children = null;
+    #[Prop(rest: true)] public array $attrs = [];
+
+    public function render(): Node
+    {
+        $width = BubbleVariant::Ghost === $this->variant ? 'max-w-full' : 'max-w-[80%]';
+        $side = BubbleAlign::End === $this->align ? 'ms-auto' : '';
+
+        return (
+            <div
+                data-slot="bubble"
+                data-variant={{ variant.value }}
+                data-align={{ align.value }}
+                className={{ classes('group/bubble relative isolate flex w-fit min-w-0 flex-col gap-1', width, side) }}
+                {{ ...attrs }}
+            >
+                {{ children }}
+            </div>
+        );
+    }
+}
+
+/**
+ * The box of the bubble, with its text. A long word goes on more lines, and a link in the text is
+ * underlined.
+ *
+ * For a bubble that is a link, use `tag="a"` with `href`. For a bubble that does an action, for example
+ * a suggested reply, use `tag="button"`: it gets `type="button"`.
+ *
+ * @param string $tag The element of the box: `div`, `a` for a link or `button` for an action.
+ * @param ?Html $children The text, with `<p>` elements when it has more than one paragraph, or another
+ *                        content, for example an image.
+ */
+#[Component]
+function BubbleContent(#[Context] Bubble $bubble, string $tag = 'div', ?Html $children = null, mixed ...$rest): Node
+{
+    $variant = $bubble->variant->classes();
+    $side = BubbleAlign::End === $bubble->align ? 'self-end' : 'self-start';
+
+    return (
+        <Dynamic
+            data-slot="bubble-content"
+            tag={{ tag }}
+            type={{ 'button' === tag ? 'button' : null }}
+            className={{ classes('max-w-full min-w-0 overflow-hidden rounded-popup border border-transparent px-3 py-2 text-start text-sm leading-relaxed wrap-break-word no-underline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring [&>a,&>p>a]:underline [&>a,&>p>a]:underline-offset-3 [&>p+p]:mt-2', side, variant) }}
+            {{ ...rest }}
+        >
+            {{ children }}
+        </Dynamic>
+    );
+}
+
+/**
+ * The reactions of the bubble, for example emojis, or small buttons to add one, on an edge of its box.
+ * With the `ghost` variant, they are next to the text and do not cover it.
+ *
+ * A screen reader reads each emoji alone. For reactions that are only emojis, add `role="img"` and an
+ * `aria-label`, for example "Reactions: thumbs up and 2 more". For reactions that are buttons, give
+ * each button an `aria-label`.
+ *
+ * @param BubbleSide $side The edge of the bubble: `top` or `bottom`.
+ * @param BubbleAlign $align The end of the edge: `start` or `end`.
+ * @param ?Html $children The emojis or the buttons.
+ */
+#[Component]
+function BubbleReactions(
+    #[Context] Bubble $bubble,
+    BubbleSide $side = BubbleSide::Bottom,
+    BubbleAlign $align = BubbleAlign::End,
+    ?Html $children = null,
+    mixed ...$rest,
+): Node {
+    $edge = match (true) {
+        BubbleVariant::Ghost === $bubble->variant => BubbleSide::Top === $side ? 'order-first' : '',
+        BubbleSide::Top === $side => 'order-first -mb-2.5',
+        default => '-mt-2.5',
+    };
+    $end = BubbleAlign::Start === $align ? 'ms-3 self-start' : 'me-3 self-end';
+
+    // The reactions take their space in the page: they do not cover the next bubble, and a short
+    // bubble gets their width.
+    return (
+        <div
+            data-slot="bubble-reactions"
+            data-side={{ side.value }}
+            data-align={{ align.value }}
+            className={{ classes('relative z-1 flex w-fit min-w-0 flex-wrap items-center justify-center gap-1 rounded-full bg-muted px-1.5 py-0.5 text-sm leading-5 text-foreground ring-3 ring-background has-[button]:p-0', edge, end) }}
+            {{ ...rest }}
+        >
+            {{ children }}
+        </div>
+    );
+}
+
+/**
+ * The consecutive bubbles of one sender, with less space between them than between two senders. The
+ * `align` is on each Bubble.
+ *
+ * @param ?Html $children The bubbles.
+ */
+#[Component]
+function BubbleGroup(?Html $children = null, mixed ...$rest): Node
+{
+    return <div data-slot="bubble-group" className={{ classes('flex w-full min-w-0 flex-col gap-2') }} {{ ...rest }}>{{ children }}</div>;
+}

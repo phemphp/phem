@@ -32,7 +32,7 @@ Then the session also changes `docs/controllers.md` and runs `make test`.
 
 ## Progress
 
-21 of 26 done. The 3 items of "To decide" are not in this count.
+22 of 26 done. The 3 items of "To decide" are not in this count.
 
 ## Phase 1: static components (no controller)
 
@@ -73,7 +73,7 @@ Each of these needs new behavior in the core (`assets/`), with JS tests and e2e 
 
 These are new in shadcn. Read each page first, because the anatomy can change. They depend on each other, so use this order.
 
-- [ ] **Bubble** (`bubble`): a chat message bubble.
+- [x] **Bubble** (`bubble`): a chat message bubble: content, reactions and group, seven variants, and a side of the conversation (`align`). A bubble can be a link or a button.
 - [x] **Attachment** (`attachment`): a file attached to a message or a form: media, content, actions, a trigger over the full card, the states of an upload, three sizes, two orientations, and a group that scrolls.
 - [ ] **Message** (`message`): a chat message (avatar, content, actions). Uses `Bubble`, `Avatar` and `Attachment`.
 - [ ] **Message Scroller** (`message-scroller`): a message list that stays at the bottom when new messages come. Needs a controller, and must work with the morph and the Mercure pushes.

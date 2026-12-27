@@ -38,6 +38,10 @@
   expect: [Phem\Ui\Attachment]
 - query: card of an uploaded file with its state
   expect: [Phem\Ui\Attachment]
+- query: chat message bubble
+  expect: [Phem\Ui\Bubble]
+- query: emoji reactions on a message
+  expect: [Phem\Ui\BubbleReactions]
 - query: native html select
   expect: [Phem\Ui\NativeSelect]
 - query: command palette
