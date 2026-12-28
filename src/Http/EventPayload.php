@@ -51,6 +51,12 @@ final class EventPayload
     public const MAX_FEEDS = 100;
 
     /**
+     * The types of the events that the browser starts itself: the same list as BROWSER_EVENTS in
+     * assets/src/phem_controller.js.
+     */
+    public const BROWSER_EVENTS = ['load', 'poll', 'visible'];
+
+    /**
      * @param list<string>         $handlers the handler ids: one, none, or the handlers of a load event
      * @param string|null          $state    the signed JSON of the page state, or null when the event sends only the signature
      * @param array<string, mixed> $event    the DOM event (type, value, checked, key, form, touched)
@@ -112,6 +118,24 @@ final class EventPayload
     public function feedItems(): array
     {
         return null !== $this->item ? [$this->item, ...$this->feeds] : $this->feeds;
+    }
+
+    /**
+     * Whether the user started the event: it has a handler, and it is not a refresh nor an event
+     * of the browser (the load of a <Suspense>, a poll, an element that becomes visible).
+     */
+    public function isByUser(): bool
+    {
+        return [] !== $this->handlers && true !== ($this->event['refresh'] ?? false) && !\in_array($this->event['type'] ?? null, self::BROWSER_EVENTS, true);
+    }
+
+    /**
+     * Whether the user can have changed a form field with this event: each event of the user, but
+     * not a click outside a form on an element that is not a checkbox or a radio.
+     */
+    public function changesFields(): bool
+    {
+        return $this->isByUser() && ('click' !== ($this->event['type'] ?? null) || null !== ($this->event['form'] ?? null) || null !== ($this->event['checked'] ?? null));
     }
 
     /**

@@ -14,59 +14,41 @@ declare(strict_types=1);
 namespace Phem\Controller;
 
 use Phem\BrowserEventDispatcher;
-use Phem\Dom\UrlScheme;
 use Phem\Event;
 use Phem\HotReload\HotRefresh;
+use Phem\Http\EventAnswer;
 use Phem\Http\EventBody;
-use Phem\Http\EventPayload;
+use Phem\Http\EventOpener;
+use Phem\Http\EventReader;
 use Phem\Http\EventRequest;
+use Phem\Http\EventResponse;
 use Phem\Http\EventStream;
-use Phem\Http\FeedStreams;
-use Phem\Http\FileTree;
 use Phem\Http\FlashedEvents;
-use Phem\Http\HeaderValues;
-use Phem\Http\RouteValues;
-use Phem\Http\SameOrigin;
-use Phem\Http\TurboStreams;
-use Phem\Metadata\ComponentMetadata;
-use Phem\Path\PathResolver;
-use Phem\Rendering\EventOutcome;
+use Phem\Http\OpenedEvent;
+use Phem\Http\RedirectAnswer;
 use Phem\Rendering\EventRenderer;
-use Phem\Rendering\Fiber;
 use Phem\Rendering\PreparedEvent;
 use Phem\Rendering\StreamOutput;
 use Phem\Rendering\Tree;
-use Phem\Routing\PageMatcher;
-use Phem\State\PageState;
-use Phem\State\PersistedState;
-use Phem\State\StateAccessor;
-use Phem\State\StateCache;
-use Phem\State\StateCodec;
-use Phem\State\StateJson;
-use Phem\State\StateSizeLimit;
-use Phem\State\UrlQuery;
 use Phem\Stream\SenderToken;
 use Phem\Stream\Subscription;
 use Phem\Upload\ResolvedUploads;
 use Phem\Upload\UploadController;
 use Phem\Upload\UploadResolver;
 use Psr\Log\LoggerInterface;
-use Symfony\Component\HttpFoundation\JsonResponse;
-use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
-use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
-use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
-use Symfony\Component\HttpKernel\Exception\HttpException;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 use Symfony\Component\HttpKernel\Exception\MethodNotAllowedHttpException;
-use Symfony\Component\HttpKernel\Exception\UnsupportedMediaTypeHttpException;
 
 /**
  * `POST <page URL>` with the `X-Phem-Event` header: runs an event handler of the page.
  * The events go to the URL of the page, so the access rules of the page apply to them too
  * (see PageLoader).
+ *
+ * EventReader reads the request, EventOpener restores the page from its state, EventRenderer runs
+ * the handlers and renders, and EventAnswer or RedirectAnswer builds the answer.
  */
 final class EventController
 {
@@ -80,41 +62,20 @@ final class EventController
      */
     private const GONE = [401, 403, 404, 410];
 
-    /**
-     * The headers of a redirect response that are not for the answer of the event.
-     */
-    private const REDIRECT_HEADERS = ['location', 'content-type', 'date'];
-
-    /**
-     * The types of the events that the browser starts itself: the same list as BROWSER_EVENTS in
-     * assets/src/phem_controller.js.
-     */
-    private const BROWSER_EVENTS = ['load', 'poll', 'visible'];
-
     public function __construct(
         private readonly EventRenderer $events,
-        private readonly StateCodec $codec,
-        private readonly ?PageController $pages = null,
-        private readonly ComponentMetadata $metadata = new ComponentMetadata(),
-        private readonly PathResolver $paths = new PathResolver(),
-        private readonly StateAccessor $state = new StateAccessor(),
-        private readonly TurboStreams $streams = new TurboStreams(),
+        private readonly EventOpener $opener,
+        private readonly EventAnswer $answer,
+        private readonly RedirectAnswer $redirects = new RedirectAnswer(),
+        private readonly EventReader $reader = new EventReader(),
+        private readonly EventStream $eventStream = new EventStream(),
         private readonly BrowserEventDispatcher $dispatcher = new BrowserEventDispatcher(),
-        private readonly EventBody $body = new EventBody(),
-        private readonly UrlQuery $url = new UrlQuery(),
-        private readonly int $maxUploadSize = 8388608,
-        private readonly StateCache $cache = new StateCache(),
-        private readonly ?Subscription $subscription = null,
         private readonly SenderToken $sender = new SenderToken(),
-        private readonly StateSizeLimit $limit = new StateSizeLimit(),
-        private readonly FeedStreams $feeds = new FeedStreams(),
+        private readonly ?PageController $pages = null,
+        private readonly ?Subscription $subscription = null,
         private readonly ?UploadController $uploads = null,
         private readonly ?UploadResolver $resolver = null,
-        private readonly ?PersistedState $persisted = null,
-        private readonly HeaderValues $headers = new HeaderValues(),
         private readonly ?FlashedEvents $flash = null,
-        private readonly ?PageMatcher $pageMatcher = null,
-        private readonly EventStream $eventStream = new EventStream(),
         private readonly ?LoggerInterface $logger = null,
         private readonly ?HotRefresh $hot = null,
     ) {
@@ -131,76 +92,25 @@ final class EventController
             return $this->notAnEvent($request);
         }
 
-        if (!SameOrigin::check($request)) {
-            throw new AccessDeniedHttpException('An event must come from the same origin.');
-        }
+        $event = $this->opener->open($request, $this->reader->read($request));
 
-        $multipart = EventBody::isMultipart($request);
-        if ('json' !== $request->getContentTypeFormat() && !$multipart) {
-            throw new UnsupportedMediaTypeHttpException('An event is JSON (Content-Type: application/json), or multipart/form-data with files.');
-        }
+        return $event instanceof OpenedEvent ? $this->run($event) : $event;
+    }
 
-        if ($multipart && [] === $request->request->all() && [] === $request->files->all()) {
-            // PHP drops all the parts of a body larger than its post_max_size.
-            throw new HttpException(413, 'An event with files is larger than the post_max_size option of PHP.');
-        }
-
-        $body = $this->body->json($request);
-        if ($multipart && $this->filesAreTooLarge($request->files->all())) {
-            throw new HttpException(413, \sprintf('The files of an event can have a maximum of %d bytes together (the phem.max_upload_size option).', $this->maxUploadSize));
-        }
-
-        $payload = EventPayload::fromJson($body);
-        $json = $payload->state;
-        if (null === $json) {
-            if ($multipart) {
-                // A miss would upload the files two times.
-                throw new BadRequestHttpException('An event with files sends its state.');
-            }
-
-            if ($this->codec->isTooOld($payload->signature)) {
-                return self::reload();
-            }
-
-            $json = $this->cache->find($payload->signature);
-            if (null === $json) {
-                // The browser sends the event again with its state. The handler did not run.
-                return self::json(['state' => 'required'], 409);
-            }
-        }
-
-        $page = (string) $request->attributes->get('_phem_page');
-        $data = $this->codec->decode($json, $payload->signature, $page, $request);
-        if (null === $data) {
-            // The state is not valid any more: a new build or secret, too old, or another session.
-            return self::reload();
-        }
-
-        // The route values of the page are in the signed state. The entities come from them again.
-        $state = PageState::fromArray($data);
-        if ($state->values !== array_intersect_key(RouteValues::fromRequest($request), $this->metadata->pathProps($page))) {
-            // The state is for another URL of the page (`/items/3`, not `/items/4`, nor `/items/03`).
-            return self::reload();
-        }
-
-        try {
-            $props = $this->paths->resolve($page, $state->values);
-        } catch (\UnexpectedValueException) {
-            // An entity of the page is not there any more: the page shows a 404 response.
-            return self::reload();
-        }
-
-        // The #[Header] props come from the request of the event, as in the first render.
-        $props += $this->headers->resolve($page, $request);
-
-        $tree = new Tree($page, $state->fibers, $props, $state->values, shape: $state->shape->withMissing($payload->missing), feedItems: $payload->feedItems(), listeners: $state->listeners);
+    /**
+     * Runs the handlers of the event, and answers with the render of the page after them.
+     */
+    private function run(OpenedEvent $event): Response
+    {
+        $request = $event->request;
+        $payload = $event->payload;
 
         // A hot refresh renders the full page with the code of now: only in debug mode.
         $hot = $payload->hot && [] === $payload->handlers ? $this->hot : null;
         $hot?->prepare();
 
         // After the checks of the state: a reload keeps the chunked uploads for the next try.
-        $uploads = $multipart && null !== $this->resolver ? $this->resolver->resolve($request) : new ResolvedUploads($request->files->all());
+        $uploads = EventBody::isMultipart($request) && null !== $this->resolver ? $this->resolver->resolve($request) : new ResolvedUploads($request->files->all());
 
         // The refreshes of the handlers get the token of the event (see SenderToken).
         $this->sender->startEvent([] === $payload->handlers);
@@ -211,9 +121,9 @@ final class EventController
 
         $streams = false;
         try {
-            $prepared = $this->events->prepare($tree, $payload->handlers, $payload->bound, $this->dispatcher, static fn (): Event => Event::fromArray($payload->event, $uploads->files), $payload->stale, EventRequest::of($request, $payload->event), null !== $hot);
+            $prepared = $this->events->prepare($event->tree, $payload->handlers, $payload->bound, $this->dispatcher, static fn (): Event => Event::fromArray($payload->event, $uploads->files), $payload->stale, EventRequest::of($request, $payload->event), null !== $hot);
             if ($prepared instanceof PreparedEvent && $prepared->streams()) {
-                $response = $this->stream($request, $payload, $state, $page, $json, $props, $prepared, $end);
+                $response = $this->stream($event, $prepared, $end);
                 // The stream ends the event (see Phem\Http\EventStream).
                 $streams = true;
 
@@ -227,7 +137,7 @@ final class EventController
                 throw $e;
             }
 
-            return self::reload();
+            return EventResponse::reload();
         } finally {
             if (!$streams) {
                 $end();
@@ -237,19 +147,16 @@ final class EventController
         if ($outcome->reload) {
             // The page changed since the browser rendered it (for example after a deploy). A hot
             // refresh tells the console of the browser why.
-            $reason = null !== $hot ? $outcome->stale?->getMessage() : null;
-
-            return null !== $reason ? self::json(['reload' => true, 'reason' => $reason], 409) : self::reload();
+            return EventResponse::reload(null !== $hot ? $outcome->stale?->getMessage() : null);
         }
 
         if (null !== $outcome->redirect) {
-            return $this->redirect($request, $outcome->redirect, self::byUser($payload));
+            return $this->redirects->response($request, $outcome->redirect, $payload->isByUser());
         }
 
-        // A new access token for the hub, before the old one expires (see Subscription).
-        $this->subscription?->renew($page, $state->values, $request, $this->subscription->rendered($state->subscribed, ...$outcome->trees($tree)), $props);
+        $this->renewSubscription($event, ...$outcome->trees($event->tree));
 
-        $response = self::json($this->rendered($request, $payload, $tree, $state, $page, $json, $outcome, $hot));
+        $response = EventResponse::json($this->answer->data($event, $outcome, $hot));
         $this->flash?->forget($request, $response);
 
         return $response;
@@ -260,17 +167,15 @@ final class EventController
      * the handlers, then the answer of the event (see Phem\Http\EventStream). The hub gets the
      * topics of the page before the handlers: the cookie goes with the headers, and a component
      * that a handler adds gets its topics at the next event. The flash cookie goes with the
-     * headers too: a redirect out of the pages keeps the toasts in the session (see redirectData()).
+     * headers too: a redirect out of the pages keeps the toasts in the session (see RedirectAnswer).
      *
-     * @param array<string, mixed> $props the resolved props of the page
-     * @param \Closure(): void     $end   ends the event
+     * @param \Closure(): void $end ends the event
      */
-    private function stream(Request $request, EventPayload $payload, PageState $state, string $page, string $json, array $props, PreparedEvent $prepared, \Closure $end): StreamedResponse
+    private function stream(OpenedEvent $event, PreparedEvent $prepared, \Closure $end): StreamedResponse
     {
-        $tree = $prepared->tree;
-        $this->subscription?->renew($page, $state->values, $request, $this->subscription->rendered($state->subscribed, $tree), $props);
+        $this->renewSubscription($event, $event->tree);
 
-        $run = function (StreamOutput $output) use ($request, $payload, $tree, $state, $page, $json, $prepared): array {
+        $run = function (StreamOutput $output) use ($event, $prepared): array {
             try {
                 $outcome = $this->events->finish($prepared, $output);
             } finally {
@@ -287,172 +192,24 @@ final class EventController
                     $this->logger?->warning('[phem] A #[Streamed] handler redirected with cookies: they are dropped, because the response sent its headers before the handler ran.');
                 }
 
-                return $this->redirectData($request, $outcome->redirect, self::byUser($payload));
+                return $this->redirects->data($event->request, $outcome->redirect, $event->payload->isByUser());
             }
 
-            return $this->rendered($request, $payload, $tree, $state, $page, $json, $outcome);
+            return $this->answer->data($event, $outcome);
         };
 
-        $response = $this->eventStream->response($request, $run, $end);
-        if (null !== $this->pageMatcher) {
-            $this->flash?->markAhead($request, $response);
-        }
+        $response = $this->eventStream->response($event->request, $run, $end);
+        $this->redirects->markAhead($event->request, $response);
 
         return $response;
     }
 
     /**
-     * The answer of an event that rendered: the morphs, the changes of the state and the browser
-     * events. The morphs of each round of listeners follow the ones of the handlers, and the state
-     * is the one of the last round (see Phem\Listener\ListenerRounds). A hot refresh also gets
-     * the document around the root element.
-     *
-     * @return array<string, mixed>
+     * A new access token for the hub, before the old one expires (see Subscription).
      */
-    private function rendered(Request $request, EventPayload $payload, Tree $tree, PageState $state, string $page, string $json, EventOutcome $outcome, ?HotRefresh $hot = null): array
+    private function renewSubscription(OpenedEvent $event, Tree ...$trees): void
     {
-        $last = $outcome->last($tree);
-        [$next, $signature] = $this->codec->encode($this->state->snapshot($last, $state->subscribed)->toArray(), $page, $request);
-        $this->limit->check($next, $last);
-
-        // The next event can send only the signature (see StateCache).
-        $this->cache->save($signature, $next);
-
-        $query = $this->url->ofAll($outcome->trees($tree));
-        // Only the entries of the state that changed: the browser has the state of this event.
-        $changes = (object) StateJson::changes($json, $next);
-        // The morphs go first: a feed stream can change an element of a morph (see FeedStreams).
-        $streams = '';
-        foreach ($outcome->trees($tree) as $round) {
-            $streams .= $this->streams->updates($round, $tree->shape, self::changesFields($payload)).$this->feeds->of($round);
-        }
-
-        $data = ['streams' => $streams, 'changes' => $changes, 'signature' => $signature, 'query' => ['values' => (object) $query['values'], 'push' => $query['push']], 'events' => $this->browserEvents($request, self::byUser($payload))];
-
-        // The refreshes of this event skip the fibers that it rendered, in this browser, and its
-        // toasts do not show (see Phem\Stream\PageToasts). With no refresh, there is no
-        // `rendered`: the browser syncs its other tabs itself (see TabSync).
-        if (null !== $token = $this->sender->issued()) {
-            $data['sender'] = $token;
-
-            if ($this->sender->refreshes()) {
-                $rendered = [];
-                foreach ($outcome->trees($tree) as $round) {
-                    $rendered += array_fill_keys(array_map(static fn (Fiber $f): string => $f->id, $round->rendered()), true);
-                }
-
-                $data['rendered'] = array_keys($rendered);
-            }
-        }
-
-        // The values of the persistent components, signed again: they get no older than the state
-        // of the page (see PersistedState::renewed()).
-        if ([] !== $renewed = $this->persisted?->renewed($request) ?? []) {
-            $data['persist'] = $renewed;
-        }
-
-        if (null !== $hot) {
-            // The document around the root element, when it changed (see HotDocument).
-            $data += $hot->answer($outcome->html, $tree->rootToken(), $payload->document);
-        }
-
-        if ($outcome->clearFiles) {
-            // The browser empties the file inputs that sent files (see Reply::clearFiles()).
-            $data['clearFiles'] = true;
-        }
-
-        if ([] !== $outcome->warnings) {
-            // The dev-mode check (see SkippedRenderCheck): the phem controller logs them.
-            $data['warnings'] = $outcome->warnings;
-        }
-
-        return $data;
-    }
-
-    /**
-     * The browser events of the handlers, then the toasts that they added to the flash bag with
-     * `addFlash()`: they show now, and not on a later page (see FlashedEvents). Only an event of
-     * the user takes them (see byUser()): a refresh or a poll would take the toasts that a page
-     * of another tab loads now.
-     *
-     * @return list<array{name: string, detail: mixed}>
-     */
-    private function browserEvents(Request $request, bool $byUser): array
-    {
-        return [...$this->dispatcher->dispatched(), ...($byUser ? $this->flash?->take($request) ?? [] : [])];
-    }
-
-    /**
-     * Whether the user started the event: it has a handler, and it is not a refresh nor an event
-     * of the browser (the load of a <Suspense>, a poll, an element that becomes visible).
-     */
-    private static function byUser(EventPayload $payload): bool
-    {
-        return [] !== $payload->handlers && true !== ($payload->event['refresh'] ?? false) && !\in_array($payload->event['type'] ?? null, self::BROWSER_EVENTS, true);
-    }
-
-    /**
-     * Whether the user can have changed a form field with this event: each event of the user, but
-     * not a click outside a form on an element that is not a checkbox or a radio.
-     */
-    private static function changesFields(EventPayload $payload): bool
-    {
-        $event = $payload->event;
-
-        return self::byUser($payload) && ('click' !== ($event['type'] ?? null) || null !== ($event['form'] ?? null) || null !== ($event['checked'] ?? null));
-    }
-
-    /**
-     * The answer of a redirect: the browser visits the URL, and the page does not render. The
-     * next page shows the browser events, which the browser keeps for it. A URL of the
-     * application that is not a page (a Symfony controller with a Twig page) has no Phem root
-     * to show them: its toasts go in the flash bag, for `app.flashes`, and the other events are
-     * dropped.
-     */
-    private function redirect(Request $request, RedirectResponse $redirect, bool $byUser): JsonResponse
-    {
-        $response = self::redirectAnswer($redirect, $this->redirectData($request, $redirect, $byUser));
-        if (!$this->leavesPages($request, $redirect)) {
-            $this->flash?->forget($request, $response);
-        }
-
-        return $response;
-    }
-
-    /**
-     * The data of the answer of a redirect: its URL, the browser events for the next page, and
-     * the token of the event (`sender`): the page that leaves does not show the toasts of the
-     * event (see Phem\Stream\PageToasts).
-     *
-     * @return array{redirect: string, events?: list<array{name: string, detail: mixed}>, sender?: string}
-     */
-    private function redirectData(Request $request, RedirectResponse $redirect, bool $byUser): array
-    {
-        $data = ['redirect' => self::redirectUrl($redirect)];
-        $events = [];
-        if (!$this->leavesPages($request, $redirect)) {
-            $events = $this->browserEvents($request, $byUser);
-        } else {
-            $this->flash?->keep($request, array_values(array_filter($this->dispatcher->dispatched(), static fn (array $event): bool => 'toast' === $event['name'])));
-        }
-
-        if ([] !== $events) {
-            $data['events'] = $events;
-        }
-
-        if (null !== $sender = $this->sender->issued()) {
-            $data['sender'] = $sender;
-        }
-
-        return $data;
-    }
-
-    /**
-     * Whether the redirect goes to a URL of the application that is not a page.
-     */
-    private function leavesPages(Request $request, RedirectResponse $redirect): bool
-    {
-        return null !== $this->flash && null !== $this->pageMatcher && $this->pageMatcher->leavesPages(self::redirectUrl($redirect), $request);
+        $this->subscription?->renew($event->page, $event->state->values, $event->request, $this->subscription->rendered($event->state->subscribed, ...$trees), $event->props);
     }
 
     /**
@@ -467,78 +224,5 @@ final class EventController
         }
 
         return ($this->pages)($request);
-    }
-
-    /**
-     * Whether the files are larger than `phem.max_upload_size` together.
-     *
-     * @param array<mixed> $files the files of the request, in their PHP shape
-     */
-    private function filesAreTooLarge(array $files): bool
-    {
-        return 0 !== $this->maxUploadSize && FileTree::size($files) > $this->maxUploadSize;
-    }
-
-    /**
-     * The answer of a redirect (see redirectData()), with the headers and the cookies of the
-     * redirect response.
-     *
-     * @param array<string, mixed> $data
-     */
-    private static function redirectAnswer(RedirectResponse $response, array $data): JsonResponse
-    {
-        $json = self::json($data);
-        foreach ($response->headers->allPreserveCaseWithoutCookies() as $name => $values) {
-            if (!\in_array(strtolower($name), self::REDIRECT_HEADERS, true)) {
-                $json->headers->set($name, $values);
-            }
-        }
-
-        foreach ($response->headers->getCookies() as $cookie) {
-            $json->headers->setCookie($cookie);
-        }
-
-        return $json;
-    }
-
-    /**
-     * The URL of a redirect: a relative URL, or an `http:` or `https:` URL. The Turbo visit of the
-     * browser would run a `javascript:` URL as a script.
-     *
-     * @throws \UnexpectedValueException for another scheme
-     */
-    private static function redirectUrl(RedirectResponse $response): string
-    {
-        $url = $response->getTargetUrl();
-        $scheme = UrlScheme::of($url);
-        if (null !== $scheme && !\in_array($scheme, ['http', 'https'], true)) {
-            throw new \UnexpectedValueException(\sprintf('An event handler can redirect only to a relative, http or https URL, "%s:" given.', $scheme));
-        }
-
-        return $url;
-    }
-
-    /**
-     * The answer that loads the page again: the handlers do not run. A hot refresh in debug mode
-     * also gets the reason (see __invoke()).
-     */
-    public static function reload(): JsonResponse
-    {
-        return self::json(['reload' => true], 409);
-    }
-
-    /**
-     * An answer to the `phem` controller, which reads it with fetch() and JSON.parse() only.
-     * The JSON has no HEX escapes: it is never in HTML, and the `nosniff` header stops a browser
-     * that reads the response as HTML.
-     *
-     * @param array<string, mixed> $data
-     */
-    private static function json(array $data, int $status = 200): JsonResponse
-    {
-        $response = new JsonResponse(null, $status, ['X-Content-Type-Options' => 'nosniff']);
-        $response->setEncodingOptions(\JSON_THROW_ON_ERROR | \JSON_UNESCAPED_SLASHES | \JSON_UNESCAPED_UNICODE | \JSON_PRESERVE_ZERO_FRACTION);
-
-        return $response->setData($data);
     }
 }

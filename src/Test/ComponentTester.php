@@ -57,12 +57,6 @@ final class ComponentTester
      */
     private const OWN_EVENTS = ['scroll', 'visible', 'poll'];
 
-    /**
-     * The events that the browser sends with no action of the user: they do not announce. The
-     * same list as BROWSER_EVENTS in assets/src/phem_controller.js.
-     */
-    private const BROWSER_EVENTS = ['load', 'poll', 'visible'];
-
     private const TEXT_INPUTS = ['text', 'search', 'email', 'url', 'tel', 'password', 'number', 'date', 'time', 'datetime-local', 'month', 'week', 'color', 'range'];
 
     private HTMLDocument $document;
@@ -1014,9 +1008,9 @@ final class ComponentTester
         $this->streamed = [];
 
         // As the browser: only an event of the user announces the new texts of `phem:announce`,
-        // not a refresh and not the events of the browser (see BROWSER_EVENTS).
+        // not a refresh and not the events of the browser (see EventPayload::BROWSER_EVENTS).
         $first = $events[0][1] ?? [];
-        $byUser = !($first['refresh'] ?? false) && !\in_array($first['type'] ?? null, self::BROWSER_EVENTS, true);
+        $byUser = !($first['refresh'] ?? false) && !\in_array($first['type'] ?? null, EventPayload::BROWSER_EVENTS, true);
         $texts = $byUser ? AnnounceTexts::of($this->document) : null;
 
         foreach ($events as $data) {

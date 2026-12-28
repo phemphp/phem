@@ -57,11 +57,15 @@ use Phem\Handler\RedirectMiddleware;
 use Phem\Handler\StreamsMiddleware;
 use Phem\Handler\TransactionalMiddleware;
 use Phem\Handler\ValidationMiddleware;
+use Phem\Http\AnswerEvents;
 use Phem\Http\EarlyHints;
 use Phem\Http\ErrorPageRenderer;
 use Phem\Http\ErrorPages;
 use Phem\Http\ErrorPagesWarmer;
+use Phem\Http\EventAnswer;
 use Phem\Http\EventBody;
+use Phem\Http\EventOpener;
+use Phem\Http\EventReader;
 use Phem\Http\EventStream;
 use Phem\Http\FeedStreams;
 use Phem\Http\FlashedEvents;
@@ -70,6 +74,7 @@ use Phem\Http\HeaderValues;
 use Phem\Http\LateRequestScope;
 use Phem\Http\PageRenderer;
 use Phem\Http\PageStream;
+use Phem\Http\RedirectAnswer;
 use Phem\Http\SapiStreamConnection;
 use Phem\Http\StatelessAuthentication;
 use Phem\Http\StatelessPageRenderer;
@@ -938,32 +943,61 @@ return static function (ContainerConfigurator $container): void {
         // Ends the event of a streamed response that did not send its content.
         ->tag('kernel.event_listener', ['event' => 'kernel.terminate', 'method' => 'onKernelTerminate']);
 
+    // An event, in its order: the request, the page of its state, the handlers (phem.event_renderer)
+    // and the answer.
+    $services->set('phem.event_reader', EventReader::class)
+        ->args(['$body' => service('phem.event_body'), '$maxUploadSize' => 8388608]);
+
+    $services->set('phem.event_opener', EventOpener::class)
+        ->args([
+            service('phem.state_codec'),
+            service('phem.state_cache'),
+            service('phem.metadata'),
+            service('phem.path_resolver'),
+            service('phem.header_values'),
+        ]);
+
+    $services->set('phem.answer_events', AnswerEvents::class)
+        ->args([service('phem.browser_event_dispatcher'), service('phem.flashed_events')]);
+
+    $services->set('phem.event_answer', EventAnswer::class)
+        ->args([
+            service('phem.state_codec'),
+            service('phem.state_accessor'),
+            service('phem.state_cache'),
+            service('phem.state_size_limit'),
+            service('phem.url_query'),
+            service('phem.turbo_streams'),
+            service('phem.feed_streams'),
+            service('phem.answer_events'),
+            service('phem.sender_token'),
+            service('phem.persisted_state'),
+        ]);
+
+    $services->set('phem.redirect_answer', RedirectAnswer::class)
+        ->args([
+            service('phem.answer_events'),
+            service('phem.sender_token'),
+            service('phem.flashed_events'),
+            service('phem.page_matcher'),
+        ]);
+
     $services->set('phem.controller.event', EventController::class)
         ->public()
         ->args([
             '$events' => service('phem.event_renderer'),
-            '$codec' => service('phem.state_codec'),
-            '$pages' => service('phem.controller.page'),
-            '$metadata' => service('phem.metadata'),
-            '$paths' => service('phem.path_resolver'),
-            '$state' => service('phem.state_accessor'),
-            '$streams' => service('phem.turbo_streams'),
+            '$opener' => service('phem.event_opener'),
+            '$answer' => service('phem.event_answer'),
+            '$redirects' => service('phem.redirect_answer'),
+            '$reader' => service('phem.event_reader'),
+            '$eventStream' => service('phem.event_stream'),
             '$dispatcher' => service('phem.browser_event_dispatcher'),
-            '$body' => service('phem.event_body'),
-            '$url' => service('phem.url_query'),
-            '$maxUploadSize' => 8388608,
-            '$cache' => service('phem.state_cache'),
-            '$subscription' => service('phem.subscription'),
             '$sender' => service('phem.sender_token'),
-            '$limit' => service('phem.state_size_limit'),
-            '$feeds' => service('phem.feed_streams'),
+            '$pages' => service('phem.controller.page'),
+            '$subscription' => service('phem.subscription'),
             '$uploads' => service('phem.controller.upload'),
             '$resolver' => service('phem.upload_resolver'),
-            '$persisted' => service('phem.persisted_state'),
-            '$headers' => service('phem.header_values'),
             '$flash' => service('phem.flashed_events'),
-            '$pageMatcher' => service('phem.page_matcher'),
-            '$eventStream' => service('phem.event_stream'),
             '$logger' => service('logger')->nullOnInvalid(),
         ]);
 

@@ -16,10 +16,12 @@ namespace Phem\EventListener;
 use Phem\Controller\EventController;
 use Phem\Handler\HandlerContext;
 use Phem\Handler\IsGrantedCheck;
+use Phem\Http\EventResponse;
 use Phem\Http\HeaderValues;
 use Phem\Http\RouteValues;
 use Phem\Metadata\ComponentMetadata;
 use Phem\Path\PathResolver;
+use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpKernel\Event\ControllerArgumentsEvent;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -74,7 +76,7 @@ final class PageIsGrantedListener
             $props = $this->props($page, $request);
             if (null === $props) {
                 // No check and no handler: the browser loads the page again, and gets the 404.
-                $event->setController(EventController::reload(...));
+                $event->setController(static fn (): JsonResponse => EventResponse::reload());
 
                 return;
             }

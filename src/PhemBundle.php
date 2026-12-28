@@ -194,7 +194,7 @@ final class PhemBundle extends AbstractBundle
             ->arg('$maxSize', $config['max_event_size']);
         $container->services()->get('phem.state_size_limit')
             ->arg('$maxEventSize', $config['max_event_size']);
-        $container->services()->get('phem.controller.event')
+        $container->services()->get('phem.event_reader')
             ->arg('$maxUploadSize', $config['max_upload_size']);
         $container->services()->get('phem.controller.upload')
             ->arg('$maxUploadSize', $config['max_upload_size'])
