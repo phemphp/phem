@@ -60,9 +60,9 @@ final class StreamedPageTest extends E2eTestCase
     }
 
     /**
-     * A form with no `method` sends its fields in the URL when no handler gets its submit.
+     * The browser would submit the form itself, and load the page again with no fields.
      */
-    public function testAFormKeepsItsFieldsOutOfTheUrlWhenTheStreamFails(): void
+    public function testAFormKeepsItsFieldsWhenTheStreamFails(): void
     {
         [$page, $room] = $this->openStreamedPage();
         $url = $page->url();

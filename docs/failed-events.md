@@ -213,7 +213,7 @@ Check the request headers, payload and server log. A proxy, a custom client or a
 | --- | --- |
 | `400` | The body isn't valid: not JSON, nested deeper than 8 levels, no handler, broken gzip, or files with no state. Also more than 100 stale components, 100 boundaries in one load or 100 feed items, or a feed item longer than 1024 bytes. Also a `#[MapDetail]` detail that isn't valid (see [Map the Detail to an Object](events.md#map-the-detail-to-an-object)) |
 | `403` | The event comes from another origin or the user lacks permission |
-| `405` | A `POST` to the page has no `X-Phem-Event` header, and the page's route doesn't accept `POST` |
+| `405` | A `POST` to the page has no `X-Phem-Event` header, and the page's route doesn't accept `POST`. A form gets a redirect to the page instead (see [Submit a Form Before the JavaScript Loads](forms.md#submit-a-form-before-the-javascript-loads)) |
 | `415` | The `Content-Type` isn't JSON or `multipart/form-data`, or the `Content-Encoding` isn't `gzip`. A body with files can't use `gzip` |
 
 ## Events Feel Slow

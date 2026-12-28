@@ -8,6 +8,10 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- Security fix: a form with an `onSubmit` handler has `method="post"` when the markup gives it no `method`. Before
+  the JavaScript of the page loads, the browser submits the form itself: it put the fields in the URL, also a
+  password. Now the URL stays the same, and the page loads again with an empty form. When its route does not accept
+  `POST`, the page answers a form with a redirect to itself, and answered with a 405 before.
 - Fix: a click, a submit or a changed field was lost while the page streamed its `<Suspense>` boundaries.
   The browser keeps these events now, and calls their handlers when the stream ends. Until then, the clicked
   button or the submitted form has `aria-busy="true"` and the `phem-loading` class.

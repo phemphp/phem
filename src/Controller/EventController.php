@@ -457,12 +457,18 @@ final class EventController
 
     /**
      * A POST request of the page URL that is not an event: the page renders when its route
-     * accepts POST.
+     * accepts POST. When it does not, the browser submitted a form with a handler itself, because
+     * the client did not start yet (see PhemRuntime::onSubmit()): it gets the page again.
      */
     private function notAnEvent(Request $request): Response
     {
         $methods = (array) $request->attributes->get('_phem_methods', []);
         if (null === $this->pages || ([] !== $methods && !\in_array('POST', $methods, true))) {
+            if ('form' === $request->getContentTypeFormat()) {
+                // With the host: a path can start with `//`, which is the URL of another host.
+                return new RedirectResponse($request->getSchemeAndHttpHost().$request->getRequestUri(), Response::HTTP_SEE_OTHER);
+            }
+
             throw new MethodNotAllowedHttpException($methods ?: ['GET'], \sprintf('An event needs the %s header.', self::HEADER));
         }
 

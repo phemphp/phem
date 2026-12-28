@@ -2294,12 +2294,15 @@ export default class PhemController extends Controller {
   }
 
   // The submit of a form with a handler on a page with no events: a Turbo preview, or a page whose
-  // stream failed. The browser would send the fields in the URL of the page, also a password. A
-  // form with an `action` or a `method` has its own way to submit: it keeps it.
+  // stream failed. The browser would load the page again, and the user would lose the fields. A
+  // form with an `action` or another method (`get`, `dialog`) has its own way to submit: it keeps
+  // it. The server gives the method `post` to a form with no method.
   refuseSubmit(event) {
+    const { target: form, submitter } = event
+    const method = submitter?.getAttribute("formmethod") ?? form.getAttribute("method") ?? "post"
     // The handler can be on an element around the form.
     const el = this.handlerElement(event)
-    if (!el || ["action", "method"].some((name) => event.target.hasAttribute(name) || event.submitter?.hasAttribute(`form${name}`))) return
+    if (!el || form.hasAttribute("action") || submitter?.hasAttribute("formaction") || method.toLowerCase() !== "post") return
 
     event.preventDefault()
     // The page stays with no events: the user must know that the submit did not go.

@@ -3356,7 +3356,7 @@ describe("<Suspense>", () => {
     return prevented
   }
 
-  it("keeps the fields of a form out of the URL when the stream of the page failed", async () => {
+  it("does not send a form when the stream of the page failed", async () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => {})
     onTestFinished(() => error.mockRestore())
     document.body.innerHTML = streamedPage(`<template data-phem-root-state data-phem-stream-error></template>`)
@@ -3374,7 +3374,12 @@ describe("<Suspense>", () => {
     expect(submit(form, button)).toBe(false)
     button.removeAttribute("formaction")
     form.setAttribute("method", "post")
+    expect(submit(form, button)).toBe(true)
+    form.setAttribute("method", "GET")
     expect(submit(form, button)).toBe(false)
+    button.setAttribute("formmethod", "post")
+    expect(submit(form, button)).toBe(true)
+    button.removeAttribute("formmethod")
 
     // The handler of an element around the form.
     form.parentElement.setAttribute("data-phem-on-submit", form.getAttribute("data-phem-on-submit"))
@@ -3384,7 +3389,7 @@ describe("<Suspense>", () => {
     expect(submit(form, button)).toBe(true)
   })
 
-  it("keeps the fields of a form out of the URL on a preview of Turbo", async () => {
+  it("does not send a form on a preview of Turbo", async () => {
     document.documentElement.setAttribute("data-turbo-preview", "")
     onTestFinished(() => document.documentElement.removeAttribute("data-turbo-preview"))
     document.body.innerHTML = streamedPage(STREAM_END)

@@ -1,0 +1,13 @@
+---
+source: crates/phemc-codegen/tests/compile.rs
+expression: t.content
+---
+<div {{ phem_on('submit', save) }}>
+                <form {{ phem_on_submit(save) }}></form>
+                {% set _phem_off_0 = (not ready) %}<form {{ phem_on_submit(phem_call(save, [3]), _phem_off_0) }} {{ phem_on('change', save, _phem_off_0) }} {{ phem_attr('inert', _phem_off_0) }}></form>
+                <form method="get" {{ phem_on('submit', save) }}></form>
+                <form {{ phem_on('submit', save) }} {{ phem_attr('METHOD', 'get') }}></form>
+                <form {{ phem_form_attrs(rest, {'onSubmit': (save)}) }}></form>
+                <form {{ phem_form_attrs(rest, {'onSubmit': (save), 'method': 'get'}) }}></form>
+                <form {{ phem_on('change', save) }}></form>
+            </div>

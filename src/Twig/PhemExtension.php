@@ -56,6 +56,7 @@ final class PhemExtension extends AbstractExtension
 
         return [
             new TwigFunction('phem_on', [PhemRuntime::class, 'on'], $safe),
+            new TwigFunction('phem_on_submit', [PhemRuntime::class, 'onSubmit'], $safe),
             new TwigFunction('phem_loading', [PhemRuntime::class, 'loading'], $safe),
             new TwigFunction('phem_progress', [PhemRuntime::class, 'progress'], $safe),
             new TwigFunction('phem_cancel', [PhemRuntime::class, 'cancel'], $safe),
@@ -86,6 +87,7 @@ final class PhemExtension extends AbstractExtension
             new TwigFunction('phem_class', [PhemRuntime::class, 'class'], $safe),
             new TwigFunction('phem_attrs', [PhemRuntime::class, 'attrs'], $safe),
             new TwigFunction('phem_control_attrs', [PhemRuntime::class, 'controlAttrs'], $safe),
+            new TwigFunction('phem_form_attrs', [PhemRuntime::class, 'formAttrs'], $safe),
             new TwigFunction('phem_props', SpreadProps::merge(...)),
             new TwigFunction('classes', ClassList::of(...)),
             new TwigFunction('theme_script', ThemeScript::render(...)),
