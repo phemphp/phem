@@ -8,6 +8,14 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- Fix: `phemc` and the language server crashed with a stack overflow on markup with about 800 nested tags. More
+  than 100 levels of nested tags are the new error E072 now, with the line of the first tag that is too deep.
+- **Breaking**: a `/` in a tag that is not in its `/>` is an error (E001). `<Chart/ >` was an open tag with an
+  attribute with the name `/`, and `phemc fmt` changed it to `<Chart/>`, which broke the file.
+- Fix: a component whose root element has thousands of attributes got a `<phem-c>` around it, because PHP could
+  not read the tag.
+- Fix: a field name of an uploaded file with more than 64 keys (`a[b][c]…`) gets a 400. Thousands of keys could
+  use all the memory of the request.
 - Fix: a form with more fields than the `max_input_vars` of PHP (1,000 by default) lost the fields after it, with
   only a warning in the log. `$request->request` and `#[MapForm]` get all the fields of an event now.
 - Fix: a request that pushes to many topics waited up to 2 seconds for each one when the Mercure hub (with its

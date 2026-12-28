@@ -121,7 +121,7 @@ final class RootTag
         }
 
         // The attributes: a quoted value can have a `>`.
-        if (1 !== preg_match('/\G(?:[^>"\']+|"[^"]*"|\'[^\']*\')*>/', $html, $a, 0, $offset + \strlen($m[0]))) {
+        if (1 !== preg_match('/\G(?:[^>"\']++|"[^"]*+"|\'[^\']*+\')*+>/', $html, $a, 0, $offset + \strlen($m[0]))) {
             return null;
         }
 
