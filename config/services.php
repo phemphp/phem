@@ -162,6 +162,8 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\HttpClient\HttpClient;
 use Symfony\Component\Messenger\Middleware\MiddlewareInterface;
 
+// A service has named arguments when PhemBundle or a compiler pass changes one of them: they find it
+// by its name, and a wrong name fails.
 return static function (ContainerConfigurator $container): void {
     $services = $container->services();
 
@@ -222,7 +224,13 @@ return static function (ContainerConfigurator $container): void {
         ->args([service('phem.metadata')]);
 
     $services->set('phem.state_codec', StateCodec::class)
-        ->args([abstract_arg('secret, set by PhemBundle'), 86400, false, null, service('phem.metadata')]);
+        ->args([
+            '$secret' => abstract_arg('secret, set by PhemBundle'),
+            '$maxAge' => 86400,
+            '$bindSession' => false,
+            '$clock' => null,
+            '$metadata' => service('phem.metadata'),
+        ]);
     $services->alias(StateCodec::class, 'phem.state_codec');
 
     $services->set('phem.state_validator', StateValidator::class)
@@ -236,10 +244,10 @@ return static function (ContainerConfigurator $container): void {
         ->args([service('phem.metadata'), service('phem.state_objects')]);
 
     $services->set('phem.state_cache', StateCache::class)
-        ->args([service(StateCache::POOL), 4096]);
+        ->args(['$pool' => service(StateCache::POOL), '$minSize' => 4096]);
 
     $services->set('phem.state_size_limit', StateSizeLimit::class)
-        ->args([1048576, param('kernel.debug'), service('logger')->nullOnInvalid()]);
+        ->args(['$maxEventSize' => 1048576, '$debug' => param('kernel.debug'), '$logger' => service('logger')->nullOnInvalid()]);
 
     /*
      * Path values: the converters of the #[Path] props
@@ -302,7 +310,7 @@ return static function (ContainerConfigurator $container): void {
 
     // As the Symfony ServiceValueResolver.
     $services->set('phem.argument_resolver.service', ServiceValueResolver::class)
-        ->args([abstract_arg('function pages, set by ComponentPass')])
+        ->args(['$pages' => abstract_arg('function pages, set by ComponentPass')])
         ->tag('controller.argument_value_resolver', ['priority' => -50, 'name' => ServiceValueResolver::class]);
 
     /*
@@ -435,17 +443,17 @@ return static function (ContainerConfigurator $container): void {
      */
 
     $services->set('phem.component_factory', ContainerComponentFactory::class)
-        ->args([abstract_arg('class components, set by ComponentPass')]);
+        ->args(['$components' => abstract_arg('class components, set by ComponentPass')]);
 
     $services->set('phem.component_renderer.class', ClassComponentRenderer::class)
         ->args([
-            service('phem.component_factory'),
-            service('phem.prop_binder'),
-            service('phem.state_accessor'),
-            service('phem.url_query'),
-            service('phem.metadata'),
-            service('phem.context_resolver'),
-            service('phem.feed_binder'),
+            '$factory' => service('phem.component_factory'),
+            '$props' => service('phem.prop_binder'),
+            '$state' => service('phem.state_accessor'),
+            '$url' => service('phem.url_query'),
+            '$metadata' => service('phem.metadata'),
+            '$contexts' => service('phem.context_resolver'),
+            '$feeds' => service('phem.feed_binder'),
             '$arguments' => service('phem.callable_arguments'),
             '$requests' => service('request_stack'),
         ])
@@ -512,18 +520,18 @@ return static function (ContainerConfigurator $container): void {
 
     $services->set('phem.renderer', Renderer::class)
         ->args([
-            service('phem.manifest'),
-            service('phem.markup_resolver'),
-            tagged_iterator('phem.component_renderer'),
-            service('phem.handler_invoker'),
-            service('phem.handler_fingerprint'),
-            service('phem.metadata'),
-            null,
-            service('phem.context_resolver'),
-            service('phem.broadcast_keys'),
-            service('phem.root_element'),
-            service('phem.field_errors'),
-            service('phem.persistent_layout'),
+            '$manifest' => service('phem.manifest'),
+            '$markup' => service('phem.markup_resolver'),
+            '$renderers' => tagged_iterator('phem.component_renderer'),
+            '$handlers' => service('phem.handler_invoker'),
+            '$fingerprints' => service('phem.handler_fingerprint'),
+            '$metadata' => service('phem.metadata'),
+            '$profiler' => null,
+            '$contexts' => service('phem.context_resolver'),
+            '$broadcasts' => service('phem.broadcast_keys'),
+            '$rootElement' => service('phem.root_element'),
+            '$fieldErrors' => service('phem.field_errors'),
+            '$persistent' => service('phem.persistent_layout'),
         ])
         ->tag('kernel.reset', ['method' => 'reset']);
     $services->alias(Renderer::class, 'phem.renderer');
@@ -536,7 +544,7 @@ return static function (ContainerConfigurator $container): void {
         ->args([service('phem.object_identifier')->nullOnInvalid()]);
 
     $services->set('phem.feed_item_token', FeedItemToken::class)
-        ->args([abstract_arg('secret, set by PhemBundle')]);
+        ->args(['$secret' => abstract_arg('secret, set by PhemBundle')]);
 
     $services->set('phem.feed_binder', FeedBinder::class)
         ->args([
@@ -563,10 +571,10 @@ return static function (ContainerConfigurator $container): void {
 
     $services->set('phem.topics', Topics::class)
         ->args([
-            service('phem.metadata'),
-            abstract_arg('secret, set by PhemBundle'),
-            service('phem.page_route_values'),
-            service('phem.path_topic_values'),
+            '$metadata' => service('phem.metadata'),
+            '$secret' => abstract_arg('secret, set by PhemBundle'),
+            '$routes' => service('phem.page_route_values'),
+            '$values' => service('phem.path_topic_values'),
         ])
         ->tag('kernel.reset', ['method' => 'reset']);
 
@@ -575,9 +583,9 @@ return static function (ContainerConfigurator $container): void {
 
     $services->set('phem.broadcast_keys', BroadcastKeys::class)
         ->args([
-            abstract_arg('secret, set by PhemBundle'),
-            service('phem.object_identifier')->nullOnInvalid(),
-            service('phem.metadata'),
+            '$secret' => abstract_arg('secret, set by PhemBundle'),
+            '$objects' => service('phem.object_identifier')->nullOnInvalid(),
+            '$metadata' => service('phem.metadata'),
         ]);
 
     $services->set('phem.stream_publisher.frankenphp', FrankenPhpPublisher::class)
@@ -590,26 +598,26 @@ return static function (ContainerConfigurator $container): void {
 
     $services->set('phem.streams', Streams::class)
         ->args([
-            service('phem.renderer'),
-            service('phem.stream_publisher'),
-            service('phem.topics'),
-            false,
-            service('phem.broadcast_keys'),
-            service('phem.sender_token'),
-            service('phem.feed_item_token'),
-            service('phem.feed_identity'),
-            service('phem.sender_refreshes'),
+            '$renderer' => service('phem.renderer'),
+            '$publisher' => service('phem.stream_publisher'),
+            '$topics' => service('phem.topics'),
+            '$private' => false,
+            '$keys' => service('phem.broadcast_keys'),
+            '$sender' => service('phem.sender_token'),
+            '$feedTokens' => service('phem.feed_item_token'),
+            '$feedIdentity' => service('phem.feed_identity'),
+            '$refreshes' => service('phem.sender_refreshes'),
         ])
         ->tag('kernel.reset', ['method' => 'reset']);
     $services->alias(Streams::class, 'phem.streams');
 
     $services->set('phem.subscription', Subscription::class)
         ->args([
-            service('phem.topics'),
-            null,
-            '/.well-known/mercure',
-            '__Secure-mercure_access_token',
-            service('logger')->nullOnInvalid(),
+            '$topics' => service('phem.topics'),
+            '$tokens' => null,
+            '$hub' => '/.well-known/mercure',
+            '$cookie' => '__Secure-mercure_access_token',
+            '$logger' => service('logger')->nullOnInvalid(),
         ]);
 
     $services->set('phem.listener.stream', StreamListener::class)
@@ -648,14 +656,14 @@ return static function (ContainerConfigurator $container): void {
         ]);
 
     $services->set('phem.image_srcset', Srcset::class)
-        ->args([abstract_arg('the widths of the screens, set by PhemBundle')]);
+        ->args(['$screens' => abstract_arg('the widths of the screens, set by PhemBundle')]);
 
     $services->set('phem.image_tags', ImageTags::class)
         ->args([
-            service('phem.image_assets'),
-            service('phem.image_srcset'),
-            null,
-            abstract_arg('the quality, set by PhemBundle'),
+            '$assets' => service('phem.image_assets'),
+            '$srcset' => service('phem.image_srcset'),
+            '$urls' => null,
+            '$quality' => abstract_arg('the quality, set by PhemBundle'),
         ]);
 
     $services->set('phem.twig.image', ImageRuntime::class)
@@ -664,7 +672,7 @@ return static function (ContainerConfigurator $container): void {
 
     // pwa_head(): phem.pwa sets the web app manifest when it is enabled (see PhemBundle).
     $services->set('phem.twig.pwa_head', PwaHead::class)
-        ->args([null])
+        ->args(['$manifest' => null])
         ->tag('twig.runtime');
 
     $services->set('phem.twig.loader', TemplateLoader::class)
@@ -699,7 +707,7 @@ return static function (ContainerConfigurator $container): void {
     // The event routes, and the pages of the route files, after all the imports.
     // The check_path of each form_login and json_login (see LoginCheckPathPass).
     $services->set('phem.login_check_paths', LoginCheckPaths::class)
-        ->args([[]]);
+        ->args(['$logins' => []]);
 
     $services->set('phem.page_routes', PageRoutes::class)
         ->args([service('phem.manifest'), service('phem.metadata'), service('parameter_bag')->nullOnInvalid(), service('phem.login_check_paths')]);
@@ -762,13 +770,13 @@ return static function (ContainerConfigurator $container): void {
 
     $services->set('phem.listener.cached_page', CachedPageListener::class)
         ->args([
-            service('phem.subscription'),
-            abstract_arg('the header of the cache tags, set by PhemBundle'),
-            abstract_arg('the separator of the cache tags, set by PhemBundle'),
-            abstract_arg('the state_max_age option, set by PhemBundle'),
-            param('kernel.debug'),
-            service('logger')->nullOnInvalid(),
-            service('phem.stateless_authentication'),
+            '$subscription' => service('phem.subscription'),
+            '$header' => abstract_arg('the header of the cache tags, set by PhemBundle'),
+            '$separator' => abstract_arg('the separator of the cache tags, set by PhemBundle'),
+            '$stateMaxAge' => abstract_arg('the state_max_age option, set by PhemBundle'),
+            '$debug' => param('kernel.debug'),
+            '$logger' => service('logger')->nullOnInvalid(),
+            '$stateless' => service('phem.stateless_authentication'),
         ])
         // After the session listener of Symfony (-1000) and the cookie of the hub (-50).
         ->tag('kernel.event_listener', ['event' => 'kernel.response', 'method' => 'onKernelResponse', 'priority' => -1001]);
@@ -776,35 +784,35 @@ return static function (ContainerConfigurator $container): void {
     if (class_exists(HttpClient::class)) {
         $services->set('phem.cache.souin_purger', SouinCachePurger::class)
             ->args([
-                service('http_client'),
-                abstract_arg('the URL of the Souin API, set by PhemBundle'),
-                service('logger')->nullOnInvalid(),
+                '$client' => service('http_client'),
+                '$url' => abstract_arg('the URL of the Souin API, set by PhemBundle'),
+                '$logger' => service('logger')->nullOnInvalid(),
             ]);
     }
 
     $services->set('phem.page_renderer', PageRenderer::class)
         ->args([
-            service('phem.renderer'),
-            service('phem.state_codec'),
-            service('phem.page_url_generator'),
-            service('phem.metadata'),
-            service('phem.path_resolver'),
-            service('phem.state_accessor'),
-            service('phem.url_query'),
-            service('phem.state_cache'),
-            service('phem.subscription'),
-            service('phem.page_stream'),
-            service('phem.state_size_limit'),
-            service('phem.page_cache_tags'),
-            service('phem.browser_event_dispatcher'),
-            service('phem.flashed_events'),
-            service('phem.persisted_state'),
-            service('phem.header_values'),
+            '$renderer' => service('phem.renderer'),
+            '$codec' => service('phem.state_codec'),
+            '$urls' => service('phem.page_url_generator'),
+            '$metadata' => service('phem.metadata'),
+            '$paths' => service('phem.path_resolver'),
+            '$state' => service('phem.state_accessor'),
+            '$url' => service('phem.url_query'),
+            '$cache' => service('phem.state_cache'),
+            '$subscription' => service('phem.subscription'),
+            '$stream' => service('phem.page_stream'),
+            '$limit' => service('phem.state_size_limit'),
+            '$cacheTags' => service('phem.page_cache_tags'),
+            '$dispatcher' => service('phem.browser_event_dispatcher'),
+            '$flash' => service('phem.flashed_events'),
+            '$persisted' => service('phem.persisted_state'),
+            '$headers' => service('phem.header_values'),
         ]);
     $services->alias(PageRenderer::class, 'phem.page_renderer');
 
     $services->set('phem.flash_types', FlashTypes::class)
-        ->args([[]]);
+        ->args(['$aliases' => []]);
     $services->set('phem.flashed_events', FlashedEvents::class)
         ->args([service('phem.flash_types')]);
     // The cookie of the toasts in the flash bag: before the session listener of Symfony (-1000),
@@ -845,16 +853,16 @@ return static function (ContainerConfigurator $container): void {
     $services->set('phem.error_page_renderer', ErrorPageRenderer::class)
         ->decorate('error_renderer.html', null, -1, ContainerInterface::IGNORE_ON_INVALID_REFERENCE)
         ->args([
-            service('.inner'),
-            service('phem.error_pages'),
-            service('phem.stateless_page_renderer'),
-            service('request_stack'),
-            abstract_arg('show_exceptions, set by PhemBundle'),
-            param('kernel.debug'),
-            service('logger')->nullOnInvalid(),
-            param('kernel.charset'),
-            service('router.request_context')->nullOnInvalid(),
-            service('phem.metadata'),
+            '$inner' => service('.inner'),
+            '$pages' => service('phem.error_pages'),
+            '$renderer' => service('phem.stateless_page_renderer'),
+            '$requests' => service('request_stack'),
+            '$showExceptions' => abstract_arg('show_exceptions, set by PhemBundle'),
+            '$debug' => param('kernel.debug'),
+            '$logger' => service('logger')->nullOnInvalid(),
+            '$charset' => param('kernel.charset'),
+            '$context' => service('router.request_context')->nullOnInvalid(),
+            '$metadata' => service('phem.metadata'),
         ]);
 
     $services->set('phem.listener.source_map', SourceMapListener::class)
@@ -871,42 +879,51 @@ return static function (ContainerConfigurator $container): void {
 
     $services->set('phem.event_renderer', EventRenderer::class)
         ->args([
-            service('phem.renderer'),
-            service('phem.page_url_generator'),
-            service('phem.bound_values'),
-            service('phem.state_accessor'),
-            service('phem.inputs_comparator'),
-            service('phem.metadata'),
-            null,
-            service('phem.state_validator'),
-            service('phem.state_copies'),
-            service('phem.browser_history'),
-            service('logger')->nullOnInvalid(),
-            service('phem.sender_refreshes'),
-        ])
-        ->arg('$rounds', service('phem.listener_rounds'));
+            '$renderer' => service('phem.renderer'),
+            '$urls' => service('phem.page_url_generator'),
+            '$bound' => service('phem.bound_values'),
+            '$state' => service('phem.state_accessor'),
+            '$inputs' => service('phem.inputs_comparator'),
+            '$metadata' => service('phem.metadata'),
+            '$check' => null,
+            '$validator' => service('phem.state_validator'),
+            '$copies' => service('phem.state_copies'),
+            '$history' => service('phem.browser_history'),
+            '$logger' => service('logger')->nullOnInvalid(),
+            '$refreshes' => service('phem.sender_refreshes'),
+            '$rounds' => service('phem.listener_rounds'),
+        ]);
     $services->alias(EventRenderer::class, 'phem.event_renderer');
 
     $services->set('phem.event_body', EventBody::class)
-        ->args([1048576]);
+        ->args(['$maxSize' => 1048576]);
 
     // The uploads of the inputs with `data-phem-upload`, before their event. The modes are in a
     // locator: an event builds no DirectUploader.
     $services->set('phem.upload_token', UploadToken::class)
-        ->args(['%kernel.secret%']);
+        ->args(['$secret' => '%kernel.secret%']);
     $services->set('phem.chunk_store', ChunkStore::class)
-        ->args(['%kernel.project_dir%/var/phem_uploads', 1073741824, 2097152, 1000]);
+        ->args([
+            '$dir' => '%kernel.project_dir%/var/phem_uploads',
+            '$maxSize' => 1073741824,
+            '$minSize' => 2097152,
+            '$maxCount' => 1000,
+        ]);
     $services->set('phem.upload_mode.chunked', ChunkedUploadMode::class)
-        ->args([service('phem.chunk_store'), service('phem.upload_token'), 2097152])
+        ->args(['$store' => service('phem.chunk_store'), '$tokens' => service('phem.upload_token'), '$chunkSize' => 2097152])
         ->tag('phem.upload_mode', ['mode' => 'chunked']);
     // The DirectUploader of the application (see DirectUploaderPass).
     $services->set('phem.upload_mode.direct', DirectUploadMode::class)
         ->args([service('phem.upload_token'), service('phem.direct_uploader')->nullOnInvalid()])
         ->tag('phem.upload_mode', ['mode' => 'direct']);
     $services->set('phem.upload_resolver', UploadResolver::class)
-        ->args([service('phem.upload_token'), tagged_locator('phem.upload_mode', 'mode'), 8388608]);
+        ->args([
+            '$tokens' => service('phem.upload_token'),
+            '$modes' => tagged_locator('phem.upload_mode', 'mode'),
+            '$maxUploadSize' => 8388608,
+        ]);
     $services->set('phem.controller.upload', UploadController::class)
-        ->args([tagged_locator('phem.upload_mode', 'mode'), 8388608]);
+        ->args(['$modes' => tagged_locator('phem.upload_mode', 'mode'), '$maxUploadSize' => 8388608]);
 
     // The tests replace the connection (see TestStreamConnectionPass).
     $services->set('phem.stream_connection', SapiStreamConnection::class);
@@ -924,30 +941,30 @@ return static function (ContainerConfigurator $container): void {
     $services->set('phem.controller.event', EventController::class)
         ->public()
         ->args([
-            service('phem.event_renderer'),
-            service('phem.state_codec'),
-            service('phem.controller.page'),
-            service('phem.metadata'),
-            service('phem.path_resolver'),
-            service('phem.state_accessor'),
-            service('phem.turbo_streams'),
-            service('phem.browser_event_dispatcher'),
-            service('phem.event_body'),
-            service('phem.url_query'),
-            8388608,
-            service('phem.state_cache'),
-            service('phem.subscription'),
-            service('phem.sender_token'),
-            service('phem.state_size_limit'),
-            service('phem.feed_streams'),
-            service('phem.controller.upload'),
-            service('phem.upload_resolver'),
-            service('phem.persisted_state'),
-            service('phem.header_values'),
-            service('phem.flashed_events'),
-            service('phem.page_matcher'),
-            service('phem.event_stream'),
-            service('logger')->nullOnInvalid(),
+            '$events' => service('phem.event_renderer'),
+            '$codec' => service('phem.state_codec'),
+            '$pages' => service('phem.controller.page'),
+            '$metadata' => service('phem.metadata'),
+            '$paths' => service('phem.path_resolver'),
+            '$state' => service('phem.state_accessor'),
+            '$streams' => service('phem.turbo_streams'),
+            '$dispatcher' => service('phem.browser_event_dispatcher'),
+            '$body' => service('phem.event_body'),
+            '$url' => service('phem.url_query'),
+            '$maxUploadSize' => 8388608,
+            '$cache' => service('phem.state_cache'),
+            '$subscription' => service('phem.subscription'),
+            '$sender' => service('phem.sender_token'),
+            '$limit' => service('phem.state_size_limit'),
+            '$feeds' => service('phem.feed_streams'),
+            '$uploads' => service('phem.controller.upload'),
+            '$resolver' => service('phem.upload_resolver'),
+            '$persisted' => service('phem.persisted_state'),
+            '$headers' => service('phem.header_values'),
+            '$flash' => service('phem.flashed_events'),
+            '$pageMatcher' => service('phem.page_matcher'),
+            '$eventStream' => service('phem.event_stream'),
+            '$logger' => service('logger')->nullOnInvalid(),
         ]);
 
     /*

@@ -87,10 +87,10 @@ final class ComponentPass implements CompilerPassInterface
             }
         }
 
-        $container->getDefinition('phem.component_factory')->replaceArgument(0, ServiceLocatorTagPass::register($container, $components));
+        $container->getDefinition('phem.component_factory')->replaceArgument('$components', ServiceLocatorTagPass::register($container, $components));
 
         if ($container->hasDefinition('phem.argument_resolver.service')) {
-            $container->getDefinition('phem.argument_resolver.service')->replaceArgument(0, ServiceLocatorTagPass::register($container, $pages));
+            $container->getDefinition('phem.argument_resolver.service')->replaceArgument('$pages', ServiceLocatorTagPass::register($container, $pages));
         }
     }
 

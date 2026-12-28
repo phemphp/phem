@@ -13,6 +13,9 @@ that break the code of an application start with **Breaking**.
   took 456 ms before.
 - A Doctrine flush of thousands of entities is faster when `#[Broadcast(on: ...)]` or `#[Cache(on: ...)]` has
   their class. For 20,000 orders, the work of Phem for one of them takes 0.3 seconds, and took 7 seconds before.
+- The services of the bundle whose arguments the config or a compiler pass sets have named arguments
+  (`$secret`), not positions. **Breaking** for a compiler pass of an app that changes one of them by its
+  position: `getArgument(0)` of `phem.state_codec` is `getArgument('$secret')` now.
 - `make fuzz` gives broken `.phem` files to the compiler, the formatter and the language server, and fails when
   one of them crashes, hangs or breaks a file more. See "Test the Compiler with Broken Files" in
   `docs/contributing.md`.

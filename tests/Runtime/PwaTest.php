@@ -75,7 +75,7 @@ final class PwaTest extends TestCase
 
         self::assertFalse($container->hasDefinition('phem.pwa.manifest'));
         self::assertFalse($container->hasDefinition('phem.route_loader.pwa'));
-        self::assertSame([null], $container->getDefinition('phem.twig.pwa_head')->getArguments());
+        self::assertSame(['$manifest' => null], $container->getDefinition('phem.twig.pwa_head')->getArguments());
         self::assertSame('', (string) new PwaHead(null)->render());
     }
 
@@ -86,7 +86,7 @@ final class PwaTest extends TestCase
         self::assertSame(WebAppManifest::class, $container->getDefinition('phem.pwa.manifest')->getClass());
         self::assertSame(['routing.loader', null, 0], $container->getDefinition('phem.route_loader.pwa')->getDecoratedService());
         self::assertSame('/app.webmanifest', $container->getDefinition('phem.route_loader.pwa')->getArgument(1));
-        self::assertEquals(new Reference('phem.pwa.manifest'), $container->getDefinition('phem.twig.pwa_head')->getArgument(0));
+        self::assertEquals(new Reference('phem.pwa.manifest'), $container->getDefinition('phem.twig.pwa_head')->getArgument('$manifest'));
         self::assertTrue($container->getDefinition('phem.controller.pwa_service_worker')->isPublic());
     }
 

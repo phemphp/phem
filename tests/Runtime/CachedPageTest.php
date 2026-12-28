@@ -254,15 +254,15 @@ final class CachedPageTest extends TestCase
         self::assertSame('phem.cache.souin_purger', $container->getParameter('phem.cache.purger'));
         self::assertSame('Surrogate-Key', $container->getParameter('phem.cache.tags_header'));
         self::assertSame('phem.cache.souin_purger', (string) $container->getAlias('phem.cache.purger'));
-        self::assertSame('http://localhost:2019/souin-api/souin', $container->getDefinition('phem.cache.souin_purger')->getArgument(1));
-        self::assertSame('Surrogate-Key', $container->getDefinition('phem.listener.cached_page')->getArgument(1));
-        self::assertSame(', ', $container->getDefinition('phem.listener.cached_page')->getArgument(2));
-        self::assertSame(3600, $container->getDefinition('phem.listener.cached_page')->getArgument(3));
+        self::assertSame('http://localhost:2019/souin-api/souin', $container->getDefinition('phem.cache.souin_purger')->getArgument('$url'));
+        self::assertSame('Surrogate-Key', $container->getDefinition('phem.listener.cached_page')->getArgument('$header'));
+        self::assertSame(', ', $container->getDefinition('phem.listener.cached_page')->getArgument('$separator'));
+        self::assertSame(3600, $container->getDefinition('phem.listener.cached_page')->getArgument('$stateMaxAge'));
 
         $container = self::load(['cache' => ['purger' => 'app.cdn_purger', 'tags_header' => 'Cache-Tag', 'souin' => ['url' => 'http://cache:2019/souin-api/souin']]]);
         self::assertSame('app.cdn_purger', (string) $container->getAlias('phem.cache.purger'));
-        self::assertSame('Cache-Tag', $container->getDefinition('phem.listener.cached_page')->getArgument(1));
-        self::assertSame('http://cache:2019/souin-api/souin', $container->getDefinition('phem.cache.souin_purger')->getArgument(1));
+        self::assertSame('Cache-Tag', $container->getDefinition('phem.listener.cached_page')->getArgument('$header'));
+        self::assertSame('http://cache:2019/souin-api/souin', $container->getDefinition('phem.cache.souin_purger')->getArgument('$url'));
 
         $container = self::load(['cache' => ['purger' => null]]);
         self::assertFalse($container->hasAlias('phem.cache.purger'));

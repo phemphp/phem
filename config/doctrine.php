@@ -38,11 +38,11 @@ return static function (ContainerConfigurator $container): void {
 
     $services->set('phem.entity_refreshes', EntityRefreshes::class)
         ->args([
-            service('phem.streams'),
-            service('phem.topics'),
-            service('phem.broadcast_keys'),
-            abstract_arg('the pages and the components with #[Broadcast(on: ...)], set by EntityBroadcastPass'),
-            service('phem.metadata'),
+            '$streams' => service('phem.streams'),
+            '$topics' => service('phem.topics'),
+            '$keys' => service('phem.broadcast_keys'),
+            '$broadcasters' => abstract_arg('the pages and the components with #[Broadcast(on: ...)], set by EntityBroadcastPass'),
+            '$metadata' => service('phem.metadata'),
         ]);
 
     $services->set('phem.doctrine.entity_on_check', EntityOnCheck::class)
@@ -62,10 +62,10 @@ return static function (ContainerConfigurator $container): void {
     // The purge of the pages with #[Cache] (see CachePass).
     $services->set('phem.cache_targets', CacheTargets::class)
         ->args([
-            service('phem.topics'),
-            service('phem.broadcast_keys'),
-            abstract_arg('the pages with #[Cache] and the components with #[Broadcast(on: ...)], set by CachePass'),
-            service('phem.metadata'),
+            '$topics' => service('phem.topics'),
+            '$keys' => service('phem.broadcast_keys'),
+            '$names' => abstract_arg('the pages with #[Cache] and the components with #[Broadcast(on: ...)], set by CachePass'),
+            '$metadata' => service('phem.metadata'),
         ]);
 
     $services->set('phem.cache_purge', CachePurge::class)

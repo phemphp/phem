@@ -25,7 +25,7 @@ final class LoginCheckPathPassTest extends TestCase
     {
         $container = new ContainerBuilder();
         $container->setParameter('app.check_path', '/login');
-        $container->register(LoginCheckPathPass::ID, LoginCheckPaths::class)->addArgument([]);
+        $container->register(LoginCheckPathPass::ID, LoginCheckPaths::class)->setArgument('$logins', []);
 
         // As SecurityBundle makes them: an abstract parent, and a child for each firewall.
         $container->register('security.authenticator.form_login')->setArguments([null, null, null, null, []])->setAbstract(true);
@@ -39,7 +39,7 @@ final class LoginCheckPathPassTest extends TestCase
         self::assertSame([
             ['firewall' => 'main', 'login' => 'form_login', 'check_path' => '/login', 'form_only' => true],
             ['firewall' => 'api', 'login' => 'json_login', 'check_path' => 'api_login', 'form_only' => false],
-        ], $container->getDefinition(LoginCheckPathPass::ID)->getArgument(0));
+        ], $container->getDefinition(LoginCheckPathPass::ID)->getArgument('$logins'));
     }
 
     public function testNoServiceNoCheck(): void
