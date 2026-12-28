@@ -8,6 +8,8 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+## 0.39.0 (2026-12-28)
+
 - A page is faster when an `<ErrorBoundary>` drops many components, or when it streams many `<Suspense>`
   boundaries. With 1,600 components, the first takes 43 ms, and took 198 ms before. The second takes 132 ms, and
   took 456 ms before.
