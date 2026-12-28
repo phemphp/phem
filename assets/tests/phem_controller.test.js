@@ -3253,6 +3253,159 @@ describe("<Suspense>", () => {
     error.mockRestore()
   })
 
+  // The inline script of the page kept these events while the page streamed (see
+  // Phem\Http\EarlyEvents): the e2e tests run the real one.
+  function keepEarlyEvents(...events) {
+    const kept = events.map(([selector, event]) => {
+      const target = document.querySelector(selector)
+      target.addEventListener(event.type, (e) => (e.preventDefault(), e.stopImmediatePropagation()), { capture: true, once: true })
+      target.dispatchEvent(event)
+      const el = target.closest(`[data-phem-on-${event.type}]`) ?? target
+      if (event.type === "click") el.setAttribute("aria-busy", "true")
+      if (event.type === "click") el.classList.add("phem-loading")
+
+      return { event, target, el }
+    })
+    vi.stubGlobal("phemEarlyEvents", vi.fn(() => kept))
+  }
+
+  const streamedPage = (end) => `
+      <div id="phem-root" data-controller="phem" data-action="click->phem#dispatch submit->phem#dispatch change->phem#dispatch" data-phem-streaming data-phem-loading-delay-value="0">
+        <phem-c data-phem-c="c1">
+          <phem-suspense data-phem-c="b1" data-phem-load="b1.load"><button id="cancel" data-phem-on-click="c1.cancel">Cancel</button></phem-suspense>
+          <button id="star" data-phem-on-click="c1.star"><i>Star</i></button>
+          <input id="all" type="checkbox" data-phem-on-click="c1.all">
+          <form data-phem-on-submit="c1.save"><input name="name" value="Ada"><button name="then" value="list">Save</button></form>
+        </phem-c>
+      </div>
+      <template data-phem-for="b1"><p data-phem-c="b1">Rows 3</p></template>
+      ${end}`
+  const STREAM_END = `<template data-phem-root-state data-phem-state-value="{}" data-phem-signature-value="s9"></template>`
+
+  it("sends the events of the user that came while the page streamed, in their order", async () => {
+    fetch.mockImplementation(async () => new Response(JSON.stringify({ streams: "", changes: {}, signature: "s10" }), { status: 200, headers: { "Content-Type": "application/json" } }))
+    document.body.innerHTML = streamedPage(STREAM_END)
+    const init = { bubbles: true, cancelable: true }
+    keepEarlyEvents(
+      ["#star i", new MouseEvent("click", init)],
+      ["#star i", new MouseEvent("click", init)],
+      ["form", new SubmitEvent("submit", { ...init, submitter: document.querySelector("form button") })],
+      ["#all", new MouseEvent("click", init)],
+    )
+    expect(document.getElementById("all").checked).toBe(false)
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(4))
+
+    expect([0, 1, 2, 3].map((i) => sent(i).handler)).toEqual(["c1.star", "c1.star", "c1.save", "c1.all"])
+    expect(sent(0)).toMatchObject({ signature: "s9", state: "{}", event: { type: "click" } })
+    expect(sent(2).event.form).toEqual([["name", "Ada"], ["then", "list"]])
+    // The copy of the click checks the checkbox before the event reads it.
+    expect(sent(3).event.checked).toBe(true)
+    expect(document.getElementById("all").checked).toBe(true)
+    expect(window.phemEarlyEvents).toHaveBeenCalledTimes(1)
+    await vi.waitFor(() => expect(document.querySelector("[aria-busy], .phem-loading")).toBeNull())
+  })
+
+  it("drops an early event whose element left with the fallback of its boundary", async () => {
+    document.body.innerHTML = streamedPage(STREAM_END)
+    keepEarlyEvents(["#cancel", new MouseEvent("click", { bubbles: true, cancelable: true })])
+    await new Promise((resolve) => setTimeout(resolve, 10))
+
+    expect(document.querySelector("[data-phem-c=b1]").textContent).toBe("Rows 3")
+    expect(window.phemEarlyEvents).toHaveBeenCalledTimes(1)
+    expect(fetch).not.toHaveBeenCalled()
+  })
+
+  it("drops an early submit whose button left with the fallback of its boundary", async () => {
+    document.body.innerHTML = streamedPage(STREAM_END)
+    const form = document.querySelector("form")
+    form.append(document.querySelector("phem-suspense"))
+    const submitter = Object.assign(document.getElementById("cancel"), { name: "then", value: "delete" })
+    keepEarlyEvents(["form", new SubmitEvent("submit", { bubbles: true, cancelable: true, submitter })])
+    await new Promise((resolve) => setTimeout(resolve, 10))
+
+    expect(submitter.isConnected).toBe(false)
+    expect(form.isConnected).toBe(true)
+    expect(window.phemEarlyEvents).toHaveBeenCalledTimes(1)
+    expect(fetch).not.toHaveBeenCalled()
+  })
+
+  it("drops the early events when the stream of the page failed", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {})
+    onTestFinished(() => error.mockRestore())
+    document.body.innerHTML = streamedPage(`<template data-phem-root-state data-phem-stream-error></template>`)
+    keepEarlyEvents(["#star", new MouseEvent("click", { bubbles: true, cancelable: true })])
+    await new Promise((resolve) => setTimeout(resolve, 10))
+
+    expect(window.phemEarlyEvents).toHaveBeenCalledTimes(1)
+    expect(document.querySelector("[aria-busy], .phem-loading")).toBeNull()
+    expect(document.querySelector(".phem-error").textContent).toBe("Something went wrong. Please try again.")
+    expect(fetch).not.toHaveBeenCalled()
+  })
+
+  // Is the submit prevented? The browser (or Turbo) sends the form when it is not.
+  function submit(form, submitter = null) {
+    let prevented
+    const end = (event) => {
+      prevented = event.defaultPrevented
+      event.preventDefault()
+      event.stopPropagation()
+    }
+    document.addEventListener("submit", end, { once: true })
+    form.dispatchEvent(new SubmitEvent("submit", { bubbles: true, cancelable: true, submitter }))
+
+    return prevented
+  }
+
+  it("keeps the fields of a form out of the URL when the stream of the page failed", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {})
+    onTestFinished(() => error.mockRestore())
+    document.body.innerHTML = streamedPage(`<template data-phem-root-state data-phem-stream-error></template>`)
+    await new Promise((resolve) => setTimeout(resolve, 10))
+    const form = document.querySelector("form")
+    const button = form.querySelector("button")
+    expect(document.querySelector(".phem-error")).toBeNull()
+
+    expect(submit(form, button)).toBe(true)
+    expect(document.querySelector(".phem-error")).not.toBeNull()
+    expect(fetch).not.toHaveBeenCalled()
+
+    // The form or the button has its own way to submit.
+    button.setAttribute("formaction", "/save")
+    expect(submit(form, button)).toBe(false)
+    button.removeAttribute("formaction")
+    form.setAttribute("method", "post")
+    expect(submit(form, button)).toBe(false)
+
+    // The handler of an element around the form.
+    form.parentElement.setAttribute("data-phem-on-submit", form.getAttribute("data-phem-on-submit"))
+    form.removeAttribute("data-phem-on-submit")
+    expect(submit(form, button)).toBe(false)
+    form.removeAttribute("method")
+    expect(submit(form, button)).toBe(true)
+  })
+
+  it("keeps the fields of a form out of the URL on a preview of Turbo", async () => {
+    document.documentElement.setAttribute("data-turbo-preview", "")
+    onTestFinished(() => document.documentElement.removeAttribute("data-turbo-preview"))
+    document.body.innerHTML = streamedPage(STREAM_END)
+    await new Promise((resolve) => setTimeout(resolve, 10))
+
+    expect(submit(document.querySelector("form"))).toBe(true)
+    expect(document.querySelector(".phem-error")).toBeNull()
+    expect(fetch).not.toHaveBeenCalled()
+  })
+
+  it("does not take an element with the name of the script for the early events", async () => {
+    const failed = vi.fn((e) => e.preventDefault())
+    window.addEventListener("error", failed)
+    onTestFinished(() => window.removeEventListener("error", failed))
+    vi.stubGlobal("phemEarlyEvents", document.createElement("a"))
+    document.body.innerHTML = streamedPage(STREAM_END)
+    await new Promise((resolve) => setTimeout(resolve, 10))
+
+    expect(failed).not.toHaveBeenCalled()
+  })
+
   it("runs the scripts of a boundary that the controller puts in the page", async () => {
     document.body.innerHTML = `
       <div id="phem-root" data-controller="phem" data-action="click->phem#dispatch" data-phem-streaming data-phem-loading-delay-value="0">

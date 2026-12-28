@@ -61,14 +61,16 @@ final class PageStream
      */
     private function chunks(Tree $tree, Request $request, string $shell, string $tail, \Closure $state): \Generator
     {
-        yield $shell;
+        $nonce = self::nonce($request, $shell);
+
+        yield $shell.EarlyEvents::script($nonce);
 
         // The kernel finished the request: the boundaries render as in it.
         $leave = $this->scope->enter($request);
         $error = null;
 
         try {
-            yield from $this->boundaries->chunks($tree, self::nonce($request, $shell));
+            yield from $this->boundaries->chunks($tree, $nonce);
             $end = '<template data-phem-root-state '.$state().'></template>';
         } catch (\Throwable $error) {
             $this->logger?->critical('[phem] The stream of the page "{page}" failed: the page has no events. '.$error->getMessage(), ['page' => $tree->page, 'exception' => $error]);

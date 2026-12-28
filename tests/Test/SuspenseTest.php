@@ -75,6 +75,7 @@ final class SuspenseTest extends KernelTestCase
         $html = StreamedContent::of($response);
         $shell = substr($html, 0, (int) strpos($html, '<template data-phem-for'));
         self::assertStringContainsString('data-phem-streaming', $shell);
+        self::assertStringContainsString('</div><script data-phem-early-events>', $shell, 'the script that keeps the events of the user comes with the page');
         self::assertStringContainsString('Loading the report…', $shell, 'the page shows the fallback first');
         self::assertStringNotContainsString('Rows 3', $shell);
         self::assertStringNotContainsString('data-phem-state-value', $shell, 'the state is not known before the boundaries');
@@ -94,7 +95,10 @@ final class SuspenseTest extends KernelTestCase
         $request = Request::create('/suspense');
         $request->attributes->set('csp_script_nonce', 'n0nce');
 
-        self::assertSame(2, substr_count(StreamedContent::of($kernel->handle($request)), '<script nonce="n0nce">'));
+        $html = StreamedContent::of($kernel->handle($request));
+
+        self::assertSame(2, substr_count($html, '<script nonce="n0nce">'));
+        self::assertSame(1, substr_count($html, '<script data-phem-early-events nonce="n0nce">'));
     }
 
     public function testATurboVisitGetsTheFallbacksAndLoadsTheBoundariesWithAnEvent(): void

@@ -1,0 +1,86 @@
+<?phem
+
+namespace App\Ui\Suspense;
+
+use App\Guestbook;
+use Phem\Attribute\{Component, Page, Prop, State};
+use Phem\{Node, Suspense};
+
+use function App\Ui\Layout\Document;
+
+// The handlers that the user can call while the page streams its report (StreamedPageTest).
+#[Component]
+final class Notes
+{
+    #[State] public int $likes = 0;
+    #[State] public string $note = '';
+    #[State] public string $filter = '';
+    /** @var list<string> */
+    #[State] public array $notes = [];
+
+    public function like(): void
+    {
+        ++$this->likes;
+    }
+
+    public function add(): void
+    {
+        $this->notes[] = $this->note;
+        $this->note = '';
+    }
+
+    public function render(): Node
+    {
+        return (
+            <section>
+                <button id="like" onClick={{ like }}><span>{{ likes }} likes</span></button>
+                <form onSubmit={{ add }}>
+                    <input id="note" aria-label="Note" phem:bind={{ note }} />
+                    <button>Add</button>
+                </form>
+                <output id="notes">{{ notes|join(', ') }}</output>
+                <input id="filter" aria-label="Filter" phem:bind={{ filter }} phem:live />
+                <output id="filtered">{{ filter }}</output>
+            </section>
+        );
+    }
+}
+
+// It renders when its room of the guestbook has an entry: the test ends the stream with one.
+#[Component]
+final class Report
+{
+    #[Prop] public string $room;
+
+    public function __construct(private readonly Guestbook $guestbook)
+    {
+    }
+
+    public function render(): Node
+    {
+        $end = hrtime(true) + 20e9;
+        while ([] === $entries = $this->guestbook->entries($this->room)) {
+            if (hrtime(true) > $end) {
+                throw new \RuntimeException('The test did not end the stream.');
+            }
+
+            usleep(20_000);
+        }
+
+        return <p id="report">{{ entries[0].text }}</p>;
+    }
+}
+
+#[Page('/suspense/streamed/{room}')]
+function StreamedPage(string $room): Node
+{
+    return (
+        <Document>
+            <Notes />
+            <Suspense>
+                <Suspense.fallback><p id="fallback">Loading the report…</p></Suspense.fallback>
+                <Report room={{ room }} />
+            </Suspense>
+        </Document>
+    );
+}

@@ -16,6 +16,7 @@ namespace Phem\Tests\Runtime;
 use Phem\DependencyInjection\TestPublisherPass;
 use Phem\EventListener\StreamedResponseListener;
 use Phem\EventListener\StreamListener;
+use Phem\Http\EarlyEvents;
 use Phem\Http\LateRequestScope;
 use Phem\Http\PageStream;
 use Phem\Rendering\SuspenseStream;
@@ -80,7 +81,7 @@ final class PageStreamTest extends KernelTestCase
         self::assertStringContainsString('no-store', (string) $response->headers->get('Cache-Control'));
 
         $html = StreamedContent::of($response);
-        self::assertSame('<html><body><div data-phem-streaming>Page</div><template data-phem-root-state data-phem-state-value="{}"></template></body></html>', $html);
+        self::assertSame('<html><body><div data-phem-streaming>Page</div>'.EarlyEvents::script().'<template data-phem-root-state data-phem-state-value="{}"></template></body></html>', $html);
         self::assertNull($requests->getCurrentRequest());
         self::assertSame('en', $locales->getLocale());
         self::assertFalse($session->isStarted(), 'the stream saves the session at its end');
@@ -116,7 +117,7 @@ final class PageStreamTest extends KernelTestCase
 
         $response = $this->stream($requests, logger: $logger)->response(new Tree('page'), Request::create('/page'), self::HTML, static fn (): string => throw new \RuntimeException('No state.'));
 
-        self::assertSame('<html><body><div data-phem-streaming>Page</div><template data-phem-root-state data-phem-stream-error></template></body></html>', StreamedContent::of($response));
+        self::assertSame('<html><body><div data-phem-streaming>Page</div>'.EarlyEvents::script().'<template data-phem-root-state data-phem-stream-error></template></body></html>', StreamedContent::of($response));
         self::assertSame(['critical: [phem] The stream of the page "{page}" failed: the page has no events. No state.'], $logger->logs);
         self::assertNull($requests->getCurrentRequest());
     }

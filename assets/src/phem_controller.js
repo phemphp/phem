@@ -32,6 +32,7 @@ import { elementById, rootOf } from "./phem_find.js"
 import { isComposing, matchesKey } from "./phem_keys.js"
 import { OfflineQueue } from "./phem_offline_queue.js"
 import { TabSync } from "./phem_tab_sync.js"
+import { dispatchEarlyEvents, takeEarlyEvents } from "./phem_early_events.js"
 import { keepFlash, takeFlash } from "./phem_flash.js"
 import { UPLOAD_MODES, UploadFailed, sendXhr, upload } from "./phem_upload.js"
 // The answer of a #[Streamed] handler (see Phem\Http\EventStream).
@@ -1151,8 +1152,10 @@ export default class PhemController extends Controller {
 
     // A streamed page has its state at its end: Stimulus starts after the parse of the page, but
     // an application can start it before. The actions of the root element do nothing before the
-    // state.
+    // state: an inline script of the page keeps the events of the user (see sendEarlyEvents()).
     this.inactive = true
+    // The stream of the page failed: the page has no events (see refuseSubmit()).
+    this.failed = false
     // A preview of Turbo (a page that the browser cached or that a link prefetched) shows until
     // the new page renders: it sends no event and loads no boundary. The root of the new page
     // connects then.
@@ -1188,6 +1191,8 @@ export default class PhemController extends Controller {
         console.error("[phem] the stream of the page failed: the page has no events")
         // The page does not show the browser events of the redirect, and no later page does.
         takeFlash(this.element)
+        this.failed = true
+        if (takeEarlyEvents().length) this.showError(null, null)
         return
       }
     }
@@ -1665,6 +1670,20 @@ export default class PhemController extends Controller {
 
     // An event of another tab of this page: the content of the root element is stale.
     this.tabSync = this.syncTabsValue && TabSync.supported() ? new TabSync(() => this.markContentStale() && this.scheduleRefresh(), new URL(this.pageUrl()).pathname) : null
+
+    this.sendEarlyEvents()
+  }
+
+  // Sends the events that the user made while the page streamed (see phem_early_events.js). The
+  // timer lets the other controllers connect first, as in showFlash(): a `phem-confirm` asks before
+  // its event goes.
+  sendEarlyEvents() {
+    const run = this.run
+
+    setTimeout(() => {
+      const events = takeEarlyEvents()
+      if (run === this.run) dispatchEarlyEvents(events)
+    })
   }
 
   // Dispatches the browser events of a redirect to this page (see phem_flash.js), one time, on
@@ -2180,6 +2199,7 @@ export default class PhemController extends Controller {
   dispatch(event) {
     if (this.inactive) {
       if (event.type === CALL_EVENT) console.warn("[phem] a phem:call event came before the page has its state, or on a page with no events: the handler does not run", event.target)
+      if (event.type === "submit") this.refuseSubmit(event)
       return
     }
 
@@ -2271,6 +2291,19 @@ export default class PhemController extends Controller {
     }
 
     send()
+  }
+
+  // The submit of a form with a handler on a page with no events: a Turbo preview, or a page whose
+  // stream failed. The browser would send the fields in the URL of the page, also a password. A
+  // form with an `action` or a `method` has its own way to submit: it keeps it.
+  refuseSubmit(event) {
+    // The handler can be on an element around the form.
+    const el = this.handlerElement(event)
+    if (!el || ["action", "method"].some((name) => event.target.hasAttribute(name) || event.submitter?.hasAttribute(`form${name}`))) return
+
+    event.preventDefault()
+    // The page stays with no events: the user must know that the submit did not go.
+    if (this.failed) this.showError(el.getAttribute(el._phemAttr), null)
   }
 
   // The payload of the DOM event of a handler element.
