@@ -87,7 +87,7 @@ final class ListenerRounds
         $fibers = array_keys($fibers);
         usort($fibers, static fn (string $a, string $b): int => ($order[$a] ?? \PHP_INT_MAX) <=> ($order[$b] ?? \PHP_INT_MAX));
 
-        $next = new Tree($tree->page, $state->fibers, $tree->props, $tree->values, $tree->query, $state->shape, listeners: $state->listeners);
+        $next = new Tree($tree->page, $state->fibers, $tree->props, $tree->values, $tree->query, $state->shape->withMissing($tree->missing()), listeners: $state->listeners);
 
         return new ListenerRound($next, $fibers, $heard);
     }

@@ -56,7 +56,9 @@ final class UnchangedFibers
         $same = true;
         $children = [];
         foreach ($fiber->children as $child) {
-            if ($child->kept) {
+            // A missing child has no element, so it is not in the element of this fiber. When this
+            // fiber prints it now, its own HTML changed.
+            if ($child->kept || $tree->shape->isMissing($child->id)) {
                 continue;
             }
 

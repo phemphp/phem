@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace Phem\Tests\Test;
 
+use Phem\State\TreeShape;
 use Phem\Test\ComponentTester;
 use Phem\Test\Internal\Driver;
 use Phem\Test\Internal\EventResult;
@@ -151,11 +152,16 @@ final class ComponentTesterFilesTest extends TestCase
                 return false;
             }
 
-            public function dispatch(array $handlers, array $event, array $bound = [], array $stale = [], ?array $item = null, array $feeds = []): EventResult
+            public function dispatch(array $handlers, array $event, array $bound = [], array $stale = [], ?array $item = null, array $feeds = [], array $missing = []): EventResult
             {
                 $this->files[] = $event['files'] ?? [];
 
                 return array_shift($this->answers) ?? EventResult::updates([]);
+            }
+
+            public function shape(): TreeShape
+            {
+                return new TreeShape();
             }
 
             public function state(?string $fiber = null): array

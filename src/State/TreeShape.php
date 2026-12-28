@@ -40,10 +40,13 @@ final class TreeShape
     private ?array $toConsumers = null;
 
     /**
-     * @param array<string, array{0: string|null, 1: string|null, 2?: true}> $fibers fiber id => [parent id, hash, and true for a consumer]
+     * @param array<string, array{0: string|null, 1: string|null, 2?: true}> $fibers  fiber id => [parent id, hash, and true for a consumer]
+     * @param array<string, true>                                            $missing the ids of the missing fibers (see withMissing())
      */
-    public function __construct(public readonly array $fibers = [])
-    {
+    public function __construct(
+        public readonly array $fibers = [],
+        public readonly array $missing = [],
+    ) {
     }
 
     /**
@@ -127,6 +130,34 @@ final class TreeShape
     public static function hash(string $html): string
     {
         return self::toBase64(substr(hash('xxh3', $html, true), 0, 6));
+    }
+
+    /**
+     * The shape with the fibers that have no element in the browser: they rendered, and the page does
+     * not have their HTML. A parent that only reads its slot (`{% if children is not empty %}`)
+     * does this. The browser tells them, because only it knows the full page: a kept fiber has HTML
+     * that the server does not render again. A missing fiber renders with its parent, and it goes to
+     * the browser with its full HTML: an id too many only makes the answer longer.
+     *
+     * @param list<string> $ids
+     */
+    public function withMissing(array $ids): self
+    {
+        return new self($this->fibers, array_fill_keys($ids, true));
+    }
+
+    /**
+     * Whether the browser has no element for a fiber: it is missing, or in a missing fiber.
+     */
+    public function isMissing(string $id): bool
+    {
+        for ($current = [] !== $this->missing ? $id : null; null !== $current; $current = $this->parentOf($current)) {
+            if (isset($this->missing[$current])) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

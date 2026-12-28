@@ -60,6 +60,7 @@ final class EventPayload
      * @param list<FeedItem>       $feeds    the items that pushes gave to the feeds of the page (see Phem\Stream\FeedPush)
      * @param bool                 $hot      a hot refresh: a refresh after a build of `phemc watch` (see Phem\HotReload\HotRefresh)
      * @param string|null          $document the hash of the document of the page in the browser, for a hot refresh (see Phem\HotReload\HotDocument)
+     * @param list<string>         $missing  the fibers with no element in the page (see Phem\State\TreeShape::withMissing())
      */
     public function __construct(
         public readonly array $handlers,
@@ -72,6 +73,7 @@ final class EventPayload
         public readonly array $feeds = [],
         public readonly bool $hot = false,
         public readonly ?string $document = null,
+        public readonly array $missing = [],
     ) {
     }
 
@@ -98,6 +100,7 @@ final class EventPayload
             self::feeds($data['feeds'] ?? null),
             true === ($event['hot'] ?? null) && true === ($event['refresh'] ?? null),
             \is_string($event['document'] ?? null) && 1 === preg_match('/\A[0-9a-f]{32}\z/', $event['document']) ? $event['document'] : null,
+            self::fibers($data['missing'] ?? null),
         );
     }
 
@@ -191,21 +194,30 @@ final class EventPayload
     }
 
     /**
-     * The fiber ids of the `stale` list, at most MAX_STALE. A value that is not a fiber id is
-     * ignored.
+     * The fiber ids of the `stale` list, at most MAX_STALE.
      *
      * @return list<string>
      */
     private static function stale(mixed $stale): array
     {
-        if (!\is_array($stale)) {
-            return [];
-        }
-
-        if (\count($stale) > self::MAX_STALE) {
+        if (\is_array($stale) && \count($stale) > self::MAX_STALE) {
             throw new BadRequestHttpException(\sprintf('An event has %d stale components at most.', self::MAX_STALE));
         }
 
-        return array_values(array_filter($stale, static fn (mixed $id): bool => \is_string($id) && 1 === preg_match('/\Aphem[0-9a-f]{12}\z/', $id)));
+        return self::fibers($stale);
+    }
+
+    /**
+     * The fiber ids of a list. A value that is not a fiber id is ignored.
+     *
+     * @return list<string>
+     */
+    private static function fibers(mixed $ids): array
+    {
+        if (!\is_array($ids)) {
+            return [];
+        }
+
+        return array_values(array_filter($ids, static fn (mixed $id): bool => \is_string($id) && 1 === preg_match('/\Aphem[0-9a-f]{12}\z/', $id)));
     }
 }

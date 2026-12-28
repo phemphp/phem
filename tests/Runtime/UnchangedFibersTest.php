@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace Phem\Tests\Runtime;
 
+use Phem\State\PageState;
 use Phem\Tests\Fixtures\TestKernel;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
@@ -84,6 +85,12 @@ final class UnchangedFibersTest extends TestCase
         self::assertStringContainsString($this->placeholder('field'), $this->streams, 'the browser keeps what the user typed');
     }
 
+    public function testAComponentWithAChildThatItDoesNotPrintIsAPlaceholder(): void
+    {
+        self::assertStringContainsString($this->placeholder('reader'), $this->streams);
+        self::assertStringNotContainsString('Unread', $this->page.$this->streams);
+    }
+
     public function testAComponentWithABoundFieldIsAPlaceholder(): void
     {
         self::assertStringContainsString($this->placeholder('bound'), $this->streams);
@@ -111,7 +118,11 @@ final class UnchangedFibersTest extends TestCase
         self::assertSame(1, preg_match('/data-phem-state-value="([^"]*)" data-phem-signature-value="([^"]*)"/', $this->page, $root));
         self::assertSame(1, preg_match('/<button id="bump"[^>]*data-phem-on-click="([^"]+)"/', $this->page, $button));
 
-        $response = $this->event($url, ['state' => html_entity_decode($root[1]), 'signature' => $root[2], 'handler' => $button[1], 'event' => $event]);
+        $state = html_entity_decode($root[1]);
+        $shape = PageState::fromArray((array) json_decode($state, true))->shape;
+        $missing = array_values(array_filter(array_keys($shape->fibers), fn (string $id): bool => null !== $shape->hashOf($id) && !str_contains($this->page, 'data-phem-c="'.$id.'"')));
+
+        $response = $this->event($url, ['state' => $state, 'signature' => $root[2], 'handler' => $button[1], 'event' => $event, 'missing' => $missing]);
         self::assertSame(200, $response->getStatusCode(), (string) $response->getContent());
 
         $this->streams = json_decode((string) $response->getContent(), true)['streams'];

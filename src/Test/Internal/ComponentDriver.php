@@ -30,6 +30,7 @@ use Phem\Rendering\Tree;
 use Phem\State\PageState;
 use Phem\State\StateAccessor;
 use Phem\State\StateCodec;
+use Phem\State\TreeShape;
 use Phem\State\UrlQuery;
 use Phem\StreamClosed;
 use Phem\Upload\ResolvedUploads;
@@ -110,9 +111,9 @@ final class ComponentDriver implements Driver, StreamDriver, HearingDriver
         return false;
     }
 
-    public function dispatch(array $handlers, array $event, array $bound = [], array $stale = [], ?array $item = null, array $feeds = []): EventResult
+    public function dispatch(array $handlers, array $event, array $bound = [], array $stale = [], ?array $item = null, array $feeds = [], array $missing = []): EventResult
     {
-        return $this->signedIn(fn (): EventResult => $this->send($handlers, $event, $bound, $stale, $item, $feeds), $this->resetter);
+        return $this->signedIn(fn (): EventResult => $this->send($handlers, $event, $bound, $stale, $item, $feeds, $missing), $this->resetter);
     }
 
     /**
@@ -125,8 +126,9 @@ final class ComponentDriver implements Driver, StreamDriver, HearingDriver
      * @param list<string>                                         $stale
      * @param array{feed: string, token: string}|null              $item
      * @param list<array{feed: string, token: string, op: string}> $feeds
+     * @param list<string>                                         $missing
      */
-    private function send(array $handlers, array $event, array $bound, array $stale, ?array $item, array $feeds): EventResult
+    private function send(array $handlers, array $event, array $bound, array $stale, ?array $item, array $feeds, array $missing): EventResult
     {
         $this->redirect = null;
 
@@ -159,7 +161,7 @@ final class ComponentDriver implements Driver, StreamDriver, HearingDriver
         ]));
 
         try {
-            return $this->run($request, $handlers, $event, $bound, $stale, $items, $uploads);
+            return $this->run($request, $handlers, $event, $bound, $stale, $items, $missing, $uploads);
         } finally {
             $uploads->release();
         }
@@ -173,12 +175,13 @@ final class ComponentDriver implements Driver, StreamDriver, HearingDriver
      * @param array<string, mixed> $bound
      * @param list<string>         $stale
      * @param list<FeedItem>       $items
+     * @param list<string>         $missing
      */
-    private function run(Request $request, array $handlers, array $event, array $bound, array $stale, array $items, ResolvedUploads $uploads): EventResult
+    private function run(Request $request, array $handlers, array $event, array $bound, array $stale, array $items, array $missing, ResolvedUploads $uploads): EventResult
     {
-        return $this->within($request, function (Request $request) use ($handlers, $event, $bound, $stale, $items, $uploads): EventResult {
+        return $this->within($request, function (Request $request) use ($handlers, $event, $bound, $stale, $items, $missing, $uploads): EventResult {
             // After the reset of the services: the handler gets managed entities.
-            $tree = new Tree($this->component, $this->state->fibers, $this->entities->reload($this->props), shape: $this->state->shape, feedItems: $items, listeners: $this->state->listeners);
+            $tree = new Tree($this->component, $this->state->fibers, $this->entities->reload($this->props), shape: $this->shape()->withMissing($missing), feedItems: $items, listeners: $this->state->listeners);
 
             // As the browser sends them: JSON values.
             $bound = json_decode(json_encode((object) $bound, \JSON_THROW_ON_ERROR), true, 512, \JSON_THROW_ON_ERROR);
@@ -269,6 +272,11 @@ final class ComponentDriver implements Driver, StreamDriver, HearingDriver
     private function chunks(): array
     {
         return array_map(static fn (StreamChunk $chunk): array => $chunk->toArray(), $this->stream->takeChunks());
+    }
+
+    public function shape(): TreeShape
+    {
+        return $this->state->shape;
     }
 
     public function state(?string $fiber = null): array

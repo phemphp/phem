@@ -13,6 +13,8 @@ declare(strict_types=1);
 
 namespace Phem\Test\Internal;
 
+use Phem\State\TreeShape;
+
 /**
  * Renders a component or a page for a ComponentTester, and runs its events.
  *
@@ -39,8 +41,14 @@ interface Driver
      * @param list<string>                                         $stale    the components whose element a push changed (see Phem\Rendering\Tree::markStale())
      * @param array{feed: string, token: string}|null              $item     the item of a feed around the element of the event (see Phem\Feed)
      * @param list<array{feed: string, token: string, op: string}> $feeds    the items that pushes gave to the feeds of the page (see Phem\Stream\FeedPush)
+     * @param list<string>                                         $missing  the components with no element in the page (see Phem\State\TreeShape::withMissing())
      */
-    public function dispatch(array $handlers, array $event, array $bound = [], array $stale = [], ?array $item = null, array $feeds = []): EventResult;
+    public function dispatch(array $handlers, array $event, array $bound = [], array $stale = [], ?array $item = null, array $feeds = [], array $missing = []): EventResult;
+
+    /**
+     * The shape of the last render, as the browser keeps it.
+     */
+    public function shape(): TreeShape;
 
     /**
      * The #[State] properties of a component, as the browser keeps them.
