@@ -14,6 +14,7 @@ declare(strict_types=1);
 namespace Phem\EventListener;
 
 use Phem\Http\LateRequestScope;
+use Phem\Http\SessionRelease;
 use Symfony\Component\HttpFoundation\Session\SessionUtils;
 use Symfony\Component\HttpKernel\Event\ResponseEvent;
 
@@ -21,7 +22,7 @@ use Symfony\Component\HttpKernel\Event\ResponseEvent;
  * A streamed response: a page that streams its `<Suspense>` boundaries (see
  * Phem\Http\PageStream), or an event with a #[Streamed] handler (see Phem\Http\EventStream). After
  * the session listener of Symfony: no cache keeps it, and the session starts again before the
- * headers.
+ * headers, but not for an #[Async] handler (see SessionRelease).
  */
 final class StreamedResponseListener
 {
@@ -34,7 +35,7 @@ final class StreamedResponseListener
 
         $event->getResponse()->headers->set('Cache-Control', 'no-store, private');
 
-        if (!$request->hasSession(true)) {
+        if (!$request->hasSession(true) || SessionRelease::isReleased($request)) {
             return;
         }
 

@@ -2,8 +2,6 @@
 // `text/event-stream` body with `chunk` frames while the handler runs, then one `answer` frame
 // (the JSON answer of any event) or one `error` frame (`{status, retryAfter}`).
 
-const STREAM_ATTRIBUTE = "data-phem-stream"
-
 // True when the response of an event is a stream.
 export function isEventStream(response) {
   return (response.headers.get("Content-Type") ?? "").startsWith("text/event-stream")
@@ -83,69 +81,4 @@ export class IdleTimeout {
   stop() {
     clearTimeout(this.timer)
   }
-}
-
-// The `phem:stream` elements that the chunks of one event change. Each element keeps the
-// children that it had before its first chunk: a failed or stopped event puts them back.
-export class StreamTargets {
-  constructor(root) {
-    this.root = root
-    // element => {children, busy}
-    this.saved = new Map()
-  }
-
-  // Applies a chunk `{fiber, target, text | html, replace}` to its element. Returns the element,
-  // or null when the component has no such element.
-  apply({ fiber, target, text, html, replace = false }) {
-    const el = this.find(fiber, target)
-    if (!el) {
-      console.warn(`[phem] a chunk for "${target}" has no phem:stream="${target}" element in its component`)
-      return null
-    }
-
-    if (!this.saved.has(el)) {
-      this.saved.set(el, { children: [...el.childNodes], busy: el.getAttribute("aria-busy") })
-      el.setAttribute("aria-busy", "true")
-    }
-
-    if (replace) el.replaceChildren()
-
-    if (html !== undefined) {
-      const template = document.createElement("template")
-      template.innerHTML = html
-      el.append(template.content)
-    } else {
-      el.append(text ?? "")
-    }
-
-    return el
-  }
-
-  // The `phem:stream="<target>"` element of the component with this fiber id. The attribute has
-  // the id, because the element can be in the HTML of another component, that got it as children.
-  find(fiber, target) {
-    return this.root.querySelector(`[${STREAM_ATTRIBUTE}="${CSS.escape(`${fiber}.${target}`)}"]`)
-  }
-
-  // The event failed or stopped: each element gets its children back.
-  restore() {
-    for (const [el, { children, busy }] of this.saved) {
-      el.replaceChildren(...children)
-      setBusy(el, busy)
-    }
-
-    this.saved.clear()
-  }
-
-  // The answer came: the morph renders the elements. They are not busy any more.
-  end() {
-    for (const [el, { busy }] of this.saved) setBusy(el, busy)
-
-    this.saved.clear()
-  }
-}
-
-function setBusy(el, value) {
-  if (value === null) el.removeAttribute("aria-busy")
-  else el.setAttribute("aria-busy", value)
 }

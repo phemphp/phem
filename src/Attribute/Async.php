@@ -19,13 +19,15 @@ namespace Phem\Attribute;
  * and it cannot change it: another event can change the state before the handler ends. It gives
  * its result to a method of a component with `$reply->then($this->show(...), $result)`, which
  * runs after it as a normal handler, on the state that the page has then (see Phem\Reply::then()).
+ * With #[Streamed], its output shows while it runs.
  */
 #[\Attribute(\Attribute::TARGET_METHOD)]
 final class Async
 {
     /**
-     * @param int $timeout the seconds that the handler can run, 0 for no limit: the browser stops the
-     *                     request after it, and PHP stops the script when `max_execution_time` is lower
+     * @param int $timeout the seconds that the handler can run, or that a #[Streamed] handler can run with
+     *                     no output, 0 for no limit: the browser stops the request after it, and PHP stops
+     *                     the script when `max_execution_time` is lower
      */
     public function __construct(
         public readonly int $timeout = 120,

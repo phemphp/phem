@@ -29,6 +29,7 @@ final class AsyncHandlerTest extends KernelTestCase
 
     // Compiled from tests/Fixtures/app by phemc (PHPStan does not see it).
     private const REPORT = 'App\Ui\Async\Report';
+    private const CHAT = 'App\Ui\Async\Chat';
 
     protected static function getKernelClass(): string
     {
@@ -120,5 +121,55 @@ final class AsyncHandlerTest extends KernelTestCase
         $this->expectExceptionMessage('An action ran more than 1000 calls of `$reply->then()`');
 
         $this->mount(self::REPORT, ['year' => 2026])->click('#forever');
+    }
+
+    public function testAnActionStreamsTheAnswerOfItsCall(): void
+    {
+        foreach ([$this->mount(self::CHAT), $this->visit('/async-chat')] as $tester) {
+            $tester->click('#ask')
+                ->assertStreamed('answer', 'Marie Curie was a physicist')
+                ->assertSelectorExists('#answer:empty')
+                ->assertSelectorTextContains('li:nth-child(1)', 'You: Who was Marie Curie?')
+                ->assertSelectorTextContains('li:nth-child(2)', 'Assistant: Marie Curie was a physicist')
+                ->assertToast('Answered');
+        }
+    }
+
+    public function testTheUserActsBeforeTheAnswerOfACall(): void
+    {
+        foreach ([$this->mount(self::CHAT), $this->visit('/async-chat')] as $tester) {
+            $tester->holdCalls()
+                ->click('#ask')
+                ->assertNotStreamed('answer')
+                ->click('#ask')
+                ->runCalls()
+                ->assertStreamed('answer', 'Marie Curie was a physicist')
+                ->assertSelectorCount(4, 'li');
+        }
+    }
+
+    /**
+     * The event of the click does not stream: the close waits for the stream of its call.
+     */
+    public function testTheBrowserClosesTheStreamOfACall(): void
+    {
+        foreach ([$this->mount(self::CHAT), $this->visit('/async-chat')] as $tester) {
+            $tester->closeStreamAfter(1)
+                ->click('#ask')
+                ->assertStreamed('answer', 'Marie Curie')
+                ->assertSelectorCount(1, 'li')
+                ->click('#ask')
+                ->assertSelectorCount(3, 'li');
+        }
+    }
+
+    public function testAHandlerThatCatchesStreamClosedEnds(): void
+    {
+        foreach ([$this->mount(self::CHAT), $this->visit('/async-chat')] as $tester) {
+            HandlerCalls::$calls = [];
+            $tester->closeStreamAfter(2)->click('#draft')->assertStreamed('answer', 'One two');
+
+            self::assertSame(['One ', 'closed'], HandlerCalls::$calls);
+        }
     }
 }

@@ -15,7 +15,6 @@ namespace Phem\Async;
 
 use Phem\Attribute\Async;
 use Phem\Attribute\On;
-use Phem\Attribute\Streamed;
 use Phem\Attribute\Validated;
 use Phem\Handler\HandlerAttributes;
 use Phem\Handler\HandlerCall;
@@ -47,7 +46,6 @@ final class AsyncHandlers
             null === new \ReflectionFunction($target)->getClosureThis() => 'is static: only a method of a class component can be #[Async].',
             [] !== $this->attributes->of($target, Validated::class) => 'has #[Validated], which keeps the errors in the state. Validate in a normal handler, and start the #[Async] method from it with `$reply->then()`.',
             [] !== $this->attributes->of($target, On::class) => 'has #[On]: a listener runs in the event that it hears. Start the #[Async] method from it with `$reply->then()`.',
-            [] !== $this->attributes->of($target, Streamed::class) => 'has #[Streamed], which is not supported yet.',
             default => null,
         };
 

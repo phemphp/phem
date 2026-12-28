@@ -75,14 +75,14 @@ final class FlashedEvents
      * earlier redirect, and the other events in the session. With no events, the session does
      * not start. With no session, the events are dropped, and so are the events of a prefetch
      * (the browser can keep its response and never show the next page), of a Turbo Frame
-     * request (the next page renders in the frame, with no root element) and of a stateless
-     * route.
+     * request (the next page renders in the frame, with no root element), of a stateless route, and
+     * of an #[Async] handler that streams (its session does not open again).
      *
      * @param list<array{name: string, detail: mixed}> $events
      */
     public function keep(Request $request, array $events): void
     {
-        if ([] === $events || !$request->hasSession() || self::skips($request)) {
+        if ([] === $events || !$request->hasSession() || self::skips($request) || !SessionRelease::canOpen($request)) {
             return;
         }
 
@@ -170,7 +170,7 @@ final class FlashedEvents
      */
     public function markAhead(Request $request, Response $response): void
     {
-        if (!$request->hasSession() || self::skips($request)) {
+        if (!$request->hasSession() || self::skips($request) || !SessionRelease::canOpen($request)) {
             return;
         }
 

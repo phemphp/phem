@@ -32,6 +32,8 @@ use Symfony\Component\HttpFoundation\RedirectResponse;
  */
 final class AsyncRunner
 {
+    private readonly ReplyStreams $streams;
+
     public function __construct(
         private readonly Renderer $renderer,
         private readonly StateAccessor $state = new StateAccessor(),
@@ -41,13 +43,16 @@ final class AsyncRunner
         private readonly ?HeardEvents $heard = null,
         private readonly ListenerMetadata $listeners = new ListenerMetadata(),
     ) {
+        $this->streams = new ReplyStreams($renderer);
     }
 
     /**
+     * @param StreamOutput|null $output where the chunks of a #[Streamed] handler go
+     *
      * @throws \LogicException when the handler changes the page, or when a component of the page
      *                         listens to an event of the handler
      */
-    public function run(PreparedEvent $prepared): EventOutcome
+    public function run(PreparedEvent $prepared, ?StreamOutput $output = null): EventOutcome
     {
         $tree = $prepared->tree;
         $prepared->dispatcher->truncate($prepared->keep);
@@ -58,7 +63,8 @@ final class AsyncRunner
 
         try {
             foreach ($prepared->closures as $handler => $closure) {
-                $reply = new Reply($prepared->dispatcher, $this->history, async: true);
+                $stream = $this->streams->of($tree, $handler, $closure, \in_array($handler, $prepared->streamed, true) ? $output : null, $prepared->headersSent());
+                $reply = new Reply($prepared->dispatcher, $this->history, $stream, async: true);
                 $result = $this->renderer->dispatch($tree, $closure, $event, $reply, $prepared->requests[$handler] ?? $prepared->request);
                 $this->checkUnchanged($tree, $before);
                 if ($result instanceof RedirectResponse) {

@@ -1,0 +1,113 @@
+<?phem
+
+namespace App\Ui\Async;
+
+use App\Guestbook;
+use Phem\Attribute\{Async, Component, Page, Prop, State, Streamed};
+use Phem\{Node, Reply, StreamClosed};
+use Symfony\Component\HttpFoundation\Request;
+
+use function App\Ui\Layout\Document;
+
+// A chat whose answer streams while the page takes other events (AsyncStreamTest).
+#[Component]
+final class AsyncChat
+{
+    #[Prop] public string $room;
+
+    /** @var list<string> */
+    #[State] public array $messages = [];
+    #[State] public string $question = '';
+    #[State] public int $likes = 0;
+    #[State] public bool $open = true;
+
+    public function __construct(private readonly Guestbook $guestbook)
+    {
+    }
+
+    public function ask(Reply $reply): void
+    {
+        $this->messages[] = 'You: '.$this->question;
+        $reply->then($this->answer(...), $this->question);
+        $this->question = '';
+    }
+
+    // The test writes the words of the answer in the room, and "." ends it.
+    #[Async, Streamed]
+    public function answer(string $question, Reply $reply): void
+    {
+        $text = '';
+        $sent = 0;
+        $end = hrtime(true) + 20e9;
+
+        try {
+            while (!str_ends_with($text, '.')) {
+                if (hrtime(true) > $end) {
+                    throw new \RuntimeException('The test did not end the answer.');
+                }
+
+                foreach (\array_slice(array_reverse($this->guestbook->entries($this->room)), $sent) as $entry) {
+                    ++$sent;
+                    $reply->stream->append('answer', $entry['text']);
+                    $text .= $entry['text'];
+                }
+
+                usleep(20_000);
+            }
+        } catch (StreamClosed) {
+            $this->guestbook->add($this->room.'-stopped', $question);
+
+            return;
+        }
+
+        $reply->then($this->add(...), $question, $text);
+    }
+
+    public function add(string $question, string $text): void
+    {
+        $this->messages[] = \sprintf('%s %s', $question, $text);
+    }
+
+    // It takes the lock of the session, as a firewall does.
+    public function like(Request $request): void
+    {
+        $request->getSession()->set('likes', ++$this->likes);
+    }
+
+    public function toggle(): void
+    {
+        $this->open = !$this->open;
+    }
+
+    public function render(): Node
+    {
+        return (
+            <section>
+                <button id="like" onClick={{ like }}>{{ likes }} likes</button>
+                <button id="toggle" onClick={{ toggle }}>Toggle</button>
+                {% if likes > 1 %}<p id="thanks">Thanks</p>{% endif %}
+                {% if open %}
+                    <ol>
+                        {% for message in messages %}
+                            <li key={{ loop.index0 }}>{{ message }}</li>
+                        {% endfor %}
+                    </ol>
+                    <p id="answer" phem:stream="answer"></p>
+                {% endif %}
+                <form onSubmit={{ ask }}>
+                    <input id="question" aria-label="Question" phem:bind={{ question }} />
+                    <button id="ask">Ask</button>
+                    <button id="stop" type="button" phem:cancel={{ answer }} phem:loading={{ answer }}>Stop</button>
+                </form>
+            </section>
+        );
+    }
+}
+
+#[Page('/async/chat/{room}')]
+function ChatPage(string $room, Request $request): Node
+{
+    $request->getSession()->set('seen', true);
+
+    return <Document><AsyncChat room={{ room }} /></Document>;
+}

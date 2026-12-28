@@ -23,6 +23,7 @@ use Phem\Rendering\EventOutcome;
 use Phem\Rendering\EventRenderer;
 use Phem\Rendering\FeedItem;
 use Phem\Rendering\Fiber;
+use Phem\Rendering\PreparedEvent;
 use Phem\Rendering\Renderer;
 use Phem\Rendering\RootElement;
 use Phem\Rendering\StreamChunk;
@@ -202,6 +203,7 @@ final class ComponentDriver implements Driver, StreamDriver, HearingDriver
             $this->toHear = [];
 
             $eventRequest = EventRequest::of($request, $event);
+            $prepared = null;
 
             try {
                 $event = static fn (): Event => Event::fromArray($event, $uploads->files);
@@ -213,7 +215,10 @@ final class ComponentDriver implements Driver, StreamDriver, HearingDriver
                 return EventResult::closed($this->chunks());
             } finally {
                 $closed = $this->stream->isClosed();
-                $this->stream->closeAfter(null);
+                // An event with no stream can call a #[Streamed] method with `$reply->then()`: that one closes.
+                if (!$prepared instanceof PreparedEvent || $prepared->streams()) {
+                    $this->stream->closeAfter(null);
+                }
             }
 
             // The handler caught StreamClosed and ended: the browser does not read the answer.

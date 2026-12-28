@@ -16,6 +16,7 @@ namespace Phem\Tests\Runtime;
 use Phem\EventListener\PreloadListener;
 use Phem\Http\FlashedEvents;
 use Phem\Http\FlashTypes;
+use Phem\Http\SessionRelease;
 use Phem\Toast;
 use Phem\ToastType;
 use PHPUnit\Framework\TestCase;
@@ -120,6 +121,19 @@ final class FlashedEventsTest extends TestCase
 
             self::assertFalse($session->isStarted(), $name);
         }
+    }
+
+    public function testAnAsyncHandlerThatStreamsKeepsNoEvents(): void
+    {
+        [$request, $session] = self::request(flash: false);
+        $response = new Response();
+        new SessionRelease()->beforeHeaders($request);
+
+        new FlashedEvents()->markAhead($request, $response);
+        new FlashedEvents()->keep($request, self::EVENTS);
+
+        self::assertNull(self::cookie($response));
+        self::assertFalse($session->isStarted(), 'PHP does not open the session after the headers');
     }
 
     public function testTakeGivesTheEventsOneTime(): void

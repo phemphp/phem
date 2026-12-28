@@ -454,7 +454,9 @@ Toasts, `$reply->announce()`, `$reply->dispatch()` and a redirect work as in any
 
 - A change of a `#[State]` property or a [feed](feeds.md) throws a `LogicException`. `phemc` reports an assignment in the handler itself (E075).
 - `$reply->refresh()` and `$reply->clearFiles()` throw too, and so does an event that a component on the page hears with [`#[On]`](#update-other-components-with-events).
-- `#[Validated]`, `#[On]` and `#[Streamed]` can't go on the same method (E074).
+- `#[Validated]` and `#[On]` can't go on the same method (E074).
+
+To show the result while it comes in, such as the answer of an AI model, add `#[Streamed]` to the handler too (see [Take Other Events While It Streams](#take-other-events-while-it-streams)).
 
 The handler can run for 120 seconds. Set another limit with `#[Async(timeout: 300)]`, or `0` for none. This limit replaces `data-phem-timeout-value`, and Phem raises PHP's `max_execution_time` to match when it's lower. If a proxy such as nginx has a shorter timeout, raise that one yourself. The browser [retries a failed request](failed-events.md#an-event-fails-on-an-unstable-network) only in its first five seconds, so a proxy that gives up doesn't start the slow work a second time.
 
@@ -554,15 +556,93 @@ A few rules keep this predictable:
 
 - The handler needs `#[Streamed]`. The response's headers go out before the handler runs, so Phem has to know in advance. Without it, `$reply->stream` throws a `LogicException`.
 - A target name has letters, digits, `_` and `-`, and starts with a letter. The chunk goes to the element that the handler's own component writes, not to one that a child component writes in its own `render()`, so two `ChatBox` instances on a page don't mix their answers.
-- The event holds the queue until its answer: other events of the page wait, as they do for any handler without [`#[Async]`](#keep-the-page-usable-during-a-slow-handler), which can't be combined with `#[Streamed]`. `phem:loading`, `phem:lock` and the form's lock last until the answer too.
+- The event holds the queue until its answer: other events of the page wait. Add `#[Async]` when the user should be able to do something else in the meantime (see [Take Other Events While It Streams](#take-other-events-while-it-streams)). `phem:loading`, `phem:lock` and the form's lock last until the answer too.
 - `data-phem-timeout-value` on `<Root>` counts the time between two chunks, not the whole stream. A handler that keeps sending can run longer than the timeout. The PHP time limit restarts at each chunk as well.
 - If the handler throws after some chunks, each `phem:stream` element gets its old content back and the page shows the usual error (see [Handle failed events](failed-events.md)). A `403` or a `429` behaves as it does without a stream.
 
 Since the headers are already sent, no handler of the event can set cookies or headers: `$reply->clearHistory()` throws, and a `RedirectResponse` keeps only its URL (Phem logs a warning when it had cookies). A component that the handler adds gets its [live updates](real-time.md) from the next event on. The Symfony profiler doesn't see the handler's work either, because it collects the profile before the handler runs.
 
-The session stays open until the stream ends, so the handler can use it. With PHP's default file sessions (or Symfony's `PdoSessionHandler`), the session is locked for that time: another request of the same user, such as a page in a new tab, waits until the stream ends. For long streams, use a session handler that doesn't lock, such as Symfony's `RedisSessionHandler`.
+The session stays open until the stream ends, so the handler can use it. With PHP's default file sessions (or Symfony's `PdoSessionHandler`), the session is locked for that time: another request of the same user, such as a page in a new tab, waits until the stream ends. For long streams, add `#[Async]` (see the next section), or use a session handler that doesn't lock, such as Symfony's `RedisSessionHandler`.
 
 A proxy or a compression layer that buffers the response holds the chunks back until the end. See [Turn off buffering for streams](deployment.md#turn-off-buffering-for-streams).
+
+### Take Other Events While It Streams
+
+With `#[Streamed]` alone, a click on another button only takes effect after the answer. Add [`#[Async]`](#keep-the-page-usable-during-a-slow-handler), and the user can like a message, close a panel or write the next question while the answer comes in.
+
+An `#[Async]` handler can't change the state, so the chat needs three methods. `ask()` shows the question, `answer()` streams, and `add()` keeps the full answer:
+
+```php
+use Phem\Attribute\{Async, Component, State, Streamed};
+use Phem\{Node, Reply};
+
+#[Component]
+final class ChatBox
+{
+    /** @var list<array{role: string, text: string}> */
+    #[State] public array $messages = [];
+    #[State] public string $question = '';
+
+    public function __construct(private readonly Assistant $assistant)
+    {
+    }
+
+    public function ask(Reply $reply): void
+    {
+        $this->messages[] = ['role' => 'user', 'text' => $this->question];
+
+        $reply->then($this->answer(...), $this->question);
+        $this->question = '';
+    }
+
+    #[Async, Streamed]
+    public function answer(string $question, Reply $reply): void
+    {
+        $answer = '';
+        foreach ($this->assistant->stream($question) as $token) {
+            $reply->stream->append('answer', $token);
+            $answer .= $token;
+        }
+
+        $reply->then($this->add(...), $answer);
+    }
+
+    public function add(string $answer): void
+    {
+        $this->messages[] = ['role' => 'assistant', 'text' => $answer];
+    }
+
+    public function render(): Node
+    {
+        return (
+            <section>
+                <ol>
+                    {% for message in messages %}
+                        <li key={{ loop.index0 }} className={{ message.role }}>{{ message.text }}</li>
+                    {% endfor %}
+                </ol>
+                <p phem:stream="answer" className="assistant"></p>
+                <form onSubmit={{ ask }}>
+                    <textarea phem:bind={{ question }} aria-label="Question"></textarea>
+                    <button>Send</button>
+                    <button type="button" phem:cancel={{ answer }} phem:loading={{ answer }}>Stop</button>
+                </form>
+            </section>
+        );
+    }
+}
+```
+
+The question appears and the field is empty right after the click on **Send**. Then the answer grows in its paragraph. When another event renders the component in the meantime, the streamed text stays where it is, and so does a selection the user made in it. If the element leaves the page, because the user closed its panel for example, the text goes on in the background and shows in full when the element is back.
+
+At the end, the text stays until the last method of `$reply->then()` has run. Here, the new `<li>` takes the place of the paragraph's text in one step. Without a `then()`, the element goes back to its server render when the handler ends.
+
+A second question waits for the first answer, because a page runs a handler once at a time. Then its answer comes in the same paragraph.
+
+What you know about both attributes still applies, with two additions:
+
+- The `timeout` of `#[Async]` counts the time between two chunks.
+- The handler can't use the session. Phem closes it first, so the user's other requests don't wait, and PHP can't open a session once a response has started. Read the value in the normal handler, and pass it with `$reply->then()`.
 
 ### Stop a Stream
 
@@ -589,7 +669,7 @@ try {
 $this->conversations->save($question, $answer);
 ```
 
-The browser doesn't read the answer of a stopped event, so the page keeps its state from before the event, and the next render shows what the handler saved. Phem notices the stop when it writes a chunk, so a handler that does slow work between two chunks finishes that work first. `phem:cancel` only works on a `#[Streamed]` handler: on any other handler it throws a `LogicException`, because a normal handler can't be stopped.
+The browser doesn't read the answer of a stopped event, so the page keeps its state from before the event, and the next render shows what the handler saved. The methods of `$reply->then()` don't run either. Phem notices the stop when it writes a chunk, so a handler that does slow work between two chunks finishes that work first. `phem:cancel` only works on a `#[Streamed]` handler: on any other handler it throws a `LogicException`, because a normal handler can't be stopped.
 
 ## Filter Keys and Stop Events
 

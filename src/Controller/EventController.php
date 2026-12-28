@@ -235,7 +235,8 @@ final class EventController
             $prepared = null !== $call
                 ? $this->events->prepareCall($tree, $call, $payload->bound, $this->dispatcher, $event, $payload->stale, $eventRequest)
                 : $this->events->prepare($tree, $payload->handlers, $payload->bound, $this->dispatcher, $event, $payload->stale, $eventRequest, null !== $hot);
-            if ($prepared instanceof PreparedEvent && $prepared->streams()) {
+            $outcome = $prepared instanceof PreparedEvent ? $this->notStarted($payload, $prepared) : $prepared;
+            if (null === $outcome && $prepared->streams()) {
                 $response = $this->stream($request, $payload, $state, $page, $json, $props, $prepared, $end);
                 // The stream ends the event (see Phem\Http\EventStream).
                 $streams = true;
@@ -243,7 +244,7 @@ final class EventController
                 return $response;
             }
 
-            $outcome = $prepared instanceof PreparedEvent ? $this->finish($request, $payload, $prepared) : $prepared;
+            $outcome ??= $this->finish($request, $prepared);
         } catch (HttpExceptionInterface $e) {
             // A refresh of a page that this user cannot see now: the browser loads the page again.
             if ([] !== $payload->handlers || !\in_array($e->getStatusCode(), self::GONE, true)) {
@@ -290,10 +291,9 @@ final class EventController
     }
 
     /**
-     * Runs the handlers of a prepared event. An #[Async] handler runs with the session closed (see
-     * SessionRelease): the browser sends the other events of the page now.
+     * The outcome of a prepared event whose handlers do not run, or null when they do.
      */
-    private function finish(Request $request, EventPayload $payload, PreparedEvent $prepared): EventOutcome
+    private function notStarted(EventPayload $payload, PreparedEvent $prepared): ?EventOutcome
     {
         // The element of the handler is disabled now: no handler runs, and the page stays.
         if (null !== $payload->async && [] === $prepared->closures) {
@@ -306,6 +306,15 @@ final class EventController
             return EventOutcome::reload();
         }
 
+        return null;
+    }
+
+    /**
+     * Runs the handlers of a prepared event. An #[Async] handler runs with the session closed (see
+     * SessionRelease): the browser sends the other events of the page now.
+     */
+    private function finish(Request $request, PreparedEvent $prepared): EventOutcome
+    {
         if (null === $prepared->async) {
             return $this->events->finish($prepared);
         }
@@ -371,6 +380,7 @@ final class EventController
      * topics of the page before the handlers: the cookie goes with the headers, and a component
      * that a handler adds gets its topics at the next event. The flash cookie goes with the
      * headers too: a redirect out of the pages keeps the toasts in the session (see redirectData()).
+     * An #[Async] handler renders nothing, and its session closes before the headers.
      *
      * @param array<string, mixed> $props the resolved props of the page
      * @param \Closure(): void     $end   ends the event
@@ -378,11 +388,18 @@ final class EventController
     private function stream(Request $request, EventPayload $payload, PageState $state, string $page, string $json, array $props, PreparedEvent $prepared, \Closure $end): StreamedResponse
     {
         $tree = $prepared->tree;
-        $this->subscription?->renew($page, $state->values, $request, $this->subscription->rendered($state->subscribed, $tree), $props);
+        $async = $prepared->async;
+        if (null !== $async) {
+            $this->session->beforeHeaders($request);
+        } else {
+            $this->subscription?->renew($page, $state->values, $request, $this->subscription->rendered($state->subscribed, $tree), $props);
+        }
 
-        $run = function (StreamOutput $output) use ($request, $payload, $tree, $state, $page, $json, $prepared): array {
+        $run = function (StreamOutput $output) use ($request, $payload, $tree, $state, $page, $json, $prepared, $async): array {
+            $handlers = fn (): EventOutcome => $this->events->finish($prepared, $output);
+
             try {
-                $outcome = $this->events->finish($prepared, $output);
+                $outcome = null !== $async ? $this->session->afterHeaders($request, fn (): EventOutcome => $this->time->during($async, $handlers)) : $handlers();
             } finally {
                 // As without a stream: the answer is not a part of the event.
                 $this->sender->endEvent();
@@ -398,6 +415,10 @@ final class EventController
                 }
 
                 return $this->redirectData($request, $outcome->redirect, self::byUser($payload));
+            }
+
+            if ($outcome->async) {
+                return $this->ofAsync($request, $payload, $state, $page, $outcome);
             }
 
             return $this->rendered($request, $payload, $tree, $state, $page, $json, $outcome);
