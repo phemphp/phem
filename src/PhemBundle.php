@@ -102,17 +102,17 @@ final class PhemBundle extends AbstractBundle
         $container->import('../config/services.php');
 
         $container->services()->get('phem.state_codec')
-            ->arg(0, $config['secret'])
-            ->arg(1, $config['state_max_age'])
-            ->arg(2, $config['state_bind_session']);
+            ->arg('$secret', $config['secret'])
+            ->arg('$maxAge', $config['state_max_age'])
+            ->arg('$bindSession', $config['state_bind_session']);
         $container->services()->get('phem.state_cache')
-            ->arg(1, $config['state_cache_min_size']);
+            ->arg('$minSize', $config['state_cache_min_size']);
         if (!$config['state_cache']) {
-            $container->services()->get('phem.state_cache')->arg(0, null);
+            $container->services()->get('phem.state_cache')->arg('$pool', null);
         }
 
         if (!$config['suspense_stream']) {
-            $container->services()->get('phem.page_renderer')->arg(9, null);
+            $container->services()->get('phem.page_renderer')->arg('$stream', null);
             $container->services()->remove('phem.page_stream');
         }
 
@@ -127,16 +127,16 @@ final class PhemBundle extends AbstractBundle
 
         $images = $config['images'];
         $container->services()->get('phem.image_srcset')
-            ->arg(0, $images['widths']);
+            ->arg('$screens', $images['widths']);
         $container->services()->get('phem.image_tags')
-            ->arg(3, $images['quality']);
+            ->arg('$quality', $images['quality']);
         if (null !== $images['urls']) {
-            $container->services()->get('phem.image_tags')->arg(2, service($images['urls']));
+            $container->services()->get('phem.image_tags')->arg('$urls', service($images['urls']));
         } elseif (null !== $images['url']) {
             $container->services()->set('phem.image_urls.template', TemplateImageUrls::class)
                 ->args([$images['url']]);
             $container->services()->get('phem.image_tags')
-                ->arg(2, service('phem.image_urls.template'));
+                ->arg('$urls', service('phem.image_urls.template'));
         }
 
         $cache = $config['cache'];
@@ -145,14 +145,14 @@ final class PhemBundle extends AbstractBundle
             ->set('phem.cache.tags_header', $cache['tags_header'])
             ->set('phem.cache.tags_separator', $cache['tags_separator']);
         $container->services()->get('phem.listener.cached_page')
-            ->arg(1, $cache['tags_header'])
-            ->arg(2, $cache['tags_separator'])
-            ->arg(3, $config['state_max_age']);
+            ->arg('$header', $cache['tags_header'])
+            ->arg('$separator', $cache['tags_separator'])
+            ->arg('$stateMaxAge', $config['state_max_age']);
 
         $souin = class_exists(HttpClient::class);
         if ($souin) {
             $container->services()->get('phem.cache.souin_purger')
-                ->arg(1, $cache['souin']['url']);
+                ->arg('$url', $cache['souin']['url']);
         }
 
         // With no Symfony HttpClient, the Souin purger does not exist (see CachePass).
@@ -161,7 +161,7 @@ final class PhemBundle extends AbstractBundle
         }
 
         $container->services()->get('phem.error_page_renderer')
-            ->arg(4, $config['show_exceptions'] ?? param('kernel.debug'));
+            ->arg('$showExceptions', $config['show_exceptions'] ?? param('kernel.debug'));
 
         $merger = $config['class_merger'];
         if (null !== $merger['service']) {
@@ -189,33 +189,33 @@ final class PhemBundle extends AbstractBundle
         }
 
         $container->services()->get('phem.flash_types')
-            ->arg(0, $config['toast']['flashes']);
+            ->arg('$aliases', $config['toast']['flashes']);
         $container->services()->get('phem.event_body')
-            ->arg(0, $config['max_event_size']);
+            ->arg('$maxSize', $config['max_event_size']);
         $container->services()->get('phem.state_size_limit')
-            ->arg(0, $config['max_event_size']);
+            ->arg('$maxEventSize', $config['max_event_size']);
         $container->services()->get('phem.controller.event')
-            ->arg(10, $config['max_upload_size']);
+            ->arg('$maxUploadSize', $config['max_upload_size']);
         $container->services()->get('phem.controller.upload')
-            ->arg(1, $config['max_upload_size'])
-            ->arg(2, null !== $config['upload_rate_limiter'] ? service('limiter.'.$config['upload_rate_limiter']) : null);
+            ->arg('$maxUploadSize', $config['max_upload_size'])
+            ->arg('$limiter', null !== $config['upload_rate_limiter'] ? service('limiter.'.$config['upload_rate_limiter']) : null);
         $container->services()->get('phem.upload_resolver')
-            ->arg(2, $config['max_upload_size']);
+            ->arg('$maxUploadSize', $config['max_upload_size']);
         $container->services()->get('phem.upload_mode.chunked')
-            ->arg(2, $config['upload_chunk_size']);
+            ->arg('$chunkSize', $config['upload_chunk_size']);
         $container->services()->get('phem.chunk_store')
-            ->arg(0, $config['upload_dir'])
-            ->arg(1, $config['upload_dir_max_size'])
-            ->arg(2, $config['upload_chunk_size'])
-            ->arg(3, $config['upload_dir_max_files']);
+            ->arg('$dir', $config['upload_dir'])
+            ->arg('$maxSize', $config['upload_dir_max_size'])
+            ->arg('$minSize', $config['upload_chunk_size'])
+            ->arg('$maxCount', $config['upload_dir_max_files']);
         $container->services()->get('phem.upload_token')
-            ->arg(0, $config['secret']);
+            ->arg('$secret', $config['secret']);
         $container->services()->get('phem.topics')
-            ->arg(1, $config['secret']);
+            ->arg('$secret', $config['secret']);
         $container->services()->get('phem.broadcast_keys')
-            ->arg(0, $config['secret']);
+            ->arg('$secret', $config['secret']);
         $container->services()->get('phem.feed_item_token')
-            ->arg(0, $config['secret']);
+            ->arg('$secret', $config['secret']);
 
         $mercure = $config['mercure'];
         if (null !== $mercure['subscriber_key']) {
@@ -225,11 +225,11 @@ final class PhemBundle extends AbstractBundle
         }
 
         $container->services()->get('phem.subscription')
-            ->arg(1, null !== $mercure['subscriber_key'] ? service('phem.subscriber_token') : null)
-            ->arg(2, $mercure['hub_url'])
-            ->arg(3, $mercure['cookie_name']);
+            ->arg('$tokens', null !== $mercure['subscriber_key'] ? service('phem.subscriber_token') : null)
+            ->arg('$hub', $mercure['hub_url'])
+            ->arg('$cookie', $mercure['cookie_name']);
         $container->services()->get('phem.streams')
-            ->arg(3, null !== $mercure['subscriber_key']);
+            ->arg('$private', null !== $mercure['subscriber_key']);
 
         if (null !== $mercure['publisher_key']) {
             // mercure_publish() in a FrankenPHP request, the HTTP API of the hub in another SAPI.
@@ -240,7 +240,7 @@ final class PhemBundle extends AbstractBundle
                     ->args([service('phem.stream_publisher.frankenphp'), service('phem.stream_publisher.hub')]);
             $container->services()
                 ->get('phem.subscription')
-                    ->arg(5, false);
+                    ->arg('$frankenphpOnly', false);
         }
 
         $pwa = $config['pwa'];
@@ -254,7 +254,7 @@ final class PhemBundle extends AbstractBundle
             $container->services()->set('phem.skipped_render_check', SkippedRenderCheck::class)
                 ->args([service('phem.renderer'), service('logger')->nullOnInvalid()]);
             $container->services()->get('phem.event_renderer')
-                ->arg(6, service('phem.skipped_render_check'));
+                ->arg('$check', service('phem.skipped_render_check'));
 
             // The Phem panel of the Symfony profiler (see PhemDataCollector).
             $container->services()
@@ -266,11 +266,10 @@ final class PhemBundle extends AbstractBundle
                     // Outside the transaction, inside the rate limit.
                     ->tag('phem.handler_middleware', ['priority' => 50])
                 ->set('phem.data_collector', PhemDataCollector::class)
-                    ->args([service('phem.profile'), service('phem.state_accessor')])
-                    ->arg('$metadata', service('phem.metadata'))
+                    ->args(['$profile' => service('phem.profile'), '$state' => service('phem.state_accessor'), '$metadata' => service('phem.metadata')])
                     ->tag('data_collector', ['id' => 'phem', 'template' => '@Phem/Collector/phem.html.twig', 'priority' => 260])
                 ->get('phem.renderer')
-                    ->arg(6, service('phem.profile'));
+                    ->arg('$profiler', service('phem.profile'));
             $container->services()->set('phem.stream_publisher.profiler', ProfiledStreamPublisher::class)
                 ->decorate('phem.stream_publisher')
                 ->args([service('.inner'), service('phem.profile'), service('phem.topics')]);
@@ -358,7 +357,12 @@ final class PhemBundle extends AbstractBundle
                 ->decorate('routing.loader')
                 ->args([service('.inner'), $pwa['manifest_path'], $pwa['service_worker_path']])
             ->get('phem.twig.pwa_head')
-                ->args([service('phem.pwa.manifest'), $pwa['manifest_path'], $pwa['service_worker_path'], $pwa['scope']]);
+                ->args([
+                    '$manifest' => service('phem.pwa.manifest'),
+                    '$manifestPath' => $pwa['manifest_path'],
+                    '$serviceWorkerPath' => $pwa['service_worker_path'],
+                    '$scope' => $pwa['scope'],
+                ]);
 
         if ($pwa['cache']['pages']) {
             // Before the session listener of Symfony (-1000), which saves the session.
