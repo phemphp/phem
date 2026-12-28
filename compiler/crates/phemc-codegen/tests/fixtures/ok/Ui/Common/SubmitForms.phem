@@ -1,0 +1,33 @@
+<?phem
+
+namespace App\Ui\Common;
+
+use Phem\Attribute\{Component, State};
+use Phem\Node;
+
+#[Component]
+final class SubmitForms
+{
+    #[State] public bool $ready = false;
+
+    public function save(int $id = 0): void
+    {
+    }
+
+    public function render(): Node
+    {
+        $rest = ['id' => 'order'];
+
+        return (
+            <div onSubmit={{ save }}>
+                <form onSubmit={{ save }}></form>
+                <form onSubmit={{ save(3) }} onChange={{ save }} inert={{ not ready }}></form>
+                <form method="get" onSubmit={{ save }}></form>
+                <form onSubmit={{ save }} METHOD={{ 'get' }}></form>
+                <form {{ ...rest }} onSubmit={{ save }}></form>
+                <form {{ ...rest }} onSubmit={{ save }} method="get"></form>
+                <form onChange={{ save }}></form>
+            </div>
+        );
+    }
+}

@@ -226,6 +226,19 @@ final class PhemRuntime implements RuntimeExtensionInterface, ResetInterface
     }
 
     /**
+     * `<form onSubmit={{ save }}>` → `data-phem-on-submit="<handler id>" method="post"`, for a
+     * form with no `method`. The browser submits the form itself before the client starts: with
+     * the default method (`get`), it would put the fields in the URL, also a password. The page
+     * answers this POST with a redirect to itself (see EventController).
+     */
+    public function onSubmit(mixed $handler, mixed ...$off): Markup
+    {
+        $attribute = $this->on('submit', $handler, ...$off);
+
+        return '' === (string) $attribute ? $attribute : new Markup($attribute.' method="post"', 'UTF-8');
+    }
+
+    /**
      * `phem:loading={{ save }}` → `data-phem-loading="<scope>" hidden`: the browser shows the
      * element only while a `save` event of this component (or of a component in it) runs.
      */
@@ -432,7 +445,7 @@ final class PhemRuntime implements RuntimeExtensionInterface, ResetInterface
      */
     public function attrs(mixed ...$groups): Markup
     {
-        return $this->mergedAttrs($groups, false);
+        return $this->renderAttrs(self::mergeAttrs($groups));
     }
 
     /**
@@ -441,13 +454,31 @@ final class PhemRuntime implements RuntimeExtensionInterface, ResetInterface
      */
     public function controlAttrs(mixed ...$groups): Markup
     {
-        return $this->mergedAttrs($groups, true);
+        $attrs = self::mergeAttrs($groups);
+
+        return $this->renderAttrs($attrs, $attrs['disabled'] ?? null);
+    }
+
+    /**
+     * phem_attrs() of a `<form>`: with a submit handler and no `method`, its method is `post` (see
+     * onSubmit()).
+     */
+    public function formAttrs(mixed ...$groups): Markup
+    {
+        $attrs = self::mergeAttrs($groups);
+        if (!\in_array($attrs['onSubmit'] ?? null, [null, false], true)) {
+            $attrs['method'] ??= 'post';
+        }
+
+        return $this->renderAttrs($attrs);
     }
 
     /**
      * @param array<mixed> $groups
+     *
+     * @return array<string, mixed> the values by HTML attribute name (a handler: `onClick`)
      */
-    private function mergedAttrs(array $groups, bool $control): Markup
+    private static function mergeAttrs(array $groups): array
     {
         $merged = [];
         foreach ($groups as $attrs) {
@@ -462,10 +493,19 @@ final class PhemRuntime implements RuntimeExtensionInterface, ResetInterface
             }
         }
 
-        $off = [$merged['inert'] ?? null, $control ? $merged['disabled'] ?? null : null];
+        return $merged;
+    }
+
+    /**
+     * @param array<string, mixed> $attrs
+     * @param mixed                $disabled the `disabled` of a form control, which turns off its handlers
+     */
+    private function renderAttrs(array $attrs, mixed $disabled = null): Markup
+    {
+        $off = [$attrs['inert'] ?? null, $disabled];
 
         $out = [];
-        foreach ($merged as $name => $value) {
+        foreach ($attrs as $name => $value) {
             $out[] = (string) match (true) {
                 'key' === $name => Attributes::key($value),
                 'class' === $name => $this->classes->render($value),

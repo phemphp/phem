@@ -811,6 +811,28 @@ A submit touches every field, so all errors show. Add `novalidate`, or the brows
 
 `isValid()` always checks every field, so a tampered request can't save invalid data. Install `symfony/form`.
 
+## Submit a Form Before the JavaScript Loads
+
+On a slow connection, someone can submit a form before the page's JavaScript is there to call the handler. The browser then sends the form itself. By default it would send it with `GET`, which puts every field in the URL, even a password, and from there in the browser's history and your server's logs. So Phem gives each `<form>` with an `onSubmit` handler the `post` method:
+
+```php
+<form onSubmit={{ signUp }}>
+    <input type="password" name="password" />
+</form>
+```
+
+```html
+<form data-phem-on-submit="phem2a1e8ba59838.3dcd7bf6575c" method="post">
+    <input type="password" name="password">
+</form>
+```
+
+The handler doesn't run for such a submit. The page loads again with an empty form, and the visitor fills it in again. On a page that streams its `<Suspense>` boundaries, the browser [keeps the submit](resilience.md#use-the-page-while-it-loads) and nothing is lost.
+
+A `method` you write yourself stays as it is. For example, a search form with `method="get"` still works without JavaScript when the page reads the fields from [`#[Url]` properties](components.md#keep-state-in-the-url). Don't use it for a form with private fields.
+
+A form without a handler of its own, inside an element with `onSubmit`, doesn't get the method. Put the handler on the `<form>`.
+
 ## Warn About Unsaved Changes
 
 When a field contains a change the server hasn't received, Phem adds `phem-dirty` to the field, its form, the component and the root element.

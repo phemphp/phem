@@ -2,7 +2,7 @@
 source: crates/phemc-codegen/tests/compile.rs
 expression: t.content
 ---
-<form {{ phem_on('submit', search) }}>
+<form {{ phem_on_submit(search) }}>
                 <input type="search" data-phem-live {{ phem_timing('debounce', 300) }} {{ phem_bind('query', query, 'input', 'search', null, this) }}>
                 <input type="number" {{ phem_bind('year', year, 'input', 'number', null, this) }}>
                 <input type="checkbox" {{ phem_bind('active', active, 'input', 'checkbox', null, this) }}>

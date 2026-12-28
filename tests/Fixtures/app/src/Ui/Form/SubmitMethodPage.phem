@@ -1,0 +1,40 @@
+<?phem
+
+namespace App\Ui\Form;
+
+use Phem\Attribute\Page;
+use Phem\Node;
+
+use function App\Ui\Layout\Document;
+
+// The method of a form with a submit handler: the browser submits it itself before the client
+// starts (see Phem\Twig\PhemRuntime::onSubmit()).
+#[Page('/submit-method', methods: ['GET'])]
+final class SubmitMethodPage
+{
+    public function save(): void
+    {
+    }
+
+    public function render(): Node
+    {
+        $off = null;
+        $handler = ['onSubmit' => $this->save(...)];
+        $search = ['onSubmit' => $this->save(...), 'method' => 'get'];
+        $rest = ['className' => 'form'];
+
+        return (
+            <Document>
+                <form id="save" onSubmit={{ save }}><input type="password" name="password" /></form>
+                <form id="own" method="get" onSubmit={{ save }}></form>
+                <form id="off" onSubmit={{ off }}></form>
+                <form id="none"></form>
+                <form id="spread" {{ ...rest }} onSubmit={{ save }}></form>
+                <form id="spreadHandler" {{ ...handler }}></form>
+                <form id="spreadOwn" {{ ...search }}></form>
+                <form id="spreadOff" {{ ...rest }} onSubmit={{ off }}></form>
+                <div id="around" onSubmit={{ save }}></div>
+            </Document>
+        );
+    }
+}

@@ -80,14 +80,17 @@ pub struct Lowerer<'a> {
     off_vars: HashMap<String, String>,
     /// The number of `disabled` and `inert` values in a Twig variable: each one has its own.
     offs: usize,
-    /// While the attributes of a form control with a spread lower: phem_control_attrs() in place
-    /// of phem_attrs(), so a `disabled` of the spread also turns off its handlers.
-    control_attrs: bool,
+    /// While the attributes of an element with a spread lower: the function that merges them (see
+    /// `attrs_function()`).
+    attrs_function: &'static str,
+    /// While the attributes of a `<form>` with no `method` lower: phem_on_submit() in place of
+    /// phem_on('submit'), so the form has the method `post`.
+    submit_posts: bool,
 }
 
 impl<'a> Lowerer<'a> {
     pub fn new(info: &'a FileInfo, reg: &'a Registry, enums: &'a Enums, replacements: &'a Replacements) -> Self {
-        Self { info, reg, enums, replacements, classes: ClassNames::new(info, reg, enums), owner: None, diags: vec![], slots: vec![], slots_defined: HashSet::new(), title_scopes: 0, in_head: false, components: 0, class: None, scope_text: "", params: &[], bound_select: None, dynamics: 0, images: 0, errors: 0, last_key: None, key_site: key_site(&info.rel), key_sites: 0, skip_described_by: false, skip_owned: None, twig_bound: vec![], loops: 0, in_feed_item: false, feeds: HashSet::new(), calls_methods: false, in_handler: false, handler_off: String::new(), off_vars: HashMap::new(), offs: 0, control_attrs: false }
+        Self { info, reg, enums, replacements, classes: ClassNames::new(info, reg, enums), owner: None, diags: vec![], slots: vec![], slots_defined: HashSet::new(), title_scopes: 0, in_head: false, components: 0, class: None, scope_text: "", params: &[], bound_select: None, dynamics: 0, images: 0, errors: 0, last_key: None, key_site: key_site(&info.rel), key_sites: 0, skip_described_by: false, skip_owned: None, twig_bound: vec![], loops: 0, in_feed_item: false, feeds: HashSet::new(), calls_methods: false, in_handler: false, handler_off: String::new(), off_vars: HashMap::new(), offs: 0, attrs_function: ATTRS, submit_posts: false }
     }
 
     pub fn lower_root(&mut self, node: &Node, slots: Vec<String>) -> String {
@@ -379,9 +382,9 @@ impl<'a> Lowerer<'a> {
                 last.push(format!("'id': {}.id", err.var));
             }
 
-            self.control_attrs = is_control(&name);
+            self.attrs_function = attrs_function(&name);
             let groups = self.merged_attrs(&e.attrs, &last, out);
-            self.control_attrs = false;
+            self.attrs_function = ATTRS;
             if let Some(b) = bind.as_mut() {
                 let props = format!("phem_props({})", groups.join(", "));
                 described_by = Some(format!("({props}[{}] ?? null)", php_str(DESCRIBED_BY)));
@@ -391,10 +394,12 @@ impl<'a> Lowerer<'a> {
         } else {
             self.skip_described_by = bind.is_some();
             self.skip_owned = bind.as_ref().and_then(|b| b.owned);
+            self.submit_posts = name == "form" && !e.attrs.iter().filter_map(plain).any(|(name, _)| name.eq_ignore_ascii_case("method"));
             for a in &e.attrs {
                 self.dom_attr(a, out);
             }
 
+            self.submit_posts = false;
             self.skip_described_by = false;
             self.skip_owned = None;
             self.handler_off.clear();
@@ -1171,8 +1176,7 @@ impl<'a> Lowerer<'a> {
         }
 
         let ws = attrs.first().map_or(" ", |a| if a.ws_before.is_empty() { " " } else { a.ws_before.as_str() });
-        let function = if self.control_attrs { "phem_control_attrs" } else { "phem_attrs" };
-        out.push_str(&format!("{ws}{{{{ {function}({}) }}}}", all.join(", ")));
+        out.push_str(&format!("{ws}{{{{ {}({}) }}}}", self.attrs_function, all.join(", ")));
 
         args
     }
@@ -1964,7 +1968,11 @@ impl<'a> Lowerer<'a> {
                             let c = self.handler_expr_code(x);
                             self.check_handler(name, &c, x.span);
                             let c = handler_code(&c);
-                            out.push_str(&format!("{ws}{{{{ phem_on('{event}', {c}{}) }}}}", self.handler_off));
+                            if self.submit_posts && event == "submit" {
+                                out.push_str(&format!("{ws}{{{{ phem_on_submit({c}{}) }}}}", self.handler_off));
+                            } else {
+                                out.push_str(&format!("{ws}{{{{ phem_on('{event}', {c}{}) }}}}", self.handler_off));
+                            }
                         }
                         _ => self.handler_not_function(name, *name_span),
                     }
@@ -3299,6 +3307,22 @@ fn plain(a: &Attr) -> Option<(&str, &AttrValue)> {
     match &a.kind {
         AttrKind::Plain { name, value, .. } => Some((name.as_str(), value)),
         AttrKind::Spread(_) => None,
+    }
+}
+
+/// The function that merges the attributes of an element with a spread.
+const ATTRS: &str = "phem_attrs";
+
+/// The function that merges the attributes of `<tag>` (its lowercase name) with a spread. The
+/// `disabled` of the spread of a form control also turns off its handlers. A `<form>` with a
+/// submit handler has the method `post`, when the markup and the spread give none.
+fn attrs_function(tag: &str) -> &'static str {
+    if is_control(tag) {
+        "phem_control_attrs"
+    } else if tag == "form" {
+        "phem_form_attrs"
+    } else {
+        ATTRS
     }
 }
 

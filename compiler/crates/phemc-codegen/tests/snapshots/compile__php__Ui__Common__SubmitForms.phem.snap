@@ -1,0 +1,37 @@
+---
+source: crates/phemc-codegen/tests/compile.rs
+expression: f.php
+---
+<?php /* compiled by phemc from Ui/Common/SubmitForms.phem; do not edit */
+
+namespace App\Ui\Common;
+
+use Phem\Attribute\{Component, State};
+use Phem\Node;
+
+#[Component]
+final class SubmitForms
+{
+    #[State] public bool $ready = false;
+
+    public function save(int $id = 0): void
+    {
+    }
+
+    public function render(): Node
+    {
+        $rest = ['id' => 'order'];
+
+        return (
+            new \Phem\Element('Ui/Common/SubmitForms.0.twig', ['save' => $this->save(...), 'ready' => $this->ready, 'rest' => $rest])
+
+
+
+
+
+
+
+
+        );
+    }
+}
