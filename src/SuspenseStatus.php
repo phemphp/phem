@@ -30,4 +30,18 @@ enum SuspenseStatus: string
      * The render of the children threw: the error slot shows.
      */
     case Failed = 'failed';
+
+    /**
+     * The status in the state of a component, or null when it is not a boundary.
+     *
+     * @internal
+     *
+     * @param array<string, mixed>|null $state
+     */
+    public static function ofState(?array $state): ?self
+    {
+        $status = $state['status'] ?? null;
+
+        return \is_string($status) ? self::tryFrom($status) : null;
+    }
 }
