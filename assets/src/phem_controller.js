@@ -2297,12 +2297,13 @@ export default class PhemController extends Controller {
   // stream failed. The browser would send the fields in the URL of the page, also a password. A
   // form with an `action` or a `method` has its own way to submit: it keeps it.
   refuseSubmit(event) {
-    const form = this.handlerElement(event)
-    if (!form || ["action", "method"].some((name) => form.hasAttribute(name) || event.submitter?.hasAttribute(`form${name}`))) return
+    // The handler can be on an element around the form.
+    const el = this.handlerElement(event)
+    if (!el || ["action", "method"].some((name) => event.target.hasAttribute(name) || event.submitter?.hasAttribute(`form${name}`))) return
 
     event.preventDefault()
     // The page stays with no events: the user must know that the submit did not go.
-    if (this.failed) this.showError(form.getAttribute(form._phemAttr), null)
+    if (this.failed) this.showError(el.getAttribute(el._phemAttr), null)
   }
 
   // The payload of the DOM event of a handler element.

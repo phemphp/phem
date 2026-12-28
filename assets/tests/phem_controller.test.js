@@ -3375,6 +3375,13 @@ describe("<Suspense>", () => {
     button.removeAttribute("formaction")
     form.setAttribute("method", "post")
     expect(submit(form, button)).toBe(false)
+
+    // The handler of an element around the form.
+    form.parentElement.setAttribute("data-phem-on-submit", form.getAttribute("data-phem-on-submit"))
+    form.removeAttribute("data-phem-on-submit")
+    expect(submit(form, button)).toBe(false)
+    form.removeAttribute("method")
+    expect(submit(form, button)).toBe(true)
   })
 
   it("keeps the fields of a form out of the URL on a preview of Turbo", async () => {
