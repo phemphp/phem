@@ -87,7 +87,8 @@ final class CachePurgeListener implements ResetInterface
     {
         $tags = [];
         foreach ($changes as $change) {
-            $tags = [...$tags, ...$this->targets->of($change)];
+            // Appends: a copy of the list for each entity takes a time in the square of a large flush.
+            array_push($tags, ...$this->targets->of($change));
         }
 
         return $tags;

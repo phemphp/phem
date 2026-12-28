@@ -193,6 +193,11 @@ Many::$rows = 500;
 [, $response] = $get('/many-tags');
 $row('GET /many-tags (500 rows)', $median(static fn () => $get('/many-tags')[0]), 1, 0, strlen((string) $response->getContent()), '-');
 
+// --- An error boundary that drops many components ----------------------------------------
+Many::$rows = 1600;
+[, $response] = $get('/many-boundary');
+$row('GET /many-boundary (1600 rows, the last child throws)', $median(static fn () => $get('/many-boundary')[0]), 1, 0, strlen((string) $response->getContent()), '-');
+
 // --- A deep page: the event renders the path to the leaf -----------------------------------
 [, $response] = $get('/bench/deep');
 $p = $page($response);

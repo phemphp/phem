@@ -42,23 +42,26 @@ final class Tree
      */
     private array $stack = [];
     /**
-     * @var array<string, \Closure>
+     * The handlers and the bound properties of the pass are in a list for each fiber, so forget()
+     * does not read the ones of the other fibers.
+     *
+     * @var array<string, array<string, \Closure>> fiber id => handler id => the handler
      */
     private array $handlers = [];
     /**
-     * @var array<string, int> handler id => the number of handlers with this id
+     * @var array<string, array<string, int>> fiber id => handler id => the number of handlers with this id
      */
     private array $handlerCounts = [];
     /**
-     * @var array<string, string> handler id => the id of the fiber whose markup has the handler
+     * @var array<string, array<string, string>> fiber id => handler id => the id of the fiber whose markup has the handler
      */
     private array $handlerOwners = [];
     /**
-     * @var array<string, true> the ids of the handlers that no event can call
+     * @var array<string, array<string, true>> fiber id => the ids of the handlers that no event can call
      */
     private array $offHandlers = [];
     /**
-     * @var array<string, array{string, string, list<int|string>}> the bound properties of the pass: key => [fiber id, property, path]
+     * @var array<string, array<string, array{string, string, list<int|string>}>> fiber id => key => [fiber id, property, path]
      */
     private array $binds = [];
     private ?string $rootToken = null;
@@ -258,18 +261,19 @@ final class Tree
      */
     public function addHandler(\Closure $handler, string $fingerprint, bool $callable = true, ?Fiber $owner = null): string
     {
-        $base = ($this->top()->id ?? 'x').'.'.$fingerprint;
-        $n = $this->handlerCounts[$base] = ($this->handlerCounts[$base] ?? 0) + 1;
+        $fiber = $this->top()->id ?? 'x';
+        $base = $fiber.'.'.$fingerprint;
+        $n = $this->handlerCounts[$fiber][$base] = ($this->handlerCounts[$fiber][$base] ?? 0) + 1;
         $id = 1 === $n ? $base : $base.'~'.$n;
 
         if ($callable) {
-            $this->handlers[$id] = $handler;
+            $this->handlers[$fiber][$id] = $handler;
         } else {
-            $this->offHandlers[$id] = true;
+            $this->offHandlers[$fiber][$id] = true;
         }
 
         if (null !== $owner) {
-            $this->handlerOwners[$id] = $owner->id;
+            $this->handlerOwners[$fiber][$id] = $owner->id;
         }
 
         return $id;
@@ -281,7 +285,9 @@ final class Tree
      */
     public function handlerOwner(string $id): string
     {
-        return $this->handlerOwners[$id] ?? PathScope::fiberOf($id);
+        $fiber = PathScope::fiberOf($id);
+
+        return $this->handlerOwners[$fiber][$id] ?? $fiber;
     }
 
     /**
@@ -295,7 +301,7 @@ final class Tree
 
     public function handler(string $id): ?\Closure
     {
-        return $this->handlers[$id] ?? null;
+        return $this->handlers[PathScope::fiberOf($id)][$id] ?? null;
     }
 
     /**
@@ -303,7 +309,7 @@ final class Tree
      */
     public function isOff(string $id): bool
     {
-        return isset($this->offHandlers[$id]);
+        return isset($this->offHandlers[PathScope::fiberOf($id)][$id]);
     }
 
     /**
@@ -322,7 +328,7 @@ final class Tree
             $key .= '['.json_encode($segment, \JSON_UNESCAPED_SLASHES | \JSON_UNESCAPED_UNICODE | \JSON_THROW_ON_ERROR).']';
         }
 
-        $this->binds[$key] = [$id, $property, $path];
+        $this->binds[$id][$key] = [$id, $property, $path];
 
         return $key;
     }
@@ -334,7 +340,7 @@ final class Tree
      */
     public function bound(string $key): ?array
     {
-        return $this->binds[$key] ?? null;
+        return $this->binds[PathScope::fiberOf($key)][$key] ?? null;
     }
 
     /**
@@ -387,12 +393,13 @@ final class Tree
             $this->forget($child);
         }
 
-        $prefix = $fiber->id.'.';
-        $this->handlers = array_filter($this->handlers, static fn (string $id): bool => !str_starts_with($id, $prefix), \ARRAY_FILTER_USE_KEY);
-        $this->handlerCounts = array_filter($this->handlerCounts, static fn (string $base): bool => !str_starts_with($base, $prefix), \ARRAY_FILTER_USE_KEY);
-        $this->handlerOwners = array_filter($this->handlerOwners, static fn (string $id): bool => !str_starts_with($id, $prefix), \ARRAY_FILTER_USE_KEY);
-        $this->offHandlers = array_filter($this->offHandlers, static fn (string $id): bool => !str_starts_with($id, $prefix), \ARRAY_FILTER_USE_KEY);
-        $this->binds = array_filter($this->binds, static fn (array $bind): bool => $bind[0] !== $fiber->id);
+        unset(
+            $this->handlers[$fiber->id],
+            $this->handlerCounts[$fiber->id],
+            $this->handlerOwners[$fiber->id],
+            $this->offHandlers[$fiber->id],
+            $this->binds[$fiber->id],
+        );
     }
 
     public function fiberById(string $id): ?Fiber

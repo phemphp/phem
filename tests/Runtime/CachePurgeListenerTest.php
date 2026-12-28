@@ -38,6 +38,7 @@ use Phem\Tests\Fixtures\ShopCachedObjectPage;
 use Phem\Tests\Fixtures\ShopCachedOrderPage;
 use Phem\Tests\Fixtures\ShopCachedOrdersPage;
 use Phem\Tests\Fixtures\ShopCachedStatusPage;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RequiresPhpExtension;
 use PHPUnit\Framework\TestCase;
 
@@ -47,6 +48,8 @@ require_once \dirname(__DIR__).'/Fixtures/CachedPages.php';
 #[RequiresPhpExtension('pdo_sqlite')]
 final class CachePurgeListenerTest extends TestCase
 {
+    use LargeFlush;
+
     private EntityManager $manager;
     private ManagerRegistry $doctrine;
     private ComponentMetadata $metadata;
@@ -202,6 +205,12 @@ final class CachePurgeListenerTest extends TestCase
         $purged = $this->purged();
         self::assertContains(ShopCachedOrderPage::class.'?order%5Bid%5D='.$order->id, $purged);
         self::assertContains(ShopCachedOrderPage::class.'?order%5Bid%5D='.$other->id, $purged);
+    }
+
+    #[Group('performance')]
+    public function testTheTimeOfAFlushGrowsLinearlyWithItsEntities(): void
+    {
+        self::assertLinearFlush($this->manager);
     }
 
     public function testAClassOfOnIsAnEntity(): void
