@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest"
-import { controlWhileOpen, link } from "../dist/phem_aria.js"
+import { controlWhileOpen, link } from "../src/phem_aria.js"
 import { stubElementReflection } from "./support.js"
 
 afterEach(() => {

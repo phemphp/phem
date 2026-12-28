@@ -69,7 +69,7 @@ final class PaletteScriptTest extends TestCase
 
     public function testHasTheKeyOfTheController(): void
     {
-        $module = (string) file_get_contents(\dirname(__DIR__, 2).'/assets/dist/phem_palette.js');
+        $module = (string) file_get_contents(\dirname(__DIR__, 2).'/assets/src/phem_palette.js');
 
         // PhemStorage adds the `phem-` prefix to the key of the controller.
         self::assertStringContainsString('new PhemStorage("'.substr(PaletteScript::KEY, \strlen('phem-')).'")', $module);

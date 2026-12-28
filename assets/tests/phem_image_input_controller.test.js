@@ -1,7 +1,7 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 import { Application } from "@hotwired/stimulus"
-import PhemController from "../dist/phem_controller.js"
-import PhemImageInputController from "../dist/phem_image_input_controller.js"
+import PhemController from "../src/phem_controller.js"
+import PhemImageInputController from "../src/phem_image_input_controller.js"
 import { createRequire } from "node:module"
 import { answer, mount, nextDone } from "./support.js"
 

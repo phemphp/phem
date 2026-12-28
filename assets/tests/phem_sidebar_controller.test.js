@@ -1,7 +1,7 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest"
 import { Application } from "@hotwired/stimulus"
-import PhemDialogController from "../dist/phem_dialog_controller.js"
-import PhemSidebarController from "../dist/phem_sidebar_controller.js"
+import PhemDialogController from "../src/phem_dialog_controller.js"
+import PhemSidebarController from "../src/phem_sidebar_controller.js"
 import { stubDialogs } from "./support.js"
 
 let application

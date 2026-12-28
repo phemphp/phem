@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { isDay, selectionOf, textOf } from "../dist/phem_calendar_text.js"
+import { isDay, selectionOf, textOf } from "../src/phem_calendar_text.js"
 
 describe("phem-calendar: the text of a selection", () => {
   it("has a style", () => {

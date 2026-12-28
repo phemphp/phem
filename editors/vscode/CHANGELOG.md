@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.34.2
+
+- Fix: a controller of the app that extends a built-in controller
+  (`@phem/phem/dist/phem_context_menu_controller.js`) has all the parts and the values of its parent in the completion.
+
 ## 0.34.1
 
 - Fix: the language server crashed on markup with thousands of nested tags. It reports more than 100 levels now

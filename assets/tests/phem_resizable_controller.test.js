@@ -1,6 +1,6 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 import { Application } from "@hotwired/stimulus"
-import PhemResizableController from "../dist/phem_resizable_controller.js"
+import PhemResizableController from "../src/phem_resizable_controller.js"
 
 // jsdom has no layout: the group has 1000 px, the handles have none, and a panel has the size of
 // its inline `flex` and its limits, as in a browser.

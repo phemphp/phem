@@ -1,6 +1,6 @@
 import { afterEach, beforeAll, describe, expect, it } from "vitest"
 import { Application } from "@hotwired/stimulus"
-import PhemDrawerProviderController from "../dist/phem_drawer_provider_controller.js"
+import PhemDrawerProviderController from "../src/phem_drawer_provider_controller.js"
 
 let application
 

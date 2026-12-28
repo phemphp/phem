@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 // The service worker is a classic script: it runs here in a context with a fake `self`, a fake
 // Cache Storage and a fake `fetch`, after the line of options that Phem\Pwa\ServiceWorkerScript
 // puts on top.
-const SOURCE = readFileSync(new URL("../dist/phem_service_worker.js", import.meta.url), "utf8")
+const SOURCE = readFileSync(new URL("../src/phem_service_worker.js", import.meta.url), "utf8")
 const ORIGIN = "https://shop.example"
 
 class FakeCache {

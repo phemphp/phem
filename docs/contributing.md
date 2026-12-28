@@ -9,6 +9,7 @@ Run `make test` from the repository root for the full suite. The tests run in Do
 ```sh
 make test      # the JS tests, the e2e tests (with the browser tests of the Base UI examples), the checks of the Base UI components, the Claude Code plugin tests, the grammar tests, cargo test and PHPUnit
 make eval-agents  # real Claude Code sessions with the plugin, scored with phemc (uses your Claude account)
+make assets    # the minified client (assets/dist/) from its sources (assets/src/)
 make test-e2e  # only the e2e tests: Chromium and the e2e app (e2e/)
 make test-grammar  # only the tests of the Tree-sitter grammar (editors/tree-sitter-phem/)
 make test-ui   # only the phemc check of the Base UI components and their examples, and the retrieval eval
@@ -40,7 +41,7 @@ composer require --no-update "twig/twig:^4.0@beta" && composer update twig/twig 
 
 Don't commit that change to `composer.json`.
 
-The same workflow runs the [end-to-end tests](#test-in-a-real-browser) in Chromium, in the image that `make test-e2e` uses. It splits them over four jobs, and `e2e/bin/shard` picks the test files of each one, so a new test file needs no setup. To run what a job ran, for example `E2E (2/4)`, pass its files to `make test-e2e`:
+The same workflow runs the client's Vitest tests, and checks that `assets/dist/` is [up to date](#change-the-client). It also runs the [end-to-end tests](#test-in-a-real-browser) in Chromium, in the image that `make test-e2e` uses. It splits them over four jobs, and `e2e/bin/shard` picks the test files of each one, so a new test file needs no setup. To run what a job ran, for example `E2E (2/4)`, pass its files to `make test-e2e`:
 
 ```sh
 make test-e2e ARGS="$(e2e/bin/shard 2/4 | xargs)"
@@ -118,6 +119,27 @@ Run the suite only in the `e2e` service: it has the Mercure hub, its keys, `PHEM
 ```sh
 docker compose -f docker/compose.yaml run --rm e2e sh
 ```
+
+## Change the Client
+
+The client's source is in `assets/src/`: the `phem` controller, the optional controllers, the modules they share, and `phem.css`. Browsers get the minified files in `assets/dist/`, so build them after each change and commit both directories together:
+
+```sh
+make assets
+```
+
+`assets/dist/` is in git because Composer installs a release straight from its tag. CI builds it again and fails if your commit has something else. If a merge conflicts in `assets/dist/`, resolve `assets/src/` and run `make assets` again.
+
+`make test-js` tests the source. `make test-e2e` builds the client first and tests the minified files, so you don't need to run `make assets` before it.
+
+The build (`assets/build.js`) puts everything the `phem` controller needs in two files, because every page loads them: `phem_controller.js`, and `phem_shared.js` for the modules that the optional controllers use too. Each optional controller has its own file, and so does any other module that several of them share.
+
+The optional controllers also work in an app that turned off `phem`, so a module in `phem_shared.js` can't import Turbo. The build stops if one does.
+
+- **Add a controller:** add it to `assets/package.json`, with a `main` in `dist/`.
+- **Let apps import a module:** add its name to `PUBLIC_MODULES` in `assets/build.js`, like `phem_agent`. Without that, the build can merge it into another file.
+
+To debug readable code in your browser, copy the sources over the build (`cp assets/src/* assets/dist/`), then run `make assets` when you're done.
 
 ## Work on the Base UI Components
 
@@ -236,7 +258,7 @@ The repository root is the `phem/phem` Composer package. The compiler, editor su
 src/ config/ templates/  phem/phem (Composer): PhemBundle, Renderer, Twig extension, controllers,
                      route loader, Doctrine transaction runner, console commands
 src/Ui/              the Base UI components (Phem\Ui), with their theme in assets/ui/ and their examples in examples/ui/
-assets/              the phem Stimulus controller (a Symfony UX package for AssetMapper)
+assets/              the client (a Symfony UX package for AssetMapper): its sources in src/, and the minified files in dist/
 bin/phemc            the phemc launcher: downloads the binary of the release on the first run
 tests/               PHPUnit tests of the package (assets/tests/: the Vitest tests of the controller)
 e2e/                 the e2e tests in Chromium (Playwright PHP) and their Symfony app: `make test-e2e`

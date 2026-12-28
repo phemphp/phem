@@ -1,6 +1,6 @@
 //! The hot reload stream of `phemc watch`: a small Server-Sent Events server.
 //!
-//! The browser of each open page connects to it (see `assets/dist/phem_hot.js`). After a build, a
+//! The browser of each open page connects to it (see `assets/src/phem_hot.js`). After a build, a
 //! change of the PHP code or a change of the assets, the watcher sends a message, and the page
 //! renders again with its state. The messages carry no source code, only counts:
 //!

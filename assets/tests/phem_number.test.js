@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest"
-import { isDigit, numberFormat, toAsciiDigits } from "../dist/phem_number.js"
+import { isDigit, numberFormat, toAsciiDigits } from "../src/phem_number.js"
 
 describe("phem_number: the digits of other scripts", () => {
   it("knows the digits of the numeral systems", () => {

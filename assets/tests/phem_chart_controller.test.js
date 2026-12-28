@@ -1,6 +1,6 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 import { Application } from "@hotwired/stimulus"
-import PhemChartController from "../dist/phem_chart_controller.js"
+import PhemChartController from "../src/phem_chart_controller.js"
 
 // jsdom has no layout: the chart has 400 by 200 px, its plot is in it from x 100 to 400 and from y 0 to
 // 100, and the popup has 60 by 40 px.

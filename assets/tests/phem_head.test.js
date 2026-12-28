@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest"
-import { headKey, syncHead } from "../dist/phem_head.js"
+import { headKey, syncHead } from "../src/phem_head.js"
 
 const tag = (html) => {
   const template = document.createElement("template")

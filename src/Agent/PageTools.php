@@ -38,7 +38,7 @@ final class PageTools
     public const array NAMES = ['snapshot', 'act', 'query'];
 
     /**
-     * The same tools as the `agentTools` of the browser (assets/dist/phem_agent_tools.json).
+     * The same tools as the `agentTools` of the browser (assets/src/phem_agent_tools.json).
      */
     private const string DEFINITIONS = __DIR__.'/../../assets/dist/phem_agent_tools.json';
 

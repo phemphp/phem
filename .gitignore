@@ -16,7 +16,8 @@ composer.lock
 .playwright-mcp/
 *.vsix
 .env.local
-# The client of the phem package (a global dist/ rule must not ignore it).
+# The minified client that `make assets` builds: Composer installs it from the tag (a global dist/
+# rule must not ignore it).
 !/assets/dist/
 /assets/node_modules/
 # The docs website: its packages, its build output, and the CSS that it builds from the tokens.

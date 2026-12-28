@@ -22,7 +22,7 @@ vi.mock("@hotwired/turbo", () => ({
   visit,
 }))
 
-const { PRELOADED, PRELOAD_DELAY, PRELOAD_HEADER, dropPrefetched, isPreloadedPage, preloadLinks } = await import("../dist/phem_prefetch.js")
+const { PRELOADED, PRELOAD_DELAY, PRELOAD_HEADER, dropPrefetched, isPreloadedPage, preloadLinks } = await import("../src/phem_prefetch.js")
 
 const origin = window.location.origin
 

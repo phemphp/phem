@@ -1,8 +1,8 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 import { Application } from "@hotwired/stimulus"
-import PhemController from "../dist/phem_controller.js"
-import PhemMenuController from "../dist/phem_menu_controller.js"
-import PhemMenubarController from "../dist/phem_menubar_controller.js"
+import PhemController from "../src/phem_controller.js"
+import PhemMenuController from "../src/phem_menu_controller.js"
+import PhemMenubarController from "../src/phem_menubar_controller.js"
 import { mount, nextDone, respond } from "./support.js"
 
 let application

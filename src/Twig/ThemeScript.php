@@ -24,7 +24,7 @@ use Twig\Markup;
 final class ThemeScript
 {
     /**
-     * The choices of the user, as in assets/dist/phem_theme.js.
+     * The choices of the user, as in assets/src/phem_theme.js.
      */
     public const THEMES = ['light', 'dark', 'system'];
     /**

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest"
-import { swipe } from "../dist/phem_swipe.js"
+import { swipe } from "../src/phem_swipe.js"
 
 afterEach(() => {
   document.body.innerHTML = ""
