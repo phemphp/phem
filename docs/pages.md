@@ -413,6 +413,8 @@ function TagPage(string $name): Node
 }
 ```
 
+`#[Path]` marks properties only. On a parameter, `phemc` reports E073, because PHP refuses the attribute there. `#[Prop]`, `#[State]`, `#[Url]` and `#[Header]` follow the same rule.
+
 Phem converts the value to the declared type, so `/items/3` sets `$id = 3`. A value that doesn't fit returns a 404. A type with no converter, such as a backed enum, is an error until you [add a converter](#convert-route-values-to-your-own-types).
 
 A Doctrine entity type gets the entity. `{scientist}` finds it by its identifier, and `{id:scientist}` maps the route value `id` to the property `scientist`. When nothing matches, the page returns a 404, unless the property is nullable (`?Scientist`), in which case it gets `null`:

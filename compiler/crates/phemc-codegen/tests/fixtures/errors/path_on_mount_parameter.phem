@@ -1,0 +1,19 @@
+<?phem // expect: E073
+
+namespace App\Ui;
+
+use Phem\Attribute\{Page, Path};
+use Phem\Node;
+
+#[Page('/posts/{slug}')]
+final class PostPage
+{
+    public function mount(#[Path] string $slug): void
+    {
+    }
+
+    public function render(): Node
+    {
+        return <p>Post</p>;
+    }
+}

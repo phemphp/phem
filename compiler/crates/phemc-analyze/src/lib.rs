@@ -47,6 +47,7 @@ pub const ATTR_ID: &str = "Phem\\Attribute\\Id";
 pub const ATTR_PROVIDE: &str = "Phem\\Attribute\\Provide";
 /// The route value attribute of a page property: the property is a prop, with no `#[Prop]`.
 pub const ATTR_PATH: &str = "Phem\\Attribute\\Path";
+pub const ATTR_URL: &str = "Phem\\Attribute\\Url";
 /// The request header attribute of a page property: the property is a prop, with no `#[Prop]`.
 pub const ATTR_HEADER: &str = "Phem\\Attribute\\Header";
 /// The Phem page attribute: it exposes a class or a function as a page (it extends `Route`). The
@@ -603,6 +604,38 @@ fn check_validated(file: &FileInfo) -> Vec<Diagnostic> {
     diags
 }
 
+/// The attributes of a property on a parameter (E073): PHP refuses them there, so a page answers
+/// with a 500. A promoted parameter is a property too.
+fn check_parameters(file: &FileInfo) -> Vec<Diagnostic> {
+    let functions = file.functions.iter().map(|f| (f, true));
+    let methods = file.classes.iter().flat_map(|c| &c.methods).map(|m| (m, false));
+
+    let mut diags = Vec::new();
+    for (f, is_function) in functions.chain(methods) {
+        for p in f.params.iter().filter(|p| !p.promoted) {
+            for (written, span) in &p.attrs {
+                let attr = file.resolve_class(written);
+                let help = match (attr.as_str(), is_function) {
+                    (ATTR_PATH, true) => format!("remove it: a page function gets the route value `{{{0}}}` in its parameter `${0}`", p.name),
+                    (ATTR_PROP, true) => "remove it: the parameters of a function component are its props".to_string(),
+                    (ATTR_HEADER, true) => "write the page as a class with a `#[Header]` property, or read the header from the `Request`".to_string(),
+                    (ATTR_STATE | ATTR_URL, true) => "write the component as a class: a function component has no state".to_string(),
+                    (ATTR_PATH | ATTR_PROP | ATTR_HEADER | ATTR_STATE | ATTR_URL, false) => "put it on a public property of the class".to_string(),
+                    _ => continue,
+                };
+
+                let short = attr.rsplit('\\').next().unwrap_or(&attr);
+                diags.push(
+                    Diagnostic::error(codes::ATTRIBUTE_ON_PARAMETER, format!("`#[{short}]` must mark a property, and `${}` is a parameter of `{}()`", p.name, f.fqn), *span)
+                        .with_help(help),
+                );
+            }
+        }
+    }
+
+    diags
+}
+
 /// File-level checks: removed hooks, a `render()` that is not pure, class component rules, and
 /// `#[Page]` / `#[Route]`. Run it after `resolve_inheritance()`.
 pub fn check(file: &FileInfo, src: &str, lexed: &Lexed) -> Vec<Diagnostic> {
@@ -661,6 +694,7 @@ pub fn check(file: &FileInfo, src: &str, lexed: &Lexed) -> Vec<Diagnostic> {
 
     diags.extend(check_broadcast(file));
     diags.extend(check_validated(file));
+    diags.extend(check_parameters(file));
 
     for ForeignAttr { short, expected, resolved, span, written_short } in &file.foreign_attrs {
         let mut d = Diagnostic::warning(codes::FOREIGN_ATTRIBUTE, format!("`#[{short}]` resolves to `{resolved}`, not to `{expected}`"), *span).with_help(format!("add `use {expected};`"));

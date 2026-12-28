@@ -79,7 +79,7 @@ final class DraftStateTest extends TestCase
         $draft = $this->formState()['draft'];
         self::assertSame(['name' => 'Bella', 'age' => 4, 'size' => 'l', 'born' => '2022-01-31T00:00:00+02:00', 'home' => ['city' => 'Bergen'], 'toys' => [['name' => 'Ball', 'count' => 1, 'bought' => null], ['name' => '', 'count' => 1, 'bought' => null]], 'kind' => 'dog'], $draft);
         self::assertStringContainsString('Bella from Bergen', $data['streams'], 'the child gets the changed draft');
-        self::assertSame(2, Renders::of('PetCard'), 'the first pass renders the subtree of the bound fields, and the second pass shows the change');
+        self::assertSame(1, Renders::of('PetCard'), 'the first pass finds the bound fields in the page itself, so only the second pass renders the child');
     }
 
     public function testABoundPathSetsAPropertyOfAnItem(): void

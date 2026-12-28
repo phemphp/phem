@@ -8,6 +8,15 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- An event of a field (`phem:live`) or a form no longer renders all the children of the component that has the
+  bound properties, only to find the field. On a page with 200 row components, the server answers a search in
+  about 3 ms, and took 10 to 16 ms before. When the field is in a child (a `Bound` prop), the children still render.
+- Phem finds the root element of the HTML of a component in about 60% of the time. The first load of a page with
+  200 row components is about 10% faster.
+- `phemc` reports the new error E073 for `#[Path]`, `#[Prop]`, `#[State]`, `#[Url]` or `#[Header]` on a parameter:
+  they mark properties. `phemc check` found no error before, and a page function with `#[Path]` on a parameter
+  answered with a 500.
+
 ## 0.39.0 (2026-12-28)
 
 - A page is faster when an `<ErrorBoundary>` drops many components, or when it streams many `<Suspense>`

@@ -37,6 +37,10 @@ final class RootTagTest extends TestCase
         yield 'a < in the text' => ['<p>1 < 2</p>', '<p data-phem-c="phem1">1 < 2</p>'];
         yield 'an option' => ['<option value="1">One</option>', '<option value="1" data-phem-c="phem1">One</option>'];
         yield 'a child component inside' => ['<ul><li data-phem-c="phem2">a</li></ul>', '<ul data-phem-c="phem1"><li data-phem-c="phem2">a</li></ul>'];
+        yield 'a comment longer than the backtrack limit of PCRE' => ['<p><!--'.str_repeat('-> ', 1_000_000).'--></p>', '<p data-phem-c="phem1"><!--'.str_repeat('-> ', 1_000_000).'--></p>'];
+        yield 'a script longer than the backtrack limit of PCRE' => ['<p><script>'.str_repeat('a<b;', 1_000_000).'</script></p>', '<p data-phem-c="phem1"><script>'.str_repeat('a<b;', 1_000_000).'</script></p>'];
+        yield 'names in another case' => ['<DIV><Br><TITLE></p></title></div>', '<DIV data-phem-c="phem1"><Br><TITLE></p></title></div>'];
+        yield 'a declaration and a processing instruction inside' => ['<p><!x><?y ?>a</p>', '<p data-phem-c="phem1"><!x><?y ?>a</p>'];
         $attributes = implode('', array_map(static fn (int $i): string => ' data-a'.$i.'="1"', range(1, 20_000)));
         yield 'thousands of attributes' => ['<p'.$attributes.'>a</p>', '<p'.$attributes.' data-phem-c="phem1">a</p>'];
         yield 'a marker in a value' => ['<li title="see data-phem-c=x">a</li>', '<li title="see data-phem-c=x" data-phem-c="phem1">a</li>'];
@@ -61,6 +65,9 @@ final class RootTagTest extends TestCase
         yield 'a kept component' => ['<template data-phem-keep="phem2"></template>'];
         yield 'an element that does not close' => ['<div><p>a</p>'];
         yield 'a comment' => ['<!-- a --><p>a</p>'];
+        yield 'a comment that does not close' => ['<div><!-- a</div>'];
+        yield 'a script that does not close' => ['<div><script>a</div>'];
+        yield 'a tag with no end' => ['<div><p title="a</div>'];
     }
 
     public function testTheValuesOfAnOpenTagAreEmptyForACheckOfItsNames(): void
