@@ -3315,6 +3315,20 @@ describe("<Suspense>", () => {
     expect(fetch).not.toHaveBeenCalled()
   })
 
+  it("drops an early submit whose button left with the fallback of its boundary", async () => {
+    document.body.innerHTML = streamedPage(STREAM_END)
+    const form = document.querySelector("form")
+    form.append(document.querySelector("phem-suspense"))
+    const submitter = Object.assign(document.getElementById("cancel"), { name: "then", value: "delete" })
+    keepEarlyEvents(["form", new SubmitEvent("submit", { bubbles: true, cancelable: true, submitter })])
+    await new Promise((resolve) => setTimeout(resolve, 10))
+
+    expect(submitter.isConnected).toBe(false)
+    expect(form.isConnected).toBe(true)
+    expect(window.phemEarlyEvents).toHaveBeenCalledTimes(1)
+    expect(fetch).not.toHaveBeenCalled()
+  })
+
   it("drops the early events when the stream of the page failed", async () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => {})
     onTestFinished(() => error.mockRestore())
@@ -3324,7 +3338,65 @@ describe("<Suspense>", () => {
 
     expect(window.phemEarlyEvents).toHaveBeenCalledTimes(1)
     expect(document.querySelector("[aria-busy], .phem-loading")).toBeNull()
+    expect(document.querySelector(".phem-error").textContent).toBe("Something went wrong. Please try again.")
     expect(fetch).not.toHaveBeenCalled()
+  })
+
+  // Is the submit prevented? The browser (or Turbo) sends the form when it is not.
+  function submit(form, submitter = null) {
+    let prevented
+    const end = (event) => {
+      prevented = event.defaultPrevented
+      event.preventDefault()
+      event.stopPropagation()
+    }
+    document.addEventListener("submit", end, { once: true })
+    form.dispatchEvent(new SubmitEvent("submit", { bubbles: true, cancelable: true, submitter }))
+
+    return prevented
+  }
+
+  it("keeps the fields of a form out of the URL when the stream of the page failed", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {})
+    onTestFinished(() => error.mockRestore())
+    document.body.innerHTML = streamedPage(`<template data-phem-root-state data-phem-stream-error></template>`)
+    await new Promise((resolve) => setTimeout(resolve, 10))
+    const form = document.querySelector("form")
+    const button = form.querySelector("button")
+    expect(document.querySelector(".phem-error")).toBeNull()
+
+    expect(submit(form, button)).toBe(true)
+    expect(document.querySelector(".phem-error")).not.toBeNull()
+    expect(fetch).not.toHaveBeenCalled()
+
+    // The form or the button has its own way to submit.
+    button.setAttribute("formaction", "/save")
+    expect(submit(form, button)).toBe(false)
+    button.removeAttribute("formaction")
+    form.setAttribute("method", "post")
+    expect(submit(form, button)).toBe(false)
+  })
+
+  it("keeps the fields of a form out of the URL on a preview of Turbo", async () => {
+    document.documentElement.setAttribute("data-turbo-preview", "")
+    onTestFinished(() => document.documentElement.removeAttribute("data-turbo-preview"))
+    document.body.innerHTML = streamedPage(STREAM_END)
+    await new Promise((resolve) => setTimeout(resolve, 10))
+
+    expect(submit(document.querySelector("form"))).toBe(true)
+    expect(document.querySelector(".phem-error")).toBeNull()
+    expect(fetch).not.toHaveBeenCalled()
+  })
+
+  it("does not take an element with the name of the script for the early events", async () => {
+    const failed = vi.fn((e) => e.preventDefault())
+    window.addEventListener("error", failed)
+    onTestFinished(() => window.removeEventListener("error", failed))
+    vi.stubGlobal("phemEarlyEvents", document.createElement("a"))
+    document.body.innerHTML = streamedPage(STREAM_END)
+    await new Promise((resolve) => setTimeout(resolve, 10))
+
+    expect(failed).not.toHaveBeenCalled()
   })
 
   it("runs the scripts of a boundary that the controller puts in the page", async () => {

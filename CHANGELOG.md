@@ -11,6 +11,10 @@ that break the code of an application start with **Breaking**.
 - Fix: a click, a submit or a changed field was lost while the page streamed its `<Suspense>` boundaries.
   The browser keeps these events now, and calls their handlers when the stream ends. Until then, the clicked
   button or the submitted form has `aria-busy="true"` and the `phem-loading` class.
+- Security fix: when the stream of a page failed, or on a preview of Turbo, the browser submitted a form with a
+  handler itself. A form with no `method` puts its fields in the URL of the page then, also a password. Phem stops
+  this submit now, and shows the error message when the stream failed. A form or a button with its own `action` or
+  `method` submits as before.
 - An event of a field (`phem:live`) or a form no longer renders all the children of the component that has the
   bound properties, only to find the field. On a page with 200 row components, the server answers a search in
   about 3 ms, and took 10 to 16 ms before. When the field is in a child (a `Bound` prop), the children still render.

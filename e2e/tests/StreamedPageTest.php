@@ -15,6 +15,7 @@ namespace App\Tests;
 
 use App\Database;
 use App\Guestbook;
+use Playwright\Page\PageInterface;
 
 use function Playwright\Testing\expect;
 
@@ -31,15 +32,7 @@ final class StreamedPageTest extends E2eTestCase
 
     public function testTheEventsOfTheUserGoWhenTheStreamEnds(): void
     {
-        $context = static::createPlaywrightClient()->context();
-        self::assertNotNull($context);
-
-        $room = 'streamed-'.bin2hex(random_bytes(4));
-        $page = $this->track($context->newPage());
-        // `commit`: the page loads until the stream ends.
-        $page->goto(self::URL.'/suspense/streamed/'.$room, ['waitUntil' => 'commit']);
-        expect($page->locator('#fallback'))->toBeVisible();
-        $page->waitForFunction('() => window.phemEarlyEvents !== undefined');
+        [$page, $room] = $this->openStreamedPage();
 
         $page->locator('#like span')->click();
         $page->locator('#like span')->click();
@@ -51,8 +44,7 @@ final class StreamedPageTest extends E2eTestCase
         expect($page->locator('#like'))->toHaveText('0 likes');
         expect($page->locator('#fallback'))->toBeVisible();
 
-        // The report renders now, and the stream ends.
-        new Guestbook(new Database(\dirname(__DIR__).'/var/e2e.sqlite'))->add($room, 'Sales rose');
+        $this->endStream($room);
 
         expect($page->locator('#report'))->toHaveText('Sales rose');
         expect($page->locator('#like'))->toHaveText('2 likes');
@@ -65,5 +57,56 @@ final class StreamedPageTest extends E2eTestCase
         // The next event goes at once.
         $page->locator('#like span')->click();
         expect($page->locator('#like'))->toHaveText('3 likes');
+    }
+
+    /**
+     * A form with no `method` sends its fields in the URL when no handler gets its submit.
+     */
+    public function testAFormKeepsItsFieldsOutOfTheUrlWhenTheStreamFails(): void
+    {
+        [$page, $room] = $this->openStreamedPage();
+        $url = $page->url();
+        // As the server ends a stream that failed (see Phem\Http\PageStream).
+        $page->evaluate('() => document.body.insertAdjacentHTML("beforeend", "<template data-phem-root-state data-phem-stream-error></template>")');
+        $this->endStream($room);
+        // The client ends the script when it starts.
+        $page->waitForFunction('() => window.phemEarlyEvents === undefined');
+        expect($page->locator('.phem-error'))->toHaveCount(0);
+
+        $page->evaluate('() => { document.querySelector("#note").name = "note" }');
+        $page->locator('#note')->fill('secret');
+        $page->locator('#note')->press('Enter');
+
+        expect($page->locator('.phem-error'))->toBeVisible();
+        self::assertSame($url, $page->url());
+        expect($page->locator('#note'))->toHaveValue('secret');
+    }
+
+    /**
+     * Opens the page, and waits for its first chunk: the page loads until endStream().
+     *
+     * @return array{0: PageInterface, 1: string} the page, and the room of its report
+     */
+    private function openStreamedPage(): array
+    {
+        $context = static::createPlaywrightClient()->context();
+        self::assertNotNull($context);
+
+        $room = 'streamed-'.bin2hex(random_bytes(4));
+        $page = $this->track($context->newPage());
+        // `commit`: the page loads until the stream ends.
+        $page->goto(self::URL.'/suspense/streamed/'.$room, ['waitUntil' => 'commit']);
+        expect($page->locator('#fallback'))->toBeVisible();
+        $page->waitForFunction('() => window.phemEarlyEvents !== undefined');
+
+        return [$page, $room];
+    }
+
+    /**
+     * The report renders now, and the stream ends.
+     */
+    private function endStream(string $room): void
+    {
+        new Guestbook(new Database(\dirname(__DIR__).'/var/e2e.sqlite'))->add($room, 'Sales rose');
     }
 }
