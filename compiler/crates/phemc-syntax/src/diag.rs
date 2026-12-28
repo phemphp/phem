@@ -145,6 +145,8 @@ pub mod codes {
     pub const MIXED_PAGE_CACHE: &str = "E071";
     pub const TOO_DEEP: &str = "E072";
     pub const ATTRIBUTE_ON_PARAMETER: &str = "E073";
+    pub const INVALID_ASYNC: &str = "E074";
+    pub const ASYNC_STATE_CHANGE: &str = "E075";
     pub const MISSING_KEY: &str = "W002";
     pub const UNKNOWN_EVENT: &str = "W003";
     pub const FOREIGN_ATTRIBUTE: &str = "W004";

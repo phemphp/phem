@@ -119,7 +119,7 @@ final class PageDriver implements Driver, StreamDriver
         return true;
     }
 
-    public function dispatch(array $handlers, array $event, array $bound = [], array $stale = [], ?array $item = null, array $feeds = [], array $missing = []): EventResult
+    public function dispatch(array $handlers, array $event, array $bound = [], array $stale = [], ?array $item = null, array $feeds = [], array $missing = [], ?array $call = null): EventResult
     {
         if ('' === $this->signature) {
             throw new \LogicException(\sprintf('The response of "%s" is not a page with a state (status %d): it has no events.', $this->uri, $this->status));
@@ -147,7 +147,13 @@ final class PageDriver implements Driver, StreamDriver
 
         // As the browser: only the signature of a large state, and the state again when the server
         // does not have it. The items of the feeds and the missing components go next to the event.
-        $extra = (null !== $item ? ['item' => $item] : []) + ([] !== $feeds ? ['feeds' => $feeds] : []) + ([] !== $missing ? ['missing' => $missing] : []);
+        $extra = (null !== $item ? ['item' => $item] : []) + ([] !== $feeds ? ['feeds' => $feeds] : []) + ([] !== $missing ? ['missing' => $missing] : []) + (null !== $call ? ['call' => $call] : []);
+        // As the browser: a token of its own for an #[Async] handler, and a timeout that stays in the page.
+        if (isset($event['async'])) {
+            $extra['async'] = bin2hex(random_bytes(12));
+            unset($event['async']);
+        }
+
         $this->stream?->closeAfter($this->closeAfter);
 
         try {
@@ -196,6 +202,12 @@ final class PageDriver implements Driver, StreamDriver
             return EventResult::redirect($this->redirect = $data['redirect'], \is_array($data['events'] ?? null) ? $data['events'] : [], \is_string($data['sender'] ?? null) ? $data['sender'] : null)->withChunks($chunks);
         }
 
+        $calls = self::calls($data['calls'] ?? []);
+        // An #[Async] handler, or a call whose component is not in the page: no HTML and no state.
+        if (!isset($data['signature'])) {
+            return EventResult::unchanged(self::events($data['events'] ?? []), $calls);
+        }
+
         // As the browser: the runs of kept fibers are in the shape before the event, and the
         // response has only the entries of the state that changed.
         [$morphs, $feedStreams] = self::split((string) $data['streams']);
@@ -206,7 +218,7 @@ final class PageDriver implements Driver, StreamDriver
 
         $rendered = \is_array($data['rendered'] ?? null) ? array_values(array_filter($data['rendered'], \is_string(...))) : [];
 
-        return EventResult::updates($updates, self::events($data['events'] ?? []), \is_string($data['sender'] ?? null) ? $data['sender'] : null, true === ($data['clearFiles'] ?? false), $rendered, $feedStreams)->withChunks($chunks);
+        return EventResult::updates($updates, self::events($data['events'] ?? []), \is_string($data['sender'] ?? null) ? $data['sender'] : null, true === ($data['clearFiles'] ?? false), $rendered, $feedStreams, $calls)->withChunks($chunks);
     }
 
     public function closeStreamAfter(?int $chunks): void
@@ -254,7 +266,7 @@ final class PageDriver implements Driver, StreamDriver
      * @param array<string, mixed>              $bound
      * @param list<array{0: string, 1: string}> $files    [field name, path] pairs
      * @param list<string>                      $stale
-     * @param array<string, mixed>              $extra    the items of the feeds, and the missing components (see dispatch())
+     * @param array<string, mixed>              $extra    the items of the feeds, the missing components and the call (see dispatch())
      * @param list<string>                      $uploads  the `_phem_uploads[]` parts (see TestUploads)
      *
      * @return array{0: Response, 1: string} the response and its content
@@ -425,6 +437,25 @@ final class PageDriver implements Driver, StreamDriver
             }
 
             $list[] = ['name' => $event['name'], 'detail' => $event['detail'] ?? null];
+        }
+
+        return $list;
+    }
+
+    /**
+     * The signed calls of `$reply->then()` (see Phem\Controller\EventController).
+     *
+     * @return list<array{handler: string, data: string, signature: string, async?: int}>
+     */
+    private static function calls(mixed $calls): array
+    {
+        $list = [];
+        foreach (\is_array($calls) ? $calls : [] as $call) {
+            if (!\is_array($call) || !\is_string($call['handler'] ?? null) || !\is_string($call['data'] ?? null) || !\is_string($call['signature'] ?? null)) {
+                throw new \UnexpectedValueException('A call of an event answer has no handler, data or signature.');
+            }
+
+            $list[] = ['handler' => $call['handler'], 'data' => $call['data'], 'signature' => $call['signature']] + (\is_int($call['async'] ?? null) ? ['async' => $call['async']] : []);
         }
 
         return $list;

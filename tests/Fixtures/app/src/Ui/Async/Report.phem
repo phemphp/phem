@@ -1,0 +1,197 @@
+<?phem
+
+namespace App\Ui\Async;
+
+use Phem\Attribute\{Async, Component, MapForm, On, Prop, State, Validated};
+use Phem\{Feed, Node, RedirectTo, Reply};
+use Phem\Tests\Fixtures\{ChatMessage, ClosedDates, HandlerCalls, Size};
+use Phem\Tests\Fixtures\Async\{Exports, ReportBuilt};
+use Symfony\Component\HttpFoundation\Request;
+use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
+
+#[Component]
+final class Report extends Exports
+{
+    #[Prop] public int $year;
+
+    #[State] public int $count = 0;
+    #[State] public string $summary = '';
+    #[State] public ?ClosedDates $draft = null;
+
+    public Feed $log;
+
+    public function __construct(private readonly EventDispatcherInterface $events)
+    {
+    }
+
+    public function add(): void
+    {
+        ++$this->count;
+    }
+
+    #[Async]
+    public function generate(Reply $reply): void
+    {
+        HandlerCalls::$calls[] = 'generate';
+        $reply->toast->success('Built');
+        $reply->then($this->show(...), $this->year, 'Sales of '.$this->count);
+        $reply->then($this->add(...));
+    }
+
+    // Any visibility: the page has no handler with it.
+    private function show(int $year, string $summary, Reply $reply): void
+    {
+        HandlerCalls::$calls[] = 'show';
+        $this->summary = $summary.' in '.$year;
+        $reply->announce('Done');
+    }
+
+    #[Async(timeout: 0)]
+    public function typed(Reply $reply): void
+    {
+        $dates = new ClosedDates();
+        $dates->guests = 4;
+        $reply->then($this->keep(...), $dates, Size::Large, null, 1.0, ['a' => [1, null]]);
+    }
+
+    public function keep(ClosedDates $dates, Size $size, ?ClosedDates $none, float $rate, array ...$rest): void
+    {
+        $this->draft = $dates;
+        $this->summary = json_encode([$dates::class, $dates->guests, $size->name, $none, $rate, $rest], \JSON_THROW_ON_ERROR | \JSON_PRESERVE_ZERO_FRACTION);
+    }
+
+    // A normal handler checks first, then the slow method runs.
+    public function start(Reply $reply): void
+    {
+        ++$this->count;
+        $reply->then($this->build(...), 'north');
+    }
+
+    #[Async(timeout: 5)]
+    private function build(string $region, Reply $reply): void
+    {
+        $reply->then($this->show(...), $this->year, $region.' '.$this->count);
+    }
+
+    #[Async]
+    public function session(Request $request, Reply $reply): void
+    {
+        $reply->dispatch('session', ['started' => $request->getSession()->isStarted()]);
+    }
+
+    // phemc does not see the change of another method: the server does.
+    #[Async]
+    public function changes(): void
+    {
+        $this->add();
+    }
+
+    #[Async]
+    public function changesDraft(): void
+    {
+        $this->draftDates();
+    }
+
+    private function draftDates(): void
+    {
+        $this->draft = new ClosedDates();
+    }
+
+    #[Async]
+    public function appends(): void
+    {
+        $this->log->append(new ChatMessage(1, 'reports', 'Built'));
+    }
+
+    #[Async]
+    public function refreshes(Reply $reply): void
+    {
+        $reply->refresh();
+    }
+
+    #[Async]
+    public function clears(Reply $reply): void
+    {
+        $reply->clearFiles();
+    }
+
+    #[Async]
+    public function leaves(): RedirectTo
+    {
+        return new RedirectTo(ReportsPage::class, ['year' => 2027]);
+    }
+
+    #[Async]
+    public function hears(): void
+    {
+        $this->events->dispatch(new ReportBuilt());
+    }
+
+    #[On(ReportBuilt::class)]
+    public function built(): void
+    {
+        ++$this->count;
+    }
+
+    #[Async]
+    public function entity(Reply $reply): void
+    {
+        $reply->then($this->anything(...), new \ArrayObject());
+    }
+
+    public function forever(Reply $reply): void
+    {
+        $reply->then($this->forever(...));
+    }
+
+    #[Async]
+    public function large(Reply $reply): void
+    {
+        $reply->then($this->anything(...), str_repeat('x', 5000));
+    }
+
+    public function anything(mixed $value): void
+    {
+    }
+
+    #[Async]
+    public function form(#[MapForm] ClosedDates $dates, Reply $reply): void
+    {
+        $reply->then($this->show(...), $this->year, 'guests '.$dates->guests);
+    }
+
+    #[Async]
+    public function thenForm(Reply $reply): void
+    {
+        $reply->then($this->form(...));
+    }
+
+    public function render(): Node
+    {
+        return (
+            <div id="report">
+                <button id="add" onClick={{ add }}>{{ count }}</button>
+                <button id="generate" onClick={{ generate }}>Generate</button>
+                <button id="typed" onClick={{ typed }}>Typed</button>
+                <button id="start" onClick={{ start }}>Start</button>
+                <button id="session" onClick={{ session }}>Session</button>
+                <button id="off" onClick={{ generate }} disabled>Off</button>
+                <button id="changes" onClick={{ changes }}>Changes</button>
+                <button id="changesDraft" onClick={{ changesDraft }}>Changes the draft</button>
+                <button id="appends" onClick={{ appends }}>Appends</button>
+                <button id="refreshes" onClick={{ refreshes }}>Refreshes</button>
+                <button id="clears" onClick={{ clears }}>Clears</button>
+                <button id="leaves" onClick={{ leaves }}>Leaves</button>
+                <button id="hears" onClick={{ hears }}>Hears</button>
+                <button id="entity" onClick={{ entity }}>Entity</button>
+                <button id="forever" onClick={{ forever }}>Forever</button>
+                <button id="large" onClick={{ large }}>Large</button>
+                <button id="export" onClick={{ export }}>Export</button>
+                <button id="thenForm" onClick={{ thenForm }}>Then a form</button>
+                <form id="form" onSubmit={{ form }}><input name="guests" /></form>
+                <ul phem:feed={{ log }}>{% for message in log %}<li>{{ message.text }}</li>{% endfor %}</ul>
+                <p id="summary">{{ summary }}</p>
+            </div>
+        );
+    }
+}

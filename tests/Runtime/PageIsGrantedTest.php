@@ -129,6 +129,26 @@ final class PageIsGrantedTest extends TestCase
         self::assertMatchesRegularExpression('#<span id="greeting" data-phem-c="phem[0-9a-f]{12}">Ada 1</span>#', $data['streams'], 'the child mounts again with the user of the event request');
     }
 
+    public function testAnAsyncHandlerRunsWithTheSessionClosedAndTheUserStays(): void
+    {
+        $this->login('Ada');
+        $html = (string) $this->request('GET', '/reports/2026')->getContent();
+        self::assertSame(1, preg_match('/data-phem-state-value="([^"]*)" data-phem-signature-value="([^"]*)"/', $html, $state));
+        self::assertSame(1, preg_match('/<button id="session" data-phem-on-click="([^"]+)"/', $html, $handler));
+
+        $response = $this->event('/reports/2026', [
+            'state' => html_entity_decode($state[1]),
+            'signature' => $state[2],
+            'handler' => $handler[1],
+            'event' => ['type' => 'click'],
+            'async' => '0123456789abcdef01234567',
+        ]);
+
+        self::assertSame(200, $response->getStatusCode(), (string) $response->getContent());
+        self::assertSame([['name' => 'session', 'detail' => ['started' => false]]], json_decode((string) $response->getContent(), true)['events']);
+        self::assertStringContainsString('Ada 0', (string) $this->request('GET', '/granted/me')->getContent(), 'the session still has the user');
+    }
+
     /**
      * Starts a session of a user with HTTP Basic (the password is the name in lowercase), or of
      * no user. The next requests send its cookie, as a browser does after a login.

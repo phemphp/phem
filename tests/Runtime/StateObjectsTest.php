@@ -19,6 +19,7 @@ use Phem\Metadata\ComponentMetadata;
 use Phem\State\StateAccessor;
 use Phem\State\StateObjects;
 use Phem\State\StateRoundTrip;
+use Phem\State\StateTypes;
 use Phem\State\StateValidator;
 use Phem\State\Type\BackedEnumType;
 use Phem\State\Type\ObjectType;
@@ -373,7 +374,7 @@ final class StateObjectsTest extends TestCase
 
     private static function accessor(): StateAccessor
     {
-        return new StateAccessor(new ComponentMetadata(), [new StateValueType(), new BackedEnumType(), new ObjectType(self::objects())]);
+        return new StateAccessor(new ComponentMetadata(), new StateTypes([new StateValueType(), new BackedEnumType(), new ObjectType(self::objects())]));
     }
 
     private static function objects(): StateObjects

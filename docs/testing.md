@@ -197,7 +197,7 @@ $this->visit('/')
 
 ### Check a Handler's Reply Without the Tester
 
-A unit test can call a handler directly. Pass it a `Reply`, then check what it asked for with `refreshes()` and `clearsFiles()`:
+A unit test can call a handler directly. Pass it a `Reply`, then check what it asked for with `refreshes()`, `clearsFiles()` and `calls()`, the methods it passed to `$reply->then()`:
 
 ```php
 $reply = new Reply(new BrowserEventDispatcher());
@@ -233,6 +233,28 @@ $this->mount(ChatBox::class)
 ```
 
 It applies to the next event only.
+
+### Test an Async Handler
+
+An action on an [`#[Async]` handler](events.md#keep-the-page-usable-during-a-slow-handler) also runs the methods it passed to `$reply->then()`, so you can check the final page right away:
+
+```php
+$this->mount(SalesReport::class)
+    ->click('#generate')
+    ->assertSee('Sales rose by 12%');
+```
+
+To test what happens when the user clicks something else in the meantime, call `holdCalls()` first. The methods then wait for `runCalls()`, as they would for a slow handler in the browser:
+
+```php
+$this->mount(SalesReport::class)
+    ->holdCalls()
+    ->click('#generate')
+    ->click('#previous')
+    ->runCalls()
+    ->assertSee('Sales in 2025')
+    ->assertDontSee('Sales rose by 12%');
+```
 
 ### Test a Listener
 

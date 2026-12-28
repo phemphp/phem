@@ -152,7 +152,7 @@ final class ComponentTesterFilesTest extends TestCase
                 return false;
             }
 
-            public function dispatch(array $handlers, array $event, array $bound = [], array $stale = [], ?array $item = null, array $feeds = [], array $missing = []): EventResult
+            public function dispatch(array $handlers, array $event, array $bound = [], array $stale = [], ?array $item = null, array $feeds = [], array $missing = [], ?array $call = null): EventResult
             {
                 $this->files[] = $event['files'] ?? [];
 

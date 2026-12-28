@@ -63,6 +63,11 @@ final class ComponentTester
      */
     private const BROWSER_EVENTS = ['load', 'poll', 'visible'];
 
+    /**
+     * The calls of `$reply->then()` that one action runs at most: more is a call that calls itself.
+     */
+    private const MAX_CALLS = 1000;
+
     private const TEXT_INPUTS = ['text', 'search', 'email', 'url', 'tel', 'password', 'number', 'date', 'time', 'datetime-local', 'month', 'week', 'color', 'range'];
 
     private HTMLDocument $document;
@@ -130,6 +135,13 @@ final class ComponentTester
      * The number of the published updates that the page saw.
      */
     private int $seen;
+    /**
+     * The events of the calls that wait for runCalls(), or null when the calls run with their
+     * action (see holdCalls()).
+     *
+     * @var list<array{0: string, 1: array<string, mixed>, 2: list<Element>}>|null
+     */
+    private ?array $heldCalls = null;
 
     /**
      * @param Browser|null                                                     $browser the browser of a page
@@ -888,6 +900,31 @@ final class ComponentTester
     }
 
     /**
+     * The calls of `$reply->then()` of the next actions wait for runCalls(), as while a slow
+     * #[Async] handler runs in the browser: the page takes other events before its result.
+     *
+     *     $page->holdCalls()->click('#report')->click('#next-year')->runCalls()->assertSee('2027');
+     */
+    public function holdCalls(): self
+    {
+        $this->heldCalls ??= [];
+
+        return $this;
+    }
+
+    /**
+     * Runs the calls that wait since holdCalls(), in their order, on the state that the page has now.
+     */
+    public function runCalls(): self
+    {
+        $calls = $this->heldCalls ?? [];
+        Assert::assertNotSame([], $calls, 'No call of `$reply->then()` waits: call holdCalls() before the action.');
+        $this->heldCalls = null;
+
+        return $this->send(...$calls);
+    }
+
+    /**
      * @return list<string>
      */
     private function streamedTexts(string $target, ?string $in): array
@@ -1003,7 +1040,7 @@ final class ComponentTester
 
     /**
      * Sends events in their order, as the queue of the `phem` Stimulus controller does, and
-     * morphs the components that changed.
+     * morphs the components that changed. The calls of `$reply->then()` go after them.
      *
      * @param array{0: string|list<string>|null, 1: array<string, mixed>, 2?: list<Element>} ...$events handler id (null for `phem:live`, a list for a load), DOM event, and the file inputs whose files it sends
      */
@@ -1019,7 +1056,9 @@ final class ComponentTester
         $byUser = !($first['refresh'] ?? false) && !\in_array($first['type'] ?? null, self::BROWSER_EVENTS, true);
         $texts = $byUser ? AnnounceTexts::of($this->document) : null;
 
-        foreach ($events as $data) {
+        $ran = 0;
+        while ([] !== $events) {
+            $data = array_shift($events);
             [$handler, $event] = $data;
             $bound = array_map(self::boundValue(...), array_map(static fn (array $fields): array => array_column($fields, 0), $this->edited));
             $stale = array_keys($this->stale);
@@ -1027,8 +1066,14 @@ final class ComponentTester
             $feeds = \array_slice($this->feedItems, 0, EventPayload::MAX_FEEDS);
             // As the browser: the item of a feed goes next to the event, not in it.
             $item = $event['item'] ?? null;
-            unset($event['item']);
-            $result = $this->driver->dispatch(null === $handler ? [] : (array) $handler, $event, $bound, $stale, $item, $feeds, $this->missing());
+            $call = $event['call'] ?? null;
+            // An #[Async] handler renders nothing: the changes of the pushes stay for the next event.
+            if (isset($event['async'])) {
+                $stale = $feeds = [];
+            }
+
+            unset($event['item'], $event['call']);
+            $result = $this->driver->dispatch(null === $handler ? [] : (array) $handler, $event, $bound, $stale, $item, $feeds, $this->missing(), $call);
             $this->status = $result->status;
             $this->redirect = $result->redirect;
             $this->reload = $result->reload;
@@ -1058,6 +1103,24 @@ final class ComponentTester
                 }
 
                 break;
+            }
+
+            $calls = self::callEvents($result->calls, $event['type'], $data[2] ?? []);
+            $ran += \count($calls);
+            if ($ran > self::MAX_CALLS) {
+                throw new \LogicException(\sprintf('An action ran more than %d calls of `$reply->then()`: does `%s` call itself?', self::MAX_CALLS, implode('`, `', (array) $handler)));
+            }
+
+            if (null !== $this->heldCalls) {
+                array_push($this->heldCalls, ...$calls);
+            } else {
+                array_push($events, ...$calls);
+            }
+
+            if ($result->unchanged) {
+                array_push($this->dispatched, ...$result->dispatched);
+
+                continue;
             }
 
             $this->stale = array_diff_key($this->stale, array_flip($stale));
@@ -1095,6 +1158,27 @@ final class ComponentTester
         }
 
         return $this;
+    }
+
+    /**
+     * The events of the calls of an answer, as the browser makes them (see runCalls() in
+     * assets/src/phem_controller.js).
+     *
+     * @param list<array{handler: string, data: string, signature: string, async?: int}> $calls
+     * @param string                                                                     $type  the type of the event that made them
+     * @param list<Element>                                                              $files the file inputs of this event
+     *
+     * @return list<array{0: string, 1: array<string, mixed>, 2: list<Element>}>
+     */
+    private static function callEvents(array $calls, string $type, array $files): array
+    {
+        $type = \in_array($type, self::BROWSER_EVENTS, true) ? $type : 'then';
+
+        return array_map(static fn (array $call): array => [
+            $call['handler'],
+            ['type' => $type, 'call' => ['data' => $call['data'], 'signature' => $call['signature']]] + (isset($call['async']) ? ['async' => $call['async']] : []),
+            $files,
+        ], $calls);
     }
 
     /**
@@ -1434,7 +1518,8 @@ final class ComponentTester
             return null;
         }
 
-        $handler = (string) $element->getAttribute('data-phem-on-'.('input' === $type && !$element->hasAttribute('data-phem-on-input') ? 'change' : $type));
+        $name = 'input' === $type && !$element->hasAttribute('data-phem-on-input') ? 'change' : $type;
+        $handler = (string) $element->getAttribute('data-phem-on-'.$name);
 
         // A submit, a change or a click of an element in a form sends the fields of the form. The
         // change and the click send the touched fields too, and only the submit sends the files.
@@ -1461,6 +1546,10 @@ final class ComponentTester
         $feed = $item?->parentElement;
         if (null !== $item && null !== $feed && $feed->hasAttribute('data-phem-feed')) {
             $event['item'] = ['feed' => $feed->id, 'token' => (string) $item->getAttribute('data-phem-item')];
+        }
+
+        if ($element->hasAttribute('data-phem-async-'.$name)) {
+            $event['async'] = (int) $element->getAttribute('data-phem-async-'.$name);
         }
 
         return [$handler, $event, $inputs];

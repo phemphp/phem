@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace Phem\Rendering;
 
+use Phem\Async\ThenCall;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 
 /**
@@ -30,6 +31,9 @@ final class EventOutcome
      * @param string|null     $html       the HTML of the page, after a render of the full page
      * @param StaleState|null $stale      the state that does not fit its class, for a reload
      * @param list<Tree>      $rounds     the trees of the rounds of listeners, in their order
+     * @param list<ThenCall>  $calls      the methods that run after the event (see Phem\Reply::then())
+     * @param bool            $async      whether an #[Async] handler ran: the page did not render again
+     * @param bool            $dropped    whether the page does not have the component of a call any more
      */
     private function __construct(
         public readonly bool $reload = false,
@@ -39,6 +43,9 @@ final class EventOutcome
         public readonly ?string $html = null,
         public readonly ?StaleState $stale = null,
         public readonly array $rounds = [],
+        public readonly array $calls = [],
+        public readonly bool $async = false,
+        public readonly bool $dropped = false,
     ) {
     }
 
@@ -59,12 +66,32 @@ final class EventOutcome
     }
 
     /**
-     * @param list<string> $warnings
-     * @param string|null  $html     the HTML of the page, after a render of the full page
+     * @param list<string>   $warnings
+     * @param string|null    $html     the HTML of the page, after a render of the full page
+     * @param list<ThenCall> $calls
      */
-    public static function rendered(array $warnings = [], bool $clearFiles = false, ?string $html = null): self
+    public static function rendered(array $warnings = [], bool $clearFiles = false, ?string $html = null, array $calls = []): self
     {
-        return new self(warnings: $warnings, clearFiles: $clearFiles, html: $html);
+        return new self(warnings: $warnings, clearFiles: $clearFiles, html: $html, calls: $calls);
+    }
+
+    /**
+     * An #[Async] handler ran (see AsyncRunner).
+     *
+     * @param list<ThenCall> $calls
+     */
+    public static function async(array $calls): self
+    {
+        return new self(calls: $calls, async: true);
+    }
+
+    /**
+     * The component of a call of Phem\Reply::then() is not in the page any more: the method does
+     * not run.
+     */
+    public static function dropped(): self
+    {
+        return new self(dropped: true);
     }
 
     /**
@@ -77,7 +104,7 @@ final class EventOutcome
             return $next;
         }
 
-        return new self(warnings: [...$this->warnings, ...$next->warnings], clearFiles: $this->clearFiles || $next->clearFiles, html: $next->html ?? $this->html, rounds: [...$this->rounds, $tree]);
+        return new self(warnings: [...$this->warnings, ...$next->warnings], clearFiles: $this->clearFiles || $next->clearFiles, html: $next->html ?? $this->html, rounds: [...$this->rounds, $tree], calls: [...$this->calls, ...$next->calls]);
     }
 
     /**

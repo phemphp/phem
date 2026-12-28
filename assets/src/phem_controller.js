@@ -35,6 +35,8 @@ import { TabSync } from "./phem_tab_sync.js"
 import { dispatchEarlyEvents, takeEarlyEvents } from "./phem_early_events.js"
 import { keepFlash, takeFlash } from "./phem_flash.js"
 import { UPLOAD_MODES, UploadFailed, sendXhr, upload } from "./phem_upload.js"
+// The events of the #[Async] handlers run beside the queue.
+import { asyncTimeout, AsyncSlots, endSender, holdToast, startSender } from "./phem_async_events.js"
 // The answer of a #[Streamed] handler (see Phem\Http\EventStream).
 import { IdleTimeout, isEventStream, readFrames, StreamTargets } from "./phem_event_stream.js"
 
@@ -111,6 +113,10 @@ const UPLOAD_CONCURRENCY = 3
 // page waits, so a longer wait (a maintenance of an hour) fails the event at once.
 const MAX_RETRY_AFTER = 30000
 
+// The time in ms of a try of an #[Async] event after which a failure is final: the slow handler
+// was probably running (a proxy that stops to wait), and a new try would run it a second time.
+const ASYNC_RETRY = 5000
+
 // The longest wait in ms of the browser events of a redirect for a lazy `phem-toast` controller
 // (see showFlash()).
 const FLASH_WAIT = 3000
@@ -159,6 +165,13 @@ function formOf(el) {
 // its form, the field is a text field, and the field has no `phem:live` (it sends its own events).
 function formTakesKeys(el, field) {
   return el instanceof HTMLFormElement && isTextLike(field) && !field.hasAttribute("data-phem-live")
+}
+
+// Whether a `phem:cancel` click stopped a job, or a job whose handler made its call.
+function isCancelled(job) {
+  for (let each = job; each; each = each.parent) if (each.cancelled) return true
+
+  return false
 }
 
 // The error of an event that waited for the connection when its page left: the offline queue
@@ -1217,8 +1230,10 @@ export default class PhemController extends Controller {
     // All the events in the queue, also the events of the browser: a `phem:cancel` click stops
     // them (see cancelEvents()).
     this.queued = new Set()
-    // The job that runs now (see waitOnline()).
+    // The job of the queue that runs now (see saveOfflineQueue()).
     this.runningJob = null
+    // The events of the #[Async] handlers start in a turn of the queue, and run beside it.
+    this.asyncSlots = new AsyncSlots((start) => (this.queue = this.queue.then(start)))
     this.offlineQueue = this.offlineQueueValue && OfflineQueue.supported() ? new OfflineQueue() : null
     // The events that an earlier load of this page did not send go first (see replayOfflineQueue()).
     if (this.offlineQueue) this.queue = this.offlineQueue.take(withoutHash(this.pageUrl()), this.offlineQueueMaxAgeValue, inModalRoute(this.element)).then(
@@ -1917,7 +1932,13 @@ export default class PhemController extends Controller {
     if (senders.has(sender ?? "")) return false
 
     try {
-      toasts.push({ detail: JSON.parse(stream.getAttribute("data-phem-toast")), targets: stream.getAttribute("targets"), sender })
+      const toast = { detail: JSON.parse(stream.getAttribute("data-phem-toast")), targets: stream.getAttribute("targets"), sender }
+      const show = () => {
+        this.toasts.push({ ...toast, after: this.refreshing })
+        this.showToasts()
+      }
+      // The #[Async] handler of the toast still runs: its answer has the toast too.
+      if (!holdToast(sender, show)) toasts.push(toast)
     } catch (e) {
       console.error("[phem] A pushed toast has no valid detail.", e)
     }
@@ -2488,6 +2509,8 @@ export default class PhemController extends Controller {
     const id = ++this.lastId
     const send = (ids) => this.enqueue(el, attr, handler, payload, ids, end)
     const wait = this.timing(el, type)
+    const timeout = asyncTimeout(el, attr)
+    if (timeout !== null) payload.async = timeout
     this.notify(el, handler, "queue", { id, type })
 
     if (wait) {
@@ -2504,9 +2527,13 @@ export default class PhemController extends Controller {
   // live events of a group of bound fields (the checkboxes of a list) count as the events of its
   // first field: a "select all" that changes 100 checkboxes sends one event.
   // `end(ok)` runs at the end of the event, after its update, also when it failed (ok is false).
-  // `replay` is the event of an earlier load of the page (see replayOfflineQueue()).
-  enqueue(el, attr, handler, payload, ids = new Set(), end = null, replay = null) {
-    const coalesce = !replay && COALESCED_EVENTS.has(payload.type)
+  // `replay` is the event of an earlier load of the page (see replayOfflineQueue()), and `parent`
+  // the job whose handler made the call of the event (see runCalls()).
+  //
+  // An event with `payload.async` (the handler is #[Async]) starts in its turn, but the events
+  // after it do not wait for its end (see AsyncSlots). A replay keeps the order of its events.
+  enqueue(el, attr, handler, payload, ids = new Set(), end = null, replay = null, parent = null) {
+    const coalesce = !replay && !parent && COALESCED_EVENTS.has(payload.type)
     const group = payload.live ? (this.boundFields(handler)[0] ?? el) : el
     const waiting = coalesce ? (this.waiting.get(group) ?? new Map()) : null
     const old = waiting?.get(attr)
@@ -2527,7 +2554,7 @@ export default class PhemController extends Controller {
     // `bound` is the bound values of the event: from the time the browser went offline for an
     // event that waits, so the values that the user types later go with the later events.
     // `abort` stops the request of the event (see cancelEvents()).
-    const job = { el, handler, payload, ids, ends: end ? [end] : [], bound: replay?.bound ?? null, offline: false, left: false, replay, abort: new AbortController(), cancelled: false }
+    const job = { el, handler, payload, ids, ends: end ? [end] : [], bound: replay?.bound ?? null, offline: false, left: false, replay, parent, abort: new AbortController(), cancelled: false }
     this.queued.add(job)
     let ok = false
     if (coalesce) {
@@ -2543,62 +2570,97 @@ export default class PhemController extends Controller {
     }
 
     const upload = payload.files ? { progress: 0 } : null
-    const done = this.startLoading(el, handler, upload)
+    const beside = payload.async !== undefined && !replay
+    // The component of an #[Async] handler stays usable: only the element of the event is busy.
+    const done = this.startLoading(el, handler, upload, beside ? (parent ? [] : [el]) : undefined)
     // After formFields(): a disabled control is not in the form data.
-    const unlock = payload.type === "submit" && el instanceof HTMLFormElement ? this.lockForm(el) : el.hasAttribute("data-phem-lock") ? this.lockTrigger(el) : () => {}
+    const unlock = parent ? () => {} : payload.type === "submit" && el instanceof HTMLFormElement ? this.lockForm(el) : el.hasAttribute("data-phem-lock") ? this.lockTrigger(el) : () => {}
     const onProgress = upload && ((loaded, total) => this.uploadProgress(el, handler, payload.files, upload, loaded, total))
 
     // The run of the root when the event joins the queue: a visit that keeps the layout starts
     // another run (see connect()), and the events of the page before it do not run.
     const run = this.run
-    this.queue = this.queue
-      .then(() => {
-        if (waiting?.get(attr) === job) {
-          waiting.delete(attr)
-          if (!waiting.size) this.waiting.delete(group)
-        }
+    const start = (release = () => {}) => {
+      if (waiting?.get(attr) === job) {
+        waiting.delete(attr)
+        if (!waiting.size) this.waiting.delete(group)
+      }
 
-        // The page left with the event in the offline queue (see disconnect()), a visit kept the
-        // layout (another run), or the server did not take an earlier event of the same replay.
-        if (job.left || run !== this.run || job.replay?.segment.dropped) return
+      // The page left with the event in the offline queue (see disconnect()), a visit kept the
+      // layout (another run), or the server did not take an earlier event of the same replay.
+      if (job.left || run !== this.run || job.replay?.segment.dropped) return
 
-        // A `phem:cancel` click stopped the event while it waited: it does not go.
-        if (job.cancelled) {
-          this.notify(el, job.handler, "drop", { ids: [...job.ids] })
-          return
-        }
+      // A `phem:cancel` click stopped the event while it waited: it does not go.
+      if (isCancelled(job)) {
+        this.notify(el, job.handler, "drop", { ids: [...job.ids] })
+        return
+      }
 
-        // An event that waited for an event that redirected: the page leaves, and the event would
-        // run on the server again (a second click on "Pay" while the first one runs).
-        if (this.leaving) {
-          this.notify(el, job.handler, "drop", { ids: [...job.ids] })
-          return
-        }
+      // An event that waited for an event that redirected: the page leaves, and the event would
+      // run on the server again (a second click on "Pay" while the first one runs).
+      if (this.leaving) {
+        this.notify(el, job.handler, "drop", { ids: [...job.ids] })
+        return
+      }
 
-        if (job.replay?.first) this.startReplay(job.replay.segment)
+      if (job.replay?.first) this.startReplay(job.replay.segment)
 
-        this.runningJob = job
-        const options = { bound: job.bound, replay: job.replay?.segment ?? null, job }
+      const options = { bound: job.bound, replay: job.replay?.segment ?? null, job, release }
+      const onDone = (result) => (ok = result)
+      // The locks of an #[Async] event stay to its end: its answer does not render the page.
+      if (beside) return this.sendNow(el, job.handler, job.payload, () => {}, onProgress, job.ids, onDone, options)
 
-        return this.send(el, job.handler, job.payload, unlock, onProgress, job.ids, (result) => (ok = result), options)
-      })
-      .catch((e) => {
-        ok = false
-        console.error("[phem]", e)
-      })
-      .finally(() => {
-        this.queued.delete(job)
-        if (this.runningJob === job) this.runningJob = null
-        if (job.replay) {
-          job.replay.segment.done++
-          if (ok) job.replay.segment.sent++
-        }
+      this.runningJob = job
 
-        if (this.jobs.delete(job)) this.saveOfflineQueue()
-        unlock()
-        done()
-        for (const end of job.ends) end(ok)
-      })
+      return this.send(el, job.handler, job.payload, unlock, onProgress, job.ids, onDone, options)
+    }
+
+    const settle = (sent) =>
+      sent
+        .catch((e) => {
+          ok = false
+          console.error("[phem]", e)
+        })
+        .finally(() => {
+          this.queued.delete(job)
+          if (this.runningJob === job) this.runningJob = null
+          if (job.replay) {
+            job.replay.segment.done++
+            if (ok) job.replay.segment.sent++
+          }
+
+          if (this.jobs.delete(job)) this.saveOfflineQueue()
+          unlock()
+          done()
+          for (const end of job.ends) end(ok)
+        })
+
+    if (!beside) {
+      this.queue = settle(this.queue.then(() => start()))
+      return
+    }
+
+    const slots = this.asyncSlots
+    this.queue = this.queue.then(() => {
+      settle(slots.run(handler, start))
+    })
+  }
+
+  // Sends the calls of `$reply->then()` of the answer of `job`: each one is an event of the
+  // queue, or beside it when its method is #[Async]. Resolves at the end of all of them, with
+  // false when one failed. A call of an event of the browser (a poll) has its type: it does not
+  // scroll the page, and does not count as an action of the user.
+  async runCalls(job, calls = []) {
+    const { type, fileInputs } = job.payload
+    const ends = calls.map(
+      ({ handler, async, data, signature }) =>
+        new Promise((end) => {
+          const payload = { type: BROWSER_EVENTS.has(type) ? type : "then", call: { data, signature }, ...(async === undefined ? {} : { async }), ...(fileInputs ? { fileInputs } : {}) }
+          this.enqueue(this.componentRoot(handler), "data-phem-then", handler, payload, new Set(), end, null, job)
+        }),
+    )
+
+    return (await Promise.all(ends)).every(Boolean)
   }
 
   // The events of these jobs wait for the connection: they go in the offline queue. A job that
@@ -2839,9 +2901,9 @@ export default class PhemController extends Controller {
     }
   }
 
-  // Shows the loading state of an event after the delay. Returns the function that ends it.
-  startLoading(el, handler, upload = null) {
-    const targets = new Set([el, componentOf(el) ?? this.element])
+  // Shows the loading state of an event after the delay, on its element and its component (or on
+  // `targets`). Returns the function that ends it.
+  startLoading(el, handler, upload = null, targets = new Set([el, componentOf(el) ?? this.element])) {
     const event = { handler, el, upload }
     let shown = false
 
@@ -2897,14 +2959,15 @@ export default class PhemController extends Controller {
   // `phem:cancel={{ ask }}`: stops the `ask` events of the scope of the element. An event that
   // runs stops its request: the next `append()` of the handler throws Phem\StreamClosed on the
   // server, the `phem:stream` elements get their content back, and `phem:done` has
-  // `cancelled: true`. An event that waits in the queue does not go (`phem:drop`).
+  // `cancelled: true`. An event that waits in the queue does not go (`phem:drop`), and so do the
+  // calls of the event (see runCalls()).
   cancelEvents(el) {
     const scope = el.getAttribute("data-phem-cancel")
     if (!scope) return
 
     let saved = false
     for (const job of this.queued) {
-      if (job.cancelled || !this.inScope(el, scope, job.handler, job.el)) continue
+      if (job.cancelled || !(isCancelled(job) || this.inScope(el, scope, job.handler, job.el))) continue
 
       job.cancelled = true
       job.abort.abort(new DOMException("The user stopped the event.", "AbortError"))
@@ -3038,10 +3101,18 @@ export default class PhemController extends Controller {
     }
   }
 
-  // `onDone(ok)` gets the result of the `phem:done` of the event.
-  async sendNow(el, handler, event, beforeRender, onProgress, ids, onDone, { bound: sentBound = null, replay = null, job = null } = {}) {
+  // `onDone(ok)` gets the result of the `phem:done` of the event. A call whose component left the
+  // page is not a failure of the event that made it. `release()` gives the place of an #[Async]
+  // event back (see AsyncSlots).
+  async sendNow(el, handler, event, beforeRender, onProgress, ids, onDone, { bound: sentBound = null, replay = null, job = null, release = () => {} } = {}) {
+    // The event of an #[Async] handler: its answer has no state and no HTML.
+    const async = event.async !== undefined ? { timeout: event.async * 1000, token: startSender() } : null
     const notify = (name, detail = {}) => {
-      if (name === "done") onDone?.(detail.ok === true)
+      if (name === "done") {
+        onDone?.(detail.ok === true || detail.dropped === true)
+        if (async) endSender(async.token, detail.ok === true)
+      }
+
       this.notify(el, handler, name, { ids: [...ids], ...detail })
     }
     // The run of the root when the event starts: a visit with a persistent layout starts a new
@@ -3074,10 +3145,11 @@ export default class PhemController extends Controller {
       return
     }
 
-    // The stale components when the event starts: the server renders them again.
-    const stale = [...this.stale]
+    // The stale components when the event starts: the server renders them again. Not after an
+    // #[Async] handler: they stay for the next event.
+    const stale = async ? [] : [...this.stale]
     if (stale.length) event = { ...event, stale }
-    const feeds = this.feedItems.slice(0, MAX_FEEDS)
+    const feeds = async ? [] : this.feedItems.slice(0, MAX_FEEDS)
     if (feeds.length) event = { ...event, feeds }
     notify("send")
 
@@ -3085,11 +3157,14 @@ export default class PhemController extends Controller {
     const failed = (status) => notify("done", { ok: false, status })
     let response
     try {
-      response = await this.fetchEvent(handler, event, bound, onProgress, job?.abort.signal ?? null)
+      response = await this.fetchEvent(handler, event, bound, { onProgress, cancel: job?.abort.signal ?? null, async, job })
     } catch (e) {
       beforeRender()
       // The next load of the page sends the event (see disconnect()).
-      if (e instanceof PageLeft) return
+      if (e instanceof PageLeft) {
+        if (async) endSender(async.token, false)
+        return
+      }
 
       // A `phem:cancel` click stopped the request: no error message.
       if (job?.cancelled) {
@@ -3257,6 +3332,13 @@ export default class PhemController extends Controller {
     targets?.end()
     this.hideError()
 
+    // A call of `$reply->then()` whose component is not in the page any more.
+    if (data.dropped) {
+      notify("drop")
+      notify("done", { ok: false, status: response.status, dropped: true })
+      return
+    }
+
     // A handler that cleared the history (`$reply->clearHistory()`): the header stays when a
     // `Clear-Site-Data` header drops the cookie.
     receiveHistoryToken(response.headers.get("X-Phem-Clear-History"), Boolean(data.redirect))
@@ -3278,7 +3360,7 @@ export default class PhemController extends Controller {
       // each `phem:send` gets its `phem:done`.
       this.leaving = true
       // Before the pushes that wait for this event: the page that leaves does not show its toasts.
-      rememberSender(data.sender)
+      rememberSender(async?.token ?? data.sender)
       this.announceEvent(handler, event, data)
       notify("done", { ok: true, status: response.status, redirect: url.href })
       if (changesData(handler, event)) dropPrefetched()
@@ -3301,6 +3383,26 @@ export default class PhemController extends Controller {
     }
 
     this.announceEvent(handler, event, data)
+
+    if (async) {
+      endSender(async.token, true)
+      rememberSender(async.token)
+      notify("receive")
+      if (changesData(handler, event)) dropPrefetched()
+      this.dispatchEvents(handler, data.events)
+
+      // The offline queue keeps the calls from now, and not the event that made them.
+      if (this.jobs.delete(job)) this.saveOfflineQueue()
+      const calls = this.runCalls(job, data.calls)
+      release()
+
+      // The calls of a replay go after it: its events hold the queue. The page shows the state of
+      // now, so it renders the state of the replay with a refresh.
+      if (replay && this.stale.size) this.scheduleRefresh()
+      const ok = replay ? true : await calls
+      notify("done", job.cancelled ? { ok: false, status: null, cancelled: true } : { ok, status: response.status })
+      return
+    }
 
     for (const id of stale) this.stale.delete(id)
     this.feedItems.splice(0, feeds.length)
@@ -3359,6 +3461,7 @@ export default class PhemController extends Controller {
     }
     // The render of the answer failed: the event ends as an event that the server did not take.
     const renderFailed = (e) => {
+      if (job) this.runCalls(job, data.calls)
       this.sentBound = null
       this.sentForm = null
       failed(response.status)
@@ -3382,8 +3485,8 @@ export default class PhemController extends Controller {
       else preloadLinks(this.element)
 
       // After the morph, so a listener sees the new page.
-      const target = this.componentRoot(handler)
-      for (const { name, detail } of data.events ?? []) target.dispatchEvent(new CustomEvent(`phem:${name}`, { detail, bubbles: true }))
+      this.dispatchEvents(handler, data.events)
+      if (job) this.runCalls(job, data.calls)
       notify("done", { ok: true, status: response.status })
 
       // The morph can show a new boundary (also in the children of a boundary that loaded), and
@@ -3429,6 +3532,12 @@ export default class PhemController extends Controller {
     if (data.rendered && this.source && this.source.readyState === EventSource.OPEN) return
 
     this.tabSync.announce()
+  }
+
+  // Dispatches the browser events of an answer on the component of its handler.
+  dispatchEvents(handler, events = []) {
+    const target = this.componentRoot(handler)
+    for (const { name, detail } of events) target.dispatchEvent(new CustomEvent(`phem:${name}`, { detail, bubbles: true }))
   }
 
   // Dispatches `phem:<name>` (`queue`, `send`, `receive` or `done`) for an event, with the `handler` id and `detail`.
@@ -3580,12 +3689,12 @@ export default class PhemController extends Controller {
   // Uploads the files with an upload mode before the event, a few at a time (see
   // phem_upload.js), with the retries of the events. The event sends their tokens in the place of
   // the files.
-  async uploadFirst(event, onProgress) {
+  async uploadFirst(event, onProgress, job) {
     const total = event.files.reduce((sum, [, file]) => sum + file.size, 0)
     const files = event.files.filter(([, , mode]) => mode)
     const loaded = files.map(() => 0)
     const uploads = []
-    const options = { retries: this.retriesValue, retryDelay: this.retryDelayValue, waitOnline: () => this.waitOnline() }
+    const options = { retries: this.retriesValue, retryDelay: this.retryDelayValue, waitOnline: () => this.waitOnline(job) }
     const report = (i, bytes) => {
       loaded[i] = bytes
       onProgress?.(loaded.reduce((sum, n) => sum + n, 0), total)
@@ -3607,10 +3716,12 @@ export default class PhemController extends Controller {
   // Posts the event with only the signature of a large state. When the server does not have the
   // state (a 409 with `{"state": "required"}`), posts it again with the state. A small state (see
   // `stateInline`) and an event with files always go with the event.
-  async fetchEvent(handler, event, bound = {}, onProgress = null, cancel = null) {
+  // `options.async` is the token and the timeout of the event of an #[Async] handler, and
+  // `options.job` the event in the queue (see enqueue()).
+  async fetchEvent(handler, event, bound = {}, { onProgress = null, cancel = null, async = null, job = null } = {}) {
     if (event.files?.some(([, , mode]) => mode)) {
       try {
-        event = await this.uploadFirst(event, onProgress)
+        event = await this.uploadFirst(event, onProgress, job)
       } catch (e) {
         // The server did not take a file: the event fails with the response of the upload.
         if (e instanceof UploadFailed) return e.response
@@ -3625,29 +3736,32 @@ export default class PhemController extends Controller {
     }
 
     const withState = Boolean(event.files?.length || event.uploads?.length) || this.state.length < this.stateInlineValue
-    const response = await this.fetchWithRetry(handler, event, bound, onProgress, withState, cancel)
+    // The same page in the second request: another event can end during the first one of an
+    // #[Async] event, and the handler works on the page that it started with.
+    const page = { state: this.state, signature: this.signature, missing: missingComponents(this.state, this.element) }
+    const response = await this.fetchWithRetry(handler, event, bound, { page, onProgress, withState, cancel, async, job })
     if (withState || response.status !== 409) return response
 
     const data = await response.clone().json().catch(() => null)
     if (data?.state !== "required") return response
 
-    return this.fetchWithRetry(handler, event, bound, onProgress, true, cancel)
+    return this.fetchWithRetry(handler, event, bound, { page, onProgress, withState: true, cancel, async, job })
   }
 
   // Posts the event. Sends it again after a network error, a 502 or a 503, with a longer wait
   // each time. The last try returns its response, or throws its network error. An event with
   // files goes with XHR when `onProgress` wants the progress of the upload. The `cancel` signal
-  // stops the request (see cancelEvents()).
-  async fetchWithRetry(handler, event, bound, onProgress, withState, cancel = null) {
+  // stops the request (see cancelEvents()). `page` is the state of the page, its signature and
+  // its missing components.
+  async fetchWithRetry(handler, event, bound, { page, onProgress = null, withState, cancel = null, async = null, job = null }) {
     // The file inputs stay in the page (see clearFiles()).
-    const { files = [], uploads = [], uploadTotal, fileInputs, stale = [], loads = null, item = null, feeds = [], ...data } = event
+    const { files = [], uploads = [], uploadTotal, fileInputs, stale = [], loads = null, item = null, feeds = [], async: _timeout, call = null, ...data } = event
 
     // A `phem:live` event has no handler: the server only sets the bound values. A refresh has
     // no handler either: the server renders the stale components. A load of many boundaries has
     // the list of their handlers.
-    const state = withState ? { state: this.state } : {}
-    const missing = missingComponents(this.state, this.element)
-    const json = JSON.stringify({ ...state, signature: this.signature, handler: data.live ? null : (loads ?? handler), event: data, bound, ...(stale.length ? { stale } : {}), ...(missing.length ? { missing } : {}), ...(item ? { item } : {}), ...(feeds.length ? { feeds } : {}) })
+    const { signature, missing } = page
+    const json = JSON.stringify({ ...(withState ? { state: page.state } : {}), signature, handler: data.live ? null : (loads ?? handler), event: data, bound, ...(stale.length ? { stale } : {}), ...(missing.length ? { missing } : {}), ...(item ? { item } : {}), ...(feeds.length ? { feeds } : {}), ...(async ? { async: async.token } : {}), ...(call ? { call } : {}) })
 
     // An event with files is not compressed: the files are most of the body.
     const multipart = files.length > 0 || uploads.length > 0
@@ -3660,7 +3774,7 @@ export default class PhemController extends Controller {
     for (let attempt = 0; ; attempt++) {
       // A try does not start while the browser is offline: the request cannot leave, so the wait
       // does not count as a try.
-      while (!navigator.onLine) await this.waitOnline()
+      while (!navigator.onLine) await this.waitOnline(job)
 
       let response = null
       let error = null
@@ -3681,7 +3795,9 @@ export default class PhemController extends Controller {
 
       // The timeout counts the time with no part of the answer: a stream restarts it (see
       // readStream()).
-      const idle = !files.length && this.timeoutValue > 0 ? new IdleTimeout(this.timeoutValue, cancel) : null
+      const timeoutMs = async ? async.timeout : this.timeoutValue
+      const idle = !files.length && timeoutMs > 0 ? new IdleTimeout(timeoutMs, cancel) : null
+      const startedAt = performance.now()
       try {
         // The URL of the page of this root: always the same origin (the URL of the browser, or the
         // URL of a same-origin link, see phem_modal_route.js).
@@ -3703,8 +3819,8 @@ export default class PhemController extends Controller {
 
       const retryAfter = Number.parseInt(response?.headers.get("Retry-After") ?? "", 10) * 1000
       // A try with no answer in time is not tried again: the server can still run the handler.
-      const timeout = error?.name === "TimeoutError"
-      const temporary = (error !== null && !timeout) || response.status === 502 || response.status === 503
+      const timeout = error?.name === "TimeoutError" || (async !== null && performance.now() - startedAt > ASYNC_RETRY)
+      const temporary = !timeout && (error !== null || response.status === 502 || response.status === 503)
       if (!temporary || attempt >= this.retriesValue || retryAfter > MAX_RETRY_AFTER) {
         if (error) throw error
         return response
@@ -3725,8 +3841,7 @@ export default class PhemController extends Controller {
 
   // Waits until the browser is online. The event that waits goes in the offline queue. It throws
   // PageLeft when the page left with it (see disconnect()).
-  async waitOnline() {
-    const job = this.runningJob
+  async waitOnline(job) {
     if (job) this.goOffline([job])
     await new Promise((resolve) => window.addEventListener("online", resolve, { once: true }))
     if (job?.left) throw new PageLeft("the page left: the next load of the page sends the event")

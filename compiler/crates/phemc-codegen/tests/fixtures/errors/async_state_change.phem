@@ -1,0 +1,19 @@
+<?phem // expect: E075
+use Phem\Attribute\{Async, Component, State};
+use Phem\Node;
+#[Component]
+final class Report
+{
+    #[State] public string $summary = '';
+
+    #[Async]
+    public function generate(): void
+    {
+        $this->summary = 'Sales rose';
+    }
+
+    public function render(): Node
+    {
+        return <button onClick={{ generate }}>{{ summary }}</button>;
+    }
+}

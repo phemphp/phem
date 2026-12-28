@@ -3280,6 +3280,13 @@ describe("<Suspense>", () => {
       </div>
       <template data-phem-for="b1"><p data-phem-c="b1">Rows 3</p></template>
       ${end}`
+  // The end of the stream reached the controller, and it took the early events: an event that it
+  // sends for them is on its way after the next task.
+  const streamEnded = async () => {
+    await vi.waitFor(() => expect(document.querySelector("template[data-phem-root-state]")).toBeNull())
+    if (window.phemEarlyEvents?.mock) await vi.waitFor(() => expect(window.phemEarlyEvents).toHaveBeenCalled())
+    await new Promise((resolve) => setTimeout(resolve, 0))
+  }
   const STREAM_END = `<template data-phem-root-state data-phem-state-value="{}" data-phem-signature-value="s9"></template>`
 
   it("sends the events of the user that came while the page streamed, in their order", async () => {
@@ -3308,7 +3315,7 @@ describe("<Suspense>", () => {
   it("drops an early event whose element left with the fallback of its boundary", async () => {
     document.body.innerHTML = streamedPage(STREAM_END)
     keepEarlyEvents(["#cancel", new MouseEvent("click", { bubbles: true, cancelable: true })])
-    await new Promise((resolve) => setTimeout(resolve, 10))
+    await streamEnded()
 
     expect(document.querySelector("[data-phem-c=b1]").textContent).toBe("Rows 3")
     expect(window.phemEarlyEvents).toHaveBeenCalledTimes(1)
@@ -3321,7 +3328,7 @@ describe("<Suspense>", () => {
     form.append(document.querySelector("phem-suspense"))
     const submitter = Object.assign(document.getElementById("cancel"), { name: "then", value: "delete" })
     keepEarlyEvents(["form", new SubmitEvent("submit", { bubbles: true, cancelable: true, submitter })])
-    await new Promise((resolve) => setTimeout(resolve, 10))
+    await streamEnded()
 
     expect(submitter.isConnected).toBe(false)
     expect(form.isConnected).toBe(true)
@@ -3334,7 +3341,7 @@ describe("<Suspense>", () => {
     onTestFinished(() => error.mockRestore())
     document.body.innerHTML = streamedPage(`<template data-phem-root-state data-phem-stream-error></template>`)
     keepEarlyEvents(["#star", new MouseEvent("click", { bubbles: true, cancelable: true })])
-    await new Promise((resolve) => setTimeout(resolve, 10))
+    await streamEnded()
 
     expect(window.phemEarlyEvents).toHaveBeenCalledTimes(1)
     expect(document.querySelector("[aria-busy], .phem-loading")).toBeNull()
@@ -3360,7 +3367,7 @@ describe("<Suspense>", () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => {})
     onTestFinished(() => error.mockRestore())
     document.body.innerHTML = streamedPage(`<template data-phem-root-state data-phem-stream-error></template>`)
-    await new Promise((resolve) => setTimeout(resolve, 10))
+    await streamEnded()
     const form = document.querySelector("form")
     const button = form.querySelector("button")
     expect(document.querySelector(".phem-error")).toBeNull()
@@ -3393,9 +3400,9 @@ describe("<Suspense>", () => {
     document.documentElement.setAttribute("data-turbo-preview", "")
     onTestFinished(() => document.documentElement.removeAttribute("data-turbo-preview"))
     document.body.innerHTML = streamedPage(STREAM_END)
-    await new Promise((resolve) => setTimeout(resolve, 10))
 
-    expect(submit(document.querySelector("form"))).toBe(true)
+    // The controller connects after the mutation observer of Stimulus.
+    await vi.waitFor(() => expect(submit(document.querySelector("form"))).toBe(true))
     expect(document.querySelector(".phem-error")).toBeNull()
     expect(fetch).not.toHaveBeenCalled()
   })
@@ -3406,7 +3413,7 @@ describe("<Suspense>", () => {
     onTestFinished(() => window.removeEventListener("error", failed))
     vi.stubGlobal("phemEarlyEvents", document.createElement("a"))
     document.body.innerHTML = streamedPage(STREAM_END)
-    await new Promise((resolve) => setTimeout(resolve, 10))
+    await streamEnded()
 
     expect(failed).not.toHaveBeenCalled()
   })

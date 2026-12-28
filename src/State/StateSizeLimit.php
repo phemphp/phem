@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace Phem\State;
 
+use Phem\Async\ThenCall;
 use Phem\Binding\ComponentName;
 use Phem\Rendering\Tree;
 use Psr\Log\LoggerInterface;
@@ -64,11 +65,34 @@ final class StateSizeLimit
         [$entry, $entrySize] = self::largest($json, $tree);
         $message = \sprintf('The state of the page "%s" takes %d bytes in the body of an event, but an event body can have a maximum of %d bytes (the phem.max_event_size option): after a miss of the state cache, the browser cannot send the state back, and the event fails with a 413. The largest entry is %s (%d bytes). Keep less in #[State] (an id, not the rows), or raise phem.max_event_size.', $tree->page, $size, $this->maxEventSize, $entry, $entrySize);
 
+        $this->report($message, ['page' => $tree->page, 'size' => $size]);
+    }
+
+    /**
+     * @param string $json the signed call of Phem\Reply::then(): the browser sends it back in the next event
+     *
+     * @throws \LogicException in debug mode, when the arguments are too large
+     */
+    public function checkCall(string $json, ThenCall $call): void
+    {
+        $size = self::bodySize($json);
+        if (0 === $this->maxEventSize || $size < $this->maxEventSize) {
+            return;
+        }
+
+        $this->report(\sprintf('The arguments that `$reply->then()` gives to `%s()` take %d bytes in the body of an event, but an event body can have a maximum of %d bytes (the phem.max_event_size option): the event fails with a 413. Keep the result on the server, and give its id.', $call->method, $size, $this->maxEventSize), ['method' => $call->method, 'size' => $size]);
+    }
+
+    /**
+     * @param array<string, mixed> $context
+     */
+    private function report(string $message, array $context): void
+    {
         if ($this->debug) {
             throw new \LogicException($message);
         }
 
-        $this->logger?->error($message, ['page' => $tree->page, 'size' => $size, 'max_event_size' => $this->maxEventSize]);
+        $this->logger?->error($message, $context + ['max_event_size' => $this->maxEventSize]);
     }
 
     /**

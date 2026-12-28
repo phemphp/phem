@@ -151,7 +151,7 @@ final class FlashedEvents
      */
     public function mark(Request $request, Response $response): void
     {
-        if (!SessionUse::used($request) || $request->attributes->getBoolean('_stateless')) {
+        if (!SessionUse::used($request) || SessionRelease::isReleased($request) || $request->attributes->getBoolean('_stateless')) {
             return;
         }
 
@@ -205,6 +205,11 @@ final class FlashedEvents
         }
 
         if (!SessionUse::used($request) && !($request->cookies->has(self::COOKIE) && $request->hasPreviousSession())) {
+            return null;
+        }
+
+        // The next event or page takes them: a read would wait for the other requests of the user.
+        if (SessionRelease::isReleased($request)) {
             return null;
         }
 

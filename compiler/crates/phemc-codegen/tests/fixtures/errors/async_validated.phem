@@ -1,0 +1,18 @@
+<?phem // expect: E074
+use Phem\Attribute\{Async, Component, State, Validated};
+use Phem\{Node, Validation};
+#[Component]
+final class SignUp
+{
+    #[State] public Validation $validation;
+
+    #[Async, Validated]
+    public function save(): void
+    {
+    }
+
+    public function render(): Node
+    {
+        return <form onSubmit={{ save }}></form>;
+    }
+}

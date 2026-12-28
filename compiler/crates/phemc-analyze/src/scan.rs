@@ -2,7 +2,7 @@
 //! function that contains each markup literal. It is not a PHP parser; it reads only the
 //! declarations that the compiler needs.
 
-use crate::{Kind, ATTR_BROADCAST, ATTR_CACHE, ATTR_BROADCAST_KEY, ATTR_COMPONENT, ATTR_CONTEXT, ATTR_ERROR_PAGE, ATTR_HEADER, ATTR_ID, ATTR_PAGE, ATTR_PATH, ATTR_PROP, ATTR_PROVIDE, ATTR_ROUTE, ATTR_STATE, ATTR_SYMFONY_CACHE, ATTR_VALIDATED};
+use crate::{Kind, ATTR_ASYNC, ATTR_BROADCAST, ATTR_CACHE, ATTR_BROADCAST_KEY, ATTR_COMPONENT, ATTR_CONTEXT, ATTR_ERROR_PAGE, ATTR_HEADER, ATTR_ID, ATTR_ON, ATTR_PAGE, ATTR_PATH, ATTR_PROP, ATTR_PROVIDE, ATTR_ROUTE, ATTR_STATE, ATTR_STREAMED, ATTR_SYMFONY_CACHE, ATTR_VALIDATED};
 use phemc_syntax::php::{Lexed, TokKind, Token};
 use phemc_syntax::Span;
 use std::collections::HashMap;
@@ -173,11 +173,22 @@ pub struct Func {
     pub receive_only: bool,
     /// The span of a `#[Validated]` attribute on the method.
     pub validated_attr: Option<Span>,
+    /// The `#[Async]` attribute of the function or the method.
+    pub async_attr: Option<AsyncAttr>,
     /// `#[Component(replaces: ...)]` on a function component.
     pub replaces: Option<Replaces>,
     /// `#[Component(persistent: true)]` on a function component: it needs a fiber, so it is
     /// never a template component.
     pub persistent: bool,
+}
+
+/// `#[Async]` on a handler, with what makes it wrong (see `async_handlers.rs`).
+#[derive(Clone, Copy, Debug)]
+pub struct AsyncAttr {
+    pub span: Span,
+    /// The attribute that an async handler cannot have too (`On`).
+    pub conflict: Option<&'static str>,
+    pub is_static: bool,
 }
 
 /// The `replaces` argument of `#[Component(replaces: Button::class)]`: the component replaces
@@ -483,6 +494,7 @@ pub fn scan(rel: &str, src: &str, lexed: &Lexed) -> FileInfo {
                         }
 
                         f.validated_attr = validated_attr(&info, &attrs);
+                        f.async_attr = async_attr(&info, &attrs, false);
                         f.replaces = replaces.take();
                         f.persistent = std::mem::take(&mut persistent);
                         info.functions.push(f);
@@ -1252,6 +1264,7 @@ fn parse_function(toks: &Toks, at: usize, ns: &str) -> (Func, usize) {
         broadcast_attr: None,
         receive_only: false,
         validated_attr: None,
+        async_attr: None,
         replaces: None,
         persistent: false,
     };
@@ -1365,6 +1378,15 @@ fn validated_attr(info: &FileInfo, attrs: &[(String, Span)]) -> Option<Span> {
     attrs.iter().find(|(a, _)| info.resolve_class(a) == ATTR_VALIDATED).map(|(_, s)| *s)
 }
 
+/// The `#[Async]` of a function or a method.
+fn async_attr(info: &FileInfo, attrs: &[(String, Span)], is_static: bool) -> Option<AsyncAttr> {
+    let has = |fqcn: &str| attrs.iter().find(|(a, _)| info.resolve_class(a) == fqcn);
+    let (_, span) = has(ATTR_ASYNC)?;
+    let conflict = [(ATTR_ON, "On"), (ATTR_VALIDATED, "Validated"), (ATTR_STREAMED, "Streamed")].into_iter().find(|(fqcn, _)| has(fqcn).is_some()).map(|(_, short)| short);
+
+    Some(AsyncAttr { span: *span, conflict, is_static })
+}
+
 /// Records `#[Page]` / `#[Route]` / `#[Component]` / `#[State]` / `#[Prop]` / `#[Path]` / `#[Header]` that do not resolve to the expected
 /// attributes (usually a missing `use ...;`).
 fn check_attrs(info: &mut FileInfo, attrs: &[(String, Span)]) {
@@ -1385,6 +1407,7 @@ fn check_attrs(info: &mut FileInfo, attrs: &[(String, Span)]) {
             "Broadcast" => ATTR_BROADCAST,
             "BroadcastKey" => ATTR_BROADCAST_KEY,
             "Validated" => ATTR_VALIDATED,
+            "Async" => ATTR_ASYNC,
             _ => continue,
         };
 
@@ -1545,7 +1568,8 @@ fn parse_class(toks: &Toks, at: usize, info: &mut FileInfo, attrs: Vec<String>) 
             let broadcast_attr = broadcast_attr(info, &member_attrs);
             let receive_only = is_receive_only(info, &member_receive_only);
             let validated_attr = validated_attr(info, &member_attrs);
-            class.methods.push(Func { fqn: format!("{}::{}", class.fqn, m.name), is_private: mods.iter().any(|x| x == "private"), broadcast_attr, receive_only, validated_attr, ..m });
+            let async_attr = async_attr(info, &member_attrs, mods.iter().any(|x| x == "static"));
+            class.methods.push(Func { fqn: format!("{}::{}", class.fqn, m.name), is_private: mods.iter().any(|x| x == "private"), broadcast_attr, receive_only, validated_attr, async_attr, ..m });
 
             member_attrs.clear();
             member_rest.clear();

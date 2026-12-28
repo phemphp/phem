@@ -14,6 +14,9 @@ declare(strict_types=1);
 namespace Phem\Rendering;
 
 use Phem\Argument\HeardEventValueResolver;
+use Phem\Async\AsyncHandlers;
+use Phem\Async\ThenCall;
+use Phem\Async\ThenCalls;
 use Phem\Attribute\Streamed;
 use Phem\BrowserEventDispatcher;
 use Phem\BrowserHistory;
@@ -46,6 +49,8 @@ use Symfony\Component\HttpFoundation\Request;
  */
 final class EventRenderer
 {
+    private readonly AsyncRunner $asyncRunner;
+
     public function __construct(
         private readonly Renderer $renderer,
         private readonly PageUrlGenerator $urls,
@@ -61,7 +66,11 @@ final class EventRenderer
         private readonly ?SenderRefreshes $refreshes = null,
         private readonly HandlerAttributes $attributes = new HandlerAttributes(),
         private readonly ?ListenerRounds $rounds = null,
+        private readonly AsyncHandlers $async = new AsyncHandlers(),
+        private readonly ThenCalls $calls = new ThenCalls(),
+        ?AsyncRunner $asyncRunner = null,
     ) {
+        $this->asyncRunner = $asyncRunner ?? new AsyncRunner($renderer, $state, $metadata, $calls, $history);
     }
 
     /**
@@ -104,8 +113,40 @@ final class EventRenderer
     }
 
     /**
+     * The first pass of a call of Phem\Reply::then(): it renders the path to its component, on the
+     * state that the page has now. The method runs then as a handler of the event. The outcome is
+     * `dropped` when the page does not have the component any more.
+     *
+     * @param array<array-key, mixed> $bound      the bound values: "<fiber>.<property>" => value
+     * @param BrowserEventDispatcher  $dispatcher it gets only the browser events of the method
+     * @param \Closure(): Event       $event      makes the event that the method gets
+     * @param list<string>            $stale      the ids of the stale fibers (see Tree::markStale())
+     * @param Request|null            $request    the request that the method gets
+     */
+    public function prepareCall(Tree $tree, ThenCall $call, array $bound, BrowserEventDispatcher $dispatcher, \Closure $event, array $stale = [], ?Request $request = null): PreparedEvent|EventOutcome
+    {
+        $this->refreshes?->reset();
+        $id = PathScope::fiberOf($call->handler);
+        if (!$tree->shape->has($id)) {
+            return EventOutcome::dropped();
+        }
+
+        return $this->guard(function () use ($tree, $call, $id, $bound, $dispatcher, $event, $stale, $request): PreparedEvent|EventOutcome {
+            $scoped = $this->firstPass($tree, [$call->handler], $bound, $stale);
+            $component = $tree->fiberById($id)?->instance;
+            if (null === $component) {
+                return EventOutcome::dropped();
+            }
+
+            $closure = $this->calls->closure($component, $call);
+
+            return null !== $closure ? $this->prepared($tree, [$call->handler => $closure], $bound, $dispatcher, $event, $request, $scoped) : EventOutcome::reload();
+        });
+    }
+
+    /**
      * The handlers and the second pass of the event: it renders the dirty fibers. Then the rounds
-     * of listeners (see listen()).
+     * of listeners (see listen()). An #[Async] handler has no second pass (see AsyncRunner).
      *
      * @param StreamOutput|null $output where the chunks of a #[Streamed] handler go
      *
@@ -115,6 +156,10 @@ final class EventRenderer
     {
         if ($prepared->streams() && null === $output) {
             throw new \LogicException('A #[Streamed] handler needs an output for its chunks.');
+        }
+
+        if (null !== $prepared->async) {
+            return $this->guard(fn (): EventOutcome => $this->asyncRunner->run($prepared));
         }
 
         $outcome = $this->guard(fn (): EventOutcome => $this->secondPhase($prepared, $output));
@@ -211,7 +256,6 @@ final class EventRenderer
         $scoped = $this->firstPass($tree, $handlers, $bound, $stale);
 
         $closures = [];
-        $streamed = [];
         foreach ($handlers as $handler) {
             // The element of the handler is disabled or inert now: the handler does not run.
             if ($tree->isOff($handler)) {
@@ -224,9 +268,28 @@ final class EventRenderer
             }
 
             $closures[$handler] = $closure;
+        }
+
+        return $this->prepared($tree, $closures, $bound, $dispatcher, $event, $request, $scoped, $full);
+    }
+
+    /**
+     * The event after its first pass, with the closures of its handlers.
+     *
+     * @param array<string, \Closure> $closures
+     * @param array<array-key, mixed> $bound
+     * @param \Closure(): Event       $event
+     */
+    private function prepared(Tree $tree, array $closures, array $bound, BrowserEventDispatcher $dispatcher, \Closure $event, ?Request $request, bool $scoped, bool $full = false): PreparedEvent
+    {
+        $streamed = [];
+        $async = null;
+        foreach ($closures as $handler => $closure) {
             if ([] !== $this->attributes->of(HandlerCall::unwrap($closure)[0], Streamed::class)) {
                 $streamed[] = $handler;
             }
+
+            $async ??= $this->async->of($closure);
         }
 
         $before = $this->states($tree);
@@ -237,7 +300,7 @@ final class EventRenderer
         // values as a change.
         $touched = $this->applyBound($tree, $bound);
 
-        return new PreparedEvent($tree, $closures, $streamed, $before, $objects, $touched, $scoped, $dispatcher, $event, $request, $full);
+        return new PreparedEvent($tree, $closures, $streamed, $before, $objects, $touched, $scoped, $dispatcher, $event, $request, $full, async: $async);
     }
 
     private function secondPhase(PreparedEvent $prepared, ?StreamOutput $output): EventOutcome
@@ -253,6 +316,7 @@ final class EventRenderer
         $clearFiles = false;
         $e = null;
         $streamed = [];
+        $calls = [];
         foreach ($prepared->closures as $handler => $closure) {
             // All the handlers get the same event. Each handler call has its own reply.
             $e ??= ($prepared->event)();
@@ -264,6 +328,7 @@ final class EventRenderer
 
             $refresh = $refresh || $reply->refreshes();
             $clearFiles = $clearFiles || $reply->clearsFiles();
+            $calls = [...$calls, ...$this->calls->of($reply, $tree)];
             if (null !== $fiber = $reply->stream->changedFiber()) {
                 $streamed[] = $fiber;
             }
@@ -283,13 +348,13 @@ final class EventRenderer
         if ($refresh) {
             $html = $this->renderer->render($tree);
 
-            return EventOutcome::rendered(clearFiles: $clearFiles, html: $html);
+            return EventOutcome::rendered(clearFiles: $clearFiles, html: $html, calls: $calls);
         }
 
         $dirty = $this->dirty($tree, $before, $prepared->closures);
         $this->renderer->rerender($tree, self::roots($dirty), new UpdateScope(array_fill_keys(array_keys($dirty), true), $tree->shape, $this->inputs, $this->metadata));
 
-        return EventOutcome::rendered($this->check?->check($tree, $this->state->snapshot($tree)) ?? [], $clearFiles);
+        return EventOutcome::rendered($this->check?->check($tree, $this->state->snapshot($tree)) ?? [], $clearFiles, calls: $calls);
     }
 
     /**

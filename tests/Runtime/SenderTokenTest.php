@@ -35,6 +35,20 @@ final class SenderTokenTest extends TestCase
         self::assertSame($token, $sender->issued());
     }
 
+    public function testTheBrowserOfAnAsyncHandlerGetsItsRefreshButNotItsToast(): void
+    {
+        $sender = new SenderToken();
+        $sender->startEvent(async: '0123456789abcdef01234567');
+
+        self::assertNull($sender->forRefresh(), 'the answer renders nothing, so this browser refreshes too');
+        self::assertTrue($sender->refreshes());
+        self::assertSame('0123456789abcdef01234567', $sender->forToast(), 'the token that the browser made');
+
+        $sender->reset();
+        $sender->startEvent();
+        self::assertNotNull($sender->forRefresh());
+    }
+
     public function testThereIsNoTokenOutsideAnEvent(): void
     {
         $sender = new SenderToken();

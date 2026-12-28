@@ -104,6 +104,11 @@ final class TestKernel extends PhemTestKernel
             $container->extension('phem', ['suspense_stream' => false]);
         }
 
+        if ('small_events' === $this->environment) {
+            // The calls of $reply->then() have a limit (see AsyncTest).
+            $container->extension('phem', ['max_event_size' => 4000]);
+        }
+
         if ('images' === $this->environment) {
             // The URLs of a CDN for the srcset of an <Image> (see ImageTest).
             $container->extension('phem', ['images' => ['url' => '/cdn/w={width},q={quality}{src}', 'widths' => [640, 1080, 1920]]]);

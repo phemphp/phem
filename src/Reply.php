@@ -38,14 +38,21 @@ final class Reply
     private bool $clearFiles = false;
 
     /**
+     * @var list<array{\Closure, list<mixed>}>
+     */
+    private array $calls = [];
+
+    /**
      * @param BrowserEventDispatcher $dispatcher sends the browser events with the response
      * @param BrowserHistory         $history    clears the history of the browser with the response
      * @param ReplyStream            $stream     the output of a #[Streamed] handler
+     * @param bool                   $async      whether the handler is #[Async]: the page does not render after it
      */
     public function __construct(
         private readonly BrowserEventDispatcher $dispatcher,
         private readonly BrowserHistory $history = new BrowserHistory(),
         ReplyStream $stream = new ReplyStream(),
+        private readonly bool $async = false,
     ) {
         $this->stream = $stream;
         $this->toast = new Toasts($dispatcher);
@@ -79,12 +86,49 @@ final class Reply
     }
 
     /**
+     * Calls a method of a component after this handler, as the next event of the page:
+     * `$reply->then($this->show(...), $summary)`. It runs on the state that the page has then, so an
+     * #[Async] handler gives its result to it. The calls run in their order. A call goes nowhere when
+     * its component is not in the page any more.
+     *
+     * The arguments go through the browser: they are signed, so the user cannot change them, but the
+     * user can read them, and can send the call again. Each one is a value of JSON, or an object of
+     * the type of its parameter that #[State] can keep. The method checks the access as any handler.
+     *
+     * @param \Closure $method       a method of a component, as `$this->show(...)`: it can be private
+     * @param mixed    ...$arguments the first arguments of the method, by position
+     *
+     * @throws \LogicException for a function that is not a method of a component, for a named
+     *                         argument, or for more arguments than the method has parameters
+     */
+    public function then(\Closure $method, mixed ...$arguments): void
+    {
+        $function = new \ReflectionFunction($method);
+        if (null === $function->getClosureThis() || $function->isAnonymous()) {
+            throw new \LogicException('`$reply->then()` needs a method of a component, such as `$this->show(...)`: a closure cannot go to the next event.');
+        }
+
+        if (!array_is_list($arguments)) {
+            throw new \LogicException(\sprintf('`$reply->then()` gives the arguments of `%s()` by position: remove the names.', $function->getName()));
+        }
+
+        if (!$function->isVariadic() && \count($arguments) > $function->getNumberOfParameters()) {
+            throw new \LogicException(\sprintf('`$reply->then()` gives %d arguments to `%s()`, which has %d parameters.', \count($arguments), $function->getName(), $function->getNumberOfParameters()));
+        }
+
+        $this->calls[] = [$method, $arguments];
+    }
+
+    /**
      * Renders the full page after the handler. By default, only the component of the handler,
      * the components whose state changed, and their children with new props render again. Call
      * it when the handler changes data that other components read.
+     *
+     * @throws \LogicException in an #[Async] handler: call it in the method of then()
      */
     public function refresh(): void
     {
+        $this->notAsync('refresh');
         $this->refresh = true;
     }
 
@@ -92,9 +136,12 @@ final class Reply
      * Empties the file inputs that sent their files with the submit, in the browser, after the
      * morph. By default, the morph keeps the files of an input, and the next submit sends them
      * again. Call it when the handler took the files (for example, it stored them).
+     *
+     * @throws \LogicException in an #[Async] handler: call it in the method of then()
      */
     public function clearFiles(): void
     {
+        $this->notAsync('clearFiles');
         $this->clearFiles = true;
     }
 
@@ -129,5 +176,22 @@ final class Reply
     public function clearsFiles(): bool
     {
         return $this->clearFiles;
+    }
+
+    /**
+     * The methods that run after the handler, with their arguments (see then()).
+     *
+     * @return list<array{\Closure, list<mixed>}>
+     */
+    public function calls(): array
+    {
+        return $this->calls;
+    }
+
+    private function notAsync(string $method): void
+    {
+        if ($this->async) {
+            throw new \LogicException(\sprintf('An #[Async] handler cannot call `$reply->%s()`: the page does not render after it. Call it in the method of `$reply->then()`.', $method));
+        }
     }
 }

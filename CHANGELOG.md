@@ -8,6 +8,13 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- A slow handler with the new `#[Async]` attribute does not block the page: the other events answer while it runs.
+  It hands its result to a method of a component with the new `$reply->then($this->show(...), $result)`, which runs
+  after it on the current state. Phem closes the session before the handler, so the other requests of the user do
+  not wait. Any handler can call `then()`. In a test, `holdCalls()` and `runCalls()` of the component tester keep
+  the result back. See "Keep the Page Usable During a Slow Handler" in `docs/events.md`.
+- `phemc` reports two new errors: E074 for `#[Async]` on something that the page cannot call that way, and E075 for
+  an `#[Async]` handler that assigns a `#[State]` property.
 - Security fix: a form with an `onSubmit` handler has `method="post"` when the markup gives it no `method`. Before
   the JavaScript of the page loads, the browser submits the form itself: it put the fields in the URL, also a
   password. Now the URL stays the same, and the page loads again with an empty form. When its route does not accept

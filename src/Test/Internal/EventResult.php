@@ -17,6 +17,8 @@ namespace Phem\Test\Internal;
  * The answer to an event: the components to morph, the changes of the feeds and the browser
  * events, a redirect, or a reload (409).
  *
+ * @phpstan-type Call array{handler: string, data: string, signature: string, async?: int}
+ *
  * @internal
  */
 final class EventResult
@@ -30,6 +32,8 @@ final class EventResult
      * @param string                                   $streams    the Turbo Streams of the feeds, after the morphs (see Phem\Http\FeedStreams)
      * @param list<array<string, mixed>>               $chunks     the chunks of a #[Streamed] handler, before the answer (see Phem\Rendering\StreamChunk::toArray())
      * @param bool                                     $closed     whether the browser closed the stream: no answer (see Phem\StreamClosed)
+     * @param list<Call>                               $calls      the calls of `$reply->then()`, as the browser gets them
+     * @param bool                                     $unchanged  whether the page did not render (see unchanged())
      */
     private function __construct(
         public readonly array $updates = [],
@@ -43,6 +47,8 @@ final class EventResult
         public readonly string $streams = '',
         public readonly array $chunks = [],
         public readonly bool $closed = false,
+        public readonly array $calls = [],
+        public readonly bool $unchanged = false,
     ) {
     }
 
@@ -53,7 +59,7 @@ final class EventResult
      */
     public function withChunks(array $chunks): self
     {
-        return new self($this->updates, $this->dispatched, $this->sender, $this->redirect, $this->reload, $this->status, $this->clearFiles, $this->rendered, $this->streams, $chunks, $this->closed);
+        return new self($this->updates, $this->dispatched, $this->sender, $this->redirect, $this->reload, $this->status, $this->clearFiles, $this->rendered, $this->streams, $chunks, $this->closed, $this->calls, $this->unchanged);
     }
 
     /**
@@ -70,10 +76,23 @@ final class EventResult
      * @param list<array{0: string, 1: string}>        $updates
      * @param list<array{name: string, detail: mixed}> $dispatched
      * @param list<string>                             $rendered
+     * @param list<Call>                               $calls
      */
-    public static function updates(array $updates, array $dispatched = [], ?string $sender = null, bool $clearFiles = false, array $rendered = [], string $streams = ''): self
+    public static function updates(array $updates, array $dispatched = [], ?string $sender = null, bool $clearFiles = false, array $rendered = [], string $streams = '', array $calls = []): self
     {
-        return new self($updates, $dispatched, $sender, clearFiles: $clearFiles, rendered: $rendered, streams: $streams);
+        return new self($updates, $dispatched, $sender, clearFiles: $clearFiles, rendered: $rendered, streams: $streams, calls: $calls);
+    }
+
+    /**
+     * The answer of an #[Async] handler, or of a call whose component is not in the page any more:
+     * the page keeps its state and its HTML.
+     *
+     * @param list<array{name: string, detail: mixed}> $dispatched
+     * @param list<Call>                               $calls
+     */
+    public static function unchanged(array $dispatched = [], array $calls = []): self
+    {
+        return new self(dispatched: $dispatched, calls: $calls, unchanged: true);
     }
 
     /**
