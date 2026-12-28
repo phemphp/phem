@@ -5,7 +5,7 @@ namespace App\Ui\Async;
 use Phem\Attribute\{Async, Component, MapForm, On, Prop, State, Validated};
 use Phem\{Feed, Node, RedirectTo, Reply};
 use Phem\Tests\Fixtures\{ChatMessage, ClosedDates, HandlerCalls, Size};
-use Phem\Tests\Fixtures\Async\{Exports, ReportBuilt};
+use Phem\Tests\Fixtures\Async\{Exports, ReportBuilt, ReportFiled};
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 
@@ -127,6 +127,12 @@ final class Report extends Exports
         $this->events->dispatch(new ReportBuilt());
     }
 
+    #[Async]
+    public function files(): void
+    {
+        $this->events->dispatch(new ReportFiled());
+    }
+
     #[On(ReportBuilt::class)]
     public function built(): void
     {
@@ -183,6 +189,7 @@ final class Report extends Exports
                 <button id="clears" onClick={{ clears }}>Clears</button>
                 <button id="leaves" onClick={{ leaves }}>Leaves</button>
                 <button id="hears" onClick={{ hears }}>Hears</button>
+                <button id="files" onClick={{ files }}>Files</button>
                 <button id="entity" onClick={{ entity }}>Entity</button>
                 <button id="forever" onClick={{ forever }}>Forever</button>
                 <button id="large" onClick={{ large }}>Large</button>

@@ -2,10 +2,29 @@
 
 namespace App\Ui\Async;
 
-use Phem\Attribute\{Page, Path, State};
+use Phem\Attribute\{Component, On, Page, Path, State};
 use Phem\Node;
+use Phem\Tests\Fixtures\Async\ReportFiled;
 
 use function App\Ui\Layout\Document;
+
+// Listens to an event of <Report>, and it is after it in the page.
+#[Component]
+final class ReportArchive
+{
+    #[State] public int $files = 0;
+
+    #[On(ReportFiled::class)]
+    public function filed(): void
+    {
+        ++$this->files;
+    }
+
+    public function render(): Node
+    {
+        return <p>Files {{ files }}</p>;
+    }
+}
 
 // The #[Async] handlers and the calls of $reply->then() (see AsyncTest).
 #[Page('/reports/{year}')]
@@ -26,6 +45,7 @@ final class ReportsPage
             <Document>
                 <button id="toggle" onClick={{ toggle }}>Toggle</button>
                 {% if open %}<Report year={{ year }} />{% endif %}
+                <ReportArchive />
             </Document>
         );
     }

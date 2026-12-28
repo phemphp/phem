@@ -13,6 +13,8 @@ declare(strict_types=1);
 
 namespace Phem\Rendering;
 
+use Phem\Attribute\Async;
+use Phem\Handler\HandlerAttributes;
 use Phem\Handler\HandlerCall;
 use Phem\Html;
 use Phem\State\TreeShape;
@@ -24,12 +26,14 @@ use Twig\Markup;
  *
  * It ends after the component of the handler, when this component has child components: the second
  * pass compares what they get with what they got (see UpdateScope). And it does not end early in
- * two cases:
+ * three cases:
  *
  * - The handler can change a component above its own, with a closure prop or a context: then the
  *   second pass compares the children of that component too.
  * - A prop of the component has markup. It can have a component of the page, which the handler can
  *   hide: only the full HTML of its parent tells where it is (see Tree::missing()).
+ * - The handler is #[Async]. It has no second pass, so this pass has the components of the page: a
+ *   component after the handler can listen to an event of the handler (see AsyncRunner).
  *
  * @internal
  */
@@ -43,6 +47,7 @@ final class HandlerSearch
     public function __construct(
         private readonly string $handler,
         private readonly TreeShape $shape,
+        private readonly HandlerAttributes $attributes = new HandlerAttributes(),
     ) {
     }
 
@@ -57,7 +62,12 @@ final class HandlerSearch
             return;
         }
 
-        $component = new \ReflectionFunction(HandlerCall::unwrap($handler)[0])->getClosureThis();
+        [$target] = HandlerCall::unwrap($handler);
+        if ([] !== $this->attributes->of($target, Async::class)) {
+            return;
+        }
+
+        $component = new \ReflectionFunction($target)->getClosureThis();
         $fiber = null !== $component ? $tree->fiberOf($component) : null;
         if (null === $fiber || [] !== $fiber->contexts || self::reachesPage($fiber->props)) {
             return;
