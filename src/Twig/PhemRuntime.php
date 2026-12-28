@@ -46,6 +46,12 @@ final class PhemRuntime implements RuntimeExtensionInterface, ResetInterface
      * @var array<int, FeedContent> the feed elements that render now, by object id of the feed
      */
     private array $feeds = [];
+    /**
+     * The templates of the template components of this request, by name.
+     *
+     * @var array<string, Template>
+     */
+    private array $loaded = [];
 
     public function __construct(
         private readonly Renderer $renderer,
@@ -60,11 +66,12 @@ final class PhemRuntime implements RuntimeExtensionInterface, ResetInterface
 
     /**
      * A render that threw before the end of a feed element leaves it here: the next request starts
-     * with none.
+     * with none. It can also have new templates (after a phemc build in debug mode).
      */
     public function reset(): void
     {
         $this->feeds = [];
+        $this->loaded = [];
     }
 
     /**
@@ -74,6 +81,16 @@ final class PhemRuntime implements RuntimeExtensionInterface, ResetInterface
     public function component(string $fqcn, array $props, mixed $key, ?Template $slots, array $caller): string
     {
         return $this->renderer->component($fqcn, $props, $key, $slots, $caller);
+    }
+
+    /**
+     * The template of a template component: it loads one time in a request.
+     *
+     * @param \Closure(): Template $load
+     */
+    public function loaded(string $name, \Closure $load): Template
+    {
+        return $this->loaded[$name] ??= $load();
     }
 
     /**

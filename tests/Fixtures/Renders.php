@@ -36,4 +36,18 @@ final class Renders
     {
         return self::$counts[$component] ?? 0;
     }
+
+    /**
+     * The numbers of a list, from 1: it counts the ones that the markup reads.
+     *
+     * @return \Generator<int, int>
+     */
+    public static function rows(string $list, int $rows): \Generator
+    {
+        for ($n = 1; $n <= $rows; ++$n) {
+            self::count($list);
+
+            yield $n;
+        }
+    }
 }

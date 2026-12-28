@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace Phem\Listener;
 
+use Phem\Rendering\Fiber;
 use Phem\Rendering\Tree;
 
 /**
@@ -35,8 +36,18 @@ final class ListenerIndex
      */
     public static function of(Tree $tree, ListenerMetadata $metadata): self
     {
+        return self::ofPage($tree, $tree->page(), $metadata);
+    }
+
+    /**
+     * The index of the page of a tree (see Tree::page()).
+     *
+     * @param array<string, array{0: string|null, 1: Fiber|null}> $page
+     */
+    public static function ofPage(Tree $tree, array $page, ListenerMetadata $metadata): self
+    {
         $events = [];
-        foreach ($tree->page() as $id => [, $fiber]) {
+        foreach ($page as $id => [, $fiber]) {
             foreach (null !== $fiber ? $metadata->events($fiber->fqcn) : $tree->listeners->eventsOf($id) as $event) {
                 $events[$event][] = $id;
             }

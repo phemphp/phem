@@ -1,0 +1,139 @@
+<?phem
+
+namespace App\Ui\Skip;
+
+use Phem\Attribute\{Component, Page, Prop, State};
+use Phem\{ErrorBoundary, Node};
+use Phem\Tests\Fixtures\Renders;
+
+use function App\Ui\Layout\Document;
+
+// The first pass of an event ends when it finds the handler (see Phem\Rendering\HandlerSearch). The
+// lists count the rows that their markup reads.
+
+// One component with all its rows.
+#[Component]
+final class FlatRows
+{
+    /** @var list<int> */
+    #[State] public array $starred = [];
+
+    public function star(int $n): void
+    {
+        $this->starred[] = $n;
+    }
+
+    public function render(): Node
+    {
+        $rows = Renders::rows('flat', 20);
+
+        return (
+            <ul id="flat">
+                {% for n in rows %}
+                    <li key={{ n }}><button id={{ "flat-#{n}" }} onClick={{ star(n) }}>{{ n in starred ? 'Starred' : 'Star' }} {{ n }}</button></li>
+                {% endfor %}
+            </ul>
+        );
+    }
+}
+
+// A row with only data in its props.
+#[Component]
+final class StarRow
+{
+    #[Prop] public int $n;
+    #[State] public bool $starred = false;
+
+    public function star(): void
+    {
+        $this->starred = !$this->starred;
+    }
+
+    public function render(): Node
+    {
+        return <li><button id={{ "row-#{n}" }} onClick={{ star }}>{{ starred ? 'Starred' : 'Star' }} {{ n }}</button></li>;
+    }
+}
+
+// A row that changes its parent, with a closure prop.
+#[Component]
+final class PickRow
+{
+    #[Prop] public int $n;
+    #[Prop] public \Closure $onPick;
+
+    public function pick(): void
+    {
+        ($this->onPick)($this->n);
+    }
+
+    public function render(): Node
+    {
+        Renders::count('PickRow');
+
+        return <li><button id={{ "pick-#{n}" }} onClick={{ pick }}>Pick {{ n }}</button></li>;
+    }
+}
+
+#[Component]
+final class PickList
+{
+    #[State] public int $picked = 0;
+
+    public function pick(int $n): void
+    {
+        $this->picked = $n;
+    }
+
+    public function render(): Node
+    {
+        return (
+            <section>
+                <output id="picked">Picked {{ picked }}</output>
+                <ul>{% for n in 1..20 %}<PickRow key={{ n }} n={{ n }} onPick={{ pick }} />{% endfor %}</ul>
+            </section>
+        );
+    }
+}
+
+// The handler is before the child components.
+#[Component]
+final class ClickList
+{
+    #[State] public int $clicks = 0;
+
+    public function click(): void
+    {
+        ++$this->clicks;
+    }
+
+    public function render(): Node
+    {
+        return (
+            <section>
+                <button id="parent" onClick={{ click }}>Clicks {{ clicks }}</button>
+                <ul>{% for n in 1..5 %}<Probe key={{ n }} n={{ n }} />{% endfor %}<Probe key="clicks" n={{ clicks }} /></ul>
+            </section>
+        );
+    }
+}
+
+#[Page('/skip/find')]
+final class FindPage
+{
+    public function render(): Node
+    {
+        $rows = Renders::rows('rows', 20);
+
+        return (
+            <Document>
+                <FlatRows />
+                <PickList />
+                <ClickList />
+                <ErrorBoundary fallback={{ <p id="failed">Failed</p> }}>
+                    <ul id="rows">{% for n in rows %}<StarRow key={{ n }} n={{ n }} />{% endfor %}</ul>
+                </ErrorBoundary>
+            </Document>
+        );
+    }
+}

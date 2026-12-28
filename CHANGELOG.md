@@ -8,6 +8,14 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- A click in a long list takes less time on the server. Phem renders the page down to the handler before it runs it,
+  and this render now ends at the handler: the rows after it do not render only to be thrown away. In a list of 200
+  rows, a click on the row 100 takes 5.3 ms instead of 8.4 ms when one component renders all the rows, and 2.6 ms
+  instead of 3.5 ms when each row is a component. It does not end early when the component gets a closure or markup
+  as a prop, or reads a context. The first load of a page with many components is about 20% faster too. See "The
+  Server Renders Only What Changed" in `docs/architecture.md` and "A Click in a Long List Is Slow" in
+  `docs/failed-events.md`.
+
 ## 0.40.0 (2026-12-28)
 
 - An event around a `<Suspense>` boundary that loaded keeps its content. Before, a click in the component that has the

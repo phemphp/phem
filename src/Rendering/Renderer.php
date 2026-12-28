@@ -65,6 +65,10 @@ final class Renderer implements ResetInterface
      */
     private int $feedItems = 0;
     /**
+     * The search of the first pass of an event for its handler, or null in the other passes.
+     */
+    private ?HandlerSearch $search = null;
+    /**
      * The keyed elements that the markups render now (see openKey()).
      */
     private readonly KeyScopes $keys;
@@ -108,6 +112,26 @@ final class Renderer implements ResetInterface
         }
 
         return $tree->head->fill($html, null !== $tree->rootFiber && '' !== $tree->page ? $tree->page : null);
+    }
+
+    /**
+     * The first pass of an event with one handler: a scoped pass that ends when it finds the handler
+     * (see HandlerSearch).
+     */
+    public function find(string $handler, Tree $tree, RenderScope $scope): void
+    {
+        $previous = [$this->search, $this->feedItems];
+        $this->search = new HandlerSearch($handler, $tree->shape);
+
+        try {
+            $this->render($tree, $scope);
+        } catch (\Throwable $e) {
+            if (!FirstPassEnd::in($e)) {
+                throw $e;
+            }
+        } finally {
+            [$this->search, $this->feedItems] = $previous;
+        }
     }
 
     /**
@@ -314,7 +338,16 @@ final class Renderer implements ResetInterface
     {
         $this->notDetached('an event handler');
 
-        return $this->tree?->addHandler($handler, $this->fingerprints->of($handler), $callable, $this->owner);
+        if (null === $this->tree) {
+            return null;
+        }
+
+        $id = $this->tree->addHandler($handler, $this->fingerprints->of($handler), $callable, $this->owner);
+        if ($callable) {
+            $this->search?->registered($id, $handler, $this->tree);
+        }
+
+        return $id;
     }
 
     /**
@@ -424,8 +457,9 @@ final class Renderer implements ResetInterface
             // The keyed elements that the exception left open: the fallback is not in them.
             $this->keys->restore($keys);
 
-            // A state that does not fit loads the page again: it is not an error of the boundary.
-            if (null !== StaleState::in($e)) {
+            // A state that does not fit loads the page again, and the pass can end in the boundary:
+            // these are not errors of the boundary.
+            if (null !== StaleState::in($e) || FirstPassEnd::in($e)) {
                 throw $e;
             }
 
@@ -496,8 +530,9 @@ final class Renderer implements ResetInterface
     {
         $this->notDetached('a "phem:feed"');
 
-        $fiber = $this->tree?->fiberOf($owner);
-        if (null === $fiber) {
+        $tree = $this->tree;
+        $fiber = $tree?->fiberOf($owner);
+        if (null === $tree || null === $fiber) {
             throw new \LogicException(\sprintf('The feed "%s" renders outside a page: a feed element is in the markup of a component of a page.', $feed->name));
         }
 
@@ -505,7 +540,7 @@ final class Renderer implements ResetInterface
             throw new \LogicException(\sprintf('"phem:feed" shows a feed property of the component, but "%s" has no feed "%s" with this value.', $fiber->fqcn, $feed->name));
         }
 
-        $content = new FeedContent($fiber->id.'-'.$feed->name, $feed, $fiber->fqcn, $fiber->feedScope);
+        $content = new FeedContent($fiber->id.'-'.$feed->name, $feed, $fiber->fqcn, $tree->feedScope($fiber));
 
         return $fiber->feeds[$content->id] = $content;
     }
@@ -662,9 +697,7 @@ final class Renderer implements ResetInterface
 
         // The browser cannot keep an element that it does not have (see TreeShape::withMissing()).
         if (null !== $this->scope && !$this->scope->renders($fiber, $previous) && !$tree->shape->isMissing($fiber->id)) {
-            $fiber->begin($tree->pass);
-            $fiber->kept = true;
-            $fiber->rendered('');
+            $fiber->keep($tree->pass);
 
             if ($root) {
                 $this->holdRoot($tree, $fiber);
@@ -755,6 +788,7 @@ final class Renderer implements ResetInterface
         // The root element is in the own HTML: the scan does not read the HTML of the children
         // again for each ancestor, so a deep tree takes a linear time.
         $fiber->rendered($html, $own);
+        $this->search?->rendered($fiber);
     }
 
     /**

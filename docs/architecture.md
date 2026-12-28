@@ -59,6 +59,8 @@ The state records each component's parent and a hash of its previous HTML. Phem 
 2. Phem renders the component that owns the handler, components whose state changed and children that received new props or slots.
 3. For each component whose HTML hash changed, Phem sends a Turbo Stream `replace` with `method="morph"`. The browser updates the matching element in place.
 
+In the first step, Phem stops at the handler and doesn't render the rest of the page. In a list of 200 rows, a click on row 5 reads 5 rows, not 200. When the component also has child components, Phem finishes that component first. It renders the full path only when the component reads a [context](components.md#pass-a-value-down-the-tree-with-context) or gets a closure or markup as a prop, because its handler can then affect the components above it.
+
 A parent uses placeholders for its children. If only a counter changes, its parent keeps the same hash and the browser updates just that counter. This works because [`render()` gives the same output for the same inputs](components.md#keep-render-pure).
 
 The response includes the new signature and only the state entries that changed. Phem can send a JSON patch for a small edit, a single changed item in a large list, or just the hashes that changed in the component tree.

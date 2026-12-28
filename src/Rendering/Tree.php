@@ -224,10 +224,20 @@ final class Tree
         }
 
         $fiber = $create($this->state[$id] ?? null);
-        $fiber->feedScope = FeedItemToken::eventScope($this->page, $this->values, $id);
-        $fiber->feedItems = array_values(array_filter($this->feedItems, static fn (FeedItem $item): bool => $item->fiber === $id));
+        if ([] !== $this->feedItems) {
+            $fiber->feedScope = $this->feedScope($fiber);
+            $fiber->feedItems = array_values(array_filter($this->feedItems, static fn (FeedItem $item): bool => $item->fiber === $id));
+        }
 
         return $this->fibers[$id] = $fiber;
+    }
+
+    /**
+     * The scope of the items of the feed elements of a fiber (see FeedItemToken).
+     */
+    public function feedScope(Fiber $fiber): string
+    {
+        return FeedItemToken::eventScope($this->page, $this->values, $fiber->id);
     }
 
     /**
