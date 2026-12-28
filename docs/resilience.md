@@ -49,7 +49,7 @@ Only the handler runs inside the transaction. `mount()` and `render()` run outsi
 
 ## Load Slow Content After the Page
 
-Wrap a slow report in `<Suspense>` so visitors can use the rest of the page while it loads. Phem shows the `fallback` slot first, then replaces it with the report.
+Wrap a slow report in `<Suspense>` so visitors see the rest of the page right away. Phem shows the `fallback` slot first, then replaces it with the report.
 
 ```php
 use Phem\Suspense;
@@ -78,6 +78,12 @@ By default, a boundary is streamed: the same response sends the page with its fa
 If the content throws, the `error` slot shows. Without an `error` slot, the fallback stays (a streamed boundary retries with an event, and that event fails).
 
 To show the progress of a slow handler instead, in the browser that sent the event, stream its output (see [Stream a handler's output](events.md#stream-a-handlers-output)).
+
+### Use the Page While It Loads
+
+While the page streams, visitors can read it, follow links and type in fields. Its handlers wait for the end of the stream, because that's when the browser gets the page's state. A click, a submit or a changed field isn't lost: the browser keeps the event and calls the handler when the stream ends, in the order the events came. Until then, a clicked button or a submitted form has `aria-busy="true"` and the `phem-loading` class, so you can style it as busy.
+
+Key handlers (`onKeyDown`), menus, dialogs and other Stimulus controllers also start when the stream ends, and do nothing before that. If visitors need them right away, use `lazy`: the page starts at once, and only an event sent while the boundary loads waits for it.
 
 ### Know the Limits of Streaming
 

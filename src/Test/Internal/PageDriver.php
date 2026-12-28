@@ -361,6 +361,9 @@ final class PageDriver implements Driver, StreamDriver
             return $html;
         }
 
+        // The scripts of the stream leave the page when they run.
+        $document->querySelector('script[data-phem-early-events]')?->remove();
+
         foreach ($document->querySelectorAll('template[data-phem-for]') as $template) {
             $target = $root->querySelector('[data-phem-c="'.$template->getAttribute('data-phem-for').'"]');
             if (null !== $target) {
