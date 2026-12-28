@@ -8,6 +8,8 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+## 0.38.0 (2026-12-28)
+
 - Fix: a change that the browser shows before the answer stayed on the screen when the server did not take it and
   the HTML of the component did not change: an item of a `phem-sortable` list, a day of a `phem-calendar` with
   `optimistic`, and a chosen item of a `phem-combobox`. It goes back now. An item of a `phem-sortable` list also
