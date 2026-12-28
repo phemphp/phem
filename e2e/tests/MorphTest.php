@@ -82,4 +82,26 @@ final class MorphTest extends E2eTestCase
         // A field with no `phem:bind` gets the value of the server render, as before the submit.
         expect($page->getByLabel('Name'))->toHaveValue('');
     }
+
+    public function testAComponentThatThePageDidNotHaveShowsWithItsState(): void
+    {
+        $page = $this->visit('/morph/missing');
+        self::assertResponseIsSuccessful();
+        $this->waitForControllers($page);
+        expect($page->locator('#tally'))->toHaveCount(0);
+
+        $toggle = $page->getByRole('button', ['name' => 'Toggle']);
+        $toggle->click();
+        expect($page->locator('#content #block-shown'))->toHaveText('Shown');
+        $page->locator('#content #tally')->click();
+        expect($page->locator('#tally'))->toHaveText('Count 1');
+
+        $toggle->click();
+        expect($page->locator('#content'))->toHaveCount(0);
+
+        // The server keeps its state, and the browser has no element for it.
+        $toggle->click();
+        expect($page->locator('#content #tally'))->toHaveText('Count 1');
+        expect($page->locator('#content #block-shown'))->toHaveText('Shown');
+    }
 }

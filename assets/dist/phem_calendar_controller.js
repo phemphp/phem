@@ -2,7 +2,7 @@ import { Controller } from "@hotwired/stimulus"
 import { addDays, addMonths, browserDay, labelsOf, monthOf, toDate, toDay, weekNumber, weeksOf } from "./phem_calendar_months.js"
 import { CalendarParts } from "./phem_calendar_parts.js"
 import { daysOf, isDay } from "./phem_calendar_text.js"
-import { ClientState, isKept } from "./phem_client_state.js"
+import { ClientState, isKept, renderedSince, renderMark } from "./phem_client_state.js"
 import { setListValue } from "./phem_fields.js"
 import { isComposing } from "./phem_keys.js"
 import { sendEvents } from "./phem_number.js"
@@ -256,7 +256,7 @@ export default class PhemCalendarController extends Controller {
     const next = after(before, dateOf(day), this.modeValue, this.requiredValue)
     if (next === before) return
 
-    if (this.optimisticValue && this.unconfirmed === null) this.unconfirmed = before
+    if (this.optimisticValue && this.unconfirmed === null) this.unconfirmed = { value: before, mark: renderMark() }
     this.#select(next, changeSource())
   }
 
@@ -273,14 +273,16 @@ export default class PhemCalendarController extends Controller {
     this.#show(addMonths(month, -index), true)
   }
 
-  // The answer of the server to the click of a day: the render has the selection of the server.
+  // The answer of the server to the click of a day: the render has the selection of the server. With
+  // no render, the server kept its selection: the choice is undone, as for an event that failed.
   onDone = (event) => {
     if (this.#endsMove(event)) return
     if (!this.optimisticValue || this.unconfirmed === null || !this.#dayOf(event.target)) return
 
-    const before = this.unconfirmed
+    const { value, mark } = this.unconfirmed
     this.unconfirmed = null
-    if (event.detail?.ok === false) this.#select(before, "programmatic")
+    const { ok, redirect } = event.detail ?? {}
+    if (ok === false || (!redirect && !renderedSince(this.element, mark))) this.#select(value, "programmatic")
   }
 
   // The click of a day is not sent: the choice is undone.
@@ -288,9 +290,9 @@ export default class PhemCalendarController extends Controller {
     if (this.#endsMove(event)) return
     if (!this.optimisticValue || this.unconfirmed === null || !this.#dayOf(event.target)) return
 
-    const before = this.unconfirmed
+    const { value } = this.unconfirmed
     this.unconfirmed = null
-    this.#select(before, "programmatic")
+    this.#select(value, "programmatic")
   }
 
   // The end of the event of a move to a day out of the grid (`phem:call` on the element): the

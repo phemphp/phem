@@ -1,0 +1,60 @@
+<?phem
+
+namespace App\Ui\Morph;
+
+use Phem\Attribute\{Component, Page, Prop, State};
+use Phem\{Html, Node};
+
+use function App\Ui\Layout\Document;
+
+// A panel that reads its children when it is closed: they render, and they are not in the page.
+#[Component]
+final class Panel
+{
+    #[Prop] public Html $children;
+    #[State] public bool $open = false;
+
+    public function toggle(): void
+    {
+        $this->open = !$this->open;
+    }
+
+    public function render(): Node
+    {
+        return (
+            <section>
+                <button onClick={{ toggle }}>Toggle</button>
+                {% if children is not empty and open %}<div id="content">{{ children }}</div>{% endif %}
+            </section>
+        );
+    }
+}
+
+#[Component]
+final class Tally
+{
+    #[State] public int $count = 0;
+
+    public function add(): void
+    {
+        ++$this->count;
+    }
+
+    public function render(): Node
+    {
+        return <button id="tally" onClick={{ add }}>Count {{ count }}</button>;
+    }
+}
+
+#[Page('/morph/missing')]
+function MissingPage(): Node
+{
+    return (
+        <Document>
+            <Panel>
+                <Tally />
+                <Block name="shown">Shown</Block>
+            </Panel>
+        </Document>
+    );
+}

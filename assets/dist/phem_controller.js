@@ -733,7 +733,7 @@ function keptElements(content, page, state) {
 // fibers from the page down, separated by a comma: each one is 8 base64url characters of its id,
 // 8 of its hash or none, its depth, and `c` for a consumer. Null when the shape does not have the run.
 function keptRun(state, first, last) {
-  const entries = /^"_tree":"([^"]*)"/m.exec(state)?.[1].split(",") ?? []
+  const entries = shapeEntries(state)
   const start = entries.findIndex((entry) => shapeId(entry) === first)
   if (start < 0) return null
 
@@ -751,6 +751,42 @@ function keptRun(state, first, last) {
   return null
 }
 
+// The fiber ids of the components of a state that have no element in the page: their parent rendered
+// them and did not print them (a closed panel that only reads its children). The server sends their
+// full HTML when the page shows them, and no placeholder (see keptElements()). The components in a
+// missing component are missing too: they are not in the list. A component around the root has no
+// hash, and no element.
+function missingComponents(state, root) {
+  const ids = new Set()
+  for (const el of document.querySelectorAll(`[${FIBER}]`)) {
+    // The components of the layout are out of all the roots.
+    if (root.contains(el) || !rootOf(el)) ids.add(el.getAttribute(FIBER))
+  }
+
+  const missing = []
+  let missingDepth = Infinity
+
+  for (const entry of shapeEntries(state)) {
+    const depth = shapeDepth(entry)
+    if (depth > missingDepth) continue
+
+    missingDepth = Infinity
+    if (!shapeHasHash(entry)) continue
+
+    const id = shapeId(entry)
+    if (ids.has(id)) continue
+
+    missing.push(id)
+    missingDepth = depth
+  }
+
+  return missing
+}
+
+function shapeEntries(state) {
+  return /^"_tree":"([^"]*)"/m.exec(state)?.[1].split(",") ?? []
+}
+
 function shapeId(entry) {
   const bytes = atob(entry.slice(0, 8).replace(/-/g, "+").replace(/_/g, "/"))
   return `phem${[...bytes].map((c) => c.charCodeAt(0).toString(16).padStart(2, "0")).join("")}`
@@ -759,6 +795,10 @@ function shapeId(entry) {
 function shapeDepth(entry) {
   const code = entry.endsWith("c") ? entry.slice(0, -1) : entry
   return Number(code.slice(code.length > 16 ? 16 : 8))
+}
+
+function shapeHasHash(entry) {
+  return (entry.endsWith("c") ? entry.length - 1 : entry.length) > 16
 }
 
 // The element of the component around an element: its root element with the fiber id, or its
@@ -3570,7 +3610,8 @@ export default class PhemController extends Controller {
     // no handler either: the server renders the stale components. A load of many boundaries has
     // the list of their handlers.
     const state = withState ? { state: this.state } : {}
-    const json = JSON.stringify({ ...state, signature: this.signature, handler: data.live ? null : (loads ?? handler), event: data, bound, ...(stale.length ? { stale } : {}), ...(item ? { item } : {}), ...(feeds.length ? { feeds } : {}) })
+    const missing = missingComponents(this.state, this.element)
+    const json = JSON.stringify({ ...state, signature: this.signature, handler: data.live ? null : (loads ?? handler), event: data, bound, ...(stale.length ? { stale } : {}), ...(missing.length ? { missing } : {}), ...(item ? { item } : {}), ...(feeds.length ? { feeds } : {}) })
 
     // An event with files is not compressed: the files are most of the body.
     const multipart = files.length > 0 || uploads.length > 0

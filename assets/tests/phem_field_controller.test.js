@@ -526,6 +526,22 @@ describe("phem-form", () => {
     expect(el("url-error").textContent).toBe("The example domain is not allowed")
   })
 
+  it("shows the same server error again when the answer keeps the element of the error", async () => {
+    const markup = (error, part) => homepage("https://example.com", error).replace(/<p id="url-error"[\s\S]*?<\/p>/, (html) => part ?? html.replace("<p ", '<p data-phem-c="e1" '))
+    await mount(markup("The example domain is not allowed"))
+
+    // The user changes the value: the part shows no error.
+    type("url", "https://example.co")
+    type("url", "https://example.com")
+    expect(el("url-error").hidden).toBe(true)
+
+    // The error has the same HTML as before: the answer has the control, and not the error.
+    await send(markup("The example domain is not allowed", '<template data-phem-keep="e1"></template>'))
+    expect(el("field").hasAttribute("data-invalid")).toBe(true)
+    expect(el("url-error").hidden).toBe(false)
+    expect(el("url-error").textContent).toBe("The example domain is not allowed")
+  })
+
   it("keeps the change of the user during the request of a submit", async () => {
     await mount(homepage("https://example.com"))
 

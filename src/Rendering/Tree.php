@@ -496,6 +496,36 @@ final class Tree
     }
 
     /**
+     * The missing fibers (see TreeShape::withMissing()) after the browser gets the HTML of this tree,
+     * for the next round of the event (see Phem\Listener\ListenerRounds). A child that its parent
+     * does not print is in the list, also when another component prints it: that depends on HTML
+     * that only the browser has.
+     *
+     * @return list<string> fiber ids
+     */
+    public function missing(): array
+    {
+        $missing = $this->shape->missing;
+        foreach ($this->fibers as $fiber) {
+            // The last HTML of the fiber in this round. Its children are the ones of that render.
+            if (false === $own = end($fiber->ownHtml)) {
+                continue;
+            }
+
+            $printed = OwnHtml::ids($own);
+            foreach ($fiber->children as $child) {
+                if (isset($printed[$child->id])) {
+                    unset($missing[$child->id]);
+                } else {
+                    $missing[$child->id] = true;
+                }
+            }
+        }
+
+        return array_keys($missing);
+    }
+
+    /**
      * Whether the HTML of a fiber goes to the browser because it is stale. A stale component around
      * the root element (the page) has no element of its own in the browser: its content is in the
      * fiber of the root.

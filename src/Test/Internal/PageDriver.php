@@ -19,6 +19,7 @@ use Phem\Rendering\Fiber;
 use Phem\Rendering\KeptRuns;
 use Phem\State\PageState;
 use Phem\State\StateJson;
+use Phem\State\TreeShape;
 use Phem\State\UrlQuery;
 use Phem\Upload\UploadResolver;
 use Symfony\Component\HttpFoundation\Request;
@@ -118,7 +119,7 @@ final class PageDriver implements Driver, StreamDriver
         return true;
     }
 
-    public function dispatch(array $handlers, array $event, array $bound = [], array $stale = [], ?array $item = null, array $feeds = []): EventResult
+    public function dispatch(array $handlers, array $event, array $bound = [], array $stale = [], ?array $item = null, array $feeds = [], array $missing = []): EventResult
     {
         if ('' === $this->signature) {
             throw new \LogicException(\sprintf('The response of "%s" is not a page with a state (status %d): it has no events.', $this->uri, $this->status));
@@ -145,8 +146,8 @@ final class PageDriver implements Driver, StreamDriver
         $files = TestUploads::others($files);
 
         // As the browser: only the signature of a large state, and the state again when the server
-        // does not have it. The items of the feeds go next to the event.
-        $extra = (null !== $item ? ['item' => $item] : []) + ([] !== $feeds ? ['feeds' => $feeds] : []);
+        // does not have it. The items of the feeds and the missing components go next to the event.
+        $extra = (null !== $item ? ['item' => $item] : []) + ([] !== $feeds ? ['feeds' => $feeds] : []) + ([] !== $missing ? ['missing' => $missing] : []);
         $this->stream?->closeAfter($this->closeAfter);
 
         try {
@@ -253,7 +254,7 @@ final class PageDriver implements Driver, StreamDriver
      * @param array<string, mixed>              $bound
      * @param list<array{0: string, 1: string}> $files    [field name, path] pairs
      * @param list<string>                      $stale
-     * @param array<string, mixed>              $extra    the items of the feeds (see dispatch())
+     * @param array<string, mixed>              $extra    the items of the feeds, and the missing components (see dispatch())
      * @param list<string>                      $uploads  the `_phem_uploads[]` parts (see TestUploads)
      *
      * @return array{0: Response, 1: string} the response and its content
@@ -283,6 +284,11 @@ final class PageDriver implements Driver, StreamDriver
         [, $response, $content] = $this->send($request);
 
         return [$response, $content];
+    }
+
+    public function shape(): TreeShape
+    {
+        return PageState::fromArray((array) json_decode($this->state, true))->shape;
     }
 
     public function state(?string $fiber = null): array
@@ -429,7 +435,7 @@ final class PageDriver implements Driver, StreamDriver
      */
     private function updates(string $streams): array
     {
-        $before = PageState::fromArray((array) json_decode($this->state, true))->shape;
+        $before = $this->shape();
 
         $updates = [];
         foreach (self::streams($streams) as [$id, $html]) {

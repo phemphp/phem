@@ -656,6 +656,40 @@ describe("the components with the fiber id on their root element", () => {
     expect(search.mock.calls.filter(([selector]) => /data-phem-c="r\d+"/.test(selector))).toEqual([])
   })
 
+  it("sends the components of the state that have no element in the page", async () => {
+    const id = (n) => `phem00000000000${n}`
+    // The document `0` has no hash. In it: the menu 1 of the layout, and the page 2 with the row 3, and
+    // the panel 4 that is not in the page, with the component 5. The row 6 is a consumer of a
+    // context, and the row 7 is missing alone.
+    await mount(table(row(id(3), "Row 3") + row(id(6), "Row 6")))
+    const layout = document.createElement("nav")
+    layout.setAttribute("data-phem-c", id(1))
+    document.body.prepend(layout)
+    document.querySelector("table").setAttribute("data-phem-c", id(2))
+    const code = (n) => `AAAAAAA${"ABCDEFGH"[n]}`
+    const tree = [`${code(0)}0`, ...[[1, "1"], [2, "1"], [3, "2"], [4, "2"], [5, "3"], [6, "2c"], [7, "2c"]].map(([n, end]) => `${code(n)}hhhhhhhh${end}`)]
+    document.getElementById("phem-root").setAttribute("data-phem-state-value", `{\n"_tree":"${tree.join(",")}"\n}`)
+
+    respond("")
+    const done = nextDone()
+    click("button")
+    await done
+    layout.remove()
+
+    expect(JSON.parse(fetch.mock.calls[0][1].body).missing).toEqual([id(4), id(7)])
+  })
+
+  it("sends no list of missing components when the page has all of them", async () => {
+    await mount(table(row("phem000000000001", "Row 1")))
+    document.getElementById("phem-root").setAttribute("data-phem-state-value", '{\n"_tree":"AAAAAAAA0,AAAAAAABhhhhhhhh1"\n}')
+    respond("")
+    const done = nextDone()
+    click("button")
+    await done
+
+    expect(JSON.parse(fetch.mock.calls[0][1].body)).not.toHaveProperty("missing")
+  })
+
   it("loads the page again when the state does not have a run of components", async () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => {})
     const reload = vi.spyOn(PhemController.prototype, "reload").mockImplementation(() => {})

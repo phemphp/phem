@@ -19,6 +19,15 @@ function Card(Html $children, string $name): Node
     return <section id={{ id }}>{{ children }}</section>;
 }
 
+// It reads its children and does not print them.
+#[Component]
+function Reader(Html $children): Node
+{
+    $text = 0 === \count($children) ? 'No children' : 'Children';
+
+    return <section id="card-reader">{{ text }}</section>;
+}
+
 // A push for a room finds its element by the keys of the room: they are not in the HTML of render().
 #[Component, Broadcast]
 function Room(#[BroadcastKey] int $room): Node
@@ -48,6 +57,7 @@ final class UnchangedPage
                 <Card name="around">Around {{ n }} <Card name="deep"><b>Deep</b></Card></Card>
                 <Card name="field"><input name="title" /></Card>
                 <Card name="bound"><input phem:bind={{ email }} /></Card>
+                <Reader><Card name="unread">Unread</Card></Reader>
                 <Room room={{ n }} />
             </Document>
         );

@@ -1,0 +1,207 @@
+<?phem
+
+namespace App\Ui\Unchanged;
+
+use Phem\Attribute\{Component, On, Page, Prop, State};
+use Phem\{Html, Node};
+use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
+
+use function App\Ui\Layout\Document;
+
+// A panel that reads its children when it is closed: they render, and they are not in the page.
+#[Component]
+final class Panel
+{
+    #[Prop] public Html $children;
+    #[Prop] public Html $header;
+    #[State] public bool $open = false;
+
+    public function __construct(private readonly EventDispatcherInterface $events)
+    {
+    }
+
+    #[On('panel.open')]
+    public function toggle(): void
+    {
+        $this->open = !$this->open;
+    }
+
+    // Closes the panel, then its listener opens it again.
+    public function reopen(): void
+    {
+        $this->open = false;
+        $this->events->dispatch(new \stdClass(), 'panel.open');
+    }
+
+    // Toggles the panel, then a component in it and the component around it hear the event.
+    public function toggleAndCount(): void
+    {
+        $this->toggle();
+        $this->events->dispatch(new \stdClass(), 'panel.count');
+    }
+
+    public function render(): Node
+    {
+        return (
+            <section id="panel">
+                {{ header }}
+                <button id="toggle" onClick={{ toggle }}><Card name="icon">Toggle</Card></button>
+                <button id="reopen" onClick={{ reopen }}>Reopen</button>
+                <button id="toggle-and-count" onClick={{ toggleAndCount }}>Toggle and count</button>
+                {% if children is not empty and open %}<div id="content">{{ children }}</div>{% endif %}
+            </section>
+        );
+    }
+}
+
+// Opens the panel from another component: the panel hears the event.
+#[Component]
+final class PanelOpener
+{
+    public function __construct(private readonly EventDispatcherInterface $events)
+    {
+    }
+
+    public function open(): void
+    {
+        $this->events->dispatch(new \stdClass(), 'panel.open');
+    }
+
+    public function render(): Node
+    {
+        return <button id="open" onClick={{ open }}>Open</button>;
+    }
+}
+
+// The children are in a prop of another component, which does not render again: the HTML of this
+// component does not have them, and the page does.
+#[Component]
+final class Refresher
+{
+    #[Prop] public Html $children;
+    #[State] public int $renders = 0;
+
+    public function refresh(): void
+    {
+        ++$this->renders;
+    }
+
+    public function render(): Node
+    {
+        return (
+            <section>
+                <button id="refresh" onClick={{ refresh }}>Refreshed {{ renders }}</button>
+                {% set content %}{{ children }}{% endset %}
+                <Shell parts={{ [{ content: content }] }} />
+            </section>
+        );
+    }
+}
+
+#[Component]
+final class Shell
+{
+    /** @var list<array{content: mixed}> */
+    #[Prop] public array $parts;
+    #[State] public bool $open = true;
+
+    public function __construct(private readonly EventDispatcherInterface $events)
+    {
+    }
+
+    // Leaves the parts out, then its listener shows them again.
+    public function reopen(): void
+    {
+        $this->open = false;
+        $this->events->dispatch(new \stdClass(), 'shell.open');
+    }
+
+    #[On('shell.open')]
+    public function open(): void
+    {
+        $this->open = true;
+    }
+
+    public function render(): Node
+    {
+        return (
+            <section id="shell">
+                <button id="shell-reopen" onClick={{ reopen }}>Reopen</button>
+                {% if open %}{% for part in parts %}{{ part.content }}{% endfor %}{% endif %}
+            </section>
+        );
+    }
+}
+
+// Its props do not change: it does not render again.
+#[Component]
+final class Tally
+{
+    #[Prop] public string $id;
+    #[State] public int $count = 0;
+
+    #[On('panel.count')]
+    public function add(): void
+    {
+        ++$this->count;
+    }
+
+    public function render(): Node
+    {
+        return <button id={{ id }} onClick={{ add }}>Count {{ count }}</button>;
+    }
+}
+
+#[Component]
+final class Panels
+{
+    /** @var list<string> */
+    #[State] public array $items = [];
+    #[State] public int $counts = 0;
+
+    public function __construct(private readonly EventDispatcherInterface $events)
+    {
+    }
+
+    #[On('panel.count')]
+    public function count(): void
+    {
+        ++$this->counts;
+    }
+
+    public function add(): void
+    {
+        $this->items[] = 'item-'.\count($this->items);
+    }
+
+    // The panel hears the event.
+    public function addAndOpen(): void
+    {
+        $this->add();
+        $this->events->dispatch(new \stdClass(), 'panel.open');
+    }
+
+    public function render(): Node
+    {
+        return (
+            <main>
+                <PanelOpener />
+                <output>{{ counts }}</output>
+                <button id="add" onClick={{ add }}>Add</button>
+                <button id="add-and-open" onClick={{ addAndOpen }}>Add and open</button>
+                <Panel header={{ <Card name="header">Header</Card> }}>
+                    <Tally id="tally" />
+                    <Card name="shown">Shown <Card name="deep">Deep</Card></Card>
+                    {% for item in items %}<Tally key={{ item }} id={{ item }} />{% endfor %}
+                </Panel>
+                <Refresher><Tally id="shell-tally" /></Refresher>
+            </main>
+        );
+    }
+}
+
+#[Page('/unchanged/missing')]
+function MissingPage(): Node
+{
+    return <Document><Panels /></Document>;
+}

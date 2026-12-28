@@ -8,6 +8,13 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- Fix: a change that the browser shows before the answer stayed on the screen when the server did not take it and
+  the HTML of the component did not change: an item of a `phem-sortable` list, a day of a `phem-calendar` with
+  `optimistic`, and a chosen item of a `phem-combobox`. It goes back now. An item of a `phem-sortable` list also
+  goes back when its event fails, or when the user cancels its confirmation.
+- Fix: a component in the children of a parent that read them and did not print them (a closed panel with
+  `{% if children is not empty and open %}`) was missing in the page when the parent printed them after an event.
+  An event sends the ids of the components that the page does not have (`missing`).
 - Fix: `phemc` and the language server crashed with a stack overflow on markup with about 800 nested tags. More
   than 100 levels of nested tags are the new error E072 now, with the line of the first tag that is too deep.
 - **Breaking**: a `/` in a tag that is not in its `/>` is an error (E001). `<Chart/ >` was an open tag with an
@@ -19,8 +26,8 @@ that break the code of an application start with **Breaking**.
 - Fix: a form with more fields than the `max_input_vars` of PHP (1,000 by default) lost the fields after it, with
   only a warning in the log. `$request->request` and `#[MapForm]` get all the fields of an event now.
 - Fix: a request that pushes to many topics waited up to 2 seconds for each one when the Mercure hub (with its
-  HTTP API) did not answer: 3 topics took 6 seconds. The pushes go at the same time now, and the request waits up
-  to 2 seconds for all of them. The same for a purge of more than 100 cache tags.
+  HTTP API) did not answer: 3 topics took 6 seconds. Up to 6 pushes go at the same time now, and after 2 seconds
+  with no answer, the hub gets no more pushes of the request. The same for a purge of more than 100 cache tags.
 - **Breaking**: `StreamPublisher::publish()` takes groups of `StreamUpdate` objects: the updates of a group can go
   at the same time.
 - `phem_controller.js` finds the elements of all the components that the server did not send with one search of

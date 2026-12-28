@@ -193,7 +193,7 @@ final class EventController
         // The #[Header] props come from the request of the event, as in the first render.
         $props += $this->headers->resolve($page, $request);
 
-        $tree = new Tree($page, $state->fibers, $props, $state->values, shape: $state->shape, feedItems: $payload->feedItems(), listeners: $state->listeners);
+        $tree = new Tree($page, $state->fibers, $props, $state->values, shape: $state->shape->withMissing($payload->missing), feedItems: $payload->feedItems(), listeners: $state->listeners);
 
         // A hot refresh renders the full page with the code of now: only in debug mode.
         $hot = $payload->hot && [] === $payload->handlers ? $this->hot : null;

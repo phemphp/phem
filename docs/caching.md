@@ -183,7 +183,7 @@ The purger sends no credentials, so keep the API's `security` option off: with i
 
 The Souin purger needs `symfony/http-client`; without it, a page with `#[Cache]` fails the container build, so install it or set `phem.cache.purger` to `null`. Souin reads comma-separated tags from `Surrogate-Key`, which is the default, so changing `tags_header` or setting `tags_separator: ' '` with the Souin purger also fails the build.
 
-The purge runs before the response of the request that changed the data, so the browser's next page load is fresh. The purger waits at most 2 seconds for the API.
+The purge runs before the response of the request that changed the data, so the browser's next page load is fresh. If the API doesn't answer within 2 seconds, Phem logs an error and stops purging, so the response still goes out.
 
 > [!WARNING]
 > Anyone who can reach the Caddy admin endpoint can empty your cache, and change Caddy's whole config too. The default `localhost:2019` accepts only local connections, so keep it there. If you change the `admin` address, for example to `0.0.0.0:2019` so another container can reach it, Caddy also stops checking the `Host` header, so keep that port off the public network.

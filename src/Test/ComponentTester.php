@@ -1028,7 +1028,7 @@ final class ComponentTester
             // As the browser: the item of a feed goes next to the event, not in it.
             $item = $event['item'] ?? null;
             unset($event['item']);
-            $result = $this->driver->dispatch(null === $handler ? [] : (array) $handler, $event, $bound, $stale, $item, $feeds);
+            $result = $this->driver->dispatch(null === $handler ? [] : (array) $handler, $event, $bound, $stale, $item, $feeds, $this->missing());
             $this->status = $result->status;
             $this->redirect = $result->redirect;
             $this->reload = $result->reload;
@@ -1298,12 +1298,32 @@ final class ComponentTester
         return iterator_to_array($container->childNodes, false);
     }
 
+    /**
+     * The components that rendered and have no element in the page, as the `phem` Stimulus
+     * controller finds them (see Phem\State\TreeShape::withMissing()).
+     *
+     * @return list<string>
+     */
+    private function missing(): array
+    {
+        $elements = [];
+        foreach ($this->document->querySelectorAll('[data-phem-c]') as $element) {
+            $elements[(string) $element->getAttribute('data-phem-c')] = true;
+        }
+
+        $shape = $this->driver->shape();
+
+        return array_values(array_filter(array_keys($shape->fibers), static fn (string $id): bool => null !== $shape->hashOf($id) && !isset($elements[$id])));
+    }
+
     private function morph(EventResult $result): void
     {
         foreach ($result->updates as [$id, $html]) {
             $element = $this->component($id);
+            // A component that its parent does not print. As in the browser, a stream with no target
+            // changes nothing.
             if (null === $element) {
-                Assert::fail(\sprintf('The event updates the component "%s", but the page has no element with this fiber id.', $id));
+                continue;
             }
 
             // A component that did not render again is a placeholder: the morph keeps its element.

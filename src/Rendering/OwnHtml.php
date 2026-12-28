@@ -34,6 +34,11 @@ final class OwnHtml
     private const PLACEHOLDER = '<phem-c id="%s"></phem-c>';
 
     /**
+     * A child in an own HTML: its placeholder, or its fiber id when the markup changed its HTML.
+     */
+    private const CHILD = '/(?:<phem-c id| data-phem-(?:c|keep))="(phem[0-9a-f]{12})"/';
+
+    /**
      * @param iterable<Fiber> $fibers      the fibers in the HTML that rendered or that are kept in this pass
      * @param string          $placeholder the format of a placeholder, with the fiber id
      */
@@ -84,5 +89,17 @@ final class OwnHtml
         }
 
         return $own.substr($html, $end);
+    }
+
+    /**
+     * The children in an own HTML.
+     *
+     * @return array<string, true> by fiber id
+     */
+    public static function ids(string $own): array
+    {
+        preg_match_all(self::CHILD, $own, $matches);
+
+        return array_fill_keys($matches[1], true);
     }
 }

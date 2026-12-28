@@ -660,7 +660,8 @@ final class Renderer implements ResetInterface
 
         $fiber->refreshed = $tree->refreshes($fiber);
 
-        if (null !== $this->scope && !$this->scope->renders($fiber, $previous)) {
+        // The browser cannot keep an element that it does not have (see TreeShape::withMissing()).
+        if (null !== $this->scope && !$this->scope->renders($fiber, $previous) && !$tree->shape->isMissing($fiber->id)) {
             $fiber->begin($tree->pass);
             $fiber->kept = true;
             $fiber->rendered('');
