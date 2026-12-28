@@ -271,7 +271,7 @@ The cached response holds the product list and the cart's fallback:
 <phem-suspense data-phem-load="…"><p>Loading your cart…</p></phem-suspense>
 ```
 
-`Cart` can read the session, because only its load event renders it. Every visitor gets the same cached page, then their own cart.
+`Cart` can read the session, because only its load event renders it. Every visitor gets the same cached page, then their own cart. The product list works right away: its handlers don't wait for the cart (see [Use the Page While It Loads](resilience.md#use-the-page-while-it-loads)).
 
 The page never renders the boundaries' children, so a slow child doesn't slow down a cache miss, and the response doesn't stream (see [Load Slow Content After the Page](resilience.md#load-slow-content-after-the-page)). `<Suspense lazy>` works the same way, except the browser waits until the fallback scrolls into view.
 

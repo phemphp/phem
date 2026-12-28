@@ -19,6 +19,7 @@ use Phem\BrowserEventDispatcher;
 use Phem\Dom\UrlScheme;
 use Phem\Event;
 use Phem\HotReload\HotRefresh;
+use Phem\Http\EndedLoad;
 use Phem\Http\EventBody;
 use Phem\Http\EventPayload;
 use Phem\Http\EventRequest;
@@ -31,15 +32,18 @@ use Phem\Http\RouteValues;
 use Phem\Http\SameOrigin;
 use Phem\Http\SessionRelease;
 use Phem\Http\TurboStreams;
+use Phem\Listener\HeardEvent;
 use Phem\Metadata\ComponentMetadata;
 use Phem\Path\PathResolver;
 use Phem\Rendering\EventOutcome;
 use Phem\Rendering\EventRenderer;
 use Phem\Rendering\Fiber;
+use Phem\Rendering\PathScope;
 use Phem\Rendering\PreparedEvent;
 use Phem\Rendering\StreamOutput;
 use Phem\Rendering\Tree;
 use Phem\Routing\PageMatcher;
+use Phem\State\JoinedState;
 use Phem\State\PageState;
 use Phem\State\PersistedState;
 use Phem\State\StateAccessor;
@@ -209,10 +213,20 @@ final class EventController
             }
         }
 
+        $joined = null;
+        if (null !== $payload->load) {
+            $joined = $this->joined($payload, $payload->load, $state, $page, $request);
+            if ($joined instanceof JsonResponse) {
+                return $joined;
+            }
+        }
+
         // The #[Header] props come from the request of the event, as in the first render.
         $props += $this->headers->resolve($page, $request);
 
-        $tree = new Tree($page, $state->fibers, $props, $state->values, shape: $state->shape->withMissing($payload->missing), feedItems: $payload->feedItems(), listeners: $state->listeners);
+        // The first pass of a joined load renders on the state of the load (see LoadJoiner).
+        $now = $joined->state ?? $state;
+        $tree = new Tree($page, ($joined->load ?? $state)->fibers, $props, $state->values, shape: $now->shape->withMissing($payload->missing), feedItems: $payload->feedItems(), listeners: $now->listeners);
 
         // A hot refresh renders the full page with the code of now: only in debug mode.
         $hot = $payload->hot && [] === $payload->handlers ? $this->hot : null;
@@ -232,9 +246,11 @@ final class EventController
         try {
             $event = static fn (): Event => Event::fromArray($payload->event, $uploads->files);
             $eventRequest = EventRequest::of($request, $payload->event);
-            $prepared = null !== $call
-                ? $this->events->prepareCall($tree, $call, $payload->bound, $this->dispatcher, $event, $payload->stale, $eventRequest)
-                : $this->events->prepare($tree, $payload->handlers, $payload->bound, $this->dispatcher, $event, $payload->stale, $eventRequest, null !== $hot);
+            $prepared = match (true) {
+                null !== $joined => $this->events->join($tree, $joined, $this->dispatcher, $payload->stale),
+                null !== $call => $this->events->prepareCall($tree, $call, $payload->bound, $this->dispatcher, $event, $payload->stale, $eventRequest),
+                default => $this->events->prepare($tree, $payload->handlers, $payload->bound, $this->dispatcher, $event, $payload->stale, $eventRequest, null !== $hot),
+            };
             $outcome = $prepared instanceof PreparedEvent ? $this->notStarted($payload, $prepared) : $prepared;
             if (null === $outcome && $prepared->streams()) {
                 $response = $this->stream($request, $payload, $state, $page, $json, $props, $prepared, $end);
@@ -244,7 +260,7 @@ final class EventController
                 return $response;
             }
 
-            $outcome ??= $this->finish($request, $prepared);
+            $outcome ??= $this->finish($request, $payload, $prepared);
         } catch (HttpExceptionInterface $e) {
             // A refresh of a page that this user cannot see now: the browser loads the page again.
             if ([] !== $payload->handlers || !\in_array($e->getStatusCode(), self::GONE, true)) {
@@ -284,7 +300,13 @@ final class EventController
         // A new access token for the hub, before the old one expires (see Subscription).
         $this->subscription?->renew($page, $state->values, $request, $this->subscription->rendered($state->subscribed, ...$outcome->trees($tree)), $props);
 
-        $response = self::json($this->rendered($request, $payload, $tree, $state, $page, $json, $outcome, $hot));
+        $data = $this->rendered($request, $payload, $tree, $state, $page, $json, $outcome, $hot);
+        if (null !== $joined) {
+            // The content of the other boundaries of the load does not go in the page.
+            $data['joined'] = $joined->boundaries;
+        }
+
+        $response = self::json($data);
         $this->flash?->forget($request, $response);
 
         return $response;
@@ -310,18 +332,41 @@ final class EventController
     }
 
     /**
-     * Runs the handlers of a prepared event. An #[Async] handler runs with the session closed (see
-     * SessionRelease): the browser sends the other events of the page now.
+     * Runs the handlers of a prepared event. An #[Async] handler and a load run with the session
+     * closed (see SessionRelease): the browser sends the other events of the page now.
      */
-    private function finish(Request $request, PreparedEvent $prepared): EventOutcome
+    private function finish(Request $request, EventPayload $payload, PreparedEvent $prepared): EventOutcome
     {
-        if (null === $prepared->async) {
-            return $this->events->finish($prepared);
-        }
-
+        $finish = fn (): EventOutcome => $this->events->finish($prepared);
         $async = $prepared->async;
 
-        return $this->session->during($request, fn (): EventOutcome => $this->time->during($async, fn (): EventOutcome => $this->events->finish($prepared)));
+        return match (true) {
+            null !== $async => $this->session->during($request, fn (): EventOutcome => $this->time->during($async, $finish)),
+            $payload->isLoad() => $this->session->during($request, $finish),
+            default => $finish(),
+        };
+    }
+
+    /**
+     * The state of the page with the boundaries of a load that ended after other events changed the
+     * page. The answer is `dropped` when the page does not have the boundaries any more, or when the
+     * signature of the load is not valid now (the session is another one, after a login): a
+     * boundary that still shows its fallback loads again then.
+     */
+    private function joined(EventPayload $payload, EndedLoad $load, PageState $state, string $page, Request $request): JoinedState|JsonResponse
+    {
+        $json = $load->state ?? $this->cache->find($load->signature);
+        if (null === $json) {
+            return self::json(['state' => 'required'], 409);
+        }
+
+        $data = $this->codec->decode($json, $load->signature, $page, $request);
+        $loaded = null !== $data ? PageState::fromArray($data) : null;
+        $joined = null !== $loaded && $loaded->values === $state->values
+            ? JoinedState::of($state, $loaded, array_map(PathScope::fiberOf(...), $payload->handlers), $load->heard)
+            : null;
+
+        return $joined ?? self::json(['dropped' => true]);
     }
 
     /**
@@ -489,6 +534,17 @@ final class EventController
 
         if ([] !== $outcome->calls) {
             $data['calls'] = $this->calls($outcome, $state, $page, $request);
+        }
+
+        if (JoinedState::isPending($state)) {
+            // What a load that runs now does not know (see Loads in phem_loads.js).
+            if (null !== $outcome->html) {
+                $data['refreshed'] = true;
+            }
+
+            if ([] !== $outcome->heard) {
+                $data['heard'] = array_values(array_unique(array_merge(...array_map(static fn (HeardEvent $heard): array => $heard->fingerprints(), $outcome->heard))));
+            }
         }
 
         if ($outcome->clearFiles) {

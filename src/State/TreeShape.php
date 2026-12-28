@@ -147,6 +147,26 @@ final class TreeShape
     }
 
     /**
+     * The shape with some subtrees of another shape of the page, in the place of the ones that it
+     * has (see JoinedState).
+     *
+     * @param list<string> $ids the fibers at the top of the subtrees
+     */
+    public function withSubtrees(self $other, array $ids): self
+    {
+        $fibers = $this->fibers;
+        foreach ($ids as $id) {
+            // The top fiber keeps its place in its parent.
+            $fibers = array_diff_key($fibers, array_flip(\array_slice($this->subtree($id), 1)));
+            foreach ($other->subtree($id) as $fiber) {
+                $fibers[$fiber] = $other->fibers[$fiber];
+            }
+        }
+
+        return new self($fibers, $this->missing);
+    }
+
+    /**
      * Whether the browser has no element for a fiber: it is missing, or in a missing fiber.
      */
     public function isMissing(string $id): bool
@@ -230,6 +250,25 @@ final class TreeShape
         $this->children ??= self::children($this->fibers);
 
         return $this->children[$id] ?? [];
+    }
+
+    /**
+     * The ids of a fiber and of all the fibers in it, from the top down. Empty for an unknown fiber.
+     *
+     * @return list<string>
+     */
+    public function subtree(string $id): array
+    {
+        if (!$this->has($id)) {
+            return [];
+        }
+
+        $ids = [$id];
+        for ($i = 0; $i < \count($ids); ++$i) {
+            array_push($ids, ...$this->childrenOf($ids[$i]));
+        }
+
+        return $ids;
     }
 
     /**

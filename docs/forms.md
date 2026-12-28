@@ -827,7 +827,7 @@ On a slow connection, someone can submit a form before the page's JavaScript is 
 </form>
 ```
 
-The handler doesn't run for such a submit. The page loads again with an empty form, and the visitor fills it in again. On a page that streams its `<Suspense>` boundaries, the browser [keeps the submit](resilience.md#use-the-page-while-it-loads) and nothing is lost.
+The handler doesn't run for such a submit. The page loads again with an empty form, and the visitor fills it in again. On a page that streams its `<Suspense>` boundaries, the browser [keeps the submit](resilience.md#use-the-page-while-it-streams) and nothing is lost.
 
 A `method` you write yourself stays as it is. For example, a search form with `method="get"` still works without JavaScript when the page reads the fields from [`#[Url]` properties](components.md#keep-state-in-the-url). Don't use it for a form with private fields.
 

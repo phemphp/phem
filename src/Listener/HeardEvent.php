@@ -49,6 +49,28 @@ final class HeardEvent
     }
 
     /**
+     * The fingerprints of all the names that an #[On] can hear it with: its names, its class, and
+     * its parents and interfaces. The browser keeps them for a load that runs now (see
+     * Phem\State\JoinedState), and does not see the names.
+     *
+     * @return list<string>
+     */
+    public function fingerprints(): array
+    {
+        $names = [...$this->names, $this->event::class, ...class_parents($this->event), ...class_implements($this->event)];
+
+        return array_map(self::fingerprint(...), array_values(array_unique($names)));
+    }
+
+    /**
+     * The fingerprint of the event of an #[On].
+     */
+    public static function fingerprint(string $event): string
+    {
+        return hash('xxh3', $event);
+    }
+
+    /**
      * The class of the event and its names, for an error.
      */
     public function describe(): string

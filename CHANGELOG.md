@@ -8,6 +8,15 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- The load of a `<Suspense>` boundary does not block the page any more: the clicks, the submits and the fields
+  answer while the server renders the content of a `lazy` boundary, of a page with `#[Cache]` or of a Turbo visit.
+  The content shows the state that the page has when it comes in. A boundary with a `key` (`<Suspense lazy
+  key={{ year }}>`) loads the new content beside the page when its key changes. Up to four loads and `#[Async]`
+  handlers run at the same time, and a boundary that comes into view later does not wait for the others. Phem
+  closes the session before it renders the content. The browser can send one more request for a load, when the page
+  changed in the meantime: a `#[RateLimit]` counts it. See "Use the Page While It Loads" in `docs/resilience.md`.
+- Fix: a `<Suspense>` boundary that loaded, left the page and came back (a panel that closes and opens again) kept
+  its fallback and did not load again.
 - A handler with `#[Async, Streamed]` shows its output while it runs, and the page takes other events in the
   meantime: the user of a chat can write the next question while the answer comes in. The streamed text stays when
   another event renders the component, with the selection of the user, until the methods of `$reply->then()` ran.

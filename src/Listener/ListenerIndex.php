@@ -76,6 +76,40 @@ final class ListenerIndex
     }
 
     /**
+     * The index with the entries of some fibers from another index of the page (see
+     * Phem\State\JoinedState).
+     *
+     * @param array<string, true> $ids
+     */
+    public function withFibers(self $other, array $ids): self
+    {
+        $events = array_map(static fn (array $fibers): array => array_values(array_filter($fibers, static fn (string $id): bool => !isset($ids[$id]))), $this->events);
+        foreach ($other->events as $event => $fibers) {
+            $events[$event] = [...$events[$event] ?? [], ...array_values(array_filter($fibers, static fn (string $id): bool => isset($ids[$id])))];
+        }
+
+        return new self(array_filter($events));
+    }
+
+    /**
+     * Whether one of some fibers listens to an event of the fingerprints (see
+     * HeardEvent::fingerprint()).
+     *
+     * @param list<string> $ids
+     * @param list<string> $fingerprints
+     */
+    public function hears(array $ids, array $fingerprints): bool
+    {
+        foreach ([] !== $fingerprints ? $this->events : [] as $event => $fibers) {
+            if ([] !== array_intersect($fibers, $ids) && \in_array(HeardEvent::fingerprint($event), $fingerprints, true)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
      * The events that a fiber listens to.
      *
      * @return list<string>

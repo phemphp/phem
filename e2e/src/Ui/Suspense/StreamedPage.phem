@@ -58,16 +58,9 @@ final class Report
 
     public function render(): Node
     {
-        $end = hrtime(true) + 20e9;
-        while ([] === $entries = $this->guestbook->entries($this->room)) {
-            if (hrtime(true) > $end) {
-                throw new \RuntimeException('The test did not end the stream.');
-            }
+        $text = $this->guestbook->waitForEntry($this->room);
 
-            usleep(20_000);
-        }
-
-        return <p id="report">{{ entries[0].text }}</p>;
+        return <p id="report">{{ text }}</p>;
     }
 }
 

@@ -107,6 +107,7 @@ use Phem\Rendering\FieldErrors;
 use Phem\Rendering\FunctionComponentRenderer;
 use Phem\Rendering\FunctionPageRenderer;
 use Phem\Rendering\InputsComparator;
+use Phem\Rendering\LoadJoiner;
 use Phem\Rendering\MarkupResolver;
 use Phem\Rendering\PersistentLayout;
 use Phem\Rendering\Renderer;
@@ -901,6 +902,7 @@ return static function (ContainerConfigurator $container): void {
             '$rounds' => service('phem.listener_rounds'),
             '$calls' => service('phem.then_calls'),
             '$asyncRunner' => service('phem.async_runner'),
+            '$joiner' => service('phem.load_joiner'),
         ]);
     $services->alias(EventRenderer::class, 'phem.event_renderer');
 
@@ -920,6 +922,15 @@ return static function (ContainerConfigurator $container): void {
             '$history' => service('phem.browser_history'),
             '$heard' => service('phem.heard_events'),
             '$listeners' => service('phem.listener_metadata'),
+        ]);
+
+    // The loads of `<Suspense>` that ended after other events changed the page.
+    $services->set('phem.load_joiner', LoadJoiner::class)
+        ->args([
+            '$renderer' => service('phem.renderer'),
+            '$state' => service('phem.state_accessor'),
+            '$inputs' => service('phem.inputs_comparator'),
+            '$metadata' => service('phem.metadata'),
         ]);
 
     $services->set('phem.session_release', SessionRelease::class)

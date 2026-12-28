@@ -37,9 +37,12 @@ import { keepFlash, takeFlash } from "./phem_flash.js"
 import { UPLOAD_MODES, UploadFailed, sendXhr, upload } from "./phem_upload.js"
 // The events of the #[Async] handlers run beside the queue.
 import { asyncTimeout, AsyncSlots, endSender, holdToast, startSender } from "./phem_async_events.js"
+// The loads of the `<Suspense>` boundaries run beside the queue too.
+import { fiberOf, joinAnswers, joinRequest, Loads } from "./phem_loads.js"
 // The answer of a #[Streamed] handler (see Phem\Http\EventStream).
 import { IdleTimeout, isEventStream, readFrames } from "./phem_event_stream.js"
 import { StreamTargets } from "./phem_stream_targets.js"
+import { FIBER, keptRun, missingComponents } from "./phem_shape.js"
 
 const TEXT_INPUTS = new Set(["text", "search", "email", "url", "tel", "password", "number", "date", "time", "datetime-local", "month", "week", "color", "range"])
 
@@ -608,9 +611,10 @@ function changesData(handler, event) {
   return handler !== null && !event.live && !BROWSER_EVENTS.has(event.type)
 }
 
-// The attribute of the fiber id of a component: on its root element, or on its `<phem-c>` when
-// the component renders a text, more than one element or another component.
-const FIBER = "data-phem-c"
+// The load handlers of a load event (see sendLoads()).
+function boundariesOf(handler, event) {
+  return event.loads ?? [handler]
+}
 
 // The timeout of the request of a response (see IdleTimeout): a stream restarts it at each part.
 const idleTimeouts = new WeakMap()
@@ -712,8 +716,9 @@ function componentIds(root) {
 // `<template data-phem-keep>`, valid in each parent, also in a `<table>` and a `<select>`) with
 // an empty copy of its element in the page, with `data-phem-keep`: the morph matches the copy with
 // the element by its id, and keeps the element as it is. A placeholder `<first>..<last>` is a run
-// of components (see keptRun()). False when the state before the event does not have a run.
-function keptElements(content, page, state) {
+// of components (see keptRun()). False when no state has a run: the state before the event, and for
+// the content of a load that joined, the state after the load.
+function keptElements(content, page, states) {
   // The elements of the page by fiber id. One search for all the placeholders: a search for each
   // one reads a long list again for each of its rows. The first element of an id wins.
   let elements = null
@@ -724,7 +729,7 @@ function keptElements(content, page, state) {
 
   for (const placeholder of content.querySelectorAll("template[data-phem-keep]")) {
     const keep = placeholder.getAttribute("data-phem-keep")
-    const ids = keep.includes("..") ? keptRun(state, ...keep.split("..")) : [keep]
+    const ids = keep.includes("..") ? keptIn(states, ...keep.split("..")) : [keep]
     if (!ids) return false
 
     const copies = []
@@ -743,77 +748,25 @@ function keptElements(content, page, state) {
   return true
 }
 
-// The fiber ids of a run of kept components: `first`, then the next children of its parent up to
-// `last`, in the shape of a state (its `_tree` entry, see Phem\State\TreeShape). The shape has the
-// fibers from the page down, separated by a comma: each one is 8 base64url characters of its id,
-// 8 of its hash or none, its depth, and `c` for a consumer. Null when the shape does not have the run.
-function keptRun(state, first, last) {
-  const entries = shapeEntries(state)
-  const start = entries.findIndex((entry) => shapeId(entry) === first)
-  if (start < 0) return null
-
-  const depth = shapeDepth(entries[start])
-  const ids = []
-  for (const entry of entries.slice(start)) {
-    const d = shapeDepth(entry)
-    if (d < depth) break
-    if (d > depth) continue
-
-    ids.push(shapeId(entry))
-    if (ids.at(-1) === last) return ids
+// The run of kept components in the first state that has it.
+function keptIn(states, first, last) {
+  for (const state of states) {
+    const ids = keptRun(state, first, last)
+    if (ids) return ids
   }
 
   return null
 }
 
-// The fiber ids of the components of a state that have no element in the page: their parent rendered
-// them and did not print them (a closed panel that only reads its children). The server sends their
-// full HTML when the page shows them, and no placeholder (see keptElements()). The components in a
-// missing component are missing too: they are not in the list. A component around the root has no
-// hash, and no element.
-function missingComponents(state, root) {
+// The fiber ids of the components with an element in the page of `root`.
+function componentsOf(root) {
   const ids = new Set()
   for (const el of document.querySelectorAll(`[${FIBER}]`)) {
     // The components of the layout are out of all the roots.
     if (root.contains(el) || !rootOf(el)) ids.add(el.getAttribute(FIBER))
   }
 
-  const missing = []
-  let missingDepth = Infinity
-
-  for (const entry of shapeEntries(state)) {
-    const depth = shapeDepth(entry)
-    if (depth > missingDepth) continue
-
-    missingDepth = Infinity
-    if (!shapeHasHash(entry)) continue
-
-    const id = shapeId(entry)
-    if (ids.has(id)) continue
-
-    missing.push(id)
-    missingDepth = depth
-  }
-
-  return missing
-}
-
-function shapeEntries(state) {
-  return /^"_tree":"([^"]*)"/m.exec(state)?.[1].split(",") ?? []
-}
-
-function shapeId(entry) {
-  const bytes = atob(entry.slice(0, 8).replace(/-/g, "+").replace(/_/g, "/"))
-  return `phem${[...bytes].map((c) => c.charCodeAt(0).toString(16).padStart(2, "0")).join("")}`
-}
-
-function shapeDepth(entry) {
-  const code = entry.endsWith("c") ? entry.slice(0, -1) : entry
-  return Number(code.slice(code.length > 16 ? 16 : 8))
-}
-
-function shapeHasHash(entry) {
-  return (entry.endsWith("c") ? entry.length - 1 : entry.length) > 16
+  return ids
 }
 
 // The element of the component around an element: its root element with the fiber id, or its
@@ -1496,13 +1449,13 @@ export default class PhemController extends Controller {
 
       // The state before the event, for the runs of kept components: the controller sets the
       // new state before it renders the streams.
-      const state = this.stateBefore ?? this.state
+      const states = this.statesBefore ?? [this.state]
       const job = this.renderingJob
       const render = event.detail.render
       event.detail.render = async (element) => {
         const content = stream.templateElement.content
         componentIds(target)
-        if (!keptElements(content, this.element, state)) {
+        if (!keptElements(content, this.element, states)) {
           dropKeyIds(this.element)
           console.error("[phem] the page does not have a run of components that the server kept: the page loads again")
           this.reload()
@@ -1647,8 +1600,8 @@ export default class PhemController extends Controller {
     document.addEventListener("turbo:visit", this.guardStart)
     document.addEventListener("turbo:load", this.stayed)
 
-    // The handlers of the `<Suspense>` boundaries that loaded, or that load now: one load each.
-    this.loads = new Set()
+    // The `<Suspense>` boundaries that load now, or that did not load: one load each.
+    this.loads = new Loads()
     // The boundaries that start to load in this task: {el, handler} (see sendLoads())
     this.loadBatch = []
     // A `lazy` boundary loads when it comes into view, or a little before.
@@ -2141,11 +2094,14 @@ export default class PhemController extends Controller {
   }
 
   // Loads each `<Suspense>` boundary that shows its fallback (`data-phem-load`, the id of its load
-  // handler): at once, or with `data-phem-lazy` when it comes into view. The load is a normal
-  // event in the queue, so it sends the newest state. A boundary loads one time: after a failed
-  // load, it keeps its fallback.
+  // handler): at once, or with `data-phem-lazy` when it comes into view. The load starts in a turn
+  // of the queue, so it sends the newest state, and runs beside it (see Loads). A boundary loads
+  // one time: after a failed load, it keeps its fallback.
   loadBoundaries() {
-    for (const el of this.element.querySelectorAll("[data-phem-load]")) {
+    const boundaries = [...this.element.querySelectorAll("[data-phem-load]")]
+    this.loads.keep(new Set(boundaries.map((el) => el.getAttribute("data-phem-load"))))
+
+    for (const el of boundaries) {
       if (this.loads.has(el.getAttribute("data-phem-load"))) continue
       if (el.hasAttribute("data-phem-lazy") && this.boundaryObserver) this.boundaryObserver.observe(el)
       else this.loadBoundary(el)
@@ -2159,7 +2115,7 @@ export default class PhemController extends Controller {
     const handler = el.getAttribute("data-phem-load")
     if (!handler || this.loads.has(handler)) return
 
-    this.loads.add(handler)
+    this.loads.start(handler)
     this.loadBatch.push({ el, handler })
     if (this.loadBatch.length === 1) queueMicrotask(() => this.sendLoads())
   }
@@ -2172,23 +2128,32 @@ export default class PhemController extends Controller {
     const batch = this.loadBatch.splice(0, MAX_LOADS)
     if (this.loadBatch.length > 0) queueMicrotask(() => this.sendLoads())
 
-    const load = { type: "load", value: null, checked: null, key: null, form: null }
-    if (batch.length < 2) {
-      for (const { el, handler } of batch) this.enqueue(el, "data-phem-load", handler, load)
-      return
-    }
+    if (!batch.length) return
 
-    const [first, ...rest] = batch
-    const ends = rest.map(({ el, handler }) => this.startLoading(el, handler))
-    this.enqueue(first.el, "data-phem-load", first.handler, { ...load, loads: batch.map(({ handler }) => handler) })
-    const run = this.run
-    this.queue = this.queue.then((ok) => {
+    const ends = batch.slice(1).map(({ el, handler }) => this.startLoading(el, handler))
+    const handlers = batch.map(({ handler }) => handler)
+    this.sendLoad(batch[0].el, handlers, (result) => {
       ends.forEach((end) => end())
-      if (run !== this.run) return
 
       // A boundary with no error slot that throws fails the event of all of them (a server
       // error): load each one alone, so the others show their children.
-      if (ok === false) for (const { el, handler } of batch) if (el.isConnected) this.enqueue(el, "data-phem-load", handler, load)
+      if (result === false && batch.length > 1) for (const { el, handler } of batch) if (el.isConnected) this.sendLoad(el, [handler])
+    })
+  }
+
+  // Sends the load event of some boundaries, from the element of the first one. `end(result)` runs
+  // at its end, with false after a server error.
+  sendLoad(el, handlers, end = () => {}) {
+    const run = this.run
+    for (const handler of handlers) this.loads.start(handler)
+
+    const load = { type: "load", value: null, checked: null, key: null, form: null, ...(handlers.length > 1 ? { loads: handlers } : {}) }
+    this.enqueue(el, "data-phem-load", handlers[0], load, new Set(), (ok, result) => {
+      if (run !== this.run) return
+
+      const again = this.loads.end(handlers)
+      end(result)
+      if (again) this.loadBoundaries()
     })
   }
 
@@ -2538,13 +2503,15 @@ export default class PhemController extends Controller {
   // handler and element takes the new payload, and the new event does not go in the queue. The
   // live events of a group of bound fields (the checkboxes of a list) count as the events of its
   // first field: a "select all" that changes 100 checkboxes sends one event.
-  // `end(ok)` runs at the end of the event, after its update, also when it failed (ok is false).
+  // `end(ok, result)` runs at the end of the event, after its update, also when it failed (ok is
+  // false). `result` is false after a server error (see send()).
   // `replay` is the event of an earlier load of the page (see replayOfflineQueue()), and `parent`
   // the job whose handler made the call of the event (see runCalls()). Returns the job of the event,
   // or null when the event joined one that waits.
   //
   // An event with `payload.async` (the handler is #[Async]) starts in its turn, but the events
-  // after it do not wait for its end (see AsyncSlots). A replay keeps the order of its events.
+  // after it do not wait for its end (see AsyncSlots). A replay keeps the order of its events. The
+  // load of a `<Suspense>` boundary does the same (see Loads).
   enqueue(el, attr, handler, payload, ids = new Set(), end = null, replay = null, parent = null) {
     const coalesce = !replay && !parent && COALESCED_EVENTS.has(payload.type)
     const group = payload.live ? (this.boundFields(handler)[0] ?? el) : el
@@ -2583,9 +2550,10 @@ export default class PhemController extends Controller {
     }
 
     const upload = payload.files ? { progress: 0 } : null
-    const beside = payload.async !== undefined && !replay
+    const loads = payload.type === "load" && !boundariesOf(handler, payload).some((boundary) => this.loads.isInQueue(boundary))
+    const beside = (payload.async !== undefined || loads) && !replay
     // The component of an #[Async] handler stays usable: only the element of the event is busy.
-    const done = this.startLoading(el, handler, upload, beside ? (parent ? [] : [el]) : undefined)
+    const done = this.startLoading(el, handler, upload, beside && !loads ? (parent ? [] : [el]) : undefined)
     // After formFields(): a disabled control is not in the form data.
     const unlock = parent ? () => {} : payload.type === "submit" && el instanceof HTMLFormElement ? this.lockForm(el) : el.hasAttribute("data-phem-lock") ? this.lockTrigger(el) : () => {}
     const onProgress = upload && ((loaded, total) => this.uploadProgress(el, handler, payload.files, upload, loaded, total))
@@ -2620,6 +2588,19 @@ export default class PhemController extends Controller {
 
       const options = { bound: job.bound, replay: job.replay?.segment ?? null, job, release }
       const onDone = (result) => (ok = result)
+      if (loads) {
+        // Its boundaries left the page while it waited for a place: the server renders nothing.
+        if (!boundariesOf(handler, payload).some((boundary) => this.element.querySelector(`[data-phem-load="${boundary}"]`))) {
+          this.notify(el, handler, "drop", { ids: [...ids] })
+          return
+        }
+
+        const load = this.loads.leave(boundariesOf(handler, payload), this.state, { formValues: this.formValues(), sentAt: performance.now() })
+
+        // The pushes wait for its content.
+        return this.send(el, handler, payload, () => {}, null, ids, onDone, { ...options, load })
+      }
+
       // The locks of an #[Async] event stay to its end: its answer does not render the page.
       if (beside) return this.sendNow(el, job.handler, job.payload, () => {}, onProgress, job.ids, onDone, options)
 
@@ -2628,8 +2609,10 @@ export default class PhemController extends Controller {
       return this.send(el, job.handler, job.payload, unlock, onProgress, job.ids, onDone, options)
     }
 
+    let result
     const settle = (sent) =>
       sent
+        .then((value) => (result = value))
         .catch((e) => {
           ok = false
           console.error("[phem]", e)
@@ -2646,7 +2629,7 @@ export default class PhemController extends Controller {
           this.streamTargets.release(job)
           unlock()
           done()
-          for (const end of job.ends) end(ok)
+          for (const end of job.ends) end(ok, result)
         })
 
     if (!beside) {
@@ -3122,8 +3105,10 @@ export default class PhemController extends Controller {
 
   // `onDone(ok)` gets the result of the `phem:done` of the event. A call whose component left the
   // page is not a failure of the event that made it. `release()` gives the place of an #[Async]
-  // event back (see AsyncSlots).
-  async sendNow(el, handler, event, beforeRender, onProgress, ids, onDone, { bound: sentBound = null, replay = null, job = null, release = () => {} } = {}) {
+  // event back (see AsyncSlots). `load` is a load that runs beside the queue (see Loads), and
+  // `loaded` its answer when this event joins it with the state of now (see takeLoad()).
+  async sendNow(el, handler, event, beforeRender, onProgress, ids, onDone, options = {}) {
+    const { bound: sentBound = null, replay = null, job = null, release = () => {}, load = null, loaded = null } = options
     // The event of an #[Async] handler: its answer has no state and no HTML.
     const async = event.async !== undefined ? { timeout: event.async * 1000, token: startSender() } : null
     const notify = (name, detail = {}) => {
@@ -3143,7 +3128,7 @@ export default class PhemController extends Controller {
     // its client value through the morph of the answer (see phem_client_state.js).
     const fields = this.boundValues()
     flushClientChanges()
-    const sentAt = performance.now()
+    const sentAt = load?.sentAt ?? performance.now()
     // The fields of the form of a change or a click when the event starts, as the bound fields:
     // a field that the user changed while the event waited goes with it. A submit locks its form.
     // An event that waited for the connection keeps the fields of its time.
@@ -3152,8 +3137,9 @@ export default class PhemController extends Controller {
       if (form && this.element.contains(form)) event = { ...event, form: formFields(form, null).fields, touched: touchedNames(form) }
     }
 
-    const formValues = this.formValues()
-    const bound = sentBound ?? Object.fromEntries(Object.entries(fields).filter(([, { dirty }]) => dirty).map(([key, { value }]) => [key, value]))
+    const formValues = load?.formValues ?? this.formValues()
+    // The later events send the bound values that a load does not send.
+    const bound = load ? {} : sentBound ?? Object.fromEntries(Object.entries(fields).filter(([, { dirty }]) => dirty).map(([key, { value }]) => [key, value]))
     // The values that the event sends, also when it waits for the connection later.
     if (job) job.bound = bound
 
@@ -3165,12 +3151,13 @@ export default class PhemController extends Controller {
     }
 
     // The stale components when the event starts: the server renders them again. Not after an
-    // #[Async] handler: they stay for the next event.
-    const stale = async ? [] : [...this.stale]
+    // #[Async] handler or a load: they stay for the next event.
+    const beside = async || load
+    const stale = beside ? [] : [...this.stale]
     if (stale.length) event = { ...event, stale }
-    const feeds = async ? [] : this.feedItems.slice(0, MAX_FEEDS)
+    const feeds = beside ? [] : this.feedItems.slice(0, MAX_FEEDS)
     if (feeds.length) event = { ...event, feeds }
-    notify("send")
+    if (!loaded) notify("send")
 
     // The end of an event that the server did not take: no morph.
     const failed = (status) => notify("done", { ok: false, status })
@@ -3238,6 +3225,13 @@ export default class PhemController extends Controller {
         // The page shows the render of the state of now: a reload does not help.
         failed(409)
         this.dropReplay(replay, 409)
+        return
+      }
+
+      if (status === 409 && load && !loaded && load.state !== this.state) {
+        // The state that the load left with is not valid any more (a login in the meantime).
+        this.loads.again(boundariesOf(handler, event))
+        failed(409)
         return
       }
 
@@ -3349,8 +3343,10 @@ export default class PhemController extends Controller {
 
     this.hideError()
 
-    // A call of `$reply->then()` whose component is not in the page any more.
+    // A call of `$reply->then()` whose component is not in the page any more, or a load whose
+    // boundaries do not wait for it any more: the ones that still show their fallback load again.
     if (data.dropped) {
+      if (load) this.loads.again(boundariesOf(handler, event))
       notify("drop")
       notify("done", { ok: false, status: response.status, dropped: true })
       return
@@ -3422,6 +3418,58 @@ export default class PhemController extends Controller {
       return
     }
 
+    const answer = { data, stale, feeds, fields, bound, formValues, sentAt, job, status: response.status, notify, failed }
+    if (!load) return this.applyAnswer(handler, event, answer)
+
+    if (loaded) {
+      // The page shows the toasts that the content pushed: this answer has them.
+      rememberSender(loaded.data.sender)
+      this.loads.again(boundariesOf(handler, event).filter((boundary) => !data.joined?.includes(fiberOf(boundary))))
+      return this.applyAnswer(handler, event, { ...answer, data: joinAnswers(loaded.data, data), stateAfterLoad: loaded.state })
+    }
+
+    // The next event beside the queue can start.
+    release()
+
+    return this.inTurn(() => (left() ? undefined : this.takeLoad(el, handler, event, answer, ids, onDone, options)))
+  }
+
+  // Runs `start()` in a turn of the queue, for an event that runs beside it. Resolves with its
+  // result.
+  inTurn(start) {
+    const turn = this.queue.then(start)
+    this.queue = turn.catch(() => {})
+
+    return turn
+  }
+
+  // The answer of a load, in its turn of the queue. When another event changed the page since the
+  // load left, an event with both states joins them, and its answer has what changed in the content.
+  takeLoad(el, handler, event, answer, ids, onDone, options) {
+    const { load } = options
+    const { data, notify } = answer
+    const changed = this.loads.arrive(load, this.state)
+    // An event that ran in the meantime redirected: the page leaves.
+    if (this.leaving) {
+      notify("drop")
+      notify("done", { ok: false, status: answer.status, dropped: true })
+      return
+    }
+
+    if (!changed) return this.applyAnswer(handler, event, { ...answer, fields: this.boundValues() })
+
+    const boundaries = boundariesOf(handler, event).map(fiberOf)
+    const state = applyStateChanges(load.state, data.changes ?? {})
+    const join = { ...event, join: joinRequest(load, state, data, boundaries, componentsOf(this.element)), ...(load.refreshed ? { stale: boundaries } : {}) }
+
+    return this.sendNow(el, handler, join, () => {}, null, ids, onDone, { ...options, loaded: { data, state } })
+  }
+
+  // The answer of an event that rendered the page: the page takes its state, its streams and its
+  // browser events. `stateAfterLoad` is the state after the load whose content the answer has.
+  applyAnswer(handler, event, { data, stale, feeds, fields, bound, formValues, sentAt, job, status, notify, failed, stateAfterLoad = null }) {
+    this.loads.note(data)
+
     for (const id of stale) this.stale.delete(id)
     this.feedItems.splice(0, feeds.length)
     // More pushed items than one event takes: the next refresh sends the others.
@@ -3439,7 +3487,8 @@ export default class PhemController extends Controller {
       rememberSender(data.sender)
     }
     if (data.query) this.updateUrl(data.query, true)
-    this.sentBound = Object.fromEntries(Object.entries(fields).map(([key, { value }]) => [key, value]))
+    // A value that the user changed and that the event did not send (a load) stays in its field.
+    this.sentBound = Object.fromEntries(Object.entries(fields).map(([key, { value, dirty }]) => [key, event.type === "load" && dirty && !(key in bound) ? undefined : value]))
     this.sentForm = { submit: event.type === "submit", values: formValues }
 
     // Before the morph, so a listener can stop its own changes of the page.
@@ -3447,7 +3496,7 @@ export default class PhemController extends Controller {
     // The layout state before the morph: a preview with another layout state is old (see below).
     const layoutBefore = layoutStates()
     // Turbo dispatches `turbo:before-stream-render` while renderStreams() runs (see keyMorph).
-    this.stateBefore = stateBefore
+    this.statesBefore = stateAfterLoad ? [stateBefore, stateAfterLoad] : [stateBefore]
     this.renderingJob = job
     // Only an event of the user scrolls and announces: not a refresh (the changes of another
     // browser), and not the events of the browser (a boundary that loads, a poll, an element that
@@ -3475,7 +3524,7 @@ export default class PhemController extends Controller {
       rendered = data.streams ? this.renderStreams(data.streams, handler) : afterStreams()
     } finally {
       document.removeEventListener("turbo:before-stream-render", stamp)
-      this.stateBefore = null
+      this.statesBefore = null
       this.renderingJob = null
       announces?.stop()
     }
@@ -3484,7 +3533,7 @@ export default class PhemController extends Controller {
       if (job) this.runCalls(job, data.calls)
       this.sentBound = null
       this.sentForm = null
-      failed(response.status)
+      failed(status)
       throw e
     }
 
@@ -3507,7 +3556,7 @@ export default class PhemController extends Controller {
       // After the morph, so a listener sees the new page.
       this.dispatchEvents(handler, data.events)
       if (job) this.runCalls(job, data.calls)
-      notify("done", { ok: true, status: response.status })
+      notify("done", { ok: true, status: status })
 
       // The morph can show a new boundary (also in the children of a boundary that loaded), and
       // new `onVisible` and `onPoll` elements.
@@ -3758,7 +3807,7 @@ export default class PhemController extends Controller {
     const withState = Boolean(event.files?.length || event.uploads?.length) || this.state.length < this.stateInlineValue
     // The same page in the second request: another event can end during the first one of an
     // #[Async] event, and the handler works on the page that it started with.
-    const page = { state: this.state, signature: this.signature, missing: missingComponents(this.state, this.element) }
+    const page = { state: this.state, signature: this.signature, missing: [...missingComponents(this.state, componentsOf(this.element)), ...(event.join?.missing ?? [])] }
     const response = await this.fetchWithRetry(handler, event, bound, { page, onProgress, withState, cancel, async, job })
     if (withState || response.status !== 409) return response
 
@@ -3775,13 +3824,15 @@ export default class PhemController extends Controller {
   // its missing components.
   async fetchWithRetry(handler, event, bound, { page, onProgress = null, withState, cancel = null, async = null, job = null }) {
     // The file inputs stay in the page (see clearFiles()).
-    const { files = [], uploads = [], uploadTotal, fileInputs, stale = [], loads = null, item = null, feeds = [], async: _timeout, call = null, ...data } = event
+    const { files = [], uploads = [], uploadTotal, fileInputs, stale = [], loads = null, item = null, feeds = [], async: _timeout, call = null, join = null, ...data } = event
 
     // A `phem:live` event has no handler: the server only sets the bound values. A refresh has
     // no handler either: the server renders the stale components. A load of many boundaries has
     // the list of their handlers.
     const { signature, missing } = page
-    const json = JSON.stringify({ ...(withState ? { state: page.state } : {}), signature, handler: data.live ? null : (loads ?? handler), event: data, bound, ...(stale.length ? { stale } : {}), ...(missing.length ? { missing } : {}), ...(item ? { item } : {}), ...(feeds.length ? { feeds } : {}), ...(async ? { async: async.token } : {}), ...(call ? { call } : {}) })
+    // A load that joins has a second state (see takeLoad()): a large one goes as the state of the page.
+    const load = join && { signature: join.signature, heard: join.heard, ...(withState || join.state.length < this.stateInlineValue ? { state: join.state } : {}) }
+    const json = JSON.stringify({ ...(withState ? { state: page.state } : {}), signature, handler: data.live ? null : (loads ?? handler), event: data, bound, ...(stale.length ? { stale } : {}), ...(missing.length ? { missing } : {}), ...(item ? { item } : {}), ...(feeds.length ? { feeds } : {}), ...(async ? { async: async.token } : {}), ...(call ? { call } : {}), ...(load ? { load } : {}) })
 
     // An event with files is not compressed: the files are most of the body.
     const multipart = files.length > 0 || uploads.length > 0

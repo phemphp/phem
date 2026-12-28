@@ -1,0 +1,188 @@
+<?phem
+
+namespace App\Ui\Loads;
+
+use Phem\Attribute\{Component, On, Page, Path, Prop, State};
+use Phem\{Node, Reply, Suspense};
+use Phem\Tests\Fixtures\Listen\{CartChanged, CartEvent};
+use Phem\Tests\Fixtures\Renders;
+use Psr\EventDispatcher\EventDispatcherInterface;
+
+use function App\Ui\Layout\Document;
+
+// The loads that end after other events changed the page (see LoadJoinTest).
+
+// Slow in mount(), in a real application.
+#[Component]
+final class Sales
+{
+    #[Prop] public int $year;
+    #[State] public string $data = '';
+    #[State] public int $likes = 0;
+
+    public function mount(): void
+    {
+        Renders::count('Sales.mount');
+        $this->data = 'data of '.$this->year;
+    }
+
+    public function like(): void
+    {
+        ++$this->likes;
+    }
+
+    public function render(): Node
+    {
+        Renders::count('Sales');
+
+        return <p id="sales">{{ data }}, shown for {{ year }} <button id="like" onClick={{ like }}>Likes {{ likes }}</button></p>;
+    }
+}
+
+// Slow in render(). It gets nothing from the page.
+#[Component]
+final class Visits
+{
+    public function render(): Node
+    {
+        Renders::count('Visits');
+        $total = Renders::$external;
+
+        return <p id="visits">Visits {{ total }}</p>;
+    }
+}
+
+#[Component]
+final class CartCount
+{
+    #[State] public int $count = 0;
+
+    public function mount(): void
+    {
+        $this->count = Renders::$external;
+    }
+
+    #[On(CartEvent::class)]
+    public function changed(): void
+    {
+        $this->count = Renders::$external;
+    }
+
+    public function render(): Node
+    {
+        return <p id="cart">In the cart: {{ count }}</p>;
+    }
+}
+
+#[Component]
+function Titles(string $name): Node
+{
+    return <p id={{ name }}>The {{ name }} list</p>;
+}
+
+#[Component]
+function Down(): Node
+{
+    throw new \RuntimeException('The chart service is down.');
+}
+
+#[Page('/loads/{shop}')]
+final class LoadsPage
+{
+    #[Path] public string $shop;
+    #[State] public int $clicks = 0;
+    #[State] public int $year = 2026;
+    #[State] public bool $shows = true;
+    #[State] public string $text = '';
+
+    public function __construct(private readonly EventDispatcherInterface $events)
+    {
+    }
+
+    public function click(): void
+    {
+        ++$this->clicks;
+    }
+
+    public function next(): void
+    {
+        ++$this->year;
+    }
+
+    public function hide(): void
+    {
+        $this->shows = false;
+    }
+
+    // A state that the server keeps in its cache.
+    public function fill(): void
+    {
+        $this->text = str_repeat('A long text. ', 400);
+    }
+
+    // The change is only in the database.
+    public function add(): void
+    {
+        ++Renders::$external;
+        $this->events->dispatch(new CartChanged('tea'));
+    }
+
+    public function refresh(Reply $reply): void
+    {
+        ++Renders::$external;
+        $reply->refresh();
+    }
+
+    public function render(): Node
+    {
+        return (
+            <Document>
+                <button id="click" onClick={{ click }}>Clicks {{ clicks }}</button>
+                <button id="next" onClick={{ next }}>Next year</button>
+                <button id="hide" onClick={{ hide }}>Hide</button>
+                <button id="fill" onClick={{ fill }}>Fill</button>
+                <button id="add" onClick={{ add }}>Add tea</button>
+                <button id="refresh" onClick={{ refresh }}>Refresh</button>
+                {% if shows %}
+                <section id="report">
+                    <Suspense lazy key="report">
+                        <Suspense.fallback><p id="report-fallback">Loading the report of {{ year }}…</p></Suspense.fallback>
+                        <h2 id="title">Report of {{ year }}</h2>
+                        <Sales year={{ year }} />
+                        <Visits />
+                        <Suspense lazy>
+                            <Suspense.fallback><p id="nested-fallback">Loading the notes…</p></Suspense.fallback>
+                            <p id="nested">Notes of {{ year }}</p>
+                        </Suspense>
+                    </Suspense>
+                </section>
+                <section id="first">
+                    <Suspense lazy>
+                        <Suspense.fallback><p id="first-fallback">Loading the first list…</p></Suspense.fallback>
+                        <Titles name="first" />
+                    </Suspense>
+                </section>
+                {% endif %}
+                <section id="second">
+                    <Suspense lazy>
+                        <Suspense.fallback><p id="second-fallback">Loading the second list…</p></Suspense.fallback>
+                        <Titles name="second" />
+                    </Suspense>
+                </section>
+                <section id="cart-box">
+                    <Suspense lazy key="cart">
+                        <Suspense.fallback><p id="cart-fallback">Loading the cart…</p></Suspense.fallback>
+                        <CartCount />
+                    </Suspense>
+                </section>
+                <section id="chart">
+                    <Suspense lazy key="chart">
+                        <Suspense.fallback><p id="chart-fallback">Loading the chart…</p></Suspense.fallback>
+                        <Suspense.error><p id="chart-error">No chart for {{ year }}.</p></Suspense.error>
+                        <Down />
+                    </Suspense>
+                </section>
+            </Document>
+        );
+    }
+}

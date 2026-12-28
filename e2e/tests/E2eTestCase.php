@@ -39,7 +39,7 @@ abstract class E2eTestCase extends PlaywrightTestCase
      * Keeps the open EventSource objects of the page in window.openStreams. It wraps the
      * EventSource class, so it does not depend on the phem controller.
      */
-    private const STREAMS_SCRIPT = <<<'JS'
+    protected const STREAMS_SCRIPT = <<<'JS'
         (() => {
             const Native = window.EventSource
             if (!Native) return

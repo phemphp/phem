@@ -558,7 +558,7 @@ The other props become the element's attributes and handlers. `<Dynamic>` render
 | `<Root>` (`Phem\Root`) | A page's root element, inside your app's document. See [The `<Root>` element](pages.md#render-the-root-element) |
 | `<Head>` (`Phem\Head`) | A page's `<title>`, `<meta>` and `<link>` tags. It renders an inert `<template data-phem-head>` where it stands, and the document prints the winning tags with `{{ head() }}`. See [Set the title and the meta tags](pages.md#set-the-title-and-the-meta-tags) |
 | `<Image>` (`Phem\Image`) | An `<img>` with its size, lazy loading, a `srcset` from a CDN, and a preload for the main image with `priority`. See [Show images](images.md) |
-| `<Suspense>` (`Phem\Suspense`) | Loads its content after the page. Slots: `fallback`, `error`. See [Content that loads after the page](resilience.md#load-slow-content-after-the-page) |
+| `<Suspense>` (`Phem\Suspense`) | Loads its content after the page, and keeps the page usable in the meantime. Slots: `fallback`, `error`. See [Content that loads after the page](resilience.md#load-slow-content-after-the-page) |
 | `<ErrorBoundary>` (`Phem\ErrorBoundary`) | Shows its `fallback` slot when its content throws. See [Errors in a part of the page](resilience.md#show-a-fallback-when-part-of-the-page-fails) |
 
 ## Markup as a PHP Value

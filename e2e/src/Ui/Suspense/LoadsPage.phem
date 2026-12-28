@@ -1,0 +1,243 @@
+<?phem
+
+namespace App\Ui\Suspense;
+
+use App\Cart\ItemAdded;
+use App\Guestbook;
+use Phem\Attribute\{Broadcast, Component, On, Page, Prop, State};
+use Phem\{Node, Suspense};
+use Phem\Stream\Streams;
+use Symfony\Component\HttpFoundation\Request;
+use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
+
+use function App\Ui\Layout\Document;
+
+// The boundaries that load while the user uses the page (LoadsTest). Each one ends when its room of
+// the guestbook has an entry.
+#[Component]
+final class Sales
+{
+    #[Prop] public string $room;
+    #[Prop] public int $year;
+
+    #[State] public string $text = '';
+    #[State] public int $stars = 0;
+
+    public function __construct(private readonly Guestbook $guestbook)
+    {
+    }
+
+    public function mount(): void
+    {
+        $this->guestbook->add($this->room.'-sales-started', 'The load runs.');
+        $this->text = $this->guestbook->waitForEntry($this->room.'-sales');
+    }
+
+    public function star(): void
+    {
+        ++$this->stars;
+    }
+
+    public function render(): Node
+    {
+        return <p><span id="sales">{{ text }} in {{ year }}</span> <button id="star" onClick={{ star }}>{{ stars }} stars</button></p>;
+    }
+}
+
+// The content of a boundary in the boundary of the report.
+#[Component]
+final class SalesNotes
+{
+    #[Prop] public string $room;
+
+    public function __construct(private readonly Guestbook $guestbook)
+    {
+    }
+
+    public function render(): Node
+    {
+        $text = $this->guestbook->waitForEntry($this->room.'-notes');
+
+        return <p id="notes">{{ text }}</p>;
+    }
+}
+
+// The content of a boundary with the year as its key.
+#[Component]
+final class YearReport
+{
+    #[Prop] public string $room;
+    #[Prop] public int $year;
+
+    public function __construct(private readonly Guestbook $guestbook)
+    {
+    }
+
+    public function render(): Node
+    {
+        $text = $this->guestbook->waitForEntry($this->room.'-'.$this->year);
+
+        return <p id="year">{{ text }}</p>;
+    }
+}
+
+// It reads the entries at the start of its load, and hears the event of a new one.
+#[Component]
+final class Cart
+{
+    #[Prop] public string $room;
+
+    #[State] public int $count = 0;
+
+    public function __construct(private readonly Guestbook $guestbook)
+    {
+    }
+
+    public function mount(): void
+    {
+        $this->read();
+        $this->guestbook->add($this->room.'-cart-started', 'The cart read its items.');
+        $this->guestbook->waitForEntry($this->room.'-cart');
+    }
+
+    #[On(ItemAdded::class)]
+    public function read(): void
+    {
+        $this->count = \count($this->guestbook->entries($this->room.'-items'));
+    }
+
+    public function render(): Node
+    {
+        return <p id="cart">{{ count }} items</p>;
+    }
+}
+
+#[Component]
+final class Chart
+{
+    #[Prop] public string $room;
+
+    public function __construct(private readonly Guestbook $guestbook)
+    {
+    }
+
+    public function render(): Node
+    {
+        throw new \RuntimeException($this->guestbook->waitForEntry($this->room.'-chart'));
+
+        return <p>Never</p>;
+    }
+}
+
+#[Component]
+final class Board
+{
+    #[Prop] public string $room;
+
+    #[State] public int $likes = 0;
+    #[State] public int $year = 2026;
+    #[State] public string $note = '';
+    /** @var list<string> */
+    #[State] public array $parts = ['report'];
+
+    public function __construct(
+        private readonly Guestbook $guestbook,
+        private readonly Streams $streams,
+    ) {
+    }
+
+    public function like(Request $request): void
+    {
+        $session = $request->getSession();
+        $session->set('likes', $this->likes = $session->get('likes', 0) + 1);
+    }
+
+    public function next(): void
+    {
+        ++$this->year;
+    }
+
+    public function toggle(string $part): void
+    {
+        $this->parts = \in_array($part, $this->parts, true) ? array_values(array_diff($this->parts, [$part])) : [...$this->parts, $part];
+    }
+
+    // The page does not change: only the data does.
+    public function add(EventDispatcherInterface $events): void
+    {
+        $this->guestbook->add($this->room.'-items', 'Tea');
+        $events->dispatch(new ItemAdded('Tea'));
+    }
+
+    // The pages of the other browsers render again.
+    public function push(): void
+    {
+        $this->guestbook->add($this->room.'-pushes', 'A push');
+        $this->streams->toPage(LoadsPage::class, ['room' => $this->room])->refresh();
+    }
+
+    public function render(): Node
+    {
+        $pushes = \count($this->guestbook->entries($this->room.'-pushes'));
+
+        return (
+            <section>
+                <button id="like" onClick={{ like }}>{{ likes }} likes</button>
+                <button id="next" onClick={{ next }}>Next year</button>
+                <button id="toggle-report" onClick={{ toggle('report') }}>Report</button>
+                <button id="toggle-cart" onClick={{ toggle('cart') }}>Cart</button>
+                <button id="toggle-year" onClick={{ toggle('year') }}>Year</button>
+                <button id="toggle-chart" onClick={{ toggle('chart') }}>Chart</button>
+                <button id="add" onClick={{ add }}>Add tea</button>
+                <button id="push" onClick={{ push }}>Push</button>
+                <input id="note" aria-label="Note" phem:bind={{ note }} />
+                <output id="pushes">{{ pushes }} pushes</output>
+                {% if 'report' in parts %}
+                <Suspense lazy key="report">
+                    <Suspense.fallback><p id="report-wait">Loading the report of {{ year }}…</p></Suspense.fallback>
+                    <h2 id="title">Report of {{ year }}, {{ pushes }} pushes</h2>
+                    <Sales room={{ room }} year={{ year }} />
+                    <Suspense lazy>
+                        <Suspense.fallback><p id="notes-wait">Loading the notes…</p></Suspense.fallback>
+                        <SalesNotes room={{ room }} />
+                    </Suspense>
+                </Suspense>
+                {% endif %}
+                {% if 'cart' in parts %}
+                <Suspense lazy key="cart">
+                    <Suspense.fallback><p id="cart-wait">Loading the cart…</p></Suspense.fallback>
+                    <Cart room={{ room }} />
+                </Suspense>
+                {% endif %}
+                {% if 'year' in parts %}
+                <Suspense lazy key={{ year }}>
+                    <Suspense.fallback><p id="year-wait">Loading {{ year }}…</p></Suspense.fallback>
+                    <YearReport room={{ room }} year={{ year }} />
+                </Suspense>
+                {% endif %}
+                {% if 'chart' in parts %}
+                <Suspense lazy key="chart">
+                    <Suspense.fallback><p id="chart-wait">Loading the chart…</p></Suspense.fallback>
+                    <Suspense.error><p id="chart-error">No chart for {{ year }}.</p></Suspense.error>
+                    <Chart room={{ room }} />
+                </Suspense>
+                {% endif %}
+            </section>
+        );
+    }
+}
+
+// Each event of the page starts the session, as a firewall does: PHP locks its file for one
+// request at a time.
+#[Page('/suspense/loads/{room}'), Broadcast]
+function LoadsPage(string $room, Request $request): Node
+{
+    $request->getSession()->set('seen', true);
+
+    return (
+        <Document>
+            <nav><a id="other" href={{ '/suspense/loads/' ~ room ~ '-other' }}>Another board</a></nav>
+            <Board room={{ room }} />
+        </Document>
+    );
+}

@@ -40,6 +40,24 @@ final class Guestbook
         return array_map(static fn (array $row): array => ['id' => (int) $row['id'], 'text' => (string) $row['text']], $select->fetchAll(\PDO::FETCH_ASSOC));
     }
 
+    /**
+     * Waits for the first entry of a room, and returns its text: a slow component or handler that
+     * the test ends with add().
+     */
+    public function waitForEntry(string $room): string
+    {
+        $end = hrtime(true) + 20e9;
+        while ([] === $entries = $this->entries($room)) {
+            if (hrtime(true) > $end) {
+                throw new \RuntimeException(\sprintf('The test did not add an entry to the room "%s".', $room));
+            }
+
+            usleep(20_000);
+        }
+
+        return $entries[0]['text'];
+    }
+
     private function pdo(): \PDO
     {
         return $this->database->connect(self::TABLE);

@@ -252,7 +252,7 @@ For an element a JavaScript library controls (a chart, a map, an editor), add `d
 
 A click can make Phem render the list around the button again. Paginate long lists to limit how much work each click triggers.
 
-For a slow widget, use `<Suspense lazy>` to show the rest of the page first. Wrap the widget in `<ErrorBoundary>` if it can fail. The chart below shows a loading message while it waits and a fallback if it fails.
+For a slow widget, use `<Suspense lazy>` to show the rest of the page first and keep it usable while the widget loads. Wrap the widget in `<ErrorBoundary>` if it can fail. The chart below shows a loading message while it waits and a fallback if it fails.
 
 ```php
 <Suspense lazy>

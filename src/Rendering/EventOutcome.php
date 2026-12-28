@@ -14,6 +14,7 @@ declare(strict_types=1);
 namespace Phem\Rendering;
 
 use Phem\Async\ThenCall;
+use Phem\Listener\HeardEvent;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 
 /**
@@ -26,14 +27,15 @@ use Symfony\Component\HttpFoundation\RedirectResponse;
 final class EventOutcome
 {
     /**
-     * @param list<string>    $warnings   the warnings of the dev-mode check (see SkippedRenderCheck)
-     * @param bool            $clearFiles whether a handler took the files of the form
-     * @param string|null     $html       the HTML of the page, after a render of the full page
-     * @param StaleState|null $stale      the state that does not fit its class, for a reload
-     * @param list<Tree>      $rounds     the trees of the rounds of listeners, in their order
-     * @param list<ThenCall>  $calls      the methods that run after the event (see Phem\Reply::then())
-     * @param bool            $async      whether an #[Async] handler ran: the page did not render again
-     * @param bool            $dropped    whether the page does not have the component of a call any more
+     * @param list<string>     $warnings   the warnings of the dev-mode check (see SkippedRenderCheck)
+     * @param bool             $clearFiles whether a handler took the files of the form
+     * @param string|null      $html       the HTML of the page, after a render of the full page
+     * @param StaleState|null  $stale      the state that does not fit its class, for a reload
+     * @param list<Tree>       $rounds     the trees of the rounds of listeners, in their order
+     * @param list<ThenCall>   $calls      the methods that run after the event (see Phem\Reply::then())
+     * @param bool             $async      whether an #[Async] handler ran: the page did not render again
+     * @param bool             $dropped    whether the page does not have the component of a call, or the boundary of a load, any more
+     * @param list<HeardEvent> $heard      the events that the handlers and the listeners dispatched
      */
     private function __construct(
         public readonly bool $reload = false,
@@ -46,6 +48,7 @@ final class EventOutcome
         public readonly array $calls = [],
         public readonly bool $async = false,
         public readonly bool $dropped = false,
+        public readonly array $heard = [],
     ) {
     }
 
@@ -105,6 +108,20 @@ final class EventOutcome
         }
 
         return new self(warnings: [...$this->warnings, ...$next->warnings], clearFiles: $this->clearFiles || $next->clearFiles, html: $next->html ?? $this->html, rounds: [...$this->rounds, $tree], calls: [...$this->calls, ...$next->calls]);
+    }
+
+    /**
+     * The outcome with the events that the handlers and the listeners dispatched.
+     *
+     * @param list<HeardEvent> $heard
+     */
+    public function withHeard(array $heard): self
+    {
+        if ([] === $heard) {
+            return $this;
+        }
+
+        return new self($this->reload, $this->redirect, $this->warnings, $this->clearFiles, $this->html, $this->stale, $this->rounds, $this->calls, $this->async, $this->dropped, $heard);
     }
 
     /**

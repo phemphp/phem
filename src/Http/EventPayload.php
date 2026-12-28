@@ -63,6 +63,7 @@ final class EventPayload
      * @param list<string>                                $missing  the fibers with no element in the page (see Phem\State\TreeShape::withMissing())
      * @param string|null                                 $async    the token of an event that the browser sent for an #[Async] handler (see Phem\Stream\SenderToken)
      * @param array{data: string, signature: string}|null $call     the signed call of Phem\Reply::then(), for its method in place of a handler of the markup
+     * @param EndedLoad|null                              $load     the load whose boundaries join the state of the page
      */
     public function __construct(
         public readonly array $handlers,
@@ -78,7 +79,16 @@ final class EventPayload
         public readonly array $missing = [],
         public readonly ?string $async = null,
         public readonly ?array $call = null,
+        public readonly ?EndedLoad $load = null,
     ) {
+    }
+
+    /**
+     * Whether the event loads `<Suspense>` boundaries.
+     */
+    public function isLoad(): bool
+    {
+        return 'load' === ($this->event['type'] ?? null);
     }
 
     /**
@@ -107,6 +117,7 @@ final class EventPayload
             self::fibers($data['missing'] ?? null),
             \is_string($data['async'] ?? null) && 1 === preg_match('/\A[0-9a-f]{24}\z/', $data['async']) ? $data['async'] : null,
             self::call($data['call'] ?? null),
+            EndedLoad::fromPayload($data['load'] ?? null),
         );
     }
 

@@ -34,6 +34,11 @@ final class ListenerRounds
      */
     public const MAX = 10;
 
+    /**
+     * @var list<HeardEvent> the events that the rounds took
+     */
+    private array $taken = [];
+
     public function __construct(
         private readonly HeardEvents $heard,
         private readonly StateAccessor $state = new StateAccessor(),
@@ -42,11 +47,17 @@ final class ListenerRounds
     }
 
     /**
-     * The event ends: its events that no round took do not go to a later event.
+     * The event ends: its events that no round took do not go to a later event. Returns all the
+     * events that its handlers and its listeners dispatched.
+     *
+     * @return list<HeardEvent>
      */
-    public function forget(): void
+    public function end(): array
     {
-        $this->heard->take();
+        $heard = [...$this->taken, ...$this->heard->take()];
+        $this->taken = [];
+
+        return $heard;
     }
 
     /**
@@ -63,6 +74,8 @@ final class ListenerRounds
         if ([] === $heard) {
             return null;
         }
+
+        $this->taken = [...$this->taken, ...$heard];
 
         // The index first: the snapshot of the state is for a round that runs.
         $index = ListenerIndex::of($tree, $this->metadata);

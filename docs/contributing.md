@@ -59,7 +59,7 @@ The [Grammar workflow](../.github/workflows/grammar.yaml) runs `make test-gramma
 
 The end-to-end tests exercise events, DOM updates and Mercure pushes in Chromium. They use [Playwright PHP for Symfony](https://github.com/playwright-php/playwright-symfony), so you write them as PHPUnit tests.
 
-Playwright routes requests directly to the test app's kernel inside PHPUnit. The Mercure hub runs separately for long-lived `EventSource` connections. `PwaTest` also runs the app on port 8001 because the browser fetches service workers outside Playwright's routing. See `e2e/Caddyfile`.
+Playwright routes requests directly to the test app's kernel inside PHPUnit. The Mercure hub runs separately for long-lived `EventSource` connections. Some tests open the app on a real server, port 8001: `PwaTest` because the browser fetches service workers outside Playwright's routing, and the tests of streamed answers and parallel requests (such as `AsyncTest` and `LoadsTest`) because the kernel takes one request at a time. See `e2e/Caddyfile`.
 
 ```sh
 make test-e2e

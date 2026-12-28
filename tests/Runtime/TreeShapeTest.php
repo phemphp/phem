@@ -39,6 +39,22 @@ final class TreeShapeTest extends TestCase
         self::assertNull($shape->hashOf('unknown'));
     }
 
+    public function testTakesASubtreeFromAnotherShapeInItsPlace(): void
+    {
+        $now = new TreeShape(['page' => [null, null], 'a' => ['page', 'now'], 'b' => ['a', 'now'], 'c' => ['page', 'now'], 'x' => ['b', 'now']]);
+        $load = new TreeShape(['page' => [null, null], 'a' => ['page', 'load'], 'd' => ['a', 'load'], 'b' => ['a', 'load'], 'e' => ['d', 'load', true], 'c' => ['page', 'load']]);
+
+        $joined = $now->withSubtrees($load, ['a']);
+
+        self::assertSame(['a', 'd', 'b', 'e'], $load->subtree('a'));
+        self::assertSame(['a', 'c'], $joined->childrenOf('page'), 'the subtree keeps its place');
+        self::assertSame(['d', 'b'], $joined->childrenOf('a'), 'the children go in the order of the load');
+        self::assertSame(['load', 'now'], [$joined->hashOf('b'), $joined->hashOf('c')]);
+        self::assertTrue($joined->isConsumer('e'));
+        self::assertFalse($joined->has('x'));
+        self::assertSame([], $now->subtree('unknown'));
+    }
+
     public function testShapeKeepsTheTreeInItsString(): void
     {
         $a = TreeShape::hash('a');
