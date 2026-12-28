@@ -12,8 +12,8 @@
 declare(strict_types=1);
 
 // The benchmark of the client/server flow: `make bench`. It runs the pages of the fixture app
-// (tests/Fixtures/app) in the `nodebug` kernel, as the phem Stimulus controller sends the
-// events, and prints the median server time, the bytes on the wire, the requests of each step
+// (tests/Fixtures/app) and of the app of the Phem\Ui tests (tests/Ui/app) in the `nodebug`
+// kernels, as the phem Stimulus controller sends the events, and prints the median server time, the bytes on the wire, the requests of each step
 // and the writes to the state cache. The time has no network: a request more costs one round
 // trip more in a browser.
 
@@ -21,21 +21,29 @@ use Phem\State\StateCache;
 use Phem\Test\Internal\StreamedContent;
 use Phem\Tests\Fixtures\Many;
 use Phem\Tests\Fixtures\TestKernel;
+use Phem\Tests\Ui\Kernel as UiKernel;
 use Psr\Cache\CacheItemPoolInterface;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Kernel;
 
 require dirname(__DIR__).'/vendor/autoload.php';
 
 const RUNS = 30;
 
-$kernel = new TestKernel('nodebug', false);
-$kernel->boot();
-$pool = $kernel->getContainer()->get('test.service_container')->get(StateCache::POOL);
-assert($pool instanceof CacheItemPoolInterface);
+// The kernel of the scenarios that follow, and its state cache.
+$kernel = null;
+$pool = null;
+$use = static function (Kernel $app) use (&$kernel, &$pool): void {
+    $kernel = $app;
+    $kernel->boot();
+    $pool = $kernel->getContainer()->get('test.service_container')->get(StateCache::POOL);
+    assert($pool instanceof CacheItemPoolInterface);
+};
+$use(new TestKernel('nodebug', false));
 
 /** @return array{float, Response} the time in ms, and the response */
-$handle = static function (Request $request) use ($kernel): array {
+$handle = static function (Request $request) use (&$kernel): array {
     $start = hrtime(true);
     $response = $kernel->handle($request);
     $kernel->terminate($request, $response);
@@ -46,7 +54,7 @@ $handle = static function (Request $request) use ($kernel): array {
 $get = static fn (string $uri): array => $handle(Request::create($uri));
 
 /** @return array{float, float, string} the time to the first chunk and to the last chunk in ms, and the HTML of a streamed page */
-$stream = static function (string $uri) use ($kernel): array {
+$stream = static function (string $uri) use (&$kernel): array {
     $request = Request::create($uri);
     $start = hrtime(true);
     $response = $kernel->handle($request);
@@ -110,7 +118,9 @@ $attr = static function (string $html, string $pattern): array {
     return $m[1];
 };
 
-$cached = static fn (string $signature): bool => $pool->hasItem(hash('xxh128', $signature));
+$cached = static function (string $signature) use (&$pool): bool {
+    return $pool->hasItem(hash('xxh128', $signature));
+};
 
 $median = static function (callable $run): float {
     $times = [];
@@ -126,6 +136,19 @@ $median = static function (callable $run): float {
 $rows = [];
 $row = static function (string $name, float $ms, int $requests, int $request, int $response, string $cache) use (&$rows): void {
     $rows[] = [$name, sprintf('%.2f', $ms), (string) $requests, (string) $request, (string) $response, $cache];
+};
+
+/** A page, and a click on its button with the id: as the browser sends it, after the state is in the pool. */
+$scenario = static function (string $uri, string $name, string $id) use ($get, $page, $attr, $cached, $event, $median, $row): void {
+    $get($uri);
+    [, $response] = $get($uri);
+    $p = $page($response);
+    $row("GET {$name}", $median(static fn () => $get($uri)[0]), 1, 0, strlen($p['html']), $cached($p['signature']) ? 'write' : '-');
+
+    $handler = $attr($p['html'], '/id="'.$id.'"[^>]* data-phem-on-click="([^"]+)"/')[0] ?? throw new RuntimeException("No {$id} handler.");
+    [, $response, $requests, $bytes] = $event($uri, $p, $handler, inline: $p['inline']);
+    200 === $response->getStatusCode() || throw new RuntimeException("The click on {$uri} got a {$response->getStatusCode()}.");
+    $row("click {$name}", $median(static fn () => $event($uri, $p, $handler, inline: $p['inline'])[0]), $requests, $bytes, strlen((string) $response->getContent()), $cached($p['signature']) ? 'write' : '-');
 };
 
 // --- A page with many components ---------------------------------------------------------
@@ -158,6 +181,17 @@ foreach ([3, 200] as $count) {
         $row("click /many ({$count} rows, signature, cache hit)", $median(static fn () => $event('/many', $p, $bump)[0]), $requests, $bytes, strlen((string) $response->getContent()), 'write');
     }
 }
+
+// --- Rows of different lengths -------------------------------------------------------------
+foreach ([100, 1000] as $count) {
+    Many::$rows = $count;
+    $scenario('/bench/rows', "/bench/rows ({$count} rows)", 'bump');
+}
+
+// --- Much markup of the page, next to a short and a long component ------------------------
+Many::$rows = 500;
+[, $response] = $get('/many-tags');
+$row('GET /many-tags (500 rows)', $median(static fn () => $get('/many-tags')[0]), 1, 0, strlen((string) $response->getContent()), '-');
 
 // --- A deep page: the event renders the path to the leaf -----------------------------------
 [, $response] = $get('/bench/deep');
@@ -204,6 +238,12 @@ if (200 === $response->getStatusCode()) {
 [, , $html] = $stream('/bench/stream');
 $row('GET /bench/stream (first chunk)', $median(static fn () => $stream('/bench/stream')[0]), 1, 0, strlen($html), '-');
 $row('GET /bench/stream (4 streamed boundaries)', $median(static fn () => $stream('/bench/stream')[1]), 1, 0, strlen($html), '-');
+
+// --- A table of orders with the Phem\Ui components ------------------------------------------
+$use(new UiKernel('nodebug', false));
+foreach ([50, 200] as $count) {
+    $scenario("/bench/orders/{$count}", "/bench/orders ({$count} rows)", 'refresh');
+}
 
 // --- The table -----------------------------------------------------------------------------
 $head = ['scenario', 'median ms', 'requests', 'request B', 'response B', 'state cache'];

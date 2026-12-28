@@ -13,7 +13,6 @@ declare(strict_types=1);
 
 namespace App\Tests\Bench;
 
-use App\Tests\E2eTestCase;
 use Playwright\Page\PageInterface;
 
 use function Playwright\Testing\expect;
@@ -29,7 +28,7 @@ use function Playwright\Testing\expect;
  * from the click to the end of the work of the push. The time includes the server: the kernel
  * runs in the PHPUnit process.
  */
-final class BoardBench extends E2eTestCase
+final class BoardBench extends BenchTestCase
 {
     private const array SIZES = [10, 34, 68];
     private const int RUNS = 7;
@@ -101,7 +100,7 @@ final class BoardBench extends E2eTestCase
             $rows[] = ['cards' => $size] + self::median($runs);
         }
 
-        self::report($rows);
+        self::report(\sprintf('Move a card on a board (median of %d runs)', self::RUNS), $rows);
     }
 
     /**
@@ -158,40 +157,5 @@ final class BoardBench extends E2eTestCase
             'longest frame (ms)' => [] === $bench['frames'] ? 0 : max($bench['frames']),
             'click to settled (ms)' => $bench['time'],
         ];
-    }
-
-    /**
-     * @param non-empty-list<array<string, int|float>> $runs
-     *
-     * @return array<string, int|float>
-     */
-    private static function median(array $runs): array
-    {
-        $median = [];
-
-        foreach (array_keys($runs[0]) as $metric) {
-            $values = array_column($runs, $metric);
-            sort($values);
-            $median[$metric] = $values[intdiv(\count($values), 2)];
-        }
-
-        return $median;
-    }
-
-    /**
-     * @param list<array<string, int|float>> $rows
-     */
-    private static function report(array $rows): void
-    {
-        $lines = ['', \sprintf('Move a card on a board (median of %d runs)', self::RUNS), ''];
-        $lines[] = '| '.implode(' | ', array_keys($rows[0])).' |';
-        $lines[] = '|'.str_repeat('---:|', \count($rows[0]));
-
-        foreach ($rows as $row) {
-            $lines[] = '| '.implode(' | ', array_map(static fn (int|float $v): string => \is_float($v) ? number_format($v) : (string) $v, $row)).' |';
-        }
-
-        fwrite(\STDERR, implode("\n", $lines)."\n\n");
-        self::assertNotEmpty($rows);
     }
 }

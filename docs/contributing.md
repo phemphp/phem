@@ -13,7 +13,8 @@ make test-e2e  # only the e2e tests: Chromium and the e2e app (e2e/)
 make test-grammar  # only the tests of the Tree-sitter grammar (editors/tree-sitter-phem/)
 make test-ui   # only the phemc check of the Base UI components and their examples, and the retrieval eval
 make bench     # the benchmark of the client/server flow (bench/run.php)
-make bench-browser # the browser benchmarks in Chromium (e2e/tests/Bench/)
+make bench-browser  # the browser benchmarks in Chromium (e2e/tests/Bench/)
+make fuzz      # broken .phem files for the compiler, the formatter and the language server
 make shell     # a shell in the dev image: phemc (built from compiler/), cargo, composer, PHPUnit
 make vscode    # the VS Code extension for .phem files (editors/vscode/phem-<version>.vsix)
 make phpstorm  # the PhpStorm plugin for .phem files (needs Java 21 and Gradle)
@@ -142,11 +143,48 @@ To see the components in a browser while you work, run `make docs`. It builds th
 
 ## Measure a Change to the Client/Server Flow
 
-`make bench` runs the pages of `tests/Fixtures/app` (and its bench pages in `src/Ui/Bench/`) the way a browser sends their events. It prints the median server time, the bytes of each request and response, the requests per step, and the writes to the state cache.
+`make bench` runs the pages of `tests/Fixtures/app` (and its bench pages in `src/Ui/Bench/`), and a table of orders made of the Base UI components (`tests/Ui/app/src/Bench.phem`), the way a browser sends their events. It prints the median server time, the bytes of each request and response, the requests per step, and the writes to the state cache.
 
-The time includes no network, so one extra request means one extra round trip in a real browser. Run the benchmark before and after a change to the client/server flow, and put both tables in the pull request.
+The time includes no network, so one extra request means one extra round trip in a real browser.
 
-`make bench-browser` measures what the user waits for in a real browser: it runs the benchmarks in `e2e/tests/Bench/` in Chromium, with the e2e app and its Mercure hub. `BoardBench` moves a card on a board of 10, 34 and 68 cards, each with an actions menu, a context menu and an alert dialog. It prints the median of the event requests (the event and any refresh of its own push), the morph events, the long animation frames, and the time from the click until the page is done with the event and its push. Run it before and after a change to the client, the morph or the pushes. The benchmarks aren't part of `make test-e2e`.
+These scenarios cover the pages that get slow first:
+
+| Scenario | What it shows |
+|---|---|
+| `/bench/rows` | A list of components whose HTML has different lengths. With 10 times more rows, the time should be about 10 times longer. |
+| `/many-tags` | A lot of the page's own markup next to one long component. It should take a few milliseconds. |
+| `/bench/orders` | A checkbox, a badge and a menu in each row. A click changes only the title, so the size of its response should be the same for 50 and 200 rows. |
+
+Run the benchmark before and after a change to the client/server flow, and put both tables in the pull request.
+
+`make bench-browser` measures what the user waits for in a real browser: it runs the benchmarks in `e2e/tests/Bench/` in Chromium, with the e2e app and its Mercure hub.
+
+`BoardBench` moves a card on a board of 10, 34 and 68 cards, each with an actions menu, a context menu and an alert dialog. It prints the median of the event requests (the event and any refresh of its own push), the morph events, the long animation frames, and the time from the click until the page is done with the event and its push.
+
+`ListBench` refreshes a page with a list of 200 and 1,000 rows that don't change. It prints the size of the answer, the morph events, the time from the click until the page is done, and how much of that time comes after the answer. That last part is the client's work to keep the rows.
+
+Run them before and after a change to the client, the morph or the pushes. To run just one, pass its name: `make bench-browser ARGS="--filter ListBench"`. The benchmarks aren't part of `make test-e2e`.
+
+## Test the Compiler with Broken Files
+
+People type in a `.phem` file while the language server reads it, so most files it sees are incomplete. A broken file must give diagnostics, never a crash or an endless loop.
+
+`make fuzz` checks this. For one minute, it takes the `.phem` files of the repository, breaks them at random places, and gives them to the compiler, the formatter and the language server. Run it after a change to the parser, the formatter or the language server:
+
+```sh
+make fuzz
+make fuzz ARGS="--seconds=600"
+```
+
+The command fails when it finds one of these problems:
+
+- The compiler or the formatter panics, or takes more than a second for one file.
+- The formatted file doesn't parse, or a second run of the formatter changes it again.
+- The language server stops, or doesn't answer a request in 20 seconds.
+
+It prints each kind of problem once, with the shortest file that shows it (`var/fuzz/problem-1.phem`). If the run itself stops or hangs, the files that it was testing are in `var/fuzz/running-<number>.phem`.
+
+The first line of the output has the seed of the run. Pass it to get the same broken files in the same order, as long as the repository has the same `.phem` files: `make fuzz ARGS="--seed=1"`. When you fix a problem, add its smallest form as a test, because the next run breaks the files in other places.
 
 ## Try a Change in a Browser
 
@@ -203,7 +241,7 @@ bin/phemc            the phemc launcher: downloads the binary of the release on 
 tests/               PHPUnit tests of the package (assets/tests/: the Vitest tests of the controller)
 e2e/                 the e2e tests in Chromium (Playwright PHP) and their Symfony app: `make test-e2e`
 bench/               the benchmark of the client/server flow: `make bench`
-compiler/            Rust workspace: phemc-syntax, phemc-twig-scan, phemc-analyze, phemc-codegen, phemc-fmt, phemc-sources, phemc-knowledge, phemc-lsp, phemc-cli
+compiler/            Rust workspace: phemc-syntax, phemc-twig-scan, phemc-analyze, phemc-codegen, phemc-fmt, phemc-sources, phemc-knowledge, phemc-lsp, phemc-cli, phemc-fuzz (`make fuzz`)
 docker/              the dev image (Dockerfile, compose.yaml, entrypoint.sh): `make test`, `make shell`
 editors/server/      the Node launcher of the language server (phem-lsp.wasm: `make lsp`)
 editors/vscode/      VS Code extension: .phem syntax highlighting (TextMate grammar) and the language server

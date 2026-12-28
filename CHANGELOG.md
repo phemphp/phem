@@ -8,6 +8,13 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- `make fuzz` gives broken `.phem` files to the compiler, the formatter and the language server, and fails when
+  one of them crashes, hangs or breaks a file more. See "Test the Compiler with Broken Files" in
+  `docs/contributing.md`.
+- `make bench` has three slow cases more: rows of different lengths, a page with much markup next to a long
+  component, and a table of orders with the components of `Phem\Ui`. `make bench-browser` has a list of 1,000
+  rows that an event does not change (`ListBench`).
+
 ## 0.38.0 (2026-12-28)
 
 - Fix: a change that the browser shows before the answer stayed on the screen when the server did not take it and

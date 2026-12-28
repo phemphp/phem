@@ -31,3 +31,10 @@ walkdir = "2"
 
 [profile.release]
 lto = "thin"
+
+# The profile of `make fuzz`: fast, and an overflow of a number is a panic.
+[profile.fuzz]
+inherits = "release"
+lto = "off"
+debug-assertions = true
+overflow-checks = true
