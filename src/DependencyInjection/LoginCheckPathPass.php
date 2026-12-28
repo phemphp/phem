@@ -56,6 +56,6 @@ final class LoginCheckPathPass implements CompilerPassInterface
             }
         }
 
-        $container->getDefinition(self::ID)->replaceArgument(0, $logins);
+        $container->getDefinition(self::ID)->replaceArgument('$logins', $logins);
     }
 }

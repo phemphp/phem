@@ -38,6 +38,6 @@ final class TestPublisherPass implements CompilerPassInterface
 
         $container->setDefinition(self::ID, new Definition(MemoryPublisher::class))->setPublic(true);
         $container->setAlias('phem.stream_publisher', self::ID);
-        $container->getDefinition('phem.subscription')->setArgument(5, false);
+        $container->getDefinition('phem.subscription')->setArgument('$frankenphpOnly', false);
     }
 }

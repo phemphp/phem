@@ -56,7 +56,7 @@ final class CachePassTest extends TestCase
 
         new CachePass()->process($container);
 
-        self::assertEqualsCanonicalizing([ShopCachedOrderPage::class, ShopCachedAboutPage::class, ShopAlerts::class], $container->getDefinition('phem.cache_targets')->getArgument(2));
+        self::assertEqualsCanonicalizing([ShopCachedOrderPage::class, ShopCachedAboutPage::class, ShopAlerts::class], $container->getDefinition('phem.cache_targets')->getArgument('$names'));
         self::assertTrue($container->hasDefinition('phem.doctrine.cache_purge_listener'));
     }
 
@@ -271,7 +271,7 @@ final class CachePassTest extends TestCase
         $container->setAlias('phem.cache.purger', 'phem.cache.souin_purger');
 
         if ($doctrine) {
-            $container->setDefinition('phem.cache_targets', new Definition(\stdClass::class, [null, null, [], null]));
+            $container->setDefinition('phem.cache_targets', new Definition(\stdClass::class, ['$names' => []]));
             $container->setDefinition('phem.cache_purge', new Definition(\stdClass::class));
             $container->setDefinition('phem.doctrine.cache_purge_listener', new Definition(\stdClass::class));
             $container->setDefinition('phem.listener.cache_purge_flush', new Definition(\stdClass::class));

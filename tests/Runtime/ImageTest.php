@@ -105,17 +105,17 @@ final class ImageTest extends TestCase
     public function testTheConfigSetsTheUrlsOfTheImages(): void
     {
         $tags = self::load([])->getDefinition('phem.image_tags');
-        self::assertNull($tags->getArgument(2), 'no URLs by default');
-        self::assertSame(ImageTags::QUALITY, $tags->getArgument(3));
+        self::assertNull($tags->getArgument('$urls'), 'no URLs by default');
+        self::assertSame(ImageTags::QUALITY, $tags->getArgument('$quality'));
 
         $container = self::load(['images' => ['url' => '/cdn/{width}{src}', 'quality' => 60]]);
         self::assertSame(TemplateImageUrls::class, $container->getDefinition('phem.image_urls.template')->getClass());
-        self::assertEquals(new Reference('phem.image_urls.template'), $container->getDefinition('phem.image_tags')->getArgument(2));
-        self::assertSame(60, $container->getDefinition('phem.image_tags')->getArgument(3));
+        self::assertEquals(new Reference('phem.image_urls.template'), $container->getDefinition('phem.image_tags')->getArgument('$urls'));
+        self::assertSame(60, $container->getDefinition('phem.image_tags')->getArgument('$quality'));
 
         $container = self::load(['images' => ['urls' => 'app.image_urls', 'widths' => [800, 400]]]);
-        self::assertEquals(new Reference('app.image_urls'), $container->getDefinition('phem.image_tags')->getArgument(2));
-        self::assertSame([800, 400], $container->getDefinition('phem.image_srcset')->getArgument(0));
+        self::assertEquals(new Reference('app.image_urls'), $container->getDefinition('phem.image_tags')->getArgument('$urls'));
+        self::assertSame([800, 400], $container->getDefinition('phem.image_srcset')->getArgument('$screens'));
     }
 
     public function testTheConfigRefusesTwoSourcesOfUrls(): void

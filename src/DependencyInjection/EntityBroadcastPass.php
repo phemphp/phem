@@ -48,7 +48,7 @@ final class EntityBroadcastPass implements CompilerPassInterface
             return;
         }
 
-        $container->getDefinition('phem.entity_refreshes')->replaceArgument(3, $broadcasters);
+        $container->getDefinition('phem.entity_refreshes')->replaceArgument('$broadcasters', $broadcasters);
     }
 
     /**

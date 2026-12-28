@@ -138,13 +138,13 @@ final class StateCacheTest extends TestCase
 
     public function testBundleGivesThePoolToTheCache(): void
     {
-        $argument = $this->load([])->getDefinition('phem.state_cache')->getArgument(0);
+        $argument = $this->load([])->getDefinition('phem.state_cache')->getArgument('$pool');
 
         self::assertInstanceOf(Reference::class, $argument);
         self::assertSame(StateCache::POOL, (string) $argument);
-        self::assertSame(4096, $this->load([])->getDefinition('phem.state_cache')->getArgument(1));
-        self::assertSame(0, $this->load(['state_cache_min_size' => 0])->getDefinition('phem.state_cache')->getArgument(1), 'the option sets the minimum size');
-        self::assertNull($this->load(['state_cache' => false])->getDefinition('phem.state_cache')->getArgument(0), 'the option turns the cache off');
+        self::assertSame(4096, $this->load([])->getDefinition('phem.state_cache')->getArgument('$minSize'));
+        self::assertSame(0, $this->load(['state_cache_min_size' => 0])->getDefinition('phem.state_cache')->getArgument('$minSize'), 'the option sets the minimum size');
+        self::assertNull($this->load(['state_cache' => false])->getDefinition('phem.state_cache')->getArgument('$pool'), 'the option turns the cache off');
     }
 
     public function testBundlePrependsThePool(): void

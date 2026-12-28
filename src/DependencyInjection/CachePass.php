@@ -76,7 +76,7 @@ final class CachePass implements CompilerPassInterface
 
         self::checkFormat($container, $id, $cached[0]);
 
-        $container->getDefinition('phem.cache_targets')->replaceArgument(2, [...$cached, ...$components]);
+        $container->getDefinition('phem.cache_targets')->replaceArgument('$names', [...$cached, ...$components]);
     }
 
     /**

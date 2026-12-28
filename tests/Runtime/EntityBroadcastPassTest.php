@@ -51,7 +51,7 @@ final class EntityBroadcastPassTest extends TestCase
 
         new EntityBroadcastPass()->process($container);
 
-        self::assertEqualsCanonicalizing([ShopAlerts::class, ShopOrderPage::class], $container->getDefinition('phem.entity_refreshes')->getArgument(3));
+        self::assertEqualsCanonicalizing([ShopAlerts::class, ShopOrderPage::class], $container->getDefinition('phem.entity_refreshes')->getArgument('$broadcasters'));
         self::assertTrue($container->hasDefinition('phem.entity_broadcast_listener'));
     }
 
@@ -64,7 +64,7 @@ final class EntityBroadcastPassTest extends TestCase
 
         $file = (string) new \ReflectionFunction($page)->getFileName();
         self::assertContains($file, array_map(static fn (ResourceInterface $resource): string => (string) $resource, $container->getResources()));
-        self::assertSame([$page], $container->getDefinition('phem.entity_refreshes')->getArgument(3));
+        self::assertSame([$page], $container->getDefinition('phem.entity_refreshes')->getArgument('$broadcasters'));
     }
 
     public function testThePassRemovesTheListenerWithNoBroadcasterWithEntities(): void
@@ -97,7 +97,7 @@ final class EntityBroadcastPassTest extends TestCase
 
         $container = new ContainerBuilder();
         $container->setParameter('phem.build_dir', $this->buildDir);
-        $container->setDefinition('phem.entity_refreshes', new Definition(\stdClass::class, [null, null, null, [], null]));
+        $container->setDefinition('phem.entity_refreshes', new Definition(\stdClass::class, ['$broadcasters' => []]));
         $container->setDefinition('phem.entity_broadcast_listener', new Definition(\stdClass::class));
 
         return $container;
