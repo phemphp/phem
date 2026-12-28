@@ -4,6 +4,9 @@ import PhemController from "../dist/phem_controller.js"
 import PhemComboboxController from "../dist/phem_combobox_controller.js"
 import { answer as answerOf, click, hover, mount, nextDone, respond, stubElementReflection } from "./support.js"
 
+// A redirect is a Turbo visit: jsdom cannot load a page.
+vi.mock("@hotwired/turbo", async (original) => ({ ...(await original()), visit: vi.fn() }))
+
 let application
 
 beforeAll(() => {
@@ -2125,6 +2128,36 @@ describe("phem-combobox", () => {
       expect($("clear").hidden).toBe(false)
     })
 
+    it("keeps the selection of the user when the answer keeps the item that the server selected", async () => {
+      // Each item is a component, and the server selects Lindsay at first.
+      const components = (html) => html.replaceAll('<li id="person-', '<li data-phem-c="c-').replace(/data-phem-c="c-(\w+)"/g, 'data-phem-c="c-$1" id="person-$1"')
+      const kept = (html, id) => html.replace(new RegExp(`<li data-phem-c="c-${id}"[\\s\\S]*?</li>`), `<template data-phem-keep="c-${id}"></template>`)
+      await mountField(components(people([lindsay, tom], { selected: "lindsay", text: "Lindsay Walton" })))
+      $("person-tom").click()
+      expect($("value").value).toBe("tom")
+
+      // The answers have the new name of Tom, then the new name of Lindsay. The other item has the
+      // same HTML as before.
+      const rename = (person, name, other) => {
+        respond(kept(components(people([lindsay, tom].map((p) => (p === person ? [p[0], name] : p)), { selected: "lindsay" })), other[0]))
+        const done = nextDone()
+        $("input").value = "o"
+        $("input").dispatchEvent(new Event("input", { bubbles: true }))
+
+        return done.then(() => new Promise((resolve) => setTimeout(resolve, 0)))
+      }
+      await rename(tom, "Tom B. Cook", lindsay)
+      expect($("person-tom").textContent).toBe("Tom B. Cook")
+      expect($("value").value).toBe("tom")
+      expect($("person-tom").getAttribute("aria-selected")).toBe("true")
+
+      await rename(lindsay, "Lindsay A. Walton", tom)
+      expect($("person-lindsay").textContent).toBe("Lindsay A. Walton")
+      expect($("value").value).toBe("tom")
+      expect($("person-tom").getAttribute("aria-selected")).toBe("true")
+      expect($("person-lindsay").getAttribute("aria-selected")).toBe("false")
+    })
+
     it("takes a new selection of the server that keeps the item of the old selection", async () => {
       await mountField(people([lindsay], { selected: "lindsay", text: "Lindsay Walton" }))
       await search("o", [lindsay, tom], "lindsay")
@@ -3214,6 +3247,50 @@ describe("phem-combobox", () => {
         expect(chipsOf("ada").map((el) => el.id)).toEqual(["chip-ada"])
         expect($("chip-ada").hasAttribute("data-pending")).toBe(false)
         expect($("person-ada").getAttribute("aria-selected")).toBe("true")
+      })
+
+      it("keeps the chip and the choice when the answer is a redirect", async () => {
+        await mountField(reviewers([]))
+        fetch.mockResolvedValueOnce(new Response(JSON.stringify({ redirect: "/done" }), { status: 200 }))
+        const done = doneOf("c1.toggle")
+        $("person-ada").click()
+        await done
+
+        expect(chipsOf("ada")).toHaveLength(1)
+        expect(chipsOf("ada")[0].hasAttribute("data-pending")).toBe(false)
+        expect($("person-ada").getAttribute("aria-selected")).toBe("true")
+      })
+
+      it("keeps the chosen item at the end of a new list that does not have it", async () => {
+        await mountField(reviewers([]))
+        respond(reviewers(["ada"], ["bob"]))
+        const done = doneOf("c1.toggle")
+        $("person-ada").click()
+        await done
+
+        expect(chipsOf("ada").map((el) => el.id)).toEqual(["chip-ada"])
+        expect([...$("list").children].map((el) => el.id)).toEqual(["person-bob", "person-ada"])
+        expect($("person-ada").getAttribute("aria-selected")).toBe("true")
+      })
+
+      it("removes the chip and the choice when the server does not take it", async () => {
+        const markup = reviewers([]).replace('id="combobox"', 'id="combobox" data-phem-c="k1"')
+        await mountField(markup)
+
+        // The page changes, and the combobox has the same HTML. Then nothing has a new HTML.
+        for (const answers of [() => respond('<template data-phem-keep="k1"></template><p id="error">No access</p>'), () => respond("", {}, { streams: "" })]) {
+          answers()
+          const done = doneOf("c1.toggle")
+          $("person-ada").click()
+          expect(chipsOf("ada")).toHaveLength(1)
+          expect($("person-ada").getAttribute("aria-selected")).toBe("true")
+
+          await done
+          expect($("error")).not.toBe(null)
+          expect(chipsOf("ada")).toEqual([])
+          expect($("person-ada").getAttribute("aria-selected")).toBe("false")
+          expect($("person-ada").hasAttribute("data-selected")).toBe(false)
+        }
       })
 
       it("adds no chip for an item that is chosen, or with no template", async () => {

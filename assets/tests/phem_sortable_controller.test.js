@@ -1,12 +1,18 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 import { Application } from "@hotwired/stimulus"
+import PhemController from "../dist/phem_controller.js"
 import PhemSortableController from "../dist/phem_sortable_controller.js"
+import { mount, nextDone, respond } from "./support.js"
+
+// A redirect is a Turbo visit: jsdom cannot load a page.
+vi.mock("@hotwired/turbo", async (original) => ({ ...(await original()), visit: vi.fn() }))
 
 let application
 let calls
 
 beforeAll(() => {
   application = Application.start()
+  application.register("phem", PhemController)
   application.register("phem-sortable", PhemSortableController)
 })
 
@@ -496,5 +502,153 @@ describe("phem-sortable", () => {
       vi.advanceTimersByTime(500)
       expect(said.at(-1)).toBe("Cancelled. b is back at position 1 of 3 in todo.")
     })
+  })
+})
+
+// The board as the component `c1`, with each list in its own component.
+describe("phem-sortable: the answer of a move", () => {
+  const list = (id, items) => `<ul id="${id}" data-phem-c="${id}" data-controller="phem-sortable" data-phem-sortable-group-value="board" data-phem-sortable-list-value="${id}" data-phem-on-call="c1.move">
+      ${items.map(item).join("")}
+    </ul>`
+  const board = (todo, done, error = "") => `${todo}${done}<ul id="other"></ul><p id="error">${error}</p>`
+  const kept = (id) => `<template data-phem-keep="${id}"></template>`
+  const columns = () => [order("todo"), order("done")]
+
+  beforeEach(async () => {
+    vi.stubGlobal("fetch", vi.fn())
+    await mount(board(list("todo", ["a", "b", "c"]), list("done", ["d"])))
+    // The root of the app sends the phem:call events.
+    const root = $("phem-root")
+    root.setAttribute("data-action", `${root.getAttribute("data-action")} phem:call->phem#dispatch:capture`)
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    layout()
+  })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+    vi.unstubAllGlobals()
+  })
+
+  // Moves `a` to the end of its list, or to the start of the other list.
+  const toEnd = () => drag($("a"), [10, 10], [10, 110])
+  const toDone = () => drag($("a"), [10, 10], [210, 10])
+
+  it("keeps the order of the server", async () => {
+    respond(board(list("todo", ["b", "a", "c"]), kept("done")))
+    const done = nextDone()
+    toEnd()
+    expect(columns()).toEqual(["b,c,a", "d"])
+    await done
+    expect(columns()).toEqual(["b,a,c", "d"])
+
+    respond(board(list("todo", ["b", "c"]), list("done", ["a", "d"])))
+    layout()
+    const moved = nextDone()
+    drag($("a"), [10, 50], [210, 10])
+    await moved
+    expect(columns()).toEqual(["b,c", "a,d"])
+  })
+
+  it("puts an item back that the server did not move", async () => {
+    const answers = [
+      // The page shows an error, and the lists have the same HTML.
+      () => respond(board(kept("todo"), kept("done"), "Not allowed")),
+      // Nothing has a new HTML.
+      () => respond("", {}, { streams: "" }),
+      // The event fails.
+      () => fetch.mockResolvedValueOnce(new Response("", { status: 500 })),
+    ]
+    vi.spyOn(console, "error").mockImplementation(() => {})
+
+    for (const answer of answers) {
+      for (const move of [toEnd, toDone]) {
+        answer()
+        const done = nextDone()
+        move()
+        expect(columns()).not.toEqual(["a,b,c", "d"])
+        await done
+        expect(columns()).toEqual(["a,b,c", "d"])
+      }
+    }
+
+    expect($("error").textContent).toBe("Not allowed")
+  })
+
+  it("has the item one time when the server renders only one of the lists", async () => {
+    respond(board(list("todo", ["b", "a", "c"]), kept("done")))
+    const done = nextDone()
+    toDone()
+    await done
+    expect(columns()).toEqual(["b,a,c", "d"])
+    expect(document.querySelectorAll("#a")).toHaveLength(1)
+
+    layout()
+    respond(board(kept("todo"), list("done", ["e", "d"])))
+    const moved = nextDone()
+    drag($("a"), [10, 50], [210, 10])
+    expect(columns()).toEqual(["b,c", "a,d"])
+    await moved
+    expect(columns()).toEqual(["b,a,c", "e,d"])
+    expect(document.querySelectorAll("#a")).toHaveLength(1)
+  })
+
+  it("puts each item back at its place when several moves wait", async () => {
+    // The server takes no move: the second one stays until the end of its event.
+    respond("", {}, { streams: "" })
+    respond("", {}, { streams: "" })
+    const first = nextDone()
+    toEnd()
+    drag($("b"), [10, 10], [10, 110])
+    expect(columns()).toEqual(["c,a,b", "d"])
+
+    await first
+    expect(columns()).toEqual(["a,c,b", "d"])
+    await nextDone()
+    expect(columns()).toEqual(["a,b,c", "d"])
+  })
+
+  it("puts an item back that moved twice before the first answer", async () => {
+    // The server takes no move. Then it takes only the second one: the item moves in the first list.
+    const answers = [
+      [() => respond("", {}, { streams: "" }), "a,b,c"],
+      [() => respond(board(list("todo", ["b", "a", "c"]), kept("done"))), "b,a,c"],
+    ]
+    for (const [answer, todo] of answers) {
+      respond("", {}, { streams: "" })
+      answer()
+      const first = nextDone()
+      toDone()
+      expect(columns()).toEqual(["b,c", "a,d"])
+      drag($("a"), [210, 10], [10, 50])
+      expect(columns()).toEqual(["b,a,c", "d"])
+
+      await first
+      expect(columns()).toEqual(["b,a,c", "d"])
+      await nextDone()
+      expect(columns()).toEqual([todo, "d"])
+      expect(document.querySelectorAll("#a")).toHaveLength(1)
+    }
+  })
+
+  it("keeps the new order after a redirect", async () => {
+    fetch.mockResolvedValueOnce(new Response(JSON.stringify({ redirect: "/done" }), { status: 200 }))
+    const done = nextDone()
+    toEnd()
+    await done
+    expect(columns()).toEqual(["b,c,a", "d"])
+  })
+
+  it("puts an item back when the user says no to the event", async () => {
+    let hold
+    document.addEventListener("phem:before-queue", (event) => {
+      event.preventDefault()
+      hold = event.detail
+    }, { once: true })
+    toDone()
+    expect(columns()).toEqual(["b,c", "a,d"])
+
+    hold.drop()
+    expect(columns()).toEqual(["a,b,c", "d"])
+    expect(fetch).not.toHaveBeenCalled()
   })
 })

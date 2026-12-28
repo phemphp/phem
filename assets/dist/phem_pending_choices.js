@@ -1,3 +1,5 @@
+import { renderMark } from "./phem_client_state.js"
+
 // The choices of a `phem-combobox` that the browser shows before the server answers (see
 // phem_combobox_controller.js): a click on an item that sends an event of phem. Each choice has
 // the item, the chip that the browser added for it (or null), and the `parts` that show the state
@@ -5,9 +7,10 @@
 // `data-failed`, and after FAILED_TIME the choice goes: `revert()` runs. phem shows no error
 // message for the event: the parts show the failure.
 //
-// The answer of the server ends the choice: its morph shows the server render. A choice stays
-// through the morph of another event (for example a search): the chip stays in the page, and the
-// item stays chosen.
+// The answer of the server ends the choice: its morph shows the server render, and `end(mark)` runs
+// with the time of the answer (see renderMark() in phem_client_state.js), but not before a redirect.
+// A choice stays through the morph of another event (for example a search): the chip stays in the
+// page, and the item stays chosen.
 export const FAILED_TIME = 1000
 
 export class PendingChoices {
@@ -38,7 +41,7 @@ export class PendingChoices {
   // A choice of the DOM event `id` (the id of `phem:queue`).
   add(id, { item, chip = null, parts, revert, end = () => {} }) {
     for (const el of parts) el.setAttribute("data-pending", "")
-    this.choices.push({ id, received: false, item, chip, parts, revert, end })
+    this.choices.push({ id, received: false, mark: renderMark(), item, chip, parts, revert, end })
   }
 
   // The browser keeps the chip of a choice until the answer of its event.
@@ -54,7 +57,10 @@ export class PendingChoices {
 
   // The answer came: its morph shows the server render, and removes the chip of the browser.
   onReceive = (event) => {
-    for (const choice of this.#of(event)) choice.received = true
+    for (const choice of this.#of(event)) {
+      choice.received = true
+      choice.mark = renderMark()
+    }
   }
 
   // The failure of a choice shows on its parts, not in the default message.
@@ -68,7 +74,8 @@ export class PendingChoices {
 
       if (event.detail?.ok !== false) {
         this.#remove(choice)
-        choice.end()
+        // The page leaves: it keeps the choice.
+        if (!event.detail?.redirect) choice.end(choice.mark)
 
         continue
       }

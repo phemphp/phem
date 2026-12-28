@@ -571,6 +571,24 @@ describe("phem-calendar: the optimistic value", () => {
     expect(marked("data-selected")).toEqual({ days: ["2026-12-15"], cells: ["2026-12-15"] })
   })
 
+  it("undoes the choice when the answer has no render of the calendar", async () => {
+    const page = (text, content) => `<p id="error">${text}</p>${content}`
+    const markup = calendar("2026-12", { selected: "2026-12-10", handler: true }, `data-phem-c="k1" ${OPTIMISTIC}`)
+    await mount(page("", markup))
+
+    // The page shows an error, and the calendar has the same HTML. Then nothing has a new HTML.
+    for (const answers of [() => respond(page("Fully booked", '<template data-phem-keep="k1"></template>')), () => respond("", {}, { streams: "" })]) {
+      answers()
+      const done = nextDone()
+      pick("2026-12-15")
+      expect(marked("data-selected").days).toEqual(["2026-12-15"])
+      await done
+      expect(document.getElementById("error").textContent).toBe("Fully booked")
+      expect(selection()).toBe("2026-12-10")
+      expect(marked("data-selected")).toEqual({ days: ["2026-12-10"], cells: ["2026-12-10"] })
+    }
+  })
+
   it("undoes the choice of an event that fails", async () => {
     await mount(calendar("2026-12", { selected: "2026-12-10", handler: true }, OPTIMISTIC))
     vi.spyOn(console, "error").mockImplementation(() => {})

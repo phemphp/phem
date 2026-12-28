@@ -1,0 +1,52 @@
+<?phem
+
+namespace App\Ui\Sortable;
+
+use Closure;
+use Phem\Attribute\{Component, Page, State};
+use Phem\{Head, Node};
+
+use function App\Ui\Layout\Document;
+
+// Not only a `return`: a component with an element of its own in the browser.
+#[Component]
+function Column(string $name, array $cards, Closure $move): Node
+{
+    $id = 'column-'.$name;
+
+    return (
+        <ul id={{ id }} data-controller="phem-sortable" data-phem-sortable-group-value="board" data-phem-sortable-list-value={{ name }}
+            onCall={{ move }} style="width: 120px; min-height: 160px; padding: 0">
+            {% for card in cards %}
+                <li key={{ card }} id={{ 'card-' ~ card }} data-phem-sortable-target="item" data-phem-sortable-id={{ card }}
+                    style="height: 40px; list-style: none; border: 1px solid">{{ card }}</li>
+            {% endfor %}
+        </ul>
+    );
+}
+
+// A board that refuses each move with a message: the columns have the same HTML after a move.
+#[Page('/sortable/refused')]
+final class RefusedPage
+{
+    #[State] public int $refused = 0;
+
+    public function move(): void
+    {
+        ++$this->refused;
+    }
+
+    public function render(): Node
+    {
+        return (
+            <Document>
+                <Head><title>Refused</title></Head>
+                <div style="display: flex; gap: 40px">
+                    <Column name="todo" cards={{ ['a', 'b', 'c'] }} move={{ move }} />
+                    <Column name="done" cards={{ ['d'] }} move={{ move }} />
+                </div>
+                <output id="refused">{{ refused }}</output>
+            </Document>
+        );
+    }
+}

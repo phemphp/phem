@@ -89,6 +89,21 @@ final class SortableTest extends E2eTestCase
         expect($page->locator('#done li')->first())->toHaveExactText('b');
     }
 
+    public function testACardThatTheServerDoesNotMoveGoesBack(): void
+    {
+        $page = $this->visit('/sortable/refused');
+        self::assertResponseIsSuccessful();
+        $cards = "() => ['todo', 'done'].map((name) => [...document.querySelectorAll('#column-' + name + ' li')].map((li) => li.textContent).join(',')).join('|')";
+
+        $this->drag($page, '#card-a', '#card-c', 0.75);
+        expect($page->locator('#refused'))->toHaveExactText('1');
+        $page->waitForFunction('('.$cards.")() === 'a,b,c|d'");
+
+        $this->drag($page, '#card-b', '#card-d', 0.25);
+        expect($page->locator('#refused'))->toHaveExactText('2');
+        $page->waitForFunction('('.$cards.")() === 'a,b,c|d'");
+    }
+
     public function testAClickOnALinkInACardOpensTheLink(): void
     {
         $page = $this->visit('/sortable');

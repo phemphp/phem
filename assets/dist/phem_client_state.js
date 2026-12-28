@@ -47,6 +47,26 @@ export function isKept(event) {
   return event.detail?.newElement?.hasAttribute?.("data-phem-keep") === true
 }
 
+// The number of server renders of elements, and for each element the number of its last one.
+let renders = 0
+const renderedAt = new WeakMap()
+document.addEventListener("turbo:morph-element", (event) => renderedAt.set(event.target, ++renders), true)
+
+// Whether the morph gave an element its server render after a time (see renderMark()). The answer of
+// an event has no HTML for a component that renders the same HTML as before: the morph keeps its
+// element, also with a change that the browser made before the answer. A controller that shows a
+// change first undoes it at `phem:done` when the element got no server render:
+//
+//     const mark = renderMark()               // at the change
+//     if (!renderedSince(element, mark)) …    // at `phem:done`
+export function renderedSince(element, mark) {
+  return (renderedAt.get(element) ?? 0) > mark
+}
+
+export function renderMark() {
+  return renders
+}
+
 export class ClientState {
   // The connected states with detached triggers, by the attribute of their triggers
   // (`data-<identifier>-for`).

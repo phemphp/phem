@@ -1,6 +1,6 @@
 import { Controller } from "@hotwired/stimulus"
 import { textMatcher, textParts } from "./phem_match.js"
-import { ClientState } from "./phem_client_state.js"
+import { ClientState, isKept, renderedSince } from "./phem_client_state.js"
 import { realId } from "./phem_ids.js"
 import { Popup } from "./phem_popup.js"
 import { positionOptions, positionValues } from "./phem_position.js"
@@ -776,6 +776,14 @@ export default class PhemComboboxController extends Controller {
   onBeforeMorph = (event) => {
     const item = event.target
 
+    // The server render of a kept element did not change: it changes no selection. A kept item is in
+    // the list of the server.
+    if (isKept(event)) {
+      this.held.delete(item)
+
+      return
+    }
+
     // The morph compares the content of an `empty` target with the server render.
     if (this.emptyTargets.includes(item)) this.#renderEmpty(item, true)
     // A text template keeps the text of the browser, not the text of the server render.
@@ -890,8 +898,12 @@ export default class PhemComboboxController extends Controller {
       if (this.held.has(item) && !this.choices.chooses(item)) item.remove()
       this.#render()
     }
-    // The morph of the answer replaced the chip with the chip of the server.
-    const end = () => chip.remove()
+    // The morph of the answer replaced the chip with the chip of the server. With no such chip and
+    // no server render of the item, the handler did not take the choice.
+    const end = (mark) => {
+      chip.remove()
+      if (!renderedSince(item, mark) && !this.#hasChip(item)) revert()
+    }
     this.choices.add(id, { item, chip, parts: [chip], revert, end })
     this.#render()
   }

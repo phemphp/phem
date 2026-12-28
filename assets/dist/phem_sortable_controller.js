@@ -1,6 +1,6 @@
 import { Controller } from "@hotwired/stimulus"
 import "./phem_announcer.js"
-import { ClientState } from "./phem_client_state.js"
+import { ClientState, isKept, renderedSince, renderMark } from "./phem_client_state.js"
 import { INTERACTIVE, noClick } from "./phem_press.js"
 
 // The distance (px) of the pointer before a press becomes a drag: a click stays a click.
@@ -27,6 +27,11 @@ const MARKER = ["--sortable-drop-x", "--sortable-drop-y", "--sortable-drop-width
 
 // The drag of the page: one at a time.
 let drag = null
+
+// The moves whose event did not end, in their order: `{ item, list, index, origin, mark, id }`, with
+// the place of the drop, the place of the item before the drag, the time of the drop (see
+// renderMark()), and the id of the event (null for an event that waits for an answer of the user).
+const moves = new Set()
 
 // The timer of the next live text.
 let announcing = null
@@ -73,7 +78,9 @@ let announcing = null
 //
 // The moves use `moveBefore()` when the browser has it: the item keeps its state (the focus). The
 // new order is optimistic: the morph after the event shows the order of the server render, so an
-// item that the handler did not move goes back. A morph of a list during a drag cancels it.
+// item that the handler did not move goes back. The answer has no render of a list whose HTML did
+// not change, and a failed event has no answer: the controller then puts the item back. A morph of
+// a list during a drag cancels it.
 //
 // The item gets `data-dragging` during the drag, and the lists of the group get `data-sorting`.
 // The root of the page gets `data-phem-sorting`: phem.css stops the text selection. phem.css also
@@ -255,7 +262,7 @@ export default class PhemSortableController extends Controller {
   }
 
   onMorph = (event) => {
-    if (drag && event.target === this.element) cancel()
+    if (drag && event.target === this.element && !isKept(event)) cancel()
   }
 
   // The handles of an item, not the handles of a list in it.
@@ -598,7 +605,7 @@ function place(list, next, after) {
 // insertBefore(), the item loses the focus for a moment, and gets it back.
 function move(parent, item, next) {
   const focused = item.contains(document.activeElement) ? document.activeElement : null
-  drag.moving = true
+  if (drag) drag.moving = true
 
   try {
     if ("moveBefore" in Element.prototype) {
@@ -614,7 +621,7 @@ function move(parent, item, next) {
     parent.insertBefore(item, next)
     focused?.focus({ preventScroll: true })
   } finally {
-    drag.moving = false
+    if (drag) drag.moving = false
   }
 }
 
@@ -633,8 +640,63 @@ function drop() {
 
   if (!moved) return
 
+  // The dispatch gives the move the id of its event. With no handler, there is no event.
+  const move = { item, list, index, origin, mark: renderMark(), id: null }
+  if (list.closest("[data-phem-on-call]")) moves.add(move)
+
   const detail = { id: item.getAttribute("data-phem-sortable-id"), index, list: list.getAttribute("data-phem-sortable-list-value") ?? "" }
   list.dispatchEvent(new CustomEvent("phem:call", { detail }))
+}
+
+// The end of the event of a move. A list with a server render since the drop has the order of the
+// server. In the others, the server did not move the item: it goes back to its place. `later` are
+// the moves after this one.
+function settle({ item, list, origin, mark }, later) {
+  // A list with no server render since a drop.
+  const same = (l, since) => l.isConnected && !renderedSince(l, since)
+  if (!same(list, mark) && !same(origin.list, mark)) return
+
+  if (drag?.lists().includes(list)) cancel()
+
+  // The later moves are undone from the last one, so each index is right, then done again.
+  const undone = []
+  for (const m of later.toReversed()) {
+    if (listOf(m.item) !== m.list || !same(m.list, m.mark) || !same(m.origin.list, m.mark)) continue
+
+    moveToIndex(m.item, m.origin.list, m.origin.index)
+    undone.unshift(m)
+  }
+
+  const stays = listOf(item) === list && same(list, mark)
+  if (same(origin.list, mark)) {
+    if (stays || !item.isConnected) moveToIndex(item, origin.list, origin.index)
+  } else if (stays) {
+    // The list that it left has a server render, with the item.
+    item.remove()
+  }
+
+  for (const m of undone) {
+    const from = listOf(m.item)
+    // The item of this move, and the page has the one of the server.
+    if (!from) {
+      moves.delete(m)
+
+      continue
+    }
+
+    m.origin = { ...m.origin, list: from, index: itemsOf(from).indexOf(m.item) }
+    moveToIndex(m.item, m.list, m.index)
+  }
+}
+
+function moveToIndex(item, list, index) {
+  const items = itemsOf(list).filter((el) => el !== item)
+  const next = items[index]
+  const last = items.at(-1)
+
+  if (next) move(next.parentElement, item, next)
+  else if (last) move(last.parentElement, item, last.nextSibling)
+  else move(list, item, null)
 }
 
 // The item goes back to its first place. A drag with the pointer did not move it.
@@ -694,6 +756,31 @@ function labelOf(item) {
   const handle = [...item.querySelectorAll(HANDLE)].find((el) => listOf(el) === listOf(item))
 
   return item.getAttribute("aria-label") || handle?.getAttribute("aria-label") || item.textContent.trim().replace(/\s+/g, " ")
+}
+
+// The events of the moves. On the document: phem dispatches the end of an event on the root of the
+// component when the morph removed its element.
+document.addEventListener("phem:queue", (event) => {
+  // The handler is on the list or around it.
+  const move = event.detail?.type === "call" ? [...moves].findLast((m) => m.id === null && event.target.contains(m.list)) : null
+  if (move) move.id = event.detail.id
+})
+for (const name of ["phem:done", "phem:drop"]) {
+  document.addEventListener(name, (event) => {
+    const ids = event.detail?.ids ?? []
+    for (const move of [...moves]) {
+      if (!moves.has(move)) continue
+
+      // The user said no to an event that has no id yet.
+      const refused = name === "phem:drop" && move.id === null && event.target.contains(move.list)
+      if (!refused && !ids.includes(move.id)) continue
+
+      const all = [...moves]
+      moves.delete(move)
+      // The page leaves: it keeps the new order.
+      if (!event.detail?.redirect) settle(move, all.slice(all.indexOf(move) + 1))
+    }
+  })
 }
 
 // Escape cancels a drag with the pointer.

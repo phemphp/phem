@@ -72,6 +72,15 @@ final class FieldTest extends E2eTestCase
         expect($page->locator('#name'))->not()->toHaveAttribute('aria-invalid', 'true');
         expect($page->locator('#name-field'))->toHaveAttribute('data-valid', '');
 
+        // The same error again: its element did not change on the server.
+        $page->locator('#name')->fill('Shoes');
+        expect($page->locator('#name-error'))->toBeHidden();
+        $page->locator('#save')->click();
+        expect($page->locator('#submits'))->toHaveText('2');
+        expect($page->locator('#name-error'))->toBeVisible();
+        expect($page->locator('#name-field'))->toHaveAttribute('data-invalid', '');
+
+        $page->locator('#name')->fill('Boots');
         $page->locator('#save')->click();
         expect($page->locator('#saves'))->toHaveText('1');
         expect($page->locator('#name-error'))->toHaveCount(0);

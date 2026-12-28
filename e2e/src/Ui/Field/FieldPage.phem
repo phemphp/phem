@@ -2,11 +2,20 @@
 
 namespace App\Ui\Field;
 
-use Phem\Attribute\{Page, State};
+use Phem\Attribute\{Component, Page, State};
 use Phem\{Event, Head};
 use Phem\Node;
 
 use function App\Ui\Layout\Document;
+
+// Not only a `return`: a component with an element of its own in the browser.
+#[Component]
+function NameError(string $message): Node
+{
+    $text = $message.'.';
+
+    return <p id="name-error" data-phem-field-target="error">{{ text }}</p>;
+}
 
 // Fields in a form with client validation: a required name with a server error ("Shoes" is taken),
 // an email that validates on blur, a code that validates on change, and a disabled field in a
@@ -16,11 +25,13 @@ final class FieldPage
 {
     #[State] public string $name = '';
     #[State] public bool $taken = false;
+    #[State] public int $submits = 0;
     #[State] public int $saves = 0;
     #[State] public int $count = 0;
 
     public function save(Event $e): void
     {
+        ++$this->submits;
         $this->name = (string) ($e->form['name'] ?? '');
         $this->taken = 'Shoes' === $this->name;
         if (!$this->taken) {
@@ -45,7 +56,7 @@ final class FieldPage
                                aria-invalid={{ taken ? 'true' : null }} aria-describedby={{ taken ? 'name-error' : null }} />
                         <p class="description" data-phem-field-target="description">Visible on your profile</p>
                         <p id="name-missing" data-phem-field-target="error" data-match="valueMissing" hidden>Enter your name.</p>
-                        {% if taken %}<p id="name-error" data-phem-field-target="error">This name is taken.</p>{% endif %}
+                        {% if taken %}<NameError message="This name is taken" />{% endif %}
                     </div>
 
                     <div id="email-field" data-controller="phem-field" data-phem-field-validation-mode-value="onBlur">
@@ -71,6 +82,7 @@ final class FieldPage
                     <button id="save" type="submit">Save</button>
                 </form>
                 <button id="count" onClick={{ bump }}>Count</button>
+                <output id="submits">{{ submits }}</output>
                 <output id="saves">{{ saves }}</output>
                 <output id="counts">{{ count }}</output>
             </Document>

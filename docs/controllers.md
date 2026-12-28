@@ -1357,7 +1357,7 @@ Pressing an item and moving it 5 px starts a drag. A line marks where the item w
 {"id": "b", "index": 0, "list": "done"}
 ```
 
-`id` is the item's `data-phem-sortable-id`, `index` is its new position (from 0), and `list` is the list's `list` value. Dropping an item where it was sends nothing, and Escape cancels the drag. After the update, the list shows the server's order, so an item your handler didn't move goes back.
+`id` is the item's `data-phem-sortable-id`, `index` is its new position (from 0), and `list` is the list's `list` value. Dropping an item where it was sends nothing, and Escape cancels the drag. After the update, the list shows the server's order, so an item your handler didn't move goes back. The item also goes back if the event fails.
 
 > [!WARNING]
 > The browser builds the detail, so validate it in your handler, as the example does, or map it with `#[MapDetail]`.

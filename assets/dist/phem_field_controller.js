@@ -1,6 +1,6 @@
 import { Controller } from "@hotwired/stimulus"
 import { link } from "./phem_aria.js"
-import { ClientState, OPEN_ATTRIBUTES } from "./phem_client_state.js"
+import { ClientState, isKept, OPEN_ATTRIBUTES } from "./phem_client_state.js"
 import { realId } from "./phem_ids.js"
 import { hide, render, show } from "./phem_transition.js"
 import { customControlOf, focusControl, isDirty, isDisabledControl, isFilled, isNative, validityOf } from "./phem_validation.js"
@@ -188,10 +188,11 @@ export default class PhemFieldController extends Controller {
     if (this.controlTargets.includes(event.target)) this.#render({ animate: false })
   }
 
-  // The server render of a control or of an error, before the morph changes it.
+  // The server render of a control or of an error, before the morph changes it. A part that the
+  // morph keeps has the server render of before.
   onBeforeMorph = (event) => {
     const next = event.detail?.newElement
-    if (!next) return
+    if (!next || isKept(event)) return
 
     if (this.controlTargets.includes(event.target)) serverOf.set(event.target, serverControl(next))
     else if (this.errorTargets.includes(event.target)) readError(event.target, next)
