@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { movePanels, panelLimits } from "../dist/phem_panels.js"
+import { movePanels, panelLimits } from "../src/phem_panels.js"
 
 const panel = (size, min = 0, max = Infinity, collapsed = null) => ({ size, min, max, collapsed })
 

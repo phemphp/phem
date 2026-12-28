@@ -54,8 +54,8 @@ final class ThemeScriptTest extends TestCase
 
     public function testHasTheThemesAndTheKeyOfTheController(): void
     {
-        $module = (string) file_get_contents(\dirname(__DIR__, 2).'/assets/dist/phem_theme.js');
-        $storage = (string) file_get_contents(\dirname(__DIR__, 2).'/assets/dist/phem_storage.js');
+        $module = (string) file_get_contents(\dirname(__DIR__, 2).'/assets/src/phem_theme.js');
+        $storage = (string) file_get_contents(\dirname(__DIR__, 2).'/assets/src/phem_storage.js');
 
         self::assertSame(1, preg_match('/^export const THEMES = (\[.*\])$/m', $module, $themes));
         self::assertSame(ThemeScript::THEMES, json_decode($themes[1], true, flags: \JSON_THROW_ON_ERROR));

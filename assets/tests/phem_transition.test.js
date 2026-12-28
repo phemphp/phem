@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
-import { fit, hide, measure, settle, show } from "../dist/phem_transition.js"
+import { fit, hide, measure, settle, show } from "../src/phem_transition.js"
 
 let part
 

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
-import "../dist/phem_shortcut.js"
-import { isComposing, matchesKey } from "../dist/phem_keys.js"
+import "../src/phem_shortcut.js"
+import { isComposing, matchesKey } from "../src/phem_keys.js"
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -216,7 +216,7 @@ describe("matchesKey", () => {
   it("is the Command key for mod on a Mac", async () => {
     vi.stubGlobal("navigator", { ...navigator, userAgentData: undefined, platform: "MacIntel" })
     vi.resetModules()
-    const keys = await import("../dist/phem_keys.js")
+    const keys = await import("../src/phem_keys.js")
 
     expect(keys.matchesKey("mod+k", new KeyboardEvent("keydown", { key: "k", metaKey: true }))).toBe(true)
     expect(keys.matchesKey("mod+k", new KeyboardEvent("keydown", { key: "k", ctrlKey: true }))).toBe(false)

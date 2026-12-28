@@ -1,10 +1,10 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 import { Application } from "@hotwired/stimulus"
-import PhemController from "../dist/phem_controller.js"
-import PhemFieldController from "../dist/phem_field_controller.js"
-import PhemFormController from "../dist/phem_form_controller.js"
-import PhemRadioGroupController from "../dist/phem_radio_group_controller.js"
-import PhemToggleController from "../dist/phem_toggle_controller.js"
+import PhemController from "../src/phem_controller.js"
+import PhemFieldController from "../src/phem_field_controller.js"
+import PhemFormController from "../src/phem_form_controller.js"
+import PhemRadioGroupController from "../src/phem_radio_group_controller.js"
+import PhemToggleController from "../src/phem_toggle_controller.js"
 import { mount, nextDone, respond, settle } from "./support.js"
 
 // A redirect is a Turbo visit: jsdom cannot load a page.

@@ -1,6 +1,6 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest"
 import { Application } from "@hotwired/stimulus"
-import PhemPaletteController from "../dist/phem_palette_controller.js"
+import PhemPaletteController from "../src/phem_palette_controller.js"
 import { click, mount } from "./support.js"
 
 let application

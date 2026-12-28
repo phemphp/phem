@@ -1,7 +1,7 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 import { Application } from "@hotwired/stimulus"
 import * as Turbo from "@hotwired/turbo"
-import PhemController from "../dist/phem_controller.js"
+import PhemController from "../src/phem_controller.js"
 import { DIALOG, clickAt, mount, settle, stubConfirm, stubDialogs } from "./support.js"
 
 // The visit after a confirm: jsdom cannot load a page.

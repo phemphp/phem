@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
-import { ReleaseClick } from "../dist/phem_release.js"
+import { ReleaseClick } from "../src/phem_release.js"
 
 afterEach(() => {
   vi.useRealTimers()

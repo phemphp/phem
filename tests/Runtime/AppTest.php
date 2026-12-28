@@ -409,6 +409,16 @@ final class AppTest extends TestCase
         self::assertStringEndsWith('/assets/dist/phem_controller.js', $controller->sourcePath);
         self::assertNotNull($assets->getAsset('phemjs/phem.css'));
 
+        // Each page loads the controller: two files, and the hot reload only with `phemc watch`.
+        $imports = [];
+        foreach ($controller->getJavaScriptImports() as $import) {
+            if ($import->addImplicitlyToImportMap) {
+                $imports[$import->assetLogicalPath] = $import->isLazy;
+            }
+        }
+
+        self::assertSame(['phemjs/phem_shared.js' => false, 'phemjs/phem_hot.js' => true], $imports);
+
         $map = $this->service('stimulus.asset_mapper.controllers_map_generator', ControllersMapGenerator::class)->getControllersMap();
         self::assertArrayHasKey('phem', $map, 'the name of the controller in assets/package.json');
         self::assertSame($controller->sourcePath, $map['phem']->asset->sourcePath);

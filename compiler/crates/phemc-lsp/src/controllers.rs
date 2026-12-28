@@ -1,5 +1,5 @@
 //! The Stimulus controllers that the completion and the hover know: the built-in controllers of
-//! Phem (`assets/dist/phem_*_controller.js`), and the controllers of the app and of its packages
+//! Phem (`assets/src/phem_*_controller.js`), and the controllers of the app and of its packages
 //! (see `app_controllers.rs`). Each one has its name, its parts (the Stimulus targets) and its
 //! values.
 //!
@@ -534,19 +534,19 @@ mod tests {
 
     /// The values of a controller file, with the values of `positionValues()` of
     /// `phem_position.js` for `...positionValues(`.
-    fn values_of(dist: &Path, file: &Path, statics: stimulus::Statics) -> Vec<(String, String)> {
+    fn values_of(dir: &Path, file: &Path, statics: stimulus::Statics) -> Vec<(String, String)> {
         let mut list: Vec<(String, String)> = statics.values.into_iter().map(|(n, t, _)| (n, t)).collect();
         for entry in statics.unknown {
             if !entry.starts_with("...positionValues(") {
                 panic!("an unknown form in the `static values` of {}: `{entry}`. Update `stimulus::read()` to read it.", file.display());
             }
 
-            let position = dist.join("phem_position.js");
+            let position = dir.join("phem_position.js");
             let src = read(&position);
             let function = src.find("export function positionValues(").expect("no positionValues()");
             let object = function + src[function..].find("return {").expect("no object in positionValues()") + "return ".len();
             let body = format!("static values = {{{}}}", stimulus::block(&src, object));
-            list.extend(values_of(dist, &position, stimulus::read(&body)));
+            list.extend(values_of(dir, &position, stimulus::read(&body)));
         }
 
         list
@@ -554,13 +554,13 @@ mod tests {
 
     /// The targets and the values of a controller file. A controller that extends another one
     /// adds the statics of its parent, as Stimulus does.
-    fn statics(dist: &Path, file: &Path) -> (Vec<String>, Vec<(String, String)>) {
+    fn statics(dir: &Path, file: &Path) -> (Vec<String>, Vec<(String, String)>) {
         let own = stimulus::read(&read(file));
         assert!(own.class.is_some(), "no controller class in {}", file.display());
 
         let (mut targets, mut values) = match &own.parent {
             None => (Vec::new(), Vec::new()),
-            Some(import) => statics(dist, &dist.join(import.trim_start_matches("./"))),
+            Some(import) => statics(dir, &dir.join(import.trim_start_matches("./"))),
         };
 
         for (target, _) in &own.targets {
@@ -569,7 +569,7 @@ mod tests {
             }
         }
 
-        for (name, ty) in values_of(dist, file, own) {
+        for (name, ty) in values_of(dir, file, own) {
             values.retain(|(n, _)| *n != name);
             values.push((name, ty));
         }
@@ -583,10 +583,13 @@ mod tests {
         let package: serde_json::Value = serde_json::from_str(&read(&assets.join("package.json"))).unwrap();
         let controllers = package["symfony"]["controllers"].as_object().expect("no `symfony.controllers` in assets/package.json");
 
+        // The sources: the files of `main` are minified.
+        let dir = assets.join("src");
         let mut names = Vec::new();
         for (key, controller) in controllers.iter().filter(|(key, _)| *key != "phem") {
             let name = controller["name"].as_str().unwrap();
-            let (targets, values) = statics(&assets.join("dist"), &assets.join(controller["main"].as_str().unwrap()));
+            let file = controller["main"].as_str().unwrap().strip_prefix("dist/").expect("a `main` that is not in dist/");
+            let (targets, values) = statics(&dir, &dir.join(file));
             let row = row(name).unwrap_or_else(|| panic!("the table has no `{name}` (`{key}` in assets/package.json): add it to BUILT_IN"));
             assert_eq!(row.targets, targets, "the targets of `{name}`");
 

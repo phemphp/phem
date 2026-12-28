@@ -1,9 +1,9 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 import { Application } from "@hotwired/stimulus"
-import PhemController from "../dist/phem_controller.js"
-import PhemToggleController from "../dist/phem_toggle_controller.js"
-import { createAgent, createHistory, stageChanges } from "../dist/phem_agent.js"
-import { withSource } from "../dist/phem_source.js"
+import PhemController from "../src/phem_controller.js"
+import PhemToggleController from "../src/phem_toggle_controller.js"
+import { createAgent, createHistory, stageChanges } from "../src/phem_agent.js"
+import { withSource } from "../src/phem_source.js"
 import { answer, mount, respond, stubElementReflection } from "./support.js"
 
 // agent.subscribe(), createHistory() and stageChanges() (see phem_agent_changes.js and

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
-import { edgeTabbable, focusAfterClick, nextTabbable } from "../dist/phem_focus.js"
+import { edgeTabbable, focusAfterClick, nextTabbable } from "../src/phem_focus.js"
 
 afterEach(() => {
   document.body.innerHTML = ""

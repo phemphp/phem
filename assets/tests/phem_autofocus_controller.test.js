@@ -1,9 +1,9 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 import { Application } from "@hotwired/stimulus"
 import * as Turbo from "@hotwired/turbo"
-import PhemController from "../dist/phem_controller.js"
-import PhemAutofocusController from "../dist/phem_autofocus_controller.js"
-import { release } from "../dist/phem_keyboard.js"
+import PhemController from "../src/phem_controller.js"
+import PhemAutofocusController from "../src/phem_autofocus_controller.js"
+import { release } from "../src/phem_keyboard.js"
 import { answer, click, mount, nextDone, respond } from "./support.js"
 
 let application

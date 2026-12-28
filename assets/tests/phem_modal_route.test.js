@@ -1,7 +1,7 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 import { Application } from "@hotwired/stimulus"
 import * as Turbo from "@hotwired/turbo"
-import PhemController from "../dist/phem_controller.js"
+import PhemController from "../src/phem_controller.js"
 import { answer, mount, nextDone, settle, stubDialogs } from "./support.js"
 
 // A page that does not open in the modal is a Turbo visit: jsdom cannot load a page.

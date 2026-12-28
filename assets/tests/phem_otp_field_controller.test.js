@@ -1,7 +1,7 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 import { Application } from "@hotwired/stimulus"
-import PhemController from "../dist/phem_controller.js"
-import PhemOtpFieldController from "../dist/phem_otp_field_controller.js"
+import PhemController from "../src/phem_controller.js"
+import PhemOtpFieldController from "../src/phem_otp_field_controller.js"
 import { mount, nextDone, respond, settle, stubElementReflection } from "./support.js"
 
 let application

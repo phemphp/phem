@@ -19,7 +19,7 @@ use Dom\Text as TextNode;
 
 /**
  * The texts of the `phem:announce` elements of a page, as the browser compares them before and
- * after the morph of an event of the user (assets/dist/phem_announce_changes.js).
+ * after the morph of an event of the user (assets/src/phem_announce_changes.js).
  *
  * @internal
  */
