@@ -34,7 +34,7 @@ final class SessionRelease
     private const FIREWALL = '_security_firewall_run';
 
     /**
-     * The request attribute of a request whose session closed.
+     * The request attribute of a request whose session closed: whether it can open again.
      */
     private const RELEASED = '_phem_session_released';
 
@@ -53,6 +53,14 @@ final class SessionRelease
     public static function isReleased(Request $request): bool
     {
         return $request->attributes->has(self::RELEASED) && $request->hasSession() && !$request->getSession()->isStarted();
+    }
+
+    /**
+     * Whether the session of the request can still open: not after beforeHeaders().
+     */
+    public static function canOpen(Request $request): bool
+    {
+        return false !== $request->attributes->get(self::RELEASED);
     }
 
     /**
@@ -83,6 +91,46 @@ final class SessionRelease
                 $request->attributes->set(self::FIREWALL, $firewall);
             }
         }
+    }
+
+    /**
+     * Closes the session before the headers of a streamed answer, whose handler runs after them:
+     * PHP does not open a session then. The session listener of Symfony closes a session that the
+     * browser does not have yet, and sends its cookie with these headers.
+     */
+    public function beforeHeaders(Request $request): void
+    {
+        // The lazy firewall reads the user from the session now: the handler could not.
+        $this->tokens?->getToken();
+        $closed = $this->close($request) || !$request->hasSession(true) || !$request->getSession()->isStarted();
+        $request->attributes->set(self::RELEASED, false);
+
+        if ($closed) {
+            $request->attributes->remove(self::FIREWALL);
+        }
+    }
+
+    /**
+     * Runs the handler of a streamed answer, after beforeHeaders(). In a test, the session opens
+     * after the headers too: the handler gets an error there, as in PHP.
+     *
+     * @template T
+     *
+     * @param \Closure(): T $handler
+     *
+     * @return T
+     *
+     * @throws \LogicException when the handler used the session
+     */
+    public function afterHeaders(Request $request, \Closure $handler): mixed
+    {
+        $result = $handler();
+
+        if (!self::canOpen($request) && $request->hasSession(true) && $request->getSession()->isStarted()) {
+            throw new \LogicException('An #[Async, Streamed] handler cannot use the session: Phem closes it before the stream, and PHP does not open it after the headers. Read the session in a normal handler, and give the values to this one with `$reply->then()`.');
+        }
+
+        return $result;
     }
 
     /**

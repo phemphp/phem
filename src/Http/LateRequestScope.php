@@ -37,13 +37,13 @@ final class LateRequestScope
 
     /**
      * Before the headers: no cache keeps the response, and the session starts, so its cookie goes
-     * with the headers.
+     * with the headers. The session of an #[Async] handler stays closed (see SessionRelease).
      */
     public function prepare(Request $request): void
     {
         $request->attributes->set(self::ATTRIBUTE, true);
 
-        if ($request->hasSession()) {
+        if ($request->hasSession() && !SessionRelease::isReleased($request)) {
             $request->getSession()->start();
         }
     }

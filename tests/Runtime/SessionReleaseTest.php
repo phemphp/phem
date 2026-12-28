@@ -126,6 +126,50 @@ final class SessionReleaseTest extends TestCase
         self::assertFalse($request->attributes->has(self::FIREWALL));
     }
 
+    public function testTheSessionClosesBeforeTheHeadersOfAStream(): void
+    {
+        $request = self::request();
+        $request->attributes->set(self::FIREWALL, '_security_main');
+
+        new SessionRelease(self::tokens())->beforeHeaders($request);
+
+        self::assertTrue(SessionRelease::isReleased($request));
+        self::assertFalse(SessionRelease::canOpen($request));
+        self::assertFalse($request->attributes->has(self::FIREWALL), 'Symfony would write the token in the session with the headers');
+    }
+
+    public function testTheHeadersOfAStreamHaveTheCookieOfANewSession(): void
+    {
+        $request = self::request(cookie: false);
+        $request->attributes->set(self::FIREWALL, '_security_main');
+
+        new SessionRelease(self::tokens())->beforeHeaders($request);
+
+        self::assertTrue($request->getSession()->isStarted(), 'the session listener of Symfony saves it and sends its cookie');
+        self::assertTrue($request->attributes->has(self::FIREWALL), 'the new session gets the user');
+
+        $request->getSession()->save();
+
+        self::assertTrue(SessionRelease::isReleased($request), 'no listener opens it again');
+        self::assertFalse(SessionRelease::canOpen($request));
+    }
+
+    public function testAStreamDoesNotOpenASessionThatTheRequestDidNotUse(): void
+    {
+        $request = Request::create('/');
+        $request->setSession(new Session(new MockArraySessionStorage()));
+
+        $release = new SessionRelease();
+        $release->beforeHeaders($request);
+
+        self::assertFalse(SessionRelease::canOpen($request));
+        self::assertSame('GET', $release->afterHeaders($request, $request->getMethod(...)));
+
+        $this->expectException(\LogicException::class);
+        $this->expectExceptionMessage('An #[Async, Streamed] handler cannot use the session');
+        $release->afterHeaders($request, static fn (): mixed => $request->getSession()->get('cart'));
+    }
+
     /**
      * A request that used its session.
      *

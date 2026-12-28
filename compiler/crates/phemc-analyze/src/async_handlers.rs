@@ -45,8 +45,7 @@ fn check_target(m: &Func, attr: AsyncAttr) -> Option<Diagnostic> {
     } else {
         let help = match attr.conflict? {
             "On" => "a listener runs in the event that it hears: call the slow method from it with `$reply->then()`",
-            "Validated" => "the errors go in the state: validate in a normal handler, and call the slow method from it with `$reply->then()`",
-            _ => "keep one of them: an `#[Async]` handler cannot stream yet",
+            _ => "the errors go in the state: validate in a normal handler, and call the slow method from it with `$reply->then()`",
         };
         (format!("it has `#[{}]`", attr.conflict?), help)
     };
@@ -129,6 +128,10 @@ mod tests {
         assert_eq!(messages("#[Async] public static function slow(): void {}"), ["E074 `A::slow()` cannot be `#[Async]`: it is static"]);
         assert_eq!(messages("#[Async, On('x')] public function slow(): void {}"), ["E074 `A::slow()` cannot be `#[Async]`: it has `#[On]`"]);
         assert_eq!(messages("#[Async]\n#[Validated]\npublic function slow(): void {}"), ["E074 `A::slow()` cannot be `#[Async]`: it has `#[Validated]`"]);
-        assert_eq!(messages("#[Streamed, Async] public function slow(): void {}"), ["E074 `A::slow()` cannot be `#[Async]`: it has `#[Streamed]`"]);
+    }
+
+    #[test]
+    fn an_async_handler_can_stream() {
+        assert!(messages("#[Async, Streamed] public function slow(Reply $reply): void { $reply->stream->append('log', $this->n); }").is_empty());
     }
 }

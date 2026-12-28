@@ -232,7 +232,7 @@ $this->mount(ChatBox::class)
     ->assertDontSee('was a physicist');
 ```
 
-It applies to the next event only.
+It applies to the next streamed event only.
 
 ### Test an Async Handler
 
@@ -254,6 +254,16 @@ $this->mount(SalesReport::class)
     ->runCalls()
     ->assertSee('Sales in 2025')
     ->assertDontSee('Sales rose by 12%');
+```
+
+`assertStreamed()` and `closeStreamAfter()` work for an [`#[Async, Streamed]` handler](events.md#take-other-events-while-it-streams) too, also when another handler started it with `$reply->then()`:
+
+```php
+$this->mount(ChatBox::class)
+    ->fill('textarea', 'Who was Marie Curie?')
+    ->submit('form')
+    ->assertStreamed('answer', 'Marie Curie was a physicist')
+    ->assertSelectorTextContains('li:last-child', 'Marie Curie was a physicist');
 ```
 
 ### Test a Listener

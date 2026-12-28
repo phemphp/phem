@@ -155,6 +155,7 @@ final class PageDriver implements Driver, StreamDriver
         }
 
         $this->stream?->closeAfter($this->closeAfter);
+        $response = null;
 
         try {
             [$response, $content] = $this->post($handlers, $event, $bound, $files, [] !== $files || [] !== $uploads || \strlen($this->state) < $this->inline, $stale, $extra, $uploads);
@@ -162,7 +163,12 @@ final class PageDriver implements Driver, StreamDriver
                 [$response, $content] = $this->post($handlers, $event, $bound, $files, true, $stale, $extra);
             }
         } finally {
-            $this->stream?->closeAfter($this->closeAfter = null);
+            // An event with no stream can call a #[Streamed] method with `$reply->then()`: that one closes.
+            if (null === $response || self::isStream($response)) {
+                $this->closeAfter = null;
+            }
+
+            $this->stream?->closeAfter(null);
         }
 
         if (409 === $response->getStatusCode()) {
@@ -174,7 +180,7 @@ final class PageDriver implements Driver, StreamDriver
         }
 
         $chunks = [];
-        if (str_starts_with((string) $response->headers->get('Content-Type'), 'text/event-stream')) {
+        if (self::isStream($response)) {
             // As the browser: the chunks of a #[Streamed] handler, then the answer, or an error.
             [$chunks, $frame, $content] = self::frames($content);
             if (null === $frame) {
@@ -205,7 +211,7 @@ final class PageDriver implements Driver, StreamDriver
         $calls = self::calls($data['calls'] ?? []);
         // An #[Async] handler, or a call whose component is not in the page: no HTML and no state.
         if (!isset($data['signature'])) {
-            return EventResult::unchanged(self::events($data['events'] ?? []), $calls);
+            return EventResult::unchanged(self::events($data['events'] ?? []), $calls)->withChunks($chunks);
         }
 
         // As the browser: the runs of kept fibers are in the shape before the event, and the
@@ -228,6 +234,11 @@ final class PageDriver implements Driver, StreamDriver
         }
 
         $this->closeAfter = $chunks;
+    }
+
+    private static function isStream(Response $response): bool
+    {
+        return str_starts_with((string) $response->headers->get('Content-Type'), 'text/event-stream');
     }
 
     /**

@@ -70,8 +70,6 @@ pub const ATTR_VALIDATED: &str = "Phem\\Attribute\\Validated";
 pub const ATTR_ASYNC: &str = "Phem\\Attribute\\Async";
 /// A method that listens to an event of the application (see `Phem\Attribute\On`).
 pub const ATTR_ON: &str = "Phem\\Attribute\\On";
-/// A handler method that streams its answer (see `Phem\Attribute\Streamed`).
-pub const ATTR_STREAMED: &str = "Phem\\Attribute\\Streamed";
 /// The type of the `#[State]` property that turns on the live validation of a class component.
 pub const VALIDATION: &str = "Phem\\Validation";
 /// The Symfony route attribute: it exposes a class component as a page too. It cannot mark a

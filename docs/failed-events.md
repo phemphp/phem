@@ -47,7 +47,7 @@ A request that times out is different. After 30 seconds, the browser stops waiti
 <Root data-phem-timeout-value={{ 120000 }}>
 ```
 
-An [`#[Async]` handler](events.md#keep-the-page-usable-during-a-slow-handler) has its own timeout, 120 seconds by default. The browser retries its request only when it fails within five seconds. After that, the slow handler was probably running.
+An [`#[Async]` handler](events.md#keep-the-page-usable-during-a-slow-handler) has its own timeout, 120 seconds by default. The browser retries its request only when it fails within five seconds. After that, the slow handler was probably running. When it streams, the timeout applies between chunks too.
 
 File uploads have no event timeout. For [streamed handlers](events.md#stream-a-handlers-output), the timeout applies between chunks. The stream can run longer as long as it keeps sending data.
 

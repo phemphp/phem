@@ -14,6 +14,7 @@ declare(strict_types=1);
 namespace Phem\Tests\Runtime;
 
 use Phem\Handler\HandlerFingerprint;
+use Phem\Test\Internal\StreamedContent;
 use Phem\Tests\Fixtures\TestKernel;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpFoundation\Request;
@@ -146,6 +147,26 @@ final class PageIsGrantedTest extends TestCase
 
         self::assertSame(200, $response->getStatusCode(), (string) $response->getContent());
         self::assertSame([['name' => 'session', 'detail' => ['started' => false]]], json_decode((string) $response->getContent(), true)['events']);
+        self::assertStringContainsString('Ada 0', (string) $this->request('GET', '/granted/me')->getContent(), 'the session still has the user');
+    }
+
+    public function testAStreamedAsyncHandlerGetsTheUserWithTheSessionClosed(): void
+    {
+        $this->login('Ada');
+        $html = (string) $this->request('GET', '/async-chat')->getContent();
+        self::assertSame(1, preg_match('/data-phem-state-value="([^"]*)" data-phem-signature-value="([^"]*)"/', $html, $state));
+        self::assertSame(1, preg_match('/<button id="greet" data-phem-on-click="([^"]+)"/', $html, $handler));
+
+        $response = $this->event('/async-chat', [
+            'state' => html_entity_decode($state[1]),
+            'signature' => $state[2],
+            'handler' => $handler[1],
+            'event' => ['type' => 'click'],
+            'async' => '0123456789abcdef01234567',
+        ]);
+
+        self::assertSame([], $response->headers->getCookies());
+        self::assertStringContainsString('"text":"Hello Ada"', StreamedContent::of($response));
         self::assertStringContainsString('Ada 0', (string) $this->request('GET', '/granted/me')->getContent(), 'the session still has the user');
     }
 

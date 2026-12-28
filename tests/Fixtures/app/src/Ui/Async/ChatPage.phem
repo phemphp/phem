@@ -1,0 +1,128 @@
+<?phem
+
+namespace App\Ui\Async;
+
+use Phem\Attribute\{Async, Component, Page, State, Streamed};
+use Phem\{Node, RedirectTo, Reply, StreamClosed};
+use Phem\Tests\Fixtures\HandlerCalls;
+use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\Security\Core\User\UserInterface;
+use Symfony\Component\Security\Http\Attribute\CurrentUser;
+
+use function App\Ui\Layout\Document;
+
+// The #[Async, Streamed] handlers (see AsyncStreamTest).
+#[Component]
+final class Chat
+{
+    /** @var list<string> */
+    #[State] public array $messages = [];
+
+    public function ask(Reply $reply): void
+    {
+        $this->messages[] = 'You: Who was Marie Curie?';
+        $reply->then($this->answer(...), 'Marie Curie');
+    }
+
+    #[Async(timeout: 60), Streamed]
+    public function answer(string $question, Reply $reply): void
+    {
+        HandlerCalls::$calls[] = 'answer';
+        $text = '';
+        foreach ([$question, ' was ', 'a physicist'] as $token) {
+            $reply->stream->append('answer', $token);
+            $text .= $token;
+        }
+
+        $reply->toast->success('Answered');
+        $reply->then($this->add(...), $text);
+    }
+
+    public function add(string $text): void
+    {
+        $this->messages[] = 'Assistant: '.$text;
+    }
+
+    // Keeps what it has when the browser stops the stream: nobody reads the answer.
+    #[Async, Streamed]
+    public function draft(Reply $reply): void
+    {
+        try {
+            foreach (['One ', 'two ', 'three'] as $token) {
+                $reply->stream->append('answer', $token);
+                HandlerCalls::$calls[] = $token;
+            }
+        } catch (StreamClosed) {
+            HandlerCalls::$calls[] = 'closed';
+        }
+    }
+
+    #[Async, Streamed]
+    public function rows(Reply $reply): void
+    {
+        $reply->stream->append('answer', <b>{{ 'Marie' }}</b>);
+    }
+
+    #[Async, Streamed]
+    public function changes(Reply $reply): void
+    {
+        $reply->stream->append('answer', 'Marie');
+        $this->add('Marie');
+    }
+
+    #[Async, Streamed]
+    public function session(Request $request, Reply $reply): void
+    {
+        $reply->stream->append('answer', 'Marie');
+        $request->getSession()->get('cart');
+    }
+
+    #[Async, Streamed]
+    public function greet(#[CurrentUser] ?UserInterface $user, Reply $reply): void
+    {
+        $reply->stream->append('answer', 'Hello '.($user?->getUserIdentifier() ?? 'you'));
+    }
+
+    #[Async, Streamed]
+    public function leaves(Reply $reply): RedirectTo
+    {
+        $reply->stream->append('answer', 'Bye');
+
+        return new RedirectTo(ReportsPage::class, ['year' => 2027]);
+    }
+
+    public function render(): Node
+    {
+        return (
+            <div id="chat">
+                <ol>
+                    {% for message in messages %}
+                        <li key={{ loop.index0 }}>{{ message }}</li>
+                    {% endfor %}
+                </ol>
+                <p id="answer" phem:stream="answer"></p>
+                <button id="ask" onClick={{ ask }}>Ask</button>
+                <button id="stop" type="button" phem:cancel={{ answer }} phem:loading={{ answer }}>Stop</button>
+                <button id="draft" onClick={{ draft }}>Draft</button>
+                <button id="rows" onClick={{ rows }}>Rows</button>
+                <button id="changes" onClick={{ changes }}>Changes</button>
+                <button id="session" onClick={{ session }}>Session</button>
+                <button id="greet" onClick={{ greet }}>Greet</button>
+                <button id="leaves" onClick={{ leaves }}>Leaves</button>
+            </div>
+        );
+    }
+}
+
+#[Page('/async-chat')]
+final class ChatPage
+{
+    public function render(): Node
+    {
+        return (
+            <Document>
+                <Chat />
+            </Document>
+        );
+    }
+}

@@ -2,7 +2,7 @@
 //! function that contains each markup literal. It is not a PHP parser; it reads only the
 //! declarations that the compiler needs.
 
-use crate::{Kind, ATTR_ASYNC, ATTR_BROADCAST, ATTR_CACHE, ATTR_BROADCAST_KEY, ATTR_COMPONENT, ATTR_CONTEXT, ATTR_ERROR_PAGE, ATTR_HEADER, ATTR_ID, ATTR_ON, ATTR_PAGE, ATTR_PATH, ATTR_PROP, ATTR_PROVIDE, ATTR_ROUTE, ATTR_STATE, ATTR_STREAMED, ATTR_SYMFONY_CACHE, ATTR_VALIDATED};
+use crate::{Kind, ATTR_ASYNC, ATTR_BROADCAST, ATTR_CACHE, ATTR_BROADCAST_KEY, ATTR_COMPONENT, ATTR_CONTEXT, ATTR_ERROR_PAGE, ATTR_HEADER, ATTR_ID, ATTR_ON, ATTR_PAGE, ATTR_PATH, ATTR_PROP, ATTR_PROVIDE, ATTR_ROUTE, ATTR_STATE, ATTR_SYMFONY_CACHE, ATTR_VALIDATED};
 use phemc_syntax::php::{Lexed, TokKind, Token};
 use phemc_syntax::Span;
 use std::collections::HashMap;
@@ -1382,7 +1382,7 @@ fn validated_attr(info: &FileInfo, attrs: &[(String, Span)]) -> Option<Span> {
 fn async_attr(info: &FileInfo, attrs: &[(String, Span)], is_static: bool) -> Option<AsyncAttr> {
     let has = |fqcn: &str| attrs.iter().find(|(a, _)| info.resolve_class(a) == fqcn);
     let (_, span) = has(ATTR_ASYNC)?;
-    let conflict = [(ATTR_ON, "On"), (ATTR_VALIDATED, "Validated"), (ATTR_STREAMED, "Streamed")].into_iter().find(|(fqcn, _)| has(fqcn).is_some()).map(|(_, short)| short);
+    let conflict = [(ATTR_ON, "On"), (ATTR_VALIDATED, "Validated")].into_iter().find(|(fqcn, _)| has(fqcn).is_some()).map(|(_, short)| short);
 
     Some(AsyncAttr { span: *span, conflict, is_static })
 }

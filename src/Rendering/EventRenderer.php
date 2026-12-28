@@ -27,9 +27,7 @@ use Phem\Listener\HeardEvent;
 use Phem\Listener\ListenerRound;
 use Phem\Listener\ListenerRounds;
 use Phem\Metadata\ComponentMetadata;
-use Phem\Node;
 use Phem\Reply;
-use Phem\ReplyStream;
 use Phem\Routing\PageUrlGenerator;
 use Phem\State\BoundValues;
 use Phem\State\StateAccessor;
@@ -50,6 +48,7 @@ use Symfony\Component\HttpFoundation\Request;
 final class EventRenderer
 {
     private readonly AsyncRunner $asyncRunner;
+    private readonly ReplyStreams $streams;
 
     public function __construct(
         private readonly Renderer $renderer,
@@ -70,6 +69,7 @@ final class EventRenderer
         private readonly ThenCalls $calls = new ThenCalls(),
         ?AsyncRunner $asyncRunner = null,
     ) {
+        $this->streams = new ReplyStreams($renderer);
         $this->asyncRunner = $asyncRunner ?? new AsyncRunner($renderer, $state, $metadata, $calls, $history);
     }
 
@@ -159,7 +159,7 @@ final class EventRenderer
         }
 
         if (null !== $prepared->async) {
-            return $this->guard(fn (): EventOutcome => $this->asyncRunner->run($prepared));
+            return $this->guard(fn (): EventOutcome => $this->asyncRunner->run($prepared, $output));
         }
 
         $outcome = $this->guard(fn (): EventOutcome => $this->secondPhase($prepared, $output));
@@ -320,7 +320,7 @@ final class EventRenderer
         foreach ($prepared->closures as $handler => $closure) {
             // All the handlers get the same event. Each handler call has its own reply.
             $e ??= ($prepared->event)();
-            $reply = new Reply($prepared->dispatcher, $this->history, $this->stream($tree, $handler, $closure, \in_array($handler, $prepared->streamed, true) ? $output : null, $prepared->headersSent()));
+            $reply = new Reply($prepared->dispatcher, $this->history, $this->streams->of($tree, $handler, $closure, \in_array($handler, $prepared->streamed, true) ? $output : null, $prepared->headersSent()));
             $result = $this->renderer->dispatch($tree, $closure, $e, $reply, $prepared->requests[$handler] ?? $prepared->request);
             if ($result instanceof RedirectResponse) {
                 return EventOutcome::redirect($result);
@@ -355,25 +355,6 @@ final class EventRenderer
         $this->renderer->rerender($tree, self::roots($dirty), new UpdateScope(array_fill_keys(array_keys($dirty), true), $tree->shape, $this->inputs, $this->metadata));
 
         return EventOutcome::rendered($this->check?->check($tree, $this->state->snapshot($tree)) ?? [], $clearFiles, calls: $calls);
-    }
-
-    /**
-     * The stream of a handler call: its chunks go to the component of the handler (the object of
-     * its closure, as a closure prop of a child, or the component of the markup), or nowhere for a handler without #[Streamed].
-     * $streams tells whether the response of the event sent its headers before the handlers.
-     */
-    private function stream(Tree $tree, string $handler, \Closure $closure, ?StreamOutput $output, bool $streams): ReplyStream
-    {
-        $function = new \ReflectionFunction(HandlerCall::unwrap($closure)[0]);
-        $name = \sprintf('the handler `%s()`', $function->getName());
-        if (null === $output) {
-            return new ReplyStream(handler: $name, streamedEvent: $streams);
-        }
-
-        $object = $function->getClosureThis();
-        $fiber = (null !== $object ? $tree->fiberOf($object)?->id : null) ?? $tree->handlerOwner($handler);
-
-        return new ReplyStream($output, $fiber, fn (Node $markup): string => $this->renderer->detached($markup, streams: $fiber), $name);
     }
 
     /**

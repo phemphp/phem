@@ -8,6 +8,11 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- A handler with `#[Async, Streamed]` shows its output while it runs, and the page takes other events in the
+  meantime: the user of a chat can write the next question while the answer comes in. The streamed text stays when
+  another event renders the component, with the selection of the user, until the methods of `$reply->then()` ran.
+  `phem:cancel` stops such a handler. In a test, `closeStreamAfter()` closes the next event that streams, also one
+  that `$reply->then()` starts. See "Take Other Events While It Streams" in `docs/events.md`.
 - A slow handler with the new `#[Async]` attribute does not block the page: the other events answer while it runs.
   It hands its result to a method of a component with the new `$reply->then($this->show(...), $result)`, which runs
   after it on the current state. Phem closes the session before the handler, so the other requests of the user do
