@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
-import { place, position, unposition } from "../dist/phem_position.js"
+import { place, position, unposition } from "../src/phem_position.js"
 
 // jsdom has no layout: the boxes come from the tests. The viewport is 1000 x 800.
 function box(el, { left, top, width, height }) {

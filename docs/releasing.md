@@ -8,6 +8,8 @@ A Phem release publishes `phem/phem` on Packagist and the matching `phemc` binar
 - Sign in with `gh auth login`. The token needs the `repo` and `workflow` scopes (`gh auth status` shows them).
 - Check out `main`. The script checks that the working tree is clean and `main` matches `origin/main`.
 
+A release ships the minified client that's in git (`assets/dist/`). CI checks that it matches its source on every change, so there's nothing to build here.
+
 ## Run the Release Script
 
 Run `./release.sh` to see the latest release and choose the next version.

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
-import { PausableTimers } from "../dist/phem_timers.js"
+import { PausableTimers } from "../src/phem_timers.js"
 
 afterEach(() => {
   vi.useRealTimers()

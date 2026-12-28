@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { keepFlash, takeFlash } from "../dist/phem_flash.js"
+import { keepFlash, takeFlash } from "../src/phem_flash.js"
 
 const toast = { name: "toast", detail: { message: "Saved", type: "success" } }
 const deleted = { name: "item-deleted", detail: { id: 7 } }

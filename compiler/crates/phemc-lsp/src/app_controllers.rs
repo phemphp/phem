@@ -155,7 +155,10 @@ impl AppControllers {
     /// Adds the parts and the values of a file and of its parents. The parent comes first, and a
     /// value of the child replaces the value of the parent, as Stimulus does.
     fn add_statics(&self, controller: &mut Controller, file: &Path, statics: stimulus::Statics, depth: usize) {
-        if let Some(parent) = statics.parent.as_deref().filter(|_| depth < MAX_PARENTS).and_then(|import| self.module(file, import)) {
+        if let Some(parent) = statics.parent.as_deref().and_then(built_in) {
+            controller.targets.extend(parent.targets.iter().cloned());
+            controller.values.extend(parent.values.iter().cloned());
+        } else if let Some(parent) = statics.parent.as_deref().filter(|_| depth < MAX_PARENTS).and_then(|import| self.module(file, import)) {
             if let Ok(src) = std::fs::read_to_string(&parent) {
                 self.add_statics(controller, &parent, stimulus::read(&src), depth + 1);
             }
@@ -175,8 +178,8 @@ impl AppControllers {
     }
 
     /// The file of an import: a path relative to the file (`./menu_controller.js`), or a module of a
-    /// package (`@phem/phem/dist/phem_menu_controller.js` is in
-    /// `vendor/phem/phem/assets/dist/`). The extension can be missing.
+    /// package (`@acme/charts/dist/chart_controller.js` is in
+    /// `vendor/acme/charts/assets/dist/`). The extension can be missing.
     fn module(&self, file: &Path, import: &str) -> Option<PathBuf> {
         let base = if import.starts_with('.') {
             file.parent()?.join(import)
@@ -191,6 +194,15 @@ impl AppControllers {
 
         [base.clone(), base.with_extension("js"), base.with_extension("ts")].into_iter().find(|f| f.is_file())
     }
+}
+
+/// The built-in controller of an import: `@phem/phem/dist/phem_menu_controller.js` is `phem-menu`.
+/// Its file is minified, so the table of the built-in controllers has its parts and its values.
+fn built_in(import: &str) -> Option<&'static Controller> {
+    let file = import.strip_prefix(PHEM_PACKAGE)?.strip_prefix("/dist/")?;
+    let name = file.strip_suffix(".js").unwrap_or(file).strip_suffix("_controller")?.replace('_', "-");
+
+    controllers::built_in().iter().find(|c| c.name == name)
 }
 
 /// The name of a controller file of `assets/controllers/`: `admin/user_card_controller.js` is
@@ -297,6 +309,18 @@ mod tests {
         watcher.changed();
         assert!(watcher.controllers().find("hello").is_none());
         assert!(watcher.controllers().find("admin--loud").unwrap().targets.iter().all(|t| t.name != "name"), "a missing parent adds nothing");
+    }
+
+    #[test]
+    fn a_controller_can_extend_a_built_in_controller() {
+        let root = temp_dir();
+        write(&root, &[("assets/controllers/menu_controller.js", "import Menu from '@phem/phem/dist/phem_context_menu_controller.js';\nexport default class extends Menu {\n  static targets = ['hint'];\n  static values = { modal: String };\n}\n")]);
+
+        let list = AppControllers::new(&root, &root.join("vendor")).controllers();
+        let (menu, parent) = (list.find("menu").unwrap(), list.find("phem-context-menu").unwrap());
+        assert_eq!(menu.targets.iter().map(|t| t.name.as_str()).collect::<Vec<_>>(), parent.targets.iter().map(|t| t.name.as_str()).chain(["hint"]).collect::<Vec<_>>());
+        assert!(menu.values.iter().any(|v| v.name == "side") && parent.values.iter().any(|v| v.name == "side"), "a value of the parent");
+        assert_eq!(menu.values.iter().filter(|v| v.name == "modal").map(|v| v.ty.as_str()).collect::<Vec<_>>(), ["String"]);
     }
 
     #[test]

@@ -59,7 +59,7 @@ final class ComponentTester
 
     /**
      * The events that the browser sends with no action of the user: they do not announce. The
-     * same list as BROWSER_EVENTS in assets/dist/phem_controller.js.
+     * same list as BROWSER_EVENTS in assets/src/phem_controller.js.
      */
     private const BROWSER_EVENTS = ['load', 'poll', 'visible'];
 

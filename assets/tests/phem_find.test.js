@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest"
-import { elementById, rootOf } from "../dist/phem_find.js"
+import { elementById, rootOf } from "../src/phem_find.js"
 
 afterEach(() => {
   document.body.innerHTML = ""

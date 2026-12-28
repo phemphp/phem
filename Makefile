@@ -1,4 +1,4 @@
-.PHONY: test test-js test-e2e test-ui test-claude-code test-grammar eval-agents bench bench-browser shell lsp lsp-stubs vscode vscode-install phpstorm phpstorm-install phpstorm-verify phpstorm-publish docs docs-build docs-test sandbox
+.PHONY: assets test test-js test-e2e test-ui test-claude-code test-grammar eval-agents bench bench-browser shell lsp lsp-stubs vscode vscode-install phpstorm phpstorm-install phpstorm-verify phpstorm-publish docs docs-build docs-test sandbox
 
 # The build context of the dev image is the repository.
 COMPOSE = docker compose -f docker/compose.yaml
@@ -12,8 +12,17 @@ eval-agents: ## Run the agent eval of the Claude Code plugin: real `claude -p` s
 test-claude-code: ## Run the tests of the Claude Code plugin (editors/claude-code/): the phemc check hook, the MCP launcher, the skills
 	$(COMPOSE) run --rm -T --entrypoint sh dev -c 'cargo build --release --quiet --manifest-path compiler/Cargo.toml -p phemc-cli && PHEMC_BIN=/cargo-target/release/phemc php editors/claude-code/tests/run.php'
 
+# The client that a page loads (assets/dist/): it is in git, because Composer installs phem/phem from
+# its tag. The targets that run the client in a browser build it first.
+ASSETS_NODE = docker run --rm -e NPM_CONFIG_UPDATE_NOTIFIER=false -e NPM_CONFIG_LOGLEVEL=warn
+
+assets: ## Build the minified client (assets/dist/) from its sources (assets/src/)
+	$(ASSETS_NODE) -v "$(CURDIR)/assets:/assets" -w /assets node:22-alpine sh -c ' \
+		npm install --ignore-scripts --no-fund --no-audit && \
+		npm run build'
+
 test-js: ## Run the tests of the phem Stimulus controller (Vitest, jsdom)
-	docker run --rm -e NPM_CONFIG_UPDATE_NOTIFIER=false -e NPM_CONFIG_LOGLEVEL=warn -v "$(CURDIR)/assets:/assets" -v "$(CURDIR)/src/Test/Resources:/src/Test/Resources:ro" -w /assets node:22-alpine sh -c ' \
+	$(ASSETS_NODE) -v "$(CURDIR)/assets:/assets" -v "$(CURDIR)/src/Test/Resources:/src/Test/Resources:ro" -w /assets node:22-alpine sh -c ' \
 		npm install --ignore-scripts --no-fund --no-audit && \
 		npm test'
 
@@ -35,7 +44,7 @@ test-grammar: ## Run the tests of the Tree-sitter grammar: the parser in src/ is
 		{ ./tree-sitter --version 2>/dev/null | grep -qF "$$(node -p "require(\"./package.json\").version")" || node install.js > /dev/null; } && \
 		cd ../.. && bin/test'
 
-test-e2e: ## Run the e2e tests in Chromium (e2e/, Playwright PHP). Pass PHPUnit options with ARGS="--filter Smoke"
+test-e2e: assets ## Run the e2e tests in Chromium (e2e/, Playwright PHP). Pass PHPUnit options with ARGS="--filter Smoke"
 	$(COMPOSE) run --rm --build e2e /app/e2e/bin/test $(ARGS)
 
 # The Phem\Ui components (src/Ui/). PHPUnit runs their render tests (tests/Ui/).
@@ -45,7 +54,7 @@ test-ui: ## Check the Phem\Ui components and their examples with phemc, and run 
 bench:  ## Run the benchmark of the client/server flow (bench/run.php): server time, bytes, requests
 	$(COMPOSE) run --rm --build dev php bench/run.php
 
-bench-browser: ## Run the browser benchmarks in Chromium (e2e/tests/Bench/): requests, morphs and long frames of a move on a board
+bench-browser: assets ## Run the browser benchmarks in Chromium (e2e/tests/Bench/): requests, morphs and long frames of a move on a board
 	$(COMPOSE) run --rm --build e2e /app/e2e/bin/test --testsuite bench $(ARGS)
 
 lsp:    ## Build the language server for the editors: editors/server/phem-lsp.wasm
@@ -117,7 +126,7 @@ docs: DOCS_FLAGS = -it -p 4321:4321
 docs: sandbox ## Run the docs website on http://localhost:4321/phem/ (it builds the pages again on each save)
 	$(DOCS_NODE) npm run dev -- --host 0.0.0.0'
 
-sandbox: ## Build the sandbox of the docs website (the examples of docs/, and the app for php-wasm) into website/public/sandbox/build/
+sandbox: assets ## Build the sandbox of the docs website (the examples of docs/, and the app for php-wasm) into website/public/sandbox/build/
 	$(COMPOSE) run --rm dev php website/sandbox/build.php
 
 docs-build: sandbox ## Build the docs website into website/dist/ and check its links

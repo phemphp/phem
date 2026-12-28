@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { dismissable } from "../dist/phem_dismiss.js"
+import { dismissable } from "../src/phem_dismiss.js"
 
 let offs = []
 let outside, low, high

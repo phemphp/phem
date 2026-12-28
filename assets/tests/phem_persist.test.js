@@ -11,7 +11,7 @@ const { turbo } = vi.hoisted(() => ({
 
 vi.mock("@hotwired/turbo", () => turbo)
 
-const { PERSIST_HEADER, layoutMorphing, layoutStates, persistHeader, persistentElements, renewStates } = await import("../dist/phem_persist.js")
+const { PERSIST_HEADER, layoutMorphing, layoutStates, persistHeader, persistentElements, renewStates } = await import("../src/phem_persist.js")
 
 const origin = window.location.origin
 

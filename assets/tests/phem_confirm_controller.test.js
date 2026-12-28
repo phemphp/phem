@@ -1,9 +1,9 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 import { Application, Controller } from "@hotwired/stimulus"
 import * as Turbo from "@hotwired/turbo"
-import PhemController from "../dist/phem_controller.js"
-import PhemConfirmController from "../dist/phem_confirm_controller.js"
-import { ASKERS, ASK_WAIT } from "../dist/phem_pending_question.js"
+import PhemController from "../src/phem_controller.js"
+import PhemConfirmController from "../src/phem_confirm_controller.js"
+import { ASKERS, ASK_WAIT } from "../src/phem_pending_question.js"
 import { DIALOG, click, clickAt, mount, nextDone, respond, settle, stubConfirm, stubDialogs } from "./support.js"
 
 let application

@@ -38,6 +38,19 @@ website (`website/src/pages/ui/`). The old `phem/ui-base` package and repository
   `make test-e2e ARGS="tests/BaseUi"` (the browser tests of the examples, `e2e/tests/BaseUi/`)
   after a change that a real browser must check.
 
+### Client
+
+The sources of the client are in `assets/src/`. A page loads the minified files of `assets/dist/`,
+which `make assets` builds (`assets/build.js`).
+
+- Never edit a file of `assets/dist/`. Run `make assets` after a change in `assets/src/`, and commit
+  `assets/dist/` in the same change: a release has the files of its tag. CI fails when they are not
+  up to date. For a merge conflict in `assets/dist/`, merge `assets/src/` and run `make assets`.
+- `make test-js` tests the sources. `make test-e2e` builds the client and tests the minified files.
+- A new controller goes in `assets/package.json`. A module that an app imports goes in
+  `PUBLIC_MODULES` of `assets/build.js`: the other modules are not files of `assets/dist/`, or their
+  name can change.
+
 ## Docs
 
 Update the docs in `docs/` in the same change when you add a feature or change a behavior. This

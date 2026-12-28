@@ -1,8 +1,8 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 import { Application } from "@hotwired/stimulus"
 import * as Turbo from "@hotwired/turbo"
-import PhemController from "../dist/phem_controller.js"
-import { IdleTimeout, parseFrame, readFrames } from "../dist/phem_event_stream.js"
+import PhemController from "../src/phem_controller.js"
+import { IdleTimeout, parseFrame, readFrames } from "../src/phem_event_stream.js"
 import { answer, click, mount, nextDone, respond } from "./support.js"
 
 // The answer of a #[Streamed] handler (see Phem\Http\EventStream): the test sends each frame, so

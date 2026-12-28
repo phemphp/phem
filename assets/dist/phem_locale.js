@@ -1,0 +1,1 @@
+function a(a){const b=a?.replaceAll("_","-");if(b)try{return Intl.getCanonicalLocales(b)[0]}catch{return void console.error(`[phem] "${a}" is not a locale: the language of the browser applies`)}}export{a as languageTag};

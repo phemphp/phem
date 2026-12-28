@@ -25,7 +25,7 @@ use Dom\Node;
  *
  * The templates stay in the page: a morph, a stream and a push change them as they change the
  * rest of the page, and the phem controller puts the winning tags in `document.head` again (see
- * assets/dist/phem_head.js). So a component that goes away takes its tags with it.
+ * assets/src/phem_head.js). So a component that goes away takes its tags with it.
  */
 final class HeadTags
 {

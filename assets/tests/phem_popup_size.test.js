@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
-import { PopupSize } from "../dist/phem_popup_size.js"
+import { PopupSize } from "../src/phem_popup_size.js"
 
 let popup
 let positioner

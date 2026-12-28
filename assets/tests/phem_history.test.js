@@ -16,7 +16,7 @@ function removeCookie() {
 }
 
 // One module for all the tests, as one document: each test uses its own tokens.
-const { checkHistory, receiveHistoryToken } = await import("../dist/phem_history.js")
+const { checkHistory, receiveHistoryToken } = await import("../src/phem_history.js")
 
 let cleared
 
@@ -189,7 +189,7 @@ describe("phem_history", () => {
     localStorage.setItem(KEY, "i1")
     vi.resetModules()
 
-    await import("../dist/phem_history.js")
+    await import("../src/phem_history.js")
 
     expect(clear).not.toHaveBeenCalled()
   })

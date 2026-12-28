@@ -727,7 +727,7 @@ final class InteractsWithPhemTest extends KernelTestCase
 
     public function testTheTesterHasTheBrowserEventsOfTheController(): void
     {
-        $controller = (string) file_get_contents(\dirname(__DIR__, 2).'/assets/dist/phem_controller.js');
+        $controller = (string) file_get_contents(\dirname(__DIR__, 2).'/assets/src/phem_controller.js');
         self::assertSame(1, preg_match('/const BROWSER_EVENTS = new Set\(\[([^\]]*)\]\)/', $controller, $match));
         preg_match_all('/"([^"]+)"/', $match[1], $names);
 

@@ -8,6 +8,14 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- The client is minified. The `phem` controller of a page is 2 files of 35 KB (with gzip), and was 27 files of
+  99 KB. The optional controllers are smaller too: a page with a dialog, a menu, a select, a toast and a tooltip
+  loads 76 KB of Phem, and loaded 190 KB before. The sources are in `assets/src/` of the repository.
+- **Breaking**: `phemjs` has only the files of the controllers and `phem_agent.js`, `phem_agent_members.js` and
+  `phem_source.js`. An import of another module of the client (`phemjs/phem_client_state.js`) does not work.
+- Fix: the language server knows the parts and the values of all the built-in controllers that a controller of the
+  app extends (`@phem/phem/dist/phem_context_menu_controller.js`).
+
 ## 0.38.0 (2026-12-28)
 
 - Fix: a change that the browser shows before the answer stayed on the screen when the server did not take it and

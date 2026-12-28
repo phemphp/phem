@@ -1,7 +1,7 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 import { Application } from "@hotwired/stimulus"
-import PhemController from "../dist/phem_controller.js"
-import PhemSortableController from "../dist/phem_sortable_controller.js"
+import PhemController from "../src/phem_controller.js"
+import PhemSortableController from "../src/phem_sortable_controller.js"
 import { mount, nextDone, respond } from "./support.js"
 
 // A redirect is a Turbo visit: jsdom cannot load a page.

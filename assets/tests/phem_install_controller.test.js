@@ -1,6 +1,6 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest"
 import { Application } from "@hotwired/stimulus"
-import PhemInstallController from "../dist/phem_install_controller.js"
+import PhemInstallController from "../src/phem_install_controller.js"
 
 let application
 

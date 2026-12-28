@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest"
-import { textMatcher, textParts } from "../dist/phem_match.js"
+import { textMatcher, textParts } from "../src/phem_match.js"
 
 describe("textMatcher", () => {
   it("finds the query in the text, with no case and no accents", () => {

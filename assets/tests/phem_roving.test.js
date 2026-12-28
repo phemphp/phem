@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { leaveList, nextItem, Typeahead } from "../dist/phem_roving.js"
+import { leaveList, nextItem, Typeahead } from "../src/phem_roving.js"
 
 let items
 

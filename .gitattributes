@@ -9,7 +9,9 @@
 /CLAUDE.md export-ignore
 /Makefile export-ignore
 /assets/package-lock.json export-ignore
+/assets/src export-ignore
 /assets/tests export-ignore
+/assets/build.js export-ignore
 /website export-ignore
 /assets/vitest.config.js export-ignore
 /bench export-ignore
@@ -30,6 +32,9 @@
 /release.sh export-ignore
 /stubs export-ignore
 /tests export-ignore
+
+# The minified client that `make assets` builds from assets/src/.
+/assets/dist/** linguist-generated -diff
 
 # The parser that `tree-sitter generate` writes from editors/tree-sitter-phem/grammar.js.
 /editors/tree-sitter-phem/src/parser.c linguist-generated -diff

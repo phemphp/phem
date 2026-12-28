@@ -1,7 +1,7 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 import { Application } from "@hotwired/stimulus"
 import * as Turbo from "@hotwired/turbo"
-import PhemController from "../dist/phem_controller.js"
+import PhemController from "../src/phem_controller.js"
 import { click, mount, nextDone, respond } from "./support.js"
 
 // A reload is a Turbo visit: jsdom cannot load a page.
@@ -9,7 +9,7 @@ vi.mock("@hotwired/turbo", async (original) => ({ ...(await original()), visit: 
 
 // jsdom has no IndexedDB: the records of the offline queue stay in memory.
 const db = vi.hoisted(() => ({ records: [], saved: null, saves: 0 }))
-vi.mock("../dist/phem_offline_queue.js", () => ({
+vi.mock("../src/phem_offline_queue.js", () => ({
   OfflineQueue: class {
     static supported() {
       return true

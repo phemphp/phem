@@ -1,7 +1,8 @@
 name: Tests
 # Runs PHPUnit with each supported major version of Twig, and with the newest PHP and Symfony
 # versions. The tests compile their .phem fixtures with phemc, so the first job builds phemc from
-# compiler/ one time for all the runs. It also runs the e2e tests (e2e/) in Chromium, in the image
+# compiler/ one time for all the runs. It also checks the build of the client (assets/dist/), runs its
+# tests (Vitest), and runs the e2e tests (e2e/) in Chromium, in the image
 # of `make test-e2e`.
 on:
   push:
@@ -28,6 +29,34 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  client:
+    name: Client
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: assets/package-lock.json
+      - name: Install the npm packages
+        working-directory: assets
+        run: npm ci --ignore-scripts --no-fund --no-audit
+      # A release has the assets/dist/ of its tag, so the files in git must be the build of assets/src/.
+      - name: Check that assets/dist/ is up to date
+        run: |
+          npm --prefix assets run build
+          if [[ -n "$(git status --porcelain -- assets/dist)" ]]; then
+            git status --short -- assets/dist
+            echo "::error::assets/dist/ is not the build of assets/src/. Run \`make assets\` and commit the result."
+            exit 1
+          fi
+      - name: Run the tests of the client
+        working-directory: assets
+        run: npm test
   phemc:
     name: Build phemc
     runs-on: ubuntu-24.04

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { nearestSnap, snapAfterDrag, snapPositions } from "../dist/phem_snap.js"
+import { nearestSnap, snapAfterDrag, snapPositions } from "../src/phem_snap.js"
 
 // `count` items of `size` px, one after the other.
 function items(count, size) {

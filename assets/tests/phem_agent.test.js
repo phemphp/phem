@@ -1,11 +1,11 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 import { Application } from "@hotwired/stimulus"
-import PhemController from "../dist/phem_controller.js"
-import PhemToggleController from "../dist/phem_toggle_controller.js"
-import { agentTools, createAgent, registerTools, serveTools } from "../dist/phem_agent.js"
-import toolsFile from "../dist/phem_agent_tools.json"
-import { accessibleName } from "../dist/phem_accname.js"
-import { changeSource, withSource } from "../dist/phem_source.js"
+import PhemController from "../src/phem_controller.js"
+import PhemToggleController from "../src/phem_toggle_controller.js"
+import { agentTools, createAgent, registerTools, serveTools } from "../src/phem_agent.js"
+import toolsFile from "../src/phem_agent_tools.json"
+import { accessibleName } from "../src/phem_accname.js"
+import { changeSource, withSource } from "../src/phem_source.js"
 import { mount, nextDone, respond, stubElementReflection } from "./support.js"
 
 let application
