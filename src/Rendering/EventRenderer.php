@@ -227,7 +227,7 @@ final class EventRenderer
         // The browser events of the rounds before stay, not the ones of this render.
         $keep = \count($prepared->dispatcher->dispatched());
 
-        $scope = PathScope::to($tree->shape, $round->fibers);
+        $scope = $this->firstScope($tree, $round->fibers);
         $this->renderer->render($tree, $scope);
 
         [$closures, $events] = $this->rounds?->calls($round) ?? [[], []];
@@ -442,18 +442,31 @@ final class EventRenderer
         $tree->markStale(...$stale);
 
         $targets = array_map(PathScope::fiberOf(...), $handlers);
-        $scope = PathScope::to($tree->shape, array_values(array_unique([...$targets, ...$owners])), $stale);
+        $scope = $this->firstScope($tree, array_values(array_unique([...$targets, ...$owners])), $stale);
         $this->renderer->render($tree, $scope);
 
         // The field of a bound value can be in a child of its owner: then the subtrees render.
         if (null !== $scope && $this->missesField($tree, $bound)) {
-            $scope = PathScope::to($tree->shape, array_values(array_unique($targets)), array_values(array_unique([...$owners, ...$stale])));
+            $scope = $this->firstScope($tree, array_values(array_unique($targets)), array_values(array_unique([...$owners, ...$stale])));
             $this->renderer->render($tree, $scope);
         }
 
         $this->staleAncestors($tree, $stale);
 
         return null !== $scope;
+    }
+
+    /**
+     * The scope of a first pass, or null when all the fibers render.
+     *
+     * @param list<string> $targets  fiber ids
+     * @param list<string> $subtrees fiber ids: the targets whose full subtrees render
+     */
+    private function firstScope(Tree $tree, array $targets, array $subtrees = []): ?RenderScope
+    {
+        $paths = PathScope::to($tree->shape, $targets, $subtrees);
+
+        return null !== $paths ? BoundaryScope::of($tree, $paths, $this->metadata) : null;
     }
 
     /**

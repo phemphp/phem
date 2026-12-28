@@ -42,7 +42,8 @@ final class LoadJoiner
      */
     public function join(Tree $tree, JoinedState $joined, BrowserEventDispatcher $dispatcher): EventOutcome
     {
-        $this->renderer->render($tree, PathScope::to($tree->shape, $joined->boundaries));
+        $paths = PathScope::to($tree->shape, $joined->boundaries);
+        $this->renderer->render($tree, null !== $paths ? BoundaryScope::of($tree, $paths, $this->metadata) : null);
         $dispatcher->truncate(0);
 
         foreach ($joined->boundaries as $id) {

@@ -8,6 +8,12 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- An event around a `<Suspense>` boundary that loaded keeps its content. Before, a click in the component that has the
+  boundary in its markup rendered the content again, also when it got the same props: a chart that takes two seconds
+  to render held the page for two seconds after each click. Now a component in the content renders again only when
+  its props change, as any other child. Two things to check in the content: a component with a `mount()` and no
+  `#[State]` still reads its data in each render, and an object that a handler changes in place counts as the same
+  prop. See "Keep the Content After It Loads" in `docs/resilience.md`.
 - The load of a `<Suspense>` boundary does not block the page any more: the clicks, the submits and the fields
   answer while the server renders the content of a `lazy` boundary, of a page with `#[Cache]` or of a Turbo visit.
   The content shows the state that the page has when it comes in. A boundary with a `key` (`<Suspense lazy

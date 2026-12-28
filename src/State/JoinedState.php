@@ -95,8 +95,6 @@ final class JoinedState
 
     private static function status(PageState $state, string $id): ?SuspenseStatus
     {
-        $status = $state->shape->has($id) ? $state->fibers[$id]['status'] ?? null : null;
-
-        return \is_string($status) ? SuspenseStatus::tryFrom($status) : null;
+        return $state->shape->has($id) ? SuspenseStatus::ofState($state->fibers[$id] ?? null) : null;
     }
 }

@@ -127,6 +127,48 @@ A few things to know about a load:
 - A [real-time update](real-time.md) that arrives during the load shows right after it.
 - When the page changed during the load, the browser sends one more short request to put the content in the page. A [`#[RateLimit]`](security.md#rate-limit-events) on the page counts it.
 
+### Keep the Content After It Loads
+
+Once the content has loaded, it stays while the visitor uses the rest of the page. Another button in `SalesPanel` renders the panel again, but not `SalesReport`: like any [child component](components.md#keep-render-pure), it renders again only when it gets different props.
+
+A component with a `mount()` and no `#[State]` is the exception. It has nothing to restore, so its `mount()` runs, and reads the data again, each time the component around it renders. Keep slow data in a `#[State]` property, and `mount()` runs once:
+
+```php
+use Phem\Attribute\{Component, Prop, State};
+use Phem\Node;
+
+#[Component]
+final class SalesReport
+{
+    #[Prop] public int $year;
+
+    /** @var array<string, int> */
+    #[State] public array $totals = [];
+
+    public function __construct(private readonly SalesRepository $sales)
+    {
+    }
+
+    public function mount(): void
+    {
+        $this->totals = $this->sales->totalsByRegion($this->year);
+    }
+
+    public function render(): Node
+    {
+        return (
+            <ul>
+                {% for region, total in totals %}
+                    <li key={{ region }}>{{ region }}: {{ total }} €</li>
+                {% endfor %}
+            </ul>
+        );
+    }
+}
+```
+
+The boundary's `key={{ year }}` gives each year a new `SalesReport`, so `mount()` runs for the new year.
+
 ### Use the Page While It Streams
 
 While the page streams, visitors can read it, follow links and type in fields. Its handlers wait for the end of the stream, because that's when the browser gets the page's state. A click, a submit or a changed field isn't lost: the browser keeps the event and calls the handler when the stream ends, in the order the events came. Until then, a clicked button or a submitted form has `aria-busy="true"` and the `phem-loading` class, so you can style it as busy. A form is sent with the values its fields have when the stream ends.

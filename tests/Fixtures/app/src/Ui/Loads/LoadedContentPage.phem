@@ -1,0 +1,125 @@
+<?phem
+
+namespace App\Ui\Loads;
+
+use Phem\Attribute\{Component, Page, Prop, State};
+use Phem\{Html, Node, Suspense};
+use Phem\Tests\Fixtures\Renders;
+
+use function App\Ui\Layout\Document;
+
+// The events around `<Suspense>` boundaries that loaded (see LoadedContentTest).
+
+// Slow in render(), in a real application.
+#[Component]
+final class Rows
+{
+    #[Prop] public string $name;
+    #[Prop] public int $year = 2026;
+
+    public function render(): Node
+    {
+        Renders::count($this->name);
+
+        return <p id={{ name }}>The {{ name }} rows of {{ year }}</p>;
+    }
+}
+
+#[Component]
+final class Box
+{
+    #[Prop] public ?Html $children = null;
+
+    public function render(): Node
+    {
+        return <div class="box">{{ children }}</div>;
+    }
+}
+
+#[Component]
+final class Panel
+{
+    #[Prop] public string $title;
+    #[Prop] public ?Html $children = null;
+
+    public function render(): Node
+    {
+        Renders::count($this->title);
+
+        return <section><h2>{{ title }}</h2><Box>{{ children }}</Box></section>;
+    }
+}
+
+// Its mount() runs in each render: it has no state.
+#[Component]
+final class News
+{
+    #[Prop] public ?Html $children = null;
+
+    private int $count = 0;
+
+    public function mount(): void
+    {
+        Renders::count('News.mount');
+        $this->count = Renders::$external;
+    }
+
+    public function render(): Node
+    {
+        return <aside>{{ count }} news {{ children }}</aside>;
+    }
+}
+
+#[Page('/loaded-content')]
+final class LoadedContentPage
+{
+    #[State] public int $clicks = 0;
+    #[State] public int $year = 2026;
+
+    public function click(): void
+    {
+        ++$this->clicks;
+    }
+
+    public function next(): void
+    {
+        ++$this->year;
+    }
+
+    public function render(): Node
+    {
+        return (
+            <Document>
+                <button id="click" onClick={{ click }}>Clicks {{ clicks }}</button>
+                <button id="next" onClick={{ next }}>Next year</button>
+                <Suspense lazy key="plain">
+                    <Suspense.fallback><p id="plain-fallback">Loading…</p></Suspense.fallback>
+                    <p id="note">Clicks in the boundary: {{ clicks }}</p>
+                    <Rows name="plain" />
+                    <Rows name="years" year={{ year }} />
+                    <Suspense lazy>
+                        <Suspense.fallback><p id="nested-fallback">Loading…</p></Suspense.fallback>
+                        <Rows name="nested" />
+                    </Suspense>
+                </Suspense>
+                <Panel title="Around">
+                    <Suspense lazy key="around">
+                        <Suspense.fallback><p id="around-fallback">Loading…</p></Suspense.fallback>
+                        <Rows name="around" />
+                    </Suspense>
+                </Panel>
+                <Suspense lazy key="inside">
+                    <Suspense.fallback><p id="inside-fallback">Loading…</p></Suspense.fallback>
+                    <Panel title="Inside"><Rows name="inside" /> <em>{{ clicks }} clicks</em></Panel>
+                </Suspense>
+                <News>
+                    <Suspense lazy key="news">
+                        <Suspense.fallback><p id="news-fallback">Loading…</p></Suspense.fallback>
+                        <Rows name="news" />
+                    </Suspense>
+                </News>
+                <Panel title="Elsewhere"><p>No boundary</p></Panel>
+            </Document>
+        );
+    }
+}
