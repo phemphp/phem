@@ -175,6 +175,7 @@ These scenarios cover the pages that get slow first:
 |---|---|
 | `/bench/rows` | A list of components whose HTML has different lengths. With 10 times more rows, the time should be about 10 times longer. |
 | `/many-tags` | A lot of the page's own markup next to one long component. It should take a few milliseconds. |
+| `/many-boundary` | An `<ErrorBoundary>` that drops 1,600 components, because the last child throws. It should be faster than a page that shows them. |
 | `/bench/orders` | A checkbox, a badge and a menu in each row. A click changes only the title, so the size of its response should be the same for 50 and 200 rows. |
 
 Run the benchmark before and after a change to the client/server flow, and put both tables in the pull request.

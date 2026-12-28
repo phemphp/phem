@@ -3,6 +3,7 @@
 namespace App\Ui\Many;
 
 use Phem\Attribute\{Component, Page, Prop, State};
+use Phem\ErrorBoundary;
 use Phem\Html;
 use Phem\Node;
 use Phem\Tests\Fixtures\Many;
@@ -252,6 +253,33 @@ final class ManyTagsPage
                     {% endfor %}
                 </table>
                 <ManyTotals rows={{ rows }} />
+            </Document>
+        );
+    }
+}
+
+/** A component that throws. */
+#[Component]
+function ManyFailure(): Node
+{
+    throw new \RuntimeException('The total is not available.');
+}
+
+/** An `<ErrorBoundary>` whose last child throws: it drops all the rows before it. */
+#[Page('/many-boundary')]
+final class ManyBoundaryPage
+{
+    public function render(): Node
+    {
+        $rows = Many::$rows;
+
+        return (
+            <Document>
+                <ErrorBoundary>
+                    <ErrorBoundary.fallback><p id="fallback">Not available.</p></ErrorBoundary.fallback>
+                    {% for i in 1..rows %}<ManyRow key={{ i }} index={{ i }} />{% endfor %}
+                    <ManyFailure />
+                </ErrorBoundary>
             </Document>
         );
     }

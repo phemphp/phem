@@ -213,6 +213,14 @@ final class ManyComponentsTest extends TestCase
     }
 
     #[Group('performance')]
+    public function testTheRenderTimeGrowsLinearlyWithTheComponentsThatABoundaryDrops(): void
+    {
+        self::assertStringContainsString('id="fallback"', (string) $this->request('GET', '/many-boundary')->getContent());
+
+        $this->assertLinear('/many-boundary');
+    }
+
+    #[Group('performance')]
     public function testTheRenderTimeGrowsLinearlyWithTheDepth(): void
     {
         $this->assertLinear('/many-levels', self::SMALL_DEPTH, self::LARGE_DEPTH, self::MAX_DEPTH_FACTOR);

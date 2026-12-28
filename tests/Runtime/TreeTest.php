@@ -47,6 +47,40 @@ final class TreeTest extends TestCase
         self::assertSame('phem1.load', $tree->addHandler(static fn () => null, 'load'));
     }
 
+    public function testAForgottenFiberKeepsTheHandlersAndTheFieldsOfTheOtherFibers(): void
+    {
+        $tree = new Tree();
+        $tree->begin();
+        $page = new Fiber('phem1', '/A#0', 'A');
+        $child = new Fiber('phem2', '/A#0/B#0', 'B');
+        $page->children = [$child];
+        $click = static fn () => null;
+
+        $tree->push($page);
+        $tree->addHandler($click, 'click');
+        $tree->addHandler($click, 'off', false);
+        $tree->addBind('title');
+        $tree->push($child);
+        $tree->addHandler($click, 'click', true, $page);
+        $tree->addHandler($click, 'off', false);
+        $tree->addBind('name', null, ['a.b']);
+        // A field of the page, in the slot of the child.
+        $tree->addBind('email', $page);
+        self::assertSame('phem1', $tree->handlerOwner('phem2.click'));
+        self::assertSame(['phem2', 'name', ['a.b']], $tree->bound('phem2.name["a.b"]'));
+
+        $tree->forget($child);
+
+        self::assertNull($tree->handler('phem2.click'));
+        self::assertSame('phem2', $tree->handlerOwner('phem2.click'));
+        self::assertFalse($tree->isOff('phem2.off'));
+        self::assertNull($tree->bound('phem2.name["a.b"]'));
+        self::assertSame($click, $tree->handler('phem1.click'));
+        self::assertTrue($tree->isOff('phem1.off'));
+        self::assertSame(['phem1', 'title', []], $tree->bound('phem1.title'));
+        self::assertSame(['phem1', 'email', []], $tree->bound('phem1.email'));
+    }
+
     public function testTheQueueSkipsABoundaryThatIsNotInThePageAnyMore(): void
     {
         $tree = new Tree();

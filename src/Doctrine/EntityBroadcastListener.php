@@ -89,7 +89,8 @@ final class EntityBroadcastListener implements ResetInterface
     {
         $targets = [];
         foreach ($changes as $change) {
-            $targets = [...$targets, ...$this->refreshes->of($change)];
+            // Appends: a copy of the list for each entity takes a time in the square of a large flush.
+            array_push($targets, ...$this->refreshes->of($change));
         }
 
         return $targets;

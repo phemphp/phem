@@ -43,6 +43,7 @@ use Phem\Tests\Fixtures\ShopOrderBadge;
 use Phem\Tests\Fixtures\ShopOrderPage;
 use Phem\Tests\Fixtures\ShopOrdersPage;
 use Phem\Tests\Fixtures\ShopTwoPathPage;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RequiresPhpExtension;
 use PHPUnit\Framework\TestCase;
 use Twig\Environment;
@@ -53,6 +54,8 @@ require_once \dirname(__DIR__).'/Fixtures/EntityBroadcasting.php';
 #[RequiresPhpExtension('pdo_sqlite')]
 final class EntityBroadcastListenerTest extends TestCase
 {
+    use LargeFlush;
+
     private EntityManager $manager;
     private Topics $topics;
     private BroadcastKeys $keys;
@@ -240,6 +243,12 @@ final class EntityBroadcastListenerTest extends TestCase
         $refreshed = $this->refreshed();
         self::assertContains(ShopOrderPage::class.'?order%5Bid%5D='.$order->id, $refreshed);
         self::assertContains(ShopOrderPage::class.'?order%5Bid%5D='.$other->id, $refreshed);
+    }
+
+    #[Group('performance')]
+    public function testTheTimeOfAFlushGrowsLinearlyWithItsEntities(): void
+    {
+        self::assertLinearFlush($this->manager);
     }
 
     public function testAFlushInThePushRefreshOfABrowserRefreshesNothing(): void
