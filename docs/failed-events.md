@@ -251,7 +251,7 @@ Set the `phem.*` options in `config/packages/phem.yaml`, and the `data-phem-*` v
 | Longest `Retry-After` the browser waits for | 30 seconds | Not configurable |
 | Wait for the server's answer, for an event without files | 30 seconds (`30000` ms) | `data-phem-timeout-value` (`0` for no limit) |
 | Wait for the answer of an `#[Async]` handler | 120 seconds | `#[Async(timeout: 300)]` (`0` for no limit) |
-| `#[Async]` handlers that run at the same time on a page | 4 | Not configurable |
+| `#[Async]` handlers and `<Suspense>` loads that run at the same time on a page | 4 | Not configurable |
 | Keep waiting events after a reload | Off | `data-phem-offline-queue-value` |
 | Age of a stored offline event | `3600` seconds (one hour) | `data-phem-offline-queue-max-age-value` (`0` for no limit) |
 | Default error message | "Something went wrong. Please try again." | `data-phem-error-message-value` |

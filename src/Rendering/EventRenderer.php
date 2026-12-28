@@ -30,6 +30,7 @@ use Phem\Metadata\ComponentMetadata;
 use Phem\Reply;
 use Phem\Routing\PageUrlGenerator;
 use Phem\State\BoundValues;
+use Phem\State\JoinedState;
 use Phem\State\StateAccessor;
 use Phem\State\StateCopies;
 use Phem\State\StateValidator;
@@ -48,6 +49,7 @@ use Symfony\Component\HttpFoundation\Request;
 final class EventRenderer
 {
     private readonly AsyncRunner $asyncRunner;
+    private readonly LoadJoiner $joiner;
     private readonly ReplyStreams $streams;
 
     public function __construct(
@@ -68,8 +70,10 @@ final class EventRenderer
         private readonly AsyncHandlers $async = new AsyncHandlers(),
         private readonly ThenCalls $calls = new ThenCalls(),
         ?AsyncRunner $asyncRunner = null,
+        ?LoadJoiner $joiner = null,
     ) {
         $this->streams = new ReplyStreams($renderer);
+        $this->joiner = $joiner ?? new LoadJoiner($renderer, $state, $inputs, $metadata);
         $this->asyncRunner = $asyncRunner ?? new AsyncRunner($renderer, $state, $metadata, $calls, $history);
     }
 
@@ -145,6 +149,21 @@ final class EventRenderer
     }
 
     /**
+     * The event of a load that ended after other events changed the page (see LoadJoiner). The
+     * outcome is `dropped` when the page does not have the boundaries any more.
+     *
+     * @param BrowserEventDispatcher $dispatcher it gets only the browser events of the second pass
+     * @param list<string>           $stale      the ids of the boundaries that render again
+     */
+    public function join(Tree $tree, JoinedState $joined, BrowserEventDispatcher $dispatcher, array $stale = []): EventOutcome
+    {
+        $this->refreshes?->reset();
+        $tree->markStale(...$stale);
+
+        return $this->guard(fn (): EventOutcome => $this->joiner->join($tree, $joined, $dispatcher));
+    }
+
+    /**
      * The handlers and the second pass of the event: it renders the dirty fibers. Then the rounds
      * of listeners (see listen()). An #[Async] handler has no second pass (see AsyncRunner).
      *
@@ -192,10 +211,10 @@ final class EventRenderer
             }
         } finally {
             // A reload, a redirect or an error ends the event: its other events go nowhere.
-            $this->rounds->forget();
+            $heard = $this->rounds->end();
         }
 
-        return $outcome;
+        return $outcome->withHeard($heard);
     }
 
     /**
@@ -352,7 +371,7 @@ final class EventRenderer
         }
 
         $dirty = $this->dirty($tree, $before, $prepared->closures);
-        $this->renderer->rerender($tree, self::roots($dirty), new UpdateScope(array_fill_keys(array_keys($dirty), true), $tree->shape, $this->inputs, $this->metadata));
+        $this->renderer->rerender($tree, Fiber::outermost($dirty), new UpdateScope(array_fill_keys(array_keys($dirty), true), $tree->shape, $this->inputs, $this->metadata));
 
         return EventOutcome::rendered($this->check?->check($tree, $this->state->snapshot($tree)) ?? [], $clearFiles, calls: $calls);
     }
@@ -521,28 +540,5 @@ final class EventRenderer
         }
 
         return $dirty;
-    }
-
-    /**
-     * The dirty fibers with no dirty ancestor: each one renders with its subtree.
-     *
-     * @param array<string, Fiber> $dirty
-     *
-     * @return list<Fiber>
-     */
-    private static function roots(array $dirty): array
-    {
-        $roots = [];
-        foreach ($dirty as $fiber) {
-            for ($p = $fiber->parent; null !== $p; $p = $p->parent) {
-                if (isset($dirty[$p->id])) {
-                    continue 2;
-                }
-            }
-
-            $roots[] = $fiber;
-        }
-
-        return $roots;
     }
 }

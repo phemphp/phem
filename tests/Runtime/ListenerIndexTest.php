@@ -37,6 +37,28 @@ final class ListenerIndexTest extends TestCase
         self::assertSame([CartChanged::class, CartEvent::class], $index->eventsOf('phem0002'));
     }
 
+    public function testTakesTheEntriesOfSomeFibersFromAnotherIndex(): void
+    {
+        $now = new ListenerIndex([CartChanged::class => ['phem0001', 'phem0002'], 'cart.cleared' => ['phem0002']]);
+        $load = new ListenerIndex([CartChanged::class => ['phem0001', 'phem0003'], CartEvent::class => ['phem0002']]);
+
+        $joined = $now->withFibers($load, ['phem0002' => true, 'phem0003' => true]);
+
+        self::assertSame([CartChanged::class => ['phem0001', 'phem0003'], CartEvent::class => ['phem0002']], $joined->events);
+    }
+
+    public function testTellsWhetherAFiberHearsAnEventByItsFingerprint(): void
+    {
+        $index = new ListenerIndex([CartEvent::class => ['phem0001'], 'cart.cleared' => ['phem0002']]);
+        $changed = new HeardEvent(new CartChanged('tea'))->fingerprints();
+        $cleared = new HeardEvent(new \stdClass(), ['cart.cleared'])->fingerprints();
+
+        self::assertTrue($index->hears(['phem0001'], $changed), 'an interface of the event');
+        self::assertFalse($index->hears(['phem0002', 'phem0003'], $changed));
+        self::assertTrue($index->hears(['phem0002'], $cleared), 'a name of the event');
+        self::assertFalse($index->hears(['phem0001', 'phem0002'], []));
+    }
+
     public function testGoesInTheStateOfThePage(): void
     {
         $state = new PageState(['phem0001' => ['count' => 1]], listeners: new ListenerIndex([CartChanged::class => ['phem0001']]));

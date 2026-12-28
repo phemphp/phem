@@ -65,7 +65,7 @@ The response includes the new signature and only the state entries that changed.
 
 Inside the HTML it sends, Phem puts a `<template data-phem-keep>` placeholder for each component that didn't render or that rendered the same HTML as before, and the browser keeps that component's element. When one row of a long table changes, the response has that row and a placeholder for the others. Adjacent components can share one placeholder (`first..last`). After an event from a form or a field, a component with a field that has no `phem:bind` is sent in full, so the field gets the server's value again. [Feeds](feeds.md) keep their items out of both the state and the parent's hash, so an event can update individual rows.
 
-Events run in order. Each starts with the latest state and updates content inside `<Root>`. A slow handler with [`#[Async]`](events.md#keep-the-page-usable-during-a-slow-handler) runs beside them, and hands its result to a method that takes its turn in the queue.
+Events run in order. Each starts with the latest state and updates content inside `<Root>`. A slow handler with [`#[Async]`](events.md#keep-the-page-usable-during-a-slow-handler) runs beside them, and hands its result to a method that takes its turn in the queue. The load of a [`<Suspense lazy>`](resilience.md#use-the-page-while-it-loads) boundary runs beside them too. If the state changed in the meantime, the browser sends both signed states, and the server puts the loaded content into the current page.
 
 ### The Browser Shows Feedback While an Event Runs
 

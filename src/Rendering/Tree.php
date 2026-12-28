@@ -99,7 +99,7 @@ final class Tree
      */
     public function __construct(
         public readonly string $page = '',
-        private readonly array $state = [],
+        private array $state = [],
         public readonly array $props = [],
         public readonly array $values = [],
         public readonly array $query = [],
@@ -427,6 +427,23 @@ final class Tree
     }
 
     /**
+     * The next pass goes on with another state of the page (see LoadJoiner). The fibers with a
+     * component instance keep it: the caller changes its state.
+     *
+     * @param array<string, array<string, mixed>> $state fiber id => state
+     */
+    public function moveTo(array $state): void
+    {
+        $this->state = $state;
+
+        foreach ($this->fibers as $id => $fiber) {
+            if (null === $fiber->instance) {
+                $fiber->restoreFrom($state[$id] ?? null);
+            }
+        }
+    }
+
+    /**
      * The state that the browser sent for a persistent component, one time only: only the first
      * fiber of the identity gets it.
      *
@@ -488,18 +505,7 @@ final class Tree
             }
         }
 
-        $out = [];
-        foreach ($changed as $f) {
-            for ($p = $f->parent; null !== $p; $p = $p->parent) {
-                if (isset($changed[$p->id])) {
-                    continue 2;
-                }
-            }
-
-            $out[] = $f;
-        }
-
-        return $out;
+        return Fiber::outermost($changed);
     }
 
     /**

@@ -155,12 +155,50 @@ final class Fiber
         public readonly string $id,
         public readonly string $path,
         public readonly string $fqcn,
-        public readonly ?array $restored = null,
+        public private(set) ?array $restored = null,
         public readonly array $query = [],
         public readonly string $idScope = '',
         public readonly ?string $key = null,
         public readonly bool $persisted = false,
     ) {
+    }
+
+    /**
+     * The fibers of a list with no other fiber of the list above them: each one renders with its
+     * subtree.
+     *
+     * @param array<string, self> $fibers fiber id => fiber
+     *
+     * @return list<self>
+     */
+    public static function outermost(array $fibers): array
+    {
+        $out = [];
+        foreach ($fibers as $fiber) {
+            for ($p = $fiber->parent; null !== $p; $p = $p->parent) {
+                if (isset($fibers[$p->id])) {
+                    continue 2;
+                }
+            }
+
+            $out[] = $fiber;
+        }
+
+        return $out;
+    }
+
+    /**
+     * Gives a fiber with no component instance yet another state to start from.
+     *
+     * @param array<string, mixed>|null $state
+     */
+    public function restoreFrom(?array $state): void
+    {
+        if (null !== $this->instance) {
+            throw new \LogicException(\sprintf('The fiber "%s" has its component already.', $this->id));
+        }
+
+        $this->restored = $state;
     }
 
     public static function idOf(string $path): string

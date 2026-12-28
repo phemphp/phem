@@ -413,7 +413,7 @@ final class SalesReport
 
 `generate()` reads the state the page had at the click, and it can't change that state, because the user may click **Previous year** while the report builds. Instead, it hands its result to `show()` with `$reply->then()`. When `generate()` ends, `show()` runs as the page's next event, on the state the page has by then. That's why it compares the year: the report for 2026 doesn't belong under "Sales in 2025".
 
-The loading message and the button's lock last until `show()` is done. Only the button gets `aria-busy` and the `phem-loading` class, not its component, since the rest of it still works. If the user clicks the button again without `phem:lock`, the second report starts after the first one ends. A page runs up to four `#[Async]` handlers at the same time.
+The loading message and the button's lock last until `show()` is done. Only the button gets `aria-busy` and the `phem-loading` class, not its component, since the rest of it still works. If the user clicks the button again without `phem:lock`, the second report starts after the first one ends. A page runs up to four `#[Async]` handlers and [`<Suspense>` loads](resilience.md#use-the-page-while-it-loads) at the same time.
 
 ### Hand Over the Result
 

@@ -28,17 +28,9 @@ final class Report
     public function generate(Reply $reply): void
     {
         $likes = $this->likes;
-        $end = hrtime(true) + 20e9;
-        while ([] === $entries = $this->guestbook->entries($this->room)) {
-            if (hrtime(true) > $end) {
-                throw new \RuntimeException('The test did not end the report.');
-            }
-
-            usleep(20_000);
-        }
-
+        $summary = $this->guestbook->waitForEntry($this->room);
         $reply->toast->success('The report is ready.');
-        $reply->then($this->show(...), $entries[0]['text'], $likes);
+        $reply->then($this->show(...), $summary, $likes);
     }
 
     public function show(string $summary, int $likes): void

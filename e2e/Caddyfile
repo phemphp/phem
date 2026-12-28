@@ -17,8 +17,8 @@ http://localhost:3000 {
 	mercure {
 		name phem
 		transport local
-		# The page (port 8000) opens the EventSource with the cookie of the hub.
-		cors_origins http://localhost:8000
+		# The page (port 8000, or 8001 for LoadsTest) opens the EventSource with the cookie of the hub.
+		cors_origins http://localhost:8000 http://localhost:8001
 		issuer phem {
 			subscriber {
 				jwt {$MERCURE_SUBSCRIBER_JWT_KEY}
