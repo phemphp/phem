@@ -8,6 +8,8 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+## 0.40.0 (2026-12-28)
+
 - An event around a `<Suspense>` boundary that loaded keeps its content. Before, a click in the component that has the
   boundary in its markup rendered the content again, also when it got the same props: a chart that takes two seconds
   to render held the page for two seconds after each click. Now a component in the content renders again only when
