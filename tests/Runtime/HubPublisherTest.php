@@ -34,8 +34,8 @@ final class HubPublisherTest extends TestCase
         self::assertSame('POST', $response->getRequestMethod());
         self::assertSame('http://hub/.well-known/mercure', $response->getRequestUrl());
         self::assertSame('topic=phem%3Aa&topic=phem%3A%2A&data=%3Cturbo-stream%3E&private=on', $response->getRequestOptions()['body']);
-        self::assertEqualsWithDelta(2.0, $response->getRequestOptions()['timeout'], 1.0, 'a hub that does not answer does not keep the request');
-        self::assertSame($response->getRequestOptions()['timeout'], $response->getRequestOptions()['max_duration']);
+        self::assertSame(2.0, $response->getRequestOptions()['timeout'], 'a hub that does not answer does not keep the request');
+        self::assertSame(2.0, $response->getRequestOptions()['max_duration']);
 
         $authorization = array_values(preg_grep('/^Authorization: Bearer /', $response->getRequestOptions()['headers']) ?: [''])[0];
         [$header, $payload, $signature] = explode('.', substr($authorization, \strlen('Authorization: Bearer '))) + ['', '', ''];
@@ -83,15 +83,21 @@ final class HubPublisherTest extends TestCase
         self::assertSame(['request a', 'request b', 'answer a', 'answer b', 'request c', 'answer c'], $steps->getArrayCopy());
     }
 
-    public function testAHubThatTookAllTheTimeGetsNoMoreRequests(): void
+    /**
+     * The time of the first requests ends at once.
+     */
+    public function testAHubThatDoesNotAnswerGetsNoMoreRequests(): void
     {
         $logger = new RecordingLogger();
-        $client = new MockHttpClient(new MockResponse('urn:uuid:1'));
+        $client = new MockHttpClient(static fn (): MockResponse => new MockResponse('urn:uuid:1'));
 
-        new HubPublisher($client, 'http://hub/.well-known/mercure', 'key', logger: $logger, timeout: 0.0)->publish([[new StreamUpdate(['phem:a'], 'data')]]);
+        new HubPublisher($client, 'http://hub/.well-known/mercure', 'key', logger: $logger, timeout: 0.0)->publish([
+            [new StreamUpdate(['phem:a'], 'refresh')],
+            [new StreamUpdate(['phem:b'], 'toast')],
+        ]);
 
-        self::assertSame(0, $client->getRequestsCount());
-        self::assertSame(['error: Phem could not publish the streams to phem:a with the hub at http://hub/.well-known/mercure: No time is left for the request.'], $logger->logs);
+        self::assertSame(1, $client->getRequestsCount());
+        self::assertSame('error: Phem could not publish the streams to phem:b with the hub at http://hub/.well-known/mercure: The server did not answer in time.', $logger->logs[1]);
     }
 
     public function testTheCliPublishesWithTheHub(): void

@@ -493,7 +493,9 @@ phem:
         publish_url: 'http://mercure/.well-known/mercure'
 ```
 
-A request waits up to 2 seconds for the hub, no matter how many pushes it makes. If the hub is down or slow, Phem logs an error and the push is lost, but the request that made it still gets its response.
+Phem sends up to 6 pushes at a time and waits up to 2 seconds for the hub to answer them. If the hub is down or doesn't answer in time, Phem logs an error and skips the rest of the pushes, so the request that made them still gets its response. The lost pushes aren't sent again.
+
+The response waits for the pushes, so a request that pushes to hundreds of topics takes longer when the hub is far away. Push from a [Messenger handler](https://symfony.com/doc/current/messenger.html) if nobody should wait for them.
 
 For private updates, serve the hub on the app's host (`/.well-known/mercure`) so the browser sends the cookie, and turn off proxy buffering:
 

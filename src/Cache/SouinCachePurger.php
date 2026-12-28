@@ -26,7 +26,7 @@ final class SouinCachePurger implements CachePurger, CacheTagsFormat
     /**
      * @param string $url     the URL of the Souin API on the Caddy admin endpoint (`http://localhost:2019/souin-api/souin`)
      * @param int    $size    the maximum number of tags in one request, so the header stays small
-     * @param float  $timeout the seconds to wait for the API, for all the requests: the purge runs before the response
+     * @param float  $timeout the seconds to wait for an API that does not answer: the purge runs before the response
      */
     public function __construct(
         private readonly HttpClientInterface $client,
@@ -58,7 +58,7 @@ final class SouinCachePurger implements CachePurger, CacheTagsFormat
         $chunks = array_chunk($tags, max(1, $this->size));
         $requests = array_map(fn (array $chunk): array => ['PURGE', $this->url, ['headers' => [self::tagsHeader() => implode(', ', $chunk)]]], $chunks);
 
-        foreach (new ParallelRequests($this->client)->send($requests, $this->timeout) as $i => $e) {
+        foreach (new ParallelRequests($this->client, $this->timeout)->send($requests) as $i => $e) {
             $this->logger?->error('Phem could not purge the cache tags {tags} with the Souin API at {url}: {message}', ['tags' => implode(', ', $chunks[$i]), 'url' => $this->url, 'message' => $e->getMessage(), 'exception' => $e]);
         }
     }

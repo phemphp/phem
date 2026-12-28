@@ -29,7 +29,7 @@ final class HubPublisher implements StreamPublisher
      * @param string $url     the URL of the hub for the server (`http://localhost:8080/.well-known/mercure`)
      * @param string $key     the publisher key of the hub
      * @param string $issuer  the issuer of the hub configuration
-     * @param float  $timeout the seconds to wait for the hub, for all the updates: the publish runs before the response
+     * @param float  $timeout the seconds to wait for a hub that does not answer: the publish runs before the response
      */
     public function __construct(
         private readonly HttpClientInterface $client,
@@ -42,16 +42,15 @@ final class HubPublisher implements StreamPublisher
     }
 
     /**
-     * The updates of a group go at the same time: a hub that does not answer does not keep the
+     * The updates of a group can go at the same time. A hub that does not answer does not keep the
      * request of the user (and a worker) longer than the timeout, also with many topics.
      */
     public function publish(array $groups): void
     {
-        $requests = new ParallelRequests($this->client);
-        $end = microtime(true) + $this->timeout;
+        $requests = new ParallelRequests($this->client, $this->timeout);
 
         foreach ($groups as $updates) {
-            foreach ($requests->send(array_map($this->request(...), $updates), $end - microtime(true)) as $i => $e) {
+            foreach ($requests->send(array_map($this->request(...), $updates)) as $i => $e) {
                 $this->logger?->error('Phem could not publish the streams to {topics} with the hub at {url}: {message}', ['topics' => implode(', ', $updates[$i]->topics), 'url' => $this->url, 'message' => $e->getMessage(), 'exception' => $e]);
             }
         }
