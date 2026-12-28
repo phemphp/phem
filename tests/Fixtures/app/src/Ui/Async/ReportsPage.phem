@@ -1,0 +1,32 @@
+<?phem
+
+namespace App\Ui\Async;
+
+use Phem\Attribute\{Page, Path, State};
+use Phem\Node;
+
+use function App\Ui\Layout\Document;
+
+// The #[Async] handlers and the calls of $reply->then() (see AsyncTest).
+#[Page('/reports/{year}')]
+final class ReportsPage
+{
+    #[Path] public int $year;
+
+    #[State] public bool $open = true;
+
+    public function toggle(): void
+    {
+        $this->open = !$this->open;
+    }
+
+    public function render(): Node
+    {
+        return (
+            <Document>
+                <button id="toggle" onClick={{ toggle }}>Toggle</button>
+                {% if open %}<Report year={{ year }} />{% endif %}
+            </Document>
+        );
+    }
+}

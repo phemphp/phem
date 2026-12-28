@@ -1,0 +1,8 @@
+<?phem // expect: E074
+use Phem\Attribute\{Async, Component};
+use Phem\Node;
+#[Component, Async]
+function ReportButton(): Node
+{
+    return <button>Report</button>;
+}

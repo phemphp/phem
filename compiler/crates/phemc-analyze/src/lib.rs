@@ -1,5 +1,6 @@
 //! PHP structure scan, component registry, and diagnostics for `.phem` files.
 
+mod async_handlers;
 mod copies;
 mod hooks;
 mod imports;
@@ -65,6 +66,12 @@ pub const ATTR_BROADCAST: &str = "Phem\\Attribute\\Broadcast";
 pub const ATTR_BROADCAST_KEY: &str = "Phem\\Attribute\\BroadcastKey";
 /// A handler method that validates its component first (see `Phem\Attribute\Validated`).
 pub const ATTR_VALIDATED: &str = "Phem\\Attribute\\Validated";
+/// A slow handler method that runs while the page takes other events (see `Phem\Attribute\Async`).
+pub const ATTR_ASYNC: &str = "Phem\\Attribute\\Async";
+/// A method that listens to an event of the application (see `Phem\Attribute\On`).
+pub const ATTR_ON: &str = "Phem\\Attribute\\On";
+/// A handler method that streams its answer (see `Phem\Attribute\Streamed`).
+pub const ATTR_STREAMED: &str = "Phem\\Attribute\\Streamed";
 /// The type of the `#[State]` property that turns on the live validation of a class component.
 pub const VALIDATION: &str = "Phem\\Validation";
 /// The Symfony route attribute: it exposes a class component as a page too. It cannot mark a
@@ -695,6 +702,7 @@ pub fn check(file: &FileInfo, src: &str, lexed: &Lexed) -> Vec<Diagnostic> {
     diags.extend(check_broadcast(file));
     diags.extend(check_validated(file));
     diags.extend(check_parameters(file));
+    diags.extend(async_handlers::check(file, src, lexed));
 
     for ForeignAttr { short, expected, resolved, span, written_short } in &file.foreign_attrs {
         let mut d = Diagnostic::warning(codes::FOREIGN_ATTRIBUTE, format!("`#[{short}]` resolves to `{resolved}`, not to `{expected}`"), *span).with_help(format!("add `use {expected};`"));

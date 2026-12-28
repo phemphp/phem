@@ -58,11 +58,11 @@ The element that sent an event receives these browser events. Each one has the `
 | Event | When |
 |---|---|
 | `phem:before-queue` | Before the event joins the queue. Call `preventDefault()` to cancel it (see [Hold an event](#hold-an-event-and-send-it-later)) |
-| `phem:queue` | The event joins the queue. `detail.id` is the DOM event's id, and `detail.type` its type, such as `click`, or `load`, `poll` or `visible` for an event that the browser sends by itself |
+| `phem:queue` | The event joins the queue. `detail.id` is the DOM event's id, and `detail.type` its type, such as `click`, `load`, `poll` or `visible` for an event that the browser sends by itself, or `then` for a call of [`$reply->then()`](events.md#hand-over-the-result) |
 | `phem:send` | The request starts |
 | `phem:receive` | The server accepted the event, before the morph |
-| `phem:done` | The event ended. `detail.ok` is `false` if it failed. For a redirect, `detail.redirect` is the URL, and this event fires before the visit. For an event that a [`phem:cancel` button](events.md#stop-a-stream) stopped, `detail.cancelled` is `true` |
-| `phem:drop` | The event won't be sent: a held event was dropped (see [Hold an event](#hold-an-event-and-send-it-later)), the element left the page while the event waited, or the page is leaving after a redirect (see [Redirect After a Handler](events.md#redirect-after-a-handler)). If the element is gone, its component's root gets this event. For an event that had joined the queue, `detail.ids` lists its DOM event ids |
+| `phem:done` | The event ended. `detail.ok` is `false` if it failed. For a redirect, `detail.redirect` is the URL, and this event fires before the visit. For an event that a [`phem:cancel` button](events.md#stop-a-stream) stopped, `detail.cancelled` is `true`. An [`#[Async]` handler's](events.md#keep-the-page-usable-during-a-slow-handler) event ends after its `$reply->then()` calls |
+| `phem:drop` | The event won't be sent: a held event was dropped (see [Hold an event](#hold-an-event-and-send-it-later)), the element left the page while the event waited, the component of a `$reply->then()` call left the page (its `phem:done` has `detail.dropped`), or the page is leaving after a redirect (see [Redirect After a Handler](events.md#redirect-after-a-handler)). If the element is gone, its component's root gets this event. For an event that had joined the queue, `detail.ids` lists its DOM event ids |
 
 While a [`#[Streamed]` handler](events.md#stream-a-handlers-output) runs, each `phem:stream` element that gets a chunk dispatches `phem:chunk`, with the `handler` and the `target` name in its `detail`.
 

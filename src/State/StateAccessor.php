@@ -17,9 +17,6 @@ use Phem\Listener\ListenerIndex;
 use Phem\Listener\ListenerMetadata;
 use Phem\Metadata\ComponentMetadata;
 use Phem\Rendering\Tree;
-use Phem\State\Type\BackedEnumType;
-use Phem\State\Type\ObjectType;
-use Phem\State\Type\StateValueType;
 
 /**
  * Reads and writes the #[State] properties of the class components. The type of a property
@@ -28,24 +25,15 @@ use Phem\State\Type\StateValueType;
 final class StateAccessor
 {
     /**
-     * @var iterable<StateType>
-     */
-    private readonly iterable $types;
-
-    /**
      * @var array<string, StateType|null> "<class>::<property>" => its type, or null for a value as it is
      */
     private array $typeOf = [];
 
-    /**
-     * @param iterable<StateType>|null $types null for the types of Phem: StateValue, backed enum and object
-     */
     public function __construct(
         private readonly ComponentMetadata $metadata = new ComponentMetadata(),
-        ?iterable $types = null,
+        private readonly StateTypes $types = new StateTypes(),
         private readonly ListenerMetadata $listeners = new ListenerMetadata(),
     ) {
-        $this->types = $types ?? [new StateValueType(), new BackedEnumType(), new ObjectType()];
     }
 
     /**
@@ -102,7 +90,7 @@ final class StateAccessor
     }
 
     /**
-     * The StateType of a property: the first that supports its type, or null.
+     * The StateType of a property, or null (see StateTypes).
      */
     private function typeOf(\ReflectionProperty $property): ?StateType
     {
@@ -111,18 +99,7 @@ final class StateAccessor
             return $this->typeOf[$key];
         }
 
-        $type = $property->getType();
-        $found = null;
-        if ($type instanceof \ReflectionNamedType && !$type->isBuiltin()) {
-            foreach ($this->types as $candidate) {
-                if ($candidate->supports($type)) {
-                    $found = $candidate;
-                    break;
-                }
-            }
-        }
-
-        return $this->typeOf[$key] = $found;
+        return $this->typeOf[$key] = $this->types->of($property->getType());
     }
 
     /**

@@ -42,8 +42,9 @@ interface Driver
      * @param array{feed: string, token: string}|null              $item     the item of a feed around the element of the event (see Phem\Feed)
      * @param list<array{feed: string, token: string, op: string}> $feeds    the items that pushes gave to the feeds of the page (see Phem\Stream\FeedPush)
      * @param list<string>                                         $missing  the components with no element in the page (see Phem\State\TreeShape::withMissing())
+     * @param array{data: string, signature: string}|null          $call     the call of `$reply->then()` that the event runs (see EventResult::$calls)
      */
-    public function dispatch(array $handlers, array $event, array $bound = [], array $stale = [], ?array $item = null, array $feeds = [], array $missing = []): EventResult;
+    public function dispatch(array $handlers, array $event, array $bound = [], array $stale = [], ?array $item = null, array $feeds = [], array $missing = [], ?array $call = null): EventResult;
 
     /**
      * The shape of the last render, as the browser keeps it.

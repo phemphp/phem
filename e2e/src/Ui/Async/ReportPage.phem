@@ -1,0 +1,77 @@
+<?phem
+
+namespace App\Ui\Async;
+
+use App\Guestbook;
+use Phem\Attribute\{Async, Component, Page, Prop, State};
+use Phem\{Node, Reply};
+use Symfony\Component\HttpFoundation\Request;
+
+use function App\Ui\Layout\Document;
+
+// A slow handler, and the other events of the page while it runs (AsyncTest).
+#[Component]
+final class Report
+{
+    #[Prop] public string $room;
+
+    #[State] public int $likes = 0;
+    #[State] public string $note = '';
+    #[State] public string $summary = '';
+
+    public function __construct(private readonly Guestbook $guestbook)
+    {
+    }
+
+    // It ends when its room of the guestbook has an entry: the test ends it with one.
+    #[Async]
+    public function generate(Reply $reply): void
+    {
+        $likes = $this->likes;
+        $end = hrtime(true) + 20e9;
+        while ([] === $entries = $this->guestbook->entries($this->room)) {
+            if (hrtime(true) > $end) {
+                throw new \RuntimeException('The test did not end the report.');
+            }
+
+            usleep(20_000);
+        }
+
+        $reply->toast->success('The report is ready.');
+        $reply->then($this->show(...), $entries[0]['text'], $likes);
+    }
+
+    public function show(string $summary, int $likes): void
+    {
+        $this->summary = \sprintf('%s after %d of %d likes', $summary, $likes, $this->likes);
+    }
+
+    public function like(Request $request): void
+    {
+        $session = $request->getSession();
+        $session->set('likes', $this->likes = $session->get('likes', 0) + 1);
+    }
+
+    public function render(): Node
+    {
+        return (
+            <section>
+                <button id="generate" onClick={{ generate }} phem:lock>Generate</button>
+                <p id="wait" phem:loading={{ generate }}>Building the report…</p>
+                <button id="like" onClick={{ like }}>{{ likes }} likes</button>
+                <input id="note" aria-label="Note" phem:bind={{ note }} />
+                <output id="summary">{{ summary }}</output>
+            </section>
+        );
+    }
+}
+
+// Each event of the page starts the session, as a firewall does: PHP locks its file for one
+// request at a time.
+#[Page('/async/report/{room}')]
+function ReportPage(string $room, Request $request): Node
+{
+    $request->getSession()->set('seen', true);
+
+    return <Document><Report room={{ room }} /></Document>;
+}

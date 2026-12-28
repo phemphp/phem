@@ -4,6 +4,8 @@
 
 - The language server reports `#[Path]`, `#[Prop]`, `#[State]`, `#[Url]` and `#[Header]` on a parameter (E073):
   they mark properties.
+- The language server reports `#[Async]` on something that the page cannot call that way (E074), and an `#[Async]`
+  handler that assigns a `#[State]` property (E075).
 
 ## 0.28.2
 

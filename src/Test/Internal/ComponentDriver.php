@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace Phem\Test\Internal;
 
+use Phem\Async\ThenCall;
 use Phem\BrowserEventDispatcher;
 use Phem\Event;
 use Phem\Http\EventRequest;
@@ -111,9 +112,9 @@ final class ComponentDriver implements Driver, StreamDriver, HearingDriver
         return false;
     }
 
-    public function dispatch(array $handlers, array $event, array $bound = [], array $stale = [], ?array $item = null, array $feeds = [], array $missing = []): EventResult
+    public function dispatch(array $handlers, array $event, array $bound = [], array $stale = [], ?array $item = null, array $feeds = [], array $missing = [], ?array $call = null): EventResult
     {
-        return $this->signedIn(fn (): EventResult => $this->send($handlers, $event, $bound, $stale, $item, $feeds, $missing), $this->resetter);
+        return $this->signedIn(fn (): EventResult => $this->send($handlers, $event, $bound, $stale, $item, $feeds, $missing, $call), $this->resetter);
     }
 
     /**
@@ -127,14 +128,15 @@ final class ComponentDriver implements Driver, StreamDriver, HearingDriver
      * @param array{feed: string, token: string}|null              $item
      * @param list<array{feed: string, token: string, op: string}> $feeds
      * @param list<string>                                         $missing
+     * @param array{data: string, signature: string}|null          $call
      */
-    private function send(array $handlers, array $event, array $bound, array $stale, ?array $item, array $feeds, array $missing): EventResult
+    private function send(array $handlers, array $event, array $bound, array $stale, ?array $item, array $feeds, array $missing, ?array $call): EventResult
     {
         $this->redirect = null;
 
         $request = $this->request('POST');
         $files = $event['files'] ?? [];
-        unset($event['files']);
+        unset($event['files'], $event['async']);
         $request->files->replace(TestFiles::of(TestUploads::others($files)));
 
         // As the browser: the files of `data-phem-upload` go up before the event (see TestUploads).
@@ -161,7 +163,7 @@ final class ComponentDriver implements Driver, StreamDriver, HearingDriver
         ]));
 
         try {
-            return $this->run($request, $handlers, $event, $bound, $stale, $items, $missing, $uploads);
+            return $this->run($request, $handlers, $event, $bound, $stale, $items, $missing, $uploads, $call);
         } finally {
             $uploads->release();
         }
@@ -170,16 +172,17 @@ final class ComponentDriver implements Driver, StreamDriver, HearingDriver
     /**
      * Runs the event with its files.
      *
-     * @param list<string>         $handlers
-     * @param array<string, mixed> $event
-     * @param array<string, mixed> $bound
-     * @param list<string>         $stale
-     * @param list<FeedItem>       $items
-     * @param list<string>         $missing
+     * @param list<string>                                $handlers
+     * @param array<string, mixed>                        $event
+     * @param array<string, mixed>                        $bound
+     * @param list<string>                                $stale
+     * @param list<FeedItem>                              $items
+     * @param list<string>                                $missing
+     * @param array{data: string, signature: string}|null $call
      */
-    private function run(Request $request, array $handlers, array $event, array $bound, array $stale, array $items, array $missing, ResolvedUploads $uploads): EventResult
+    private function run(Request $request, array $handlers, array $event, array $bound, array $stale, array $items, array $missing, ResolvedUploads $uploads, ?array $call): EventResult
     {
-        return $this->within($request, function (Request $request) use ($handlers, $event, $bound, $stale, $items, $missing, $uploads): EventResult {
+        return $this->within($request, function (Request $request) use ($handlers, $event, $bound, $stale, $items, $missing, $uploads, $call): EventResult {
             // After the reset of the services: the handler gets managed entities.
             $tree = new Tree($this->component, $this->state->fibers, $this->entities->reload($this->props), shape: $this->shape()->withMissing($missing), feedItems: $items, listeners: $this->state->listeners);
 
@@ -198,8 +201,14 @@ final class ComponentDriver implements Driver, StreamDriver, HearingDriver
             $this->heard?->disarm();
             $this->toHear = [];
 
+            $eventRequest = EventRequest::of($request, $event);
+
             try {
-                $outcome = $this->events->run($tree, $handlers, $bound, $this->dispatcher, static fn (): Event => Event::fromArray($event, $uploads->files), $stale, EventRequest::of($request, $event), $this->stream);
+                $event = static fn (): Event => Event::fromArray($event, $uploads->files);
+                $prepared = null !== $call
+                    ? $this->events->prepareCall($tree, $this->callOf($call, $request), $bound, $this->dispatcher, $event, $stale, $eventRequest)
+                    : $this->events->prepare($tree, $handlers, $bound, $this->dispatcher, $event, $stale, $eventRequest);
+                $outcome = $prepared instanceof EventOutcome ? $prepared : $this->events->finish($prepared, $this->stream);
             } catch (StreamClosed) {
                 return EventResult::closed($this->chunks());
             } finally {
@@ -226,8 +235,17 @@ final class ComponentDriver implements Driver, StreamDriver, HearingDriver
         }
 
         if (null !== $outcome->redirect) {
-            // As the browser gets them: JSON values.
-            return EventResult::redirect($this->redirect = $outcome->redirect->getTargetUrl(), json_decode(json_encode($this->dispatcher->dispatched(), \JSON_THROW_ON_ERROR), true, 512, \JSON_THROW_ON_ERROR));
+            return EventResult::redirect($this->redirect = $outcome->redirect->getTargetUrl(), $this->dispatched());
+        }
+
+        $calls = array_map(function (ThenCall $call) use ($request): array {
+            [$data, $signature] = $this->codec->encode($call->toArray(), $this->component, $request);
+
+            return ['handler' => $call->handler, 'data' => $data, 'signature' => $signature] + (null !== $call->timeout ? ['async' => $call->timeout] : []);
+        }, $outcome->calls);
+
+        if ($outcome->async || $outcome->dropped) {
+            return EventResult::unchanged($this->dispatched(), $calls);
         }
 
         // The state of the last round of listeners (see Phem\Listener\ListenerRounds).
@@ -246,8 +264,27 @@ final class ComponentDriver implements Driver, StreamDriver, HearingDriver
             $streams .= $this->feeds->of($round);
         }
 
-        // As the browser gets them: JSON values.
-        return EventResult::updates($updates, json_decode(json_encode($this->dispatcher->dispatched(), \JSON_THROW_ON_ERROR), true, 512, \JSON_THROW_ON_ERROR), clearFiles: $outcome->clearFiles, streams: $streams);
+        return EventResult::updates($updates, $this->dispatched(), clearFiles: $outcome->clearFiles, streams: $streams, calls: $calls);
+    }
+
+    /**
+     * The call that the browser sends back.
+     *
+     * @param array{data: string, signature: string} $call
+     */
+    private function callOf(array $call, Request $request): ThenCall
+    {
+        return ThenCall::fromArray($this->codec->decode($call['data'], $call['signature'], $this->component, $request)) ?? throw new \LogicException('The call of `$reply->then()` cannot be read.');
+    }
+
+    /**
+     * The browser events of the last event, as the browser gets them: JSON values.
+     *
+     * @return list<array{name: string, detail: mixed}>
+     */
+    private function dispatched(): array
+    {
+        return json_decode(json_encode($this->dispatcher->dispatched(), \JSON_THROW_ON_ERROR), true, 512, \JSON_THROW_ON_ERROR);
     }
 
     public function hear(object $event): void

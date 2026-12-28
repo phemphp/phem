@@ -13,6 +13,8 @@ declare(strict_types=1);
 
 namespace Phem\Controller;
 
+use Phem\Async\ThenCall;
+use Phem\Async\TimeLimit;
 use Phem\BrowserEventDispatcher;
 use Phem\Dom\UrlScheme;
 use Phem\Event;
@@ -27,6 +29,7 @@ use Phem\Http\FlashedEvents;
 use Phem\Http\HeaderValues;
 use Phem\Http\RouteValues;
 use Phem\Http\SameOrigin;
+use Phem\Http\SessionRelease;
 use Phem\Http\TurboStreams;
 use Phem\Metadata\ComponentMetadata;
 use Phem\Path\PathResolver;
@@ -76,6 +79,12 @@ final class EventController
     public const HEADER = 'X-Phem-Event';
 
     /**
+     * The start of the page name in the signature of a call (see Phem\Reply::then()): the state of
+     * the page and a call are not valid for each other.
+     */
+    private const THEN = 'then:';
+
+    /**
      * The statuses of a render that load the page again after a refresh.
      */
     private const GONE = [401, 403, 404, 410];
@@ -117,6 +126,8 @@ final class EventController
         private readonly EventStream $eventStream = new EventStream(),
         private readonly ?LoggerInterface $logger = null,
         private readonly ?HotRefresh $hot = null,
+        private readonly SessionRelease $session = new SessionRelease(),
+        private readonly TimeLimit $time = new TimeLimit(),
     ) {
     }
 
@@ -190,6 +201,14 @@ final class EventController
             return self::reload();
         }
 
+        $call = null;
+        if (null !== $payload->call) {
+            $call = $this->callOf($payload->call, $page, $state, $request);
+            if (null === $call) {
+                return self::reload();
+            }
+        }
+
         // The #[Header] props come from the request of the event, as in the first render.
         $props += $this->headers->resolve($page, $request);
 
@@ -203,7 +222,7 @@ final class EventController
         $uploads = $multipart && null !== $this->resolver ? $this->resolver->resolve($request) : new ResolvedUploads($request->files->all());
 
         // The refreshes of the handlers get the token of the event (see SenderToken).
-        $this->sender->startEvent([] === $payload->handlers);
+        $this->sender->startEvent([] === $payload->handlers, $payload->async);
         $end = function () use ($uploads): void {
             $this->sender->endEvent();
             $uploads->release();
@@ -211,7 +230,11 @@ final class EventController
 
         $streams = false;
         try {
-            $prepared = $this->events->prepare($tree, $payload->handlers, $payload->bound, $this->dispatcher, static fn (): Event => Event::fromArray($payload->event, $uploads->files), $payload->stale, EventRequest::of($request, $payload->event), null !== $hot);
+            $event = static fn (): Event => Event::fromArray($payload->event, $uploads->files);
+            $eventRequest = EventRequest::of($request, $payload->event);
+            $prepared = null !== $call
+                ? $this->events->prepareCall($tree, $call, $payload->bound, $this->dispatcher, $event, $payload->stale, $eventRequest)
+                : $this->events->prepare($tree, $payload->handlers, $payload->bound, $this->dispatcher, $event, $payload->stale, $eventRequest, null !== $hot);
             if ($prepared instanceof PreparedEvent && $prepared->streams()) {
                 $response = $this->stream($request, $payload, $state, $page, $json, $props, $prepared, $end);
                 // The stream ends the event (see Phem\Http\EventStream).
@@ -220,7 +243,7 @@ final class EventController
                 return $response;
             }
 
-            $outcome = $prepared instanceof PreparedEvent ? $this->events->finish($prepared) : $prepared;
+            $outcome = $prepared instanceof PreparedEvent ? $this->finish($request, $payload, $prepared) : $prepared;
         } catch (HttpExceptionInterface $e) {
             // A refresh of a page that this user cannot see now: the browser loads the page again.
             if ([] !== $payload->handlers || !\in_array($e->getStatusCode(), self::GONE, true)) {
@@ -246,6 +269,17 @@ final class EventController
             return $this->redirect($request, $outcome->redirect, self::byUser($payload));
         }
 
+        if ($outcome->dropped) {
+            return self::json(['dropped' => true]);
+        }
+
+        if ($outcome->async) {
+            $response = self::json($this->ofAsync($request, $payload, $state, $page, $outcome));
+            $this->flash?->forget($request, $response);
+
+            return $response;
+        }
+
         // A new access token for the hub, before the old one expires (see Subscription).
         $this->subscription?->renew($page, $state->values, $request, $this->subscription->rendered($state->subscribed, ...$outcome->trees($tree)), $props);
 
@@ -253,6 +287,82 @@ final class EventController
         $this->flash?->forget($request, $response);
 
         return $response;
+    }
+
+    /**
+     * Runs the handlers of a prepared event. An #[Async] handler runs with the session closed (see
+     * SessionRelease): the browser sends the other events of the page now.
+     */
+    private function finish(Request $request, EventPayload $payload, PreparedEvent $prepared): EventOutcome
+    {
+        // The element of the handler is disabled now: no handler runs, and the page stays.
+        if (null !== $payload->async && [] === $prepared->closures) {
+            return EventOutcome::async([]);
+        }
+
+        // The browser sends an #[Async] event out of the queue of the page. After a deploy that
+        // adds or removes the attribute, it sends the event the wrong way.
+        if ((null !== $payload->async) !== (null !== $prepared->async)) {
+            return EventOutcome::reload();
+        }
+
+        if (null === $prepared->async) {
+            return $this->events->finish($prepared);
+        }
+
+        $async = $prepared->async;
+
+        return $this->session->during($request, fn (): EventOutcome => $this->time->during($async, fn (): EventOutcome => $this->events->finish($prepared)));
+    }
+
+    /**
+     * The answer of an event with an #[Async] handler: the calls of Phem\Reply::then(), and the
+     * browser events. The page does not change, so there is no state and no signature.
+     *
+     * @return array<string, mixed>
+     */
+    private function ofAsync(Request $request, EventPayload $payload, PageState $state, string $page, EventOutcome $outcome): array
+    {
+        $data = ['calls' => $this->calls($outcome, $state, $page, $request), 'events' => $this->browserEvents($request, self::byUser($payload))];
+        if ($this->sender->refreshes()) {
+            // The hub refreshes this page and the other tabs: the answer rendered nothing.
+            $data['rendered'] = [];
+        }
+
+        return $data;
+    }
+
+    /**
+     * The calls of Phem\Reply::then(), signed for the page and its route values.
+     *
+     * @return list<array{handler: string, data: string, signature: string, async?: int}>
+     */
+    private function calls(EventOutcome $outcome, PageState $state, string $page, Request $request): array
+    {
+        $calls = [];
+        foreach ($outcome->calls as $call) {
+            [$data, $signature] = $this->codec->encode(['call' => $call->toArray(), 'path' => $state->values], self::THEN.$page, $request);
+            $this->limit->checkCall($data, $call);
+            $calls[] = ['handler' => $call->handler, 'data' => $data, 'signature' => $signature] + (null !== $call->timeout ? ['async' => $call->timeout] : []);
+        }
+
+        return $calls;
+    }
+
+    /**
+     * The call that the browser sent back, or null when its signature is not valid any more, or
+     * when it is for another URL of the page.
+     *
+     * @param array{data: string, signature: string} $call
+     */
+    private function callOf(array $call, string $page, PageState $state, Request $request): ?ThenCall
+    {
+        $data = $this->codec->decode($call['data'], $call['signature'], self::THEN.$page, $request);
+        if (null === $data || ($data['path'] ?? null) !== $state->values) {
+            return null;
+        }
+
+        return ThenCall::fromArray($data['call'] ?? null);
     }
 
     /**
@@ -354,6 +464,10 @@ final class EventController
         if (null !== $hot) {
             // The document around the root element, when it changed (see HotDocument).
             $data += $hot->answer($outcome->html, $tree->rootToken(), $payload->document);
+        }
+
+        if ([] !== $outcome->calls) {
+            $data['calls'] = $this->calls($outcome, $state, $page, $request);
         }
 
         if ($outcome->clearFiles) {

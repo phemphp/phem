@@ -357,6 +357,113 @@ While locked, the element sends no other event, so a double click sends one even
 
 `phem:lock={{ expr }}` locks only when the value is `true`. Any other value leaves the attribute out. A `<form>` already locks itself on submit, so it doesn't need `phem:lock`. `phemc` warns about `phem:lock` on an element without a handler (W006).
 
+## Keep the Page Usable During a Slow Handler
+
+The events of a page run one after the other, so each handler starts from the state the previous one left. If a handler takes ten seconds, every click after it waits ten seconds too. Mark that handler `#[Async]`, and the page answers the other events while it runs.
+
+```php
+use Phem\Attribute\{Async, Component, State};
+use Phem\{Node, Reply};
+
+#[Component]
+final class SalesReport
+{
+    #[State] public int $year = 2026;
+    #[State] public string $summary = '';
+
+    public function __construct(private readonly ReportBuilder $reports)
+    {
+    }
+
+    public function previousYear(): void
+    {
+        --$this->year;
+        $this->summary = '';
+    }
+
+    #[Async]
+    public function generate(Reply $reply): void
+    {
+        $summary = $this->reports->build($this->year);
+
+        $reply->then($this->show(...), $this->year, $summary);
+    }
+
+    private function show(int $year, string $summary): void
+    {
+        if ($year === $this->year) {
+            $this->summary = $summary;
+        }
+    }
+
+    public function render(): Node
+    {
+        return (
+            <section>
+                <h2>Sales in {{ year }}</h2>
+                <button id="previous" onClick={{ previousYear }}>Previous year</button>
+                <button id="generate" onClick={{ generate }} phem:lock>Generate the report</button>
+                <p phem:loading={{ generate }}>Building the report…</p>
+                <p>{{ summary }}</p>
+            </section>
+        );
+    }
+}
+```
+
+`generate()` reads the state the page had at the click, and it can't change that state, because the user may click **Previous year** while the report builds. Instead, it hands its result to `show()` with `$reply->then()`. When `generate()` ends, `show()` runs as the page's next event, on the state the page has by then. That's why it compares the year: the report for 2026 doesn't belong under "Sales in 2025".
+
+The loading message and the button's lock last until `show()` is done. Only the button gets `aria-busy` and the `phem-loading` class, not its component, since the rest of it still works. If the user clicks the button again without `phem:lock`, the second report starts after the first one ends. A page runs up to four `#[Async]` handlers at the same time.
+
+### Hand Over the Result
+
+`$reply->then()` takes a method of a component on the page, then the values for its first parameters. The method can be private. It's a handler like any other: it can ask for the `Reply`, the user or a service after those values, and attributes such as `#[IsGranted]` and `#[Transactional]` work on it.
+
+The values can be anything JSON can hold, plus the objects that `#[State]` can keep, such as a backed enum. For an entity or a large result, save it and pass its id.
+
+> [!WARNING]
+> The values travel through the browser. They're signed, so the user can't change them, but the user can read them and send the same call again. Don't pass a secret, and don't count on a method to run only once: a payment checks in the database that the order isn't paid yet.
+
+You can call `then()` several times, and the methods run in that order. If the component has left the page by then, its method doesn't run. If the handler returns a redirect, no method runs.
+
+A normal handler can call `then()` too, also with an `#[Async]` method. Use it to change the page or to validate a form before the slow work starts:
+
+```php
+#[Validated]
+public function order(Reply $reply): void
+{
+    $this->status = 'Checking your card…';
+
+    $reply->then($this->pay(...), $this->orderId);
+}
+
+#[Async]
+private function pay(int $orderId, Reply $reply): void
+{
+    $receipt = $this->payments->charge($orderId);
+
+    $reply->then($this->paid(...), $receipt->number);
+}
+```
+
+The page shows "Checking your card…" right away. `pay()` then runs beside the other events, and `paid()` shows the receipt.
+
+### Know What an Async Handler Can Do
+
+Toasts, `$reply->announce()`, `$reply->dispatch()` and a redirect work as in any handler, once it ends. Anything that changes the page belongs in the method you pass to `then()`:
+
+- A change of a `#[State]` property or a [feed](feeds.md) throws a `LogicException`. `phemc` reports an assignment in the handler itself (E075).
+- `$reply->refresh()` and `$reply->clearFiles()` throw too, and so does an event that a component on the page hears with [`#[On]`](#update-other-components-with-events).
+- `#[Validated]`, `#[On]` and `#[Streamed]` can't go on the same method (E074).
+
+The handler can run for 120 seconds. Set another limit with `#[Async(timeout: 300)]`, or `0` for none. This limit replaces `data-phem-timeout-value`, and Phem raises PHP's `max_execution_time` to match when it's lower. If a proxy such as nginx has a shorter timeout, raise that one yourself. The browser [retries a failed request](failed-events.md#an-event-fails-on-an-unstable-network) only in its first five seconds, so a proxy that gives up doesn't start the slow work a second time.
+
+PHP's default session files let one request of a user run at a time, so Phem closes the session before the handler starts. If the handler uses the session, PHP opens and locks it again, and the user's other clicks wait until the handler ends. Read what you need from the session first, and call `$session->save()` before the slow part.
+
+Each running handler keeps a PHP worker busy. When many users can start one, add a [rate limit](security.md#rate-limit-events), and check that the server has enough workers left for the other pages.
+
+If the user leaves the page, the handler usually runs to its end, but the methods of `then()` don't run. For work that must survive that, or that takes minutes, send a [Messenger](https://symfony.com/doc/current/messenger.html) message and [push the result](real-time.md) to the page.
+
 ## Stream a Handler's Output
 
 To display an AI response as it arrives or show progress during a long import, add `#[Streamed]` to the handler. Send each update through `$reply->stream`.
@@ -447,7 +554,7 @@ A few rules keep this predictable:
 
 - The handler needs `#[Streamed]`. The response's headers go out before the handler runs, so Phem has to know in advance. Without it, `$reply->stream` throws a `LogicException`.
 - A target name has letters, digits, `_` and `-`, and starts with a letter. The chunk goes to the element that the handler's own component writes, not to one that a child component writes in its own `render()`, so two `ChatBox` instances on a page don't mix their answers.
-- The event holds the queue until its answer: other events of the page wait, as they do for any slow handler. `phem:loading`, `phem:lock` and the form's lock last until the answer too.
+- The event holds the queue until its answer: other events of the page wait, as they do for any handler without [`#[Async]`](#keep-the-page-usable-during-a-slow-handler), which can't be combined with `#[Streamed]`. `phem:loading`, `phem:lock` and the form's lock last until the answer too.
 - `data-phem-timeout-value` on `<Root>` counts the time between two chunks, not the whole stream. A handler that keeps sending can run longer than the timeout. The PHP time limit restarts at each chunk as well.
 - If the handler throws after some chunks, each `phem:stream` element gets its old content back and the page shows the usual error (see [Handle failed events](failed-events.md)). A `403` or a `429` behaves as it does without a stream.
 
@@ -1152,7 +1259,7 @@ The default is 0, outside the transaction. To run inside it, set a priority betw
 
 | Property | Value |
 |---|---|
-| `$e->type` | The DOM event type, such as `click`, `change` or `submit`, or `visible`, `poll` or `call` for events the browser makes itself |
+| `$e->type` | The DOM event type, such as `click`, `change` or `submit`, or `visible`, `poll` or `call` for events the browser makes itself. In a method that `$reply->then()` called, `then`, or the type of the browser's own event that started it |
 | `$e->value` | The element's value. A controller can show different text in a field: the `phem-combobox` input gives the user's text, not the selected label (see [Select one item of a list of the server](controllers.md#select-one-item-of-a-list-of-the-server)) |
 | `$e->value()` | The value in a checked type (see [`Phem\EventValue`](#phemeventvalue)) |
 | `$e->checked` | Whether a checkbox is checked |
@@ -1184,6 +1291,7 @@ The default is 0, outside the transaction. To run inside it, set a priority betw
 | `$reply->toast->success('Saved')` | Shows a toast after the morph. It has `info()`, `success()`, `warning()`, `error()` and `show()` (no type), with a duration, a title and more (see [Show toast messages](controllers.md#show-toast-messages)) |
 | `$reply->announce('3 results')` | Tells a screen reader, with no toast (see [Announce a change to screen readers](#announce-a-change-to-screen-readers)) |
 | `$reply->dispatch('saved', ['id' => 1])` | Sends a browser event to your JavaScript (see [Send events to your JavaScript](#send-events-to-your-javascript)) |
+| `$reply->then($this->show(...), $summary)` | Calls a method of a component on the page after the handler, as the next event (see [Hand Over the Result](#hand-over-the-result)) |
 | `$reply->refresh()` | Renders the whole page after the handler |
 | `$reply->clearFiles()` | Empties the submitted file inputs in the browser (see [Accept file uploads](forms.md#accept-file-uploads)) |
 | `$reply->clearHistory()` | Clears Turbo's cache of old pages in every tab, so Back doesn't show them again (see [Clear the History at Logout](security.md#clear-the-history-at-logout)) |

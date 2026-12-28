@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace Phem\Handler;
 
+use Phem\Attribute\Async;
 use Phem\Attribute\Validated;
 use Phem\Event;
 use Phem\Reply;
@@ -34,7 +35,9 @@ final class ValidationMiddleware implements HandlerMiddleware
     {
         $validated = $this->attributes->of($handler, Validated::class)[0] ?? null;
         if (null === $validated) {
-            $component = 'submit' === $event->type ? new \ReflectionFunction($handler)->getClosureThis() : null;
+            // An #[Async] handler does not change the state: the errors stay as they are.
+            $submitted = 'submit' === $event->type && [] === $this->attributes->of($handler, Async::class);
+            $component = $submitted ? new \ReflectionFunction($handler)->getClosureThis() : null;
             if (null !== $component) {
                 $this->validator->submitted($component);
             }

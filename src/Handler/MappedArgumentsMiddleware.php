@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace Phem\Handler;
 
+use Phem\Attribute\Async;
 use Phem\Event;
 use Phem\Form\ArgumentMapper;
 use Phem\Form\InvalidInput;
@@ -68,7 +69,8 @@ final class MappedArgumentsMiddleware implements HandlerMiddleware
             }
         }
 
-        $component = new \ReflectionFunction($handler)->getClosureThis();
+        // An #[Async] handler does not change the state: its first error goes to a toast.
+        $component = [] === $this->attributes->of($handler, Async::class) ? new \ReflectionFunction($handler)->getClosureThis() : null;
         if ([] === $errors) {
             $this->validator->mapped($component, []);
 

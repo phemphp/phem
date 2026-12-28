@@ -21,6 +21,7 @@ use Phem\Argument\MappedArgumentValueResolver;
 use Phem\Argument\PathValueResolver;
 use Phem\Argument\RequestAttributeValueResolver;
 use Phem\Argument\ServiceValueResolver;
+use Phem\Async\ThenCalls;
 use Phem\Binding\PropBinder;
 use Phem\BrowserEventDispatcher;
 use Phem\BrowserHistory;
@@ -71,6 +72,7 @@ use Phem\Http\LateRequestScope;
 use Phem\Http\PageRenderer;
 use Phem\Http\PageStream;
 use Phem\Http\SapiStreamConnection;
+use Phem\Http\SessionRelease;
 use Phem\Http\StatelessAuthentication;
 use Phem\Http\StatelessPageRenderer;
 use Phem\Http\TurboStreams;
@@ -92,6 +94,7 @@ use Phem\Path\EntityPathConverter;
 use Phem\Path\PathResolver;
 use Phem\Path\ScalarPathConverter;
 use Phem\Pwa\PwaHead;
+use Phem\Rendering\AsyncRunner;
 use Phem\Rendering\ClassComponentRenderer;
 use Phem\Rendering\ContainerComponentFactory;
 use Phem\Rendering\ContextResolver;
@@ -130,6 +133,7 @@ use Phem\State\StateCodec;
 use Phem\State\StateCopies;
 use Phem\State\StateObjects;
 use Phem\State\StateSizeLimit;
+use Phem\State\StateTypes;
 use Phem\State\StateValidator;
 use Phem\State\Type\BackedEnumType;
 use Phem\State\Type\ObjectType;
@@ -214,8 +218,11 @@ return static function (ContainerConfigurator $container): void {
         ->args([service('phem.state_objects')])
         ->tag('phem.state_type', ['priority' => -100]);
 
+    $services->set('phem.state_types', StateTypes::class)
+        ->args([tagged_iterator('phem.state_type')]);
+
     $services->set('phem.state_accessor', StateAccessor::class)
-        ->args([service('phem.metadata'), tagged_iterator('phem.state_type'), service('phem.listener_metadata')]);
+        ->args([service('phem.metadata'), service('phem.state_types'), service('phem.listener_metadata')]);
 
     $services->set('phem.bound_values', BoundValues::class)
         ->args([service('phem.metadata'), service('phem.state_objects')]);
@@ -892,8 +899,31 @@ return static function (ContainerConfigurator $container): void {
             '$logger' => service('logger')->nullOnInvalid(),
             '$refreshes' => service('phem.sender_refreshes'),
             '$rounds' => service('phem.listener_rounds'),
+            '$calls' => service('phem.then_calls'),
+            '$asyncRunner' => service('phem.async_runner'),
         ]);
     $services->alias(EventRenderer::class, 'phem.event_renderer');
+
+    // The #[Async] handlers, and the calls of $reply->then().
+    $services->set('phem.then_calls', ThenCalls::class)
+        ->args([
+            '$types' => service('phem.state_types'),
+            '$fingerprints' => service('phem.handler_fingerprint'),
+        ]);
+
+    $services->set('phem.async_runner', AsyncRunner::class)
+        ->args([
+            '$renderer' => service('phem.renderer'),
+            '$state' => service('phem.state_accessor'),
+            '$metadata' => service('phem.metadata'),
+            '$calls' => service('phem.then_calls'),
+            '$history' => service('phem.browser_history'),
+            '$heard' => service('phem.heard_events'),
+            '$listeners' => service('phem.listener_metadata'),
+        ]);
+
+    $services->set('phem.session_release', SessionRelease::class)
+        ->args([service('security.untracked_token_storage')->nullOnInvalid()]);
 
     $services->set('phem.event_body', EventBody::class)
         ->args(['$maxSize' => 1048576]);
@@ -965,6 +995,7 @@ return static function (ContainerConfigurator $container): void {
             '$pageMatcher' => service('phem.page_matcher'),
             '$eventStream' => service('phem.event_stream'),
             '$logger' => service('logger')->nullOnInvalid(),
+            '$session' => service('phem.session_release'),
         ]);
 
     /*

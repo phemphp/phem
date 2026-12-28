@@ -77,7 +77,7 @@ By default, a boundary is streamed: the same response sends the page with its fa
 
 If the content throws, the `error` slot shows. Without an `error` slot, the fallback stays (a streamed boundary retries with an event, and that event fails).
 
-To show the progress of a slow handler instead, in the browser that sent the event, stream its output (see [Stream a handler's output](events.md#stream-a-handlers-output)).
+To show the progress of a slow handler instead, in the browser that sent the event, stream its output (see [Stream a handler's output](events.md#stream-a-handlers-output)). To let the user click elsewhere while a slow handler runs, mark it `#[Async]` (see [Keep the page usable during a slow handler](events.md#keep-the-page-usable-during-a-slow-handler)).
 
 ### Use the Page While It Loads
 

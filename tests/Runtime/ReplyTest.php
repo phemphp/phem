@@ -97,4 +97,51 @@ final class ReplyTest extends TestCase
 
         self::assertSame(['first', 'toast', 'saved'], array_column($dispatcher->dispatched(), 'name'));
     }
+
+    public function testThenKeepsTheMethodsAndTheirArguments(): void
+    {
+        $reply = Replies::make();
+        $reply->then($this->show(...), 2026, 'Sales');
+        $reply->then($this->show(...), 2027);
+
+        self::assertCount(2, $reply->calls());
+        self::assertSame([2026, 'Sales'], $reply->calls()[0][1]);
+        self::assertSame('show', new \ReflectionFunction($reply->calls()[0][0])->getName());
+    }
+
+    public function testThenNeedsAMethod(): void
+    {
+        foreach ([fn () => null, static fn () => null, strtoupper(...), self::named(...)] as $closure) {
+            try {
+                Replies::make()->then($closure);
+                self::fail('A closure that is not a method of an object passed.');
+            } catch (\LogicException $e) {
+                self::assertStringContainsString('`$reply->then()` needs a method of a component, such as `$this->show(...)`', $e->getMessage());
+            }
+        }
+    }
+
+    public function testThenRefusesMoreArgumentsThanTheMethodHas(): void
+    {
+        $this->expectException(\LogicException::class);
+        $this->expectExceptionMessage('`$reply->then()` gives 3 arguments to `show()`, which has 2 parameters.');
+
+        Replies::make()->then($this->show(...), 1, 2, 3);
+    }
+
+    public function testThenRefusesNamedArguments(): void
+    {
+        $this->expectException(\LogicException::class);
+        $this->expectExceptionMessage('`$reply->then()` gives the arguments of `show()` by position: remove the names.');
+
+        Replies::make()->then($this->show(...), year: 2026);
+    }
+
+    private function show(int $year, string $summary = ''): void
+    {
+    }
+
+    private static function named(): void
+    {
+    }
 }

@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace Phem\Twig;
 
+use Phem\Async\AsyncHandlers;
 use Phem\Attribute\Streamed;
 use Phem\Bound;
 use Phem\ClassList;
@@ -53,6 +54,7 @@ final class PhemRuntime implements RuntimeExtensionInterface, ResetInterface
         private readonly FeedIdentity $identity = new FeedIdentity(),
         private readonly ?FeedItemToken $tokens = null,
         private readonly HandlerAttributes $attributes = new HandlerAttributes(),
+        private readonly AsyncHandlers $async = new AsyncHandlers(),
     ) {
     }
 
@@ -204,7 +206,8 @@ final class PhemRuntime implements RuntimeExtensionInterface, ResetInterface
     /**
      * `onClick={{ f }}` → `data-phem-on-click="<handler id>"`. `$off` has the values of the
      * `disabled` and `inert` attributes of the element: when one of them renders the attribute,
-     * an event for the handler runs no handler (see Tree::isOff()).
+     * an event for the handler runs no handler (see Tree::isOff()). An #[Async] handler adds its
+     * timeout: `data-phem-async-click="120"`.
      */
     public function on(string $event, mixed $handler, mixed ...$off): Markup
     {
@@ -222,7 +225,10 @@ final class PhemRuntime implements RuntimeExtensionInterface, ResetInterface
         $callable = DomEvents::sentToDisabled($event) || [] === array_filter($off, static fn (mixed $value): bool => null !== $value && false !== $value);
         $id = $this->renderer->addHandler($handler, $callable) ?? 'static';
 
-        return new Markup(\sprintf('data-phem-on-%s="%s"', $event, Attributes::e($id)), 'UTF-8');
+        // The browser sends the event of an #[Async] handler at once, not after the events before it.
+        $async = $this->async->of($handler);
+
+        return new Markup(\sprintf('data-phem-on-%s="%s"', $event, Attributes::e($id)).(null !== $async ? \sprintf(' data-phem-async-%s="%d"', $event, $async->timeout) : ''), 'UTF-8');
     }
 
     /**

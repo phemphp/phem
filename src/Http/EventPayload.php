@@ -51,16 +51,18 @@ final class EventPayload
     public const MAX_FEEDS = 100;
 
     /**
-     * @param list<string>         $handlers the handler ids: one, none, or the handlers of a load event
-     * @param string|null          $state    the signed JSON of the page state, or null when the event sends only the signature
-     * @param array<string, mixed> $event    the DOM event (type, value, checked, key, form, touched)
-     * @param array<string, mixed> $bound    the values of the bound inputs that changed: "<fiber>.<property>" => value
-     * @param list<string>         $stale    the fibers whose element a push changed (see Phem\Rendering\Tree::markStale())
-     * @param FeedItem|null        $item     the item of a feed around the element of the event (see Phem\Feed)
-     * @param list<FeedItem>       $feeds    the items that pushes gave to the feeds of the page (see Phem\Stream\FeedPush)
-     * @param bool                 $hot      a hot refresh: a refresh after a build of `phemc watch` (see Phem\HotReload\HotRefresh)
-     * @param string|null          $document the hash of the document of the page in the browser, for a hot refresh (see Phem\HotReload\HotDocument)
-     * @param list<string>         $missing  the fibers with no element in the page (see Phem\State\TreeShape::withMissing())
+     * @param list<string>                                $handlers the handler ids: one, none, or the handlers of a load event
+     * @param string|null                                 $state    the signed JSON of the page state, or null when the event sends only the signature
+     * @param array<string, mixed>                        $event    the DOM event (type, value, checked, key, form, touched)
+     * @param array<string, mixed>                        $bound    the values of the bound inputs that changed: "<fiber>.<property>" => value
+     * @param list<string>                                $stale    the fibers whose element a push changed (see Phem\Rendering\Tree::markStale())
+     * @param FeedItem|null                               $item     the item of a feed around the element of the event (see Phem\Feed)
+     * @param list<FeedItem>                              $feeds    the items that pushes gave to the feeds of the page (see Phem\Stream\FeedPush)
+     * @param bool                                        $hot      a hot refresh: a refresh after a build of `phemc watch` (see Phem\HotReload\HotRefresh)
+     * @param string|null                                 $document the hash of the document of the page in the browser, for a hot refresh (see Phem\HotReload\HotDocument)
+     * @param list<string>                                $missing  the fibers with no element in the page (see Phem\State\TreeShape::withMissing())
+     * @param string|null                                 $async    the token of an event that the browser sent for an #[Async] handler (see Phem\Stream\SenderToken)
+     * @param array{data: string, signature: string}|null $call     the signed call of Phem\Reply::then(), for its method in place of a handler of the markup
      */
     public function __construct(
         public readonly array $handlers,
@@ -74,6 +76,8 @@ final class EventPayload
         public readonly bool $hot = false,
         public readonly ?string $document = null,
         public readonly array $missing = [],
+        public readonly ?string $async = null,
+        public readonly ?array $call = null,
     ) {
     }
 
@@ -101,7 +105,27 @@ final class EventPayload
             true === ($event['hot'] ?? null) && true === ($event['refresh'] ?? null),
             \is_string($event['document'] ?? null) && 1 === preg_match('/\A[0-9a-f]{32}\z/', $event['document']) ? $event['document'] : null,
             self::fibers($data['missing'] ?? null),
+            \is_string($data['async'] ?? null) && 1 === preg_match('/\A[0-9a-f]{24}\z/', $data['async']) ? $data['async'] : null,
+            self::call($data['call'] ?? null),
         );
+    }
+
+    /**
+     * @return array{data: string, signature: string}|null
+     *
+     * @throws BadRequestHttpException when the value does not come from the browser
+     */
+    private static function call(mixed $call): ?array
+    {
+        if (null === $call) {
+            return null;
+        }
+
+        if (!\is_array($call) || !\is_string($call['data'] ?? null) || !\is_string($call['signature'] ?? null)) {
+            throw new BadRequestHttpException('A call has its data and its signature.');
+        }
+
+        return ['data' => $call['data'], 'signature' => $call['signature']];
     }
 
     /**

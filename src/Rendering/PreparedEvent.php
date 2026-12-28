@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace Phem\Rendering;
 
+use Phem\Attribute\Async;
 use Phem\BrowserEventDispatcher;
 use Phem\Event;
 use Symfony\Component\HttpFoundation\Request;
@@ -37,6 +38,7 @@ final class PreparedEvent
      * @param int                                  $keep     the browser events of the rounds before, which stay (see Phem\Listener\ListenerRounds)
      * @param array<string, Request>               $requests handler id => its own request (the event of a listener)
      * @param bool                                 $headers  whether the response sent its headers before the handlers of an earlier round
+     * @param Async|null                           $async    the #[Async] of the handler of the event
      */
     public function __construct(
         public readonly Tree $tree,
@@ -53,6 +55,7 @@ final class PreparedEvent
         public readonly int $keep = 0,
         public readonly array $requests = [],
         public readonly bool $headers = false,
+        public readonly ?Async $async = null,
     ) {
     }
 

@@ -47,6 +47,8 @@ A request that times out is different. After 30 seconds, the browser stops waiti
 <Root data-phem-timeout-value={{ 120000 }}>
 ```
 
+An [`#[Async]` handler](events.md#keep-the-page-usable-during-a-slow-handler) has its own timeout, 120 seconds by default. The browser retries its request only when it fails within five seconds. After that, the slow handler was probably running.
+
 File uploads have no event timeout. For [streamed handlers](events.md#stream-a-handlers-output), the timeout applies between chunks. The stream can run longer as long as it keeps sending data.
 
 To change the number of retries or the first wait, set these values on `<Root>`:
@@ -220,6 +222,10 @@ Check the request headers, payload and server log. A proxy, a custom client or a
 
 A server event includes network and rendering time. Use the [Symfony profiler](debugging.md#inspect-requests-in-the-symfony-profiler) to see where the time goes. For menus and character counters, [handle the interaction in the browser](client-side.md).
 
+### One Slow Handler Holds the Other Events
+
+The events of a page run one after the other, so a click waits for a report that another click started. Mark the slow handler `#[Async]` to run it beside the others (see [Keep the Page Usable During a Slow Handler](events.md#keep-the-page-usable-during-a-slow-handler)).
+
 ### A Click in a Long List Is Slow
 
 Phem may need to render the list around a clicked row even when only one row changes in the browser. Paginate the list or use a [feed](feeds.md) for a list that grows over time.
@@ -244,6 +250,8 @@ Set the `phem.*` options in `config/packages/phem.yaml`, and the `data-phem-*` v
 | First wait before a retry, doubled each time | 500 ms | `data-phem-retry-delay-value` |
 | Longest `Retry-After` the browser waits for | 30 seconds | Not configurable |
 | Wait for the server's answer, for an event without files | 30 seconds (`30000` ms) | `data-phem-timeout-value` (`0` for no limit) |
+| Wait for the answer of an `#[Async]` handler | 120 seconds | `#[Async(timeout: 300)]` (`0` for no limit) |
+| `#[Async]` handlers that run at the same time on a page | 4 | Not configurable |
 | Keep waiting events after a reload | Off | `data-phem-offline-queue-value` |
 | Age of a stored offline event | `3600` seconds (one hour) | `data-phem-offline-queue-max-age-value` (`0` for no limit) |
 | Default error message | "Something went wrong. Please try again." | `data-phem-error-message-value` |

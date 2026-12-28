@@ -26,16 +26,22 @@ final class SenderToken implements ResetInterface
     private bool $refresh = false;
     private ?string $token = null;
     private bool $refreshed = false;
+    private bool $async = false;
 
     /**
      * The handlers of an event of a browser run: their refreshes get the token.
      *
-     * @param bool $refresh the event has no handler: the browser renders again after a push
+     * @param bool        $refresh the event has no handler: the browser renders again after a push
+     * @param string|null $async   the token that the browser made for an event with an #[Async]
+     *                             handler: the page gets the pushes while the handler runs, before
+     *                             the answer, so it knows the token before too
      */
-    public function startEvent(bool $refresh = false): void
+    public function startEvent(bool $refresh = false, ?string $async = null): void
     {
         $this->event = true;
         $this->refresh = $refresh;
+        $this->async = null !== $async;
+        $this->token = $async;
     }
 
     /**
@@ -57,13 +63,14 @@ final class SenderToken implements ResetInterface
     }
 
     /**
-     * The token for a refresh: in an event, a new one at the first call. Else null.
+     * The token for a refresh: in an event, a new one at the first call. Else null. Null also for
+     * an #[Async] handler: its answer renders nothing, so its browser needs the refresh too.
      */
     public function forRefresh(): ?string
     {
         $this->refreshed = $this->refreshed || $this->event;
 
-        return $this->forToast();
+        return $this->async ? null : $this->forToast();
     }
 
     /**
@@ -99,5 +106,6 @@ final class SenderToken implements ResetInterface
         $this->refresh = false;
         $this->token = null;
         $this->refreshed = false;
+        $this->async = false;
     }
 }
