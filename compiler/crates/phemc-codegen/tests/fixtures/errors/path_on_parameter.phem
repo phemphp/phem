@@ -1,0 +1,12 @@
+<?phem // expect: E073
+
+namespace App\Ui;
+
+use Phem\Attribute\{Page, Path};
+use Phem\Node;
+
+#[Page('/posts/{slug}')]
+function PostPage(#[Path] string $slug): Node
+{
+    return <p>{{ slug }}</p>;
+}

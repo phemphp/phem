@@ -27,6 +27,12 @@ final class RootTag
     public const VOID = ['area' => true, 'base' => true, 'br' => true, 'col' => true, 'embed' => true, 'hr' => true, 'img' => true, 'input' => true, 'link' => true, 'meta' => true, 'source' => true, 'track' => true, 'wbr' => true];
     private const RAW_TEXT = ['script' => true, 'style' => true, 'textarea' => true, 'title' => true];
     private const WHITESPACE = " \t\n\r\f";
+    /**
+     * The next tag or the start of the next comment. It passes the text, a `<` of the text, a
+     * `<!…>` and a `<?…>`. The groups of a tag: the `/` of a close tag, the name, and the rest up
+     * to its `>` (a quoted value can have a `>`), which is not there when the tag has no `>`.
+     */
+    private const NEXT = '~<(?:(/?+)([a-z][a-z0-9-]*+)((?:[^>"\']++|"[^"]*+"|\'[^\']*+\')*+>)?+|!--)~i';
 
     /**
      * The root element of the HTML, or null when the HTML is not one element or when its root is
@@ -51,16 +57,32 @@ final class RootTag
         $depth = 0;
         $offset = 0;
 
-        while (true) {
-            $tag = self::tag($element, $offset);
-            if (null === $tag) {
+        while (1 === preg_match(self::NEXT, $element, $tag, \PREG_OFFSET_CAPTURE, $offset)) {
+            $start = $tag[0][1];
+            $end = $start + \strlen($tag[0][0]);
+
+            // A comment.
+            if (!isset($tag[2])) {
+                $end = strpos($element, '-->', $end);
+                if (false === $end) {
+                    return null;
+                }
+
+                $offset = $end + 3;
+
+                continue;
+            }
+
+            // A tag with no `>`.
+            if (!isset($tag[3])) {
                 return null;
             }
 
-            [$tagName, $close, $end, $selfClosing] = $tag;
+            $tagName = strtolower($tag[2][0]);
+            $selfClosing = '/' === $element[$end - 2];
 
-            if (0 === $offset) {
-                if (1 === preg_match('/\sdata-phem-(?:c|keep)[\s=>\/]/', self::withoutValues(substr($element, 0, $end)))) {
+            if (0 === $start) {
+                if (1 === preg_match('/\sdata-phem-(?:c|keep)[\s=>\/]/', self::withoutValues($tag[0][0]))) {
                     return null;
                 }
 
@@ -71,18 +93,16 @@ final class RootTag
                 }
             }
 
-            if ($close) {
+            if ('/' === $tag[1][0]) {
                 --$depth;
             } elseif (!$selfClosing && !isset(self::VOID[$tagName])) {
                 ++$depth;
 
                 if (isset(self::RAW_TEXT[$tagName])) {
-                    $end = stripos($element, '</'.$tagName, $end);
-                    if (false === $end) {
+                    $offset = stripos($element, '</'.$tagName, $end);
+                    if (false === $offset) {
                         return null;
                     }
-
-                    $offset = $end;
 
                     continue;
                 }
@@ -92,11 +112,10 @@ final class RootTag
                 return $end === $length ? [null !== $own ? trim($html, self::WHITESPACE) : $element, $attributesEnd] : null;
             }
 
-            $offset = self::next($element, $end);
-            if (null === $offset) {
-                return null;
-            }
+            $offset = $end;
         }
+
+        return null;
     }
 
     /**
@@ -106,55 +125,5 @@ final class RootTag
     public static function withoutValues(string $tag): string
     {
         return preg_replace('/"[^"]*"|\'[^\']*\'/', '""', $tag) ?? $tag;
-    }
-
-    /**
-     * The tag at an offset: its lowercase name, whether it is a close tag, the offset after its
-     * `>`, and whether it ends with `/>`.
-     *
-     * @return array{0: string, 1: bool, 2: int, 3: bool}|null
-     */
-    private static function tag(string $html, int $offset): ?array
-    {
-        if (1 !== preg_match('/\G<(\/?)([a-zA-Z][a-zA-Z0-9-]*)/', $html, $m, 0, $offset)) {
-            return null;
-        }
-
-        // The attributes: a quoted value can have a `>`.
-        if (1 !== preg_match('/\G(?:[^>"\']++|"[^"]*+"|\'[^\']*+\')*+>/', $html, $a, 0, $offset + \strlen($m[0]))) {
-            return null;
-        }
-
-        $end = $offset + \strlen($m[0]) + \strlen($a[0]);
-
-        return [strtolower($m[2]), '/' === $m[1], $end, '/' === $html[$end - 2]];
-    }
-
-    /**
-     * The offset of the next tag after an offset, after the comments and the text.
-     */
-    private static function next(string $html, int $offset): ?int
-    {
-        while (false !== $offset = strpos($html, '<', $offset)) {
-            if (str_starts_with(substr($html, $offset, 4), '<!--')) {
-                $end = strpos($html, '-->', $offset + 4);
-                if (false === $end) {
-                    return null;
-                }
-
-                $offset = $end + 3;
-
-                continue;
-            }
-
-            if (1 === preg_match('/\G<\/?[a-zA-Z]/', $html, $m, 0, $offset)) {
-                return $offset;
-            }
-
-            // A `<` of the text, or a `<!…>` or a `<?…>`.
-            ++$offset;
-        }
-
-        return null;
     }
 }

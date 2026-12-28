@@ -1,0 +1,12 @@
+<?phem // expect: E073
+
+namespace App\Ui;
+
+use Phem\Attribute\{Component, Prop};
+use Phem\Node;
+
+#[Component]
+function Card(#[Prop] string $title): Node
+{
+    return <h2>{{ title }}</h2>;
+}

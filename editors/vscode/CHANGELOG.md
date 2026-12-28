@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.35.0
+
+- The language server reports `#[Path]`, `#[Prop]`, `#[State]`, `#[Url]` and `#[Header]` on a parameter (E073):
+  they mark properties.
+
 ## 0.34.2
 
 - Fix: a controller of the app that extends a built-in controller
