@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace Phem\Stream;
 
+use Phem\Metadata\BroadcastMetadata;
 use Phem\Metadata\ComponentMetadata;
 
 /**
@@ -36,7 +37,8 @@ final class EntityTargets
         private readonly BroadcastKeys $keys,
         private readonly array $names,
         private readonly \Closure $entities,
-        private readonly ComponentMetadata $metadata = new ComponentMetadata(),
+        private readonly BroadcastMetadata $broadcasts = new BroadcastMetadata(),
+        private readonly ComponentMetadata $components = new ComponentMetadata(),
     ) {
     }
 
@@ -145,10 +147,10 @@ final class EntityTargets
      */
     private function targets(string $name, array $entities): array
     {
-        $component = $this->metadata->isComponent($name);
+        $component = $this->components->isComponent($name);
 
         // The route values of a page: a function page also gets services and the current user.
-        $props = $component ? $this->metadata->broadcastKeyTypes($name) : $this->topics->paths($name);
+        $props = $component ? $this->broadcasts->broadcastKeyTypes($name) : $this->topics->paths($name);
 
         $targets = [];
         foreach ($props as $prop => $type) {

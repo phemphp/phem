@@ -15,7 +15,7 @@ namespace Phem\Tests\Runtime;
 
 use Phem\Cache\CacheTargets;
 use Phem\Handler\ObjectIdentifier;
-use Phem\Metadata\ComponentMetadata;
+use Phem\Metadata\PageMetadata;
 use Phem\Path\EntityFinder;
 use Phem\Stream\BroadcastKeys;
 use Phem\Stream\EntityChange;
@@ -45,9 +45,8 @@ final class CacheTargetsTest extends TestCase
 
     protected function setUp(): void
     {
-        $metadata = new ComponentMetadata();
-        $this->topics = new Topics($metadata, 's3cret', values: new PathTopicValues($metadata, self::identifier(), self::finder()));
-        $this->targets = new CacheTargets($this->topics, new BroadcastKeys('s3cret', self::identifier(), $metadata), self::NAMES, $metadata);
+        $this->topics = new Topics('s3cret', values: new PathTopicValues(new PageMetadata(), self::identifier(), self::finder()));
+        $this->targets = new CacheTargets($this->topics, new BroadcastKeys('s3cret', self::identifier()), self::NAMES);
     }
 
     public function testAnEntityPurgesTheUrlOfItsPathPropAndAllTheUrlsOfAPageWithNoEntityProp(): void

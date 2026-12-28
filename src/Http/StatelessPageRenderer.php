@@ -13,7 +13,7 @@ declare(strict_types=1);
 
 namespace Phem\Http;
 
-use Phem\Metadata\ComponentMetadata;
+use Phem\Metadata\PageMetadata;
 use Phem\Path\PathResolver;
 use Phem\Rendering\Renderer;
 use Phem\Rendering\SuspenseLoad;
@@ -27,7 +27,7 @@ final class StatelessPageRenderer
 {
     public function __construct(
         private readonly Renderer $renderer,
-        private readonly ComponentMetadata $metadata = new ComponentMetadata(),
+        private readonly PageMetadata $metadata = new PageMetadata(),
         private readonly PathResolver $paths = new PathResolver(),
     ) {
     }

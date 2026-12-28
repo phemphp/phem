@@ -15,7 +15,7 @@ namespace Phem\Stream;
 
 use Phem\Binding\ComponentName;
 use Phem\Handler\ObjectIdentifier;
-use Phem\Metadata\ComponentMetadata;
+use Phem\Metadata\PageMetadata;
 use Phem\Path\EntityFinder;
 
 /**
@@ -27,7 +27,7 @@ final class PathTopicValues
     private readonly NameValues $names;
 
     public function __construct(
-        private readonly ComponentMetadata $metadata = new ComponentMetadata(),
+        private readonly PageMetadata $metadata = new PageMetadata(),
         private readonly ?ObjectIdentifier $objects = null,
         private readonly ?EntityFinder $entities = null,
     ) {

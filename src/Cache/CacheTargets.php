@@ -13,6 +13,8 @@ declare(strict_types=1);
 
 namespace Phem\Cache;
 
+use Phem\Metadata\BroadcastMetadata;
+use Phem\Metadata\CacheMetadata;
 use Phem\Metadata\ComponentMetadata;
 use Phem\Stream\BroadcastKeys;
 use Phem\Stream\EntityChange;
@@ -36,9 +38,11 @@ final class CacheTargets
         Topics $topics,
         BroadcastKeys $keys,
         private readonly array $names = [],
-        private readonly ComponentMetadata $metadata = new ComponentMetadata(),
+        private readonly BroadcastMetadata $broadcasts = new BroadcastMetadata(),
+        private readonly CacheMetadata $caches = new CacheMetadata(),
+        private readonly ComponentMetadata $components = new ComponentMetadata(),
     ) {
-        $this->targets = new EntityTargets($topics, $keys, $names, $this->watched(...), $metadata);
+        $this->targets = new EntityTargets($topics, $keys, $names, $this->watched(...), $broadcasts, $components);
     }
 
     /**
@@ -50,8 +54,8 @@ final class CacheTargets
     {
         $entities = [];
         foreach ($this->names as $name) {
-            if (!$this->metadata->isComponent($name)) {
-                $entities[$name] = $this->metadata->entityCaches($name);
+            if (!$this->components->isComponent($name)) {
+                $entities[$name] = $this->caches->entityCaches($name);
             }
         }
 
@@ -84,12 +88,12 @@ final class CacheTargets
      */
     private function watched(string $name): array
     {
-        $entities = $this->metadata->entityBroadcasts($name);
-        if ($this->metadata->isComponent($name)) {
+        $entities = $this->broadcasts->entityBroadcasts($name);
+        if ($this->components->isComponent($name)) {
             return $entities;
         }
 
-        foreach ($this->metadata->entityCaches($name) as $class => $fields) {
+        foreach ($this->caches->entityCaches($name) as $class => $fields) {
             $entities[$class] = isset($entities[$class]) ? EntityTargets::merge($entities[$class], $fields) : $fields;
         }
 

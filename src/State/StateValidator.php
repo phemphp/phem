@@ -14,7 +14,7 @@ declare(strict_types=1);
 namespace Phem\State;
 
 use Phem\Binding\ComponentName;
-use Phem\Metadata\ComponentMetadata;
+use Phem\Metadata\StateMetadata;
 use Phem\Validation;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
 
@@ -26,7 +26,7 @@ final class StateValidator
 {
     public function __construct(
         private readonly ?ValidatorInterface $validator = null,
-        private readonly ComponentMetadata $metadata = new ComponentMetadata(),
+        private readonly StateMetadata $metadata = new StateMetadata(),
         private readonly StateAccessor $state = new StateAccessor(),
     ) {
     }

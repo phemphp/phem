@@ -91,8 +91,13 @@ use Phem\Listener\ListenerRounds;
 use Phem\Manifest\Manifest;
 use Phem\Manifest\PreloadWarmer;
 use Phem\Manifest\SourceMap;
+use Phem\Metadata\BroadcastMetadata;
+use Phem\Metadata\CacheMetadata;
 use Phem\Metadata\ComponentMetadata;
 use Phem\Metadata\ContextMetadata;
+use Phem\Metadata\PageMetadata;
+use Phem\Metadata\PropMetadata;
+use Phem\Metadata\StateMetadata;
 use Phem\Path\EntityPathConverter;
 use Phem\Path\PathResolver;
 use Phem\Path\ScalarPathConverter;
@@ -192,10 +197,23 @@ return static function (ContainerConfigurator $container): void {
      * Props and state
      */
 
-    $services->set('phem.metadata', ComponentMetadata::class);
+    $services->set('phem.component_metadata', ComponentMetadata::class);
+
+    $services->set('phem.prop_metadata', PropMetadata::class);
+
+    $services->set('phem.state_metadata', StateMetadata::class);
+
+    $services->set('phem.page_metadata', PageMetadata::class)
+        ->args([service('phem.prop_metadata')]);
+
+    $services->set('phem.broadcast_metadata', BroadcastMetadata::class)
+        ->args([service('phem.component_metadata')]);
+
+    $services->set('phem.cache_metadata', CacheMetadata::class)
+        ->args([service('phem.component_metadata')]);
 
     $services->set('phem.prop_binder', PropBinder::class)
-        ->args([service('phem.metadata')]);
+        ->args([service('phem.prop_metadata')]);
 
     $services->set('phem.context_metadata', ContextMetadata::class);
 
@@ -220,13 +238,13 @@ return static function (ContainerConfigurator $container): void {
         ->tag('phem.state_type', ['priority' => -100]);
 
     $services->set('phem.state_accessor', StateAccessor::class)
-        ->args([service('phem.metadata'), tagged_iterator('phem.state_type'), service('phem.listener_metadata')]);
+        ->args([service('phem.state_metadata'), tagged_iterator('phem.state_type'), service('phem.listener_metadata')]);
 
     $services->set('phem.bound_values', BoundValues::class)
-        ->args([service('phem.metadata'), service('phem.state_objects')]);
+        ->args([service('phem.state_metadata'), service('phem.state_objects')]);
 
     $services->set('phem.url_query', UrlQuery::class)
-        ->args([service('phem.metadata')]);
+        ->args([service('phem.state_metadata')]);
 
     $services->set('phem.state_codec', StateCodec::class)
         ->args([
@@ -234,19 +252,19 @@ return static function (ContainerConfigurator $container): void {
             '$maxAge' => 86400,
             '$bindSession' => false,
             '$clock' => null,
-            '$metadata' => service('phem.metadata'),
+            '$metadata' => service('phem.cache_metadata'),
         ]);
     $services->alias(StateCodec::class, 'phem.state_codec');
 
     $services->set('phem.state_validator', StateValidator::class)
         ->args([
             service('validator')->nullOnInvalid(),
-            service('phem.metadata'),
+            service('phem.state_metadata'),
             service('phem.state_accessor'),
         ]);
 
     $services->set('phem.state_copies', StateCopies::class)
-        ->args([service('phem.metadata'), service('phem.state_objects')]);
+        ->args([service('phem.state_metadata'), service('phem.state_objects')]);
 
     $services->set('phem.state_cache', StateCache::class)
         ->args(['$pool' => service(StateCache::POOL), '$minSize' => 4096]);
@@ -259,7 +277,7 @@ return static function (ContainerConfigurator $container): void {
      */
 
     $services->set('phem.path_resolver', PathResolver::class)
-        ->args([service('phem.metadata'), tagged_iterator('phem.path_converter')]);
+        ->args([service('phem.page_metadata'), tagged_iterator('phem.path_converter')]);
 
     $services->set('phem.path_converter.scalar', ScalarPathConverter::class)
         ->tag('phem.path_converter', ['priority' => -100]);
@@ -369,7 +387,7 @@ return static function (ContainerConfigurator $container): void {
             service('phem.streams'),
             service('phem.renderer'),
             service('phem.broadcast_keys'),
-            service('phem.metadata'),
+            service('phem.broadcast_metadata'),
         ])
         ->tag('phem.handler_middleware', ['priority' => -1000]);
 
@@ -390,7 +408,7 @@ return static function (ContainerConfigurator $container): void {
     }
 
     $services->set('phem.listener_metadata', ListenerMetadata::class)
-        ->args([service('phem.metadata')]);
+        ->args([service('phem.state_metadata')]);
     $services->set('phem.listener_rounds', ListenerRounds::class)
         ->args([service('phem.heard_events'), service('phem.state_accessor'), service('phem.listener_metadata')]);
 
@@ -456,7 +474,7 @@ return static function (ContainerConfigurator $container): void {
             '$props' => service('phem.prop_binder'),
             '$state' => service('phem.state_accessor'),
             '$url' => service('phem.url_query'),
-            '$metadata' => service('phem.metadata'),
+            '$metadata' => service('phem.state_metadata'),
             '$contexts' => service('phem.context_resolver'),
             '$feeds' => service('phem.feed_binder'),
             '$arguments' => service('phem.callable_arguments'),
@@ -515,13 +533,13 @@ return static function (ContainerConfigurator $container): void {
         ->args([service('phem.class_attribute')]);
 
     $services->set('phem.field_errors', FieldErrors::class)
-        ->args([service('phem.metadata')]);
+        ->args([service('phem.state_metadata')]);
 
     $services->set('phem.persisted_state', PersistedState::class)
-        ->args([service('phem.state_codec'), service('request_stack'), service('phem.metadata')]);
+        ->args([service('phem.state_codec'), service('request_stack'), service('phem.state_metadata')]);
 
     $services->set('phem.persistent_layout', PersistentLayout::class)
-        ->args([service('phem.persisted_state'), service('phem.state_accessor'), service('phem.metadata')]);
+        ->args([service('phem.persisted_state'), service('phem.state_accessor'), service('phem.cache_metadata'), service('phem.component_metadata'), service('phem.state_metadata')]);
 
     $services->set('phem.renderer', Renderer::class)
         ->args([
@@ -530,7 +548,7 @@ return static function (ContainerConfigurator $container): void {
             '$renderers' => tagged_iterator('phem.component_renderer'),
             '$handlers' => service('phem.handler_invoker'),
             '$fingerprints' => service('phem.handler_fingerprint'),
-            '$metadata' => service('phem.metadata'),
+            '$metadata' => service('phem.state_metadata'),
             '$profiler' => null,
             '$contexts' => service('phem.context_resolver'),
             '$broadcasts' => service('phem.broadcast_keys'),
@@ -553,7 +571,7 @@ return static function (ContainerConfigurator $container): void {
 
     $services->set('phem.feed_binder', FeedBinder::class)
         ->args([
-            service('phem.metadata'),
+            service('phem.state_metadata'),
             service('phem.feed_item_token'),
             service('phem.entity_finder')->nullOnInvalid(),
             service('phem.broadcast_keys'),
@@ -569,14 +587,17 @@ return static function (ContainerConfigurator $container): void {
 
     $services->set('phem.path_topic_values', PathTopicValues::class)
         ->args([
-            service('phem.metadata'),
+            service('phem.page_metadata'),
             service('phem.object_identifier')->nullOnInvalid(),
             service('phem.entity_finder')->nullOnInvalid(),
         ]);
 
     $services->set('phem.topics', Topics::class)
         ->args([
-            '$metadata' => service('phem.metadata'),
+            '$broadcasts' => service('phem.broadcast_metadata'),
+            '$caches' => service('phem.cache_metadata'),
+            '$components' => service('phem.component_metadata'),
+            '$pages' => service('phem.page_metadata'),
             '$secret' => abstract_arg('secret, set by PhemBundle'),
             '$routes' => service('phem.page_route_values'),
             '$values' => service('phem.path_topic_values'),
@@ -590,7 +611,10 @@ return static function (ContainerConfigurator $container): void {
         ->args([
             '$secret' => abstract_arg('secret, set by PhemBundle'),
             '$objects' => service('phem.object_identifier')->nullOnInvalid(),
-            '$metadata' => service('phem.metadata'),
+            '$broadcastMetadata' => service('phem.broadcast_metadata'),
+            '$componentMetadata' => service('phem.component_metadata'),
+            '$propMetadata' => service('phem.prop_metadata'),
+            '$stateMetadata' => service('phem.state_metadata'),
         ]);
 
     $services->set('phem.stream_publisher.frankenphp', FrankenPhpPublisher::class)
@@ -701,7 +725,7 @@ return static function (ContainerConfigurator $container): void {
      */
 
     $services->set('phem.route_loader', PageLoader::class)
-        ->args([service('phem.manifest'), param('kernel.environment'), service('phem.metadata')])
+        ->args([service('phem.manifest'), param('kernel.environment'), service('phem.page_metadata')])
         ->tag('routing.loader');
 
     // The pages in the routing.controllers resource of config/routes.yaml (Symfony 7.4+).
@@ -715,7 +739,7 @@ return static function (ContainerConfigurator $container): void {
         ->args(['$logins' => []]);
 
     $services->set('phem.page_routes', PageRoutes::class)
-        ->args([service('phem.manifest'), service('phem.metadata'), service('parameter_bag')->nullOnInvalid(), service('phem.login_check_paths')]);
+        ->args([service('phem.manifest'), service('phem.page_metadata'), service('parameter_bag')->nullOnInvalid(), service('phem.login_check_paths')]);
 
     $services->set('phem.route_loader.pages', PageRoutesLoader::class)
         ->decorate('routing.loader')
@@ -771,7 +795,7 @@ return static function (ContainerConfigurator $container): void {
      */
 
     $services->set('phem.page_cache_tags', PageCacheTags::class)
-        ->args([service('phem.topics'), service('phem.metadata')]);
+        ->args([service('phem.topics'), service('phem.cache_metadata')]);
 
     $services->set('phem.listener.cached_page', CachedPageListener::class)
         ->args([
@@ -800,7 +824,8 @@ return static function (ContainerConfigurator $container): void {
             '$renderer' => service('phem.renderer'),
             '$codec' => service('phem.state_codec'),
             '$urls' => service('phem.page_url_generator'),
-            '$metadata' => service('phem.metadata'),
+            '$caches' => service('phem.cache_metadata'),
+            '$pages' => service('phem.page_metadata'),
             '$paths' => service('phem.path_resolver'),
             '$state' => service('phem.state_accessor'),
             '$url' => service('phem.url_query'),
@@ -829,7 +854,7 @@ return static function (ContainerConfigurator $container): void {
         ->args([service('router')]);
 
     $services->set('phem.header_values', HeaderValues::class)
-        ->args([service('phem.metadata')]);
+        ->args([service('phem.page_metadata'), service('phem.prop_metadata')]);
 
     $services->set('phem.controller.page', PageController::class)
         ->public()
@@ -844,7 +869,7 @@ return static function (ContainerConfigurator $container): void {
      */
 
     $services->set('phem.stateless_page_renderer', StatelessPageRenderer::class)
-        ->args([service('phem.renderer'), service('phem.metadata'), service('phem.path_resolver')]);
+        ->args([service('phem.renderer'), service('phem.page_metadata'), service('phem.path_resolver')]);
 
     $services->set('phem.error_pages', ErrorPages::class)
         ->args([service('phem.manifest')]);
@@ -867,7 +892,7 @@ return static function (ContainerConfigurator $container): void {
             '$logger' => service('logger')->nullOnInvalid(),
             '$charset' => param('kernel.charset'),
             '$context' => service('router.request_context')->nullOnInvalid(),
-            '$metadata' => service('phem.metadata'),
+            '$metadata' => service('phem.page_metadata'),
         ]);
 
     $services->set('phem.listener.source_map', SourceMapListener::class)
@@ -889,7 +914,7 @@ return static function (ContainerConfigurator $container): void {
             '$bound' => service('phem.bound_values'),
             '$state' => service('phem.state_accessor'),
             '$inputs' => service('phem.inputs_comparator'),
-            '$metadata' => service('phem.metadata'),
+            '$metadata' => service('phem.state_metadata'),
             '$check' => null,
             '$validator' => service('phem.state_validator'),
             '$copies' => service('phem.state_copies'),
@@ -952,7 +977,7 @@ return static function (ContainerConfigurator $container): void {
         ->args([
             service('phem.state_codec'),
             service('phem.state_cache'),
-            service('phem.metadata'),
+            service('phem.page_metadata'),
             service('phem.path_resolver'),
             service('phem.header_values'),
         ]);

@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace Phem\Stream;
 
+use Phem\Metadata\BroadcastMetadata;
 use Phem\Metadata\ComponentMetadata;
 
 /**
@@ -31,9 +32,10 @@ final class EntityRefreshes
         Topics $topics,
         BroadcastKeys $keys,
         array $broadcasters = [],
-        ComponentMetadata $metadata = new ComponentMetadata(),
+        BroadcastMetadata $broadcasts = new BroadcastMetadata(),
+        ComponentMetadata $components = new ComponentMetadata(),
     ) {
-        $this->targets = new EntityTargets($topics, $keys, $broadcasters, $metadata->entityBroadcasts(...), $metadata);
+        $this->targets = new EntityTargets($topics, $keys, $broadcasters, $broadcasts->entityBroadcasts(...), $broadcasts, $components);
     }
 
     /**

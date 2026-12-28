@@ -18,7 +18,7 @@ use Phem\Attribute\Validated;
 use Phem\Event;
 use Phem\Handler\HandlerInvoker;
 use Phem\Handler\ValidationMiddleware;
-use Phem\Metadata\ComponentMetadata;
+use Phem\Metadata\StateMetadata;
 use Phem\State\StateAccessor;
 use Phem\State\StateValidator;
 use Phem\Tests\Fixtures\Replies;
@@ -269,7 +269,7 @@ final class StateValidatorTest extends TestCase
         $this->expectException(\LogicException::class);
         $this->expectExceptionMessage('more than one #[State] property of the type Phem\Validation ("billing", "shipping")');
 
-        new ComponentMetadata()->validationProperty(TwoValidationsForm::class);
+        new StateMetadata()->validationProperty(TwoValidationsForm::class);
     }
 
     public function testLiveValidationNeedsTheValidator(): void

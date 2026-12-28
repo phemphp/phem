@@ -16,7 +16,7 @@ namespace Phem\Tests\Runtime;
 use Phem\Binding\PropError;
 use Phem\Http\RouteValues;
 use Phem\Manifest\Manifest;
-use Phem\Metadata\ComponentMetadata;
+use Phem\Metadata\PageMetadata;
 use Phem\Path\EntityFinder;
 use Phem\Path\EntityPathConverter;
 use Phem\Path\PathProp;
@@ -128,7 +128,7 @@ final class PathTest extends TestCase
     {
         self::assertSame('/function-items/{id}', $this->load('FunctionItem')->get('phem_tests_fixtures_pathpages_functionitem')?->getPath());
         self::assertSame(['name' => 'scientist'], $this->load('FunctionMapped')->get('phem_tests_fixtures_pathpages_functionmapped')?->getDefault('_route_mapping'));
-        self::assertSame(['id', 'request'], array_keys((new ComponentMetadata())->pathProps(self::NS.'FunctionItem')), 'the parameters with no route value get no value');
+        self::assertSame(['id', 'request'], array_keys((new PageMetadata())->pathProps(self::NS.'FunctionItem')), 'the parameters with no route value get no value');
         self::assertSame(['id' => 7], self::resolver()->resolve(self::NS.'FunctionItem', ['id' => '7']), 'converted to the type of the parameter');
     }
 
@@ -246,7 +246,7 @@ final class PathTest extends TestCase
 
     public function testAFunctionPageWithNoParametersHasNoPathProps(): void
     {
-        self::assertSame([], (new ComponentMetadata())->pathProps(self::NS.'FunctionPage'));
+        self::assertSame([], (new PageMetadata())->pathProps(self::NS.'FunctionPage'));
     }
 
     public function testPathValuesHaveTheTypesOfTheProps(): void
@@ -347,14 +347,14 @@ final class PathTest extends TestCase
                 return new \DateTimeImmutable((string) $value);
             }
         };
-        $resolver = new PathResolver(new ComponentMetadata(), [$dates, new ScalarPathConverter(), new EntityPathConverter()]);
+        $resolver = new PathResolver(new PageMetadata(), [$dates, new ScalarPathConverter(), new EntityPathConverter()]);
 
         self::assertEquals(['at' => new \DateTimeImmutable('2026-10-16')], $resolver->resolve(ObjectPath::class, ['at' => '2026-10-16']));
     }
 
     private static function resolver(?EntityFinder $finder = null): PathResolver
     {
-        return new PathResolver(new ComponentMetadata(), [new ScalarPathConverter(), new EntityPathConverter($finder)]);
+        return new PathResolver(new PageMetadata(), [new ScalarPathConverter(), new EntityPathConverter($finder)]);
     }
 
     private function load(string $page): RouteCollection

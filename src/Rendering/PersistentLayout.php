@@ -15,7 +15,9 @@ namespace Phem\Rendering;
 
 use Phem\Binding\ComponentName;
 use Phem\Dom\Attributes;
+use Phem\Metadata\CacheMetadata;
 use Phem\Metadata\ComponentMetadata;
+use Phem\Metadata\StateMetadata;
 use Phem\Root;
 use Phem\State\PersistedState;
 use Phem\State\StateAccessor;
@@ -35,7 +37,9 @@ final class PersistentLayout
     public function __construct(
         private readonly PersistedState $persisted,
         private readonly StateAccessor $state = new StateAccessor(),
-        private readonly ComponentMetadata $metadata = new ComponentMetadata(),
+        private readonly CacheMetadata $caches = new CacheMetadata(),
+        private readonly ComponentMetadata $components = new ComponentMetadata(),
+        private readonly StateMetadata $states = new StateMetadata(),
     ) {
     }
 
@@ -48,7 +52,7 @@ final class PersistentLayout
      */
     public function restored(Tree $tree, string $fqcn, ?string $key): ?array
     {
-        if (!$this->metadata->persistent($fqcn) || !$this->keepsState($fqcn)) {
+        if (!$this->components->persistent($fqcn) || !$this->keepsState($fqcn)) {
             return null;
         }
 
@@ -66,7 +70,7 @@ final class PersistentLayout
      */
     public function mark(Tree $tree, Fiber $fiber): string
     {
-        if ($tree->detached || '' === $tree->page || !$this->metadata->persistent($fiber->fqcn)) {
+        if ($tree->detached || '' === $tree->page || !$this->components->persistent($fiber->fqcn)) {
             return '';
         }
 
@@ -88,7 +92,7 @@ final class PersistentLayout
         }
 
         // A shared cache gives the same response to all the visitors: no state of one of them.
-        if (null === $this->metadata->cache($tree->page)) {
+        if (null === $this->caches->cache($tree->page)) {
             $fiber->persist .= ' '.Attributes::attr(self::STATE_ATTRIBUTE, $this->persisted->encode($identity, $state));
         }
 
@@ -102,7 +106,7 @@ final class PersistentLayout
      */
     private function keepsState(string $fqcn): bool
     {
-        return !class_exists($fqcn) || [] === $this->metadata->feedProperties($fqcn);
+        return !class_exists($fqcn) || [] === $this->states->feedProperties($fqcn);
     }
 
     private static function insideRoot(Fiber $fiber): bool

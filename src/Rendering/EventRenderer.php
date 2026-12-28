@@ -23,7 +23,7 @@ use Phem\Handler\HandlerCall;
 use Phem\Listener\HeardEvent;
 use Phem\Listener\ListenerRound;
 use Phem\Listener\ListenerRounds;
-use Phem\Metadata\ComponentMetadata;
+use Phem\Metadata\StateMetadata;
 use Phem\Node;
 use Phem\Reply;
 use Phem\ReplyStream;
@@ -52,7 +52,7 @@ final class EventRenderer
         private readonly BoundValues $bound = new BoundValues(),
         private readonly StateAccessor $state = new StateAccessor(),
         private readonly InputsComparator $inputs = new InputsComparator(),
-        private readonly ComponentMetadata $metadata = new ComponentMetadata(),
+        private readonly StateMetadata $metadata = new StateMetadata(),
         private readonly ?SkippedRenderCheck $check = null,
         private readonly StateValidator $validator = new StateValidator(),
         private readonly StateCopies $copies = new StateCopies(),

@@ -14,6 +14,8 @@ declare(strict_types=1);
 namespace Phem\DependencyInjection;
 
 use Phem\Cache\CacheTagsFormat;
+use Phem\Metadata\BroadcastMetadata;
+use Phem\Metadata\CacheMetadata;
 use Phem\Metadata\ComponentMetadata;
 use Symfony\Component\DependencyInjection\ChildDefinition;
 use Symfony\Component\DependencyInjection\Compiler\CompilerPassInterface;
@@ -38,15 +40,17 @@ final class CachePass implements CompilerPassInterface
         }
 
         $metadata = new ComponentMetadata();
+        $broadcasts = new BroadcastMetadata($metadata);
+        $caches = new CacheMetadata($metadata);
 
         $cached = [];
         $components = [];
         foreach (ManifestNames::of($container) as $name) {
-            if (self::hasCache($metadata, $name)) {
+            if (self::hasCache($caches, $name)) {
                 $cached[] = $name;
             }
 
-            if ($metadata->isComponent($name) && EntityBroadcastPass::hasEntities($metadata, $name)) {
+            if ($metadata->isComponent($name) && EntityBroadcastPass::hasEntities($broadcasts, $name)) {
                 $components[] = $name;
             }
         }
@@ -139,13 +143,13 @@ final class CachePass implements CompilerPassInterface
      *
      * @throws \LogicException when a component has #[Cache], when the maximum age is not positive, or when `on` is not valid
      */
-    private static function hasCache(ComponentMetadata $metadata, string $name): bool
+    private static function hasCache(CacheMetadata $caches, string $name): bool
     {
-        if (null === $metadata->cache($name)) {
+        if (null === $caches->cache($name)) {
             return false;
         }
 
-        $metadata->entityCaches($name);
+        $caches->entityCaches($name);
 
         return true;
     }

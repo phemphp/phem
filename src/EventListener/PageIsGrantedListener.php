@@ -19,13 +19,13 @@ use Phem\Handler\IsGrantedCheck;
 use Phem\Http\EventResponse;
 use Phem\Http\HeaderValues;
 use Phem\Http\RouteValues;
-use Phem\Metadata\ComponentMetadata;
+use Phem\Metadata\PageMetadata;
 use Phem\Path\PathResolver;
+use Phem\Upload\UploadController;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpKernel\Event\ControllerArgumentsEvent;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
-use Phem\Upload\UploadController;
 use Symfony\Component\Security\Http\Attribute\IsGranted;
 
 /**
@@ -49,7 +49,7 @@ final class PageIsGrantedListener
     public function __construct(
         private readonly IsGrantedCheck $check = new IsGrantedCheck(),
         private readonly PathResolver $paths = new PathResolver(),
-        private readonly ComponentMetadata $metadata = new ComponentMetadata(),
+        private readonly PageMetadata $metadata = new PageMetadata(),
         private readonly HeaderValues $headers = new HeaderValues(),
     ) {
     }

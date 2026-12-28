@@ -13,7 +13,7 @@ declare(strict_types=1);
 
 namespace Phem\Http;
 
-use Phem\Metadata\ComponentMetadata;
+use Phem\Metadata\PageMetadata;
 use Phem\Path\PathResolver;
 use Phem\Rendering\Tree;
 use Phem\State\PageState;
@@ -31,7 +31,7 @@ final class EventOpener
     public function __construct(
         private readonly StateCodec $codec,
         private readonly StateCache $cache = new StateCache(),
-        private readonly ComponentMetadata $metadata = new ComponentMetadata(),
+        private readonly PageMetadata $metadata = new PageMetadata(),
         private readonly PathResolver $paths = new PathResolver(),
         private readonly HeaderValues $headers = new HeaderValues(),
     ) {

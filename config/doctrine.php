@@ -42,7 +42,8 @@ return static function (ContainerConfigurator $container): void {
             '$topics' => service('phem.topics'),
             '$keys' => service('phem.broadcast_keys'),
             '$broadcasters' => abstract_arg('the pages and the components with #[Broadcast(on: ...)], set by EntityBroadcastPass'),
-            '$metadata' => service('phem.metadata'),
+            '$broadcasts' => service('phem.broadcast_metadata'),
+            '$components' => service('phem.component_metadata'),
         ]);
 
     $services->set('phem.doctrine.entity_on_check', EntityOnCheck::class)
@@ -65,7 +66,9 @@ return static function (ContainerConfigurator $container): void {
             '$topics' => service('phem.topics'),
             '$keys' => service('phem.broadcast_keys'),
             '$names' => abstract_arg('the pages with #[Cache] and the components with #[Broadcast(on: ...)], set by CachePass'),
-            '$metadata' => service('phem.metadata'),
+            '$broadcasts' => service('phem.broadcast_metadata'),
+            '$caches' => service('phem.cache_metadata'),
+            '$components' => service('phem.component_metadata'),
         ]);
 
     $services->set('phem.cache_purge', CachePurge::class)

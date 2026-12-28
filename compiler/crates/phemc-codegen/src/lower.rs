@@ -610,7 +610,7 @@ impl<'a> Lowerer<'a> {
 
     /// The value of `phem:feed`: the name of a `Feed` property of the class component. Phem sets
     /// a new feed on each new instance, so the property is public, not static, not readonly, not
-    /// promoted and not nullable, and has no attribute (see `ComponentMetadata::feedProperties()`).
+    /// promoted and not nullable, and has no attribute (see `StateMetadata::feedProperties()`).
     fn feed_name(&mut self, value: &AttrValue, span: Span) -> Option<String> {
         let help = "write the name of a `Feed` property: `phem:feed={{ messages }}`";
         let AttrValue::Expr(x) = value else {
@@ -2799,7 +2799,7 @@ fn newlines(n: &Node) -> usize {
     }
 }
 
-/// Why a `Feed` property cannot be a feed (see `ComponentMetadata::feedProperties()`), or None.
+/// Why a `Feed` property cannot be a feed (see `StateMetadata::feedProperties()`), or None.
 fn feed_property_problem(p: &Prop) -> Option<String> {
     let nullable = p.ty.trim().starts_with('?') || p.ty.split('|').any(|t| t.trim().eq_ignore_ascii_case("null"));
     let problem = if !p.is_public {

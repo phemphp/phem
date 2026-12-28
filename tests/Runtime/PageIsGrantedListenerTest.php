@@ -15,7 +15,7 @@ namespace Phem\Tests\Runtime;
 
 use Phem\EventListener\PageIsGrantedListener;
 use Phem\Handler\IsGrantedCheck;
-use Phem\Metadata\ComponentMetadata;
+use Phem\Metadata\PageMetadata;
 use Phem\Path\EntityPathConverter;
 use Phem\Path\PathResolver;
 use Phem\Path\ScalarPathConverter;
@@ -137,7 +137,7 @@ final class PageIsGrantedListenerTest extends TestCase
 
         $request = Request::create($uri, $method, server: $server);
         $request->attributes->add(['_route_params' => $params, '_route_mapping' => $mapping] + $params);
-        $paths = new PathResolver(new ComponentMetadata(), [new ScalarPathConverter(), new EntityPathConverter(new ScientistFinder())]);
+        $paths = new PathResolver(new PageMetadata(), [new ScalarPathConverter(), new EntityPathConverter(new ScientistFinder())]);
 
         return $this->dispatch(new PageIsGrantedListener(new IsGrantedCheck($authorization), $paths), $page, $request);
     }

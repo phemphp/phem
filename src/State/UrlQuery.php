@@ -15,7 +15,7 @@ namespace Phem\State;
 
 use Phem\Attribute\Url;
 use Phem\Binding\ComponentName;
-use Phem\Metadata\ComponentMetadata;
+use Phem\Metadata\StateMetadata;
 use Phem\Rendering\Tree;
 
 /**
@@ -28,7 +28,7 @@ use Phem\Rendering\Tree;
  */
 final class UrlQuery
 {
-    public function __construct(private readonly ComponentMetadata $metadata = new ComponentMetadata())
+    public function __construct(private readonly StateMetadata $metadata = new StateMetadata())
     {
     }
 

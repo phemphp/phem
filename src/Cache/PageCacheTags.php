@@ -14,7 +14,7 @@ declare(strict_types=1);
 namespace Phem\Cache;
 
 use Phem\Attribute\Cache;
-use Phem\Metadata\ComponentMetadata;
+use Phem\Metadata\CacheMetadata;
 use Phem\Rendering\Fiber;
 use Phem\Rendering\Tree;
 use Phem\Stream\Topics;
@@ -34,7 +34,7 @@ final class PageCacheTags
 
     public function __construct(
         private readonly Topics $topics,
-        private readonly ComponentMetadata $metadata = new ComponentMetadata(),
+        private readonly CacheMetadata $metadata = new CacheMetadata(),
     ) {
     }
 

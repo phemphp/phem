@@ -16,7 +16,7 @@ namespace Phem\Tests\Runtime;
 use Phem\Attribute\State;
 use Phem\Feed;
 use Phem\Http\EventPayload;
-use Phem\Metadata\ComponentMetadata;
+use Phem\Metadata\StateMetadata;
 use Phem\Rendering\FeedIdentity;
 use Phem\Rendering\FeedItemToken;
 use Phem\Tests\Fixtures\Chat;
@@ -236,7 +236,7 @@ final class FeedTest extends TestCase
 
     public function testAFeedPropertyIsPublicAndHasNoAttribute(): void
     {
-        $metadata = new ComponentMetadata();
+        $metadata = new StateMetadata();
 
         self::assertSame(['messages'], array_map(static fn (\ReflectionProperty $p): string => $p->getName(), $metadata->feedProperties(FeedComponent::class)));
         self::assertFalse($metadata->mountsEachRender(FeedComponent::class));

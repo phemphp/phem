@@ -15,7 +15,7 @@ namespace Phem\Routing;
 
 use Composer\InstalledVersions;
 use Phem\Manifest\Manifest;
-use Phem\Metadata\ComponentMetadata;
+use Phem\Metadata\PageMetadata;
 use Symfony\Component\Config\Loader\Loader;
 use Symfony\Component\Config\Resource\FileExistenceResource;
 use Symfony\Component\Config\Resource\FileResource;
@@ -36,7 +36,7 @@ final class PageLoader extends Loader
     public function __construct(
         private readonly Manifest $manifest,
         ?string $env = null,
-        ComponentMetadata $metadata = new ComponentMetadata(),
+        PageMetadata $metadata = new PageMetadata(),
     ) {
         parent::__construct($env);
 

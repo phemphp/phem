@@ -26,7 +26,7 @@ use Phem\Doctrine\CachePurgeListener;
 use Phem\Doctrine\DoctrineEntityFinder;
 use Phem\Doctrine\DoctrineObjectIdentifier;
 use Phem\Doctrine\EntityOnCheck;
-use Phem\Metadata\ComponentMetadata;
+use Phem\Metadata\PageMetadata;
 use Phem\Stream\BroadcastKeys;
 use Phem\Stream\PathTopicValues;
 use Phem\Stream\Topics;
@@ -52,7 +52,6 @@ final class CachePurgeListenerTest extends TestCase
 
     private EntityManager $manager;
     private ManagerRegistry $doctrine;
-    private ComponentMetadata $metadata;
     private Topics $topics;
     private BroadcastKeys $keys;
     private MemoryCachePurger $purger;
@@ -69,10 +68,9 @@ final class CachePurgeListenerTest extends TestCase
         $this->doctrine = $doctrine = $this->createStub(ManagerRegistry::class);
         $doctrine->method('getManagerForClass')->willReturnCallback(fn (string $class): ?EntityManager => str_starts_with($class, 'Phem\\Tests\\Fixtures\\Shop\\') ? $this->manager : null);
 
-        $this->metadata = new ComponentMetadata();
         $identifier = new DoctrineObjectIdentifier($doctrine);
-        $this->topics = new Topics($this->metadata, 's3cret', values: new PathTopicValues($this->metadata, $identifier, new DoctrineEntityFinder($doctrine)));
-        $this->keys = new BroadcastKeys('s3cret', $identifier, $this->metadata);
+        $this->topics = new Topics('s3cret', values: new PathTopicValues(new PageMetadata(), $identifier, new DoctrineEntityFinder($doctrine)));
+        $this->keys = new BroadcastKeys('s3cret', $identifier);
         $this->purger = new MemoryCachePurger();
         $this->purge = new CachePurge($this->purger);
 
@@ -229,7 +227,7 @@ final class CachePurgeListenerTest extends TestCase
      */
     private function listen(array $names): void
     {
-        $targets = new CacheTargets($this->topics, $this->keys, $names, $this->metadata);
+        $targets = new CacheTargets($this->topics, $this->keys, $names);
         $this->manager->getEventManager()->addEventListener([Events::onFlush, Events::postFlush], new CachePurgeListener($targets, $this->purge, new EntityOnCheck($this->doctrine)));
     }
 

@@ -13,7 +13,7 @@ declare(strict_types=1);
 
 namespace Phem\DependencyInjection;
 
-use Phem\Metadata\ComponentMetadata;
+use Phem\Metadata\BroadcastMetadata;
 use Symfony\Component\DependencyInjection\Compiler\CompilerPassInterface;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 
@@ -32,7 +32,7 @@ final class EntityBroadcastPass implements CompilerPassInterface
             return;
         }
 
-        $metadata = new ComponentMetadata();
+        $metadata = new BroadcastMetadata();
 
         $broadcasters = [];
         foreach (ManifestNames::of($container) as $name) {
@@ -57,7 +57,7 @@ final class EntityBroadcastPass implements CompilerPassInterface
      *
      * @throws \LogicException when `on` is not valid
      */
-    public static function hasEntities(ComponentMetadata $metadata, string $name): bool
+    public static function hasEntities(BroadcastMetadata $metadata, string $name): bool
     {
         return [] !== $metadata->entityBroadcasts($name);
     }

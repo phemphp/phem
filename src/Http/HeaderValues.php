@@ -13,7 +13,8 @@ declare(strict_types=1);
 
 namespace Phem\Http;
 
-use Phem\Metadata\ComponentMetadata;
+use Phem\Metadata\PageMetadata;
+use Phem\Metadata\PropMetadata;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -24,7 +25,8 @@ use Symfony\Component\HttpFoundation\Response;
 final class HeaderValues
 {
     public function __construct(
-        private readonly ComponentMetadata $metadata = new ComponentMetadata(),
+        private readonly PageMetadata $pages = new PageMetadata(),
+        private readonly PropMetadata $props = new PropMetadata(),
     ) {
     }
 
@@ -33,12 +35,13 @@ final class HeaderValues
      */
     public function resolve(string $page, Request $request): array
     {
-        $props = $this->metadata->headerProps($page);
+        $props = $this->pages->headerProps($page);
         if ([] === $props) {
             return [];
         }
 
-        $properties = $this->metadata->props($page);
+        /** @var class-string $page a page with #[Header] properties is a class */
+        $properties = $this->props->props($page);
 
         $out = [];
         foreach ($props as $name => $header) {
@@ -50,7 +53,7 @@ final class HeaderValues
                 continue;
             }
 
-            // A #[Header] property has a default value (see ComponentMetadata).
+            // A #[Header] property has a default value (see PropMetadata).
             $out[$name] = $request->headers->get($header) ?? $properties[$name]->getDefaultValue();
         }
 
@@ -65,7 +68,7 @@ final class HeaderValues
     {
         // The names of the headers are case-insensitive: `Accept-Language` is `accept-language`.
         $headers = [];
-        foreach ($this->metadata->headerProps($page) as $header) {
+        foreach ($this->pages->headerProps($page) as $header) {
             $headers[strtolower($header)] ??= $header;
         }
 

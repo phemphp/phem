@@ -14,7 +14,7 @@ declare(strict_types=1);
 namespace Phem\Routing;
 
 use Phem\Manifest\Manifest;
-use Phem\Metadata\ComponentMetadata;
+use Phem\Metadata\PageMetadata;
 use Symfony\Component\DependencyInjection\ParameterBag\ParameterBagInterface;
 use Symfony\Component\Routing\Attribute\Route as RouteAttribute;
 use Symfony\Component\Routing\Route;
@@ -38,7 +38,7 @@ final class PageRoutes
 
     public function __construct(
         private readonly Manifest $manifest,
-        ComponentMetadata $metadata = new ComponentMetadata(),
+        PageMetadata $metadata = new PageMetadata(),
         private readonly ?ParameterBagInterface $parameters = null,
         private readonly LoginCheckPaths $logins = new LoginCheckPaths(),
     ) {

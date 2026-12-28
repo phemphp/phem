@@ -16,7 +16,7 @@ namespace Phem\Tests\Runtime;
 use Phem\Attribute\Broadcast;
 use Phem\Attribute\Component;
 use Phem\Handler\ObjectIdentifier;
-use Phem\Metadata\ComponentMetadata;
+use Phem\Metadata\BroadcastMetadata;
 use Phem\Rendering\Fiber;
 use Phem\Stream\BroadcastKeys;
 use Phem\Tests\Fixtures\BroadcastHandlerOfAPage;
@@ -226,7 +226,7 @@ final class BroadcastKeysTest extends TestCase
 
     public function testAComponentWithBroadcastOnAHandlerBroadcasts(): void
     {
-        $metadata = new ComponentMetadata();
+        $metadata = new BroadcastMetadata();
         $component = new #[Component] class {
             #[Broadcast]
             public function like(): void
@@ -247,7 +247,7 @@ final class BroadcastKeysTest extends TestCase
         $this->expectException(\LogicException::class);
         $this->expectExceptionMessage('The method "'.BroadcastingPageWithAHandler::class.'::save()" has #[Broadcast]');
 
-        new ComponentMetadata()->broadcasts(BroadcastingPageWithAHandler::class);
+        new BroadcastMetadata()->broadcasts(BroadcastingPageWithAHandler::class);
     }
 
     public function testAHandlerOfAPageHasNoBroadcast(): void
@@ -255,12 +255,12 @@ final class BroadcastKeysTest extends TestCase
         $this->expectException(\LogicException::class);
         $this->expectExceptionMessage('The method "'.BroadcastHandlerOfAPage::class.'::save()" has #[Broadcast], but "'.BroadcastHandlerOfAPage::class.'" is not a component');
 
-        new ComponentMetadata()->broadcasts(BroadcastHandlerOfAPage::class);
+        new BroadcastMetadata()->broadcasts(BroadcastHandlerOfAPage::class);
     }
 
     public function testAComponentWithHandlersFalseBroadcastsAndItsHandlersDoNotRefreshIt(): void
     {
-        $metadata = new ComponentMetadata();
+        $metadata = new BroadcastMetadata();
         $receiving = new #[Component(), Broadcast(handlers: false)] class {
             public function save(): void
             {
@@ -280,7 +280,7 @@ final class BroadcastKeysTest extends TestCase
         $this->expectException(\LogicException::class);
         $this->expectExceptionMessage('"'.ReceivingComponentWithAHandler::class.'" has #[Broadcast(handlers: false)], so no handler refreshes it, but its method "save()" has #[Broadcast].');
 
-        new ComponentMetadata()->receivesOnly(ReceivingComponentWithAHandler::class);
+        new BroadcastMetadata()->receivesOnly(ReceivingComponentWithAHandler::class);
     }
 
     public function testAPageCannotHaveHandlersFalse(): void
@@ -288,7 +288,7 @@ final class BroadcastKeysTest extends TestCase
         $this->expectException(\LogicException::class);
         $this->expectExceptionMessage('"'.ReceivingPage::class.'" has #[Broadcast(handlers: false)], but it is not a class component');
 
-        new ComponentMetadata()->broadcasts(ReceivingPage::class);
+        new BroadcastMetadata()->broadcasts(ReceivingPage::class);
     }
 
     public function testAClassWithNoComponentCannotHaveHandlersFalse(): void
@@ -296,7 +296,7 @@ final class BroadcastKeysTest extends TestCase
         $this->expectException(\LogicException::class);
         $this->expectExceptionMessage('"'.ReceivingPlainClass::class.'" has #[Broadcast(handlers: false)], but it is not a class component');
 
-        new ComponentMetadata()->broadcasts(ReceivingPlainClass::class);
+        new BroadcastMetadata()->broadcasts(ReceivingPlainClass::class);
     }
 
     public function testAFunctionCannotHaveHandlersFalse(): void
@@ -304,7 +304,7 @@ final class BroadcastKeysTest extends TestCase
         $this->expectException(\LogicException::class);
         $this->expectExceptionMessage('"Phem\Tests\Fixtures\ReceivingWidget" has #[Broadcast(handlers: false)], but it is not a class component');
 
-        new ComponentMetadata()->broadcasts('Phem\Tests\Fixtures\ReceivingWidget');
+        new BroadcastMetadata()->broadcasts('Phem\Tests\Fixtures\ReceivingWidget');
     }
 
     public function testAHandlerMethodCannotHaveHandlersFalse(): void
@@ -312,7 +312,7 @@ final class BroadcastKeysTest extends TestCase
         $this->expectException(\LogicException::class);
         $this->expectExceptionMessage('The method "'.HandlerWithHandlersFalse::class.'::save()" has #[Broadcast(handlers: false)]: only a class component can have the "handlers" argument.');
 
-        new ComponentMetadata()->broadcasts(HandlerWithHandlersFalse::class);
+        new BroadcastMetadata()->broadcasts(HandlerWithHandlersFalse::class);
     }
 
     private static function fiber(Scientist $scientist, Size $size): Fiber

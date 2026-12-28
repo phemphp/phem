@@ -13,7 +13,7 @@ declare(strict_types=1);
 
 namespace Phem\State;
 
-use Phem\Metadata\ComponentMetadata;
+use Phem\Metadata\CacheMetadata;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Session\Session;
 use Symfony\Component\HttpFoundation\Session\SessionInterface;
@@ -47,7 +47,7 @@ final class StateCodec
         private readonly int $maxAge = 3600,
         private readonly bool $bindSession = true,
         private readonly ?\Closure $clock = null,
-        private readonly ComponentMetadata $metadata = new ComponentMetadata(),
+        private readonly CacheMetadata $metadata = new CacheMetadata(),
     ) {
         if ('' === $secret) {
             throw new \InvalidArgumentException('Phem needs a secret to sign the browser state: set APP_SECRET (framework.secret) or the phem.secret option.');

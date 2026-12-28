@@ -13,7 +13,7 @@ declare(strict_types=1);
 
 namespace Phem\State;
 
-use Phem\Metadata\ComponentMetadata;
+use Phem\Metadata\StateMetadata;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
 
@@ -45,7 +45,7 @@ final class PersistedState
     public function __construct(
         private readonly StateCodec $codec,
         private readonly ?RequestStack $requests = null,
-        private readonly ComponentMetadata $metadata = new ComponentMetadata(),
+        private readonly StateMetadata $metadata = new StateMetadata(),
     ) {
     }
 

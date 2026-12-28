@@ -266,7 +266,7 @@ final class PhemBundle extends AbstractBundle
                     // Outside the transaction, inside the rate limit.
                     ->tag('phem.handler_middleware', ['priority' => 50])
                 ->set('phem.data_collector', PhemDataCollector::class)
-                    ->args(['$profile' => service('phem.profile'), '$state' => service('phem.state_accessor'), '$metadata' => service('phem.metadata')])
+                    ->args(['$profile' => service('phem.profile'), '$state' => service('phem.state_accessor'), '$metadata' => service('phem.component_metadata')])
                     ->tag('data_collector', ['id' => 'phem', 'template' => '@Phem/Collector/phem.html.twig', 'priority' => 260])
                 ->get('phem.renderer')
                     ->arg('$profiler', service('phem.profile'));
@@ -327,7 +327,7 @@ final class PhemBundle extends AbstractBundle
             // The #[IsGranted] of a page, for its render and its events, at the priority of the
             // listener of Symfony: before #[RateLimit] and the 103 Early Hints.
             $container->services()->set('phem.listener.page_is_granted', PageIsGrantedListener::class)
-                ->args([service('phem.is_granted_check'), service('phem.path_resolver'), service('phem.metadata'), service('phem.header_values')])
+                ->args([service('phem.is_granted_check'), service('phem.path_resolver'), service('phem.page_metadata'), service('phem.header_values')])
                 ->tag('kernel.event_listener', ['event' => 'kernel.controller_arguments', 'method' => 'onKernelControllerArguments', 'priority' => 20]);
         }
     }

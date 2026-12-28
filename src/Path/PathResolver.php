@@ -15,7 +15,7 @@ namespace Phem\Path;
 
 use Phem\Binding\ComponentName;
 use Phem\Binding\PropError;
-use Phem\Metadata\ComponentMetadata;
+use Phem\Metadata\PageMetadata;
 
 /**
  * The props of a page from its route values: the values of the #[Path] properties (the
@@ -27,7 +27,7 @@ final class PathResolver
      * @param iterable<PathValueConverter> $converters
      */
     public function __construct(
-        private readonly ComponentMetadata $metadata = new ComponentMetadata(),
+        private readonly PageMetadata $metadata = new PageMetadata(),
         private readonly iterable $converters = [new ScalarPathConverter(), new EntityPathConverter()],
     ) {
     }

@@ -14,7 +14,7 @@ declare(strict_types=1);
 namespace Phem\Http;
 
 use Phem\Controller\EventController;
-use Phem\Metadata\ComponentMetadata;
+use Phem\Metadata\PageMetadata;
 use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
 use Symfony\Component\ErrorHandler\ErrorRenderer\ErrorRendererInterface;
@@ -47,7 +47,7 @@ final class ErrorPageRenderer implements ErrorRendererInterface
         private readonly LoggerInterface $logger = new NullLogger(),
         private readonly string $charset = 'UTF-8',
         private readonly ?RequestContext $context = null,
-        private readonly ComponentMetadata $metadata = new ComponentMetadata(),
+        private readonly PageMetadata $metadata = new PageMetadata(),
     ) {
     }
 

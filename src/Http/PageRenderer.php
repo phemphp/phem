@@ -17,7 +17,8 @@ use Phem\Attribute\Header;
 use Phem\BrowserEventDispatcher;
 use Phem\Cache\PageCacheTags;
 use Phem\HotReload\HotPage;
-use Phem\Metadata\ComponentMetadata;
+use Phem\Metadata\CacheMetadata;
+use Phem\Metadata\PageMetadata;
 use Phem\Path\PathResolver;
 use Phem\Rendering\PageRedirect;
 use Phem\Rendering\Renderer;
@@ -48,7 +49,8 @@ final class PageRenderer
         private readonly Renderer $renderer,
         private readonly StateCodec $codec,
         private readonly PageUrlGenerator $urls,
-        private readonly ComponentMetadata $metadata = new ComponentMetadata(),
+        private readonly CacheMetadata $caches = new CacheMetadata(),
+        private readonly PageMetadata $pages = new PageMetadata(),
         private readonly PathResolver $paths = new PathResolver(),
         private readonly StateAccessor $state = new StateAccessor(),
         private readonly UrlQuery $url = new UrlQuery(),
@@ -81,7 +83,7 @@ final class PageRenderer
      */
     public function response(string $page, Request $request): Response
     {
-        $values = array_intersect_key(RouteValues::fromRequest($request), $this->metadata->pathProps($page));
+        $values = array_intersect_key(RouteValues::fromRequest($request), $this->pages->pathProps($page));
 
         try {
             $props = $this->paths->resolve($page, $values);
@@ -100,7 +102,7 @@ final class PageRenderer
             $this->headers->vary($page, $response);
 
             // A page with #[Cache] does not read the session: its events would show on a later page.
-            if (null === $this->metadata->cache(PageName::of($e->redirect->page))) {
+            if (null === $this->caches->cache(PageName::of($e->redirect->page))) {
                 $this->flash?->keep($request, $this->dispatcher->dispatched());
             }
 
@@ -129,7 +131,7 @@ final class PageRenderer
 
         // A page with a persistent component renders the states of the header, also when the
         // request has none: a cache keeps a response for each one. A page with #[Cache] ignores them.
-        if ($tree->persistent && null === $this->metadata->cache($page)) {
+        if ($tree->persistent && null === $this->caches->cache($page)) {
             $response->setVary(PersistedState::HEADER, false);
         }
 
@@ -147,7 +149,7 @@ final class PageRenderer
      */
     private function persistedStates(string $page, Request $request): array
     {
-        if (null === $this->persisted || $request->headers->has(Header::MODAL) || null !== $this->metadata->cache($page)) {
+        if (null === $this->persisted || $request->headers->has(Header::MODAL) || null !== $this->caches->cache($page)) {
             return [];
         }
 
@@ -165,7 +167,7 @@ final class PageRenderer
      */
     private function browserEvents(string $page, Request $request): array
     {
-        if (null !== $this->metadata->cache($page)) {
+        if (null !== $this->caches->cache($page)) {
             return [];
         }
 
@@ -199,7 +201,7 @@ final class PageRenderer
     {
         // A shared cache keeps the shell of the page with the fallbacks, and each browser loads the
         // boundaries with its own event: the data of each user stays out of the cache.
-        if (null !== $this->metadata->cache($page)) {
+        if (null !== $this->caches->cache($page)) {
             return SuspenseLoad::Event;
         }
 

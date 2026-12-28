@@ -21,7 +21,7 @@ use Phem\Handler\HandlerInvoker;
 use Phem\Html;
 use Phem\Manifest\ComponentDefinition;
 use Phem\Manifest\Manifest;
-use Phem\Metadata\ComponentMetadata;
+use Phem\Metadata\StateMetadata;
 use Phem\Node;
 use Phem\Reply;
 use Phem\Root;
@@ -78,7 +78,7 @@ final class Renderer implements ResetInterface
         private readonly iterable $renderers,
         private readonly HandlerInvoker $handlers = new HandlerInvoker(),
         private readonly HandlerFingerprint $fingerprints = new HandlerFingerprint(),
-        private readonly ComponentMetadata $metadata = new ComponentMetadata(),
+        private readonly StateMetadata $metadata = new StateMetadata(),
         private readonly ?RenderProfiler $profiler = null,
         private readonly ContextResolver $contexts = new ContextResolver(),
         private readonly BroadcastKeys $broadcasts = new BroadcastKeys(),

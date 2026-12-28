@@ -19,7 +19,7 @@ use Phem\Binding\PropBinder;
 use Phem\Html;
 use Phem\Manifest\ComponentDefinition;
 use Phem\Manifest\ComponentKind;
-use Phem\Metadata\ComponentMetadata;
+use Phem\Metadata\StateMetadata;
 use Phem\RedirectTo;
 use Phem\State\StateAccessor;
 use Phem\State\UrlQuery;
@@ -39,7 +39,7 @@ final class ClassComponentRenderer implements ComponentRenderer
         private readonly PropBinder $props = new PropBinder(),
         private readonly StateAccessor $state = new StateAccessor(),
         private readonly UrlQuery $url = new UrlQuery(),
-        private readonly ComponentMetadata $metadata = new ComponentMetadata(),
+        private readonly StateMetadata $metadata = new StateMetadata(),
         private readonly ContextResolver $contexts = new ContextResolver(),
         private readonly FeedBinder $feeds = new FeedBinder(),
         private readonly StableIds $ids = new StableIds(),

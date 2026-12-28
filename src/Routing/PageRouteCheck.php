@@ -13,7 +13,7 @@ declare(strict_types=1);
 
 namespace Phem\Routing;
 
-use Phem\Metadata\ComponentMetadata;
+use Phem\Metadata\PageMetadata;
 use Symfony\Component\Routing\Route;
 
 /**
@@ -24,7 +24,7 @@ use Symfony\Component\Routing\Route;
 final class PageRouteCheck
 {
     public function __construct(
-        private readonly ComponentMetadata $metadata = new ComponentMetadata(),
+        private readonly PageMetadata $metadata = new PageMetadata(),
     ) {
     }
 

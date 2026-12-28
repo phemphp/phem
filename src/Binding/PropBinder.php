@@ -15,8 +15,8 @@ namespace Phem\Binding;
 
 use Phem\Html;
 use Phem\LazyHtml;
-use Phem\Metadata\ComponentMetadata;
 use Phem\Metadata\Parameter;
+use Phem\Metadata\PropMetadata;
 
 /**
  * Binds props to the parameters of a function component or to the #[Prop] properties of a
@@ -28,7 +28,7 @@ final class PropBinder
      * @param iterable<PropConverter> $converters
      */
     public function __construct(
-        private readonly ComponentMetadata $metadata = new ComponentMetadata(),
+        private readonly PropMetadata $metadata = new PropMetadata(),
         private readonly iterable $converters = [new HtmlListConverter(), new EnumConverter()],
     ) {
     }

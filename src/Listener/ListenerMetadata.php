@@ -15,7 +15,7 @@ namespace Phem\Listener;
 
 use Phem\Attribute\On;
 use Phem\Attribute\Streamed;
-use Phem\Metadata\ComponentMetadata;
+use Phem\Metadata\StateMetadata;
 
 /**
  * The #[On] attributes of a class component (see Phem\Attribute\On): the ones of the class
@@ -29,7 +29,7 @@ final class ListenerMetadata
     private array $listeners = [];
 
     public function __construct(
-        private readonly ComponentMetadata $metadata = new ComponentMetadata(),
+        private readonly StateMetadata $metadata = new StateMetadata(),
     ) {
     }
 

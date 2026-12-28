@@ -15,7 +15,7 @@ namespace Phem\Tests\Runtime;
 
 use Phem\Attribute\State;
 use Phem\Attribute\Url;
-use Phem\Metadata\ComponentMetadata;
+use Phem\Metadata\StateMetadata;
 use Phem\State\StateCodec;
 use Phem\State\StateJson;
 use Phem\State\UrlQuery;
@@ -262,7 +262,7 @@ final class UrlTest extends TestCase
     public function testAUrlPropertyMustBeState(): void
     {
         $this->expectExceptionMessage('must be a #[State] property');
-        (new ComponentMetadata())->urlProperties((new class {
+        (new StateMetadata())->urlProperties((new class {
             #[Url] public string $q = '';
         })::class);
     }
@@ -270,7 +270,7 @@ final class UrlTest extends TestCase
     public function testTheQueryKeyHasOnlySafeCharacters(): void
     {
         $this->expectExceptionMessage('The query key "a.b"');
-        (new ComponentMetadata())->urlProperties((new class {
+        (new StateMetadata())->urlProperties((new class {
             #[State, Url(as: 'a.b')] public string $q = '';
         })::class);
     }
@@ -278,7 +278,7 @@ final class UrlTest extends TestCase
     public function testTheTypeFitsAQueryString(): void
     {
         $this->expectExceptionMessage('must be a string, an int, a float, a bool, a backed enum, or an array of them');
-        (new ComponentMetadata())->urlProperties((new class {
+        (new StateMetadata())->urlProperties((new class {
             #[State, Url] public ?\DateTimeImmutable $at = null;
         })::class);
     }
@@ -286,14 +286,14 @@ final class UrlTest extends TestCase
     public function testTheExceptValueFitsTheType(): void
     {
         $this->expectExceptionMessage('The "except" value of the #[Url] property "page" of');
-        (new ComponentMetadata())->urlProperties((new class {
+        (new StateMetadata())->urlProperties((new class {
             #[State, Url(except: 'first')] public int $page = 1;
         })::class);
     }
 
     public function testTheExceptValueCanBeAnEnum(): void
     {
-        $properties = (new ComponentMetadata())->urlProperties((new class {
+        $properties = (new StateMetadata())->urlProperties((new class {
             #[State, Url(except: Size::Large)] public ?Size $size = null;
         })::class);
 
@@ -302,7 +302,7 @@ final class UrlTest extends TestCase
 
     public function testTheExceptValueCanBeAnArrayWithKeys(): void
     {
-        $properties = (new ComponentMetadata())->urlProperties((new class {
+        $properties = (new StateMetadata())->urlProperties((new class {
             /** @var array<string, string> */
             #[State, Url(except: ['status' => 'all'])] public array $filters;
         })::class);
@@ -319,7 +319,7 @@ final class UrlTest extends TestCase
     public function testTwoPropertiesCannotHaveTheSameKey(): void
     {
         $this->expectExceptionMessage('have the same query key "q"');
-        (new ComponentMetadata())->urlProperties((new class {
+        (new StateMetadata())->urlProperties((new class {
             #[State, Url] public string $q = '';
             #[State, Url(as: 'q')] public string $query = '';
         })::class);
@@ -327,7 +327,7 @@ final class UrlTest extends TestCase
 
     public function testTheMetadataHasTheKeysAndOptions(): void
     {
-        $properties = (new ComponentMetadata())->urlProperties((new class {
+        $properties = (new StateMetadata())->urlProperties((new class {
             #[State, Url(as: 'q', history: true)] public string $query = '';
             #[State, Url] public Size $size = Size::Small;
             #[State] public int $other = 0;

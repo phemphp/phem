@@ -13,7 +13,7 @@ declare(strict_types=1);
 
 namespace Phem\Rendering;
 
-use Phem\Metadata\ComponentMetadata;
+use Phem\Metadata\StateMetadata;
 use Phem\State\TreeShape;
 
 /**
@@ -31,7 +31,7 @@ final class UpdateScope implements RenderScope
         private readonly array $dirty,
         private readonly TreeShape $before,
         private readonly InputsComparator $inputs,
-        private readonly ComponentMetadata $metadata = new ComponentMetadata(),
+        private readonly StateMetadata $metadata = new StateMetadata(),
     ) {
     }
 

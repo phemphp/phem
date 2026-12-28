@@ -24,7 +24,7 @@ use Phem\Doctrine\DoctrineObjectIdentifier;
 use Phem\Doctrine\EntityBroadcastListener;
 use Phem\Doctrine\EntityOnCheck;
 use Phem\Manifest\Manifest;
-use Phem\Metadata\ComponentMetadata;
+use Phem\Metadata\PageMetadata;
 use Phem\Rendering\MarkupResolver;
 use Phem\Rendering\Renderer;
 use Phem\Stream\BroadcastKeys;
@@ -76,16 +76,15 @@ final class EntityBroadcastListenerTest extends TestCase
         $this->doctrine = $doctrine = $this->createStub(ManagerRegistry::class);
         $doctrine->method('getManagerForClass')->willReturnCallback(fn (string $class): ?EntityManager => str_starts_with($class, 'Phem\\Tests\\Fixtures\\Shop\\') ? $this->manager : null);
 
-        $metadata = new ComponentMetadata();
         $identifier = new DoctrineObjectIdentifier($doctrine);
-        $this->topics = new Topics($metadata, 's3cret', values: new PathTopicValues($metadata, $identifier, new DoctrineEntityFinder($doctrine)));
-        $this->keys = new BroadcastKeys('s3cret', $identifier, $metadata);
+        $this->topics = new Topics('s3cret', values: new PathTopicValues(new PageMetadata(), $identifier, new DoctrineEntityFinder($doctrine)));
+        $this->keys = new BroadcastKeys('s3cret', $identifier);
         $this->publisher = new MemoryPublisher();
         $this->sender = new SenderToken();
         $this->streams = new Streams(new Renderer(new Manifest(sys_get_temp_dir().'/phem-no-build'), new MarkupResolver(new Environment(new ArrayLoader())), []), $this->publisher, $this->topics, false, $this->keys, $this->sender);
 
         $broadcasters = [ShopOrderPage::class, ShopOrdersPage::class, ShopTwoPathPage::class, ShopAlerts::class, ShopLineItem::class, ShopOrderBadge::class];
-        $listener = new EntityBroadcastListener(new EntityRefreshes($this->streams, $this->topics, $this->keys, $broadcasters, $metadata), new EntityOnCheck($doctrine), $this->sender);
+        $listener = new EntityBroadcastListener(new EntityRefreshes($this->streams, $this->topics, $this->keys, $broadcasters), new EntityOnCheck($doctrine), $this->sender);
         $this->manager->getEventManager()->addEventListener([Events::onFlush, Events::postFlush], $listener);
     }
 

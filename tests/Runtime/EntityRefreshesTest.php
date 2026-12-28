@@ -15,7 +15,8 @@ namespace Phem\Tests\Runtime;
 
 use Phem\Handler\ObjectIdentifier;
 use Phem\Manifest\Manifest;
-use Phem\Metadata\ComponentMetadata;
+use Phem\Metadata\BroadcastMetadata;
+use Phem\Metadata\PageMetadata;
 use Phem\Path\EntityFinder;
 use Phem\Rendering\Fiber;
 use Phem\Rendering\MarkupResolver;
@@ -64,12 +65,11 @@ final class EntityRefreshesTest extends TestCase
 
     protected function setUp(): void
     {
-        $metadata = new ComponentMetadata();
-        $this->topics = new Topics($metadata, 's3cret', values: new PathTopicValues($metadata, self::identifier(), self::finder()));
-        $this->keys = new BroadcastKeys('s3cret', self::identifier(), $metadata);
+        $this->topics = new Topics('s3cret', values: new PathTopicValues(new PageMetadata(), self::identifier(), self::finder()));
+        $this->keys = new BroadcastKeys('s3cret', self::identifier());
         $this->publisher = new MemoryPublisher();
         $this->streams = new Streams(new Renderer(new Manifest(sys_get_temp_dir().'/phem-no-build'), new MarkupResolver(new Environment(new ArrayLoader())), []), $this->publisher, $this->topics, false, $this->keys);
-        $this->refreshes = new EntityRefreshes($this->streams, $this->topics, $this->keys, self::BROADCASTERS, $metadata);
+        $this->refreshes = new EntityRefreshes($this->streams, $this->topics, $this->keys, self::BROADCASTERS);
     }
 
     public function testAnEntityRefreshesTheUrlOfItsPathPropAndTheInstancesOfItsKeyProp(): void
@@ -153,9 +153,8 @@ final class EntityRefreshesTest extends TestCase
         $page = 'Phem\\Tests\\Fixtures\\ShopOrderFunctionPage';
         $routes = new RouteCollection();
         $routes->add('order', new Route('/orders/{order}', ['_phem_page' => $page]));
-        $metadata = new ComponentMetadata();
-        $topics = new Topics($metadata, 's3cret', new PageRouteValues(new Router(new ClosureLoader(), static fn (): RouteCollection => $routes)), new PathTopicValues($metadata, self::identifier(), self::finder()));
-        $refreshes = new EntityRefreshes($this->streams, $topics, $this->keys, [$page], $metadata);
+        $topics = new Topics('s3cret', new PageRouteValues(new Router(new ClosureLoader(), static fn (): RouteCollection => $routes)), new PathTopicValues(new PageMetadata(), self::identifier(), self::finder()));
+        $refreshes = new EntityRefreshes($this->streams, $topics, $this->keys, [$page]);
 
         $targets = $refreshes->of(new EntityChange(new ShopTag('urgent')));
 
@@ -192,9 +191,9 @@ final class EntityRefreshesTest extends TestCase
 
     public function testTheEntitiesOfOnHaveTheirFields(): void
     {
-        self::assertSame([ShopOrder::class => ['status', 'tags'], ShopOrderLine::class => []], new ComponentMetadata()->entityBroadcasts(ShopAlerts::class));
-        self::assertSame([ShopOrder::class => []], new ComponentMetadata()->entityBroadcasts(ShopOrdersPage::class));
-        self::assertSame([], new ComponentMetadata()->entityBroadcasts(\stdClass::class));
+        self::assertSame([ShopOrder::class => ['status', 'tags'], ShopOrderLine::class => []], new BroadcastMetadata()->entityBroadcasts(ShopAlerts::class));
+        self::assertSame([ShopOrder::class => []], new BroadcastMetadata()->entityBroadcasts(ShopOrdersPage::class));
+        self::assertSame([], new BroadcastMetadata()->entityBroadcasts(\stdClass::class));
     }
 
     public function testAHandlerHasNoEntities(): void
@@ -202,7 +201,7 @@ final class EntityRefreshesTest extends TestCase
         $this->expectException(\LogicException::class);
         $this->expectExceptionMessage('The method "'.EntitiesOnAHandler::class.'::save()" has #[Broadcast(on: ...)]: only a page or a component can have the "on" argument.');
 
-        new ComponentMetadata()->broadcasts(EntitiesOnAHandler::class);
+        new BroadcastMetadata()->broadcasts(EntitiesOnAHandler::class);
     }
 
     public function testAnEntityOfOnExists(): void
@@ -210,7 +209,7 @@ final class EntityRefreshesTest extends TestCase
         $this->expectException(\LogicException::class);
         $this->expectExceptionMessage('"'.UnknownBroadcastEntity::class.'" has #[Broadcast(on: ...)] with the class "App\NoSuchEntity", which does not exist.');
 
-        new ComponentMetadata()->entityBroadcasts(UnknownBroadcastEntity::class);
+        new BroadcastMetadata()->entityBroadcasts(UnknownBroadcastEntity::class);
     }
 
     public function testTheFieldsOfAnEntityAreAList(): void
@@ -218,7 +217,7 @@ final class EntityRefreshesTest extends TestCase
         $this->expectException(\LogicException::class);
         $this->expectExceptionMessage('The "on" argument of #[Broadcast] is a class, a list of classes, or a class with a list of its fields');
 
-        new ComponentMetadata()->entityBroadcasts(BroadcastFieldsNotAList::class);
+        new BroadcastMetadata()->entityBroadcasts(BroadcastFieldsNotAList::class);
     }
 
     /** @return array{0: string, 1: ?string} */

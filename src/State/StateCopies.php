@@ -13,7 +13,7 @@ declare(strict_types=1);
 
 namespace Phem\State;
 
-use Phem\Metadata\ComponentMetadata;
+use Phem\Metadata\StateMetadata;
 use Phem\Rendering\Tree;
 
 /**
@@ -23,7 +23,7 @@ use Phem\Rendering\Tree;
 final class StateCopies
 {
     public function __construct(
-        private readonly ComponentMetadata $metadata = new ComponentMetadata(),
+        private readonly StateMetadata $metadata = new StateMetadata(),
         private readonly StateObjects $objects = new StateObjects(),
     ) {
     }

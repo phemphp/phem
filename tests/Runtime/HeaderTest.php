@@ -15,7 +15,7 @@ namespace Phem\Tests\Runtime;
 
 use Phem\Binding\PropError;
 use Phem\Http\HeaderValues;
-use Phem\Metadata\ComponentMetadata;
+use Phem\Metadata\PropMetadata;
 use Phem\Tests\Fixtures\HeaderPages\AlsoAPath;
 use Phem\Tests\Fixtures\HeaderPages\Defaults;
 use Phem\Tests\Fixtures\HeaderPages\IntType;
@@ -116,7 +116,7 @@ final class HeaderTest extends TestCase
         $this->expectExceptionMessage($message);
 
         // The props of a component, which no request reads.
-        (new ComponentMetadata())->props($class);
+        (new PropMetadata())->props($class);
     }
 
     /**

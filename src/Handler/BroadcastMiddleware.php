@@ -14,7 +14,7 @@ declare(strict_types=1);
 namespace Phem\Handler;
 
 use Phem\Event;
-use Phem\Metadata\ComponentMetadata;
+use Phem\Metadata\BroadcastMetadata;
 use Phem\Rendering\Renderer;
 use Phem\Reply;
 use Phem\Stream\BroadcastKeys;
@@ -30,7 +30,7 @@ final class BroadcastMiddleware implements HandlerMiddleware
         private readonly Streams $streams,
         private readonly Renderer $renderer,
         private readonly BroadcastKeys $keys = new BroadcastKeys(),
-        private readonly ComponentMetadata $metadata = new ComponentMetadata(),
+        private readonly BroadcastMetadata $metadata = new BroadcastMetadata(),
     ) {
     }
 

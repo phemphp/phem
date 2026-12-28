@@ -16,8 +16,11 @@ namespace Phem\Stream;
 use Phem\Attribute\Broadcast;
 use Phem\Attribute\BroadcastKey;
 use Phem\Handler\ObjectIdentifier;
+use Phem\Metadata\BroadcastMetadata;
 use Phem\Metadata\ComponentMetadata;
 use Phem\Metadata\Parameter;
+use Phem\Metadata\PropMetadata;
+use Phem\Metadata\StateMetadata;
 use Phem\Rendering\Fiber;
 
 /**
@@ -45,7 +48,10 @@ final class BroadcastKeys
     public function __construct(
         private readonly string $secret = '',
         private readonly ?ObjectIdentifier $objects = null,
-        private readonly ComponentMetadata $metadata = new ComponentMetadata(),
+        private readonly BroadcastMetadata $broadcastMetadata = new BroadcastMetadata(),
+        private readonly ComponentMetadata $componentMetadata = new ComponentMetadata(),
+        private readonly PropMetadata $propMetadata = new PropMetadata(),
+        private readonly StateMetadata $stateMetadata = new StateMetadata(),
     ) {
         $this->values = new NameValues($objects);
     }
@@ -59,7 +65,7 @@ final class BroadcastKeys
     public function ofFiber(Fiber $fiber): array
     {
         $keys = [];
-        foreach ([$fiber->fqcn, $this->metadata->replaces($fiber->fqcn)] as $component) {
+        foreach ([$fiber->fqcn, $this->componentMetadata->replaces($fiber->fqcn)] as $component) {
             if (null === $component || null === $props = $this->props($component)) {
                 continue;
             }
@@ -74,7 +80,7 @@ final class BroadcastKeys
             $keys[] = $this->instance($component, $values);
 
             // One entity selects the instances of a component with more key props.
-            if (\count($values) > 1 && [] !== $this->metadata->entityBroadcasts($component)) {
+            if (\count($values) > 1 && [] !== $this->broadcastMetadata->entityBroadcasts($component)) {
                 foreach ($values as $name => $value) {
                     if (\is_object($value) && null !== $this->objects?->identify($value)) {
                         $keys[] = $this->instance($component, [$name => $value]);
@@ -137,10 +143,10 @@ final class BroadcastKeys
     private function defaultOf(string $component, string $name): mixed
     {
         if (\function_exists($component)) {
-            return ($this->metadata->parameters($component)[$name] ?? null)?->default;
+            return ($this->propMetadata->parameters($component)[$name] ?? null)?->default;
         }
 
-        $property = class_exists($component) ? $this->metadata->props($component)[$name] ?? null : null;
+        $property = class_exists($component) ? $this->propMetadata->props($component)[$name] ?? null : null;
 
         return null !== $property && $property->hasDefaultValue() ? $property->getDefaultValue() : null;
     }
@@ -202,8 +208,8 @@ final class BroadcastKeys
         }
 
         // A page has no instances on other pages: it has no key.
-        $keys = $this->metadata->broadcastKeys($component);
-        $keyed = $this->metadata->isComponent($component) && $this->metadata->broadcasts($component);
+        $keys = $this->broadcastMetadata->broadcastKeys($component);
+        $keyed = $this->componentMetadata->isComponent($component) && $this->broadcastMetadata->broadcasts($component);
 
         if ([] !== $keys && !$keyed) {
             throw new \LogicException(\sprintf('The prop "%s" of "%s" has #[%s], but only a component with #[%s] has keys: add #[Broadcast] to the component or to its handlers, or remove #[BroadcastKey].', $keys[0], $component, BroadcastKey::class, Broadcast::class));
@@ -219,7 +225,7 @@ final class BroadcastKeys
             return $this->props[$component] = $keys;
         }
 
-        $props = array_filter($this->metadata->parameters($component), static fn (Parameter $p): bool => !$p->context && !$p->stableId);
+        $props = array_filter($this->propMetadata->parameters($component), static fn (Parameter $p): bool => !$p->context && !$p->stableId);
         if ([] !== $other = array_diff($keys, array_keys($props))) {
             throw new \LogicException(\sprintf('The parameter "%s" of the component "%s" has #[%s], but it is not a prop: a function component gets its key from the props of its parent.', reset($other), $component, BroadcastKey::class));
         }
@@ -238,12 +244,12 @@ final class BroadcastKeys
      */
     private function checkProperties(string $component, array $keys): void
     {
-        $states = array_map(static fn (\ReflectionProperty $p): string => $p->getName(), $this->metadata->stateProperties($component));
+        $states = array_map(static fn (\ReflectionProperty $p): string => $p->getName(), $this->stateMetadata->stateProperties($component));
         if ([] === $states) {
             return;
         }
 
-        $kept = [...array_keys($this->metadata->props($component)), ...$states];
+        $kept = [...array_keys($this->propMetadata->props($component)), ...$states];
         if ([] !== $other = array_diff($keys, $kept)) {
             throw new \LogicException(\sprintf('The property "%s" of the component "%s" has #[%s], but the component has #[State]: its mount() runs only at the first render, so the property has no value in the next events. Put #[Prop] or #[State] on the property.', reset($other), $component, BroadcastKey::class));
         }

@@ -13,7 +13,7 @@ declare(strict_types=1);
 
 namespace Phem\Rendering;
 
-use Phem\Metadata\ComponentMetadata;
+use Phem\Metadata\StateMetadata;
 use Phem\Validation;
 
 /**
@@ -23,7 +23,7 @@ use Phem\Validation;
 final class FieldErrors
 {
     public function __construct(
-        private readonly ComponentMetadata $metadata = new ComponentMetadata(),
+        private readonly StateMetadata $metadata = new StateMetadata(),
     ) {
     }
 

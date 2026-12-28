@@ -14,7 +14,10 @@ declare(strict_types=1);
 namespace Phem\Stream;
 
 use Phem\Attribute\Broadcast;
+use Phem\Metadata\BroadcastMetadata;
+use Phem\Metadata\CacheMetadata;
 use Phem\Metadata\ComponentMetadata;
+use Phem\Metadata\PageMetadata;
 use Phem\Routing\PageRouteValues;
 use Symfony\Contracts\Service\ResetInterface;
 
@@ -43,12 +46,15 @@ final class Topics implements ResetInterface
      *                                     entities by default)
      */
     public function __construct(
-        private readonly ComponentMetadata $metadata = new ComponentMetadata(),
         private readonly string $secret = '',
         private readonly ?PageRouteValues $routes = null,
         ?PathTopicValues $values = null,
+        private readonly BroadcastMetadata $broadcasts = new BroadcastMetadata(),
+        private readonly CacheMetadata $caches = new CacheMetadata(),
+        private readonly ComponentMetadata $components = new ComponentMetadata(),
+        private readonly PageMetadata $pages = new PageMetadata(),
     ) {
-        $this->values = $values ?? new PathTopicValues($metadata);
+        $this->values = $values ?? new PathTopicValues($pages);
     }
 
     /**
@@ -78,7 +84,7 @@ final class Topics implements ResetInterface
     {
         $topics = [];
         if ($this->broadcasts($page)) {
-            $topics = $this->pageTopics($page, $values, $props, fn (): bool => [] !== $this->metadata->entityBroadcasts($page));
+            $topics = $this->pageTopics($page, $values, $props, fn (): bool => [] !== $this->broadcasts->entityBroadcasts($page));
             $topics[] = self::EVERYWHERE;
         }
 
@@ -102,7 +108,7 @@ final class Topics implements ResetInterface
      */
     public function ofCachedPage(string $page, array $values, array $components = [], array $props = []): array
     {
-        $entities = fn (): bool => [] !== $this->metadata->entityBroadcasts($page) || [] !== $this->metadata->entityCaches($page);
+        $entities = fn (): bool => [] !== $this->broadcasts->entityBroadcasts($page) || [] !== $this->caches->entityCaches($page);
         $topics = $this->pageTopics($page, $values, $props, $entities);
 
         foreach ($components as $component) {
@@ -125,8 +131,8 @@ final class Topics implements ResetInterface
         $components = [];
         foreach ($names as $name) {
             // A replacement gets the streams to the component that it replaces too.
-            foreach ([$name, $this->metadata->replaces($name)] as $component) {
-                if (null !== $component && $this->broadcasts($component) && $this->metadata->isComponent($component)) {
+            foreach ([$name, $this->components->replaces($name)] as $component) {
+                if (null !== $component && $this->broadcasts($component) && $this->components->isComponent($component)) {
                     $components[$component] = $component;
                 }
             }
@@ -149,7 +155,7 @@ final class Topics implements ResetInterface
             throw new \LogicException(\sprintf('The streams go to the pages with #[Broadcast], but "%s" has no #[%s] attribute.', $page, Broadcast::class));
         }
 
-        if ($this->metadata->isComponent($page)) {
+        if ($this->components->isComponent($page)) {
             throw new \LogicException(\sprintf('"%s" is a component, not a page: use Streams::toComponent().', $page));
         }
 
@@ -204,7 +210,7 @@ final class Topics implements ResetInterface
             throw new \LogicException(\sprintf('The streams go to the components with #[Broadcast], but "%s" has no #[%s] attribute on it or on a handler.', $component, Broadcast::class));
         }
 
-        if (!$this->metadata->isComponent($component)) {
+        if (!$this->components->isComponent($component)) {
             throw new \LogicException(\sprintf('"%s" is not a component (a #[Component] with no #[Page]): use Streams::toPage() for a page.', $component));
         }
 
@@ -212,11 +218,11 @@ final class Topics implements ResetInterface
     }
 
     /**
-     * Whether a page or a component has #[Broadcast] (see ComponentMetadata::broadcasts()).
+     * Whether a page or a component has #[Broadcast] (see BroadcastMetadata::broadcasts()).
      */
     public function broadcasts(string $name): bool
     {
-        return $this->metadata->broadcasts($name);
+        return $this->broadcasts->broadcasts($name);
     }
 
     /**
@@ -229,7 +235,7 @@ final class Topics implements ResetInterface
      */
     public function paths(string $page): array
     {
-        $paths = $this->metadata->pathProps($page);
+        $paths = $this->pages->pathProps($page);
         if (null === $this->routes) {
             return $paths;
         }

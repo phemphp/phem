@@ -20,7 +20,7 @@ use Phem\DependencyInjection\TestStreamConnectionPass;
 use Phem\Handler\ObjectIdentifier;
 use Phem\Http\FeedStreams;
 use Phem\Listener\HeardEvents;
-use Phem\Metadata\ComponentMetadata;
+use Phem\Metadata\StateMetadata;
 use Phem\Path\EntityFinder;
 use Phem\Rendering\EventRenderer;
 use Phem\Rendering\FeedIdentity;
@@ -104,7 +104,7 @@ trait InteractsWithPhem
         $accessor = $container->get('phem.state_accessor');
         $codec = $container->get('phem.state_codec');
         $dispatcher = $container->get('phem.browser_event_dispatcher');
-        $metadata = $container->get('phem.metadata');
+        $metadata = $container->get('phem.state_metadata');
         $events = $container->get('phem.event_renderer');
         $identity = $container->get('phem.feed_identity');
         $uploads = $container->get('phem.controller.upload');
@@ -112,7 +112,7 @@ trait InteractsWithPhem
         $identifier = $container->has('phem.object_identifier') ? $container->get('phem.object_identifier') : null;
         $finder = $container->has('phem.entity_finder') ? $container->get('phem.entity_finder') : null;
         $heard = $container->get('phem.heard_events');
-        \assert($renderer instanceof Renderer && $accessor instanceof StateAccessor && $codec instanceof StateCodec && $dispatcher instanceof BrowserEventDispatcher && $metadata instanceof ComponentMetadata && $events instanceof EventRenderer && $identity instanceof FeedIdentity && $heard instanceof HeardEvents);
+        \assert($renderer instanceof Renderer && $accessor instanceof StateAccessor && $codec instanceof StateCodec && $dispatcher instanceof BrowserEventDispatcher && $metadata instanceof StateMetadata && $events instanceof EventRenderer && $identity instanceof FeedIdentity && $heard instanceof HeardEvents);
 
         $token = null !== $user ? $this->phemLogin()->token($user, $firewall) : null;
 

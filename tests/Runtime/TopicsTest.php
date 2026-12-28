@@ -14,7 +14,7 @@ declare(strict_types=1);
 namespace Phem\Tests\Runtime;
 
 use Phem\Handler\ObjectIdentifier;
-use Phem\Metadata\ComponentMetadata;
+use Phem\Metadata\PageMetadata;
 use Phem\Path\EntityFinder;
 use Phem\Routing\PageRouteValues;
 use Phem\Stream\PathTopicValues;
@@ -268,7 +268,7 @@ final class TopicsTest extends TestCase
                 };
             }
         };
-        $topics = new Topics(values: new PathTopicValues(new ComponentMetadata(), $identifier));
+        $topics = new Topics(values: new PathTopicValues(new PageMetadata(), $identifier));
         $line = new ShopOrderLine(self::order(42), 3);
 
         $url = 'phem:'.ShopLinePage::class.'?line%5Bn%5D=3&line%5Border%5D%5Bid%5D=42';
@@ -349,7 +349,7 @@ final class TopicsTest extends TestCase
             }
         };
 
-        return new Topics(values: new PathTopicValues(new ComponentMetadata(), $identifier, $finder));
+        return new Topics(values: new PathTopicValues(new PageMetadata(), $identifier, $finder));
     }
 
     private static function order(int $id): ShopOrder

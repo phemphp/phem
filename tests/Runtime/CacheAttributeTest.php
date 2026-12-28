@@ -15,7 +15,8 @@ namespace Phem\Tests\Runtime;
 
 use Phem\Attribute\Broadcast;
 use Phem\Attribute\Cache;
-use Phem\Metadata\ComponentMetadata;
+use Phem\Metadata\BroadcastMetadata;
+use Phem\Metadata\CacheMetadata;
 use Phem\Tests\Fixtures\CachedComponent;
 use Phem\Tests\Fixtures\Shop\ShopOrder;
 use Phem\Tests\Fixtures\Shop\ShopOrderLine;
@@ -82,7 +83,7 @@ final class CacheAttributeTest extends TestCase
 
     public function testTheCacheOfAPage(): void
     {
-        $metadata = new ComponentMetadata();
+        $metadata = new CacheMetadata();
 
         self::assertSame(60, $metadata->cache(ShopCachedOrderPage::class)?->maxAge);
         self::assertSame(60, $metadata->cache('Phem\\Tests\\Fixtures\\ShopCachedFunctionPage')?->maxAge);
@@ -92,12 +93,12 @@ final class CacheAttributeTest extends TestCase
 
     public function testTheEntitiesOfTheCacheOfAPage(): void
     {
-        $metadata = new ComponentMetadata();
+        $metadata = new CacheMetadata();
 
         self::assertSame([ShopOrder::class => [], ShopOrderLine::class => []], $metadata->entityCaches(ShopCachedOrderPage::class));
         self::assertSame([ShopOrder::class => ['status']], $metadata->entityCaches(ShopCachedStatusPage::class));
         self::assertSame([], $metadata->entityCaches(ShopCachedTagsPage::class), 'only #[Cache(on: ...)]');
-        self::assertSame([ShopTag::class => []], $metadata->entityBroadcasts(ShopCachedTagsPage::class));
+        self::assertSame([ShopTag::class => []], new BroadcastMetadata()->entityBroadcasts(ShopCachedTagsPage::class));
         self::assertSame([], $metadata->entityCaches(ShopOrderPage::class), 'no #[Cache]');
     }
 
@@ -106,7 +107,7 @@ final class CacheAttributeTest extends TestCase
         $this->expectException(\LogicException::class);
         $this->expectExceptionMessage('"'.ShopCachedMissingPage::class.'" has #[Cache(on: ...)] with the class "App\Entity\Nothing", which does not exist.');
 
-        new ComponentMetadata()->entityCaches(ShopCachedMissingPage::class);
+        new CacheMetadata()->entityCaches(ShopCachedMissingPage::class);
     }
 
     public function testAComponentHasNoCache(): void
@@ -114,6 +115,6 @@ final class CacheAttributeTest extends TestCase
         $this->expectException(\LogicException::class);
         $this->expectExceptionMessage('"'.CachedComponent::class.'" has #[Cache], but it is a component: a shared cache keeps the response of a page.');
 
-        new ComponentMetadata()->cache(CachedComponent::class);
+        new CacheMetadata()->cache(CachedComponent::class);
     }
 }

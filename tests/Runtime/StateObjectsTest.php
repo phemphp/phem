@@ -15,7 +15,7 @@ namespace Phem\Tests\Runtime;
 
 use Phem\Attribute\State;
 use Phem\Handler\ObjectIdentifier;
-use Phem\Metadata\ComponentMetadata;
+use Phem\Metadata\StateMetadata;
 use Phem\State\StateAccessor;
 use Phem\State\StateObjects;
 use Phem\State\StateRoundTrip;
@@ -53,7 +53,7 @@ final class StateObjectsTest extends TestCase
         self::assertNull(StateObjects::classOf($types->getProperty('validation')->getType()), 'a StateValue');
         self::assertNull(StateObjects::classOf($types->getProperty('name')->getType()));
         self::assertNull(StateObjects::classOf($types->getProperty('any')->getType()));
-        self::assertSame(['draft', 'date'], array_map(static fn (array $o): string => $o[0]->getName(), new ComponentMetadata()->stateObjects(TypedState::class)));
+        self::assertSame(['draft', 'date'], array_map(static fn (array $o): string => $o[0]->getName(), new StateMetadata()->stateObjects(TypedState::class)));
     }
 
     public function testTheStateRestoresAnObject(): void
@@ -358,7 +358,7 @@ final class StateObjectsTest extends TestCase
     public function testAChangeInPlaceValidatesAgain(): void
     {
         $state = self::accessor();
-        $validator = new StateValidator(SymfonyValidation::createValidatorBuilder()->enableAttributeMapping()->getValidator(), new ComponentMetadata(), $state);
+        $validator = new StateValidator(SymfonyValidation::createValidatorBuilder()->enableAttributeMapping()->getValidator(), new StateMetadata(), $state);
         $form = new DraftForm();
         $state->initialize($form);
 
@@ -373,7 +373,7 @@ final class StateObjectsTest extends TestCase
 
     private static function accessor(): StateAccessor
     {
-        return new StateAccessor(new ComponentMetadata(), [new StateValueType(), new BackedEnumType(), new ObjectType(self::objects())]);
+        return new StateAccessor(new StateMetadata(), [new StateValueType(), new BackedEnumType(), new ObjectType(self::objects())]);
     }
 
     private static function objects(): StateObjects

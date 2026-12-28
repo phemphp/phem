@@ -15,7 +15,7 @@ namespace Phem\State;
 
 use Phem\Listener\ListenerIndex;
 use Phem\Listener\ListenerMetadata;
-use Phem\Metadata\ComponentMetadata;
+use Phem\Metadata\StateMetadata;
 use Phem\Rendering\Tree;
 use Phem\State\Type\BackedEnumType;
 use Phem\State\Type\ObjectType;
@@ -41,7 +41,7 @@ final class StateAccessor
      * @param iterable<StateType>|null $types null for the types of Phem: StateValue, backed enum and object
      */
     public function __construct(
-        private readonly ComponentMetadata $metadata = new ComponentMetadata(),
+        private readonly StateMetadata $metadata = new StateMetadata(),
         ?iterable $types = null,
         private readonly ListenerMetadata $listeners = new ListenerMetadata(),
     ) {

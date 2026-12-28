@@ -14,7 +14,7 @@ declare(strict_types=1);
 namespace Phem\State;
 
 use Phem\Binding\EnumCase;
-use Phem\Metadata\ComponentMetadata;
+use Phem\Metadata\StateMetadata;
 use Phem\Rendering\Tree;
 use Symfony\Component\Serializer\Exception\ExceptionInterface;
 
@@ -28,7 +28,7 @@ use Symfony\Component\Serializer\Exception\ExceptionInterface;
 final class BoundValues
 {
     public function __construct(
-        private readonly ComponentMetadata $metadata = new ComponentMetadata(),
+        private readonly StateMetadata $metadata = new StateMetadata(),
         private readonly StateObjects $objects = new StateObjects(),
     ) {
     }

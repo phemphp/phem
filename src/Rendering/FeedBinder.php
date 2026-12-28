@@ -14,7 +14,7 @@ declare(strict_types=1);
 namespace Phem\Rendering;
 
 use Phem\Feed;
-use Phem\Metadata\ComponentMetadata;
+use Phem\Metadata\StateMetadata;
 use Phem\Path\EntityFinder;
 use Phem\Stream\BroadcastKeys;
 
@@ -27,7 +27,7 @@ use Phem\Stream\BroadcastKeys;
 final class FeedBinder
 {
     public function __construct(
-        private readonly ComponentMetadata $metadata = new ComponentMetadata(),
+        private readonly StateMetadata $metadata = new StateMetadata(),
         private readonly ?FeedItemToken $tokens = null,
         private readonly ?EntityFinder $finder = null,
         private readonly BroadcastKeys $keys = new BroadcastKeys(),
