@@ -1,0 +1,90 @@
+<?phem
+
+namespace Phem\Tests\Ui\App;
+
+use Phem\Attribute\{Component, Page, Path, State};
+use Phem\{Html, Node, Root};
+use Phem\Ui\{Checkbox, Menu, Table};
+
+use function Phem\Ui\{Badge, Button, Card, CardContent, CardHeader, CardTitle, MenuItem, MenuPopup, MenuSeparator, MenuTrigger, TableBody, TableCell, TableHead, TableHeader, TableRow};
+
+// The page of the benchmark (bench/run.php) with the Phem\Ui components.
+
+#[Component]
+function BenchDocument(Html $children): Node
+{
+    return <html lang="en"><head><title>Bench</title></head><body><Root>{{ children }}</Root></body></html>;
+}
+
+/**
+ * A table of orders as in a real back office: a checkbox, a badge and a menu in each row. The
+ * event changes only the title, and the components with children render again with the same HTML.
+ */
+#[Page('/bench/orders/{rows}')]
+final class BenchOrdersPage
+{
+    #[Path] public int $rows;
+    #[State] public int $refreshes = 0;
+
+    public function refresh(): void
+    {
+        ++$this->refreshes;
+    }
+
+    public function archive(int $id): void
+    {
+    }
+
+    public function render(): Node
+    {
+        $orders = [];
+        for ($i = 1; $i <= $this->rows; ++$i) {
+            $orders[] = ['id' => $i, 'customer' => 'Customer '.$i, 'status' => 0 === $i % 3 ? 'Paid' : 'Open', 'total' => 10 * $i];
+        }
+
+        return (
+            <BenchDocument>
+                <Card>
+                    <CardHeader><CardTitle>Orders, refreshed {{ refreshes }} times</CardTitle></CardHeader>
+                    <CardContent>
+                        <Button id="refresh" onClick={{ refresh }}>Refresh</Button>
+                        <Table>
+                            <TableHeader>
+                                <TableRow>
+                                    <TableHead>Select</TableHead>
+                                    <TableHead>Order</TableHead>
+                                    <TableHead>Customer</TableHead>
+                                    <TableHead>Status</TableHead>
+                                    <TableHead align="end">Total</TableHead>
+                                    <TableHead>Actions</TableHead>
+                                </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                                {% for order in orders %}
+                                    <TableRow key={{ order.id }}>
+                                        <TableCell><Checkbox aria-label="Select" /></TableCell>
+                                        <TableCell header>#{{ order.id }}</TableCell>
+                                        <TableCell>{{ order.customer }}</TableCell>
+                                        <TableCell><Badge variant="secondary">{{ order.status }}</Badge></TableCell>
+                                        <TableCell align="end">{{ order.total }}</TableCell>
+                                        <TableCell>
+                                            <Menu>
+                                                <MenuTrigger>Actions</MenuTrigger>
+                                                <MenuPopup>
+                                                    <MenuItem>View</MenuItem>
+                                                    <MenuItem>Edit</MenuItem>
+                                                    <MenuSeparator />
+                                                    <MenuItem onClick={{ archive(order.id) }}>Archive</MenuItem>
+                                                </MenuPopup>
+                                            </Menu>
+                                        </TableCell>
+                                    </TableRow>
+                                {% endfor %}
+                            </TableBody>
+                        </Table>
+                    </CardContent>
+                </Card>
+            </BenchDocument>
+        );
+    }
+}

@@ -1,0 +1,55 @@
+<?phem
+
+namespace App\Ui\Bench;
+
+use Phem\Attribute\{Component, Page, Path, Prop, State};
+use Phem\Node;
+
+use function App\Ui\Layout\Document;
+
+// The long list of the browser benchmark (tests/Bench/ListBench.php, `make bench-browser`). An
+// event of the page changes no row, so the client keeps each row. The plain item after each row
+// makes the list a mix of kept components and markup of the page.
+#[Component]
+final class BenchListRow
+{
+    #[Prop] public int $id;
+    #[State] public int $likes = 0;
+
+    public function like(): void
+    {
+        ++$this->likes;
+    }
+
+    public function render(): Node
+    {
+        return <li><span>Row {{ id }}</span> <b>{{ likes }}</b> <button type="button" onClick={{ like }}>Like</button></li>;
+    }
+}
+
+#[Page('/bench/list/{rows}')]
+final class BenchListPage
+{
+    #[Path] public int $rows;
+    #[State] public int $refreshes = 0;
+
+    public function refresh(): void
+    {
+        ++$this->refreshes;
+    }
+
+    public function render(): Node
+    {
+        return (
+            <Document>
+                <button id="refresh" type="button" onClick={{ refresh }}>Refreshed {{ refreshes }} times</button>
+                <ol>
+                    {% for i in 1..rows %}
+                        <BenchListRow key={{ i }} id={{ i }} />
+                        <li>Note {{ i }}</li>
+                    {% endfor %}
+                </ol>
+            </Document>
+        );
+    }
+}

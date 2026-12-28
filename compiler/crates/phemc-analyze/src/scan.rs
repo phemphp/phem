@@ -832,8 +832,8 @@ fn cache_is_shared(toks: &Toks, from: usize, to: usize) -> bool {
         let named = toks.t[start].kind == TokKind::Ident && toks.is_op(start + 1, ":");
         let (name, value) = if named { (toks.text(start), start + 2) } else { ("", start) };
         let is = |argument: &str, index: usize| if named { name == argument } else { position == index };
-        let single = |word: &str| end - value == 1 && toks.is_word(value, word);
-        let empty_list = end - value == 2 && toks.is_op(value, "[") && toks.is_op(value + 1, "]");
+        let single = |word: &str| end == value + 1 && toks.is_word(value, word);
+        let empty_list = end == value + 2 && toks.is_op(value, "[") && toks.is_op(value + 1, "]");
 
         if value < end {
             shared = shared || (is("public", PUBLIC) && single("true")) || (is("smaxage", SMAXAGE) && !single("null")) || (is("target", TARGET) && !empty_list);

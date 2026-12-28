@@ -1,0 +1,66 @@
+<?phem
+
+namespace App\Ui\Bench;
+
+use Phem\Attribute\{Component, Page, Prop, State};
+use Phem\Node;
+use Phem\Tests\Fixtures\Many;
+
+use function App\Ui\Layout\Document;
+
+// The rows of the benchmark (bench/run.php) whose HTML has different lengths, as the comments or
+// the messages of a real page. The rows of ManyPage all have the same length.
+
+#[Component]
+final class BenchRow
+{
+    #[Prop] public string $text = '';
+    #[State] public int $clicks = 0;
+
+    public function click(): void
+    {
+        ++$this->clicks;
+    }
+
+    public function render(): Node
+    {
+        return <li><button onClick={{ click }}>{{ clicks }}</button><p>{{ text }}</p></li>;
+    }
+}
+
+#[Page('/bench/rows')]
+final class BenchRowsPage
+{
+    #[State] public int $rows = 0;
+    #[State] public int $bumps = 0;
+
+    public function mount(): void
+    {
+        $this->rows = Many::$rows;
+    }
+
+    public function bump(): void
+    {
+        ++$this->bumps;
+    }
+
+    public function render(): Node
+    {
+        $texts = [];
+        for ($i = 0; $i < $this->rows; ++$i) {
+            // From 10 to 159 words, in an order that looks random.
+            $texts[] = str_repeat('comment ', 10 + ($i * 7919) % 150);
+        }
+
+        return (
+            <Document>
+                <button id="bump" onClick={{ bump }}>Bumps {{ bumps }}</button>
+                <ul>
+                    {% for text in texts %}
+                        <BenchRow key={{ loop.index }} text={{ text }} />
+                    {% endfor %}
+                </ul>
+            </Document>
+        );
+    }
+}

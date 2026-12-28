@@ -920,6 +920,9 @@ fn a_page_refuses_the_symfony_cache_for_a_shared_cache() {
     // A class that Symfony's #[Route] exposes is a page too.
     assert_eq!(codes("#[Route('/')]\n#[Cache(smaxage: 60)]", class), shared);
 
+    // The user still types the attribute: a name with no value yet.
+    assert_eq!(codes("#[Page('/'), Cache(maxage: 60, public:", ""), Vec::<&str>::new());
+
     // The private directives stay allowed, and `noStore: true` supersedes the shared ones.
     let private_attrs = [
         "#[Page('/')]\n#[Cache(maxage: 30)]",
