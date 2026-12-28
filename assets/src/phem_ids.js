@@ -1,7 +1,7 @@
 // The temporary ids of a morph.
 //
 // While a morph runs, the phem controller gives an id that starts with `phem-key:` to an element
-// with a `key`, to a bound field and to a component (see keyIds() in phem_controller.js), so the
+// with a `key`, to a bound field and to a component (see keyIds() in phem_morph_ids.js), so the
 // morph matches them. The elements lose the id after the morph: a link to it points to nothing.
 export const TEMPORARY_ID = "phem-key:"
 

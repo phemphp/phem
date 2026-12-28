@@ -160,7 +160,7 @@ describe("data-phem-guard with a dialog", () => {
     expect(confirm).not.toHaveBeenCalled()
     expect(dialog().open).toBe(false)
     expect(message().textContent).toBe("")
-    expect(controller().guardQuestion).toBeNull()
+    expect(controller().guard.asking).toBe(false)
 
     // The visit starts: the page leaves.
     start()
@@ -214,7 +214,7 @@ describe("data-phem-guard with a dialog", () => {
 
     expect(Turbo.visit).not.toHaveBeenCalled()
     expect(accept().textContent).toBe("Yes")
-    expect(controller().guardQuestion).toBeNull()
+    expect(controller().guard.asking).toBe(false)
 
     // Escape closes the dialog with no return value.
     expect(follow()).toBe(true)
@@ -257,7 +257,7 @@ describe("data-phem-guard with a dialog", () => {
 
     await settle()
     expect(Turbo.visit).not.toHaveBeenCalled()
-    expect(controller().guardQuestion).toBeNull()
+    expect(controller().guard.asking).toBe(false)
   })
 
   it("replaces the open question with a new click", async () => {

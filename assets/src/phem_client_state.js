@@ -30,7 +30,7 @@
 // An event does not render each component again: the morph keeps the element of the others, with
 // the state of the client (see isKept()).
 
-// The connected states with a state value: phem_controller.js flushes their changes before a
+// The connected states with a state value: phem_sent_event.js flushes their changes before a
 // request leaves (see flushClientChanges()).
 const states = new Set()
 
@@ -42,7 +42,7 @@ export function flushClientChanges() {
 
 // Whether the morph keeps an element as it is (`turbo:before-morph-element`), because the server did
 // not render its component again. Its new element is then a copy of the element of the page (see
-// keptElements() in phem_controller.js): it has the state of the client, not a server render.
+// keptElements() in phem_morph_ids.js): it has the state of the client, not a server render.
 export function isKept(event) {
   return event.detail?.newElement?.hasAttribute?.("data-phem-keep") === true
 }
@@ -120,7 +120,7 @@ export class ClientState {
 
     // The morph of the controller element: a new server value sets the state, unless the client
     // changed the value after the request of the answer left (`phemSentAt` of the phem root while
-    // the streams of the answer render, see phem_controller.js). A push has no request.
+    // the streams of the answer render, see phem_page_streams.js). A push has no request.
     element.addEventListener("turbo:before-morph-element", (event) => {
       if (event.target !== element || attributes.length === 0 || isKept(event)) return
 

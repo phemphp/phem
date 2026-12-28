@@ -132,6 +132,8 @@ make assets
 
 `make test-js` tests the source. `make test-e2e` builds the client first and tests the minified files, so you don't need to run `make assets` before it.
 
+The `phem` controller (`phem_controller.js`) keeps the state, the URL and the lifecycle of a page. Every other job is a class in its own module, and the comment at the top of the controller lists them in the order an event goes through them. For example, `phem_event_queue.js` runs events one after the other, `phem_morph_rules.js` keeps what the user typed during a morph, and `phem_pushes.js` applies pushes. Each start of a page has one `AbortSignal`: pass it to every `addEventListener()`, and the listener goes away when the page does.
+
 The build (`assets/build.js`) puts everything the `phem` controller needs in two files, because every page loads them: `phem_controller.js`, and `phem_shared.js` for the modules that the optional controllers use too. Each optional controller has its own file, and so does any other module that several of them share.
 
 The optional controllers also work in an app that turned off `phem`, so a module in `phem_shared.js` can't import Turbo. The build stops if one does.

@@ -76,7 +76,7 @@ export function persistHeader({ quiet = false } = {}) {
 }
 
 // The identities and the JSON of the layout states of the page, as one text: a preview of a page
-// with another text has an old layout state (see phem_controller.js).
+// with another text has an old layout state (see phem_applied_answer.js).
 export function layoutStates() {
   return persistentElements()
     .map((el) => `${el.getAttribute(PERSIST)}=${stateJson(el)}`)

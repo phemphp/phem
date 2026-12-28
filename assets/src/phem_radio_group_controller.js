@@ -345,7 +345,7 @@ export default class PhemRadioGroupController extends Controller {
     if (this.radioTargets.includes(el)) return CHECKED_ATTRIBUTES.has(name)
     if (this.indicatorTargets.includes(el)) return OPEN_ATTRIBUTES.has(name) || CHECKED_ATTRIBUTES.has(name)
     // The value of an input with no `phem:bind` belongs to the client. A bound input gets the value
-    // of the server render, as each bound field (see keepEdited in phem_controller.js).
+    // of the server render, as each bound field (see phem_morph_rules.js).
     if (this.inputTargets.includes(el)) return (name === "value" || name === "checked") && !el.hasAttribute("data-phem-bind")
 
     return false

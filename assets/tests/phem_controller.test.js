@@ -1212,7 +1212,7 @@ describe("the file inputs", () => {
   it("empties the file inputs when the event sends stale components", async () => {
     await mount(form())
     const input = document.querySelector("input[type=file]")
-    application.getControllerForElementAndIdentifier(document.getElementById("phem-root"), "phem").stale.add("c9")
+    application.getControllerForElementAndIdentifier(document.getElementById("phem-root"), "phem").refreshes.markContent()
     pick(input, ["a.txt"])
     stubXhr([answer(form(), {}, { clearFiles: true })])
     const done = nextDone()

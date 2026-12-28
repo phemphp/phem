@@ -9,7 +9,7 @@ const EDGE = 2
 // event.
 const SCROLL_STOP = 100
 
-// The events that the browser sends with no action of the user (see phem_controller.js).
+// The events that the browser sends with no action of the user (see phem_event_types.js).
 const BROWSER_EVENTS = new Set(["load", "poll", "visible"])
 
 // The attributes of the overflow state, as in phem-scroll-area.

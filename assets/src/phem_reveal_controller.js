@@ -19,7 +19,7 @@ const controlled = new WeakSet()
 // with a new value sets it. The controller element, the fields and the triggers get
 // `data-revealed`. A trigger gets `aria-pressed`, and `aria-controls` (the fields with an id).
 // The state stays after the morph of an event, and the morph keeps the value of a shown password
-// (see phem_controller.js).
+// (see phem_morph_rules.js).
 export default class PhemRevealController extends Controller {
   static targets = ["field", "trigger"]
   static values = { revealed: Boolean }

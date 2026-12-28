@@ -300,7 +300,7 @@ final class HotReloadTest extends TestCase
 
     /**
      * A refresh as the phem controller sends it: the content of the root element is stale (see
-     * markContentStale() in phem_controller.js).
+     * markContent() in phem_refreshes.js).
      */
     private function refresh(string $uri, string $state, string $signature, bool $hot, ?string $document): Response
     {

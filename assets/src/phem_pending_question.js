@@ -3,8 +3,7 @@ export const CONFIRM_MESSAGE = "Are you sure?"
 
 // The built-in controllers that ask the user before an event of a handler goes: they listen to
 // `phem:before-queue` from connect(), and dispatch `<identifier>:connect` at its end. A lazy
-// controller connects after its file loads: until then, its event waits (see allowed() of the
-// `phem` controller). `key` is its key in controllers.json. When it does not connect,
+// controller connects after its file loads: until then, its event waits (see AskedEvents). `key` is its key in controllers.json. When it does not connect,
 // window.confirm() asks the text of its Stimulus value `value`, or `message` with no value. A test
 // checks that the controller has this value, with this default.
 export const ASKERS = {

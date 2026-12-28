@@ -38,7 +38,7 @@ export default class PhemAutofocusController extends Controller {
   }
 }
 
-// The input types that the user edits: the same list as `TEXT_INPUTS` in phem_controller.js.
+// The input types that the user edits: the same list as `TEXT_INPUTS` in phem_form_data.js.
 const EDITED_INPUTS = new Set(["text", "search", "email", "url", "tel", "password", "number", "date", "time", "datetime-local", "month", "week", "color", "range"])
 
 // The elements that connected before. The morph can move an element: Stimulus then connects it again.

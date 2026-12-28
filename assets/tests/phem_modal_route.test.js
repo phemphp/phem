@@ -276,7 +276,7 @@ describe("two roots on the page", () => {
     await open()
     const push = `<turbo-stream action="append" target="notifications"><template><li>New photo</li></template></turbo-stream>`
 
-    for (const root of [pageRoot(), modalRoot()]) application.getControllerForElementAndIdentifier(root, "phem").applyPush(push)
+    for (const root of [pageRoot(), modalRoot()]) application.getControllerForElementAndIdentifier(root, "phem").pushes.apply(push)
     await new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0)))
 
     expect(document.querySelectorAll("#notifications li")).toHaveLength(1)
@@ -289,12 +289,12 @@ describe("two roots on the page", () => {
     await open()
     const modal = application.getControllerForElementAndIdentifier(modalRoot(), "phem")
 
-    modal.applyPush(`<turbo-stream action="append" target="comments"><template><li id="m1">Modal 1 again</li><li id="m2">Modal 2</li></template></turbo-stream>`)
+    modal.pushes.apply(`<turbo-stream action="append" target="comments"><template><li id="m1">Modal 1 again</li><li id="m2">Modal 2</li></template></turbo-stream>`)
     await new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0)))
 
     expect([...modalRoot().querySelectorAll("#comments li")].map((li) => li.textContent)).toEqual(["Modal 1 again", "Modal 2"])
     expect([...pageRoot().querySelectorAll("#comments li")].map((li) => li.textContent)).toEqual(["Gallery 1"])
-    expect(modal.stale.has("c1")).toBe(true)
+    expect(modal.refreshes.marks().stale).toContain("c1")
   })
 
   it("skip a morph stream with no target", async () => {
@@ -716,7 +716,7 @@ describe("a phem:modal link", () => {
 
     dialog().querySelector("#next").click()
 
-    expect(controller.leaving).toBe(false)
+    expect(controller.guard.leaving).toBe(false)
   })
 
   it("gives the page under the modal its current title when it closes", async () => {
@@ -826,7 +826,7 @@ describe("a phem:modal link", () => {
 
     expect(confirm).toHaveBeenCalledOnce()
     await vi.waitFor(() => expect(Turbo.visit).toHaveBeenCalledOnce())
-    expect(controller.leaving).toBe(true)
+    expect(controller.guard.leaving).toBe(true)
   })
 
   it("gives the focus to the new page of the modal", async () => {

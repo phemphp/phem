@@ -77,8 +77,7 @@ final class BoardBench extends BenchTestCase
             const bench = window.bench
             if (!bench.done || bench.pushes === 0) return false
 
-            const root = window.Stimulus.getControllerForElementAndIdentifier(document.querySelector('[data-controller~="phem"]'), 'phem')
-            if (root.busy > 0 || root.refreshing > 0 || root.pushing > 0 || root.held.length > 0) return false
+            if (document.querySelector('[data-controller~="phem"]').hasAttribute('data-phem-push-pending')) return false
 
             bench.settledAt ??= performance.now()
 

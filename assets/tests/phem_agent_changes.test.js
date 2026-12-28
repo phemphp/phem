@@ -184,7 +184,7 @@ describe("subscribe()", () => {
     agent.subscribe((changes) => seen.push(...changes))
 
     // A push of Mercure: a Turbo Stream with no phem event.
-    application.getControllerForElementAndIdentifier(el("phem-root"), "phem").applyPush(answer(form().replace('value="Apollo"', 'value="Zeus"')).streams)
+    application.getControllerForElementAndIdentifier(el("phem-root"), "phem").pushes.apply(answer(form().replace('value="Apollo"', 'value="Zeus"')).streams)
 
     await vi.waitFor(() => expect(seen).toEqual([expect.objectContaining({ label: "Name", changed: { value: "Zeus" }, source: "server" })]))
   })

@@ -684,11 +684,11 @@ describe("phem-confirm before its controller connects", () => {
     await settle()
     // Another event of the element runs on the server.
     const phem = application.getControllerForElementAndIdentifier(document.getElementById("phem-root"), "phem")
-    phem.locked.set(document.getElementById("delete"), 1)
+    const unlock = phem.locks.lockElement(document.getElementById("delete"))
     await load()
     await settle()
     window.removeEventListener("phem:drop", dropped)
-    phem.locked.clear()
+    unlock()
 
     expect(fetch).not.toHaveBeenCalled()
     expect(dropped).toHaveBeenCalledTimes(1)
@@ -704,11 +704,11 @@ describe("phem-confirm before its controller connects", () => {
     await settle()
     // The answer of another event redirected: the next page loads.
     const phem = application.getControllerForElementAndIdentifier(document.getElementById("phem-root"), "phem")
-    phem.leaving = true
+    phem.guard.leaving = true
     await load()
     await settle()
     window.removeEventListener("phem:drop", dropped)
-    phem.leaving = false
+    phem.guard.leaving = false
 
     expect(confirm).not.toHaveBeenCalled()
     expect(fetch).not.toHaveBeenCalled()

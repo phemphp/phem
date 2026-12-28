@@ -979,7 +979,7 @@ export default class PhemSelectController extends Controller {
     if (this.itemIndicatorTargets.includes(el) || this.backdropTargets.includes(el)) return OPEN_ATTRIBUTES.has(name)
     if (this.#scrollArrows.includes(el)) return OPEN_ATTRIBUTES.has(name) || ["data-visible", "data-side", "style"].includes(name)
     // The value of an input with no `phem:bind` belongs to the client. A bound input gets the value
-    // of the server render, as each bound field (see keepEdited in phem_controller.js).
+    // of the server render, as each bound field (see phem_morph_rules.js).
     if (this.inputTargets.includes(el)) return name === "value" && !el.hasAttribute("data-phem-bind")
 
     return false

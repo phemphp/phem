@@ -345,7 +345,7 @@ final class PhemRuntime implements RuntimeExtensionInterface, ResetInterface
                 $out[] = \sprintf('value="%s"', Attributes::e(Attributes::bindValue($value, $type)));
 
                 // A hidden input has no default value of its own: the browser compares with the
-                // value of the server render (see phem_controller.js).
+                // value of the server render (see phem_bound_fields.js).
                 if ('hidden' === $type) {
                     $out[] = \sprintf('data-phem-value="%s"', Attributes::e(Attributes::bindValue($value, $type)));
                 }

@@ -2076,7 +2076,7 @@ export default class PhemComboboxController extends Controller {
     return this.selectionModeValue === "single" && !this.#multiple
   }
 
-  // The time of the request of the answer that the morph renders (see phem_controller.js), or null.
+  // The time of the request of the answer that the morph renders (see phem_page_streams.js), or null.
   get #sentAt() {
     return this.element.closest("[data-controller~='phem']")?.phemSentAt ?? null
   }

@@ -1,4 +1,4 @@
-// The browser events of a redirect, for the next page (see phem_controller.js).
+// The browser events of a redirect, for the next page (see phem_applied_answer.js).
 //
 // - A redirect of an event: the answer has the events. keepFlash() keeps them in
 //   `sessionStorage` before the visit. The storage is per tab, and it is not in the DOM: a Turbo
@@ -15,6 +15,10 @@ const KEY = "phem:flash"
 
 // An entry older than this is from a visit that failed: it is dropped.
 const MAX_AGE = 30_000
+
+// The longest wait in ms of the browser events of a redirect for a lazy `phem-toast` controller
+// (see showFlash()).
+const FLASH_WAIT = 3000
 
 // The entry when `sessionStorage` throws (a private window, a full storage): enough for a Turbo
 // visit, which keeps the page of the module.
@@ -52,6 +56,34 @@ export function takeFlash(root) {
   if (entry && Array.isArray(entry.events) && Date.now() - entry.at <= MAX_AGE) events.push(...entry.events)
 
   return events.filter((event) => event && typeof event.name === "string")
+}
+
+// Dispatches the browser events of a redirect to the page of this root, one time, on the root
+// element. Stimulus connects the root element before its children: the timer lets the `phem-toast`
+// controller and the controllers of the application connect first. A lazy `phem-toast` controller
+// loads its module first (at most FLASH_WAIT ms).
+export function showFlash(root, application) {
+  const events = takeFlash(root)
+  if (events.length === 0) return
+
+  const started = Date.now()
+  const dispatch = () => {
+    const viewports = [...document.querySelectorAll('[data-controller~="phem-toast"]')]
+    if (Date.now() - started < FLASH_WAIT && viewports.some((el) => !application.getControllerForElementAndIdentifier(el, "phem-toast"))) {
+      setTimeout(dispatch, 20)
+      return
+    }
+
+    // A fast second visit removed this page: the next page shows the events.
+    if (!root.isConnected) {
+      keepFlash(events)
+      return
+    }
+
+    for (const { name, detail } of events) root.dispatchEvent(new CustomEvent(`phem:${name}`, { detail, bubbles: true }))
+  }
+
+  setTimeout(dispatch)
 }
 
 // Drops the kept events when a Turbo visit goes to another URL than the URL of the redirect.

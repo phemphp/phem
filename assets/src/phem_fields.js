@@ -1,5 +1,5 @@
 // The value of a form field, from all of its elements: a group of checkboxes or of radio buttons
-// has more than one. phem_controller.js sends it for a bound field (`phem:bind`), and
+// has more than one. The `phem` controller sends it for a bound field (`phem:bind`), and
 // `phem-depends` reads it to show its panels.
 //
 // - a checkbox: `true` or `false`, or with `list` the checked values of the group;

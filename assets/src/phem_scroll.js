@@ -43,7 +43,7 @@ export function scrollToNew(root, before) {
 }
 
 // The innermost wrapper of the render: this module loads before the phem controller connects
-// and wraps the render too (see keyMorph in phem_controller.js).
+// and wraps the render too (see phem_page_streams.js).
 document.addEventListener("turbo:before-stream-render", (event) => {
   const render = event.detail.render
   event.detail.render = async (stream) => {

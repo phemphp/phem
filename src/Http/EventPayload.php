@@ -52,7 +52,7 @@ final class EventPayload
 
     /**
      * The types of the events that the browser starts itself: the same list as BROWSER_EVENTS in
-     * assets/src/phem_controller.js.
+     * assets/src/phem_event_types.js.
      */
     public const BROWSER_EVENTS = ['load', 'poll', 'visible'];
 

@@ -128,7 +128,7 @@ function returnToModal(entries) {
 }
 
 // The question of a `data-phem-guard` of the page in the modal (see `phem:leave` in
-// phem_controller.js): true when the page can leave, because it has no dirty field and no unsaved
+// phem_guard.js): true when the page can leave, because it has no dirty field and no unsaved
 // guard, or the user confirmed. The question is `window.confirm()`: the popstate of Back needs an
 // answer at once. A browser that blocks the dialogs (a sandboxed frame, or the user stopped the
 // dialogs of the page) gives false at once: the page leaves, so the user is never kept in the modal.
@@ -318,7 +318,7 @@ async function fetchPage(url, signal) {
   if (!root) return null
 
   // The state and the boundaries of a streamed page come after its root: the controller of the
-  // root reads them in the document (see finishStream() in phem_controller.js).
+  // root reads them in the document (see finishStream() in phem_page_end.js).
   const streams = root.hasAttribute("data-phem-streaming") ? [...doc.querySelectorAll("template[data-phem-for], template[data-phem-root-state]")] : []
 
   // The `<Head>` templates of the document of the page: the defaults of its tags (its title).

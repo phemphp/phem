@@ -75,7 +75,7 @@ final class EventTest extends TestCase
 
     public function testClientSendsTheFilesOfADropAsTheFilesOfTheEvent(): void
     {
-        $client = (string) file_get_contents(\dirname(__DIR__, 2).'/assets/src/phem_controller.js');
+        $client = (string) file_get_contents(\dirname(__DIR__, 2).'/assets/src/phem_form_data.js');
 
         self::assertStringContainsString('const TRANSFERRED_FILES = "'.Event::FILES.'[]"', $client, 'the client and the server use the same part name');
     }
