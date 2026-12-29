@@ -8,6 +8,8 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+## 0.41.0 (2026-12-29)
+
 - Fix: a toast that an `#[Async]` handler pushed (`$streams->toPage(...)->toast->info()`) could be lost for the user who
   started the handler. When they opened another page that gets the toast while the handler ran, that page did not show
   it, but the pages of the other users did. Now it shows there too. See "Know What an Async Handler Can Do" in
