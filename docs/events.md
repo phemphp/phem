@@ -328,7 +328,7 @@ After 200 ms, the element that sent the event and its component also get `aria-b
 
 ### Disable the Element While Its Event Runs
 
-To prevent a second click, add `phem:lock` to the button. Phem sets `aria-disabled="true"` immediately and removes it when the response arrives.
+To prevent a second click, add `phem:lock` to the button. Phem sets `aria-disabled="true"` immediately and removes it when the response arrives. If the user leaves the page first and returns with the Back button, the button is unlocked too.
 
 ```php
 #[Component]

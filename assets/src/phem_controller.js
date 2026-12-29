@@ -914,21 +914,28 @@ function showLoading(el, on) {
 
 const BUTTON_INPUTS = new Set(["submit", "button", "reset", "image"])
 
+// The mark of a locked control in a snapshot of the Turbo cache: the name of its lock (see
+// endCachedLoading()).
+const CACHED_LOCK = "data-phem-cached-lock"
+
 // The kinds of lock of a form control while its submit runs. A button gets `aria-disabled="true"`,
 // so it keeps the focus (a disabled button loses it, as in Base UI), and a click on it does nothing
 // (`blocksClick`). A text field becomes read-only, and any other control becomes disabled.
 const LOCKS = {
   button: {
+    name: "button",
     isOn: (control) => control.getAttribute("aria-disabled") === "true",
     set: (control, on) => (on ? control.setAttribute("aria-disabled", "true") : control.removeAttribute("aria-disabled")),
     blocksClick: true,
   },
   text: {
+    name: "text",
     isOn: (control) => control.readOnly,
     set: (control, on) => (control.readOnly = on),
     blocksClick: false,
   },
   other: {
+    name: "other",
     isOn: () => false,
     set: (control, on) => (control.disabled = on),
     blocksClick: false,
@@ -1215,6 +1222,7 @@ export default class PhemController extends Controller {
     this.running = new Set()
     // form => (control => its lock, see LOCKS), for each locked form
     this.locked = new Map()
+    this.endCachedLoading()
     // The id of the last DOM event that makes an event (see schedule())
     this.lastId = 0
 
@@ -1393,13 +1401,17 @@ export default class PhemController extends Controller {
     // page with them. Turbo clones the page in a timer that it starts after this event, so
     // stateValueChanged() and signatureValueChanged() do not take the attributes before. A timer
     // in a timer of now runs after the clone: a root that the visit keeps (a morph of the same
-    // page) takes its state again, and a later morph of the root gives its new state.
+    // page) takes its state again, and a later morph of the root gives its new state. The locks of
+    // the events that run now get a mark, for endCachedLoading().
     this.stateForCache = () => {
       this.cachingState = true
+      const locked = [...this.locked.values()].flatMap((controls) => [...controls])
+      for (const [control, lock] of locked) control.setAttribute(CACHED_LOCK, lock.name)
       this.element.setAttribute("data-phem-state-value", this.state)
       this.element.setAttribute("data-phem-signature-value", this.signature)
       setTimeout(() => setTimeout(() => {
         this.cachingState = false
+        for (const [control] of locked) control.removeAttribute(CACHED_LOCK)
         if (!this.inactive && this.element.isConnected) this.takeState()
       }))
     }
@@ -2957,6 +2969,20 @@ export default class PhemController extends Controller {
       targets.forEach((t) => this.markLoading(t, -1))
       this.running.delete(event)
       this.showLoadingElements()
+    }
+  }
+
+  // Ends the loading states and the locks of a page that the Back button restored from the Turbo
+  // cache: the events that ran when the user left the page do not end on it. A lock has a mark,
+  // because the server can render `aria-disabled`, `readonly` or `disabled` too.
+  endCachedLoading() {
+    for (const el of [this.element, ...this.element.querySelectorAll(".phem-loading")]) if (el.classList.contains("phem-loading")) showLoading(el, false)
+    this.showLoadingElements()
+
+    // A button with `form="…"` can be out of the root element.
+    for (const control of document.querySelectorAll(`[${CACHED_LOCK}]`)) {
+      LOCKS[control.getAttribute(CACHED_LOCK)]?.set(control, false)
+      control.removeAttribute(CACHED_LOCK)
     }
   }
 

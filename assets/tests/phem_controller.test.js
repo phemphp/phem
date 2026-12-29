@@ -399,6 +399,45 @@ describe("a visit that keeps a persistent layout", () => {
     })
   })
 
+  it("ends the loading states and the locks of a page that the Turbo cache restores", async () => {
+    await mount(`
+      <button id="save" data-phem-on-click="c1.save" data-phem-lock>Save</button>
+      <button id="cancel" data-phem-cancel="c1.save" data-phem-loading="c1.save" hidden>Stop</button>
+      <button id="static" aria-disabled="true" aria-busy="true">Closed</button>
+      <form data-phem-on-submit="c1.send"><input id="name" name="name"><input id="fixed" name="fixed" readonly><select id="size" name="size"></select><button id="send">Send</button></form>`)
+    let end
+    fetch.mockImplementation(() => new Promise((resolve) => (end = () => resolve(new Response("{}", { status: 429 })))))
+    vi.spyOn(console, "warn").mockImplementation(() => {})
+    onTestFinished(() => vi.restoreAllMocks())
+    const get = (id) => document.getElementById(id)
+    const marks = () => [get("save").getAttribute("aria-disabled"), get("save").hasAttribute("aria-busy"), get("cancel").hidden, get("name").readOnly, get("size").disabled, get("send").getAttribute("aria-disabled")]
+    click("#save")
+    click("#send")
+    await vi.waitFor(() => expect(marks()).toEqual(["true", true, false, true, true, "true"]))
+    get("cancel").focus()
+
+    // Turbo clones the page in a timer after this event. The page itself does not change.
+    let snapshot
+    document.dispatchEvent(new CustomEvent("turbo:before-cache"))
+    setTimeout(() => (snapshot = document.body.innerHTML))
+    await vi.waitFor(() => expect(snapshot).toBeDefined())
+    expect(marks()).toEqual(["true", true, false, true, true, "true"])
+    expect(document.activeElement).toBe(get("cancel"))
+    await vi.waitFor(() => expect(document.querySelector("[data-phem-cached-lock]")).toBeNull())
+
+    document.body.innerHTML = snapshot
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(marks()).toEqual([null, false, true, false, false, null])
+    expect(document.querySelector("[data-phem-cached-lock]")).toBeNull()
+
+    // The attributes of the server render stay.
+    expect(get("static").getAttribute("aria-disabled")).toBe("true")
+    expect(get("static").getAttribute("aria-busy")).toBe("true")
+    expect(get("fixed").readOnly).toBe(true)
+    end()
+    await new Promise((resolve) => setTimeout(resolve, 0))
+  })
+
   it("sends the layout values with an event, and puts the values that the answer signed again on their elements", async () => {
     const layout = (value) => `<div data-phem-persist="App\\L" data-phem-persist-state='${value}'><button data-phem-on-click="c1.save">Save</button></div>`
     await mount(layout('{"a":1}|100.old'))

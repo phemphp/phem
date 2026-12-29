@@ -84,6 +84,26 @@ final class AsyncTest extends E2eTestCase
         expect($page->locator('#toasts [data-phem-toast]'))->toContainText('A new report is ready.');
     }
 
+    public function testTheBackButtonShowsAButtonWithNoLock(): void
+    {
+        [$page, $room] = $this->openReport();
+        $page->locator('#generate')->click();
+        expect($page->locator('#wait'))->toBeVisible();
+        $page->locator('#reports')->click();
+        expect($page->locator('h1'))->toHaveText('Reports');
+
+        $page->goBack();
+
+        // The handler of the page before still runs, but its answer does not come to this page.
+        expect($page->locator('#generate'))->toBeVisible();
+        expect($page->locator('#wait'))->toBeHidden();
+        expect($page->locator('[aria-busy], [aria-disabled]'))->toHaveCount(0);
+
+        $this->endReport($room);
+        $page->locator('#generate')->click();
+        expect($page->locator('#summary'))->toHaveText('Sales rose after 0 of 0 likes');
+    }
+
     /**
      * Opens the page of a report whose handler runs until endReport().
      *
