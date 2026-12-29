@@ -123,17 +123,18 @@ final class FlashedEventsTest extends TestCase
         }
     }
 
-    public function testAnAsyncHandlerThatStreamsKeepsNoEvents(): void
+    public function testAnAsyncHandlerThatStreamsKeepsTheEventsInTheSessionOfTheBrowser(): void
     {
-        [$request, $session] = self::request(flash: false);
-        $response = new Response();
-        new SessionRelease()->beforeHeaders($request);
+        foreach ([true, false] as $cookie) {
+            [$request, $session] = self::request(cookie: $cookie, flash: false);
+            $release = new SessionRelease();
+            $release->beforeHeaders($request);
+            $release->onHeaders($request, new Response());
 
-        new FlashedEvents()->markAhead($request, $response);
-        new FlashedEvents()->keep($request, self::EVENTS);
+            new FlashedEvents()->keep($request, self::EVENTS);
 
-        self::assertNull(self::cookie($response));
-        self::assertFalse($session->isStarted(), 'PHP does not open the session after the headers');
+            self::assertSame($cookie, $session->isStarted(), $cookie ? 'the session opens' : 'the browser cannot get a new session');
+        }
     }
 
     public function testTakeGivesTheEventsOneTime(): void

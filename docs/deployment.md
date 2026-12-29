@@ -26,7 +26,7 @@ If a [`<Suspense>` page](resilience.md#load-slow-content-after-the-page) or [`#[
 - A compression layer. Caddy's `encode` and FrankenPHP flush each part, but some proxies and CDNs compress the whole response first. Turn compression off for `text/event-stream` there.
 - nginx. Phem sends `X-Accel-Buffering: no` with its streams, so `proxy_buffering` and `fastcgi_buffering` don't hold them.
 
-For long streams, set proxy timeouts such as nginx's `proxy_read_timeout` above the longest gap between chunks. PHP resets `max_execution_time` for each chunk. If your session handler uses locking, the session stays locked while the stream runs. See [streaming a handler's output](events.md#stream-a-handlers-output).
+For long streams, set proxy timeouts such as nginx's `proxy_read_timeout` above the longest gap between chunks. PHP resets `max_execution_time` for each chunk. If your session handler uses locking, the session stays locked while the stream runs, unless the handler is also `#[Async]`. See [streaming a handler's output](events.md#stream-a-handlers-output).
 
 ## Build for Production
 

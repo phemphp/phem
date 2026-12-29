@@ -425,7 +425,8 @@ final class EventController
      * topics of the page before the handlers: the cookie goes with the headers, and a component
      * that a handler adds gets its topics at the next event. The flash cookie goes with the
      * headers too: a redirect out of the pages keeps the toasts in the session (see redirectData()).
-     * An #[Async] handler renders nothing, and its session closes before the headers.
+     * An #[Async] handler renders nothing, and its session closes before the headers: the handler
+     * opens it again when it uses it.
      *
      * @param array<string, mixed> $props the resolved props of the page
      * @param \Closure(): void     $end   ends the event
@@ -470,7 +471,8 @@ final class EventController
         };
 
         $response = $this->eventStream->response($request, $run, $end);
-        if (null !== $this->pageMatcher) {
+        // An #[Async] handler does not mark it: each click would read the session. Its toasts wait in the flash bag.
+        if (null !== $this->pageMatcher && null === $async) {
             $this->flash?->markAhead($request, $response);
         }
 

@@ -15,6 +15,7 @@ namespace Phem\Tests\Runtime;
 
 use Phem\Http\EventStream;
 use Phem\Http\LateRequestScope;
+use Phem\Http\SessionRelease;
 use Phem\Http\StreamConnection;
 use Phem\Rendering\StreamChunk;
 use Phem\Rendering\StreamOutput;
@@ -24,6 +25,8 @@ use Phem\Tests\Fixtures\RecordingLogger;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpFoundation\Session\Session;
+use Symfony\Component\HttpFoundation\Session\Storage\MockArraySessionStorage;
 use Symfony\Component\HttpKernel\Event\TerminateEvent;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\TooManyRequestsHttpException;
@@ -144,6 +147,35 @@ final class EventStreamTest extends TestCase
         self::assertStringNotContainsString('event: answer', $content);
         self::assertStringNotContainsString('Three', $content);
         self::assertTrue($ended);
+    }
+
+    public function testTheHeadersGoBeforeAHandlerThatCanOpenTheSessionAgain(): void
+    {
+        $connection = new class implements StreamConnection {
+            public int $flushes = 0;
+
+            public function flush(): void
+            {
+                ++$this->flushes;
+            }
+
+            public function isOpen(): bool
+            {
+                return true;
+            }
+        };
+        $request = Request::create('/');
+        $request->setSession(new Session(new MockArraySessionStorage()));
+        new SessionRelease()->beforeHeaders($request);
+
+        $before = null;
+        StreamedContent::of($this->stream($connection)->response($request, static function () use ($connection, &$before): array {
+            $before = $connection->flushes;
+
+            return [];
+        }, static fn () => null));
+
+        self::assertSame(1, $before, 'a new session id in the handler would have no cookie');
     }
 
     public function testEndsTheEventOneTimeAlsoWhenTheResponseSendsNothing(): void
