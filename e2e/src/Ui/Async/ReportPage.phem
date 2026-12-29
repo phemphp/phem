@@ -3,8 +3,9 @@
 namespace App\Ui\Async;
 
 use App\Guestbook;
-use Phem\Attribute\{Async, Component, Page, Prop, State};
+use Phem\Attribute\{Async, Broadcast, Component, Page, Path, Prop, State};
 use Phem\{Node, Reply};
+use Phem\Stream\Streams;
 use Symfony\Component\HttpFoundation\Request;
 
 use function App\Ui\Layout\Document;
@@ -19,8 +20,10 @@ final class Report
     #[State] public string $note = '';
     #[State] public string $summary = '';
 
-    public function __construct(private readonly Guestbook $guestbook)
-    {
+    public function __construct(
+        private readonly Guestbook $guestbook,
+        private readonly Streams $streams,
+    ) {
     }
 
     // It ends when its room of the guestbook has an entry: the test ends it with one.
@@ -30,6 +33,7 @@ final class Report
         $likes = $this->likes;
         $summary = $this->guestbook->waitForEntry($this->room);
         $reply->toast->success('The report is ready.');
+        $this->streams->toPage(ReportListPage::class, ['room' => $this->room])->toast->info('A new report is ready.');
         $reply->then($this->show(...), $summary, $likes);
     }
 
@@ -53,6 +57,7 @@ final class Report
                 <button id="like" onClick={{ like }}>{{ likes }} likes</button>
                 <input id="note" aria-label="Note" phem:bind={{ note }} />
                 <output id="summary">{{ summary }}</output>
+                <a id="reports" href={{ '/async/reports/' ~ room }}>All reports</a>
             </section>
         );
     }
@@ -66,4 +71,21 @@ function ReportPage(string $room, Request $request): Node
     $request->getSession()->set('seen', true);
 
     return <Document><Report room={{ room }} /></Document>;
+}
+
+// The page that the user opens while the report runs: it gets the toast of the push.
+#[Page('/async/reports/{room}'), Broadcast]
+final class ReportListPage
+{
+    #[Path] public string $room;
+
+    public function render(): Node
+    {
+        return (
+            <Document>
+                <h1>Reports</h1>
+                <div id="toasts" data-controller="phem-toast" data-phem-toast-duration-value={{ 0 }}></div>
+            </Document>
+        );
+    }
 }

@@ -447,6 +447,60 @@ describe("a toast that the handler pushes to all the tabs", () => {
   })
 })
 
+describe("a pushed toast of the handler, after a visit to another page", () => {
+  const toast = (token) => `<turbo-stream action="phem-toast" data-phem-sender="${token}" data-phem-toast="{&quot;message&quot;:&quot;Built&quot;}"></turbo-stream>`
+  const receive = (data) => application.getControllerForElementAndIdentifier(document.getElementById("phem-root"), "phem").receive(data)
+
+  // The next page gets the push, and the answer comes with `end(request)`: before the push, or
+  // after it.
+  async function toastsOf(end, { answerFirst = false } = {}) {
+    await mount(PAGE)
+    const toasts = []
+    const listener = ({ detail }) => toasts.push(detail.message)
+    window.addEventListener("phem:toast", listener)
+    onTestFinished(() => window.removeEventListener("phem:toast", listener))
+    click("#report")
+    const report = await sent(1)
+    await mount(`<p>Next page</p>`)
+
+    if (!answerFirst) receive(toast(report.body.async))
+    await settle()
+    expect(toasts).toEqual([])
+    end(report)
+    await settle()
+    await settle()
+    if (answerFirst) receive(toast(report.body.async))
+
+    return toasts
+  }
+
+  const REPLY = { calls: [], events: [{ name: "toast", detail: { message: "Answer" } }] }
+
+  it("shows when the push comes before the answer", async () => {
+    expect(await toastsOf((report) => report.answer(REPLY))).toEqual(["Built"])
+  })
+
+  it("shows when the push comes after the answer", async () => {
+    expect(await toastsOf((report) => report.answer(REPLY), { answerFirst: true })).toEqual(["Built"])
+  })
+
+  it("does not show after a redirect that the page followed", async () => {
+    await mount(PAGE)
+    const toasts = []
+    const listener = ({ detail }) => toasts.push(detail.message)
+    window.addEventListener("phem:toast", listener)
+    onTestFinished(() => window.removeEventListener("phem:toast", listener))
+    click("#report")
+    const report = await sent(1)
+    receive(toast(report.body.async))
+    report.answer({ redirect: "/reports" })
+    await vi.waitFor(() => expect(Turbo.visit).toHaveBeenCalledOnce())
+    await settle()
+
+    expect(toasts).toEqual([])
+  })
+})
+
 describe("asyncTimeout", () => {
   it("reads the attribute of the handler of the event", () => {
     document.body.innerHTML = REPORT + ADD + `<form data-phem-on-submit="c1.save" data-phem-async-submit="0"></form>`

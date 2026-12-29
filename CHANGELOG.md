@@ -8,6 +8,14 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- Fix: a toast that an `#[Async]` handler pushed (`$streams->toPage(...)->toast->info()`) could be lost for the user who
+  started the handler. When they opened another page that gets the toast while the handler ran, that page did not show
+  it, but the pages of the other users did. Now it shows there too. See "Know What an Async Handler Can Do" in
+  `docs/events.md`.
+- Fix: after a visit that keeps a persistent layout, an event of the page before left its marks on the layout. A
+  `phem:lock` button or a form that ran its handler stayed locked, and a `<Suspense>` boundary could keep `aria-busy` and
+  `phem-loading` after its new load failed, or lose them before the load ended. Now the locks and the loading states of
+  the page before end with the visit. See "Keep a Layout Between Visits" in `docs/pages.md`.
 - Each page loads less JavaScript: the two files of the `phem` controller are 33 KB with gzip instead of 38 KB. The code
   of the `phem:modal` links, of the uploads, of the `phem:stream` elements and of the offline queue is in files of its
   own, and a page loads them only when its markup needs them. An app has nothing to change. See "Client Assets" in

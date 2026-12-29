@@ -316,6 +316,89 @@ describe("a visit that keeps a persistent layout", () => {
     expect(fetch).toHaveBeenCalledOnce()
   })
 
+  describe("with an event of the page before the restart that still runs", () => {
+    // The requests in their order: `ends[0]()` answers the first one with an error.
+    let ends
+
+    beforeEach(() => {
+      ends = []
+      fetch.mockImplementation(() => new Promise((resolve) => ends.push(() => resolve(new Response("Error", { status: 500 })))))
+      vi.spyOn(console, "error").mockImplementation(() => {})
+      const quiet = (e) => e.preventDefault()
+      window.addEventListener("phem:error", quiet)
+      onTestFinished(async () => {
+        // A root with an event that runs holds the pushed toasts of the other roots.
+        document.body.innerHTML = ""
+        for (const end of ends) end()
+        await wait()
+        window.removeEventListener("phem:error", quiet)
+        vi.restoreAllMocks()
+      })
+    })
+
+    const busy = () => [...document.querySelectorAll("[aria-busy], .phem-loading")].map((el) => el.id)
+    const wait = () => new Promise((resolve) => setTimeout(resolve, 10))
+    const visit = () => document.dispatchEvent(new CustomEvent("phem:layout-kept"))
+
+    it("keeps the loading state of the boundaries until the end of their new load", async () => {
+      await mount(`
+        <phem-suspense id="sales" data-phem-c="b1" data-phem-load="b1.load"><p>Loading…</p></phem-suspense>
+        <phem-suspense id="orders" data-phem-c="b2" data-phem-load="b2.load"><p>Loading…</p></phem-suspense>`)
+      await vi.waitFor(() => expect(busy()).toEqual(["sales", "orders"]))
+      visit()
+      await vi.waitFor(() => expect(ends).toHaveLength(2))
+      await vi.waitFor(() => expect(busy()).toEqual(["sales", "orders"]))
+
+      // The end of the load of the page before does not change the boundaries.
+      ends[0]()
+      await wait()
+      expect(busy()).toEqual(["sales", "orders"])
+
+      // The new load fails, and then the load of each boundary alone.
+      ends[1]()
+      await vi.waitFor(() => expect(ends).toHaveLength(4))
+      ends[2]()
+      ends[3]()
+      await vi.waitFor(() => expect(busy()).toEqual([]))
+    })
+
+    it("ends the loading state of the event", async () => {
+      await mount(`<button id="save" data-phem-on-click="c1.save">Save</button><p id="wait" data-phem-loading="c1.save" hidden>Saving…</p>`)
+      click("#save")
+      await vi.waitFor(() => expect(document.getElementById("wait").hidden).toBe(false))
+      visit()
+
+      expect(busy()).toEqual([])
+      expect(document.getElementById("wait").hidden).toBe(true)
+    })
+
+    it("does not show the loading state after the visit", async () => {
+      await mount(`<button id="save" data-phem-on-click="c1.save">Save</button>`)
+      document.getElementById("phem-root").setAttribute("data-phem-loading-delay-value", "200")
+      await wait()
+      click("#save")
+      await vi.waitFor(() => expect(ends).toHaveLength(1))
+      expect(busy()).toEqual([])
+      visit()
+      await new Promise((resolve) => setTimeout(resolve, 250))
+
+      expect(busy()).toEqual([])
+    })
+
+    it("unlocks a phem:lock element and the controls of a form", async () => {
+      await mount(`
+        <button id="save" data-phem-on-click="c1.save" data-phem-lock>Save</button>
+        <form data-phem-on-submit="c1.send"><input id="name" name="name"><select id="size" name="size"></select><button id="send">Send</button></form>`)
+      click("#save")
+      click("#send")
+      const locked = () => [document.getElementById("save").getAttribute("aria-disabled"), document.getElementById("name").readOnly, document.getElementById("size").disabled, document.getElementById("send").getAttribute("aria-disabled")]
+      expect(locked()).toEqual(["true", true, true, "true"])
+      visit()
+
+      expect(locked()).toEqual([null, false, false, null])
+    })
+  })
+
   it("sends the layout values with an event, and puts the values that the answer signed again on their elements", async () => {
     const layout = (value) => `<div data-phem-persist="App\\L" data-phem-persist-state='${value}'><button data-phem-on-click="c1.save">Save</button></div>`
     await mount(layout('{"a":1}|100.old'))

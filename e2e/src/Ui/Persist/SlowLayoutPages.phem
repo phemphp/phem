@@ -1,0 +1,81 @@
+<?phem
+
+namespace App\Ui\Persist;
+
+use App\Guestbook;
+use Phem\Attribute\{Component, Page, Prop, State};
+use Phem\{Html, Node, Suspense};
+
+use function App\Ui\Layout\Document;
+
+// A persistent layout with a slow button and two boundaries that load (see PersistTest): each one
+// ends when its room of the guestbook has an entry.
+#[Component]
+final class SlowText
+{
+    #[Prop] public string $room;
+
+    public function __construct(private readonly Guestbook $guestbook)
+    {
+    }
+
+    public function render(): Node
+    {
+        $text = $this->guestbook->waitForEntry($this->room);
+        if ('fail' === $text) {
+            throw new \RuntimeException('The service is down.');
+        }
+
+        return <p>{{ text }}</p>;
+    }
+}
+
+#[Component(persistent: true)]
+final class SlowLayout
+{
+    #[Prop] public string $room;
+    #[Prop] public Html $children;
+    #[State] public int $synced = 0;
+
+    public function __construct(private readonly Guestbook $guestbook)
+    {
+    }
+
+    public function sync(): void
+    {
+        $this->guestbook->waitForEntry($this->room.'-sync');
+        ++$this->synced;
+    }
+
+    public function render(): Node
+    {
+        return (
+            <div className="layout">
+                <a id="to-two" href={{ '/persist/slow/two/' ~ room }}>Two</a>
+                <button id="sync" onClick={{ sync }} phem:lock>{{ synced }} synced</button>
+                <p id="syncing" phem:loading={{ sync }}>Syncing…</p>
+                <Suspense lazy>
+                    <Suspense.fallback><p id="sales-wait">Loading the sales…</p></Suspense.fallback>
+                    <SlowText room={{ room ~ '-sales' }} />
+                </Suspense>
+                <Suspense lazy>
+                    <Suspense.fallback><p id="orders-wait">Loading the orders…</p></Suspense.fallback>
+                    <SlowText room={{ room ~ '-orders' }} />
+                </Suspense>
+                <main>{{ children }}</main>
+            </div>
+        );
+    }
+}
+
+#[Page('/persist/slow/one/{room}')]
+function SlowOnePage(string $room): Node
+{
+    return <Document><SlowLayout room={{ room }}><h1>One</h1></SlowLayout></Document>;
+}
+
+#[Page('/persist/slow/two/{room}')]
+function SlowTwoPage(string $room): Node
+{
+    return <Document><SlowLayout room={{ room }}><h1>Two</h1></SlowLayout></Document>;
+}

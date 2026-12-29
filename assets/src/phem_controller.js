@@ -1231,6 +1231,12 @@ export default class PhemController extends Controller {
       for (const controls of this.locked.values()) controls.get(t)?.set(t, true)
     }
     this.element.addEventListener("turbo:morph-element", this.keepLoading)
+    // The morph of a visit that keeps the layout (see phem_persist.js): the elements get the
+    // attributes of the new page, so the loading states and the locks of this page end before it.
+    this.stopForLayout = () => {
+      if (layoutMorphing()) this.stopLoading()
+    }
+    this.element.addEventListener("turbo:before-morph-element", this.stopForLayout)
 
     // A click on a locked button does nothing. The button keeps `aria-disabled` in place of
     // `disabled`, so it keeps the focus (as in Base UI), and the browser still sends its click:
@@ -1718,6 +1724,7 @@ export default class PhemController extends Controller {
     // The refresh that waited does not run: Turbo must not cache the mark with the page.
     this.element.removeAttribute("data-phem-push-pending")
     this.element.removeEventListener("turbo:morph-element", this.keepLoading)
+    this.element.removeEventListener("turbo:before-morph-element", this.stopForLayout)
     document.removeEventListener("click", this.blockLocked, true)
     this.element.removeEventListener("turbo:before-morph-element", this.findEdited)
     this.element.removeEventListener("turbo:before-morph-attribute", this.keepEdited)
@@ -1729,6 +1736,7 @@ export default class PhemController extends Controller {
     document.removeEventListener("turbo:before-cache", this.dropForCache)
     document.removeEventListener("turbo:before-cache", this.stateForCache)
     this.heldEvents.drop(() => true)
+    this.stopLoading()
     this.element.removeEventListener("turbo:before-morph-attribute", this.keepClient)
     document.removeEventListener("turbo:before-stream-render", this.scopeTargets)
     document.removeEventListener("turbo:before-stream-render", this.keyMorph)
@@ -2929,9 +2937,12 @@ export default class PhemController extends Controller {
   // `targets`). Returns the function that ends it.
   startLoading(el, handler, upload = null, targets = new Set([el, componentOf(el) ?? this.element])) {
     const event = { handler, el, upload }
+    const run = this.run
     let shown = false
 
     const timer = setTimeout(() => {
+      if (run !== this.run) return
+
       shown = true
       targets.forEach((t) => this.markLoading(t, 1))
       this.running.add(event)
@@ -2940,12 +2951,27 @@ export default class PhemController extends Controller {
 
     return () => {
       clearTimeout(timer)
-      if (!shown) return
+      // The end of the run ended it (see stopLoading()).
+      if (!shown || run !== this.run) return
 
       targets.forEach((t) => this.markLoading(t, -1))
       this.running.delete(event)
       this.showLoadingElements()
     }
+  }
+
+  // Ends the loading states and the locks of the events of this run. A visit that keeps the layout
+  // keeps its elements, and an event of the page before it does not change them any more.
+  stopLoading() {
+    if (!this.loading.size && !this.running.size && !this.locked.size) return
+
+    for (const el of this.loading.keys()) showLoading(el, false)
+    this.loading.clear()
+    this.running.clear()
+    this.showLoadingElements()
+
+    for (const controls of this.locked.values()) controls.forEach((lock, control) => lock.set(control, false))
+    this.locked.clear()
   }
 
   // Shows each `phem:loading` and `phem:progress` element with an event that runs, and hides the
@@ -3136,7 +3162,8 @@ export default class PhemController extends Controller {
     const notify = (name, detail = {}) => {
       if (name === "done") {
         onDone?.(detail.ok === true || detail.dropped === true)
-        if (async) endSender(async.token, detail.ok === true)
+        // The page did not show the answer (it failed, or the page left): a pushed toast shows.
+        if (async) endSender(async.token, false)
       }
 
       this.notify(el, handler, name, { ids: [...ids], ...detail })
@@ -3397,6 +3424,7 @@ export default class PhemController extends Controller {
       this.streamTargets?.forget(job)
       // Before the pushes that wait for this event: the page that leaves does not show its toasts.
       rememberSender(async?.token ?? data.sender)
+      if (async) endSender(async.token, true)
       this.announceEvent(handler, event, data)
       notify("done", { ok: true, status: response.status, redirect: url.href })
       if (changesData(handler, event)) dropPrefetched()

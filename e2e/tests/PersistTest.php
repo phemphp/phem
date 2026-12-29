@@ -13,6 +13,8 @@ declare(strict_types=1);
 
 namespace App\Tests;
 
+use App\Database;
+use App\Guestbook;
 use Playwright\Page\PageInterface;
 
 use function Playwright\Testing\expect;
@@ -157,19 +159,57 @@ final class PersistTest extends E2eTestCase
         expect($page->locator('#nav'))->toHaveAttribute('class', 'expanded');
     }
 
+    /**
+     * The load and the click of the first page still run when the user visits the second one.
+     */
+    public function testTheLayoutDoesNotStayBusyAfterAVisit(): void
+    {
+        $context = static::createPlaywrightClient()->context();
+        self::assertNotNull($context);
+        $room = 'slow-'.bin2hex(random_bytes(4));
+        $page = $this->track($context->newPage());
+        // The real server: the kernel client takes one request at a time.
+        $page->goto('http://localhost:8001/persist/slow/one/'.$room);
+        $this->mark($page, '.layout');
+        expect($page->locator('phem-suspense[aria-busy]'))->toHaveCount(2);
+        $page->locator('#sync')->click();
+        expect($page->locator('#syncing'))->toBeVisible();
+
+        $page->locator('#to-two')->click();
+        expect($page->locator('h1'))->toHaveExactText('Two');
+        self::assertTrue($this->isMarked($page, '.layout'), 'the same element');
+
+        // The button works again, and the boundaries load for the second page.
+        expect($page->locator('#syncing'))->toBeHidden();
+        expect($page->locator('#sync'))->not()->toHaveAttribute('aria-disabled', 'true');
+        expect($page->locator('phem-suspense[aria-busy]'))->toHaveCount(2);
+
+        $guestbook = new Guestbook(new Database(\dirname(__DIR__).'/var/e2e.sqlite'));
+        $guestbook->add($room.'-sales', 'fail');
+        $guestbook->add($room.'-orders', 'fail');
+        $guestbook->add($room.'-sync', 'Done');
+
+        // The loads failed: the fallbacks stay, and nothing loads any more.
+        expect($page->locator('.phem-error'))->toBeVisible();
+        expect($page->locator('[aria-busy]'))->toHaveCount(0);
+        expect($page->locator('#orders-wait'))->toBeVisible();
+        $page->locator('#sync')->click();
+        expect($page->locator('#sync'))->toHaveExactText('1 synced');
+    }
+
     private function collapse(PageInterface $page): void
     {
         $page->locator('#collapse')->click();
         expect($page->locator('#nav'))->toHaveAttribute('class', 'collapsed');
     }
 
-    private function mark(PageInterface $page): void
+    private function mark(PageInterface $page, string $selector = '#nav'): void
     {
-        $page->evaluate("() => { document.getElementById('nav')._kept = true }");
+        $page->evaluate('(selector) => { document.querySelector(selector)._kept = true }', $selector);
     }
 
-    private function isMarked(PageInterface $page): bool
+    private function isMarked(PageInterface $page, string $selector = '#nav'): bool
     {
-        return true === $page->evaluate("() => document.getElementById('nav')._kept === true");
+        return true === $page->evaluate('(selector) => document.querySelector(selector)._kept === true', $selector);
     }
 }
