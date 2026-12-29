@@ -35,6 +35,24 @@ final class RootTag
     private const NEXT = '~<(?:(/?+)([a-z][a-z0-9-]*+)((?:[^>"\']++|"[^"]*+"|\'[^\']*+\')*+>)?+|!--)~i';
 
     /**
+     * The attributes of a tag, up to its `>`.
+     */
+    private const ATTRIBUTES = '(?:[^>"\']++|"[^"]*+"|\'[^\']*+\')*+';
+    /**
+     * One element with balanced tags, as find() counts them, in one match: much faster than a match
+     * for each tag. A void element, a self-closing tag, an element with raw text, or an element with
+     * its content: text, elements and comments. It does not know all the HTML that find() knows (a
+     * `<` in the text), and PCRE has a depth limit.
+     */
+    private const ELEMENT = '~\A(<(?:'
+        .'(?:area|base|br|col|embed|hr|img|input|link|meta|source|track|wbr)(?![a-z0-9-])'.self::ATTRIBUTES.'>'
+        .'|[a-z][a-z0-9-]*+(?:[^>"\'/]++|"[^"]*+"|\'[^\']*+\'|/(?!>))*+/>'
+        .'|(script|style|textarea|title)(?![a-z0-9-])'.self::ATTRIBUTES.'(?<!/)>(?>(?s:.*?)</\g{2})[a-z0-9-]*+'.self::ATTRIBUTES.'>'
+        .'|(?!(?:area|base|br|col|embed|hr|img|input|link|meta|source|track|wbr|script|style|textarea|title)(?![a-z0-9-]))[a-z][a-z0-9-]*+'.self::ATTRIBUTES.'(?<!/)>'
+        .'(?:[^<]++|(?1)|<!--(?s:.*?)-->)*+</[a-z][a-z0-9-]*+'.self::ATTRIBUTES.'>'
+        .'))\z~i';
+
+    /**
      * The root element of the HTML, or null when the HTML is not one element or when its root is
      * another fiber. The scan reads `$own` when it is given: the same HTML with a short
      * placeholder for each child fiber (see Fiber::$ownHtml).
@@ -90,6 +108,12 @@ final class RootTag
                 $attributesEnd = $selfClosing ? $end - 2 : $end - 1;
                 while (ctype_space($element[$attributesEnd - 1])) {
                     --$attributesEnd;
+                }
+
+                // Most often the HTML is one element. If not, or if the pattern cannot tell, the
+                // loop reads each tag.
+                if (1 === preg_match(self::ELEMENT, $element)) {
+                    return [null !== $own ? trim($html, self::WHITESPACE) : $element, $attributesEnd];
                 }
             }
 

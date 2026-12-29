@@ -443,6 +443,14 @@ final class EventRenderer
 
         $targets = array_map(PathScope::fiberOf(...), $handlers);
         $scope = $this->firstScope($tree, array_values(array_unique([...$targets, ...$owners])), $stale);
+
+        // Only the path to one handler: the pass can end when it finds it.
+        if ($scope instanceof PathScope && 1 === \count($handlers) && [] === $owners && [] === $stale) {
+            $this->renderer->find($handlers[0], $tree, $scope);
+
+            return true;
+        }
+
         $this->renderer->render($tree, $scope);
 
         // The field of a bound value can be in a child of its owner: then the subtrees render.

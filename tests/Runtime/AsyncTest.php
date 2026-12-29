@@ -214,6 +214,7 @@ final class AsyncTest extends TestCase
         yield 'refresh()' => ['refreshes', 'An #[Async] handler cannot call `$reply->refresh()`'];
         yield 'clearFiles()' => ['clears', 'An #[Async] handler cannot call `$reply->clearFiles()`'];
         yield 'a listener' => ['hears', 'a component of the page listens to it with #[On]'];
+        yield 'a listener after the handler' => ['files', 'a component of the page listens to it with #[On]'];
         yield 'an object that JSON does not keep' => ['entity', 'The argument $value of `anything()` cannot go through `$reply->then()`: it has a "ArrayObject"'];
         yield 'a method that needs a form' => ['thenForm', '`$reply->then()` cannot call `form()`: its parameter $dates gets its value from the form'];
     }

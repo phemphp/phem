@@ -108,6 +108,7 @@ final class TreeShapeTest extends TestCase
             null, '', 'not a shape', ['phem000000000001' => [null, 'a']],
             'AAAAAAAB1',          // no fiber at depth 0
             'AAAAAAAB0,AAAAAAAC2', // two more depth than the fiber before
+            'AAAAAAAB0,AAAAAAAC1,AAAAAAAD2,AAAAAAAE0,AAAAAAAF3', // deeper than the fiber before, with a depth of an earlier one
             'AAAAAAAB0,AAAAAAAB1', // the same fiber two times
             'AAAAAAAB0,AAAAAAA*1', // not base64url
             'AAAAAAAB0,AAAAAAACx', // no depth

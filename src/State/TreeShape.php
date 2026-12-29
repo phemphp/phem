@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace Phem\State;
 
+use Phem\Rendering\Fiber;
 use Phem\Rendering\Tree;
 
 /**
@@ -25,6 +26,12 @@ final class TreeShape
     private const FIBER_PREFIX = 'phem';
 
     private const CONSUMER = 'c';
+
+    /**
+     * An entry of the string of the shape: 8 characters of id, 8 characters of hash or none, the
+     * depth, then `c` for a consumer.
+     */
+    private const ENTRY = '/\G(?<id>[A-Za-z0-9_-]{8})(?<hash>[A-Za-z0-9_-]{8}(?=\d))?(?<depth>\d{1,8})(?<consumer>c)?(?:,|\z)/';
 
     /**
      * @var array<string, list<string>>|null parent id => child ids
@@ -54,8 +61,18 @@ final class TreeShape
      */
     public static function of(Tree $tree): self
     {
+        return self::ofPage($tree, $tree->page());
+    }
+
+    /**
+     * The shape of the page of a tree (see Tree::page()).
+     *
+     * @param array<string, array{0: string|null, 1: Fiber|null}> $page
+     */
+    public static function ofPage(Tree $tree, array $page): self
+    {
         $fibers = [];
-        foreach ($tree->page() as $id => [$parent, $fiber]) {
+        foreach ($page as $id => [$parent, $fiber]) {
             $fibers[$id] = null !== $fiber
                 ? [$parent, $fiber->holdsRoot ? null : self::hash($fiber->ownHtml[$fiber->pass] ?? '')]
                 : [$parent, $tree->shape->hashOf($id)];
@@ -79,29 +96,32 @@ final class TreeShape
             return new self();
         }
 
+        $entries = explode(',', $data);
+        if (preg_match_all(self::ENTRY, $data, $m, \PREG_PATTERN_ORDER | \PREG_UNMATCHED_AS_NULL) !== \count($entries)) {
+            return new self();
+        }
+
+        // All the ids in one call: 8 characters are 6 bytes.
+        $ids = str_split(bin2hex(self::fromBase64(implode('', $m['id']))), 12);
+
         $fibers = [];
         $ancestors = [];
-
-        foreach (explode(',', $data) as $entry) {
-            // 8 characters of id, 8 characters of hash or none, the depth, then `c` for a consumer.
-            $consumer = str_ends_with($entry, self::CONSUMER);
-            if ($consumer) {
-                $entry = substr($entry, 0, -1);
-            }
-
-            $length = \strlen($entry);
-            $hash = $length > 16 ? substr($entry, 8, 8) : null;
-            $depth = substr($entry, null !== $hash ? 16 : 8);
-
-            if (1 !== preg_match('/\A[A-Za-z0-9_-]{8}\z/', $code = substr($entry, 0, 8)) || (null !== $hash && 1 !== preg_match('/\A[A-Za-z0-9_-]{8}\z/', $hash))
-                || !ctype_digit($depth) || (int) $depth > \count($ancestors) || isset($fibers[$id = self::FIBER_PREFIX.bin2hex(self::fromBase64($code))])) {
+        $last = -1;
+        foreach ($ids as $i => $id) {
+            $id = self::FIBER_PREFIX.$id;
+            $depth = (int) $m['depth'][$i];
+            // An entry is one level deeper than the one before it at most.
+            if (isset($fibers[$id]) || $depth > $last + 1) {
                 return new self();
             }
 
-            $depth = (int) $depth;
-            $fibers[$id] = $consumer ? [$ancestors[$depth - 1] ?? null, $hash, true] : [$ancestors[$depth - 1] ?? null, $hash];
-            $ancestors = \array_slice($ancestors, 0, $depth);
-            $ancestors[] = $id;
+            $fibers[$id] = [$ancestors[$depth - 1] ?? null, $m['hash'][$i]];
+            if (null !== $m['consumer'][$i]) {
+                $fibers[$id][] = true;
+            }
+
+            $ancestors[$depth] = $id;
+            $last = $depth;
         }
 
         return new self($fibers);
@@ -113,11 +133,18 @@ final class TreeShape
      */
     public function encode(): string
     {
-        $entries = [];
+        $depths = [];
         foreach ($this->fibers as $id => [$parent]) {
             if (null === $parent || !$this->has($parent)) {
-                $this->encodeFrom($id, 0, $entries);
+                $this->addDepths($id, 0, $depths);
             }
+        }
+
+        $codes = self::codes(array_keys($depths));
+
+        $entries = [];
+        foreach ($depths as $id => $depth) {
+            $entries[] = $codes[\count($entries)].$this->fibers[$id][1].$depth.($this->isConsumer($id) ? self::CONSUMER : '');
         }
 
         return implode(',', $entries);
@@ -305,19 +332,37 @@ final class TreeShape
     }
 
     /**
-     * @param list<string> $entries
+     * Adds the depth of a fiber and of the fibers in it, from the top down.
+     *
+     * @param array<string, int> $depths fiber id => depth
      */
-    private function encodeFrom(string $id, int $depth, array &$entries): void
+    private function addDepths(string $id, int $depth, array &$depths): void
     {
-        if (1 !== preg_match('/\A'.self::FIBER_PREFIX.'([0-9a-f]{12})\z/', $id, $m)) {
-            throw new \LogicException(\sprintf('The fiber id "%s" is not an id of Fiber::idOf().', $id));
-        }
-
-        $entries[] = self::toBase64((string) hex2bin($m[1])).$this->hashOf($id).$depth.($this->isConsumer($id) ? self::CONSUMER : '');
-
+        $depths[$id] = $depth;
         foreach ($this->childrenOf($id) as $child) {
-            $this->encodeFrom($child, $depth + 1, $entries);
+            $this->addDepths($child, $depth + 1, $depths);
         }
+    }
+
+    /**
+     * The ids in base64url, all in one call: 6 bytes are 8 characters.
+     *
+     * @param list<string> $ids
+     *
+     * @return list<string>
+     */
+    private static function codes(array $ids): array
+    {
+        $hex = '';
+        foreach ($ids as $id) {
+            if (1 !== preg_match('/\A'.self::FIBER_PREFIX.'[0-9a-f]{12}\z/', $id)) {
+                throw new \LogicException(\sprintf('The fiber id "%s" is not an id of Fiber::idOf().', $id));
+            }
+
+            $hex .= substr($id, \strlen(self::FIBER_PREFIX));
+        }
+
+        return '' !== $hex ? str_split(self::toBase64((string) hex2bin($hex)), 8) : [];
     }
 
     private static function toBase64(string $bytes): string

@@ -111,8 +111,10 @@ final class StateAccessor
      */
     public function snapshot(Tree $tree, array $subscribed = []): PageState
     {
+        $page = $tree->page();
+
         $fibers = [];
-        foreach ($tree->page() as $id => [, $fiber]) {
+        foreach ($page as $id => [, $fiber]) {
             $state = null !== $fiber ? (null !== $fiber->instance ? $this->export($fiber->instance) : []) : ($tree->restored($id) ?? []);
             // A component with a feed has an entry also with no state: the next event restores
             // it, so mount() does not add the first items again (see Phem\Feed).
@@ -122,6 +124,6 @@ final class StateAccessor
             }
         }
 
-        return new PageState($fibers, $tree->values, TreeShape::of($tree), $subscribed, ListenerIndex::of($tree, $this->listeners));
+        return new PageState($fibers, $tree->values, TreeShape::ofPage($tree, $page), $subscribed, ListenerIndex::ofPage($tree, $page, $this->listeners));
     }
 }

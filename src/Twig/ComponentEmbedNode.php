@@ -54,6 +54,14 @@ final class ComponentEmbedNode extends ComponentIncludeNode
             ->raw(')');
     }
 
+    /**
+     * An embedded template is in the class file of its caller: Twig loads it with no key.
+     */
+    protected function addTemplate(Compiler $compiler): void
+    {
+        $this->addGetTemplate($compiler);
+    }
+
     protected function addSlots(Compiler $compiler): void
     {
         $this->addGetTemplate($compiler);

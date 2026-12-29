@@ -69,6 +69,10 @@ final class PathScope implements RenderScope
             return true;
         }
 
+        if ([] === $this->subtrees) {
+            return false;
+        }
+
         for ($p = $fiber->parent; null !== $p; $p = $p->parent) {
             if (isset($this->subtrees[$p->id])) {
                 return true;

@@ -35,6 +35,8 @@ final class RootTagTest extends TestCase
         yield 'a comment with tags' => ['<div><!-- </div><p> --></div>', '<div data-phem-c="phem1"><!-- </div><p> --></div>'];
         yield 'a script with tags' => ['<div><script>if (a < b) "</div>"</script></div>', '<div data-phem-c="phem1"><script>if (a < b) "</div>"</script></div>'];
         yield 'a < in the text' => ['<p>1 < 2</p>', '<p data-phem-c="phem1">1 < 2</p>'];
+        yield 'more levels than the stack of PCRE has' => [str_repeat('<div>', 5_000).str_repeat('</div>', 5_000), '<div data-phem-c="phem1">'.str_repeat('<div>', 4_999).str_repeat('</div>', 5_000)];
+        yield 'a self-closed script' => ['<svg><script /></svg>', '<svg data-phem-c="phem1"><script /></svg>'];
         yield 'an option' => ['<option value="1">One</option>', '<option value="1" data-phem-c="phem1">One</option>'];
         yield 'a child component inside' => ['<ul><li data-phem-c="phem2">a</li></ul>', '<ul data-phem-c="phem1"><li data-phem-c="phem2">a</li></ul>'];
         yield 'a comment longer than the backtrack limit of PCRE' => ['<p><!--'.str_repeat('-> ', 1_000_000).'--></p>', '<p data-phem-c="phem1"><!--'.str_repeat('-> ', 1_000_000).'--></p>'];
@@ -67,6 +69,8 @@ final class RootTagTest extends TestCase
         yield 'a comment' => ['<!-- a --><p>a</p>'];
         yield 'a comment that does not close' => ['<div><!-- a</div>'];
         yield 'a script that does not close' => ['<div><script>a</div>'];
+        yield 'a void element with an end tag' => ['<br></br>'];
+        yield 'an end tag too many' => ['<p>a</p></p>'];
         yield 'a tag with no end' => ['<div><p title="a</div>'];
     }
 

@@ -25,7 +25,7 @@ final class CacheKeyLoader implements LoaderInterface
     /**
      * Change it when the compiled templates change: a Twig node, or a template that they use.
      */
-    public const FORMAT = 2;
+    public const FORMAT = 3;
 
     public function __construct(
         private readonly LoaderInterface $loader,

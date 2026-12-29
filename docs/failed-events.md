@@ -228,7 +228,17 @@ The events of a page run one after the other, so a click waits for a report that
 
 ### A Click in a Long List Is Slow
 
-Phem may need to render the list around a clicked row even when only one row changes in the browser. Paginate the list or use a [feed](feeds.md) for a list that grows over time.
+When one component renders all the rows, a click renders the whole list again, even if only one row changes. Make each row a component with its own state, so that only the clicked row renders again:
+
+```html
+{% for person in people %}
+    <PersonRow key={{ person.id }} id={{ person.id }} name={{ person.name }} />
+{% endfor %}
+```
+
+Phem still reads the list to find the row, but it stops at the clicked one. It can't stop there when the row gets a closure (`onStar={{ star }}`) or markup as a prop, or reads a context. Pass plain values when you can, and let the row [tell other components with an event](events.md#update-other-components-with-events).
+
+For a very long list, paginate it, or use a [feed](feeds.md) if it grows over time.
 
 ### A Deep Component Tree Is Slow
 

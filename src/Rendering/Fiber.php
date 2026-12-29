@@ -135,7 +135,7 @@ final class Fiber
      */
     public array $feedItems = [];
     /**
-     * The scope of the items of its feed elements (see FeedItemToken).
+     * The scope of these items (see Tree::feedScope()).
      */
     public string $feedScope = '';
     /**
@@ -218,6 +218,16 @@ final class Fiber
         $this->childIndexes = [];
         $this->feeds = [];
         $this->persist = '';
+    }
+
+    /**
+     * The fiber does not render in this pass: the browser keeps its HTML.
+     */
+    public function keep(int $pass): void
+    {
+        $this->begin($pass);
+        $this->kept = true;
+        $this->html = '';
     }
 
     public function nextIndex(string $fqcn): int

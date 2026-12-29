@@ -43,7 +43,7 @@ class ComponentIncludeNode extends IncludeNode
 
         if ('template' === $this->getAttribute('kind')) {
             $compiler->raw('->template(');
-            $this->addGetTemplate($compiler);
+            $this->addTemplate($compiler);
             $compiler->raw(', ');
         } else {
             $compiler->raw('->component(');
@@ -64,6 +64,19 @@ class ComponentIncludeNode extends IncludeNode
         }
 
         $compiler->raw(");\n");
+    }
+
+    /**
+     * The template of a template component. The runtime keeps it for the request: Twig makes the key
+     * of the template again for each load, which is slow for a component in a list.
+     */
+    protected function addTemplate(Compiler $compiler): void
+    {
+        $compiler->raw('$this->env->getRuntime(')->string(PhemRuntime::class)->raw(')->loaded(')
+            ->subcompile($this->getNode('expr'))
+            ->raw(', fn () => ');
+        $this->addGetTemplate($compiler);
+        $compiler->raw(')');
     }
 
     /**
