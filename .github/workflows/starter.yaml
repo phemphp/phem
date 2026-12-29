@@ -28,14 +28,19 @@ concurrency:
   cancel-in-progress: true
 jobs:
   starter:
-    name: Create the starter app (PHP ${{ matrix.php }})
-    runs-on: ubuntu-24.04
+    name: Create the starter app (PHP ${{ matrix.php }}, ${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
         # The oldest PHP version that phem supports, and the newest.
         php: ["8.4", "8.6"]
+        os: [ubuntu-24.04]
+        # macOS refuses a program with a bad signature: the Tailwind of the starter must run there.
+        include:
+          - php: "8.6"
+            os: macos-latest
     steps:
       - uses: actions/checkout@v7
         with:

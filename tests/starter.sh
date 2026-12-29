@@ -17,7 +17,11 @@ for path in bin/phemc src config templates assets/dist assets/ui assets/package.
     mkdir -p "$work/phem/$(dirname "$path")"
     cp -R "$root/$path" "$work/phem/$path"
 done
-cp "${PHEMC_BIN:-$(command -v phemc)}" "$work/phem/bin/phemc-linux-$(uname -m)"
+case "$(uname -s)" in
+    Darwin) system=mac ;;
+    *) system=linux ;;
+esac
+cp "${PHEMC_BIN:-$(command -v phemc)}" "$work/phem/bin/phemc-$system-$(uname -m)"
 
 cp -R "$root/starter" "$work/starter"
 rm -rf "$work/starter/vendor" "$work/starter/var"
@@ -32,8 +36,13 @@ grep -Eq '^APP_SECRET=[0-9a-f]{32}$' .env.dev
 composer test
 
 port=8123
-# In its own process group, as a command of a terminal: Ctrl+C stops the group.
-setsid php bin/dev "$port" &
+# In its own process group, as a command of a terminal: Ctrl+C stops the group. macOS has no setsid.
+if command -v setsid >/dev/null; then
+    setsid php bin/dev "$port" &
+else
+    perl -e 'setpgrp(0, 0); exec @ARGV or die $!' php bin/dev "$port" &
+fi
+
 server=$!
 url="http://127.0.0.1:$port"
 
