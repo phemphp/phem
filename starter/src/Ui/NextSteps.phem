@@ -1,0 +1,36 @@
+<?phem
+
+namespace App\Ui;
+
+use Phem\Attribute\Component;
+use Phem\Node;
+
+/**
+ * The first things to try. Remove it from HomePage.phem when you start your own page.
+ */
+#[Component]
+function NextSteps(): Node
+{
+    return (
+        <section className="mt-12">
+            <h2 className="text-2xl font-semibold tracking-tight">Try it</h2>
+            <ol className="ms-6 mt-4 list-decimal space-y-3 [&_code]:rounded [&_code]:bg-muted [&_code]:px-1 [&_code]:font-mono [&_code]:text-sm">
+                <li>
+                    Change the title in <code>src/Ui/HomePage.phem</code> and save. This page updates, and the cart
+                    stays.
+                </li>
+                <li>
+                    In the same file, change <code>product=</code> to <code>prodct=</code> and save. The terminal shows
+                    the line of the mistake, and this page keeps the last version that works.
+                </li>
+                <li>
+                    Run <code>composer test</code>. It checks the components, then clicks the buttons with no browser.
+                </li>
+            </ol>
+            <p className="mt-6">
+                Then <a href="https://phem.dev/tutorial/" className="font-medium text-link underline underline-offset-4">build your first page</a>,
+                or <a href="https://phem.dev/ui/" className="font-medium text-link underline underline-offset-4">look at the components</a>.
+            </p>
+        </section>
+    );
+}

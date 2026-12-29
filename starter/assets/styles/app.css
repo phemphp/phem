@@ -1,0 +1,7 @@
+@import "tailwindcss";
+@import "../../vendor/phem/phem/assets/ui/theme.css";
+
+/* Your theme: change the variables of vendor/phem/phem/assets/ui/theme.css here. */
+:root {
+    --radius: 0.5rem;
+}

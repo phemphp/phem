@@ -1,0 +1,24 @@
+<?phem
+
+namespace App\Ui\Shop;
+
+use App\Shop\{Cart, CartChanged};
+use Phem\Attribute\{Component, On};
+use Phem\Node;
+use Phem\Ui\Badge;
+
+#[Component, On(CartChanged::class)]
+final class CartCount
+{
+    public int $count = 0;
+
+    public function mount(Cart $cart): void
+    {
+        $this->count = $cart->count();
+    }
+
+    public function render(): Node
+    {
+        return <Badge id="cart-count">Cart: {{ count }}</Badge>;
+    }
+}

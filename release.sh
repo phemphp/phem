@@ -10,6 +10,8 @@
 #   3. Checks that the draft release has all the phemc binaries and phemc-checksums.txt.
 #   4. Publishes the draft release (bin/phemc downloads only from a published release).
 #   5. Waits until Packagist has the version.
+#   6. Publishes starter/ to the phemphp/starter repository, with the same tag (the phem/starter
+#      package of `composer create-project`).
 # Run it again with the same version after a failure: release.yaml resumes from the tag.
 
 set -o nounset
@@ -19,6 +21,7 @@ set -o pipefail
 trap 'echo "Aborting on line $LINENO. Exit: $?" >&2' ERR
 
 REPO="phemphp/phem"
+STARTER_REPO="phemphp/starter"
 ASSETS=(
 	phemc-checksums.txt
 	phemc-linux-aarch64
@@ -27,6 +30,40 @@ ASSETS=(
 	phemc-mac-x86_64
 	phemc-windows-x86_64.exe
 )
+
+# Commits the starter/ directory of the tag $1 as the content of the starter repository, and tags it.
+# The starter needs the version on Packagist and its phemc binaries, so this is the last step.
+publish_starter() {
+	local tag="$1" url="https://github.com/${STARTER_REPO}.git" tree parent commit
+
+	if [[ "$tag" == *-* ]]; then
+		echo "A pre-release does not change the starter app."
+		return 0
+	fi
+
+	if ! git ls-remote --quiet "$url" >/dev/null; then
+		echo "Cannot read ${STARTER_REPO}: phem/phem ${tag} is released, but the starter app is not." >&2
+		echo "Fix the cause, then run ./release.sh ${tag#v} again to publish it." >&2
+		return 1
+	fi
+
+	if [[ -n "$(git ls-remote --tags "$url" "refs/tags/${tag}")" ]]; then
+		echo "${STARTER_REPO} already has ${tag}."
+		return 0
+	fi
+
+	tree="$(git rev-parse "${tag}^{commit}:starter")"
+	parent="$(git ls-remote "$url" refs/heads/main | cut -f 1)"
+	if [[ -n "$parent" ]]; then
+		git fetch --quiet --no-tags "$url" main
+		commit="$(git commit-tree "$tree" -p "$parent" -m "Version ${tag#v}")"
+	else
+		commit="$(git commit-tree "$tree" -m "Version ${tag#v}")"
+	fi
+
+	git push --quiet --atomic "$url" "${commit}:refs/heads/main" "${commit}:refs/tags/${tag}"
+	echo "Published https://github.com/${STARTER_REPO}/tree/${tag}"
+}
 
 usage() {
 	echo "Usage: ./release.sh [--yes] [patch|minor|major|version]" >&2
@@ -270,7 +307,7 @@ if [[ "$(gh release view "$TAG" --repo "$REPO" --json isDraft --jq .isDraft)" !=
 	echo "The ${TAG} release is already published."
 else
 	if ! confirm "Publish the draft release ${TAG} now?"; then
-		echo "Not published. Publish it later: gh release edit $TAG --repo $REPO --draft=false"
+		echo "Not published. Publish it later, with the starter app: ./release.sh $VERSION"
 		exit 0
 	fi
 
@@ -288,6 +325,9 @@ step "Waiting for Packagist to have phem/phem ${TAG}"
 for _ in $(seq 1 30); do
 	if curl -fsS "https://repo.packagist.org/p2/phem/phem.json" 2>/dev/null | grep -qF "\"version\":\"${TAG}\""; then
 		echo "Packagist has ${TAG}."
+
+		step "Publishing the starter app"
+		publish_starter "$TAG"
 		echo
 		echo "Released ${TAG}: https://github.com/${REPO}/releases/tag/${TAG}"
 		exit 0

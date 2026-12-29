@@ -8,6 +8,15 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- One command creates an app that runs: `composer create-project phem/starter my-app`. It has Phem, Tailwind CSS, the
+  Phem components, tests and a small shop where one click updates three components. It needs only PHP and Composer:
+  `composer dev` starts the server, `phemc watch` and the Tailwind watcher. The app is in `starter/`, and each release
+  publishes it. See `docs/quickstart.md`.
+- A component with `#[On]` on its class updates its child components. Before, the browser kept the old content of a
+  child class component whose props came from the `mount()` of the listener: the total of a cart changed, but not a
+  `<Price value={{ total }} />` in it.
+- In debug mode, the console does not warn any more that a component "did not render again after the event" when the
+  component is in one that hears the event with `#[On]`.
 - A click in a long list takes less time on the server. Phem renders the page down to the handler before it runs it,
   and this render now ends at the handler: the rows after it do not render only to be thrown away. In a list of 200
   rows, a click on the row 100 takes 5.3 ms instead of 8.4 ms when one component renders all the rows, and 2.6 ms

@@ -14,7 +14,7 @@ This project has no release yet. We are still designing it, so the public API ca
 The repository root is the `phem/phem` Composer package (`src/`, `config/`, `templates/`,
 `assets/`, `examples/`, `bin/phemc`). The compiler (`compiler/`), the editor support (`editors/`),
 the docs (`docs/`), the docs website (`website/`, with the Components pages of the Base UI
-components) and the Docker dev image (`docker/`) live in the same repository, so one change can
+components), the starter app (`starter/`) and the Docker dev image (`docker/`) live in the same repository, so one change can
 update all of them. `.gitattributes` keeps them out of the Composer dist (except `docs/ui.md`, the
 guide of the components).
 
@@ -37,6 +37,17 @@ website (`website/src/pages/ui/`). The old `phem/ui-base` package and repository
 - Run `make test-ui` after a change in `src/Ui/` or `examples/ui/`, and
   `make test-e2e ARGS="tests/BaseUi"` (the browser tests of the examples, `e2e/tests/BaseUi/`)
   after a change that a real browser must check.
+
+### Starter app
+
+`starter/` is the app of `composer create-project phem/starter`. `release.sh` publishes it to the
+phemphp/starter repository after each release, so change it only here.
+
+- The app requires the last released version of `phem/phem`: its code must work with that version
+  until the next release.
+- A change of the public API, of the Flex recipe or of the components that it uses changes the
+  starter in the same change. Run `make test-starter` after it.
+- `docs/quickstart.md` describes what the app shows. Change them together.
 
 ### Client
 

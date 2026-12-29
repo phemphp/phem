@@ -1,0 +1,39 @@
+<?phem
+
+namespace App\Ui\Layout;
+
+use App\Ui\Shop\CartCount;
+use Phem\Attribute\Component;
+use Phem\{Head, Html, Node, Root};
+
+/**
+ * The HTML document of all the pages.
+ */
+#[Component]
+function Document(string $title, Html $children): Node
+{
+    return (
+        <html lang="en">
+            <head>
+                <meta charset="utf-8" />
+                <meta name="viewport" content="width=device-width, initial-scale=1" />
+                <Head>
+                    <title>{{ title }}</title>
+                </Head>
+                {{ head() }}
+                {{ importmap('app') }}
+            </head>
+            <body className="bg-background text-foreground">
+                <Root>
+                    <div className="mx-auto max-w-4xl px-6 py-10">
+                        <header className="flex items-center justify-between">
+                            <a href="/" className="font-semibold">My app</a>
+                            <CartCount />
+                        </header>
+                        <main className="mt-12">{{ children }}</main>
+                    </div>
+                </Root>
+            </body>
+        </html>
+    );
+}

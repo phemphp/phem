@@ -1,0 +1,48 @@
+<?phem
+
+namespace App\Ui\Shop;
+
+use App\Shop\{Cart, CartChanged, Product};
+use Phem\Attribute\{Component, On, Prop};
+use Phem\Node;
+use Phem\Ui\{Button, Card};
+use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
+
+use function Phem\Ui\{CardDescription, CardFooter, CardHeader, CardTitle};
+
+#[Component, On(CartChanged::class)]
+final class ProductCard
+{
+    #[Prop]
+    public Product $product;
+
+    public int $quantity = 0;
+
+    public function mount(Cart $cart): void
+    {
+        $this->quantity = $cart->quantity($this->product);
+    }
+
+    public function add(Cart $cart, EventDispatcherInterface $events): void
+    {
+        $cart->add($this->product);
+        $events->dispatch(new CartChanged());
+    }
+
+    public function render(): Node
+    {
+        return (
+            <Card id={{ "product-#{product.value}" }}>
+                <CardHeader>
+                    <CardTitle>{{ product.title }}</CardTitle>
+                    <CardDescription>€{{ product.price }}</CardDescription>
+                </CardHeader>
+                <CardFooter>
+                    <Button className="w-full" onClick={{ add }}>
+                        {{ quantity ? "Add another (#{quantity} in cart)" : 'Add to cart' }}
+                    </Button>
+                </CardFooter>
+            </Card>
+        );
+    }
+}

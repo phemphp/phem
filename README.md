@@ -54,12 +54,10 @@ function Document(Html $children, string $title = 'My app'): Node
 ## Install
 
 ```sh
-symfony new my-app --webapp && cd my-app
-composer require phem/phem
-symfony serve
+composer create-project phem/starter my-app
 ```
 
-Build a new app from scratch using Phem. See [Create your first Phem app](docs/quickstart.md).
+It creates a Symfony app with Phem, Tailwind CSS and the Phem components, and starts it. You need PHP 8.4 and Composer. See [Create your first Phem app](docs/quickstart.md), or [add Phem to your Symfony app](docs/installation.md).
 
 ## Editor support
 

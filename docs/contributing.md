@@ -13,6 +13,7 @@ make assets    # the minified client (assets/dist/) from its sources (assets/src
 make test-e2e  # only the e2e tests: Chromium and the e2e app (e2e/)
 make test-grammar  # only the tests of the Tree-sitter grammar (editors/tree-sitter-phem/)
 make test-ui   # only the phemc check of the Base UI components and their examples, and the retrieval eval
+make test-starter  # an app created from starter/ with your checkout: its tests, its server and its page
 make bench     # the benchmark of the client/server flow (bench/run.php)
 make bench-browser  # the browser benchmarks in Chromium (e2e/tests/Bench/)
 make fuzz      # broken .phem files for the compiler, the formatter and the language server
@@ -52,6 +53,8 @@ When a job fails, download its `e2e-failures-<number>` artifact from the workflo
 A pull request runs this workflow when it changes the package, the client, the compiler, the Base UI examples or the tests themselves. A change only in `docs/` or `website/` doesn't run it.
 
 The [Components workflow](../.github/workflows/components.yaml) runs the checks of `make test-ui`. It also runs when you only change `docs/`: the search ranks the docs next to the components, so a new section can push a component out of the top 20.
+
+The [Starter workflow](../.github/workflows/starter.yaml) runs `tests/starter.sh`, as `make test-starter` does, on the oldest and the newest PHP version. It also runs each week, because the starter app has no lock file: a new version of a dependency can break it with no change here.
 
 The [Grammar workflow](../.github/workflows/grammar.yaml) runs `make test-grammar` when you change the Tree-sitter grammar or any `.phem` file. If it says that a valid file doesn't parse, the grammar is missing that syntax: add it to `editors/tree-sitter-phem/grammar.js`, then follow [the grammar's README](../editors/tree-sitter-phem/README.md) to generate the parser again.
 
@@ -213,6 +216,12 @@ The first line of the output has the seed of the run. Pass it to get the same br
 
 Create an app as in [Getting started](quickstart.md), then require your checkout of this repository with a Composer path repository.
 
+## Change the Starter App
+
+`starter/` is the app that `composer create-project phem/starter` creates. Change it here, not in the [phemphp/starter](https://github.com/phemphp/starter) repository: each release [replaces the content of that repository](releasing.md#run-the-release-script). It requires the last released version of `phem/phem`, and the release workflow updates that version.
+
+Run `make test-starter` after a change. If you change the shop, check that the [quickstart](quickstart.md) still describes what the reader sees.
+
 ## Add a Live Example to the Docs
 
 The docs website can run an example in the reader's browser, with no server. The reader sees the example's `.phem` files in tabs and clicks **Run the example**. The site then starts PHP 8.5 in the browser with [php-wasm](https://github.com/WordPress/wordpress-playground/tree/trunk/packages/php-wasm) and shows the app in an iframe. Events work as in a real app: a service worker sends the iframe's requests to PHP. The reader can't edit the files.
@@ -263,6 +272,7 @@ assets/              the client (a Symfony UX package for AssetMapper): its sour
 bin/phemc            the phemc launcher: downloads the binary of the release on the first run
 tests/               PHPUnit tests of the package (assets/tests/: the Vitest tests of the controller)
 e2e/                 the e2e tests in Chromium (Playwright PHP) and their Symfony app: `make test-e2e`
+starter/             the app of `composer create-project phem/starter`: `make test-starter`
 bench/               the benchmark of the client/server flow: `make bench`
 compiler/            Rust workspace: phemc-syntax, phemc-twig-scan, phemc-analyze, phemc-codegen, phemc-fmt, phemc-sources, phemc-knowledge, phemc-lsp, phemc-cli, phemc-fuzz (`make fuzz`)
 docker/              the dev image (Dockerfile, compose.yaml, entrypoint.sh): `make test`, `make shell`

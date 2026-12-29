@@ -1,51 +1,59 @@
 # Create Your First Phem App
 
-Build a Symfony page with two counters. Click either button to see its count change independently, then edit the component and watch both buttons update.
+Create an app that runs right away, watch one click update three components, then write a component of your own.
 
 ## Before You Begin
 
-Install [Symfony CLI](https://symfony.com/download), PHP 8.4 or later and [Composer](https://getcomposer.org). If you already have a Symfony app, follow the [installation guide](installation.md).
+You need PHP 8.4 or later and [Composer](https://getcomposer.org). If you already have a Symfony app, follow the [installation guide](installation.md).
 
-## Create the App and Install Phem
-
-Create a Symfony web app and install `phem/phem`.
+## Create the App
 
 ```sh
-symfony new my-app --webapp
-cd my-app
-composer require phem/phem
+composer create-project phem/starter my-app
 ```
 
-When Symfony Flex asks to run the Phem recipe, answer `y`. Run the remaining commands from `my-app/`.
+Composer installs a Symfony app with Phem, Tailwind CSS and the [Phem components](ui.md), then starts it. Open the address that it prints, usually `http://127.0.0.1:8000`. You should see **Your Phem app is running**.
 
-You should now have a home page in `src/Ui/HomePage.phem` and a shared layout in `src/Ui/Layout/Document.phem`. If those files are missing, [install the skipped recipe](installation.md#when-flex-skips-the-recipe).
-
-## Start the Dev Server
+Leave it running. It compiles your `.phem` files and your CSS whenever you save, and updates the open pages. Press **Ctrl+C** to stop it. To start it again, run this command from `my-app/`.
 
 ```sh
-symfony serve
+composer dev
 ```
 
-Open the app URL printed by `symfony serve` (usually `https://127.0.0.1:8000`). You should see **Hello, World!**
+If you use the [Symfony CLI](https://symfony.com/download), `symfony serve` does the same over HTTPS.
 
-Leave the server running. The recipe adds a watcher to `.symfony.local.yaml` that downloads the compiler on first use and rebuilds your `.phem` files whenever you save.
+## See One Click Update Three Components
 
-## Look at the Document and the Home Page
+Click **Add to cart** on a product. Its button, the cart below and the counter at the top all change, and the browser sent one request.
 
-Open the two files Flex created. The layout is shared across pages, and the home page supplies the content for `/`.
+The three components don't know each other. In `src/Ui/Shop/ProductCard.phem`, the click runs `add()`:
 
-### The HTML Document
+```php
+public function add(Cart $cart, EventDispatcherInterface $events): void
+{
+    $cart->add($this->product);
+    $events->dispatch(new CartChanged());
+}
+```
 
-In `src/Ui/Layout/Document.phem`, look for two lines.
+Every component with `#[On(CartChanged::class)]` renders again with the new cart. See [how components listen to events](events.md#update-other-components-with-events).
 
-- `{{ importmap('app') }}` loads `assets/app.js`, which starts Phem's Stimulus controller.
-- `<Root>{{ children }}</Root>` wraps the content of each page. Phem listens for events inside `<Root>`.
+## Make a Mistake
 
-You can leave this file as it is. See [how the document works](pages.md#wrap-the-pages-in-a-document) for the full example.
+Open `src/Ui/HomePage.phem`, change `product=` to `prodct=` and save. The terminal shows the line:
 
-### The Home Page
+```text
+  x `<ProductCard>` has no prop `prodct`
+    ,-[src/Ui/HomePage.phem:26:58]
+ 25 |                 {% for product in products %}
+ 26 |                     <ProductCard key={{ product.value }} prodct={{ product }} />
+    :                                                          ^^^^^^
+ 27 |                 {% endfor %}
+    `----
+  help: its props are: product
+```
 
-In `src/Ui/HomePage.phem`, `#[Page('/')]` maps `HomePage()` to `/`. The heading inside `<Document title="World">` becomes the page content, and `World` is the browser tab's title.
+The page keeps the last version that works. Fix the name, save, and the page updates. Your [editor](editors.md) can show the same errors as you type.
 
 ## Add a Counter
 
@@ -85,7 +93,7 @@ final class Counter
 
 ## Put Two Counters on the Page
 
-Replace `src/Ui/HomePage.phem` with the code below. Both files use the `App\Ui` namespace, so you can use `<Counter />` without an import.
+Replace `src/Ui/HomePage.phem` with the code below. It takes the place of the shop, so delete the test of the shop too, `tests/Ui/HomePageTest.php`. Both files use the `App\Ui` namespace, so you can use `<Counter />` without an import.
 
 ```php title="src/Ui/HomePage.phem" sandbox="counter"
 <?phem
@@ -114,7 +122,7 @@ Save both files. Two buttons should appear without a reload. Click the first thr
 
 Now change `Clicked` to `Pressed` in `Counter.phem` and save. [Hot reload](hot-reload.md) updates both labels and keeps both counts.
 
-If the page doesn't update, check the terminal for a file and line number. The watcher keeps the last successful build until you fix the error. You can also run `symfony server:log` in another terminal.
+The code of the shop is in `src/Shop/` and `src/Ui/Shop/`. The `README.md` of your app lists what to delete when you don't need it any more.
 
 ## Next Steps
 

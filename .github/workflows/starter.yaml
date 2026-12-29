@@ -1,0 +1,64 @@
+name: Starter
+# Creates an app from starter/ with the phem/phem and the phemc of this commit, runs its tests, and
+# loads its page (tests/starter.sh). It also runs each week: a new version of a dependency can break
+# `composer create-project phem/starter`, because the starter has no lock file.
+on:
+  push:
+    branches: [main]
+    paths: &paths
+      - "starter/**"
+      - "tests/starter.sh"
+      - "src/**"
+      - "config/**"
+      - "templates/**"
+      - "assets/**"
+      - "bin/**"
+      - "compiler/**"
+      - "composer.json"
+      - ".github/workflows/starter.yaml"
+  pull_request:
+    paths: *paths
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  starter:
+    name: Create the starter app (PHP ${{ matrix.php }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        # The oldest PHP version that phem supports, and the newest.
+        php: ["8.4", "8.6"]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            compiler/target
+          key: cargo-${{ runner.os }}-${{ hashFiles('compiler/Cargo.lock') }}
+          restore-keys: cargo-${{ runner.os }}-
+      - name: Build phemc
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          cargo build --release --locked --manifest-path compiler/Cargo.toml -p phemc-cli
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          coverage: none
+          tools: composer:v2
+      - name: Create the app and test it
+        env:
+          PHEMC_BIN: ${{ github.workspace }}/compiler/target/release/phemc
+        run: tests/starter.sh

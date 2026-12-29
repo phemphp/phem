@@ -2,14 +2,14 @@
 
 Edit a `.phem` file and save it. The browser shows the change while keeping the current count, open panels and text you've typed.
 
-Hot reload requires debug mode and `phemc watch`. If you installed the Flex recipe, `symfony serve` starts the watcher through `.symfony.local.yaml`.
+Hot reload requires debug mode and `phemc watch`. In the [starter app](quickstart.md), `composer dev` and `symfony serve` both start the watcher. In another app, [add it to `.symfony.local.yaml`](installation.md#start-the-watcher-with-the-server).
 
 ## Save and See the Change
 
 Start your app from the project root.
 
 ```sh
-symfony serve
+composer dev
 ```
 
 Look for the hot reload address in the terminal.

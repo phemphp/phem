@@ -4,7 +4,7 @@ Build a page where you can add tasks, check them off and see how many are left. 
 
 ## Before You Begin
 
-Start with the app from the [quickstart](quickstart.md). Leave `symfony serve` running so Phem rebuilds your files when you save.
+Start with the app from the [quickstart](quickstart.md). Leave `composer dev` running so Phem rebuilds your files when you save.
 
 ## Create the Tasks Page
 
@@ -263,11 +263,7 @@ These changes last only for the current page. Reloading starts with the original
 
 ## Test the Task List
 
-You can test these interactions without opening a browser. Install PHPUnit if your app doesn't have it yet.
-
-```sh
-composer require --dev phpunit/phpunit
-```
+You can test these interactions without opening a browser. The starter app already has PHPUnit. In another app, install it with `composer require --dev phpunit/phpunit`.
 
 ### Test the Checkbox
 

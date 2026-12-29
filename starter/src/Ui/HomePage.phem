@@ -1,0 +1,37 @@
+<?phem
+
+namespace App\Ui;
+
+use App\Shop\Product;
+use App\Ui\Shop\{CartSummary, ProductCard};
+use Phem\Attribute\Page;
+use Phem\Node;
+
+use function App\Ui\Layout\Document;
+
+#[Page('/')]
+function HomePage(): Node
+{
+    $products = Product::cases();
+
+    return (
+        <Document title="Welcome to Phem">
+            <h1 className="text-4xl font-extrabold tracking-tight">Your Phem app is running</h1>
+            <p className="mt-4 text-xl text-muted-foreground">
+                Add something to the cart: the product, the cart and the counter at the top change with one request.
+            </p>
+
+            <section className="mt-10 grid gap-4 sm:grid-cols-3">
+                {% for product in products %}
+                    <ProductCard key={{ product.value }} product={{ product }} />
+                {% endfor %}
+            </section>
+
+            <div className="mt-4">
+                <CartSummary />
+            </div>
+
+            <NextSteps />
+        </Document>
+    );
+}
