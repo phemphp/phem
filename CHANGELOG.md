@@ -8,6 +8,10 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- Fix: `symfony serve` starts `phemc watch` in new Symfony 8.2 apps too. These apps already have a `.symfony.local.yaml`,
+  so Flex skipped the one of the Phem recipe. The recipe now adds the `phemc` worker to the file. In an app that has Phem
+  already, add the worker yourself. See "Start the Watcher With the Server" in `docs/installation.md`.
+
 ## 0.41.0 (2026-12-29)
 
 - Fix: a toast that an `#[Async]` handler pushed (`$streams->toPage(...)->toast->info()`) could be lost for the user who
