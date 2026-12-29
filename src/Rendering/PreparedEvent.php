@@ -39,6 +39,7 @@ final class PreparedEvent
      * @param array<string, Request>               $requests handler id => its own request (the event of a listener)
      * @param bool                                 $headers  whether the response sent its headers before the handlers of an earlier round
      * @param Async|null                           $async    the #[Async] of the handler of the event
+     * @param bool                                 $late     whether the first pass ran after a handler changed the data (a round of listeners)
      */
     public function __construct(
         public readonly Tree $tree,
@@ -56,6 +57,7 @@ final class PreparedEvent
         public readonly array $requests = [],
         public readonly bool $headers = false,
         public readonly ?Async $async = null,
+        public readonly bool $late = false,
     ) {
     }
 

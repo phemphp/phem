@@ -1,5 +1,5 @@
 name: Release
-# Sets the version of the compiler, puts the version heading over the unreleased entries of
+# Sets the version of the compiler and the phem/phem version of the starter app, puts the version heading over the unreleased entries of
 # CHANGELOG.md, commits them to main as github-actions[bot], tags v<version>,
 # drafts the GitHub release, and dispatches the build of the phemc binaries (phemc.yaml).
 # Run it with ./release.sh <version>. A dispatch again after a partial failure resumes from the tag.
@@ -74,6 +74,14 @@ jobs:
           sed -i -E "0,/^version = \".*\"$/s//version = \"${VERSION}\"/" compiler/Cargo.toml
           grep -q "^version = \"${VERSION}\"$" compiler/Cargo.toml
           cargo update --workspace --manifest-path compiler/Cargo.toml
+      - name: Set the phem/phem version of the starter app
+        if: steps.state.outputs.resume != 'true' && steps.classify.outputs.prerelease != 'true'
+        # release.sh publishes starter/ to phemphp/starter after this version is on Packagist.
+        run: |
+          set -euo pipefail
+          minor="${VERSION%.*}"
+          sed -i -E "s/(\"phem\/phem\": )\"[^\"]*\"/\1\"^${minor}\"/" starter/composer.json
+          grep -q "\"phem/phem\": \"^${minor}\"" starter/composer.json
       - name: Date the changelog entries
         if: steps.state.outputs.resume != 'true' && steps.classify.outputs.prerelease != 'true'
         # Puts "## <version> (<date>)" over the entries of "## Unreleased". With no entries, the
@@ -101,7 +109,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           if [[ -n "$(git status --porcelain)" ]]; then
-            git commit --quiet -m "Prepare release ${VERSION} [skip ci]" -- compiler/Cargo.toml compiler/Cargo.lock CHANGELOG.md
+            git commit --quiet -m "Prepare release ${VERSION} [skip ci]" -- compiler/Cargo.toml compiler/Cargo.lock starter/composer.json CHANGELOG.md
             git push origin HEAD:main
           fi
           git tag -a "v${VERSION}" -m "Version ${VERSION}"

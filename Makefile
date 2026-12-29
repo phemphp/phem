@@ -1,9 +1,9 @@
-.PHONY: assets test test-js test-e2e test-ui test-claude-code test-grammar eval-agents bench bench-browser fuzz shell lsp lsp-stubs vscode vscode-install phpstorm phpstorm-install phpstorm-verify phpstorm-publish docs docs-build docs-test sandbox
+.PHONY: assets test test-js test-e2e test-ui test-starter test-claude-code test-grammar eval-agents bench bench-browser fuzz shell lsp lsp-stubs vscode vscode-install phpstorm phpstorm-install phpstorm-verify phpstorm-publish docs docs-build docs-test sandbox
 
 # The build context of the dev image is the repository.
 COMPOSE = docker compose -f docker/compose.yaml
 
-test: test-js test-e2e test-ui test-claude-code test-grammar ## Run cargo test, PHPUnit, the JS tests, the e2e tests (with the browser tests of the Phem\Ui examples), the checks of the Phem\Ui components, the tests of the Claude Code plugin and the tests of the Tree-sitter grammar
+test: test-js test-e2e test-ui test-starter test-claude-code test-grammar ## Run cargo test, PHPUnit, the JS tests, the e2e tests (with the browser tests of the Phem\Ui examples), the checks of the Phem\Ui components, the test of the starter app, the tests of the Claude Code plugin and the tests of the Tree-sitter grammar
 	$(COMPOSE) run --rm --build dev
 
 eval-agents: ## Run the agent eval of the Claude Code plugin: real `claude -p` sessions, with the account of the user (about $0.30 a run). Pass options with ARGS="--tasks=otp-form --repeat=2"
@@ -50,6 +50,9 @@ test-e2e: assets ## Run the e2e tests in Chromium (e2e/, Playwright PHP). Pass P
 # The Phem\Ui components (src/Ui/). PHPUnit runs their render tests (tests/Ui/).
 test-ui: ## Check the Phem\Ui components and their examples with phemc, and run the retrieval eval of the search
 	$(COMPOSE) run --rm --build dev sh -c 'phemc check tests/Ui/app/src --examples-of phem/phem && phemc search --eval tests/Ui/retrieval.yaml --src tests/Ui/app/src'
+
+test-starter: ## Create an app from starter/ with this checkout of phem/phem, run its tests, and load its page
+	$(COMPOSE) run --rm --build dev tests/starter.sh
 
 bench:  ## Run the benchmark of the client/server flow (bench/run.php): server time, bytes, requests
 	$(COMPOSE) run --rm --build dev php bench/run.php

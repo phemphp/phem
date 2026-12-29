@@ -68,7 +68,19 @@ final class CartTotal
 
     public function render(): Node
     {
-        return <span id="total">Total {{ total }}</span>;
+        return <span id="total">Total <Amount value={{ total }} /></span>;
+    }
+}
+
+// A pure child of a listener: it renders in the round of CartTotal (see SkippedRenderCheckTest).
+#[Component]
+final class Amount
+{
+    #[Prop] public int $value;
+
+    public function render(): Node
+    {
+        return <b id="amount">{{ value }}</b>;
     }
 }
 

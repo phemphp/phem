@@ -1,0 +1,90 @@
+#!/usr/bin/env php
+<?php
+
+// Starts the app for development (`composer dev`): the PHP server, `phemc watch` and the Tailwind
+// watcher. With the Symfony CLI, `symfony serve` does the same (see .symfony.local.yaml).
+// Pass a port to use it: `composer dev 8080`. The default is the first free port from 8000.
+
+chdir(dirname(__DIR__));
+
+// `composer create-project` ends with this script, in the directory where you ran Composer.
+if ('--created' === ($_SERVER['argv'][1] ?? null)) {
+    echo PHP_EOL, '  Your app is in ', getcwd(), PHP_EOL;
+    echo '  To start it later, run `composer dev` in this directory.', PHP_EOL;
+
+    // With no terminal (a script, a CI job), nobody can open the page or stop the server.
+    if (!stream_isatty(STDOUT)) {
+        exit(0);
+    }
+}
+
+$isFree = static function (int $port): bool {
+    $server = @stream_socket_server('tcp://127.0.0.1:'.$port);
+
+    return false !== $server && fclose($server);
+};
+
+$port = (int) ($_SERVER['argv'][1] ?? 0);
+
+if (0 === $port) {
+    for ($port = 8000; !$isFree($port); ++$port);
+} elseif (!$isFree($port)) {
+    fwrite(STDERR, "The port $port is in use.".PHP_EOL);
+
+    exit(1);
+}
+
+$commands = [
+    'phemc' => [PHP_BINARY, 'vendor/bin/phemc', 'watch', 'src'],
+    'tailwind' => [PHP_BINARY, 'bin/console', 'tailwind:build', '--watch'],
+    'server' => [PHP_BINARY, '-S', "127.0.0.1:$port", '-t', 'public', 'bin/router.php'],
+];
+// A slow request does not block the others. PHP ignores it on Windows.
+$env = ['PHP_CLI_SERVER_WORKERS' => '4'] + getenv();
+$log = 'var/log/server.log';
+@mkdir(dirname($log), recursive: true);
+
+$processes = [];
+foreach ($commands as $name => $command) {
+    $errors = 'server' === $name ? ['file', $log, 'w'] : STDERR;
+    $processes[$name] = proc_open($command, [STDIN, STDOUT, $errors], $pipes, env_vars: $env);
+}
+
+$stop = static function () use (&$processes): void {
+    foreach ($processes as $process) {
+        // On macOS, the workers of the PHP server do not stop with it.
+        $workers = function_exists('posix_kill') ? explode(' ', (string) shell_exec('pgrep -d " " -P '.proc_get_status($process)['pid'].' 2>/dev/null')) : [];
+        proc_terminate($process);
+        array_walk($workers, static fn (string $pid) => (int) $pid > 0 && posix_kill((int) $pid, 15));
+    }
+
+    $processes = [];
+};
+
+if (function_exists('pcntl_async_signals')) {
+    pcntl_async_signals(true);
+
+    foreach ([SIGINT, SIGTERM, SIGHUP] as $signal) {
+        pcntl_signal($signal, static function () use ($stop): never {
+            $stop();
+
+            exit(0);
+        });
+    }
+}
+
+echo PHP_EOL, "  Your app: http://127.0.0.1:$port", PHP_EOL, "  Stop it with Ctrl+C. The log of the server is in $log.", PHP_EOL, PHP_EOL;
+
+// One of them stops: the app does not work without it, so stop the others too.
+while (true) {
+    usleep(200_000);
+
+    foreach ($processes as $name => $process) {
+        if (!proc_get_status($process)['running']) {
+            $stop();
+            fwrite(STDERR, "The $name process stopped.".PHP_EOL);
+
+            exit(1);
+        }
+    }
+}

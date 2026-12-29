@@ -39,4 +39,18 @@ final class SkippedRenderCheckTest extends TestCase
 
         self::assertArrayNotHasKey('warnings', $data);
     }
+
+    /** The child of a component that hears the event renders in the round of its parent. */
+    public function testNoWarningForTheChildOfAListener(): void
+    {
+        $html = (string) $this->request('GET', '/listen')->getContent();
+        self::assertSame(1, preg_match('/data-phem-state-value="([^"]*)" data-phem-signature-value="([^"]*)"/', $html, $m));
+        self::assertSame(1, preg_match('/<button id="add"[^>]*data-phem-on-click="([^"]+)"/', $html, $h));
+
+        $response = $this->event('/listen', ['state' => html_entity_decode($m[1]), 'signature' => $m[2], 'handler' => $h[1], 'event' => ['type' => 'click']]);
+        $data = json_decode((string) $response->getContent(), true);
+
+        self::assertMatchesRegularExpression('/id="amount"[^>]*>10</', $data['streams'] ?? (string) $response->getContent());
+        self::assertArrayNotHasKey('warnings', $data);
+    }
 }

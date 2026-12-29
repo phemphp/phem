@@ -1,0 +1,6 @@
+# `symfony serve` starts these workers with the server. `composer dev` does the same with PHP only.
+workers:
+    phemc:
+        cmd: ['vendor/bin/phemc', 'watch', 'src']
+    tailwind:
+        cmd: ['symfony', 'console', 'tailwind:build', '--watch']

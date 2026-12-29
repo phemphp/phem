@@ -17,7 +17,7 @@ import Stage from './Stage.astro';
 // The code of each scene. Each window has the name of its snippet: the stage shows a copy of it.
 const code = Object.fromEntries(Object.entries(snippets).map(([name, snippet]) => [name, highlight(snippet, name)])) as Record<keyof typeof snippets, string>;
 
-const install = 'composer require phem/phem';
+const install = 'composer create-project phem/starter my-app';
 
 // The modes of the stage: the first one that matches the screen sets the layout of the story. The
 // inline script and story.ts read them from the page, and home.css has the styles of each class.

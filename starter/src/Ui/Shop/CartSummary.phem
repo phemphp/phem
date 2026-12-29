@@ -1,0 +1,69 @@
+<?phem
+
+namespace App\Ui\Shop;
+
+use App\Shop\{Cart, CartChanged, Product};
+use Phem\Attribute\{Component, On};
+use Phem\Node;
+use Phem\Ui\{Button, Card};
+use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
+
+use function Phem\Ui\{CardAction, CardContent, CardHeader, CardTitle};
+
+#[Component, On(CartChanged::class)]
+final class CartSummary
+{
+    /** @var list<array{product: Product, quantity: int}> */
+    public array $lines = [];
+
+    public int $total = 0;
+
+    public function mount(Cart $cart): void
+    {
+        $this->lines = array_map(
+            fn (Product $product) => ['product' => $product, 'quantity' => $cart->quantity($product)],
+            $cart->products(),
+        );
+        $this->total = $cart->total();
+    }
+
+    public function clear(Cart $cart, EventDispatcherInterface $events): void
+    {
+        $cart->clear();
+        $events->dispatch(new CartChanged());
+    }
+
+    public function render(): Node
+    {
+        return (
+            <Card id="cart">
+                <CardHeader>
+                    <CardTitle>Your cart</CardTitle>
+                    {% if lines %}
+                        <CardAction>
+                            <Button onClick={{ clear }}>Empty the cart</Button>
+                        </CardAction>
+                    {% endif %}
+                </CardHeader>
+                <CardContent>
+                    {% if lines %}
+                        <ul className="space-y-1">
+                            {% for line in lines %}
+                                <li key={{ line.product.value }} className="flex justify-between">
+                                    <span>{{ line.quantity }} × {{ line.product.title }}</span>
+                                    <span>€{{ line.quantity * line.product.price }}</span>
+                                </li>
+                            {% endfor %}
+                        </ul>
+                        <p className="mt-3 flex justify-between border-t border-border pt-3 font-semibold">
+                            <span>Total</span>
+                            <span>€{{ total }}</span>
+                        </p>
+                    {% else %}
+                        <p className="text-muted-foreground">It is empty.</p>
+                    {% endif %}
+                </CardContent>
+            </Card>
+        );
+    }
+}

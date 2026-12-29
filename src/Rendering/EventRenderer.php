@@ -183,7 +183,7 @@ final class EventRenderer
 
         $outcome = $this->guard(fn (): EventOutcome => $this->secondPhase($prepared, $output));
 
-        return $this->listen($prepared, $outcome);
+        return $this->checked($prepared, $this->listen($prepared, $outcome));
     }
 
     /**
@@ -218,6 +218,23 @@ final class EventRenderer
     }
 
     /**
+     * The outcome with the warnings of the dev-mode check. It runs after the last round: a component
+     * that hears an event has its old HTML until its round.
+     */
+    private function checked(PreparedEvent $prepared, EventOutcome $outcome): EventOutcome
+    {
+        // With the HTML of the page, all the components rendered.
+        if (null === $this->check || $outcome->reload || null !== $outcome->redirect || null !== $outcome->html) {
+            return $outcome;
+        }
+
+        $check = $this->check;
+        $tree = $outcome->last($prepared->tree);
+
+        return $this->guard(fn (): EventOutcome => $outcome->withWarnings($check->check($tree, $this->state->snapshot($tree))));
+    }
+
+    /**
      * The first pass of a round of listeners: it renders the paths to the listening fibers, and
      * finds their calls. Each call gets its event (see HeardEventValueResolver).
      */
@@ -233,7 +250,7 @@ final class EventRenderer
         [$closures, $events] = $this->rounds?->calls($round) ?? [[], []];
         $requests = array_map(static fn (HeardEvent $heard): Request => HeardEventValueResolver::with($prepared->request, $heard->event), $events);
 
-        return new PreparedEvent($tree, $closures, [], $this->states($tree), $this->copies->objects($tree), [], null !== $scope, $prepared->dispatcher, $prepared->event, $prepared->request, keep: $keep, requests: $requests, headers: $prepared->headersSent());
+        return new PreparedEvent($tree, $closures, [], $this->states($tree), $this->copies->objects($tree), [], null !== $scope, $prepared->dispatcher, $prepared->event, $prepared->request, keep: $keep, requests: $requests, headers: $prepared->headersSent(), late: true);
     }
 
     /**
@@ -371,9 +388,9 @@ final class EventRenderer
         }
 
         $dirty = $this->dirty($tree, $before, $prepared->closures);
-        $this->renderer->rerender($tree, Fiber::outermost($dirty), new UpdateScope(array_fill_keys(array_keys($dirty), true), $tree->shape, $this->inputs, $this->metadata));
+        $this->renderer->rerender($tree, Fiber::outermost($dirty), new UpdateScope(array_fill_keys(array_keys($dirty), true), $tree->shape, $this->inputs, $this->metadata, $prepared->late));
 
-        return EventOutcome::rendered($this->check?->check($tree, $this->state->snapshot($tree)) ?? [], $clearFiles, calls: $calls);
+        return EventOutcome::rendered($clearFiles, calls: $calls);
     }
 
     /**

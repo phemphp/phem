@@ -1,6 +1,6 @@
 # Install and Configure Phem
 
-Phem requires PHP 8.4 or later, Symfony 7.4 or 8.x, and Twig 3.31.1+ or 4.x. For a new app, start with the [quickstart](quickstart.md).
+Phem requires PHP 8.4 or later, Symfony 7.4 or 8.x, and Twig 3.31.1+ or 4.x. For a new app, start with the [quickstart](quickstart.md): one command creates an app where all of this is set up.
 
 In an existing Symfony app, run this command from the project root.
 
@@ -18,12 +18,24 @@ The Flex recipe and `PhemBundle` set up the app for you.
 |---|---|
 | `config/bundles.php` | Flex enables `PhemBundle`. |
 | `src/Ui/` | `HomePage.phem` serves `/`. `Layout/Document.phem` wraps each page. |
-| `.symfony.local.yaml` | `symfony serve` starts `phemc watch src`. |
+| `.symfony.local.yaml` | `symfony serve` starts `phemc watch src`. If your app already had this file, [add the worker yourself](#start-the-watcher-with-the-server). |
 | `assets/controllers.json` | The [Phem controller](#client-assets) sends events to Symfony and updates the page. |
 | `config/routes.yaml` | `routing.controllers` also loads [page routes](pages.md#load-the-routes-of-the-pages). |
 | `config/preload.php` | [OPcache can preload compiled components](deployment.md#turn-on-the-opcache-preload) in production. |
 
 On first use, `vendor/bin/phemc` downloads [the compiler](#the-phemc-binary). By default it reads `src/` and writes to `var/phem/`. Create [`config/packages/phem.yaml`](configuration.md) only if you need to change a default.
+
+## Start the Watcher With the Server
+
+Flex doesn't change a `.symfony.local.yaml` that your app already has, and new Symfony 8.2 apps have one. Check that it starts `phemc`, or your `.phem` files won't compile when you save:
+
+```yaml title=".symfony.local.yaml"
+workers:
+    phemc:
+        cmd: ['vendor/bin/phemc', 'watch', 'src']
+```
+
+Without the Symfony CLI, run `vendor/bin/phemc watch src` next to your server.
 
 ## When Flex Skips the Recipe
 

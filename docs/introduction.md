@@ -142,5 +142,5 @@ final class UsersPage
 
 ## Next Steps
 
-- [Create your first Phem app](quickstart.md) in a new Symfony project.
+- [Create your first Phem app](quickstart.md) with one command.
 - [Build a task list](tutorial.md) with checkboxes, a form and tests.

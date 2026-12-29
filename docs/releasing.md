@@ -26,11 +26,12 @@ Latest release: v0.1.0
 Choose a version with the arrow keys or `j` and `k`, then press **Enter**. Select `other version` to enter a version such as `0.2.0-beta.1`. A pre-release keeps the existing latest release in place.
 
 1. Confirm the version. The script starts the `Release` workflow and displays its progress.
-2. The workflow updates the compiler version, commits the release changes to `main`, creates a tag and drafts the GitHub release. For a stable release, it moves any unreleased changelog entries under a dated version heading. Pre-releases leave them for the final release.
+2. The workflow updates the compiler version and the `phem/phem` version that the starter app requires, commits the release changes to `main`, creates a tag and drafts the GitHub release. For a stable release, it moves any unreleased changelog entries under a dated version heading. Pre-releases leave them for the final release.
 3. `phemc.yaml` builds and attests the binaries for Linux (x86_64 and aarch64), macOS (arm64 and x86_64) and Windows (x86_64). It uploads them with `phemc-checksums.txt`.
 4. The script checks that all binaries and the checksum file are present.
-5. Confirm publication when prompted. If you choose **No**, the script prints a command to publish later. `vendor/bin/phemc` can only download published releases.
+5. Confirm publication when prompted. If you choose **No**, run the script again with the same version to publish later. `vendor/bin/phemc` can only download published releases.
 6. The script waits for the version to appear on Packagist.
+7. The script commits `starter/` to the [phemphp/starter](https://github.com/phemphp/starter) repository, with the same tag. Packagist then has the new version of `phem/starter`. A pre-release skips this step.
 
 Run `git pull` to pick up the release commit on `main`.
 
