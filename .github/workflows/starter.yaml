@@ -38,9 +38,8 @@ jobs:
         php: ["8.4", "8.6"]
         os: [ubuntu-24.04]
         # macOS refuses a program with a bad signature: the Tailwind of the starter must run there.
-        include:
-          - php: "8.6"
-            os: macos-latest
+        # Only in the weekly run and by hand, because GitHub often has no free macOS runner.
+        include: ${{ fromJSON(contains(fromJSON('["schedule", "workflow_dispatch"]'), github.event_name) && '[{"php":"8.6","os":"macos-latest"}]' || '[]') }}
     steps:
       - uses: actions/checkout@v7
         with:
