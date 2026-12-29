@@ -328,7 +328,7 @@ After 200 ms, the element that sent the event and its component also get `aria-b
 
 ### Disable the Element While Its Event Runs
 
-To prevent a second click, add `phem:lock` to the button. Phem sets `aria-disabled="true"` immediately and removes it when the response arrives.
+To prevent a second click, add `phem:lock` to the button. Phem sets `aria-disabled="true"` immediately and removes it when the response arrives. If the user leaves the page first and returns with the Back button, the button is unlocked too.
 
 ```php
 #[Component]
@@ -464,7 +464,7 @@ PHP's default session files let one request of a user run at a time, so Phem clo
 
 Each running handler keeps a PHP worker busy. When many users can start one, add a [rate limit](security.md#rate-limit-events), and check that the server has enough workers left for the other pages.
 
-If the user leaves the page, the handler usually runs to its end, but the methods of `then()` don't run. For work that must survive that, or that takes minutes, send a [Messenger](https://symfony.com/doc/current/messenger.html) message and [push the result](real-time.md) to the page.
+If the user leaves the page, the handler usually runs to its end, but the methods of `then()` don't run, and its `$reply` toasts don't show. A toast that the handler [pushes](real-time.md#show-a-toast-in-other-browsers) shows on the user's next page too, if that page gets it. For work that must survive a visit, or that takes minutes, send a [Messenger](https://symfony.com/doc/current/messenger.html) message and [push the result](real-time.md) to the page.
 
 ## Stream a Handler's Output
 
