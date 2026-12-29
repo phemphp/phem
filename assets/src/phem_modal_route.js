@@ -31,33 +31,23 @@
 // origin with a root: an error, a redirect to another origin, or a page with no `<Root>`. A click
 // with a modifier key, on a link with a `target` or a `download`, or on a link to another origin
 // is not a modal route: the browser follows it.
+//
+// This module loads only for a page that has a `phem:modal` link. phem_modal_links.js has the
+// listeners of the links and of the history, and calls this module.
 import * as Turbo from "@hotwired/turbo"
 import { onBackdropTap } from "./phem_backdrop.js"
 import { syncHead } from "./phem_head.js"
 import { dialogScrollLock } from "./phem_modal.js"
 import { activateScripts } from "./phem_scripts.js"
 import { ROOT } from "./phem_find.js"
+import { DIALOG, MODAL_HEADER } from "./phem_modal_links.js"
 
-const LINK = "a[data-phem-modal][href]"
-const DIALOG = "data-phem-modal-route"
-// The header of the requests of a page in a modal: the fetch of the page, and the events of its root.
-const MODAL_HEADER = "X-Phem-Modal"
 const URL_VALUE = "data-phem-url-value"
 // The stylesheets and the styles of the page in the modal that the document did not have.
 const ASSET = "data-phem-modal-asset"
 const STYLES = 'link[rel~="stylesheet"], style'
 // A `window.confirm()` that gives false in less milliseconds did not show: the browser blocks it.
 const BLOCKED_DIALOG = 50
-
-// Whether the root `root` is the root of a page in a modal route.
-export function inModalRoute(root) {
-  return root.closest(`[${DIALOG}]`) !== null
-}
-
-// The headers of a request of the root `root`: the header of a modal for a root in a modal route.
-export function modalHeaders(root) {
-  return inModalRoute(root) ? { [MODAL_HEADER]: "1" } : {}
-}
 
 // A redirect of a handler of the page in the modal to the page under the modal (the same path,
 // with no query or the same query, and any fragment) closes the modal, as Back does: the page
@@ -174,32 +164,16 @@ function pageRoot() {
   return null
 }
 
-// Whether a click on a link opens its page in a modal.
-function opensModal(event, link) {
-  // An `<a>` of SVG has no URL in `href` (an SVGAnimatedString).
-  if (!(link instanceof HTMLAnchorElement)) return false
-  if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return false
-  if (link.hasAttribute("download") || (link.target && link.target !== "_self")) return false
-
-  return new URL(link.href, window.location.href).origin === window.location.origin
-}
-
-document.addEventListener("click", (event) => {
-  const link = event.target.closest?.(LINK)
-  if (!link || !opensModal(event, link)) return
-
-  // Turbo does not visit the link, and the browser neither. A link in the modal leaves its page.
-  event.preventDefault()
+// Opens the page of a clicked link in the modal. A link in the modal leaves its page.
+export function openLink(link) {
   if (!mayLeave()) return
 
   const from = open?.from ?? { base: entryKey(window.history.state), url: window.location.href, title: document.title, index: entryIndex() }
   show(link.href, from, { push: true, link })
-})
+}
 
-// Back and Forward. The listener runs before the one of Turbo: Turbo does not restore the page
-// under the modal, because the document still shows it, and it does not replace the state of a
-// history entry of the modal.
-function onPopState(event) {
+// Back and Forward. It runs before the listener of Turbo (see phem_modal_links.js).
+export function onPopState(event) {
   const from = event.state?.phemModal
   if (open) {
     if (event.state === null && showsModalPage()) {
@@ -248,20 +222,16 @@ function onPopState(event) {
 
   if (!from) return
 
-  // Forward to a modal of the page that the document shows opens it again. A modal of another
-  // page (after a visit from the modal) shows the full page of its URL.
   event.stopImmediatePropagation()
-  if (from.base === shownKey()) show(window.location.href, { ...from, ...shownPage() }, { push: false })
-  else Turbo.visit(window.location.href, { action: "replace" })
+  restoreModal(from)
 }
 
-// The listeners of `window` run in their order, also a capture listener in Chromium. Turbo starts
-// its history when it loads, before this module: its listener moves after this one.
-window.addEventListener("popstate", onPopState)
-const turboHistory = Turbo.navigator?.history
-if (turboHistory?.started && typeof turboHistory.onPopState === "function") {
-  window.removeEventListener("popstate", turboHistory.onPopState, false)
-  window.addEventListener("popstate", turboHistory.onPopState, false)
+// Shows the page of the history entry of a modal, when no modal is open: Forward to a modal of the
+// page that the document shows opens it again. A modal of another page (after a visit from the
+// modal) shows the full page of its URL.
+export function restoreModal(from) {
+  if (from.base === shownKey()) show(window.location.href, { ...from, ...shownPage() }, { push: false })
+  else Turbo.visit(window.location.href, { action: "replace" })
 }
 
 // A Turbo visit renders a new page: the modal does not stay in the snapshot of the page, nor in

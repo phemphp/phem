@@ -7,6 +7,8 @@
 // - phem_controller.js has the modules that only the `phem` controller needs, and phem_shared.js the
 //   ones that the other controllers need too. Each page loads both. A controller must work with no
 //   `phem` controller and must not start Turbo, so phem_shared.js does not import Turbo.
+// - A module that only an `import()` loads (src/phem_on_demand.js) is a file: a page loads it when it
+//   needs it.
 // - Another module goes into the file that uses it. A module that many files use is a file: it
 //   keeps its state in one place.
 import { copyFile, mkdir, readFile, rm, writeFile } from "node:fs/promises"

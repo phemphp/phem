@@ -135,11 +135,12 @@ make assets
 
 `make test-js` tests the source. `make test-e2e` builds the client first and tests the minified files, so you don't need to run `make assets` before it.
 
-The build (`assets/build.js`) puts everything the `phem` controller needs in two files, because every page loads them: `phem_controller.js`, and `phem_shared.js` for the modules that the optional controllers use too. Each optional controller has its own file, and so does any other module that several of them share.
+The build (`assets/build.js`) puts everything the `phem` controller needs on every page in two files: `phem_controller.js`, and `phem_shared.js` for the modules that the optional controllers use too. Each optional controller has its own file, and so does any other module that several of them share.
 
 The optional controllers also work in an app that turned off `phem`, so a module in `phem_shared.js` can't import Turbo. The build stops if one does.
 
 - **Add a controller:** add it to `assets/package.json`, with a `main` in `dist/`.
+- **Load a rarely used part on demand:** add an `import()` and the markup that needs it to `assets/src/phem_on_demand.js`. The build gives the module its own file, as long as nothing else imports it statically. Whatever uses the part has to wait for it, and still work when the file doesn't load.
 - **Let apps import a module:** add its name to `PUBLIC_MODULES` in `assets/build.js`, like `phem_agent`. Without that, the build can merge it into another file.
 
 To debug readable code in your browser, copy the sources over the build (`cp assets/src/* assets/dist/`), then run `make assets` when you're done.

@@ -8,6 +8,10 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- Each page loads less JavaScript: the two files of the `phem` controller are 33 KB with gzip instead of 38 KB. The code
+  of the `phem:modal` links, of the uploads, of the `phem:stream` elements and of the offline queue is in files of its
+  own, and a page loads them only when its markup needs them. An app has nothing to change. See "Client Assets" in
+  `docs/installation.md`.
 - In debug mode, Phem warns about a slow handler: when a handler with no `#[Async]` takes 500 ms or more, the other
   events of the page wait for it, and the console of the browser, the Phem panel of the profiler and the log name it
   and tell how to fix it. The new `phem.slow_handler_threshold` option changes the limit, and `0` turns the warning
