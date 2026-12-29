@@ -8,6 +8,12 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- In debug mode, Phem warns about a slow handler: when a handler with no `#[Async]` takes 500 ms or more, the other
+  events of the page wait for it, and the console of the browser, the Phem panel of the profiler and the log name it
+  and tell how to fix it. The new `phem.slow_handler_threshold` option changes the limit, and `0` turns the warning
+  off. See "Find Slow Handlers" in `docs/debugging.md`.
+- Fix: the Phem panel of the profiler showed an event with an `#[Async]` handler as an error. It shows "Async" now, and
+  "Dropped" for a method of `$reply->then()` whose component is not in the page any more.
 - One command creates an app that runs: `composer create-project phem/starter my-app`. It has Phem, Tailwind CSS, the
   Phem components, tests and a small shop where one click updates three components. It needs only PHP and Composer:
   `composer dev` starts the server, `phemc watch` and the Tailwind watcher. The app is in `starter/`, and each release

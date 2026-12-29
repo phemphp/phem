@@ -1,0 +1,63 @@
+<?phem
+
+namespace App\Ui\SlowHandlers;
+
+use Phem\Attribute\{Async, Component, Page, State, Streamed};
+use Phem\{Node, RedirectTo, Reply};
+
+use function App\Ui\Layout\Document;
+
+/** Its handlers sleep longer than the threshold of the check (see SlowHandlerTest). */
+#[Component]
+#[Page('/slow-handlers')]
+final class SlowHandlersPage
+{
+    #[State] public string $summary = '';
+
+    public function generate(): void
+    {
+        usleep(2_000);
+        $this->summary = 'built';
+    }
+
+    #[Async]
+    public function generateAsync(Reply $reply): void
+    {
+        usleep(2_000);
+        $reply->then($this->show(...));
+    }
+
+    private function show(): void
+    {
+        usleep(2_000);
+        $this->summary = 'shown';
+    }
+
+    #[Streamed]
+    public function answer(Reply $reply): void
+    {
+        $reply->stream->append('answer', 'Hello');
+        usleep(2_000);
+    }
+
+    public function leave(): RedirectTo
+    {
+        usleep(2_000);
+
+        return new RedirectTo(self::class);
+    }
+
+    public function render(): Node
+    {
+        return (
+            <Document>
+                <p id="summary">{{ summary }}</p>
+                <p phem:stream="answer"></p>
+                <button id="generate" onClick={{ generate }}>Generate</button>
+                <button id="generate-async" onClick={{ generateAsync }}>Generate</button>
+                <button id="answer" onClick={{ answer }}>Answer</button>
+                <button id="leave" onClick={{ leave }}>Leave</button>
+            </Document>
+        );
+    }
+}

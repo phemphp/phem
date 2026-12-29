@@ -15,6 +15,7 @@ namespace Phem\Rendering;
 
 use Phem\Argument\HeardEventValueResolver;
 use Phem\Async\AsyncHandlers;
+use Phem\Async\SlowHandlerCheck;
 use Phem\Async\ThenCall;
 use Phem\Async\ThenCalls;
 use Phem\Attribute\Streamed;
@@ -71,6 +72,7 @@ final class EventRenderer
         private readonly ThenCalls $calls = new ThenCalls(),
         ?AsyncRunner $asyncRunner = null,
         ?LoadJoiner $joiner = null,
+        private readonly ?SlowHandlerCheck $slow = null,
     ) {
         $this->streams = new ReplyStreams($renderer);
         $this->joiner = $joiner ?? new LoadJoiner($renderer, $state, $inputs, $metadata);
@@ -218,20 +220,22 @@ final class EventRenderer
     }
 
     /**
-     * The outcome with the warnings of the dev-mode check. It runs after the last round: a component
-     * that hears an event has its old HTML until its round.
+     * The outcome with the warnings of the dev-mode checks. The check of the render runs after the
+     * last round: a component that hears an event has its old HTML until its round.
      */
     private function checked(PreparedEvent $prepared, EventOutcome $outcome): EventOutcome
     {
+        $warnings = $this->slow?->take() ?? [];
+
         // With the HTML of the page, all the components rendered.
         if (null === $this->check || $outcome->reload || null !== $outcome->redirect || null !== $outcome->html) {
-            return $outcome;
+            return $outcome->withWarnings($warnings);
         }
 
         $check = $this->check;
         $tree = $outcome->last($prepared->tree);
 
-        return $this->guard(fn (): EventOutcome => $outcome->withWarnings($check->check($tree, $this->state->snapshot($tree))));
+        return $this->guard(fn (): EventOutcome => $outcome->withWarnings([...$warnings, ...$check->check($tree, $this->state->snapshot($tree))]));
     }
 
     /**

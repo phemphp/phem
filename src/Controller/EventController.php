@@ -553,7 +553,7 @@ final class EventController
         }
 
         if ([] !== $outcome->warnings) {
-            // The dev-mode check (see SkippedRenderCheck): the phem controller logs them.
+            // The dev-mode checks (see EventRenderer): the phem controller logs them.
             $data['warnings'] = $outcome->warnings;
         }
 

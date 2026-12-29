@@ -1093,6 +1093,9 @@ final class PickersTest extends BaseUiTestCase
         // The popup opens under the pointer, and the item under the pointer gets the highlight:
         // the pointer leaves the popup, so the keys start with no highlight.
         $page->mouse()->move(0, 0);
+        // The press gives the focus to the trigger, and a timer gives it back to the popup: a key
+        // before that goes to the trigger, and the open select ignores it.
+        $page->waitForFunction('() => document.activeElement.closest("[data-slot=select-popup]") !== null');
         $page->keyboard()->press('g');
         expect($page->getByRole('option', ['name' => 'Gala']))->toHaveAttribute('data-highlighted', '');
         $page->keyboard()->press('Escape');
@@ -1103,6 +1106,7 @@ final class PickersTest extends BaseUiTestCase
         $trigger->click();
         expect($page->getByRole('listbox'))->toBeVisible();
         $page->mouse()->move(0, 0);
+        $page->waitForFunction('() => document.activeElement.closest("[data-slot=select-popup]") !== null');
         $page->keyboard()->type('gg');
         expect($page->getByRole('option', ['name' => 'Granny Smith']))->toHaveAttribute('data-highlighted', '');
         $page->keyboard()->press('Escape');

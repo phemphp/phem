@@ -3356,7 +3356,7 @@ export default class PhemController extends Controller {
     // `Clear-Site-Data` header drops the cookie.
     receiveHistoryToken(response.headers.get("X-Phem-Clear-History"), Boolean(data.redirect))
 
-    // The dev-mode check of the server: a component with a render() that is not pure.
+    // The dev-mode checks of the server: a render() that is not pure, a slow handler.
     for (const warning of data.warnings ?? []) console.warn("[phem]", warning)
 
     if (data.redirect) {

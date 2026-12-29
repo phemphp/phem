@@ -27,7 +27,7 @@ use Symfony\Component\HttpFoundation\RedirectResponse;
 final class EventOutcome
 {
     /**
-     * @param list<string>     $warnings   the warnings of the dev-mode check (see SkippedRenderCheck)
+     * @param list<string>     $warnings   the warnings of the dev-mode checks (see SkippedRenderCheck and Phem\Async\SlowHandlerCheck)
      * @param bool             $clearFiles whether a handler took the files of the form
      * @param string|null      $html       the HTML of the page, after a render of the full page
      * @param StaleState|null  $stale      the state that does not fit its class, for a reload
@@ -124,7 +124,7 @@ final class EventOutcome
     }
 
     /**
-     * The outcome with the warnings of the dev-mode check, which runs last (see SkippedRenderCheck).
+     * The outcome with the warnings of the dev-mode checks, which end last (see SkippedRenderCheck).
      *
      * @param list<string> $warnings
      */
