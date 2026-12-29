@@ -642,7 +642,27 @@ A second question waits for the first answer, because a page runs a handler once
 What you know about both attributes still applies, with two additions:
 
 - The `timeout` of `#[Async]` counts the time between two chunks.
-- The handler can't use the session. Phem closes it first, so the user's other requests don't wait, and PHP can't open a session once a response has started. Read the value in the normal handler, and pass it with `$reply->then()`.
+- The session works as in any `#[Async]` handler: it's closed until you use it. But the response has started by then, so its cookie can't change anymore. The handler can't sign the user in, or start a session for a visitor who has none.
+
+For example, this handler counts the user's questions after the answer. Between the two uses of the session, the user's other clicks don't wait:
+
+```php
+#[Async, Streamed]
+public function answer(string $question, Request $request, Reply $reply): void
+{
+    $session = $request->getSession();
+    $language = $session->get('language', 'English');
+    $session->save();
+
+    foreach ($this->assistant->stream($question, $language) as $token) {
+        $reply->stream->append('answer', $token);
+    }
+
+    $session->set('questions', $session->get('questions', 0) + 1);
+}
+```
+
+`save()` closes the session, and the next `get()` or `set()` opens it again with the values that other requests wrote in the meantime. For a visitor without a session, `get()` returns the default, and a handler that writes a value fails with a `LogicException` at its end. Write a first value in the normal handler that calls this one, and the visitor has a session by the time the stream starts.
 
 ### Stop a Stream
 

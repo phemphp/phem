@@ -125,14 +125,32 @@ final class AsyncStreamTest extends E2eTestCase
         expect($page->locator('#answer'))->toBeEmpty();
     }
 
-    private function openChat(): PageInterface
+    public function testTheAnswerUsesTheSessionAndTheOtherEventsDoNotWait(): void
+    {
+        $page = $this->openChat('session');
+        $page->locator('#ask')->click();
+        expect($page->locator('#answer'))->toHaveText('Hello Ada');
+
+        // They write in the session while the answer streams.
+        $page->locator('#like')->click();
+        expect($page->locator('#like'))->toHaveText('1 likes');
+        $page->locator('#like')->click();
+        expect($page->locator('#like'))->toHaveText('2 likes');
+        expect($page->locator('#answer'))->toHaveText('Hello Ada');
+
+        $this->says('.');
+        expect($page->locator('#message'))->toHaveText('Ada has 2 likes');
+        expect($page->locator('.phem-error'))->toHaveCount(0);
+    }
+
+    private function openChat(string $path = 'chat'): PageInterface
     {
         $context = static::createPlaywrightClient()->context();
         self::assertNotNull($context);
 
         $this->room = 'chat-'.bin2hex(random_bytes(4));
         $page = $this->track($context->newPage());
-        $page->goto(self::URL.'/async/chat/'.$this->room);
+        $page->goto(self::URL.'/async/'.$path.'/'.$this->room);
 
         return $page;
     }

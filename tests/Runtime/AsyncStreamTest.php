@@ -18,6 +18,7 @@ use Phem\Tests\Fixtures\HandlerCalls;
 use Phem\Tests\Fixtures\TestKernel;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpFoundation\Session\SessionFactoryInterface;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
@@ -40,9 +41,12 @@ final class AsyncStreamTest extends TestCase
         $this->open();
     }
 
-    private function open(): void
+    /**
+     * @param array<string, string> $cookies
+     */
+    private function open(array $cookies = []): void
     {
-        $this->html = (string) $this->request('GET', '/async-chat')->getContent();
+        $this->html = (string) $this->request('GET', '/async-chat', cookies: $cookies)->getContent();
         self::assertSame(1, preg_match('/data-phem-state-value="([^"]*)" data-phem-signature-value="([^"]*)"/', $this->html, $m), $this->html);
         [$this->state, $this->signature] = [html_entity_decode($m[1]), $m[2]];
     }
@@ -109,25 +113,102 @@ final class AsyncStreamTest extends TestCase
         self::frames($this->async('changes'));
     }
 
-    public function testTheSessionIsClosedBeforeTheHeadersAndTheHandlerCannotOpenIt(): void
+    public function testTheHandlerUsesTheSessionOfTheBrowser(): void
     {
-        // An environment with a session.
-        $this->kernel = new TestKernel('flash', true);
-        $this->kernel->boot();
-        $this->open();
+        $session = $this->openWithSession();
 
-        $response = $this->async('session');
+        $response = $this->async('session', $session);
         self::assertSame([], $response->headers->getCookies());
+        [$chunk, $answer] = self::frames($response);
+        self::assertSame('Cart: 3 items', $chunk[1]['text']);
+        self::assertSame('answer', $answer[0]);
+        // The browser sends the call with the same session: its signature is valid.
+        self::assertStringContainsString('Assistant: done', $this->then($answer[1]['calls'][0], $session)['streams']);
+
+        self::frames($this->async('writes', $session));
+        self::assertSame('Cart: 4 items', self::frames($this->async('session', $session))[0][1]['text']);
+    }
+
+    public function testAHandlerWithNoSessionInTheBrowserReadsAnEmptyOne(): void
+    {
+        $this->openIn('flash');
+
+        [$chunk, $answer] = self::frames($this->async('session'));
+
+        self::assertSame('Cart: empty', $chunk[1]['text']);
+        self::assertSame('answer', $answer[0]);
+
+        // The call is signed for a browser with no session.
+        self::assertStringContainsString('Assistant: done', $this->then($answer[1]['calls'][0])['streams']);
+    }
+
+    public function testAHandlerCannotStartTheSessionOfTheBrowser(): void
+    {
+        $this->openIn('flash');
+        $response = $this->async('writes');
 
         $this->expectException(\LogicException::class);
-        $this->expectExceptionMessage('An #[Async, Streamed] handler cannot use the session');
+        $this->expectExceptionMessage('An #[Async, Streamed] handler cannot start a session');
 
         self::frames($response);
     }
 
-    private function async(string $button): Response
+    /**
+     * Opens the page in an environment with a session.
+     */
+    private function openIn(string $environment): void
     {
-        return $this->event('/async-chat', $this->payload($button) + ['async' => self::TOKEN]);
+        $this->kernel?->shutdown();
+        $this->kernel = new TestKernel($environment, true);
+        $this->kernel->boot();
+        $this->open();
+    }
+
+    /**
+     * Opens the page with a cart in the session of the browser. Returns its cookie.
+     *
+     * @return array<string, string>
+     */
+    private function openWithSession(): array
+    {
+        $this->openIn('flash');
+        $session = $this->service('session.factory', SessionFactoryInterface::class)->createSession();
+        $session->set('cart', '3 items');
+        $session->save();
+
+        $cookies = [$session->getName() => $session->getId()];
+        $this->open($cookies);
+
+        return $cookies;
+    }
+
+    /**
+     * Sends a call of Phem\Reply::then(), as the browser does.
+     *
+     * @param array{handler: string, data: string, signature: string} $call
+     * @param array<string, string>                                   $cookies
+     *
+     * @return array<string, mixed>
+     */
+    private function then(array $call, array $cookies = []): array
+    {
+        $response = $this->event('/async-chat', [
+            'handler' => $call['handler'],
+            'event' => ['type' => 'then'],
+            'call' => ['data' => $call['data'], 'signature' => $call['signature']],
+            'state' => $this->state,
+            'signature' => $this->signature,
+        ], cookies: $cookies);
+
+        return json_decode((string) $response->getContent(), true, 512, \JSON_THROW_ON_ERROR);
+    }
+
+    /**
+     * @param array<string, string> $cookies
+     */
+    private function async(string $button, array $cookies = []): Response
+    {
+        return $this->event('/async-chat', $this->payload($button) + ['async' => self::TOKEN], cookies: $cookies);
     }
 
     /**

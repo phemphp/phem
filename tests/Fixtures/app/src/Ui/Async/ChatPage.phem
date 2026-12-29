@@ -73,8 +73,15 @@ final class Chat
     #[Async, Streamed]
     public function session(Request $request, Reply $reply): void
     {
-        $reply->stream->append('answer', 'Marie');
-        $request->getSession()->get('cart');
+        $reply->stream->append('answer', 'Cart: '.$request->getSession()->get('cart', 'empty'));
+        $reply->then($this->add(...), 'done');
+    }
+
+    #[Async, Streamed]
+    public function writes(Request $request, Reply $reply): void
+    {
+        $reply->stream->append('answer', 'Saved');
+        $request->getSession()->set('cart', '4 items');
     }
 
     #[Async, Streamed]
@@ -107,6 +114,7 @@ final class Chat
                 <button id="rows" onClick={{ rows }}>Rows</button>
                 <button id="changes" onClick={{ changes }}>Changes</button>
                 <button id="session" onClick={{ session }}>Session</button>
+                <button id="writes" onClick={{ writes }}>Writes</button>
                 <button id="greet" onClick={{ greet }}>Greet</button>
                 <button id="leaves" onClick={{ leaves }}>Leaves</button>
             </div>
