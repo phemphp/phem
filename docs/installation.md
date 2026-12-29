@@ -83,7 +83,18 @@ To download from a mirror, set `PHEMC_DOWNLOAD_URL` to the base URL of the relea
 
 Phem ships a Stimulus controller and `phem.css` as a Symfony UX package. AssetMapper exposes them under `phemjs`. The controller uses your app's copies of Stimulus and Turbo.
 
-The files are already minified, so you don't need a build step or a minifier for them. The `phem` controller loads two files, about 35 KB with gzip. Your server compresses it, as [the Caddyfile](deployment.md#run-the-app-in-worker-mode) does with `encode`.
+The files are already minified, so you don't need a build step or a minifier for them. The `phem` controller loads two files, about 33 KB with gzip. Your server compresses it, as [the Caddyfile](deployment.md#run-the-app-in-worker-mode) does with `encode`.
+
+Features that few pages need are separate files, and a page loads them only when it uses them:
+
+| File | Loads when the page has | gzip |
+|---|---|---|
+| `phem_modal_route.js`, `phem_modal.js` | A [`phem:modal`](pages.md#open-a-page-in-a-modal) link | 3.5 KB |
+| `phem_upload.js` | A file input, or an element with [`data-phem-upload`](forms.md#upload-a-large-file-in-chunks) | 1.8 KB |
+| `phem_stream_targets.js` | A `phem:stream` element, for [`#[Streamed]`](events.md#stream-a-handlers-output) handlers | 1.2 KB |
+| `phem_offline_queue.js` | [`data-phem-offline-queue-value`](failed-events.md#keep-the-events-of-an-offline-page-after-a-reload) on its root | 1.1 KB |
+
+You don't need to configure anything. A page starts loading a file as soon as the markup shows up, including after an event. If the user is faster than the network, the click or the event waits for the file.
 
 With [AssetMapper installed](#install-without-the---webapp-skeleton), check `importmap.php` for `@hotwired/stimulus` and `@hotwired/turbo`. Flex also enables the controller in `assets/controllers.json`.
 

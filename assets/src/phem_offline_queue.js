@@ -2,7 +2,7 @@
 // after the tab closes (see `data-phem-offline-queue-value`). Each page keeps one record: its URL,
 // whether it was in a modal route, the signed state before the first event, and the events in
 // their order. A page in a modal renders another tree than the full page of its URL (see
-// modalHeaders() in phem_modal_route.js), so only a page in the same place takes its record.
+// modalHeaders() in phem_modal_links.js), so only a page in the same place takes its record.
 //
 //     const queue = new OfflineQueue()
 //     queue.save({ url, modal, state, signature, events })   // replaces the record of this page

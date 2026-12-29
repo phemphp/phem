@@ -40,6 +40,21 @@ final class SmokeTest extends E2eTestCase
         self::assertSame('1', $this->getLastRequest()->headers->get('X-Phem-Event'));
     }
 
+    public function testAPageLoadsOnlyTheFilesOfTheClientThatItNeeds(): void
+    {
+        $files = "() => [...new Set(performance.getEntriesByType('resource').map(({ name }) => /phem_(controller|shared|modal_route|upload|stream_targets|offline_queue)(?=[-.])/.exec(name)?.[1]).filter(Boolean))].sort().join(' ')";
+
+        $page = $this->visit('/counter');
+        $page->locator('#increment')->click();
+        expect($page->locator('#count'))->toHaveExactText('1');
+        self::assertSame('controller shared', $page->evaluate($files));
+
+        // The markup of the page has a `phem:modal` link: no click is necessary.
+        $page = $this->visit('/modal-list');
+        $page->waitForFunction("() => performance.getEntriesByType('resource').some(({ name }) => name.includes('phem_modal_route'))");
+        self::assertSame('controller modal_route shared', $page->evaluate($files));
+    }
+
     public function testTheSignedStateStaysInMemoryAndTheBackButtonRestoresIt(): void
     {
         $page = $this->visit('/counter');

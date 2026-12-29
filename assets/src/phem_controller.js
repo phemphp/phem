@@ -7,7 +7,9 @@ import "./phem_announcer.js"
 // Listens on each page: the keyboard shortcuts of `phem:shortcut`.
 import "./phem_shortcut.js"
 // Listens on each page: the `phem:modal` links open their page in a modal.
-import { closeModalTo, inModalRoute, modalHeaders } from "./phem_modal_route.js"
+import { closeModalTo, inModalRoute, modalHeaders } from "./phem_modal_links.js"
+// The parts that few pages use load when the markup of the page needs them.
+import { loadOfflineQueue, loadParts, loadStreamTargets, loadUpload } from "./phem_on_demand.js"
 // Listens on each page: clears the Turbo cache of each tab after a logout (`phem_clear_history`).
 import { receiveHistoryToken } from "./phem_history.js"
 // Keeps the scroll position of `phem:keep-scroll` in each render, and scrolls to a new
@@ -30,18 +32,15 @@ import { syncHead } from "./phem_head.js"
 import { activateScripts } from "./phem_scripts.js"
 import { elementById, rootOf } from "./phem_find.js"
 import { isComposing, matchesKey } from "./phem_keys.js"
-import { OfflineQueue } from "./phem_offline_queue.js"
 import { TabSync } from "./phem_tab_sync.js"
 import { dispatchEarlyEvents, takeEarlyEvents } from "./phem_early_events.js"
 import { keepFlash, takeFlash } from "./phem_flash.js"
-import { UPLOAD_MODES, UploadFailed, sendXhr, upload } from "./phem_upload.js"
 // The events of the #[Async] handlers run beside the queue.
 import { asyncTimeout, AsyncSlots, endSender, holdToast, startSender } from "./phem_async_events.js"
 // The loads of the `<Suspense>` boundaries run beside the queue too.
 import { fiberOf, joinAnswers, joinRequest, Loads } from "./phem_loads.js"
 // The answer of a #[Streamed] handler (see Phem\Http\EventStream).
 import { IdleTimeout, isEventStream, readFrames } from "./phem_event_stream.js"
-import { StreamTargets } from "./phem_stream_targets.js"
 import { FIBER, keptRun, missingComponents } from "./phem_shape.js"
 
 const TEXT_INPUTS = new Set(["text", "search", "email", "url", "tel", "password", "number", "date", "time", "datetime-local", "month", "week", "color", "range"])
@@ -109,6 +108,9 @@ const CALL_EVENT = "phem:call"
 function eventType(event) {
   return event.type === CALL_EVENT ? "call" : event.type
 }
+
+// The modes of `data-phem-upload` (see phem_upload.js).
+const UPLOAD_MODES = new Set(["chunked", "direct"])
 
 // The uploads of `data-phem-upload` that run at the same time, for an event with many files.
 const UPLOAD_CONCURRENCY = 3
@@ -1177,6 +1179,7 @@ export default class PhemController extends Controller {
     this.showFlash()
     // A root that Turbo did not render: a page in a modal, or the boundaries of a stream.
     preloadLinks(this.element)
+    loadParts()
     this.queue = Promise.resolve()
     // The events of the user in the queue, in their order: they keep their bound values while one
     // of them waits for the connection, and the offline queue keeps them (see saveOfflineQueue()).
@@ -1188,14 +1191,12 @@ export default class PhemController extends Controller {
     this.runningJob = null
     // The events of the #[Async] handlers start in a turn of the queue, and run beside it.
     this.asyncSlots = new AsyncSlots((start) => (this.queue = this.queue.then(start)))
-    // The text that the #[Streamed] handlers sent to the page.
-    this.streamTargets = new StreamTargets(this.element)
-    this.offlineQueue = this.offlineQueueValue && OfflineQueue.supported() ? new OfflineQueue() : null
-    // The events that an earlier load of this page did not send go first (see replayOfflineQueue()).
-    if (this.offlineQueue) this.queue = this.offlineQueue.take(withoutHash(this.pageUrl()), this.offlineQueueMaxAgeValue, inModalRoute(this.element)).then(
-      (records) => this.replayOfflineQueue(records),
-      (e) => console.warn("[phem] the offline queue could not be read", e),
-    )
+    // The text that the #[Streamed] handlers sent to the page (StreamTargets), or null before the
+    // first chunk.
+    this.streamTargets = null
+    // The OfflineQueue, or null while it loads or with no `data-phem-offline-queue-value`.
+    this.offlineQueue = null
+    if (this.offlineQueueValue) this.queue = this.startOfflineQueue()
     // element => (handler attribute => {send, timer}): the events that wait for a debounce or a throttle
     this.pending = new Map()
     // element => (handler attribute => the time of the last event that the throttle let go)
@@ -1378,7 +1379,7 @@ export default class PhemController extends Controller {
       this.heldEvents.drop(() => true)
       this.guardQuestion?.abort()
       // The handlers of the page stop: the snapshot has no part of their text.
-      this.streamTargets.releaseAll()
+      this.streamTargets?.releaseAll()
     }
     document.addEventListener("turbo:before-cache", this.dropForCache)
 
@@ -1462,7 +1463,7 @@ export default class PhemController extends Controller {
           return
         }
 
-        const again = this.streamTargets.beforeMorph(content, job)
+        const again = this.streamTargets?.beforeMorph(content, job) ?? []
         componentIds(content)
         keyIds(target, target)
         keyIds(content, target)
@@ -1471,7 +1472,7 @@ export default class PhemController extends Controller {
         try {
           const rendered = render(element)
           // Now, before the next chunk: the morph has no wait.
-          this.streamTargets.afterMorph()
+          this.streamTargets?.afterMorph()
           await rendered
         } finally {
           dropKeyIds(this.element)
@@ -1879,6 +1880,7 @@ export default class PhemController extends Controller {
         if (!this.inactive && this.element.isConnected) {
           this.watchTriggers()
           preloadLinks(this.element)
+          loadParts()
         }
       })
     }
@@ -2626,7 +2628,7 @@ export default class PhemController extends Controller {
           }
 
           if (this.jobs.delete(job)) this.saveOfflineQueue()
-          this.streamTargets.release(job)
+          this.streamTargets?.release(job)
           unlock()
           done()
           for (const end of job.ends) end(ok, result)
@@ -2660,7 +2662,7 @@ export default class PhemController extends Controller {
           last = this.enqueue(this.componentRoot(handler), "data-phem-then", handler, payload, new Set(), end, null, job)
         }),
     )
-    if (last) this.streamTargets.pass(job, last)
+    if (last) this.streamTargets?.pass(job, last)
 
     return (await Promise.all(ends)).every(Boolean)
   }
@@ -2721,6 +2723,26 @@ export default class PhemController extends Controller {
       names: new Set(inputs.map((input) => input.name).filter(Boolean)),
       keys: new Set(inputs.map((input) => input.getAttribute("data-phem-bind")).filter(Boolean)),
     }
+  }
+
+  // Loads the offline queue. The events that an earlier load of this page did not send go first
+  // (see replayOfflineQueue()): the events of this load wait for them.
+  async startOfflineQueue() {
+    const run = this.run
+
+    let records = []
+    try {
+      const { OfflineQueue } = await loadOfflineQueue()
+      if (run !== this.run || !OfflineQueue.supported()) return
+
+      this.offlineQueue = new OfflineQueue()
+      records = await this.offlineQueue.take(withoutHash(this.pageUrl()), this.offlineQueueMaxAgeValue, inModalRoute(this.element))
+    } catch (e) {
+      console.warn("[phem] the offline queue could not be read", e)
+    }
+
+    // Also with no record: an event can wait for the connection since before the queue loaded.
+    return this.replayOfflineQueue(records)
   }
 
   // Sends the events of the records that an earlier load of this page kept (see OfflineQueue),
@@ -3295,13 +3317,13 @@ export default class PhemController extends Controller {
 
       // A `phem:cancel` click stopped the stream: no error message, and no answer.
       if (job?.cancelled) {
-        this.streamTargets.release(job)
+        this.streamTargets?.release(job)
         notify("done", { ok: false, status: null, cancelled: true })
         return
       }
 
       if (frame.error) {
-        this.streamTargets.release(job)
+        this.streamTargets?.release(job)
         console.error("[phem] event failed (the stream ended with no answer)", frame.error)
         this.showError(handler, null, ids)
         failed(null)
@@ -3309,7 +3331,7 @@ export default class PhemController extends Controller {
       }
 
       if (frame.event === "error") {
-        this.streamTargets.release(job)
+        this.streamTargets?.release(job)
         const { status = 500, retryAfter = null } = JSON.parse(frame.data)
         refused(status, retryAfter)
         return
@@ -3327,7 +3349,7 @@ export default class PhemController extends Controller {
     try {
       data = JSON.parse(text)
     } catch {
-      this.streamTargets.release(job)
+      this.streamTargets?.release(job)
       console.error(`[phem] event failed (${response.status}): the response is not JSON`, text)
       this.showError(handler, response.status, ids)
       failed(response.status)
@@ -3336,7 +3358,7 @@ export default class PhemController extends Controller {
 
     // The state is not valid any more: in a stream, the status of the response is 200 already.
     if (data.reload === true) {
-      this.streamTargets.release(job)
+      this.streamTargets?.release(job)
       refused(409)
       return
     }
@@ -3372,7 +3394,7 @@ export default class PhemController extends Controller {
       // The server got the bound values with the event. `phem:done` comes before the visit, so
       // each `phem:send` gets its `phem:done`.
       this.leaving = true
-      this.streamTargets.forget(job)
+      this.streamTargets?.forget(job)
       // Before the pushes that wait for this event: the page that leaves does not show its toasts.
       rememberSender(async?.token ?? data.sender)
       this.announceEvent(handler, event, data)
@@ -3558,6 +3580,7 @@ export default class PhemController extends Controller {
       if (job) this.runCalls(job, data.calls)
       notify("done", { ok: true, status: status })
 
+      loadParts()
       // The morph can show a new boundary (also in the children of a boundary that loaded), and
       // new `onVisible` and `onPoll` elements.
       this.loadBoundaries()
@@ -3565,20 +3588,44 @@ export default class PhemController extends Controller {
     }, renderFailed)
   }
 
+  // The StreamTargets of the page. Null when its file does not load: the page shows no chunk, and
+  // the answer at the end of the stream still has the result.
+  async targetsOfStream() {
+    if (this.streamTargets) return this.streamTargets
+
+    try {
+      const { StreamTargets } = await loadStreamTargets()
+
+      return (this.streamTargets ??= new StreamTargets(this.element))
+    } catch (e) {
+      console.error("[phem] the code of the streamed handlers failed to load", e)
+
+      return null
+    }
+  }
+
   // Reads the stream of a #[Streamed] handler: applies its chunks, and returns its last frame
   // (`answer` or `error`), or `{error}` when the stream broke or ended with no answer (the
   // network, a timeout, a `phem:cancel` click). The page applies no chunk after it left.
   async readStream(response, handler, job) {
     const run = this.run
+    const left = () => this.inactive || !this.element.isConnected || run !== this.run
     const idle = idleTimeouts.get(response)
+    // The first chunk loads them.
+    let targets
 
     try {
       for await (const frame of readFrames(response.body, () => idle?.restart())) {
         if (frame.event !== "chunk") return frame
-        if (this.inactive || !this.element.isConnected || run !== this.run) return { error: new Error("the page left") }
+        if (left()) return { error: new Error("the page left") }
 
         const chunk = JSON.parse(frame.data)
-        const el = this.streamTargets.apply(chunk, job)
+        if (targets === undefined) {
+          targets = await this.targetsOfStream()
+          if (left()) return { error: new Error("the page left") }
+        }
+
+        const el = targets?.apply(chunk, job)
         el?.dispatchEvent(new CustomEvent("phem:chunk", { detail: { handler, target: chunk.target }, bubbles: true }))
       }
 
@@ -3769,6 +3816,10 @@ export default class PhemController extends Controller {
       onProgress?.(loaded.reduce((sum, n) => sum + n, 0), total)
     }
 
+    // The file of the uploads needs the connection too.
+    while (!navigator.onLine) await this.waitOnline(job)
+
+    const { upload } = await loadUpload()
     let next = 0
     const worker = async () => {
       while (next < files.length) {
@@ -3793,7 +3844,7 @@ export default class PhemController extends Controller {
         event = await this.uploadFirst(event, onProgress, job)
       } catch (e) {
         // The server did not take a file: the event fails with the response of the upload.
-        if (e instanceof UploadFailed) return e.response
+        if (e.response) return e.response
         throw e
       }
 
@@ -3873,7 +3924,9 @@ export default class PhemController extends Controller {
         // The URL of the page of this root: always the same origin (the URL of the browser, or the
         // URL of a same-origin link, see phem_modal_route.js).
         const signal = idle?.signal ?? cancel ?? undefined
-        response = files.length && onProgress ? await sendXhr("POST", url, headers, body, onProgress, cancel) : await fetch(url, { method: "POST", headers, body, signal })
+        // When the file of the uploads does not load, the files go with no progress.
+        const xhr = files.length && onProgress ? await loadUpload().catch(() => null) : null
+        response = xhr ? await xhr.sendXhr("POST", url, headers, body, onProgress, cancel) : await fetch(url, { method: "POST", headers, body, signal })
       } catch (e) {
         error = e
       }

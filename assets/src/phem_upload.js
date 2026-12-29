@@ -17,9 +17,6 @@ import { PhemStorage } from "./phem_storage.js"
 //   presigned URL of S3, and the browser sends the file there. The file does not go through the
 //   server.
 
-// The upload modes of `data-phem-upload`.
-export const UPLOAD_MODES = new Set(["chunked", "direct"])
-
 const HEADER = "X-Phem-Upload"
 const OFFSET_HEADER = "X-Phem-Upload-Offset"
 // The bytes at the start and at the end of a file in its fingerprint.
