@@ -26,12 +26,14 @@ final class UpdateScope implements RenderScope
 {
     /**
      * @param array<string, true> $dirty the ids of the dirty fibers
+     * @param bool                $late  whether the first pass ran after a handler changed the data (a round of listeners)
      */
     public function __construct(
         private readonly array $dirty,
         private readonly TreeShape $before,
         private readonly InputsComparator $inputs,
         private readonly ComponentMetadata $metadata = new ComponentMetadata(),
+        private readonly bool $late = false,
     ) {
     }
 
@@ -44,6 +46,7 @@ final class UpdateScope implements RenderScope
             || null === $previous
             || $this->metadata->mountsEachRender($fiber->fqcn)
             || (null !== $fiber->slots && self::rendersNow($fiber->owner, $fiber))
+            || ($this->late && $this->isUnderMount($fiber))
             || !$this->inputs->same($previous, $fiber->inputs())) {
             return true;
         }
@@ -63,6 +66,23 @@ final class UpdateScope implements RenderScope
         $pass = $fiber->parent->pass ?? null;
         for ($p = $fiber->parent; null !== $p && $p->pass === $pass && !$p->kept; $p = $p->parent) {
             if ($p === $ancestor) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Whether an ancestor that renders in this pass reads its data again at each render. In a late
+     * first pass, it read the new data already: the inputs of the fiber are the same in the two
+     * passes, but the browser has the HTML of the old ones.
+     */
+    private function isUnderMount(Fiber $fiber): bool
+    {
+        $pass = $fiber->parent->pass ?? null;
+        for ($p = $fiber->parent; null !== $p && $p->pass === $pass && !$p->kept; $p = $p->parent) {
+            if ($this->metadata->mountsEachRender($p->fqcn)) {
                 return true;
             }
         }

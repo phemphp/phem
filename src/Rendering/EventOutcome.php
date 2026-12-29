@@ -69,13 +69,12 @@ final class EventOutcome
     }
 
     /**
-     * @param list<string>   $warnings
-     * @param string|null    $html     the HTML of the page, after a render of the full page
+     * @param string|null    $html  the HTML of the page, after a render of the full page
      * @param list<ThenCall> $calls
      */
-    public static function rendered(array $warnings = [], bool $clearFiles = false, ?string $html = null, array $calls = []): self
+    public static function rendered(bool $clearFiles = false, ?string $html = null, array $calls = []): self
     {
-        return new self(warnings: $warnings, clearFiles: $clearFiles, html: $html, calls: $calls);
+        return new self(clearFiles: $clearFiles, html: $html, calls: $calls);
     }
 
     /**
@@ -107,7 +106,7 @@ final class EventOutcome
             return $next;
         }
 
-        return new self(warnings: [...$this->warnings, ...$next->warnings], clearFiles: $this->clearFiles || $next->clearFiles, html: $next->html ?? $this->html, rounds: [...$this->rounds, $tree], calls: [...$this->calls, ...$next->calls]);
+        return new self(clearFiles: $this->clearFiles || $next->clearFiles, html: $next->html ?? $this->html, rounds: [...$this->rounds, $tree], calls: [...$this->calls, ...$next->calls]);
     }
 
     /**
@@ -122,6 +121,20 @@ final class EventOutcome
         }
 
         return new self($this->reload, $this->redirect, $this->warnings, $this->clearFiles, $this->html, $this->stale, $this->rounds, $this->calls, $this->async, $this->dropped, $heard);
+    }
+
+    /**
+     * The outcome with the warnings of the dev-mode check, which runs last (see SkippedRenderCheck).
+     *
+     * @param list<string> $warnings
+     */
+    public function withWarnings(array $warnings): self
+    {
+        if ([] === $warnings) {
+            return $this;
+        }
+
+        return new self($this->reload, $this->redirect, $warnings, $this->clearFiles, $this->html, $this->stale, $this->rounds, $this->calls, $this->async, $this->dropped, $this->heard);
     }
 
     /**
