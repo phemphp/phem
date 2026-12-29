@@ -1,0 +1,76 @@
+<?phem
+
+namespace App\Ui\Async;
+
+use App\Guestbook;
+use Phem\Attribute\{Async, Component, Page, Prop, State, Streamed};
+use Phem\{Node, Reply};
+use Symfony\Component\HttpFoundation\Request;
+
+use function App\Ui\Layout\Document;
+
+// An answer that streams and uses the session, while the other events use it too (AsyncStreamTest).
+#[Component]
+final class SessionChat
+{
+    #[Prop] public string $room;
+
+    #[State] public int $likes = 0;
+    #[State] public string $message = '';
+
+    public function __construct(private readonly Guestbook $guestbook)
+    {
+    }
+
+    // The test writes "." in the room to end the answer.
+    #[Async, Streamed]
+    public function answer(Request $request, Reply $reply): void
+    {
+        $session = $request->getSession();
+        $reply->stream->append('answer', 'Hello '.$session->get('name'));
+        $session->save();
+
+        $end = hrtime(true) + 20e9;
+        while ([] === $this->guestbook->entries($this->room)) {
+            if (hrtime(true) > $end) {
+                throw new \RuntimeException('The test did not end the answer.');
+            }
+
+            usleep(20_000);
+        }
+
+        // The session has the likes of the events that ran meanwhile.
+        $session->set('answer', \sprintf('%s has %d likes', $session->get('name'), $session->get('likes')));
+        $reply->then($this->show(...));
+    }
+
+    public function show(Request $request): void
+    {
+        $this->message = $request->getSession()->get('answer', 'nothing');
+    }
+
+    public function like(Request $request): void
+    {
+        $request->getSession()->set('likes', ++$this->likes);
+    }
+
+    public function render(): Node
+    {
+        return (
+            <section>
+                <button id="ask" onClick={{ answer }}>Ask</button>
+                <button id="like" onClick={{ like }}>{{ likes }} likes</button>
+                <p id="answer" phem:stream="answer"></p>
+                <p id="message">{{ message }}</p>
+            </section>
+        );
+    }
+}
+
+#[Page('/async/session/{room}')]
+function SessionPage(string $room, Request $request): Node
+{
+    $request->getSession()->set('name', 'Ada');
+
+    return <Document><SessionChat room={{ room }} /></Document>;
+}

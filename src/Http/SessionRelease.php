@@ -14,6 +14,9 @@ declare(strict_types=1);
 namespace Phem\Http;
 
 use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpFoundation\Session\Session;
+use Symfony\Component\HttpFoundation\Session\SessionInterface;
 use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInterface;
 
 /**
@@ -34,15 +37,22 @@ final class SessionRelease
     private const FIREWALL = '_security_firewall_run';
 
     /**
-     * The request attribute of a request whose session closed: whether it can open again.
+     * The request attribute of a request whose session closed.
      */
     private const RELEASED = '_phem_session_released';
+
+    /**
+     * The request attribute with the id of the session that the browser has after the headers of a
+     * streamed answer, or an empty string.
+     */
+    private const SENT = '_phem_session_sent';
 
     /**
      * @param TokenStorageInterface|null $tokens the storage that does not count the reads of the session
      */
     public function __construct(
         private readonly ?TokenStorageInterface $tokens = null,
+        private readonly SessionSettings $settings = new SessionSettings(),
     ) {
     }
 
@@ -56,11 +66,15 @@ final class SessionRelease
     }
 
     /**
-     * Whether the session of the request can still open: not after beforeHeaders().
+     * The id of the session that the browser has, when the headers of the answer went before the
+     * handler: an empty string for no session, and null when the headers did not go yet. A session
+     * that opens after them can have another id, which the browser does not get.
      */
-    public static function canOpen(Request $request): bool
+    public static function sentId(Request $request): ?string
     {
-        return false !== $request->attributes->get(self::RELEASED);
+        $id = $request->attributes->get(self::SENT);
+
+        return \is_string($id) ? $id : null;
     }
 
     /**
@@ -94,16 +108,16 @@ final class SessionRelease
     }
 
     /**
-     * Closes the session before the headers of a streamed answer, whose handler runs after them:
-     * PHP does not open a session then. The session listener of Symfony closes a session that the
-     * browser does not have yet, and sends its cookie with these headers.
+     * Closes the session before the headers of a streamed answer, whose handler runs after them.
+     * The session listener of Symfony closes a session that the browser does not have yet, and
+     * sends its cookie with these headers.
      */
     public function beforeHeaders(Request $request): void
     {
-        // The lazy firewall reads the user from the session now: the handler could not.
+        // The lazy firewall reads the user from the session now, not in the handler.
         $this->tokens?->getToken();
         $closed = $this->close($request) || !$request->hasSession(true) || !$request->getSession()->isStarted();
-        $request->attributes->set(self::RELEASED, false);
+        $request->attributes->set(self::RELEASED, true);
 
         if ($closed) {
             $request->attributes->remove(self::FIREWALL);
@@ -111,8 +125,29 @@ final class SessionRelease
     }
 
     /**
-     * Runs the handler of a streamed answer, after beforeHeaders(). In a test, the session opens
-     * after the headers too: the handler gets an error there, as in PHP.
+     * Lets the handler open the session after the headers (see SessionSettings). Call it after
+     * beforeHeaders() and the session listener of Symfony, which sets the cookie of the response.
+     */
+    public function onHeaders(Request $request, Response $response): void
+    {
+        if (!$request->attributes->has(self::RELEASED) || !$request->hasSession()) {
+            return;
+        }
+
+        // The storage sets its options now: it cannot after the headers.
+        $session = $request->getSession();
+        if ($session->isStarted()) {
+            $session->save();
+        }
+
+        $request->attributes->set(self::SENT, self::idAfter($request, $response, $session->getName()));
+        $this->settings->allowLateStart();
+    }
+
+    /**
+     * Runs the handler of a streamed answer, after onHeaders(). The handler can open the session of
+     * the browser. With no session in the browser, it can only read an empty one: the cookie of a
+     * new session cannot go any more.
      *
      * @template T
      *
@@ -120,17 +155,39 @@ final class SessionRelease
      *
      * @return T
      *
-     * @throws \LogicException when the handler used the session
+     * @throws \LogicException when the handler wrote in a session that the browser does not have
      */
     public function afterHeaders(Request $request, \Closure $handler): mixed
     {
         $result = $handler();
 
-        if (!self::canOpen($request) && $request->hasSession(true) && $request->getSession()->isStarted()) {
-            throw new \LogicException('An #[Async, Streamed] handler cannot use the session: Phem closes it before the stream, and PHP does not open it after the headers. Read the session in a normal handler, and give the values to this one with `$reply->then()`.');
+        if ('' === self::sentId($request) && $request->hasSession(true) && self::hasData($request->getSession())) {
+            throw new \LogicException('An #[Async, Streamed] handler cannot start a session: its cookie goes with the headers, before the handler runs. Write a first value in the session in a normal handler, which calls this one with `$reply->then()`.');
         }
 
         return $result;
+    }
+
+    /**
+     * The id of the session cookie that the browser has after the response.
+     */
+    private static function idAfter(Request $request, Response $response, string $name): string
+    {
+        foreach ($response->headers->getCookies() as $cookie) {
+            if ($cookie->getName() === $name) {
+                return (string) $cookie->getValue();
+            }
+        }
+
+        return (string) $request->cookies->get($name, '');
+    }
+
+    /**
+     * Whether the session has a value, without starting it.
+     */
+    private static function hasData(SessionInterface $session): bool
+    {
+        return $session instanceof Session ? !$session->isEmpty() : $session->isStarted() && [] !== $session->all();
     }
 
     /**

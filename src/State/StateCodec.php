@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace Phem\State;
 
+use Phem\Http\SessionRelease;
 use Phem\Metadata\ComponentMetadata;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Session\Session;
@@ -159,6 +160,8 @@ final class StateCodec
      * The sessions of a new signature, with `bind_session`: the session that the browser has
      * after the response. It does not start a session. A page with #[Cache] has no session.
      *
+     * - A streamed answer that sent its headers: the id that the browser got, or none (see
+     *   SessionRelease::sentId()).
      * - A session that the request did not start: the id in the session cookie, or none.
      * - A session with data: its id. Symfony sends its cookie.
      * - A session that the request started and that is empty now (a render that only reads it,
@@ -172,6 +175,11 @@ final class StateCodec
     {
         if (!$this->binds($page, $request)) {
             return [''];
+        }
+
+        $sent = SessionRelease::sentId($request);
+        if (null !== $sent) {
+            return [$sent];
         }
 
         $session = $request->getSession();

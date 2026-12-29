@@ -15,7 +15,9 @@ namespace Phem\Tests\Runtime;
 
 use Phem\Http\SessionRelease;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\HttpFoundation\Cookie;
 use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\Session\Session;
 use Symfony\Component\HttpFoundation\Session\Storage\MockArraySessionStorage;
 use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorage;
@@ -134,7 +136,7 @@ final class SessionReleaseTest extends TestCase
         new SessionRelease(self::tokens())->beforeHeaders($request);
 
         self::assertTrue(SessionRelease::isReleased($request));
-        self::assertFalse(SessionRelease::canOpen($request));
+        self::assertNull(SessionRelease::sentId($request), 'the headers did not go yet');
         self::assertFalse($request->attributes->has(self::FIREWALL), 'Symfony would write the token in the session with the headers');
     }
 
@@ -151,23 +153,78 @@ final class SessionReleaseTest extends TestCase
         $request->getSession()->save();
 
         self::assertTrue(SessionRelease::isReleased($request), 'no listener opens it again');
-        self::assertFalse(SessionRelease::canOpen($request));
+
+        $response = new Response();
+        $response->headers->setCookie(Cookie::create($request->getSession()->getName(), $request->getSession()->getId()));
+        new SessionRelease()->onHeaders($request, $response);
+        self::assertSame($request->getSession()->getId(), SessionRelease::sentId($request));
     }
 
-    public function testAStreamDoesNotOpenASessionThatTheRequestDidNotUse(): void
+    public function testTheHandlerOfAStreamOpensTheSessionOfTheBrowser(): void
+    {
+        $request = self::request();
+        $session = $request->getSession();
+        $id = $session->getId();
+        $release = self::sent($request);
+        self::assertFalse($session->isStarted(), 'the other requests do not wait for it');
+
+        $release->afterHeaders($request, static function () use ($session): void {
+            self::assertSame('3 items', $session->get('cart'));
+            $session->set('cart', '4 items');
+        });
+
+        self::assertSame($id, $session->getId());
+        self::assertSame($id, SessionRelease::sentId($request));
+    }
+
+    public function testTheHandlerOfAStreamCanOnlyReadASessionThatTheBrowserDoesNotHave(): void
     {
         $request = Request::create('/');
         $request->setSession(new Session(new MockArraySessionStorage()));
+        $release = self::sent($request);
+
+        self::assertSame('', SessionRelease::sentId($request));
+        self::assertSame('GET', $release->afterHeaders($request, $request->getMethod(...)));
+        self::assertNull($release->afterHeaders($request, static fn (): mixed => $request->getSession()->get('cart')));
+
+        $this->expectException(\LogicException::class);
+        $this->expectExceptionMessage('An #[Async, Streamed] handler cannot start a session');
+        $release->afterHeaders($request, static fn () => $request->getSession()->set('cart', '1 item'));
+    }
+
+    public function testASessionThatTheHeadersClearIsNotInTheBrowser(): void
+    {
+        $request = self::request();
+        $response = new Response();
+        $response->headers->clearCookie($request->getSession()->getName());
 
         $release = new SessionRelease();
         $release->beforeHeaders($request);
+        $release->onHeaders($request, $response);
 
-        self::assertFalse(SessionRelease::canOpen($request));
-        self::assertSame('GET', $release->afterHeaders($request, $request->getMethod(...)));
+        self::assertSame('', SessionRelease::sentId($request));
+    }
 
-        $this->expectException(\LogicException::class);
-        $this->expectExceptionMessage('An #[Async, Streamed] handler cannot use the session');
-        $release->afterHeaders($request, static fn (): mixed => $request->getSession()->get('cart'));
+    public function testTheHeadersOfAnotherResponseChangeNothing(): void
+    {
+        $request = self::request();
+
+        new SessionRelease()->onHeaders($request, new Response());
+
+        self::assertTrue($request->getSession()->isStarted());
+        self::assertNull(SessionRelease::sentId($request));
+    }
+
+    /**
+     * The release of a request whose streamed answer sent its headers.
+     */
+    private static function sent(Request $request): SessionRelease
+    {
+        $release = new SessionRelease();
+        $release->beforeHeaders($request);
+        $release->onHeaders($request, new Response());
+
+        return $release;
     }
 
     /**

@@ -22,10 +22,16 @@ use Symfony\Component\HttpKernel\Event\ResponseEvent;
  * A streamed response: a page that streams its `<Suspense>` boundaries (see
  * Phem\Http\PageStream), or an event with a #[Streamed] handler (see Phem\Http\EventStream). After
  * the session listener of Symfony: no cache keeps it, and the session starts again before the
- * headers, but not for an #[Async] handler (see SessionRelease).
+ * headers, but not for an #[Async] handler, which opens it only when it uses it (see
+ * SessionRelease).
  */
 final class StreamedResponseListener
 {
+    public function __construct(
+        private readonly SessionRelease $release = new SessionRelease(),
+    ) {
+    }
+
     public function onKernelResponse(ResponseEvent $event): void
     {
         $request = $event->getRequest();
@@ -34,6 +40,7 @@ final class StreamedResponseListener
         }
 
         $event->getResponse()->headers->set('Cache-Control', 'no-store, private');
+        $this->release->onHeaders($request, $event->getResponse());
 
         if (!$request->hasSession(true) || SessionRelease::isReleased($request)) {
             return;

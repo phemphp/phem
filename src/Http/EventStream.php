@@ -89,6 +89,12 @@ final class EventStream
         $abort = ignore_user_abort(true);
         $error = null;
 
+        // The headers go now: a login in the handler would give the session a new id, and without the
+        // session cookie (see SessionSettings) the user would lose the session.
+        if (SessionRelease::isReleased($request)) {
+            $this->connection->flush();
+        }
+
         try {
             $answer = $run($output);
             if (!$output->isClosed()) {

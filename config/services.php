@@ -73,6 +73,7 @@ use Phem\Http\PageRenderer;
 use Phem\Http\PageStream;
 use Phem\Http\SapiStreamConnection;
 use Phem\Http\SessionRelease;
+use Phem\Http\SessionSettings;
 use Phem\Http\StatelessAuthentication;
 use Phem\Http\StatelessPageRenderer;
 use Phem\Http\TurboStreams;
@@ -766,6 +767,7 @@ return static function (ContainerConfigurator $container): void {
         ]);
 
     $services->set('phem.listener.streamed_response', StreamedResponseListener::class)
+        ->args([service('phem.session_release')])
         // After the session listener of Symfony (-1000).
         ->tag('kernel.event_listener', ['event' => 'kernel.response', 'method' => 'onKernelResponse', 'priority' => -1001]);
 
@@ -934,7 +936,9 @@ return static function (ContainerConfigurator $container): void {
         ]);
 
     $services->set('phem.session_release', SessionRelease::class)
-        ->args([service('security.untracked_token_storage')->nullOnInvalid()]);
+        ->args([service('security.untracked_token_storage')->nullOnInvalid(), service('phem.session_settings')]);
+    $services->set('phem.session_settings', SessionSettings::class)
+        ->tag('kernel.reset', ['method' => 'reset']);
 
     $services->set('phem.event_body', EventBody::class)
         ->args(['$maxSize' => 1048576]);
