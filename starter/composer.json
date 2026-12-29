@@ -8,7 +8,7 @@
         "php": ">=8.4",
         "ext-ctype": "*",
         "ext-iconv": "*",
-        "phem/phem": "^0.41",
+        "phem/phem": "^0.42",
         "symfony/asset-mapper": "^8.2",
         "symfony/console": "^8.2",
         "symfony/dotenv": "^8.2",

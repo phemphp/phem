@@ -8,6 +8,8 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+## 0.42.0 (2026-12-29)
+
 - An `#[Async, Streamed]` handler can use the session. Before, the handler failed with an error, because PHP does not
   open a session after the headers. The session is closed until the handler uses it, so the other clicks of the user do
   not wait. The handler still cannot sign the user in, or start a session for a visitor with none. The toasts of a
