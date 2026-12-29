@@ -11,6 +11,9 @@ that break the code of an application start with **Breaking**.
 - Fix: `symfony serve` starts `phemc watch` in new Symfony 8.2 apps too. These apps already have a `.symfony.local.yaml`,
   so Flex skipped the one of the Phem recipe. The recipe now adds the `phemc` worker to the file. In an app that has Phem
   already, add the worker yourself. See "Start the Watcher With the Server" in `docs/installation.md`.
+
+## 0.42.0 (2026-12-29)
+
 - An `#[Async, Streamed]` handler can use the session. Before, the handler failed with an error, because PHP does not
   open a session after the headers. The session is closed until the handler uses it, so the other clicks of the user do
   not wait. The handler still cannot sign the user in, or start a session for a visitor with none. The toasts of a
