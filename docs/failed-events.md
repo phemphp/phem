@@ -224,7 +224,7 @@ A server event includes network and rendering time. Use the [Symfony profiler](d
 
 ### One Slow Handler Holds the Other Events
 
-The events of a page run one after the other, so a click waits for a report that another click started. Mark the slow handler `#[Async]` to run it beside the others (see [Keep the Page Usable During a Slow Handler](events.md#keep-the-page-usable-during-a-slow-handler)).
+The events of a page run one after the other, so a click waits for a report that another click started. Mark the slow handler `#[Async]` to run it beside the others (see [Keep the Page Usable During a Slow Handler](events.md#keep-the-page-usable-during-a-slow-handler)). In debug mode, the browser console [names the handlers that are slow](debugging.md#find-slow-handlers).
 
 ### A Click in a Long List Is Slow
 

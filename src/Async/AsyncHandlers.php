@@ -55,4 +55,30 @@ final class AsyncHandlers
 
         return $async;
     }
+
+    /**
+     * Whether a handler has #[Async], also when it cannot have it: of() refuses it before it runs,
+     * and this does not throw after it ran.
+     */
+    public function has(\Closure $handler): bool
+    {
+        return [] !== new \ReflectionFunction(HandlerCall::unwrap($handler)[0])->getAttributes(Async::class);
+    }
+
+    /**
+     * Whether a handler with no #[Async] can have it: a method that only the page calls, with no
+     * attribute that #[Async] cannot have.
+     */
+    public function accepts(\Closure $handler): bool
+    {
+        [$target] = HandlerCall::unwrap($handler);
+        $function = new \ReflectionFunction($target);
+        $component = $function->getClosureThis();
+
+        return null !== $component
+            && method_exists($component, $function->getName())
+            && 'mount' !== strtolower($function->getName())
+            && [] === $this->attributes->of($target, Validated::class)
+            && [] === $this->attributes->of($target, On::class);
+    }
 }

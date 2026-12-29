@@ -33,6 +33,7 @@ phem:
     private_pages_no_store: true
     early_hints: true
     hot_reload: true
+    slow_handler_threshold: 500
     show_exceptions: null
     class_merger:
         tailwind:
@@ -111,6 +112,7 @@ phem:
 | `private_pages_no_store` | `true` | Adds `no-store` to the `Cache-Control` of a page that used the session, so the Back button doesn't show the browser's copy after a logout. See [Clear the History at Logout](security.md#clear-the-history-at-logout) |
 | `early_hints` | `true` | Sends the `preload`, `modulepreload` and `preconnect` links of a page's `<Head>` tags in a `Link` header, and in a `103 Early Hints` before the next renders of its route (FrankenPHP, over HTTP/2 and HTTP/3, with `framework.trusted_hosts`). See [Preload resources](pages.md#preload-resources) |
 | `hot_reload` | `true` | In debug mode, updates the open pages with their state after each build of `phemc watch`. Always off without the kernel's debug mode. See [Hot Reload](hot-reload.md) |
+| `slow_handler_threshold` | `500` | In debug mode, the milliseconds a handler without `#[Async]` can take before Phem warns that it holds the page's other events. `0` turns the warning off. See [Find Slow Handlers](debugging.md#find-slow-handlers) |
 | `show_exceptions` | `null` | Shows Symfony's exception page for HTTP errors instead of your app's `#[ErrorPage]`. `null` follows the kernel's debug mode. See [Preview an error page in debug mode](error-pages.md#preview-an-error-page-in-debug-mode) |
 
 ## Class Merger

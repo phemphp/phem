@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace Phem\Profiler;
 
+use Phem\Handler\HandlerName;
 use Phem\Rendering\Fiber;
 use Phem\Rendering\RenderProfiler;
 use Phem\Rendering\Tree;
@@ -96,7 +97,7 @@ final class Profile implements RenderProfiler, ResetInterface
     public function handler(\Closure $handler, \Closure $next): mixed
     {
         $function = new \ReflectionFunction($handler);
-        $record = ['name' => self::nameOf($function), 'file' => $function->getFileName() ?: null, 'line' => $function->getStartLine() ?: null, 'time' => 0.0, 'exception' => null];
+        $record = ['name' => HandlerName::of($function), 'file' => $function->getFileName() ?: null, 'line' => $function->getStartLine() ?: null, 'time' => 0.0, 'exception' => null];
         $this->handler = $record;
         $this->stopwatch?->start('phem.handler', 'phem');
         $start = hrtime(true);
@@ -211,17 +212,5 @@ final class Profile implements RenderProfiler, ResetInterface
         $this->handler = null;
         $this->transaction = null;
         $this->streams = [];
-    }
-
-    /**
-     * `Counter::add()`, or `Counter closure` for a closure in render().
-     */
-    private static function nameOf(\ReflectionFunction $function): string
-    {
-        $class = $function->getClosureScopeClass()?->getShortName();
-        $closure = str_starts_with($function->getName(), '{closure');
-        $name = $closure ? 'closure' : $function->getName().'()';
-
-        return null !== $class ? $class.($closure ? ' ' : '::').$name : $name;
     }
 }

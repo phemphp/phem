@@ -130,7 +130,7 @@ final class PhemDataCollector extends DataCollector
     }
 
     /**
-     * `rendered`, `redirect`, `reload`, `state_required`, `rate_limited` or `error`.
+     * `rendered`, `async`, `redirect`, `reload`, `dropped`, `state_required`, `rate_limited` or `error`.
      */
     public function getOutcome(): ?string
     {
@@ -343,7 +343,10 @@ final class PhemDataCollector extends DataCollector
             'required' === ($answer['state'] ?? null) => 'state_required',
             true === ($answer['reload'] ?? null) => 'reload',
             isset($answer['redirect']) => 'redirect',
+            true === ($answer['dropped'] ?? null) => 'dropped',
             isset($answer['streams']) => 'rendered',
+            // The answer of an #[Async] handler (see EventController::ofAsync()).
+            isset($answer['calls']) => 'async',
             default => 'error',
         };
     }

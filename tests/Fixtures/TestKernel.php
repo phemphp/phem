@@ -114,6 +114,11 @@ final class TestKernel extends PhemTestKernel
             $container->extension('phem', ['images' => ['url' => '/cdn/w={width},q={quality}{src}', 'widths' => [640, 1080, 1920]]]);
         }
 
+        if ('slow_handlers' === $this->environment) {
+            // Each handler that sleeps is slow (see SlowHandlerTest).
+            $container->extension('phem', ['slow_handler_threshold' => 1]);
+        }
+
         if ('nohot' === $this->environment) {
             // The hot reload is off (see HotReloadTest).
             $container->extension('phem', ['hot_reload' => false]);

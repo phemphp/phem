@@ -24,6 +24,26 @@ In debug mode, reproduce the problem and open the Phem panel. For an event, foll
 
 In the Performance panel, look under `phem` to compare the time spent rendering, running the handler and processing the transaction.
 
+## Find Slow Handlers
+
+The events of a page run one after the other, so a slow handler holds every click after it. In debug mode, Phem measures each handler and warns in the browser console when one takes 500 milliseconds or more:
+
+```text
+[phem] SalesReport::generate() took 2140 ms, and the page answers no other event during that time. Add #[Async] to it, and change the state in a method that it starts with $reply->then(). See https://phem.dev/events#keep-the-page-usable-during-a-slow-handler
+```
+
+You don't need the profiler for this. With it, the warning also shows in the event's Phem panel, and it always goes to the log.
+
+The time covers the handler with its transaction, not the render. A handler that can't be `#[Async]`, such as a closure, a listener or a method with `#[Validated]`, gets another suggestion: move the slow work to an `#[Async]` method and start it with `$reply->then()`. A handler that redirects gets no warning, because the user leaves the page anyway.
+
+The first event after you clear the cache can be slow only because PHP loads everything again. Repeat the click before you change the code. If your development machine is slow, raise the limit, or set `0` to turn the warning off:
+
+```yaml
+# config/packages/phem.yaml
+phem:
+    slow_handler_threshold: 1000
+```
+
 ## Set Breakpoints With Xdebug
 
 To step through a handler in a `.phem` file, install Xdebug 3.5 or later and the Phem extension for VS Code or plugin for PhpStorm.

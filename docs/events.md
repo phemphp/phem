@@ -359,7 +359,7 @@ While locked, the element sends no other event, so a double click sends one even
 
 ## Keep the Page Usable During a Slow Handler
 
-The events of a page run one after the other, so each handler starts from the state the previous one left. If a handler takes ten seconds, every click after it waits ten seconds too. Mark that handler `#[Async]`, and the page answers the other events while it runs.
+The events of a page run one after the other, so each handler starts from the state the previous one left. If a handler takes ten seconds, every click after it waits ten seconds too. Mark that handler `#[Async]`, and the page answers the other events while it runs. In debug mode, Phem [tells you which handlers are slow](debugging.md#find-slow-handlers) in the browser console.
 
 ```php
 use Phem\Attribute\{Async, Component, State};
