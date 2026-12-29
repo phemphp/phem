@@ -2989,6 +2989,8 @@ export default class PhemController extends Controller {
   // Ends the loading states and the locks of the events of this run. A visit that keeps the layout
   // keeps its elements, and an event of the page before it does not change them any more.
   stopLoading() {
+    // First: a stream gives its element the `aria-busy` of a loading state back.
+    this.streamTargets?.releaseAll()
     if (!this.loading.size && !this.running.size && !this.locked.size) return
 
     for (const el of this.loading.keys()) showLoading(el, false)

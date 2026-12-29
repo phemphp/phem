@@ -371,6 +371,31 @@ describe("the stream of an #[Async] handler", () => {
     expect(target().hasAttribute("aria-busy")).toBe(false)
   })
 
+  it("leaves no busy element after a visit that keeps the layout", async () => {
+    await mount(`<div data-phem-persist="Layout"><button id="ask" data-phem-on-click="c1.ask" data-phem-async-click="120" data-phem-stream="c1.answer">Ask</button></div>`)
+    const newBody = document.body.cloneNode(true)
+    const button = document.getElementById("ask")
+    click("#ask")
+    await vi.waitFor(() => expect(requests).toHaveLength(1))
+    // The stream starts while the loading state shows.
+    await vi.waitFor(() => expect(button.getAttribute("aria-busy")).toBe("true"))
+    requests[0].append("Ada")
+    await vi.waitFor(() => expect(button.textContent).toBe("AskAda"))
+
+    // The render of a visit, with no `turbo:before-cache`: a morph of the body.
+    const render = new CustomEvent("turbo:before-render", { detail: { newBody, render: () => {} } })
+    document.dispatchEvent(render)
+    await render.detail.render(document.body, newBody)
+
+    expect(document.getElementById("ask")).toBe(button)
+    expect(button.textContent).toBe("Ask")
+    expect(button.hasAttribute("aria-busy")).toBe(false)
+    requests[0].end({ calls: [], events: [] })
+    await settle()
+    await settle()
+    expect(button.hasAttribute("aria-busy")).toBe(false)
+  })
+
   it("warns one time about a target that its component does not have", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {})
     const request = await stream({}, "Marie")
