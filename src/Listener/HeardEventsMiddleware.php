@@ -13,9 +13,8 @@ declare(strict_types=1);
 
 namespace Phem\Listener;
 
-use Phem\Event;
+use Phem\Handler\HandlerCall;
 use Phem\Handler\HandlerMiddleware;
-use Phem\Reply;
 
 /**
  * Hears the events that a handler or a listener dispatches (see HeardEvents), and drops them when
@@ -29,7 +28,7 @@ final class HeardEventsMiddleware implements HandlerMiddleware
     ) {
     }
 
-    public function handle(\Closure $handler, Event $event, Reply $reply, \Closure $next): mixed
+    public function handle(HandlerCall $call, \Closure $next): mixed
     {
         $mark = $this->heard->mark();
         $this->heard->arm();

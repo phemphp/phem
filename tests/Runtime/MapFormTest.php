@@ -26,10 +26,10 @@ use Phem\Form\FormMapper;
 use Phem\Form\InvalidInput;
 use Phem\Form\UploadedFileMapper;
 use Phem\Handler\HandlerAttributes;
-use Phem\Handler\HandlerCall;
 use Phem\Handler\HandlerInvoker;
 use Phem\Handler\HandlerMiddleware;
 use Phem\Handler\MappedArgumentsMiddleware;
+use Phem\Handler\MarkupCall;
 use Phem\Handler\TransactionalMiddleware;
 use Phem\Handler\TransactionRunner;
 use Phem\State\StateValidator;
@@ -261,11 +261,11 @@ final class MapFormTest extends TestCase
         $component = new MappedComponent();
 
         // A call of the other parameters is fine.
-        self::assertInstanceOf(\Closure::class, HandlerCall::bind($component->addFor(...), ['front']));
+        self::assertInstanceOf(\Closure::class, MarkupCall::bind($component->addFor(...), ['front']));
 
         $this->expectExceptionMessage('The parameter $dates of the handler "add()" has #[MapForm]: the event gives its value, so the call in the markup can\'t give it an argument.');
 
-        HandlerCall::bind($component->add(...), [new ClosedDates()]);
+        MarkupCall::bind($component->add(...), [new ClosedDates()]);
     }
 
     public function testTheArgumentsOfAHandler(): void

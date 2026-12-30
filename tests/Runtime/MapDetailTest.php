@@ -22,10 +22,10 @@ use Phem\Attribute\Transactional;
 use Phem\Detail\DetailMapper;
 use Phem\Detail\InvalidDetail;
 use Phem\Event;
-use Phem\Handler\HandlerCall;
 use Phem\Handler\HandlerInvoker;
 use Phem\Handler\HandlerMiddleware;
 use Phem\Handler\MappedArgumentsMiddleware;
+use Phem\Handler\MarkupCall;
 use Phem\Handler\TransactionalMiddleware;
 use Phem\Tests\Fixtures\MoveCard;
 use Phem\Tests\Fixtures\Replies;
@@ -244,11 +244,11 @@ final class MapDetailTest extends TestCase
         $component = new DetailComponent();
 
         // A call of the other parameters is fine.
-        self::assertInstanceOf(\Closure::class, HandlerCall::bind($component->moveTo(...), ['done']));
+        self::assertInstanceOf(\Closure::class, MarkupCall::bind($component->moveTo(...), ['done']));
 
         $this->expectExceptionMessage('The parameter $move of the handler "move()" has #[MapDetail]: the event gives its value, so the call in the markup can\'t give it an argument.');
 
-        HandlerCall::bind($component->move(...), [new MoveCard('b', 0)]);
+        MarkupCall::bind($component->move(...), [new MoveCard('b', 0)]);
     }
 
     private static function argument(MapDetail $attribute = new MapDetail(), string $type = MoveCard::class): ArgumentMetadata

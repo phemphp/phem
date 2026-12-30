@@ -13,8 +13,6 @@ declare(strict_types=1);
 
 namespace Phem\Handler;
 
-use Phem\Event;
-use Phem\Reply;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\Security\Http\Attribute\IsGranted;
 
@@ -24,7 +22,7 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
  * for all its handlers. A subject name is an argument of the call, or else a property of the
  * component.
  */
-final class IsGrantedMiddleware implements HandlerCallMiddleware
+final class IsGrantedMiddleware implements HandlerMiddleware
 {
     /**
      * @var array<class-string, list<IsGranted>>
@@ -34,21 +32,15 @@ final class IsGrantedMiddleware implements HandlerCallMiddleware
     public function __construct(
         private readonly IsGrantedCheck $check = new IsGrantedCheck(),
         private readonly ?RequestStack $requests = null,
-        private readonly HandlerAttributes $attributes = new HandlerAttributes(),
     ) {
     }
 
-    public function handle(\Closure $handler, Event $event, Reply $reply, \Closure $next): mixed
+    public function handle(HandlerCall $call, \Closure $next): mixed
     {
-        return $this->handleCall($handler, [], $event, $reply, $next);
-    }
+        $context = HandlerContext::of($call, $this->requests?->getCurrentRequest());
+        $named = fn (string $reference): mixed => $this->subject($reference, $context, $call);
 
-    public function handleCall(\Closure $handler, array $arguments, Event $event, Reply $reply, \Closure $next): mixed
-    {
-        $context = HandlerContext::of($handler, $arguments, $this->requests?->getCurrentRequest());
-        $named = fn (string $reference): mixed => $this->subject($reference, $context, $handler);
-
-        foreach ([...$this->classAttributes($handler, $context), ...$this->attributes->of($handler, IsGranted::class)] as $attribute) {
+        foreach ([...$this->classAttributes($call, $context), ...$call->attributes(IsGranted::class)] as $attribute) {
             $this->check->check($attribute, $context, $named, 'an event handler');
         }
 
@@ -61,9 +53,9 @@ final class IsGrantedMiddleware implements HandlerCallMiddleware
      *
      * @return list<IsGranted>
      */
-    private function classAttributes(\Closure $handler, HandlerContext $context): array
+    private function classAttributes(HandlerCall $call, HandlerContext $context): array
     {
-        $class = null !== $context->component ? $context->component::class : new \ReflectionFunction($handler)->getClosureScopeClass()?->name;
+        $class = null !== $call->component ? $call->component::class : $call->function->getClosureScopeClass()?->name;
         if (null === $class || $class === $context->request?->attributes->get('_phem_page')) {
             return [];
         }
@@ -74,7 +66,7 @@ final class IsGrantedMiddleware implements HandlerCallMiddleware
         );
     }
 
-    private function subject(string $reference, HandlerContext $context, \Closure $handler): mixed
+    private function subject(string $reference, HandlerContext $context, HandlerCall $call): mixed
     {
         if (\array_key_exists($reference, $context->arguments)) {
             return $context->arguments[$reference];
@@ -82,7 +74,7 @@ final class IsGrantedMiddleware implements HandlerCallMiddleware
 
         // A parameter that the call doesn't give gets its value after the check: the property
         // with its name is another value, so the voter would check another object.
-        foreach (new \ReflectionFunction($handler)->getParameters() as $parameter) {
+        foreach ($call->parameters() as $parameter) {
             if ($parameter->getName() === $reference) {
                 throw new \RuntimeException(\sprintf('The subject "%s" of the #[IsGranted] attribute of an event handler is a parameter that the call in the markup doesn\'t give. Pass it in the markup (`delete(%s)`): Phem checks the access before it resolves the other arguments.', $reference, $reference));
             }

@@ -19,7 +19,7 @@ use Symfony\Component\HttpKernel\ControllerMetadata\ArgumentMetadata;
 
 /**
  * Gives an argument of a handler call in the markup (`onClick={{ pickReason(r) }}`, see
- * Phem\Handler\HandlerCall) to its parameter.
+ * Phem\Handler\MarkupCall) to its parameter.
  */
 final class CallValueResolver implements ValueResolverInterface
 {

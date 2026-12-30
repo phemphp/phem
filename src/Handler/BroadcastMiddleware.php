@@ -13,10 +13,8 @@ declare(strict_types=1);
 
 namespace Phem\Handler;
 
-use Phem\Event;
 use Phem\Metadata\ComponentMetadata;
 use Phem\Rendering\Renderer;
-use Phem\Reply;
 use Phem\Stream\BroadcastKeys;
 use Phem\Stream\Streams;
 
@@ -34,13 +32,12 @@ final class BroadcastMiddleware implements HandlerMiddleware
     ) {
     }
 
-    public function handle(\Closure $handler, Event $event, Reply $reply, \Closure $next): mixed
+    public function handle(HandlerCall $call, \Closure $next): mixed
     {
         $result = $next();
 
-        $function = new \ReflectionFunction($handler);
-        $component = $function->getClosureThis();
-        if (null === $component || !$this->broadcasts($component, $function)) {
+        $component = $call->component;
+        if (null === $component || !$this->broadcasts($component, $call->function)) {
             return $result;
         }
 

@@ -19,7 +19,7 @@ use Phem\Attribute\MapUploadedFile;
 use Phem\Event;
 use Phem\Form\InvalidInput;
 use Phem\Form\UploadedFileMapper;
-use Phem\Handler\HandlerCall;
+use Phem\Handler\MarkupCall;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
@@ -208,7 +208,7 @@ final class MapUploadedFileTest extends TestCase
     {
         $this->expectExceptionMessage('has #[MapUploadedFile]: the event gives its value, so the call in the markup can\'t give it an argument.');
 
-        HandlerCall::bind(static function (#[MapUploadedFile] array $files): void {}, [[]]);
+        MarkupCall::bind(static function (#[MapUploadedFile] array $files): void {}, [[]]);
     }
 
     public function testTheMapRunsOncePerEvent(): void

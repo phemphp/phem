@@ -18,6 +18,7 @@ use Phem\Attribute\Component;
 use Phem\DependencyInjection\TestPublisherPass;
 use Phem\Event;
 use Phem\Handler\BroadcastMiddleware;
+use Phem\Handler\HandlerCall;
 use Phem\Html;
 use Phem\Rendering\Renderer;
 use Phem\Stream\BroadcastKeys;
@@ -313,7 +314,7 @@ final class StreamTest extends KernelTestCase
             }
         };
 
-        $this->broadcastMiddleware()->handle($component->handler(), new Event('click'), Replies::make(), static fn (): mixed => null);
+        $this->broadcastMiddleware()->handle(new HandlerCall($component->handler(), new Event('click'), Replies::make()), static fn (): mixed => null);
     }
 
     public function testAHandlerWithNoBroadcastDoesNotRefreshWhenOtherHandlersHaveIt(): void
@@ -807,7 +808,7 @@ final class StreamTest extends KernelTestCase
             }
         };
 
-        $this->broadcastMiddleware()->handle($component->handler(), new Event('click'), Replies::make(), static fn (): mixed => null);
+        $this->broadcastMiddleware()->handle(new HandlerCall($component->handler(), new Event('click'), Replies::make()), static fn (): mixed => null);
     }
 
     public function testAClosureCannotHaveHandlersFalse(): void
@@ -822,7 +823,7 @@ final class StreamTest extends KernelTestCase
             }
         };
 
-        $this->broadcastMiddleware()->handle($component->handler(), new Event('click'), Replies::make(), static fn (): mixed => null);
+        $this->broadcastMiddleware()->handle(new HandlerCall($component->handler(), new Event('click'), Replies::make()), static fn (): mixed => null);
     }
 
     public function testTheStreamsOfAComponentRefreshItsReplacement(): void
@@ -878,7 +879,7 @@ final class StreamTest extends KernelTestCase
             }
         };
 
-        $this->broadcastMiddleware()->handle($component->like(...), new Event('click'), Replies::make(), static fn (): mixed => null);
+        $this->broadcastMiddleware()->handle(new HandlerCall($component->like(...), new Event('click'), Replies::make()), static fn (): mixed => null);
     }
 
     public function testReceiveNeedsAPageWithBroadcast(): void

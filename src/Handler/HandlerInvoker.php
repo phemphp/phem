@@ -30,6 +30,7 @@ final class HandlerInvoker
     public function __construct(
         private readonly iterable $middlewares = [],
         private readonly CallableArguments $arguments = new CallableArguments(),
+        private readonly HandlerAttributes $attributes = new HandlerAttributes(),
     ) {
     }
 
@@ -39,24 +40,14 @@ final class HandlerInvoker
      */
     public function invoke(\Closure $handler, Event $event, Reply $reply, ?Request $request = null): mixed
     {
-        [$handler, $bound] = HandlerCall::unwrap($handler);
+        [$handler, $bound] = MarkupCall::unwrap($handler);
+        $call = new HandlerCall($handler, $event, $reply, $bound, $this->attributes);
         // After the middlewares: a handler that a middleware stops resolves no arguments.
         $next = fn (): mixed => $handler(...$this->arguments->of($handler, $request, $event, $reply, bound: $bound));
         $middlewares = $this->middlewares instanceof \Traversable ? iterator_to_array($this->middlewares, false) : $this->middlewares;
 
-        // The arguments of the call in the markup, for the middlewares that need them.
-        $named = null;
         foreach (array_reverse($middlewares) as $middleware) {
-            if ($middleware instanceof HandlerCallMiddleware) {
-                $next = static function () use ($middleware, $handler, $bound, $event, $reply, $next, &$named): mixed {
-                    $named ??= CallableArguments::call(new \ReflectionFunction($handler), $bound);
-
-                    return $middleware->handleCall($handler, $named, $event, $reply, $next);
-                };
-                continue;
-            }
-
-            $next = static fn (): mixed => $middleware->handle($handler, $event, $reply, $next);
+            $next = static fn (): mixed => $middleware->handle($call, $next);
         }
 
         return $next();

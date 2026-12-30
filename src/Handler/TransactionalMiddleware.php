@@ -14,8 +14,6 @@ declare(strict_types=1);
 namespace Phem\Handler;
 
 use Phem\Attribute\Transactional;
-use Phem\Event;
-use Phem\Reply;
 
 /**
  * Runs the event handlers of a `#[Transactional]` component, and the `#[Transactional]` handler
@@ -25,13 +23,12 @@ final class TransactionalMiddleware implements HandlerMiddleware
 {
     public function __construct(
         private readonly ?TransactionRunner $transactions = null,
-        private readonly HandlerAttributes $attributes = new HandlerAttributes(),
     ) {
     }
 
-    public function handle(\Closure $handler, Event $event, Reply $reply, \Closure $next): mixed
+    public function handle(HandlerCall $call, \Closure $next): mixed
     {
-        if (!$this->isTransactional($handler)) {
+        if (!$this->isTransactional($call)) {
             return $next();
         }
 
@@ -41,20 +38,18 @@ final class TransactionalMiddleware implements HandlerMiddleware
     }
 
     /**
-     * The attribute is on the class of the component, or on the method of the handler. The
-     * component of a handler is the object of its closure.
+     * The attribute is on the class of the component, or on the method of the handler.
      */
-    private function isTransactional(\Closure $handler): bool
+    private function isTransactional(HandlerCall $call): bool
     {
-        $component = new \ReflectionFunction($handler)->getClosureThis();
-        if (null === $component) {
+        if (null === $call->component) {
             return false;
         }
 
-        if ([] !== new \ReflectionObject($component)->getAttributes(Transactional::class)) {
+        if ([] !== new \ReflectionObject($call->component)->getAttributes(Transactional::class)) {
             return true;
         }
 
-        return [] !== $this->attributes->of($handler, Transactional::class);
+        return [] !== $call->attributes(Transactional::class);
     }
 }

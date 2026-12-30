@@ -13,8 +13,6 @@ declare(strict_types=1);
 
 namespace Phem\Handler;
 
-use Phem\Event;
-use Phem\Reply;
 use Phem\Stream\Streams;
 
 /**
@@ -28,7 +26,7 @@ final class StreamsMiddleware implements HandlerMiddleware
     ) {
     }
 
-    public function handle(\Closure $handler, Event $event, Reply $reply, \Closure $next): mixed
+    public function handle(HandlerCall $call, \Closure $next): mixed
     {
         $mark = $this->streams->mark();
         try {

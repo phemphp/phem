@@ -34,12 +34,9 @@ final class HandlerContext
     ) {
     }
 
-    /**
-     * @param array<string, mixed> $arguments
-     */
-    public static function of(\Closure $handler, array $arguments, ?Request $request): self
+    public static function of(HandlerCall $call, ?Request $request): self
     {
-        return new self($arguments, $request, new \ReflectionFunction($handler)->getClosureThis());
+        return new self($call->arguments(), $request, $call->component);
     }
 
     /**

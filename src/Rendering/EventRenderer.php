@@ -23,7 +23,7 @@ use Phem\BrowserEventDispatcher;
 use Phem\BrowserHistory;
 use Phem\Event;
 use Phem\Handler\HandlerAttributes;
-use Phem\Handler\HandlerCall;
+use Phem\Handler\MarkupCall;
 use Phem\Listener\HeardEvent;
 use Phem\Listener\ListenerRound;
 use Phem\Listener\ListenerRounds;
@@ -325,7 +325,7 @@ final class EventRenderer
         $streamed = [];
         $async = null;
         foreach ($closures as $handler => $closure) {
-            if ([] !== $this->attributes->of(HandlerCall::unwrap($closure)[0], Streamed::class)) {
+            if ([] !== $this->attributes->of(MarkupCall::unwrap($closure)[0], Streamed::class)) {
                 $streamed[] = $handler;
             }
 

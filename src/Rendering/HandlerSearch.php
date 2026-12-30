@@ -15,7 +15,7 @@ namespace Phem\Rendering;
 
 use Phem\Attribute\Async;
 use Phem\Handler\HandlerAttributes;
-use Phem\Handler\HandlerCall;
+use Phem\Handler\MarkupCall;
 use Phem\Html;
 use Phem\State\TreeShape;
 use Twig\Markup;
@@ -62,7 +62,7 @@ final class HandlerSearch
             return;
         }
 
-        [$target] = HandlerCall::unwrap($handler);
+        [$target] = MarkupCall::unwrap($handler);
         if ([] !== $this->attributes->of($target, Async::class)) {
             return;
         }

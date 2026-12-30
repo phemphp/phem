@@ -13,7 +13,7 @@ declare(strict_types=1);
 
 namespace Phem\Rendering;
 
-use Phem\Handler\HandlerCall;
+use Phem\Handler\MarkupCall;
 use Phem\Node;
 use Phem\ReplyStream;
 
@@ -37,7 +37,7 @@ final class ReplyStreams
      */
     public function of(Tree $tree, string $handler, \Closure $closure, ?StreamOutput $output, bool $streams): ReplyStream
     {
-        $function = new \ReflectionFunction(HandlerCall::unwrap($closure)[0]);
+        $function = new \ReflectionFunction(MarkupCall::unwrap($closure)[0]);
         $name = \sprintf('the handler `%s()`', $function->getName());
         if (null === $output) {
             return new ReplyStream(handler: $name, streamedEvent: $streams);

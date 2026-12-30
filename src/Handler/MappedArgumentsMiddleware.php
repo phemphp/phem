@@ -14,10 +14,8 @@ declare(strict_types=1);
 namespace Phem\Handler;
 
 use Phem\Attribute\Async;
-use Phem\Event;
 use Phem\Form\ArgumentMapper;
 use Phem\Form\InvalidInput;
-use Phem\Reply;
 use Phem\State\StateValidator;
 use Symfony\Component\HttpKernel\ControllerMetadata\ArgumentMetadata;
 
@@ -40,15 +38,14 @@ final class MappedArgumentsMiddleware implements HandlerMiddleware
     public function __construct(
         iterable $mappers,
         private readonly StateValidator $validator = new StateValidator(),
-        private readonly HandlerAttributes $attributes = new HandlerAttributes(),
     ) {
         $this->mappers = array_values([...$mappers]);
     }
 
-    public function handle(\Closure $handler, Event $event, Reply $reply, \Closure $next): mixed
+    public function handle(HandlerCall $call, \Closure $next): mixed
     {
         $mapped = [];
-        foreach ($this->attributes->arguments($handler) as $argument) {
+        foreach ($call->parameters() as $argument) {
             $mapper = $this->mapperOf($argument);
             if (null !== $mapper) {
                 $mapped[] = [$mapper, $argument];
@@ -63,14 +60,14 @@ final class MappedArgumentsMiddleware implements HandlerMiddleware
         $errors = [];
         foreach ($mapped as [$mapper, $argument]) {
             try {
-                $mapper->map($event, $argument);
+                $mapper->map($call->event, $argument);
             } catch (InvalidInput $e) {
                 $errors += $e->errors;
             }
         }
 
         // An #[Async] handler does not change the state: its first error goes to a toast.
-        $component = [] === $this->attributes->of($handler, Async::class) ? new \ReflectionFunction($handler)->getClosureThis() : null;
+        $component = [] === $call->attributes(Async::class) ? $call->component : null;
         if ([] === $errors) {
             $this->validator->mapped($component, []);
 
@@ -81,7 +78,7 @@ final class MappedArgumentsMiddleware implements HandlerMiddleware
         $message = array_find($errors, static fn (string $error): bool => '' !== trim($error));
 
         if (!$this->validator->mapped($component, $errors) && null !== $message) {
-            $reply->toast->error($message);
+            $call->reply->toast->error($message);
         }
 
         return null;

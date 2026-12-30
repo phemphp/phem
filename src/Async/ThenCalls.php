@@ -15,8 +15,8 @@ namespace Phem\Async;
 
 use Phem\Attribute\MappedArgument;
 use Phem\Binding\ComponentName;
-use Phem\Handler\HandlerCall;
 use Phem\Handler\HandlerFingerprint;
+use Phem\Handler\MarkupCall;
 use Phem\Rendering\Tree;
 use Phem\Reply;
 use Phem\State\StateTypes;
@@ -78,7 +78,7 @@ final class ThenCalls
             $arguments[] = $type instanceof \ReflectionNamedType ? $this->types->of($type)?->fromState($type, $value) ?? $value : $value;
         }
 
-        return HandlerCall::bind($method, $arguments);
+        return MarkupCall::bind($method, $arguments);
     }
 
     /**

@@ -14,6 +14,7 @@ declare(strict_types=1);
 namespace Phem\Tests\Runtime;
 
 use Phem\Event;
+use Phem\Handler\HandlerCall;
 use Phem\Handler\RateLimitMiddleware;
 use Phem\Tests\Fixtures\ClosureKeyLimited;
 use Phem\Tests\Fixtures\Replies;
@@ -37,10 +38,10 @@ final class RateLimitMiddlewareTest extends TestCase
         $middleware = new RateLimitMiddleware(new ServiceLocator(['phem_events' => static fn (): RateLimiterFactory => $limiters]), requests: $requests);
         $component = new ClosureKeyLimited();
 
-        self::assertSame('ran', $middleware->handle($component->like(...), new Event('click'), Replies::make(), static fn (): string => 'ran'));
+        self::assertSame('ran', $middleware->handle(new HandlerCall($component->like(...), new Event('click'), Replies::make()), static fn (): string => 'ran'));
         self::assertFalse($limiters->create('ip-10.0.0.1~'.ClosureKeyLimited::class)->consume()->isAccepted(), 'the closure gives the key');
 
         $this->expectException(TooManyRequestsHttpException::class);
-        $middleware->handle($component->like(...), new Event('click'), Replies::make(), static fn (): string => 'ran');
+        $middleware->handle(new HandlerCall($component->like(...), new Event('click'), Replies::make()), static fn (): string => 'ran');
     }
 }
