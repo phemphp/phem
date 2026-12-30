@@ -54,18 +54,18 @@ final class AsyncRunner
      */
     public function run(PreparedEvent $prepared, ?StreamOutput $output = null): EventOutcome
     {
-        $tree = $prepared->tree;
-        $prepared->dispatcher->truncate($prepared->keep);
+        $tree = $prepared->input->tree;
+        $prepared->input->dispatcher->truncate($prepared->keep);
 
         $before = $this->snapshot($tree);
-        $event = ($prepared->event)();
+        $event = ($prepared->input->event)();
         $calls = [];
 
         try {
             foreach ($prepared->closures as $handler => $closure) {
                 $stream = $this->streams->of($tree, $handler, $closure, \in_array($handler, $prepared->streamed, true) ? $output : null, $prepared->headersSent());
-                $reply = new Reply($prepared->dispatcher, $this->history, $stream, async: true);
-                $result = $this->renderer->dispatch($tree, $closure, $event, $reply, $prepared->requests[$handler] ?? $prepared->request);
+                $reply = new Reply($prepared->input->dispatcher, $this->history, $stream, async: true);
+                $result = $this->renderer->dispatch($tree, $closure, $event, $reply, $prepared->requests[$handler] ?? $prepared->input->request);
                 $this->checkUnchanged($tree, $before);
                 if ($result instanceof RedirectResponse) {
                     return EventOutcome::redirect($result);
