@@ -21,7 +21,7 @@ use Phem\Rendering\Tree;
 /**
  * The #[Url] properties in the query string of the page URL (see Phem\Attribute\Url).
  *
- * The query string comes from the user, as a bound value (see BoundValues): a value must fit
+ * The query string comes from the user, as a bound value (see ValueConverter): a value must fit
  * the type of the property, or it is ignored and the property keeps its value.
  *
  * @phpstan-type QueryValue string|list<string>|array<array-key, mixed>
@@ -49,9 +49,9 @@ final class UrlQuery
             }
 
             $current = $property->isInitialized($component) ? $property->getValue($component) : null;
-            $ok = self::isMap($current) ? self::readMap($current, $query[$key], $value) : self::convert($property->getType(), $query[$key], $value);
-            if ($ok) {
-                $property->setValue($component, $value);
+            $converted = self::isMap($current) ? self::readMap($current, $query[$key]) : self::convert($property->getType(), $query[$key]);
+            if (null !== $converted) {
+                $property->setValue($component, $converted->value);
             }
         }
     }
@@ -125,23 +125,14 @@ final class UrlQuery
     }
 
     /**
-     * Converts a query value to a type, as BoundValues does. A bool is "1" or "0" ("true" and
-     * "false" too).
-     *
-     * @param-out mixed $out
+     * Converts a query value to a type, as ValueConverter does. A bool is "1" or "0" ("true" and
+     * "false" too). Null when the value does not fit.
      */
-    public static function convert(?\ReflectionType $type, mixed $value, mixed &$out = null): bool
+    public static function convert(?\ReflectionType $type, mixed $value): ?ConvertedValue
     {
-        if (\is_string($value) && self::acceptsBool($type)) {
-            $bool = ['1' => true, 'true' => true, '0' => false, 'false' => false][$value] ?? null;
-            if (null !== $bool) {
-                $out = $bool;
+        $bool = \is_string($value) && self::acceptsBool($type) ? self::bool($value) : null;
 
-                return true;
-            }
-        }
-
-        return BoundValues::convert($type, $value, $out);
+        return null !== $bool ? new ConvertedValue($bool) : ValueConverter::to($type, $value);
     }
 
     /**
@@ -264,12 +255,12 @@ final class UrlQuery
      *
      * @param array<array-key, mixed> $current
      *
-     * @param-out array<array-key, mixed> $out
+     * @return ConvertedValue|null the changed map, or null when no value fits
      */
-    private static function readMap(array $current, mixed $query, mixed &$out = null): bool
+    private static function readMap(array $current, mixed $query): ?ConvertedValue
     {
         if (!\is_array($query)) {
-            return false;
+            return null;
         }
 
         $changed = false;
@@ -278,34 +269,34 @@ final class UrlQuery
                 continue;
             }
 
-            $ok = self::isMap($current[$k]) ? self::readMap($current[$k], $v, $value) : self::convertLike($current[$k], $v, $value);
-            if ($ok) {
-                $current[$k] = $value;
+            $converted = self::isMap($current[$k]) ? self::readMap($current[$k], $v) : self::convertLike($current[$k], $v);
+            if (null !== $converted) {
+                $current[$k] = $converted->value;
                 $changed = true;
             }
         }
 
-        $out = $current;
-
-        return $changed;
+        return $changed ? new ConvertedValue($current) : null;
     }
 
     /**
-     * Converts a query value to the type of a current value, as BoundValues::convertLike(). A
-     * bool is "1" or "0" ("true" and "false" too).
-     *
-     * @param-out mixed $out
+     * Converts a query value to the type of a current value, as ValueConverter::like(). A bool is
+     * "1" or "0" ("true" and "false" too).
      */
-    private static function convertLike(mixed $current, mixed $value, mixed &$out = null): bool
+    private static function convertLike(mixed $current, mixed $value): ?ConvertedValue
     {
-        if (\is_bool($current) && \is_string($value)) {
-            $bool = ['1' => true, 'true' => true, '0' => false, 'false' => false][$value] ?? null;
-            $out = $bool;
-
-            return null !== $bool;
+        if (!\is_bool($current) || !\is_string($value)) {
+            return ValueConverter::like($current, $value);
         }
 
-        return BoundValues::convertLike($current, $value, $out);
+        $bool = self::bool($value);
+
+        return null !== $bool ? new ConvertedValue($bool) : null;
+    }
+
+    private static function bool(string $value): ?bool
+    {
+        return ['1' => true, 'true' => true, '0' => false, 'false' => false][$value] ?? null;
     }
 
     private static function scalar(mixed $value, string $key): string

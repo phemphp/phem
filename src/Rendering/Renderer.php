@@ -26,7 +26,7 @@ use Phem\Node;
 use Phem\Reply;
 use Phem\Root;
 use Phem\Slot;
-use Phem\State\StateObjects;
+use Phem\State\BindPath;
 use Phem\Stream\BroadcastKeys;
 use Phem\Twig\LoopSnapshot;
 use Symfony\Component\HttpFoundation\Request;
@@ -377,47 +377,7 @@ final class Renderer implements ResetInterface
             throw new \LogicException(\sprintf('"phem:bind" binds a #[State] property of the class component, but "%s" has no #[State] property "%s".', $fiber->fqcn, $property));
         }
 
-        $keys = [];
-        $reflection = new \ReflectionProperty($instance, $property);
-        $value = [] !== $path ? $reflection->getValue($instance) : null;
-        // Only a property of a class keeps objects (see Phem\State\StateObjects).
-        $objects = null !== StateObjects::classOf($reflection->getType());
-        foreach ($path as $segment) {
-            // A property of an object: BoundValues sets only a property that can be written.
-            if (\is_object($value)) {
-                if ($value instanceof \UnitEnum) {
-                    throw new \LogicException(\sprintf('"phem:bind" binds a path in the #[State] property "%s::$%s", but the value at "%s" is the enum %s. Bind the enum itself: `phem:bind={{ %s }}`.', $fiber->fqcn, $property, implode('.', [$property, ...$keys]), $value::class, implode('.', [$property, ...$keys])));
-                }
-
-                if (!$objects) {
-                    throw new \LogicException(\sprintf('"phem:bind" binds a path in the #[State] property "%s::$%s", but the value at "%s" is a %s object. A path goes into an object only in a property whose type is a class: keep the object in a draft class.', $fiber->fqcn, $property, implode('.', [$property, ...$keys]), $value::class));
-                }
-
-                if (!\is_string($segment) || !property_exists($value, $segment)) {
-                    throw new \LogicException(\sprintf('"phem:bind" binds a value of the #[State] property "%s::$%s", but its %s object has no property "%s".', $fiber->fqcn, $property, $value::class, \is_scalar($segment) ? $segment : get_debug_type($segment)));
-                }
-
-                $keys[] = $segment;
-                $nested = new \ReflectionProperty($value, $segment);
-                $value = $nested->isInitialized($value) ? $nested->getValue($value) : null;
-
-                continue;
-            }
-
-            if (\is_string($segment) || \is_int($segment)) {
-                // As PHP keys: "3" is 3.
-                $segment = array_key_first([$segment => true]);
-            }
-
-            if (!\is_array($value) || (!\is_int($segment) && !\is_string($segment)) || !\array_key_exists($segment, $value)) {
-                throw new \LogicException(\sprintf('"phem:bind" binds a value of the #[State] property "%s::$%s", but it has no key %s. Give the property all the keys of its bound fields.', $fiber->fqcn, $property, implode('', array_map(static fn (mixed $k): string => '['.(\is_int($k) || \is_string($k) ? json_encode($k, \JSON_UNESCAPED_SLASHES | \JSON_UNESCAPED_UNICODE) : get_debug_type($k)).']', [...$keys, $segment]))));
-            }
-
-            $keys[] = $segment;
-            $value = $value[$segment];
-        }
-
-        return $tree->addBind($property, $fiber, $keys);
+        return $tree->addBind($property, $fiber, BindPath::keys($instance, $property, $path, $fiber->fqcn));
     }
 
     /**

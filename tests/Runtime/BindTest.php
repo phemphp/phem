@@ -20,8 +20,8 @@ use Phem\Dom\Attributes;
 use Phem\Manifest\Manifest;
 use Phem\Rendering\MarkupResolver;
 use Phem\Rendering\Renderer;
-use Phem\State\BoundValues;
 use Phem\State\StateJson;
+use Phem\State\ValueConverter;
 use Phem\Tests\Fixtures\Size;
 use Phem\Twig\PhemRuntime;
 use Phem\Validation;
@@ -55,8 +55,10 @@ final class BindTest extends TestCase
     public function testConvertsAValueOfTheBrowserToTheTypeOfTheProperty(string $property, mixed $value, mixed $expected): void
     {
         $type = (new \ReflectionProperty(self::class, $property))->getType();
-        self::assertTrue(BoundValues::convert($type, $value, $out));
-        self::assertSame($expected, $out);
+        $converted = ValueConverter::to($type, $value);
+
+        self::assertNotNull($converted);
+        self::assertSame($expected, $converted->value);
     }
 
     /** @return iterable<string, array{string, mixed, mixed}> */
@@ -82,7 +84,7 @@ final class BindTest extends TestCase
     public function testRejectsAValueThatDoesNotFitTheType(string $property, mixed $value): void
     {
         $type = (new \ReflectionProperty(self::class, $property))->getType();
-        self::assertFalse(BoundValues::convert($type, $value));
+        self::assertNull(ValueConverter::to($type, $value));
     }
 
     /** @return iterable<string, array{string, mixed}> */
@@ -109,8 +111,10 @@ final class BindTest extends TestCase
     #[DataProvider('conversionsLike')]
     public function testConvertsAValueOfTheBrowserToTheTypeOfTheCurrentValue(mixed $current, mixed $value, mixed $expected): void
     {
-        self::assertTrue(BoundValues::convertLike($current, $value, $out));
-        self::assertSame($expected, $out);
+        $converted = ValueConverter::like($current, $value);
+
+        self::assertNotNull($converted);
+        self::assertSame($expected, $converted->value);
     }
 
     /** @return iterable<string, array{mixed, mixed, mixed}> */
@@ -130,7 +134,7 @@ final class BindTest extends TestCase
     #[DataProvider('rejectionsLike')]
     public function testRejectsAValueThatDoesNotFitTheTypeOfTheCurrentValue(mixed $current, mixed $value): void
     {
-        self::assertFalse(BoundValues::convertLike($current, $value));
+        self::assertNull(ValueConverter::like($current, $value));
     }
 
     /** @return iterable<string, array{mixed, mixed}> */
