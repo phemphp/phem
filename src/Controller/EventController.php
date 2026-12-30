@@ -98,12 +98,6 @@ final class EventController
      */
     private const REDIRECT_HEADERS = ['location', 'content-type', 'date'];
 
-    /**
-     * The types of the events that the browser starts itself: the same list as BROWSER_EVENTS in
-     * assets/src/phem_controller.js.
-     */
-    private const BROWSER_EVENTS = ['load', 'poll', 'visible'];
-
     public function __construct(
         private readonly EventRenderer $events,
         private readonly StateCodec $codec,
@@ -283,7 +277,7 @@ final class EventController
         }
 
         if (null !== $outcome->redirect) {
-            return $this->redirect($request, $outcome->redirect, self::byUser($payload));
+            return $this->redirect($request, $outcome->redirect, $payload->isByUser());
         }
 
         if ($outcome->dropped) {
@@ -377,7 +371,7 @@ final class EventController
      */
     private function ofAsync(Request $request, EventPayload $payload, PageState $state, string $page, EventOutcome $outcome): array
     {
-        $data = ['calls' => $this->calls($outcome, $state, $page, $request), 'events' => $this->browserEvents($request, self::byUser($payload))];
+        $data = ['calls' => $this->calls($outcome, $state, $page, $request), 'events' => $this->browserEvents($request, $payload->isByUser())];
         if ($this->sender->refreshes()) {
             // The hub refreshes this page and the other tabs: the answer rendered nothing.
             $data['rendered'] = [];
@@ -460,7 +454,7 @@ final class EventController
                     $this->logger?->warning('[phem] A #[Streamed] handler redirected with cookies: they are dropped, because the response sent its headers before the handler ran.');
                 }
 
-                return $this->redirectData($request, $outcome->redirect, self::byUser($payload));
+                return $this->redirectData($request, $outcome->redirect, $payload->isByUser());
             }
 
             if ($outcome->async) {
@@ -502,10 +496,10 @@ final class EventController
         // The morphs go first: a feed stream can change an element of a morph (see FeedStreams).
         $streams = '';
         foreach ($outcome->trees($tree) as $round) {
-            $streams .= $this->streams->updates($round, $tree->shape, self::changesFields($payload)).$this->feeds->of($round);
+            $streams .= $this->streams->updates($round, $tree->shape, $payload->changesFields()).$this->feeds->of($round);
         }
 
-        $data = ['streams' => $streams, 'changes' => $changes, 'signature' => $signature, 'query' => ['values' => (object) $query['values'], 'push' => $query['push']], 'events' => $this->browserEvents($request, self::byUser($payload))];
+        $data = ['streams' => $streams, 'changes' => $changes, 'signature' => $signature, 'query' => ['values' => (object) $query['values'], 'push' => $query['push']], 'events' => $this->browserEvents($request, $payload->isByUser())];
 
         // The refreshes of this event skip the fibers that it rendered, in this browser, and its
         // toasts do not show (see Phem\Stream\PageToasts). With no refresh, there is no
@@ -565,34 +559,14 @@ final class EventController
     /**
      * The browser events of the handlers, then the toasts that they added to the flash bag with
      * `addFlash()`: they show now, and not on a later page (see FlashedEvents). Only an event of
-     * the user takes them (see byUser()): a refresh or a poll would take the toasts that a page
-     * of another tab loads now.
+     * the user takes them (see EventPayload::isByUser()): a refresh or a poll would take the toasts
+     * that a page of another tab loads now.
      *
      * @return list<array{name: string, detail: mixed}>
      */
     private function browserEvents(Request $request, bool $byUser): array
     {
         return [...$this->dispatcher->dispatched(), ...($byUser ? $this->flash?->take($request) ?? [] : [])];
-    }
-
-    /**
-     * Whether the user started the event: it has a handler, and it is not a refresh nor an event
-     * of the browser (the load of a <Suspense>, a poll, an element that becomes visible).
-     */
-    private static function byUser(EventPayload $payload): bool
-    {
-        return [] !== $payload->handlers && true !== ($payload->event['refresh'] ?? false) && !\in_array($payload->event['type'] ?? null, self::BROWSER_EVENTS, true);
-    }
-
-    /**
-     * Whether the user can have changed a form field with this event: each event of the user, but
-     * not a click outside a form on an element that is not a checkbox or a radio.
-     */
-    private static function changesFields(EventPayload $payload): bool
-    {
-        $event = $payload->event;
-
-        return self::byUser($payload) && ('click' !== ($event['type'] ?? null) || null !== ($event['form'] ?? null) || null !== ($event['checked'] ?? null));
     }
 
     /**

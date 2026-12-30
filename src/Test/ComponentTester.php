@@ -58,12 +58,6 @@ final class ComponentTester
     private const OWN_EVENTS = ['scroll', 'visible', 'poll'];
 
     /**
-     * The events that the browser sends with no action of the user: they do not announce. The
-     * same list as BROWSER_EVENTS in assets/src/phem_controller.js.
-     */
-    private const BROWSER_EVENTS = ['load', 'poll', 'visible'];
-
-    /**
      * The calls of `$reply->then()` that one action runs at most: more is a call that calls itself.
      */
     private const MAX_CALLS = 1000;
@@ -1051,10 +1045,8 @@ final class ComponentTester
         $this->streamed = [];
 
         // As the browser: only an event of the user announces the new texts of `phem:announce`,
-        // not a refresh and not the events of the browser (see BROWSER_EVENTS).
-        $first = $events[0][1] ?? [];
-        $byUser = !($first['refresh'] ?? false) && !\in_array($first['type'] ?? null, self::BROWSER_EVENTS, true);
-        $texts = $byUser ? AnnounceTexts::of($this->document) : null;
+        // not a refresh and not the events of the browser (see EventPayload).
+        $texts = EventPayload::startedByUser($events[0][1] ?? []) ? AnnounceTexts::of($this->document) : null;
 
         $ran = 0;
         while ([] !== $events) {
@@ -1172,7 +1164,7 @@ final class ComponentTester
      */
     private static function callEvents(array $calls, string $type, array $files): array
     {
-        $type = \in_array($type, self::BROWSER_EVENTS, true) ? $type : 'then';
+        $type = \in_array($type, EventPayload::BROWSER_EVENTS, true) ? $type : 'then';
 
         return array_map(static fn (array $call): array => [
             $call['handler'],
