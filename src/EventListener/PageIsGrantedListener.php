@@ -20,10 +20,10 @@ use Phem\Http\HeaderValues;
 use Phem\Http\RouteValues;
 use Phem\Metadata\ComponentMetadata;
 use Phem\Path\PathResolver;
+use Phem\Upload\UploadController;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpKernel\Event\ControllerArgumentsEvent;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
-use Phem\Upload\UploadController;
 use Symfony\Component\Security\Http\Attribute\IsGranted;
 
 /**

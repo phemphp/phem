@@ -66,6 +66,6 @@ final class RequiredFieldsTest extends TestCase
      */
     private static function optionValue(?Element $option): string
     {
-        return $option?->getAttribute('value') ?? $option?->textContent ?? '';
+        return $option?->getAttribute('value') ?? $option->textContent ?? '';
     }
 }

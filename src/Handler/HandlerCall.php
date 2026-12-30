@@ -73,8 +73,6 @@ final class HandlerCall
      */
     private static function checkMapped(\Closure $target, int $count): void
     {
-        $sources = [MapForm::class => ['MapForm', 'the form'], MapDetail::class => ['MapDetail', 'the detail']];
-
         $function = new \ReflectionFunction($target);
         foreach ($function->getParameters() as $i => $parameter) {
             if ($i >= $count) {

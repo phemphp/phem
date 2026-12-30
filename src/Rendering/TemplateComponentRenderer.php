@@ -34,10 +34,10 @@ final class TemplateComponentRenderer
      * With children or slots, $template is the embedded template of the caller, and its
      * blocks are the slots.
      *
-     * @param array<string, mixed>   $props
-     * @param array<string, mixed>   $caller the Twig context of the caller (for slots)
-     * @param list<string>           $slots  the slots that the caller gives
-     * @param (\Closure(): int)|null $pass   the render pass now (see Phem\Slot)
+     * @param array<string, mixed>                        $props
+     * @param array<string, mixed>                        $caller the Twig context of the caller (for slots)
+     * @param list<string>                                $slots  the slots that the caller gives
+     * @param (\Closure(): int)|null                      $pass   the render pass now (see Phem\Slot)
      * @param (\Closure(\Closure(): string): string)|null $within renders the content of a slot (see Renderer::slot())
      */
     public function render(Template $template, string $fqcn, array $props, mixed $key, array $caller, array $slots = [], ?\Closure $pass = null, ?\Closure $within = null): string

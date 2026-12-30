@@ -55,6 +55,9 @@ final class FlagDirectivesTest extends KernelTestCase
         self::assertSame('', $element->getAttribute('data-phem-'.$name));
     }
 
+    /**
+     * @return iterable<string, array{string}>
+     */
     public static function flags(): iterable
     {
         yield 'phem:stop' => ['stop'];

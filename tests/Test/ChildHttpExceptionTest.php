@@ -55,6 +55,9 @@ final class ChildHttpExceptionTest extends KernelTestCase
         $this->visit('/child-errors/'.$status)->assertStatus($status);
     }
 
+    /**
+     * @param class-string<\Throwable> $exception
+     */
     #[DataProvider('exceptions')]
     public function testMountThrowsTheExceptionOfTheChild(int $status, string $exception): void
     {
@@ -64,6 +67,9 @@ final class ChildHttpExceptionTest extends KernelTestCase
         $this->mount('App\Ui\ChildErrors\ChildErrorPage', ['status' => $status]);
     }
 
+    /**
+     * @param class-string<\Throwable> $exception
+     */
     #[DataProvider('exceptions')]
     public function testAnEventThrowsTheExceptionOfTheChild(int $status, string $exception): void
     {

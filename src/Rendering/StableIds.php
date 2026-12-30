@@ -11,7 +11,6 @@
 
 declare(strict_types=1);
 
-
 namespace Phem\Rendering;
 
 use Phem\Binding\ComponentName;

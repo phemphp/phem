@@ -13,7 +13,6 @@ declare(strict_types=1);
 
 namespace Phem\Tests\Runtime;
 
-use Phem\ClassList;
 use Phem\Variants;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -39,7 +38,6 @@ final class VariantsTest extends TestCase
     {
         $classes = $this->button()->apply(size: VariantsSize::Lg, tone: VariantsTone::Outline);
 
-        self::assertInstanceOf(ClassList::class, $classes);
         self::assertSame(['px-4', 'py-2', 'border', 'border-blue-500', 'text-lg', 'border-2'], $classes->classes);
     }
 

@@ -133,6 +133,7 @@ final class ToastsTest extends TestCase
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage('The data of a toast is an array of names and texts, numbers, booleans or null');
 
+        // @phpstan-ignore argument.type (the test gives a wrong type)
         new Toasts(new BrowserEventDispatcher())->show('Saved', data: ['user' => ['id' => 7]]);
     }
 
@@ -141,6 +142,7 @@ final class ToastsTest extends TestCase
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage('The data of a toast is an array of names and texts, numbers, booleans or null');
 
+        // @phpstan-ignore argument.type (the test gives a wrong type)
         new Toasts(new BrowserEventDispatcher())->show('Saved', data: ['a', 'b']);
     }
 

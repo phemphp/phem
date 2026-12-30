@@ -761,6 +761,8 @@ final class ComponentMetadata
     }
 
     /**
+     * @param \ReflectionClass<object> $class
+     *
      * @throws \LogicException when the #[Header] property is not on a page, is also a #[Path], has a type that is not bool, string or ?string, or has no default value
      */
     private static function checkHeader(\ReflectionClass $class, \ReflectionProperty $p): void

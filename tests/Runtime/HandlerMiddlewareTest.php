@@ -19,8 +19,8 @@ use Phem\Handler\HandlerCall;
 use Phem\Handler\HandlerInvoker;
 use Phem\Handler\HandlerMiddleware;
 use Phem\Reply;
-use PHPUnit\Framework\TestCase;
 use Phem\Tests\Fixtures\Replies;
+use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpKernel\Controller\ArgumentResolverInterface;
 

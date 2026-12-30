@@ -11,7 +11,6 @@
 
 declare(strict_types=1);
 
-
 namespace Phem\Tests\Test;
 
 use Phem\Test\ComponentTester;

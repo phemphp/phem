@@ -70,7 +70,7 @@ pub fn organize(text: &str) -> Option<((usize, usize), String)> {
         end += text[end..].len() - text[end..].trim_start_matches(['\r', '\n']).len();
     }
 
-    (text[start..end] != new).then(|| ((start, end), new))
+    (text[start..end] != new).then_some(((start, end), new))
 }
 
 fn alias(item: &UseItem) -> String {

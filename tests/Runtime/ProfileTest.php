@@ -21,8 +21,8 @@ use Phem\Profiler\ProfiledTransactionRunner;
 use Phem\Profiler\ProfilerMiddleware;
 use Phem\Rendering\Fiber;
 use Phem\Rendering\Tree;
-use PHPUnit\Framework\TestCase;
 use Phem\Tests\Fixtures\Replies;
+use PHPUnit\Framework\TestCase;
 use Symfony\Component\Stopwatch\Stopwatch;
 
 final class ProfileTest extends TestCase

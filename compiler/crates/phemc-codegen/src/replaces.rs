@@ -127,10 +127,8 @@ fn invalid(reg: &Registry, fqcn: &str, original: &ComponentDef) -> Option<String
         Some(format!("`{}` is a built-in component of Phem, and the app cannot replace it", original.fqcn))
     } else if original.page || def.page {
         Some(format!("a page is not a tag, so `{fqcn}` cannot replace `{}`", original.fqcn))
-    } else if let Some(first) = &original.replaces {
-        Some(format!("`{}` replaces `{first}`, and a replacement cannot be replaced: replace `{first}`", original.fqcn))
     } else {
-        None
+        original.replaces.as_ref().map(|first| format!("`{}` replaces `{first}`, and a replacement cannot be replaced: replace `{first}`", original.fqcn))
     }
 }
 

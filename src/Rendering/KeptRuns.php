@@ -35,18 +35,18 @@ final class KeptRuns
         return preg_replace_callback(self::RUN, static function (array $m) use ($before): string {
             preg_match_all(self::ID, $m[0], $ids);
 
-            $runs = [];
-            foreach ($ids[0] as $i => $id) {
-                if (0 < $i && $before->nextSiblingOf($ids[0][$i - 1]) === $id) {
-                    $runs[\count($runs) - 1][1] = $id;
-                } else {
-                    $runs[] = [$id, $id];
-                }
-            }
-
             $html = '';
-            foreach ($runs as [$first, $last]) {
-                $html .= '<template data-phem-keep="'.($first === $last ? $first : $first.'..'.$last).'"></template>';
+            $first = null;
+            foreach ($ids[0] as $i => $id) {
+                $first ??= $id;
+
+                // The run goes on with the next id.
+                if (isset($ids[0][$i + 1]) && $before->nextSiblingOf($id) === $ids[0][$i + 1]) {
+                    continue;
+                }
+
+                $html .= '<template data-phem-keep="'.($first === $id ? $id : $first.'..'.$id).'"></template>';
+                $first = null;
             }
 
             return $html;

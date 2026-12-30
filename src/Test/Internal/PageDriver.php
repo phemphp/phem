@@ -205,7 +205,7 @@ final class PageDriver implements Driver, StreamDriver
         }
 
         if (\is_string($data['redirect'] ?? null)) {
-            return EventResult::redirect($this->redirect = $data['redirect'], \is_array($data['events'] ?? null) ? $data['events'] : [], \is_string($data['sender'] ?? null) ? $data['sender'] : null)->withChunks($chunks);
+            return EventResult::redirect($this->redirect = $data['redirect'], self::events($data['events'] ?? []), \is_string($data['sender'] ?? null) ? $data['sender'] : null)->withChunks($chunks);
         }
 
         $calls = self::calls($data['calls'] ?? []);

@@ -16,3 +16,16 @@ namespace App\Ui\Ids {
         return new \Phem\Html('');
     }
 }
+
+namespace App\Ui\Head {
+    function PushedTitle(): \Phem\Node
+    {
+        return new \Phem\Html('');
+    }
+}
+
+namespace App\Ui\ChildErrors {
+    final class LaterChildErrorPage
+    {
+    }
+}

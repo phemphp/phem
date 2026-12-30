@@ -4,6 +4,9 @@ includes:
 
 parameters:
     level: 8
+    # The checks of the types in the code are for the callers that PHPStan does not see: the
+    # templates and the apps.
+    treatPhpDocTypesAsCertain: false
     paths:
         - src
         - config
@@ -16,8 +19,8 @@ parameters:
         - stubs/fixtures.php
     # The PHP that phemc, Twig and Symfony generate in the var/ of the test apps.
     excludePaths:
-        - tests/Fixtures/app/var
-        - tests/Fixtures/Package/var
+        - tests/Fixtures/app/var (?)
+        - tests/Fixtures/Package/var (?)
     # The runtime supports Symfony 7.4 and later: do not read the version of the installed one.
     dynamicConstantNames:
         - Symfony\Component\HttpKernel\Kernel::VERSION_ID

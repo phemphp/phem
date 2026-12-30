@@ -1024,22 +1024,6 @@ pub fn registry<'a>(files: impl IntoIterator<Item = &'a FileInfo>) -> (Registry,
     (reg, diags)
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn nullable_types() {
-        for ty in ["", "?int", "mixed", "null", "int|null", "NULL|string", "(A&B)|null", " ?\\Closure"] {
-            assert!(allows_null(ty), "{ty}");
-        }
-
-        for ty in ["int", "string|int", "Html", "(A&B)|C", "nullable"] {
-            assert!(!allows_null(ty), "{ty}");
-        }
-    }
-}
-
 /// The reserved words of PHP: a class or a function cannot have one of them as its name.
 const RESERVED_WORDS: &[&str] = &[
     "__halt_compiler", "abstract", "and", "array", "as", "break", "callable", "case", "catch", "class", "clone", "const", "continue", "declare",
@@ -1066,4 +1050,20 @@ fn reserved(name: &str, kind: &str, span: Span) -> Diagnostic {
     Diagnostic::error(codes::RESERVED_NAME, format!("`{name}` is {kind} of PHP"), span)
         .with_label("PHP cannot declare it")
         .with_help(format!("rename it, for example `{name}Root` or `{name}Field`"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn nullable_types() {
+        for ty in ["", "?int", "mixed", "null", "int|null", "NULL|string", "(A&B)|null", " ?\\Closure"] {
+            assert!(allows_null(ty), "{ty}");
+        }
+
+        for ty in ["int", "string|int", "Html", "(A&B)|C", "nullable"] {
+            assert!(!allows_null(ty), "{ty}");
+        }
+    }
 }
