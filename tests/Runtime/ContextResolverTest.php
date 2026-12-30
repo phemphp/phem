@@ -95,20 +95,20 @@ final class ContextResolverTest extends TestCase
         $component = new ThemeProvider(Theme::Light);
         $fiber = self::fiber('provider', $component);
 
-        $fiber->pass = 1;
+        $fiber->begin(1);
         $resolver->provide($fiber);
         self::assertTrue($fiber->changesContext, 'with no value in the pass before');
 
-        $fiber->pass = 2;
+        $fiber->begin(2);
         $resolver->provide($fiber);
         self::assertFalse($fiber->changesContext, 'the same enum');
 
         $component->theme = Theme::Dark;
-        $fiber->pass = 3;
+        $fiber->begin(3);
         $resolver->provide($fiber);
         self::assertTrue($fiber->changesContext, 'another enum');
 
-        $fiber->pass = 5;
+        $fiber->begin(5);
         $resolver->provide($fiber);
         self::assertTrue($fiber->changesContext, 'the fiber did not provide in the pass before');
     }
@@ -126,7 +126,7 @@ final class ContextResolverTest extends TestCase
         $component->locale = new Locale('es');
         $component->data = new \ArrayObject();
         $fiber = self::fiber('provider', $component);
-        $fiber->pass = 1;
+        $fiber->begin(1);
         $resolver->provide($fiber);
 
         $readonly = new class {
@@ -135,28 +135,28 @@ final class ContextResolverTest extends TestCase
         };
         $readonly->locale = new Locale('es');
         $only = self::fiber('readonly', $readonly);
-        $only->pass = 1;
+        $only->begin(1);
         $resolver->provide($only);
 
         $readonly->locale = new Locale('es');
-        $only->pass = 2;
+        $only->begin(2);
         $resolver->provide($only);
         self::assertFalse($only->changesContext, 'another readonly object with the same values');
 
         $readonly->locale = new Locale('fr');
-        $only->pass = 3;
+        $only->begin(3);
         $resolver->provide($only);
         self::assertTrue($only->changesContext, 'a readonly object with other values');
 
-        $fiber->pass = 2;
+        $fiber->begin(2);
         $resolver->provide($fiber);
         self::assertTrue($fiber->changesContext, 'the same mutable object: a handler can change it in place');
 
         $self = self::fiber('self', new #[Provide] class {});
-        $self->pass = 1;
+        $self->begin(1);
         $resolver->provide($self);
 
-        $self->pass = 2;
+        $self->begin(2);
         $resolver->provide($self);
         self::assertTrue($self->changesContext, 'a provider of itself changes each time that it renders');
     }
@@ -164,8 +164,8 @@ final class ContextResolverTest extends TestCase
     private static function fiber(string $id, object $instance, ?Fiber $parent = null, string $fqcn = ''): Fiber
     {
         $fiber = new Fiber($id, '/'.$id, '' !== $fqcn ? $fqcn : $instance::class);
-        $fiber->instance = $instance;
-        $fiber->parent = $parent;
+        $fiber->instantiate($instance);
+        $fiber->attachTo($parent);
 
         return $fiber;
     }

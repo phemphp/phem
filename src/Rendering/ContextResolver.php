@@ -70,9 +70,7 @@ final class ContextResolver
             $values[$provided->type] ??= $provided->valueOf($component);
         }
 
-        $fiber->changesContext = $fiber->providedPass !== $fiber->pass - 1 || !self::same($fiber->provided, $values);
-        $fiber->provided = $values;
-        $fiber->providedPass = $fiber->pass;
+        $fiber->provide($values, !self::same($fiber->provided, $values));
     }
 
     private function value(Fiber $fiber, ContextDependency $dependency): mixed
@@ -86,7 +84,7 @@ final class ContextResolver
             foreach ($this->metadata->provides($component::class) as $provided) {
                 $value = $provided->valueOf($component);
                 if ($value instanceof $dependency->type) {
-                    $fiber->contexts[$dependency->type] = $provider->id;
+                    $fiber->readContext($dependency->type, $provider);
 
                     return $value;
                 }

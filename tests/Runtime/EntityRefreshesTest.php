@@ -170,7 +170,7 @@ final class EntityRefreshesTest extends TestCase
         $badge->order = $order;
         $badge->size = 'lg';
         $fiber = new Fiber('phem0123456789ab', '/c', ShopOrderBadge::class);
-        $fiber->instance = $badge;
+        $fiber->instantiate($badge);
 
         $keys = $this->keys->ofFiber($fiber);
 
@@ -185,7 +185,7 @@ final class EntityRefreshesTest extends TestCase
         $item = new ShopLineItem();
         $item->line = $line;
         $fiber = new Fiber('phem0123456789ab', '/c', ShopLineItem::class);
-        $fiber->instance = $item;
+        $fiber->instantiate($item);
 
         self::assertSame([$this->keys->ofComponent(ShopLineItem::class), $this->keys->ofProp(ShopLineItem::class, 'line', $line)], $this->keys->ofFiber($fiber));
     }

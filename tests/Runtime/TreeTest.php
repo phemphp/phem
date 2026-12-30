@@ -29,7 +29,7 @@ final class TreeTest extends TestCase
         $tree->begin();
         $fiber = new Fiber('phem1', '/A#0', 'A');
         $child = new Fiber('phem2', '/A#0/B#0', 'B');
-        $fiber->children = [$child];
+        $child->attachTo($fiber);
         $tree->push($fiber);
 
         self::assertSame('phem1.load', $tree->addHandler(static fn () => null, 'load'));
@@ -53,7 +53,7 @@ final class TreeTest extends TestCase
         $tree->begin();
         $page = new Fiber('phem1', '/A#0', 'A');
         $child = new Fiber('phem2', '/A#0/B#0', 'B');
-        $page->children = [$child];
+        $child->attachTo($page);
         $click = static fn () => null;
 
         $tree->push($page);
@@ -89,8 +89,7 @@ final class TreeTest extends TestCase
         $inner = new Fiber('phem2', '/Suspense#0/Suspense#0', 'Suspense');
         $outer->begin($tree->pass);
         $inner->begin($tree->pass);
-        $inner->parent = $outer;
-        $outer->children = [$inner];
+        $inner->attachTo($outer);
 
         $tree->defer($outer);
         $tree->defer($inner);
@@ -99,7 +98,7 @@ final class TreeTest extends TestCase
 
         // The outer boundary loads: its children replace its fallback, with the inner boundary.
         self::assertSame($outer, $tree->nextDeferred());
-        $outer->children = [];
+        $outer->begin($tree->pass);
 
         self::assertNull($tree->nextDeferred());
         self::assertFalse($tree->hasDeferred());

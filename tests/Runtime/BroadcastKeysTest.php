@@ -61,7 +61,7 @@ final class BroadcastKeysTest extends TestCase
         $replacement->scientist = new Scientist(42, 'Ada');
         $replacement->size = Size::Large;
         $fiber = new Fiber('phem0123456789ab', '/c', KeyedBroadcastingReplacement::class);
-        $fiber->instance = $replacement;
+        $fiber->instantiate($replacement);
 
         self::assertSame([
             $keys->ofComponent(KeyedBroadcastingComponent::class),
@@ -73,7 +73,7 @@ final class BroadcastKeysTest extends TestCase
     {
         $keys = self::keys();
         $fiber = new Fiber('phem0123456789ab', '/c', 'Phem\\Tests\\Fixtures\\KeyedBroadcastingFunction');
-        $fiber->props = ['scientist' => new Scientist(42, 'Ada')];
+        $fiber->receive(['scientist' => new Scientist(42, 'Ada')]);
 
         self::assertSame([
             $keys->ofComponent(KeyedBroadcastingComponent::class),
@@ -89,7 +89,7 @@ final class BroadcastKeysTest extends TestCase
 
         self::assertSame([$keys->ofComponent($original), $keys->ofInstance($original, ['size' => Size::Small])], $keys->ofFiber($fiber), 'the default value of the parameter');
 
-        $fiber->props = ['size' => Size::Large];
+        $fiber->receive(['size' => Size::Large]);
         self::assertSame([$keys->ofComponent($original), $keys->ofInstance($original, ['size' => Size::Large])], $keys->ofFiber($fiber), 'the value that the parent gave');
     }
 
@@ -167,7 +167,7 @@ final class BroadcastKeysTest extends TestCase
     {
         $keys = self::keys();
         $fiber = new Fiber('phem0123456789ab', '/c', 'Phem\Tests\Fixtures\KeyedWidget');
-        $fiber->props = ['id' => 7, 'label' => 'Not a key prop'];
+        $fiber->receive(['id' => 7, 'label' => 'Not a key prop']);
 
         self::assertSame(['id', 'locale'], $keys->props('Phem\Tests\Fixtures\KeyedWidget'));
         // The parent did not give the locale: its default value, as the streams give it.
@@ -193,7 +193,7 @@ final class BroadcastKeysTest extends TestCase
         $component = new KeyFromMount();
         $component->mount();
         $fiber = new Fiber('phem0123456789ab', '/c', KeyFromMount::class);
-        $fiber->instance = $component;
+        $fiber->instantiate($component);
 
         self::assertSame(['customer'], $keys->props(KeyFromMount::class));
         self::assertSame(['customer' => 7], $keys->valuesOf($fiber));
@@ -203,7 +203,7 @@ final class BroadcastKeysTest extends TestCase
     public function testAKeyHasNoValueBeforeMount(): void
     {
         $fiber = new Fiber('phem0123456789ab', '/c', KeyFromMount::class);
-        $fiber->instance = new KeyFromMount();
+        $fiber->instantiate(new KeyFromMount());
 
         self::assertSame(['customer' => null], self::keys()->valuesOf($fiber));
     }
@@ -323,7 +323,7 @@ final class BroadcastKeysTest extends TestCase
         $component->label = 'Not a key prop';
 
         $fiber = new Fiber('phem0123456789ab', '/c', KeyedBroadcastingComponent::class);
-        $fiber->instance = $component;
+        $fiber->instantiate($component);
 
         return $fiber;
     }

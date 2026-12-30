@@ -533,9 +533,7 @@ final class EventRenderer
 
     private static function rendered(Tree $tree, string $id): bool
     {
-        $fiber = $tree->fiberById($id);
-
-        return null !== $fiber && $fiber->pass === $tree->pass && !$fiber->kept;
+        return true === $tree->fiberById($id)?->renderedIn($tree->pass);
     }
 
     /**

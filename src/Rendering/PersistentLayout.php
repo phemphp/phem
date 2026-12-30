@@ -58,9 +58,10 @@ final class PersistentLayout
     }
 
     /**
-     * Sets the attributes of a persistent fiber after its render (Fiber::$persist), and returns
-     * the text that goes into the hash of its own HTML: the JSON of its state. So an event that
-     * changes only the state sends the element with its new attributes. Another fiber gets ''.
+     * Sets the attributes of a persistent fiber after its render (see
+     * Fiber::addPersistAttribute()), and returns the text that goes into the hash of its own HTML:
+     * the JSON of its state. So an event that changes only the state sends the element with its
+     * new attributes. Another fiber gets ''.
      *
      * @throws \LogicException when the persistent fiber is not inside the `<Root>` of the page
      */
@@ -75,7 +76,7 @@ final class PersistentLayout
         }
 
         $identity = PersistedState::identity($fiber->fqcn, $fiber->key);
-        $fiber->persist = ' '.Attributes::attr(self::ATTRIBUTE, $identity);
+        $fiber->addPersistAttribute(Attributes::attr(self::ATTRIBUTE, $identity));
         $tree->persistent = true;
 
         if (null === $fiber->instance || !$this->keepsState($fiber->fqcn)) {
@@ -89,7 +90,7 @@ final class PersistentLayout
 
         // A shared cache gives the same response to all the visitors: no state of one of them.
         if (null === $this->metadata->cache($tree->page)) {
-            $fiber->persist .= ' '.Attributes::attr(self::STATE_ATTRIBUTE, $this->persisted->encode($identity, $state));
+            $fiber->addPersistAttribute(Attributes::attr(self::STATE_ATTRIBUTE, $this->persisted->encode($identity, $state)));
         }
 
         // Not the time of the signature: a render with the same state does not send the element.
@@ -107,12 +108,6 @@ final class PersistentLayout
 
     private static function insideRoot(Fiber $fiber): bool
     {
-        for ($p = $fiber->parent; null !== $p; $p = $p->parent) {
-            if (Root::class === $p->fqcn) {
-                return true;
-            }
-        }
-
-        return false;
+        return $fiber->hasAncestor(static fn (Fiber $ancestor): bool => Root::class === $ancestor->fqcn);
     }
 }

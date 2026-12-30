@@ -111,7 +111,7 @@ final class RootTagTest extends TestCase
     {
         $fiber = new Fiber('phem1', '/A#0', 'A');
         $fiber->rendered('');
-        $fiber->kept = true;
+        $fiber->keep(1);
 
         self::assertSame('<template data-phem-keep="phem1"></template>', $fiber->wrapped());
     }
@@ -119,7 +119,7 @@ final class RootTagTest extends TestCase
     public function testTheBroadcastKeysGoNextToTheFiberId(): void
     {
         $fiber = new Fiber('phem1', '/A#0', 'A');
-        $fiber->broadcast = ['k1', 'k2'];
+        $fiber->broadcastOn(['k1', 'k2']);
         $fiber->rendered('<tr><td>1</td></tr>');
 
         self::assertSame('<tr data-phem-c="phem1" data-phem-broadcast="k1 k2"><td>1</td></tr>', $fiber->wrapped());

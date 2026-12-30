@@ -34,7 +34,7 @@ final class ProfileTest extends TestCase
         $tree->begin();
         $page = new Fiber('phem000000000001', '/App\Page#0', 'App\Page');
         $child = new Fiber('phem000000000002', '/App\Page#0/App\Child#0', 'App\Child');
-        $child->parent = $page;
+        $child->attachTo($page);
 
         $profile->profile($tree, $page, static function () use ($profile, $tree, $child): void {
             $profile->profile($tree, $child, static fn () => usleep(20000));

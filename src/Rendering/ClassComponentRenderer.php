@@ -57,12 +57,12 @@ final class ClassComponentRenderer implements ComponentRenderer
     {
         $component = $fiber->instance;
         if (null === $component) {
-            $component = $fiber->instance = $this->create($fiber, $slots);
+            $component = $fiber->instantiate($this->create($fiber, $slots));
 
             if (null !== $fiber->restored && !$this->restore($component, $fiber)) {
                 // A persisted state that the class cannot take since a deploy: a new instance
                 // starts fresh.
-                $component = $fiber->instance = $this->create($fiber, $slots);
+                $component = $fiber->instantiate($this->create($fiber, $slots));
                 $this->mountWithQuery($component, $fiber);
             } elseif (null === $fiber->restored) {
                 $this->mountWithQuery($component, $fiber);
@@ -73,7 +73,7 @@ final class ClassComponentRenderer implements ComponentRenderer
             // A readonly prop cannot change: a new instance gets the props, and the state of the
             // old one. As in the first render, mount() runs when the browser sent no state.
             $state = $this->state->export($component);
-            $component = $fiber->instance = $this->factory->create($fiber->fqcn);
+            $component = $fiber->instantiate($this->factory->create($fiber->fqcn));
             $this->props->assign($component, $fiber->props, $slots);
             $this->contexts->assign($component, $fiber);
             $this->ids->assign($component, $fiber);

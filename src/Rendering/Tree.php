@@ -116,14 +116,12 @@ final class Tree
     }
 
     /**
-     * Breaks the links between the fibers. A fiber and its parent point to each other, so with no
-     * break only the cycle collector of PHP frees the fibers of a request.
+     * Breaks the links between the fibers of a request (see Fiber::detach()).
      */
     public function __destruct()
     {
         foreach ($this->fibers as $fiber) {
-            $fiber->parent = null;
-            $fiber->children = [];
+            $fiber->detach();
         }
     }
 
@@ -187,13 +185,7 @@ final class Tree
             return false;
         }
 
-        for ($f = $fiber; null !== $f; $f = $f->parent) {
-            if (isset($this->stale[$f->id])) {
-                return true;
-            }
-        }
-
-        return false;
+        return isset($this->stale[$fiber->id]) || $fiber->hasAncestor(fn (Fiber $ancestor): bool => isset($this->stale[$ancestor->id]));
     }
 
     /**
@@ -225,8 +217,8 @@ final class Tree
 
         $fiber = $create($this->state[$id] ?? null);
         if ([] !== $this->feedItems) {
-            $fiber->feedScope = $this->feedScope($fiber);
-            $fiber->feedItems = array_values(array_filter($this->feedItems, static fn (FeedItem $item): bool => $item->fiber === $id));
+            $items = array_filter($this->feedItems, static fn (FeedItem $item): bool => $item->fiber === $id);
+            $fiber->receiveFeedItems(array_values($items), $this->feedScope($fiber));
         }
 
         return $this->fibers[$id] = $fiber;
@@ -389,8 +381,7 @@ final class Tree
         $this->forget($fiber);
 
         // As in __destruct(): the tree does not have the fiber any more.
-        $fiber->parent = null;
-        $fiber->children = [];
+        $fiber->detach();
     }
 
     /**
@@ -472,7 +463,7 @@ final class Tree
      */
     public function rendered(): array
     {
-        return array_values(array_filter($this->fibers, fn (Fiber $f): bool => $f->pass === $this->pass && !$f->kept));
+        return array_values(array_filter($this->fibers, fn (Fiber $f): bool => $f->renderedIn($this->pass)));
     }
 
     /**
@@ -531,7 +522,7 @@ final class Tree
         $missing = $this->shape->missing;
         foreach ($this->fibers as $fiber) {
             // The last HTML of the fiber in this round. Its children are the ones of that render.
-            if (false === $own = end($fiber->ownHtml)) {
+            if (null === $own = $fiber->lastOwnHtml()) {
                 continue;
             }
 
@@ -578,7 +569,7 @@ final class Tree
     private function collect(string $id, ?string $parent, array &$out): void
     {
         $fiber = $this->fibers[$id] ?? null;
-        if (null !== $fiber && $fiber->pass === $this->pass && !$fiber->kept) {
+        if (true === $fiber?->renderedIn($this->pass)) {
             $out[$id] = [$parent, $fiber];
             foreach ($fiber->children as $child) {
                 $this->collect($child->id, $id, $out);
