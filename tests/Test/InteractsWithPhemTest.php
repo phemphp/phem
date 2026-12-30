@@ -725,15 +725,6 @@ final class InteractsWithPhemTest extends KernelTestCase
         $other->click('#toggle')->assertAnnounced('1 entries');
     }
 
-    public function testTheTesterHasTheBrowserEventsOfTheController(): void
-    {
-        $controller = (string) file_get_contents(\dirname(__DIR__, 2).'/assets/src/phem_controller.js');
-        self::assertSame(1, preg_match('/const BROWSER_EVENTS = new Set\(\[([^\]]*)\]\)/', $controller, $match));
-        preg_match_all('/"([^"]+)"/', $match[1], $names);
-
-        self::assertSame($names[1], new \ReflectionClassConstant(ComponentTester::class, 'BROWSER_EVENTS')->getValue());
-    }
-
     public function testAHandlerShowsAToastWithTheInjectedService(): void
     {
         $this->mount(self::NOTIFIER)

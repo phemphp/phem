@@ -1,4 +1,5 @@
 import { Controller } from "@hotwired/stimulus"
+import { BROWSER_EVENTS } from "./phem_browser_events.js"
 import { ClientState } from "./phem_client_state.js"
 import { atEnd, keyOf, position, restore } from "./phem_scroll.js"
 
@@ -8,9 +9,6 @@ const EDGE = 2
 // The time (ms) after the last scroll before the scroll stops, in a browser with no `scrollend`
 // event.
 const SCROLL_STOP = 100
-
-// The events that the browser sends with no action of the user (see phem_controller.js).
-const BROWSER_EVENTS = new Set(["load", "poll", "visible"])
 
 // The attributes of the overflow state, as in phem-scroll-area.
 const OVERFLOW_ATTRIBUTES = new Set(["data-overflow-y-start", "data-overflow-y-end"])
