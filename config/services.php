@@ -17,6 +17,7 @@ use Phem\Announcements;
 use Phem\Argument\CallableArguments;
 use Phem\Argument\CallValueResolver;
 use Phem\Argument\HeardEventValueResolver;
+use Phem\Argument\InputMapper;
 use Phem\Argument\MappedArgumentValueResolver;
 use Phem\Argument\PathValueResolver;
 use Phem\Argument\RequestAttributeValueResolver;
@@ -301,8 +302,11 @@ return static function (ContainerConfigurator $container): void {
         ->args([tagged_iterator('phem.argument_mapper')])
         ->tag('controller.argument_value_resolver', ['priority' => 150, 'name' => MappedArgumentValueResolver::class]);
 
+    $services->set('phem.input_mapper', InputMapper::class)
+        ->args([service('serializer')->nullOnInvalid(), service('validator')->nullOnInvalid()]);
+
     $services->set('phem.form_mapper', FormMapper::class)
-        ->args([service('serializer')->nullOnInvalid(), service('validator')->nullOnInvalid()])
+        ->args([service('phem.input_mapper')])
         ->tag('phem.argument_mapper');
 
     $services->set('phem.uploaded_file_mapper', UploadedFileMapper::class)
@@ -310,7 +314,7 @@ return static function (ContainerConfigurator $container): void {
         ->tag('phem.argument_mapper');
 
     $services->set('phem.detail_mapper', DetailMapper::class)
-        ->args([service('serializer')->nullOnInvalid(), service('validator')->nullOnInvalid()])
+        ->args([service('phem.input_mapper')])
         ->tag('phem.argument_mapper');
 
     // Before the EntityValueResolver of Doctrine (110): the entity is already in the value.
