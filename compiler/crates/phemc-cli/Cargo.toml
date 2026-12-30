@@ -9,6 +9,9 @@ license.workspace = true
 name = "phemc"
 path = "src/main.rs"
 
+[lints]
+workspace = true
+
 [dependencies]
 phemc-syntax.workspace = true
 phemc-analyze.workspace = true
@@ -18,7 +21,6 @@ phemc-lsp.workspace = true
 phemc-knowledge.workspace = true
 phemc-sources.workspace = true
 anyhow.workspace = true
-blake3.workspace = true
 clap.workspace = true
 miette.workspace = true
 notify.workspace = true

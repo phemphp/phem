@@ -136,24 +136,24 @@ mod tests {
         let read = || std::fs::read_to_string(&file).unwrap();
 
         // `--check` writes nothing.
-        assert!(!run(&[dir.clone()], true, "4").unwrap());
+        assert!(!run(std::slice::from_ref(&dir), true, "4").unwrap());
         assert_eq!(read(), UNFORMATTED);
 
-        assert!(run(&[dir.clone()], false, "4").unwrap());
+        assert!(run(std::slice::from_ref(&dir), false, "4").unwrap());
         assert_eq!(read(), FORMATTED);
-        assert!(run(&[dir.clone()], true, "4").unwrap());
+        assert!(run(std::slice::from_ref(&dir), true, "4").unwrap());
 
         // A parse error fails the command, and the other files still format.
         let broken = dir.join("Broken.phem");
         std::fs::write(&broken, "<?phem\nreturn <div>;\n").unwrap();
         std::fs::write(&file, UNFORMATTED).unwrap();
-        assert!(!run(&[dir.clone()], false, "4").unwrap());
+        assert!(!run(std::slice::from_ref(&dir), false, "4").unwrap());
         assert_eq!(read(), FORMATTED);
         assert_eq!(std::fs::read_to_string(&broken).unwrap(), "<?phem\nreturn <div>;\n");
 
         // One file, with tabs.
         std::fs::remove_file(&broken).unwrap();
-        assert!(run(&[file.clone()], false, "tab").unwrap());
+        assert!(run(std::slice::from_ref(&file), false, "tab").unwrap());
         assert_eq!(read(), FORMATTED.replace("    <p>", "\t<p>"));
 
         std::fs::remove_dir_all(dir).unwrap();
@@ -163,8 +163,8 @@ mod tests {
     fn rejects_a_bad_indent_and_a_missing_path() {
         let missing = std::env::temp_dir().join(format!("phemc-cli-fmt-missing-{}", std::process::id()));
 
-        assert!(run(&[missing.clone()], true, "x").is_err());
-        assert!(run(&[missing.clone()], true, "0").is_err());
+        assert!(run(std::slice::from_ref(&missing), true, "x").is_err());
+        assert!(run(std::slice::from_ref(&missing), true, "0").is_err());
         assert!(run(&[missing], true, "4").is_err());
         assert_eq!(parse_indent("tab").unwrap(), Indent::Tab);
         assert_eq!(parse_indent("2").unwrap(), Indent::Spaces(2));

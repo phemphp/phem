@@ -53,7 +53,7 @@ final class HotReloadTest extends TestCase
         self::assertSame('http://127.0.0.1:1/'.str_repeat('ab', 16), $value['url']);
         self::assertSame('run1', $value['run']);
         self::assertSame(3, $value['id'], 'the id of the last message: a build after the render is not missed');
-        self::assertMatchesRegularExpression('/\A[0-9a-f]{32}\z/', $value['document']);
+        self::assertMatchesRegularExpression('/\A[0-9a-f]{32}\z/', (string) $value['document']);
     }
 
     public function testNoWatcherGivesNoAttribute(): void
@@ -61,6 +61,7 @@ final class HotReloadTest extends TestCase
         self::assertStringNotContainsString('data-phem-hot-value', (string) $this->request('GET', '/hot')->getContent(), 'no hot.json');
 
         $this->watch();
+        self::assertNotNull($this->watcher);
         fclose($this->watcher);
         $this->watcher = null;
 
@@ -71,10 +72,10 @@ final class HotReloadTest extends TestCase
     {
         $this->watch();
 
-        $this->kernel = new TestKernel('nodebug', false);
-        $this->kernel->boot();
+        $kernel = $this->kernel = new TestKernel('nodebug', false);
+        $kernel->boot();
         self::assertStringNotContainsString('data-phem-hot-value', (string) $this->request('GET', '/hot')->getContent());
-        $this->kernel->shutdown();
+        $kernel->shutdown();
 
         $this->kernel = new TestKernel('nohot', true);
         $this->kernel->boot();

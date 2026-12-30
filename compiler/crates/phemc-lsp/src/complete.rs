@@ -937,11 +937,11 @@ impl<'a, 'p> Completer<'a, 'p> {
         let item = |label: &str, kind, detail: &str, doc: Option<String>, sort: String| Item::new(label, kind, range, sort).detail(detail).doc(doc);
 
         if TWIG_FILTER.is_match(expr) {
-            return self.index.project.twig(TwigKind::Filter).iter().map(|f| item(&f.name, ItemKind::Function, &f.signature, Some(self.twig_doc(&f)), format!("0{}", f.name)).insert(&f.name)).collect();
+            return self.index.project.twig(TwigKind::Filter).iter().map(|f| item(&f.name, ItemKind::Function, &f.signature, Some(self.twig_doc(f)), format!("0{}", f.name)).insert(&f.name)).collect();
         }
 
         if TWIG_TEST.is_match(expr) {
-            return self.index.project.twig(TwigKind::Test).iter().map(|t| item(&t.name, ItemKind::Function, &t.signature, Some(self.twig_doc(&t)), format!("0{}", t.name)).snippet(&t.snippet)).collect();
+            return self.index.project.twig(TwigKind::Test).iter().map(|t| item(&t.name, ItemKind::Function, &t.signature, Some(self.twig_doc(t)), format!("0{}", t.name)).snippet(&t.snippet)).collect();
         }
 
         let env = TwigEnv::new(self.index, ctx.literal, tag_start);
@@ -1016,7 +1016,7 @@ impl<'a, 'p> Completer<'a, 'p> {
         }
 
         for f in self.index.project.twig(TwigKind::Function).iter() {
-            items.push(item(&f.name, ItemKind::Function, &f.signature, Some(self.twig_doc(&f)), format!("3{}", f.name)).snippet(format!("{}($1)$0", f.name)));
+            items.push(item(&f.name, ItemKind::Function, &f.signature, Some(self.twig_doc(f)), format!("3{}", f.name)).snippet(format!("{}($1)$0", f.name)));
         }
 
         for word in data::KEYWORDS {

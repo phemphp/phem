@@ -59,6 +59,9 @@ final class HeadTagsTest extends TestCase
         $tags->fill('<head>'.$tags->token().'</head><template data-phem-head="3"><script>alert(1)</script></template>', 'App\Page');
     }
 
+    /**
+     * @return iterable<string, array{string, string}>
+     */
     public static function notAllowed(): iterable
     {
         yield 'an element of the body' => ['<div>Home</div>', 'A <Head> has the <div> element, but it can have only <title>, <meta> and <link> tags.'];

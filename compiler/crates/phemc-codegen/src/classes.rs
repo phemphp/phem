@@ -152,7 +152,7 @@ impl<'a> ClassNames<'a> {
                     return None;
                 }
 
-                Some(format!("phem_{callee}({}", twig_str(&def.map_or(fqn.as_str(), |d| d.fqcn.as_str()))))
+                Some(format!("phem_{callee}({}", twig_str(def.map_or(fqn.as_str(), |d| d.fqcn.as_str()))))
             }
             _ => self.misplaced(name, span, diags),
         }

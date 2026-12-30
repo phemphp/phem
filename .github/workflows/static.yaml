@@ -1,0 +1,78 @@
+name: Static checks
+# Runs the checks that read the code and do not run it, as `make lint`: PHPStan and php-cs-fixer on
+# the PHP code, and Clippy on the compiler.
+on:
+  push:
+    branches: [main]
+    paths: &paths
+      - "src/**"
+      - "config/**"
+      - "tests/**"
+      - "stubs/**"
+      - "compiler/**"
+      - "composer.json"
+      - "phpstan.dist.neon"
+      - ".php-cs-fixer.dist.php"
+      - ".github/workflows/static.yaml"
+  pull_request:
+    paths: *paths
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  php:
+    name: PHPStan and code style
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      # The PHP version of the dev image (docker/Dockerfile).
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.5"
+          coverage: none
+          tools: composer:v2
+      - name: Get the Composer cache directory
+        id: composer-cache
+        run: echo "dir=$(composer config cache-files-dir)" >> "${GITHUB_OUTPUT}"
+      - uses: actions/cache@v6
+        with:
+          path: ${{ steps.composer-cache.outputs.dir }}
+          key: composer-${{ runner.os }}-static-${{ hashFiles('composer.json') }}
+          restore-keys: composer-${{ runner.os }}-
+      - name: Install the Composer packages
+        run: composer update --no-interaction --no-progress --prefer-dist
+      - name: Run PHPStan
+        run: composer phpstan -- --no-progress
+      - name: Check the code style
+        if: ${{ !cancelled() }}
+        run: composer cs
+  clippy:
+    name: Clippy
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      # A fixed version: a new version of Clippy has new checks, and they must not fail an unrelated
+      # pull request.
+      RUST_VERSION: "1.100.1"
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            compiler/target
+          key: clippy-${{ runner.os }}-${{ hashFiles('compiler/Cargo.lock') }}
+          restore-keys: clippy-${{ runner.os }}-
+      - name: Run Clippy
+        run: |
+          rustup toolchain install "${RUST_VERSION}" --profile minimal --component clippy
+          cargo "+${RUST_VERSION}" clippy --locked --manifest-path compiler/Cargo.toml --workspace --all-targets -- -D warnings

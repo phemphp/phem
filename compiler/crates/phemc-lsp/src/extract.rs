@@ -314,9 +314,9 @@ impl Imports {
         };
 
         let mut classes: Vec<_> = self.classes.iter().collect();
-        classes.sort_by(|a, b| a.1.to_ascii_lowercase().cmp(&b.1.to_ascii_lowercase()));
+        classes.sort_by_key(|a| a.1.to_ascii_lowercase());
         let mut functions: Vec<_> = self.functions.iter().collect();
-        functions.sort_by(|a, b| a.1.to_ascii_lowercase().cmp(&b.1.to_ascii_lowercase()));
+        functions.sort_by_key(|a| a.1.to_ascii_lowercase());
 
         let mut out: String = classes.iter().map(|(a, f)| line("", a, f)).collect();
         if !functions.is_empty() {

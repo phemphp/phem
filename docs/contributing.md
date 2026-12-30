@@ -7,7 +7,8 @@ Use this guide to work on Phem's runtime, Base UI components, compiler or editor
 Run `make test` from the repository root for the full suite. The tests run in Docker. For a smaller change, choose the target that covers it.
 
 ```sh
-make test      # the JS tests, the e2e tests (with the browser tests of the Base UI examples), the checks of the Base UI components, the Claude Code plugin tests, the grammar tests, cargo test and PHPUnit
+make test      # the static checks, the JS tests, the e2e tests (with the browser tests of the Base UI examples), the checks of the Base UI components, the Claude Code plugin tests, the grammar tests, cargo test and PHPUnit
+make lint      # only the static checks: PHPStan, the code style and Clippy
 make eval-agents  # real Claude Code sessions with the plugin, scored with phemc (uses your Claude account)
 make assets    # the minified client (assets/dist/) from its sources (assets/src/)
 make test-e2e  # only the e2e tests: Chromium and the e2e app (e2e/)
@@ -51,6 +52,8 @@ make test-e2e ARGS="$(e2e/bin/shard 2/4 | xargs)"
 When a job fails, download its `e2e-failures-<number>` artifact from the workflow run: it has the screenshot and the HTML of each page of the failed tests.
 
 A pull request runs this workflow when it changes the package, the client, the compiler, the Base UI examples or the tests themselves. A change only in `docs/` or `website/` doesn't run it.
+
+The [Static checks workflow](../.github/workflows/static.yaml) runs the checks of `make lint`: PHPStan (`phpstan.dist.neon`), php-cs-fixer (`.php-cs-fixer.dist.php`) and Clippy, where each warning is an error. Run `composer cs-fix` in the development image to fix the code style. The Clippy rules that the compiler doesn't follow are in `compiler/Cargo.toml`, each with its reason. CI uses a fixed Rust version for Clippy, so `make lint` can show a warning that CI doesn't show yet. To update the version, change `RUST_VERSION` in the workflow.
 
 The [Components workflow](../.github/workflows/components.yaml) runs the checks of `make test-ui`. It also runs when you only change `docs/`: the search ranks the docs next to the components, so a new section can push a component out of the top 20.
 

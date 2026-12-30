@@ -156,7 +156,7 @@ final class HeadTags
 
         // The parser moves an element that a <head> cannot have, and the text, to the <body>.
         if ($check) {
-            foreach ([...($document->head?->childNodes ?? []), ...($document->body?->childNodes ?? [])] as $node) {
+            foreach ([...($document->head->childNodes ?? []), ...($document->body->childNodes ?? [])] as $node) {
                 self::check($node);
             }
         }

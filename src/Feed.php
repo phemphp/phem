@@ -38,7 +38,7 @@ final class Feed
     /**
      * @internal Phem makes the feed of a component (see Phem\Rendering\FeedBinder)
      *
-     * @param string                                                     $name     the name of the property
+     * @param string                                                        $name     the name of the property
      * @param (\Closure(object): array<string, int|float|string|bool>)|null $identify gives the identifier of an item
      */
     public function __construct(

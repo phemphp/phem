@@ -178,10 +178,9 @@ pub fn steps(expr: &str) -> Option<Vec<StepKind>> {
             (StepKind::Index, m.end())
         } else if let Some(m) = STEP_FILTER.captures(rest) {
             (StepKind::Filter(m[1].to_string()), m.get(0).unwrap().end())
-        } else if let Some(m) = STEP_CALL.find(rest) {
-            (StepKind::Call, m.end())
         } else {
-            return None;
+            let m = STEP_CALL.find(rest)?;
+            (StepKind::Call, m.end())
         };
 
         list.push(step);
