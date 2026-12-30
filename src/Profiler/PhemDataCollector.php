@@ -435,7 +435,7 @@ final class PhemDataCollector extends DataCollector
                 'changed' => isset($changed[$id]),
                 'state' => isset($states[$id]) ? $this->cloneVar($states[$id]) : null,
                 'reads' => $reads,
-                'provides' => null !== $fiber && $fiber->providedPass > 0 ? array_map(ComponentName::short(...), array_keys($fiber->provided)) : [],
+                'provides' => array_map(ComponentName::short(...), array_keys($fiber->provided ?? [])),
                 'propagated' => $event && null !== $rendered && $rendered->propagated,
                 // The component that the fiber replaces (`#[Component(replaces: ...)]`).
                 'replaces' => $replaces,

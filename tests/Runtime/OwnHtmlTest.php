@@ -28,7 +28,7 @@ final class OwnHtmlTest extends TestCase
         $text = self::fiber(2, 'Two');
         $pair = self::fiber(3, '<b>a</b><b>b</b>');
         $kept = self::fiber(4, '<li>Four</li>');
-        $kept->kept = true;
+        $kept->keep(1);
 
         $html = '<ul>'.$item->output().' and '.$text->output().$pair->output()."\n".$kept->output().'</ul>';
 
@@ -80,7 +80,7 @@ final class OwnHtmlTest extends TestCase
     {
         $item = self::fiber(2, '<li>One</li>');
         $page = self::fiber(1, '<body><p>Page</p></body>');
-        $page->holdsRoot = true;
+        $page->holdRoot();
 
         self::assertSame('<html>'.self::placeholder(1).self::placeholder(2).'</html>', OwnHtml::of('<html><body><p>Page</p></body>'.$item->output().'</html>', [$page, $item]));
     }
@@ -88,7 +88,7 @@ final class OwnHtmlTest extends TestCase
     public function testAnEmptyChildHasNoPlaceholder(): void
     {
         $empty = self::fiber(1, '');
-        $empty->holdsRoot = true;
+        $empty->holdRoot();
 
         self::assertSame('<p>Hi</p>', OwnHtml::of('<p>Hi</p>', [$empty]));
     }

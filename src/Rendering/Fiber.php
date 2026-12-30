@@ -14,6 +14,7 @@ declare(strict_types=1);
 namespace Phem\Rendering;
 
 use Phem\Stream\BroadcastKeys;
+use Twig\Markup;
 use Twig\Template;
 
 /**
@@ -31,118 +32,118 @@ final class Fiber
      */
     public const KEPT = '<template data-phem-keep="%s"></template>';
 
-    public ?Fiber $parent = null;
+    public private(set) ?Fiber $parent = null;
     /**
      * The fiber whose render() gave the props and the slots: the parent, or for a fiber in a
      * slot, the owner of the fiber of the slot. Null for a fiber in the template of the page.
      */
-    public ?Fiber $owner = null;
+    public private(set) ?Fiber $owner = null;
     /**
      * The depth of the `<Head>` tags of its markup (see Renderer::head()).
      */
-    public int $depth = 0;
+    public private(set) int $depth = 0;
 
     /**
      * @var array<string, mixed>
      */
-    public array $props = [];
-    public ?Template $slots = null;
+    public private(set) array $props = [];
+    public private(set) ?Template $slots = null;
     /**
      * @var array<string, mixed>
      */
-    public array $caller = [];
+    public private(set) array $caller = [];
 
     /**
      * The component object of a class component. It lives for the whole request.
      */
-    public ?object $instance = null;
+    public private(set) ?object $instance = null;
 
     /**
      * @var list<Fiber>
      */
-    public array $children = [];
+    public private(set) array $children = [];
     /**
      * @var array<string, int>
      */
     private array $childIndexes = [];
 
-    public int $pass = 0;
+    public private(set) int $pass = 0;
     /**
      * The fiber did not render in this pass (see RenderScope): the browser keeps its HTML.
      */
-    public bool $kept = false;
+    public private(set) bool $kept = false;
     /**
      * The fiber renders the `<Root>` of the page in this pass: it has no fiber id and the events
      * do not update it.
      */
-    public bool $holdsRoot = false;
+    public private(set) bool $holdsRoot = false;
     /**
      * The fiber or an ancestor is stale (see Tree::markStale()): it renders in this pass.
      */
-    public bool $refreshed = false;
+    public private(set) bool $refreshed = false;
     /**
      * The contexts that the fiber read in this pass: type => the id of the provider fiber.
      *
      * @var array<class-string, string>
      */
-    public array $contexts = [];
+    public private(set) array $contexts = [];
     /**
      * The contexts that the fiber provided in the pass `$providedPass`: type => value.
      *
      * @var array<class-string, mixed>
      */
-    public array $provided = [];
-    public int $providedPass = 0;
+    public private(set) array $provided = [];
+    private int $providedPass = 0;
     /**
      * The fiber provides a context that changed in this pass: its consumers render.
      */
-    public bool $changesContext = false;
+    public private(set) bool $changesContext = false;
     /**
      * The fiber rendered in the second pass of an event only because a context above it changed.
      */
-    public bool $propagated = false;
+    public private(set) bool $propagated = false;
     /**
      * The keys of a component with #[Broadcast] (see Phem\Stream\BroadcastKeys).
      *
      * @var list<string>
      */
-    public array $broadcast = [];
+    public private(set) array $broadcast = [];
     /**
      * The HTML of the last render.
      */
-    public string $html = '';
+    public private(set) string $html = '';
     /**
      * The end of the attributes of the root element of `$html`, or null when the HTML is not one
      * element (see RootTag).
      */
-    public ?int $rootTag = null;
+    public private(set) ?int $rootTag = null;
     /**
      * The HTML without the child fibers' content, by pass.
      *
      * @var array<int, string>
      */
-    public array $ownHtml = [];
+    public private(set) array $ownHtml = [];
     /**
      * The feed elements of the last render, by id (see Phem\Feed and FeedContent).
      *
      * @var array<string, FeedContent>
      */
-    public array $feeds = [];
+    public private(set) array $feeds = [];
     /**
      * The items of a feed that the browser sent for this fiber (see FeedBinder).
      *
      * @var list<FeedItem>
      */
-    public array $feedItems = [];
+    public private(set) array $feedItems = [];
     /**
      * The scope of these items (see Tree::feedScope()).
      */
-    public string $feedScope = '';
+    public private(set) string $feedScope = '';
     /**
      * The attributes of a persistent fiber on its element: its identity and its signed state
      * (see PersistentLayout).
      */
-    public string $persist = '';
+    public private(set) string $persist = '';
 
     /**
      * @param array<string, mixed>|null $restored  the state that the browser sent back, or null for a new fiber
@@ -175,13 +176,9 @@ final class Fiber
     {
         $out = [];
         foreach ($fibers as $fiber) {
-            for ($p = $fiber->parent; null !== $p; $p = $p->parent) {
-                if (isset($fibers[$p->id])) {
-                    continue 2;
-                }
+            if (!$fiber->hasAncestor(static fn (self $ancestor): bool => isset($fibers[$ancestor->id]))) {
+                $out[] = $fiber;
             }
-
-            $out[] = $fiber;
         }
 
         return $out;
@@ -199,6 +196,195 @@ final class Fiber
         }
 
         $this->restored = $state;
+    }
+
+    /**
+     * Gives the fiber its component object, and returns the object.
+     *
+     * @template T of object
+     *
+     * @param T $component
+     *
+     * @return T
+     */
+    public function instantiate(object $component): object
+    {
+        return $this->instance = $component;
+    }
+
+    /**
+     * Puts the fiber at its place in this pass: the last child of its parent.
+     */
+    public function attachTo(?self $parent, ?self $owner = null, int $depth = 0): void
+    {
+        $this->parent = $parent;
+        $this->owner = $owner;
+        $this->depth = $depth;
+
+        if (null !== $parent) {
+            $parent->children[] = $this;
+        }
+    }
+
+    /**
+     * Breaks the links with the other fibers: a fiber and its parent point to each other, so with
+     * no break only the cycle collector of PHP frees them.
+     */
+    public function detach(): void
+    {
+        $this->parent = null;
+        $this->children = [];
+    }
+
+    /**
+     * Removes the children after the first ones.
+     *
+     * @return list<self> the removed children
+     */
+    public function removeChildrenAfter(int $count): array
+    {
+        return array_splice($this->children, $count);
+    }
+
+    /**
+     * What the caller gives the fiber for its render.
+     *
+     * @param array<string, mixed> $props
+     * @param array<string, mixed> $caller the Twig context of the caller, for the slots
+     */
+    public function receive(array $props, ?Template $slots = null, array $caller = []): void
+    {
+        $this->props = $props;
+        $this->slots = $slots;
+        $this->caller = $caller;
+    }
+
+    /**
+     * Gives the fiber another Twig context of the caller, and returns the one of before.
+     *
+     * @param array<string, mixed> $caller
+     *
+     * @return array<string, mixed>
+     */
+    public function swapCaller(array $caller): array
+    {
+        [$before, $this->caller] = [$this->caller, $caller];
+
+        return $before;
+    }
+
+    /**
+     * Whether the fiber rendered in a pass: a kept fiber did not.
+     */
+    public function renderedIn(int $pass): bool
+    {
+        return $this->pass === $pass && !$this->kept;
+    }
+
+    /**
+     * @param \Closure(self): bool $matches
+     */
+    public function hasAncestor(\Closure $matches): bool
+    {
+        for ($p = $this->parent; null !== $p; $p = $p->parent) {
+            if ($matches($p)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * As hasAncestor(), but only with the ancestors that render in the pass of the parent: the
+     * search ends at the first one that does not.
+     *
+     * @param \Closure(self): bool $matches
+     */
+    public function hasRenderingAncestor(\Closure $matches): bool
+    {
+        $pass = $this->parent->pass ?? 0;
+        for ($p = $this->parent; null !== $p && $p->renderedIn($pass); $p = $p->parent) {
+            if ($matches($p)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * The fiber or one of its descendants renders the `<Root>` of the page: so do its ancestors.
+     */
+    public function holdRoot(): void
+    {
+        for ($f = $this; null !== $f; $f = $f->parent) {
+            $f->holdsRoot = true;
+        }
+    }
+
+    public function markRefreshed(bool $refreshed): void
+    {
+        $this->refreshed = $refreshed;
+    }
+
+    public function markPropagated(bool $propagated): void
+    {
+        $this->propagated = $propagated;
+    }
+
+    /**
+     * Records a context that the fiber reads in this pass.
+     *
+     * @param class-string $type
+     */
+    public function readContext(string $type, self $provider): void
+    {
+        $this->contexts[$type] = $provider->id;
+    }
+
+    /**
+     * Records the contexts that the fiber provides in this pass.
+     *
+     * @param array<class-string, mixed> $values
+     * @param bool                       $changed whether they are not the values of the last time. They are also new
+     *                                            when the fiber provided nothing in the pass before
+     */
+    public function provide(array $values, bool $changed): void
+    {
+        $this->changesContext = $changed || $this->providedPass !== $this->pass - 1;
+        $this->provided = $values;
+        $this->providedPass = $this->pass;
+    }
+
+    /**
+     * @param list<string> $keys
+     */
+    public function broadcastOn(array $keys): void
+    {
+        $this->broadcast = $keys;
+    }
+
+    /**
+     * Adds an attribute of a persistent fiber to its element, until the next pass.
+     */
+    public function addPersistAttribute(Markup $attribute): void
+    {
+        $this->persist .= ' '.$attribute;
+    }
+
+    public function addFeed(FeedContent $content): FeedContent
+    {
+        return $this->feeds[$content->id] = $content;
+    }
+
+    /**
+     * @param list<FeedItem> $items
+     */
+    public function receiveFeedItems(array $items, string $scope): void
+    {
+        $this->feedItems = $items;
+        $this->feedScope = $scope;
     }
 
     public static function idOf(string $path): string
@@ -244,6 +430,22 @@ final class Fiber
     {
         $root = RootTag::find($html, $own);
         [$this->html, $this->rootTag] = null !== $root ? $root : [$html, null];
+    }
+
+    /**
+     * Sets the HTML of this pass without the content of the child fibers.
+     */
+    public function renderedOwn(string $own): void
+    {
+        $this->ownHtml[$this->pass] = $own;
+    }
+
+    /**
+     * The HTML without the content of the child fibers, of the last pass that rendered the fiber.
+     */
+    public function lastOwnHtml(): ?string
+    {
+        return $this->ownHtml[array_key_last($this->ownHtml) ?? 0] ?? null;
     }
 
     /**

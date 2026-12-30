@@ -48,7 +48,7 @@ final class SuspenseRenderer implements ComponentRenderer
     {
         $suspense = $fiber->instance;
         if (!$suspense instanceof Suspense) {
-            $suspense = $fiber->instance = new Suspense();
+            $suspense = $fiber->instantiate(new Suspense());
             if (null !== $fiber->restored) {
                 $this->state->restore($suspense, $fiber->restored);
             }

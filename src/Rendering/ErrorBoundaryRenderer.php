@@ -44,7 +44,7 @@ final class ErrorBoundaryRenderer implements ComponentRenderer
     {
         $boundary = $fiber->instance;
         if (!$boundary instanceof ErrorBoundary) {
-            $boundary = $fiber->instance = new ErrorBoundary();
+            $boundary = $fiber->instantiate(new ErrorBoundary());
         }
 
         $this->props->assign($boundary, $fiber->props, $slots);

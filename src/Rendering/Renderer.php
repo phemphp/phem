@@ -147,7 +147,7 @@ final class Renderer implements ResetInterface
 
         $this->within($tree, function () use ($tree, $fibers): void {
             foreach ($fibers as $fiber) {
-                $fiber->refreshed = $tree->refreshes($fiber);
+                $fiber->markRefreshed($tree->refreshes($fiber));
                 $this->renderFiber($tree, $fiber, $this->manifest->component($fiber->fqcn) ?? throw new PropError(\sprintf('Unknown component "%s".', $fiber->fqcn)));
             }
         }, $scope);
@@ -464,7 +464,7 @@ final class Renderer implements ResetInterface
             }
 
             if (null !== $tree && null !== $fiber) {
-                foreach (array_splice($fiber->children, $count) as $child) {
+                foreach ($fiber->removeChildrenAfter($count) as $child) {
                     $tree->drop($child);
                 }
             }
@@ -542,7 +542,7 @@ final class Renderer implements ResetInterface
 
         $content = new FeedContent($fiber->id.'-'.$feed->name, $feed, $fiber->fqcn, $tree->feedScope($fiber));
 
-        return $fiber->feeds[$content->id] = $content;
+        return $fiber->addFeed($content);
     }
 
     /**
@@ -681,19 +681,10 @@ final class Renderer implements ResetInterface
 
         // What the parent gave the fiber in the pass before, if the fiber got to that pass.
         $previous = $fiber->pass > 0 && $fiber->pass === $tree->pass - 1 ? $fiber->inputs() : null;
-        $fiber->parent = $parent;
-        $fiber->owner = $this->owner;
-        $fiber->depth = $this->depth + 2;
-        $fiber->props = $props;
-        $fiber->slots = $slots;
+        $fiber->attachTo($parent, $this->owner, $this->depth + 2);
         // A later render of the fiber alone gets the `loop` of now.
-        $fiber->caller = $this->loops->of($caller);
-
-        if (null !== $parent) {
-            $parent->children[] = $fiber;
-        }
-
-        $fiber->refreshed = $tree->refreshes($fiber);
+        $fiber->receive($props, $slots, $this->loops->of($caller));
+        $fiber->markRefreshed($tree->refreshes($fiber));
 
         // The browser cannot keep an element that it does not have (see TreeShape::withMissing()).
         if (null !== $this->scope && !$this->scope->renders($fiber, $previous) && !$tree->shape->isMissing($fiber->id)) {
@@ -703,21 +694,19 @@ final class Renderer implements ResetInterface
                 $this->holdRoot($tree, $fiber);
             } elseif ($tree->shape->has($fiber->id) && null === $tree->shape->hashOf($fiber->id)) {
                 // Around the root element in the last render (see TreeShape): so are its ancestors.
-                for ($p = $fiber; null !== $p; $p = $p->parent) {
-                    $p->holdsRoot = true;
-                }
+                $fiber->holdRoot();
             }
 
             return $root ? $this->rootElement->render($props, $tree->rootToken(), $fiber->wrapped()) : $fiber->output();
         }
 
         // This render uses the live `loop`: in Twig 4, `loop.changed()` compares with the last item.
-        [$kept, $fiber->caller] = [$fiber->caller, $caller];
+        $kept = $fiber->swapCaller($caller);
 
         try {
             $this->renderFiber($tree, $fiber, $def);
         } finally {
-            $fiber->caller = $kept;
+            $fiber->swapCaller($kept);
         }
 
         if ($tree->detached) {
@@ -758,7 +747,7 @@ final class Renderer implements ResetInterface
             $slots = $this->slots($fiber);
             $out = null !== $renderer ? $renderer->render($fiber, $slots) : ($slots['children'] ?? null);
             // After the render: the props of a class component are set.
-            $fiber->broadcast = $tree->detached ? [] : $this->broadcasts->ofFiber($fiber);
+            $fiber->broadcastOn($tree->detached ? [] : $this->broadcasts->ofFiber($fiber));
             // The markup is not rendered yet: the children read the contexts of this pass.
             $this->contexts->provide($fiber);
             $html = $this->markup->html($out, $this->pass(...));
@@ -772,7 +761,7 @@ final class Renderer implements ResetInterface
         $own = OwnHtml::of($html, $fiber->children);
         // The state of a persistent fiber (see PersistentLayout) and the broadcast keys are in the
         // hash of its own HTML: they are attributes of its element.
-        $fiber->ownHtml[$tree->pass] = $own.($this->persistent?->mark($tree, $fiber) ?? '').$fiber->broadcastAttribute();
+        $fiber->renderedOwn($own.($this->persistent?->mark($tree, $fiber) ?? '').$fiber->broadcastAttribute());
 
         if (null !== $fiber->instance) {
             $this->checkFeeds($fiber, $fiber->instance);
@@ -812,9 +801,7 @@ final class Renderer implements ResetInterface
     private function holdRoot(Tree $tree, Fiber $fiber): void
     {
         $tree->rootFiber = $fiber;
-        for ($p = $fiber->parent; null !== $p; $p = $p->parent) {
-            $p->holdsRoot = true;
-        }
+        $fiber->parent?->holdRoot();
     }
 
     private function renderer(ComponentDefinition $definition): ComponentRenderer

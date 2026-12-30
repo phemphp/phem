@@ -120,7 +120,7 @@ final class ListenerRounds
         foreach ($round->heard as $n => $heard) {
             foreach ($round->fibers as $id) {
                 $fiber = $tree->fiberById($id);
-                if (null === $fiber || $fiber->pass !== $tree->pass || $fiber->kept) {
+                if (null === $fiber || !$fiber->renderedIn($tree->pass)) {
                     continue;
                 }
 

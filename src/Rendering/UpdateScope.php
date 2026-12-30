@@ -39,7 +39,7 @@ final class UpdateScope implements RenderScope
 
     public function renders(Fiber $fiber, ?FiberInputs $previous): bool
     {
-        $fiber->propagated = false;
+        $fiber->markPropagated(false);
         if (isset($this->dirty[$fiber->id])
             || $fiber->refreshed
             || !$this->before->has($fiber->id)
@@ -51,7 +51,9 @@ final class UpdateScope implements RenderScope
             return true;
         }
 
-        return $fiber->propagated = $this->propagates($fiber);
+        $fiber->markPropagated($this->propagates($fiber));
+
+        return $fiber->propagated;
     }
 
     /**
@@ -59,18 +61,7 @@ final class UpdateScope implements RenderScope
      */
     private static function rendersNow(?Fiber $ancestor, Fiber $fiber): bool
     {
-        if (null === $ancestor) {
-            return false;
-        }
-
-        $pass = $fiber->parent->pass ?? null;
-        for ($p = $fiber->parent; null !== $p && $p->pass === $pass && !$p->kept; $p = $p->parent) {
-            if ($p === $ancestor) {
-                return true;
-            }
-        }
-
-        return false;
+        return null !== $ancestor && $fiber->hasRenderingAncestor(static fn (Fiber $f): bool => $f === $ancestor);
     }
 
     /**
@@ -80,14 +71,7 @@ final class UpdateScope implements RenderScope
      */
     private function isUnderMount(Fiber $fiber): bool
     {
-        $pass = $fiber->parent->pass ?? null;
-        for ($p = $fiber->parent; null !== $p && $p->pass === $pass && !$p->kept; $p = $p->parent) {
-            if ($this->metadata->mountsEachRender($p->fqcn)) {
-                return true;
-            }
-        }
-
-        return false;
+        return $fiber->hasRenderingAncestor(fn (Fiber $ancestor): bool => $this->metadata->mountsEachRender($ancestor->fqcn));
     }
 
     /**
@@ -95,17 +79,7 @@ final class UpdateScope implements RenderScope
      */
     private function propagates(Fiber $fiber): bool
     {
-        if (!$this->before->leadsToConsumer($fiber->id)) {
-            return false;
-        }
-
-        $pass = $fiber->parent->pass ?? null;
-        for ($p = $fiber->parent; null !== $p && $p->pass === $pass && !$p->kept; $p = $p->parent) {
-            if ($p->changesContext) {
-                return true;
-            }
-        }
-
-        return false;
+        return $this->before->leadsToConsumer($fiber->id)
+            && $fiber->hasRenderingAncestor(static fn (Fiber $ancestor): bool => $ancestor->changesContext);
     }
 }
