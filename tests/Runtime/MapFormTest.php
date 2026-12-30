@@ -14,6 +14,7 @@ declare(strict_types=1);
 namespace Phem\Tests\Runtime;
 
 use Phem\Argument\CallableArguments;
+use Phem\Argument\InputMapper;
 use Phem\Argument\MappedArgumentValueResolver;
 use Phem\Attribute\MapForm;
 use Phem\Attribute\MapUploadedFile;
@@ -43,6 +44,9 @@ use Symfony\Component\HttpKernel\Controller\ArgumentResolver;
 use Symfony\Component\HttpKernel\ControllerMetadata\ArgumentMetadata;
 use Symfony\Component\PropertyInfo\Extractor\ReflectionExtractor;
 use Symfony\Component\PropertyInfo\PropertyInfoExtractor;
+use Symfony\Component\Serializer\Attribute\DiscriminatorMap;
+use Symfony\Component\Serializer\Exception\NotNormalizableValueException;
+use Symfony\Component\Serializer\Mapping\ClassDiscriminatorFromClassMetadata;
 use Symfony\Component\Serializer\Mapping\Factory\ClassMetadataFactory;
 use Symfony\Component\Serializer\Mapping\Loader\AttributeLoader;
 use Symfony\Component\Serializer\Normalizer\ArrayDenormalizer;
@@ -225,6 +229,33 @@ final class MapFormTest extends TestCase
         }
     }
 
+    public function testAMissingOrUnknownTypeOfADiscriminatorMapIsAnErrorOfItsField(): void
+    {
+        foreach ([['number' => '4'], ['kind' => 'cash', 'number' => '4'], ['kind' => '', 'number' => '4']] as $form) {
+            try {
+                self::mapper()->map(new Event('submit', form: $form), self::argument('payment', FormPayment::class, new MapForm()));
+                self::fail(\sprintf('The form %s is valid.', json_encode($form)));
+            } catch (InvalidInput $e) {
+                self::assertSame(['kind' => 'This value is not valid.'], $e->errors);
+                self::assertInstanceOf(NotNormalizableValueException::class, $e->getPrevious());
+            }
+        }
+
+        $payment = self::mapper()->map(new Event('submit', form: ['kind' => 'card', 'number' => '4']), self::argument('payment', FormPayment::class, new MapForm()));
+        self::assertInstanceOf(FormCard::class, $payment);
+        self::assertSame('4', $payment->number);
+    }
+
+    public function testTheErrorOfADiscriminatorMapHasTheNameOfTheForm(): void
+    {
+        try {
+            self::mapper()->map(new Event('submit', form: ['pay[kind]' => 'cash']), self::argument('payment', FormPayment::class, new MapForm(name: 'pay')));
+            self::fail('The form is valid.');
+        } catch (InvalidInput $e) {
+            self::assertSame(['pay.kind' => 'This value is not valid.'], $e->errors);
+        }
+    }
+
     public function testACallInTheMarkupCanNotGiveAMapFormParameter(): void
     {
         $component = new MappedComponent();
@@ -306,9 +337,10 @@ final class MapFormTest extends TestCase
     private static function mapper(): FormMapper
     {
         $types = new PropertyInfoExtractor([], [new ReflectionExtractor()]);
-        $serializer = new Serializer([new BackedEnumNormalizer(), new DateTimeNormalizer(), new ArrayDenormalizer(), new ObjectNormalizer(new ClassMetadataFactory(new AttributeLoader()), propertyTypeExtractor: $types)]);
+        $metadata = new ClassMetadataFactory(new AttributeLoader());
+        $serializer = new Serializer([new BackedEnumNormalizer(), new DateTimeNormalizer(), new ArrayDenormalizer(), new ObjectNormalizer($metadata, propertyTypeExtractor: $types, classDiscriminatorResolver: new ClassDiscriminatorFromClassMetadata($metadata))]);
 
-        return new FormMapper($serializer, SymfonyValidation::createValidatorBuilder()->enableAttributeMapping()->getValidator());
+        return new FormMapper(new InputMapper($serializer, SymfonyValidation::createValidatorBuilder()->enableAttributeMapping()->getValidator()));
     }
 
     private static function argument(string $name, string $type, object $attribute): ArgumentMetadata
@@ -390,4 +422,14 @@ final class SilentForm
 
     #[Assert\NotBlank(message: 'Give a name.')]
     public string $name = 'x';
+}
+
+#[DiscriminatorMap(typeProperty: 'kind', mapping: ['card' => FormCard::class])]
+abstract class FormPayment
+{
+}
+
+final class FormCard extends FormPayment
+{
+    public string $number = '';
 }

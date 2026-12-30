@@ -23,10 +23,11 @@ namespace Phem\Form;
 final class InvalidInput extends \RuntimeException
 {
     /**
-     * @param non-empty-array<string, string> $errors the first error of each field
+     * @param non-empty-array<string, string> $errors   the first error of each field
+     * @param \Throwable|null                 $previous the error of the Serializer, for the log
      */
-    public function __construct(public readonly array $errors)
+    public function __construct(public readonly array $errors, ?\Throwable $previous = null)
     {
-        parent::__construct(\sprintf('The input of the event is not valid: %s', implode(' ', array_map(static fn (string $f, string $e): string => \sprintf('"%s": %s', $f, $e), array_keys($errors), $errors))));
+        parent::__construct(\sprintf('The input of the event is not valid: %s', implode(' ', array_map(static fn (string $f, string $e): string => \sprintf('"%s": %s', $f, $e), array_keys($errors), $errors))), previous: $previous);
     }
 }
