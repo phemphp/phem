@@ -5,6 +5,7 @@ import { nearestSnap, snapAfterDrag, snapPositions } from "./phem_snap.js"
 import { changeSource } from "./phem_source.js"
 import { onControl, swipe } from "./phem_swipe.js"
 import { PausableTimers } from "./phem_timers.js"
+import { clamp } from "./phem_layout.js"
 
 // The time (ms) after the last scroll before a scroll to a snap is at its end, in a browser with
 // no `scrollend` event.
@@ -623,8 +624,4 @@ function same(a, b) {
 
 function reducedMotion() {
   return globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true
-}
-
-function clamp(value, min, max) {
-  return Math.max(min, Math.min(value, max))
 }

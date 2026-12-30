@@ -2,6 +2,7 @@ import { Controller } from "@hotwired/stimulus"
 import { linkWhile } from "./phem_aria.js"
 import { ClientState } from "./phem_client_state.js"
 import { Triggers } from "./phem_triggers.js"
+import { setAttribute } from "./phem_layout.js"
 
 // The CSS variable of a panel that is a drawer now (see below).
 const DRAWER = "--phem-sidebar-drawer"
@@ -180,8 +181,8 @@ export default class PhemSidebarController extends Controller {
 
     for (const panel of this.panelTargets) {
       const collapsed = !this.openValue && !isDrawer(panel)
-      set(panel, "data-state", collapsed ? "collapsed" : "expanded")
-      set(panel, "data-collapsible", collapsed ? (panel.getAttribute("data-phem-sidebar-collapse") ?? "") : "")
+      setAttribute(panel, "data-state", collapsed ? "collapsed" : "expanded")
+      setAttribute(panel, "data-collapsible", collapsed ? (panel.getAttribute("data-phem-sidebar-collapse") ?? "") : "")
     }
 
     for (const dialog of this.dialogTargets) {
@@ -194,7 +195,7 @@ export default class PhemSidebarController extends Controller {
     const panel = this.dialogTargets[0] ?? this.panelTargets[0]
 
     for (const trigger of this.triggers.all) {
-      set(trigger, "aria-expanded", String(expanded))
+      setAttribute(trigger, "aria-expanded", String(expanded))
       linkWhile(trigger, "aria-controls", "ariaControlsElements", panel, true)
     }
   }
@@ -235,10 +236,6 @@ export default class PhemSidebarController extends Controller {
 
     return name === "role" && this.dialogTargets.includes(el)
   }
-}
-
-function set(el, name, value) {
-  if (el.getAttribute(name) !== value) el.setAttribute(name, value)
 }
 
 function isDrawer(panel) {

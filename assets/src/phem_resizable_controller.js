@@ -4,6 +4,7 @@ import { ClientState } from "./phem_client_state.js"
 import { realId } from "./phem_ids.js"
 import { isCollapsed, movePanels, panelLimits } from "./phem_panels.js"
 import { changeSource } from "./phem_source.js"
+import { setAttribute, setStyle } from "./phem_layout.js"
 
 // The attributes of a panel.
 const SIZE = "data-phem-resizable-size"
@@ -464,16 +465,16 @@ export default class PhemResizableController extends Controller {
       if (!handle.hasAttribute("tabindex") && !disabled) handle.setAttribute("tabindex", "0")
 
       // The line is across the direction of the panels.
-      set(handle, "aria-orientation", this.#vertical ? "horizontal" : "vertical")
+      setAttribute(handle, "aria-orientation", this.#vertical ? "horizontal" : "vertical")
       handle.toggleAttribute("data-dragging", this.drag?.handle === handle)
       handle.style.touchAction = "none"
       linkWhile(handle, "aria-controls", "ariaControlsElements", this.panels[index], index >= 0)
       if (total === 0 || index < 0 || index >= models.length - 1) continue
 
       const { min, max } = panelLimits(models, index)
-      set(handle, "aria-valuenow", String(Math.round((models[index].size / total) * 100)))
-      set(handle, "aria-valuemin", String(Math.round((min / total) * 100)))
-      set(handle, "aria-valuemax", String(Math.round((max / total) * 100)))
+      setAttribute(handle, "aria-valuenow", String(Math.round((models[index].size / total) * 100)))
+      setAttribute(handle, "aria-valuemin", String(Math.round((min / total) * 100)))
+      setAttribute(handle, "aria-valuemax", String(Math.round((max / total) * 100)))
     }
   }
 
@@ -612,14 +613,6 @@ export default class PhemResizableController extends Controller {
 
     return ["aria-valuenow", "aria-valuemin", "aria-valuemax"].includes(name) && this.handleTargets.includes(el)
   }
-}
-
-function set(el, name, value) {
-  if (el.getAttribute(name) !== value) el.setAttribute(name, value)
-}
-
-function setStyle(el, name, value) {
-  if (el.style.getPropertyValue(name) !== value) el.style.setProperty(name, value)
 }
 
 // The number and the unit of a size (`25%`, `240px`), or null for another text.

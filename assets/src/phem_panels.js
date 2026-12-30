@@ -11,6 +11,8 @@
 // its limit. A panel that collapses has no size between its `collapsed` size and its `min` size:
 // the line jumps over this gap when the pointer is past its middle.
 
+import { clamp } from "./phem_layout.js"
+
 // A smaller difference is an error of the floating point.
 const EPSILON = 0.001
 
@@ -106,7 +108,7 @@ function common(a, b) {
 
 // The amount of the list that is the nearest to `wanted`.
 function nearest(amounts, wanted, jump) {
-  const candidates = amounts.map(([from, to]) => Math.max(from, Math.min(to, wanted)))
+  const candidates = amounts.map(([from, to]) => clamp(wanted, from, to))
   const best = candidates.reduce((found, amount) => (Math.abs(amount - wanted) < Math.abs(found - wanted) ? amount : found), 0)
   if (best > EPSILON || wanted <= EPSILON || !jump) return best
 

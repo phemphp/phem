@@ -32,8 +32,6 @@ final class ImageTags
 {
     public const QUALITY = 75;
 
-    private const PROPS = ['src', 'alt', 'width', 'height', 'layout', 'sizes', 'quality', 'priority'];
-
     public function __construct(
         private readonly ImageAssets $assets = new ImageAssets(),
         private readonly Srcset $srcset = new Srcset(),
@@ -50,37 +48,10 @@ final class ImageTags
      */
     public function tag(array $props): ImageTag
     {
-        if ([] !== $unknown = array_diff(array_keys($props), self::PROPS)) {
-            throw new \InvalidArgumentException(\sprintf('An <Image> has no prop "%s": its props are %s. The other attributes go to the <img>.', implode('", "', $unknown), implode(', ', self::PROPS)));
-        }
-
-        $src = $props['src'] ?? null;
-        if (!\is_string($src) || '' === trim($src)) {
-            throw new \InvalidArgumentException(\sprintf('The "src" of an <Image> is the logical path of an asset or a URL, "%s" given.', get_debug_type($src)));
-        }
-
-        $alt = $props['alt'] ?? null;
-        if (!\is_string($alt)) {
-            throw new \InvalidArgumentException(\sprintf('The <Image> of "%s" needs an "alt" text: alt="" for a decorative image, "%s" given.', $src, get_debug_type($alt)));
-        }
-
-        $layout = self::layout($props['layout'] ?? null);
-        $quality = self::positive('quality', $props['quality'] ?? null) ?? $this->quality;
-        if ($quality > 100) {
-            throw new \InvalidArgumentException(\sprintf('The "quality" of an <Image> is from 1 to 100, %d given.', $quality));
-        }
-
-        $priority = $props['priority'] ?? false;
-        if (!\is_bool($priority)) {
-            throw new \InvalidArgumentException(\sprintf('The "priority" of an <Image> is a bool, "%s" given.', get_debug_type($priority)));
-        }
-
-        $sizes = $props['sizes'] ?? null;
-        if (null !== $sizes && !\is_string($sizes)) {
-            throw new \InvalidArgumentException(\sprintf('The "sizes" of an <Image> is a string, "%s" given.', get_debug_type($sizes)));
-        }
+        $props = ImageProps::of($props);
 
         // The URL and the size of the file.
+        $src = $props->src;
         $file = null;
         if (!self::isUrl($src)) {
             $asset = $this->assets->find($src) ?? throw new \LogicException(\sprintf('The image "%s" is not an asset of AssetMapper. Give the logical path of an asset (in a directory of framework.asset_mapper.paths), or a URL with "width" and "height".', $src));
@@ -91,59 +62,82 @@ final class ImageTags
         // A space ends a URL in a srcset and in a Link header.
         $src = self::encoded($src);
 
-        [$width, $height] = self::size($src, self::positive('width', $props['width'] ?? null), self::positive('height', $props['height'] ?? null), $file);
+        [$width, $height] = self::size($src, $props->width, $props->height, $file);
 
         // The copies at each width, when the URLs can resize the image.
-        $srcset = null;
+        $copies = $this->copies($src, $props, $width, $file);
         $url = $src;
-        if (null !== $this->urls && !self::isVector($src)) {
-            $widths = $this->srcset->widths($layout, $width, $file?->width);
-            $candidates = [];
-            foreach ($widths as $w) {
-                $candidate = $this->urls->url($src, $w, $quality);
-                if (null === $candidate) {
-                    $candidates = [];
-                    break;
-                }
-
-                $candidates[$w] = self::encoded($candidate);
-            }
-
-            if ([] !== $candidates) {
-                $srcset = implode(', ', array_map(static fn (int $w, string $candidate): string => $candidate.' '.$w.'w', array_keys($candidates), $candidates));
-                $sizes ??= $this->srcset->sizes($layout, $width);
-                // The copy at the width, or the largest copy: for the full width of the screen, or
-                // when the file is smaller than the width.
-                $url = $candidates[ImageLayout::FullWidth !== $layout && isset($candidates[$width]) ? $width : max($widths)];
-            }
+        if ([] !== $copies) {
+            // The copy at the width, or the largest copy: for the full width of the screen, or
+            // when the file is smaller than the width.
+            $url = $copies[ImageLayout::FullWidth !== $props->layout && isset($copies[$width]) ? $width : max(array_keys($copies))];
         }
 
         $attributes = array_filter([
             'src' => $url,
-            'srcset' => $srcset,
-            'sizes' => null !== $srcset ? $sizes : null,
-            'alt' => $alt,
+            'srcset' => [] !== $copies ? self::srcset($copies) : null,
+            'sizes' => [] !== $copies ? $props->sizes ?? $this->srcset->sizes($props->layout, $width) : null,
+            'alt' => $props->alt,
             'width' => (string) $width,
             'height' => (string) $height,
-            'loading' => $priority ? 'eager' : 'lazy',
-            'fetchpriority' => $priority ? 'high' : null,
+            'loading' => $props->priority ? 'eager' : 'lazy',
+            'fetchpriority' => $props->priority ? 'high' : null,
             'decoding' => 'async',
         ], static fn (?string $value): bool => null !== $value);
 
-        if (!$priority || self::isInline($src)) {
-            return new ImageTag($attributes);
+        return new ImageTag($attributes, $props->priority && !self::isInline($src) ? self::preload($attributes) : null);
+    }
+
+    /**
+     * The URL of the copy at each width of the Srcset, by width. Empty when the image has only one
+     * file.
+     *
+     * @return array<int, string>
+     */
+    private function copies(string $src, ImageProps $props, int $width, ?ImageSize $file): array
+    {
+        if (null === $this->urls || self::isVector($src)) {
+            return [];
         }
 
-        $preload = array_filter([
+        $copies = [];
+        foreach ($this->srcset->widths($props->layout, $width, $file?->width) as $w) {
+            $url = $this->urls->url($src, $w, $props->quality ?? $this->quality);
+            if (null === $url) {
+                return [];
+            }
+
+            $copies[$w] = self::encoded($url);
+        }
+
+        return $copies;
+    }
+
+    /**
+     * @param non-empty-array<int, string> $copies the URLs, by width
+     */
+    private static function srcset(array $copies): string
+    {
+        return implode(', ', array_map(static fn (int $width, string $url): string => $url.' '.$width.'w', array_keys($copies), $copies));
+    }
+
+    /**
+     * The attributes of the `<link rel="preload">` of an `<img>`.
+     *
+     * @param array<string, string> $attributes the attributes of the `<img>`
+     *
+     * @return array<string, string>
+     */
+    private static function preload(array $attributes): array
+    {
+        return array_filter([
             'rel' => 'preload',
             'as' => 'image',
-            'href' => $url,
+            'href' => $attributes['src'],
             'imagesrcset' => $attributes['srcset'] ?? null,
             'imagesizes' => $attributes['sizes'] ?? null,
             'fetchpriority' => 'high',
         ], static fn (?string $value): bool => null !== $value);
-
-        return new ImageTag($attributes, $preload);
     }
 
     /**
@@ -192,35 +186,5 @@ final class ImageTags
             null !== $file => [$file->width, $file->height],
             default => throw new \LogicException(\sprintf('The <Image> of "%s" needs a "width" and a "height": Phem reads the size only from the file of an AssetMapper asset (JPEG, PNG, GIF, WebP, AVIF or SVG).', $src)),
         };
-    }
-
-    private static function layout(mixed $layout): ImageLayout
-    {
-        if (null === $layout || $layout instanceof ImageLayout) {
-            return $layout ?? ImageLayout::Constrained;
-        }
-
-        return (\is_string($layout) ? ImageLayout::tryFrom($layout) : null)
-            ?? throw new \InvalidArgumentException(\sprintf('The "layout" of an <Image> is "constrained", "fixed" or "full-width": "%s" given.', \is_scalar($layout) ? $layout : get_debug_type($layout)));
-    }
-
-    /**
-     * A positive integer prop, or null.
-     */
-    private static function positive(string $name, mixed $value): ?int
-    {
-        if (null === $value) {
-            return null;
-        }
-
-        if (\is_string($value) && 1 === preg_match('/^\d+$/', $value)) {
-            $value = (int) $value;
-        }
-
-        if (!\is_int($value) || $value < 1) {
-            throw new \InvalidArgumentException(\sprintf('The "%s" of an <Image> is a positive integer, %s given.', $name, \is_scalar($value) ? '"'.$value.'"' : '"'.get_debug_type($value).'"'));
-        }
-
-        return $value;
     }
 }
