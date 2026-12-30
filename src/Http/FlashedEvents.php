@@ -256,9 +256,6 @@ final class FlashedEvents
     }
 
     /**
-     * The path of the cookie: the base path of the application.
-     */
-    /**
      * The cookie that tells the next request to read the session (see take()).
      */
     private static function cookie(Request $request): Cookie
@@ -272,6 +269,9 @@ final class FlashedEvents
             ->withSameSite(Cookie::SAMESITE_LAX);
     }
 
+    /**
+     * The path of the cookie: the base path of the application.
+     */
     private static function path(Request $request): string
     {
         return '' === $request->getBasePath() ? '/' : $request->getBasePath().'/';

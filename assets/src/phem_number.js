@@ -31,6 +31,9 @@ export function clean(value) {
   return Number.parseFloat(value.toPrecision(12))
 }
 
+// The value between `min` and `max`. When `max` is less than `min`, it is `max`: a thumb of a slider
+// with no space for the steps between its thumbs stays at the end of the track. The clamp() of
+// phem_layout.js gives `min`.
 export function clamp(value, min, max) {
   return Math.min(max, Math.max(min, value))
 }

@@ -1,5 +1,6 @@
 import { Controller } from "@hotwired/stimulus"
 import { ClientState } from "./phem_client_state.js"
+import { clamp, setStyle } from "./phem_layout.js"
 
 // The time (ms) after the last scroll before `data-scrolling` goes, in a browser with no
 // `scrollend` event.
@@ -500,12 +501,3 @@ function toggleAll(el, state) {
   }
 }
 
-// Sets a CSS property only when it changes: a write of the same value does not start a new
-// style computation.
-function setStyle(el, name, value) {
-  if (el.style.getPropertyValue(name) !== value) el.style.setProperty(name, value)
-}
-
-function clamp(value, min, max) {
-  return Math.max(min, Math.min(value, max))
-}

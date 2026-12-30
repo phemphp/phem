@@ -7,6 +7,8 @@
 // - phem_controller.js has the modules that only the `phem` controller needs, and phem_shared.js the
 //   ones that the other controllers need too. Each page loads both. A controller must work with no
 //   `phem` controller and must not start Turbo, so phem_shared.js does not import Turbo.
+// - phem_shared.js also has the small helpers of many controllers (HELPERS): a file for them would be
+//   one more request.
 // - A module that only an `import()` loads (src/phem_on_demand.js) is a file: a page loads it when it
 //   needs it.
 // - Another module goes into the file that uses it. A module that many files use is a file: it
@@ -26,6 +28,10 @@ const TURBO = "@hotwired/turbo"
 
 // The modules that an app imports (docs/agents-in-the-page.md).
 const PUBLIC_MODULES = ["phem_agent", "phem_agent_members", "phem_source"]
+
+// The small helpers of many controllers, in phem_shared.js. The `phem` controller does not need them,
+// so each page pays for them: only a few lines go here.
+const HELPERS = ["phem_layout"]
 
 // AssetMapper before its JavaScriptImportScanner finds an import with a regular expression: a
 // space after `import`, no `$` in the names, and no `export … from`. It does not give the final
@@ -68,11 +74,12 @@ function modulesOf(id, getModuleInfo, seen = new Set()) {
 }
 
 // The file of each module that the `phem` controller needs: CORE, or SHARED when another entry needs
-// the module too.
+// the module too. And SHARED for the helpers.
 function coreFiles(entries, getModuleInfo) {
   const modules = (name) => modulesOf(join(SRC, `${name}.js`), getModuleInfo)
   const others = new Set(entries.filter((name) => name !== CORE).flatMap((name) => [...modules(name)]))
   const files = new Map([...modules(CORE)].map((id) => [id, others.has(id) ? SHARED : CORE]))
+  for (const name of HELPERS) files.set(join(SRC, `${name}.js`), SHARED)
 
   for (const [id, file] of files) {
     if (file === SHARED && getModuleInfo(id).importedIds.includes(TURBO)) {

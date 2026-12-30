@@ -1,6 +1,7 @@
 import { Controller } from "@hotwired/stimulus"
 import { ClientState } from "./phem_client_state.js"
 import { changeSource } from "./phem_source.js"
+import { clamp, setAttribute } from "./phem_layout.js"
 
 // The distance (px) from the row to the popup.
 const OFFSET = 8
@@ -212,7 +213,7 @@ export default class PhemChartController extends Controller {
     const plot = this.#plot
     if (!plot) return
 
-    if (this.hasPopupTarget) set(plot, "tabindex", "0")
+    if (this.hasPopupTarget) setAttribute(plot, "tabindex", "0")
     else plot.removeAttribute("tabindex")
 
     const index = this.indexValue
@@ -279,7 +280,6 @@ export default class PhemChartController extends Controller {
     const before = cursor.left - OFFSET - width
     const left = this.#rtl ? (before < frame.left ? after : before) : after + width > frame.right ? before : after
 
-    const clamp = (value, start, end) => Math.max(start, Math.min(value, end))
     const px = (value) => `${Math.round(value)}px`
     popup.style.translate = `${px(clamp(left, frame.left, frame.right - width) - origin.left)} ${px(clamp(at.y - height / 2, frame.top, frame.bottom - height) - origin.top)}`
   }
@@ -320,10 +320,6 @@ const labelOf = (row) => row?.querySelector("th")?.textContent.trim() ?? null
 function place(el, x, y) {
   el.style.setProperty("--chart-x", `${x}%`)
   el.style.setProperty("--chart-y", `${y}%`)
-}
-
-function set(el, name, value) {
-  if (el.getAttribute(name) !== value) el.setAttribute(name, value)
 }
 
 // A write of the same text is a change for the morph and for a screen reader.

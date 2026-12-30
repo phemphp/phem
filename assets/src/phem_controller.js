@@ -43,6 +43,7 @@ import { fiberOf, joinAnswers, joinRequest, Loads } from "./phem_loads.js"
 // The answer of a #[Streamed] handler (see Phem\Http\EventStream).
 import { IdleTimeout, isEventStream, readFrames } from "./phem_event_stream.js"
 import { FIBER, keptRun, missingComponents } from "./phem_shape.js"
+import { withoutHash } from "./phem_url.js"
 
 const TEXT_INPUTS = new Set(["text", "search", "email", "url", "tel", "password", "number", "date", "time", "datetime-local", "month", "week", "color", "range"])
 
@@ -184,13 +185,6 @@ function isCancelled(job) {
 // The error of an event that waited for the connection when its page left: the offline queue
 // keeps it for the next load of the page.
 class PageLeft extends Error {}
-
-// A URL with no fragment: the key of the events of a page in the offline queue.
-function withoutHash(href) {
-  const url = new URL(href, window.location.href)
-  url.hash = ""
-  return url.href
-}
 
 // The attribute of the streams of a root while the page has a second root (a page in a modal
 // route, see phem_modal_route.js): the root finds their targets in its own element.

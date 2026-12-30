@@ -2,6 +2,7 @@ import { Controller } from "@hotwired/stimulus"
 import { BROWSER_EVENTS } from "./phem_browser_events.js"
 import { ClientState } from "./phem_client_state.js"
 import { atEnd, keyOf, position, restore } from "./phem_scroll.js"
+import { setStyle } from "./phem_layout.js"
 
 // A part of a pixel does not count as content out of the view.
 const EDGE = 2
@@ -519,8 +520,4 @@ function decode(hash) {
   } catch {
     return hash
   }
-}
-
-function setStyle(el, name, value) {
-  if (el.style.getPropertyValue(name) !== value) el.style.setProperty(name, value)
 }

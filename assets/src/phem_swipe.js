@@ -1,5 +1,6 @@
 import { INTERACTIVE, noClick } from "./phem_press.js"
 import { scrolls } from "./phem_scroll.js"
+import { clamp } from "./phem_layout.js"
 
 // The swipe of a part with the pointer: a toast (`phem-toast`) and a drawer (`phem-dialog` with
 // its `swipeDirection` value).
@@ -239,7 +240,7 @@ export function swipeable(popup, { direction, open = () => popup.open, close, sn
         // A snap drawer opens to its full size, then resists.
         if (at < 0 && opens) at = -Math.sqrt(-at)
 
-        const value = size > from ? Math.max(0, Math.min(1, (at - from) / (size - from))) : 0
+        const value = size > from ? clamp((at - from) / (size - from), 0, 1) : 0
         popup.setAttribute("data-swiping", "")
         popup.style.setProperty(`--drawer-swipe-movement-${axis}`, `${Math.round((at - from) * sign)}px`)
         popup.style.setProperty("--drawer-swipe-progress", String(value))
@@ -249,7 +250,7 @@ export function swipeable(popup, { direction, open = () => popup.open, close, sn
         const distance = movement[axis] * sign
         const at = from + distance
         popup.removeAttribute("data-swiping")
-        popup.style.setProperty("--drawer-swipe-strength", String(Math.max(0.1, Math.min(1, 1 - Math.abs(speed) / 4))))
+        popup.style.setProperty("--drawer-swipe-strength", String(clamp(1 - Math.abs(speed) / 4, 0.1, 1)))
 
         const to = offsets.length > 0 ? snapTarget(offsets, size, from, at, distance, speed, snap.sequential?.() ?? false) : (distance >= size / 2 || speed >= SPEED ? size : 0)
         if (to >= size) {
@@ -316,7 +317,7 @@ export function swipeOpenable(area, { direction, isOpen, open, close, popup, pro
         if (!el) return
 
         el.removeAttribute("data-swiping")
-        el.style.setProperty("--drawer-swipe-strength", String(Math.max(0.1, Math.min(1, 1 - Math.abs(speed) / 4))))
+        el.style.setProperty("--drawer-swipe-strength", String(clamp(1 - Math.abs(speed) / 4, 0.1, 1)))
         if (distance >= size / 2 || speed >= SPEED) {
           unswipe(el, { strength: true })
           progress(0)

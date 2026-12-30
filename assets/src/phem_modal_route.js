@@ -41,6 +41,7 @@ import { dialogScrollLock } from "./phem_modal.js"
 import { activateScripts } from "./phem_scripts.js"
 import { ROOT } from "./phem_find.js"
 import { DIALOG, MODAL_HEADER } from "./phem_modal_links.js"
+import { withoutHash } from "./phem_url.js"
 
 const URL_VALUE = "data-phem-url-value"
 // The stylesheets and the styles of the page in the modal that the document did not have.
@@ -82,13 +83,6 @@ let loading = null
 // The key of a history entry of Turbo.
 function entryKey(state) {
   return state?.turbo?.restorationIdentifier ?? ""
-}
-
-// A URL with no fragment.
-function withoutHash(href) {
-  const url = new URL(href, window.location.href)
-  url.hash = ""
-  return url.href
 }
 
 // Whether the browser shows the page of the open modal, maybe with another fragment.

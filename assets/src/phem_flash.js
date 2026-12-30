@@ -11,6 +11,8 @@
 // kept events: the visit of the redirect did not render a phem root (it was canceled, it was a
 // download, or it only changed the hash), so the events must not show on a later page.
 
+import { withoutHash } from "./phem_url.js"
+
 const KEY = "phem:flash"
 
 // An entry older than this is from a visit that failed: it is dropped.
@@ -69,17 +71,6 @@ function peekEntry() {
     return json === null ? null : JSON.parse(json)
   } catch {
     return null
-  }
-}
-
-function withoutHash(url) {
-  try {
-    const parsed = new URL(url, window.location.href)
-    parsed.hash = ""
-
-    return parsed.href
-  } catch {
-    return url
   }
 }
 

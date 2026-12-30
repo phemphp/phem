@@ -46,6 +46,8 @@
 // the updates during this move. The morph resets the `style` attribute: the controllers
 // call the update again after it.
 
+import { clamp, setAttribute } from "./phem_layout.js"
+
 const SIDES = new Set(["top", "bottom", "left", "right", "inline-start", "inline-end"])
 const ALIGNS = new Set(["start", "center", "end"])
 const OPPOSITE = { top: "bottom", bottom: "top", left: "right", right: "left", "inline-start": "inline-end", "inline-end": "inline-start" }
@@ -377,7 +379,7 @@ function flipAlign(a, size, view, pad, physical, align, sideOffset, alignOffset,
 // popup), the origin is on the edge of the anchor, not at `sideOffset` from the popup.
 function origin(a, size, x, y, physical, sideOffset, { arrowPadding, sideShift }) {
   // The center of the anchor, in the popup: an arrow there would not leave the popup.
-  const keep = (at, length) => Math.round(Math.min(Math.max(at, arrowPadding), Math.max(arrowPadding, length - arrowPadding)))
+  const keep = (at, length) => Math.round(clamp(at, arrowPadding, length - arrowPadding))
   const cx = `${keep(a.left + a.width / 2 - x, size.width)}px`
   const cy = `${keep(a.top + a.height / 2 - y, size.height)}px`
 
@@ -417,13 +419,4 @@ function physicalSide(side, rtl) {
 
 function isVertical(physical) {
   return physical === "top" || physical === "bottom"
-}
-
-// A popup that is larger than the viewport starts at its start edge.
-function clamp(value, min, max) {
-  return Math.max(min, Math.min(value, Math.max(min, max)))
-}
-
-function setAttribute(el, name, value) {
-  if (el.getAttribute(name) !== value) el.setAttribute(name, value)
 }

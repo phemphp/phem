@@ -11,6 +11,7 @@ import { hide, render, show } from "./phem_transition.js"
 import { link } from "./phem_aria.js"
 import { isComposing } from "./phem_keys.js"
 import { changeSource } from "./phem_source.js"
+import { clamp } from "./phem_layout.js"
 
 // A release of the pointer on an item selects it after a drag from the trigger: a move of this
 // distance (px), or a press of this time (ms).
@@ -1150,10 +1151,6 @@ function frameOf(popup) {
   const style = getComputedStyle(popup)
 
   return ["paddingTop", "paddingBottom", "borderTopWidth", "borderBottomWidth"].reduce((sum, name) => sum + (parseFloat(style[name]) || 0), 0)
-}
-
-function clamp(value, min, max) {
-  return Math.max(min, Math.min(value, Math.max(min, max)))
 }
 
 // The attributes that the controller gave: a value that goes back to false removes them, and an

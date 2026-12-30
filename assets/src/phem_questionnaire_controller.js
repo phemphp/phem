@@ -4,6 +4,7 @@ import { takesText } from "./phem_fields.js"
 import { isComposing } from "./phem_keys.js"
 import { changeSource } from "./phem_source.js"
 import { customValidityOf, focusControl, isFilled, isInvalid } from "./phem_validation.js"
+import { setAttribute } from "./phem_layout.js"
 
 // The attributes of the state, by the part that has them.
 const ROOT_ATTRIBUTES = new Set(["data-current", "data-count"])
@@ -731,10 +732,6 @@ function describe(el, attribute, property, parts) {
   if (linked.length === parts.length && parts.every((part, i) => linked[i] === part)) return
 
   el[property] = parts.length > 0 ? parts : null
-}
-
-function setAttribute(el, name, value) {
-  if (el.getAttribute(name) !== String(value)) el.setAttribute(name, value)
 }
 
 function setText(el, text) {

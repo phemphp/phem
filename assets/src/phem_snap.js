@@ -4,6 +4,8 @@
 //     const positions = snapPositions(items, view, max, "center")
 //     const index = nearestSnap(positions, viewport.scrollLeft)
 
+import { clamp } from "./phem_layout.js"
+
 // The speed (px/ms) of a fast release of a drag: it goes to the next snap in its direction.
 const SPEED = 0.5
 
@@ -58,8 +60,4 @@ export function snapAfterDrag(positions, position, speed = 0, from = nearestSnap
   const next = speed > 0 ? Math.max(nearest, from + 1) : Math.min(nearest, from - 1)
 
   return clamp(next, 0, positions.length - 1)
-}
-
-function clamp(value, min, max) {
-  return Math.max(min, Math.min(value, max))
 }
