@@ -19,6 +19,7 @@ use Phem\Event;
 use Phem\Http\EventRequest;
 use Phem\Http\FeedStreams;
 use Phem\Listener\HeardEvents;
+use Phem\Rendering\EventInput;
 use Phem\Rendering\EventOutcome;
 use Phem\Rendering\EventRenderer;
 use Phem\Rendering\FeedItem;
@@ -202,14 +203,13 @@ final class ComponentDriver implements Driver, StreamDriver, HearingDriver
             $this->heard?->disarm();
             $this->toHear = [];
 
-            $eventRequest = EventRequest::of($request, $event);
             $prepared = null;
 
             try {
-                $event = static fn (): Event => Event::fromArray($event, $uploads->files);
+                $input = new EventInput($tree, $this->dispatcher, static fn (): Event => Event::fromArray($event, $uploads->files), $handlers, $bound, $stale, EventRequest::of($request, $event));
                 $prepared = null !== $call
-                    ? $this->events->prepareCall($tree, $this->callOf($call, $request), $bound, $this->dispatcher, $event, $stale, $eventRequest)
-                    : $this->events->prepare($tree, $handlers, $bound, $this->dispatcher, $event, $stale, $eventRequest);
+                    ? $this->events->prepareCall($input, $this->callOf($call, $request))
+                    : $this->events->prepare($input);
                 $outcome = $prepared instanceof EventOutcome ? $prepared : $this->events->finish($prepared, $this->stream);
             } catch (StreamClosed) {
                 return EventResult::closed($this->chunks());
@@ -226,14 +226,14 @@ final class ComponentDriver implements Driver, StreamDriver, HearingDriver
                 return EventResult::closed($this->chunks());
             }
 
-            return $this->answer($request, $tree, $outcome)->withChunks($this->chunks());
+            return $this->answer($request, $outcome)->withChunks($this->chunks());
         });
     }
 
     /**
      * The answer of an event that ran: a reload, a redirect, or the components to morph.
      */
-    private function answer(Request $request, Tree $tree, EventOutcome $outcome): EventResult
+    private function answer(Request $request, EventOutcome $outcome): EventResult
     {
         if ($outcome->reload) {
             return EventResult::reload();
@@ -254,14 +254,14 @@ final class ComponentDriver implements Driver, StreamDriver, HearingDriver
         }
 
         // The state of the last round of listeners (see Phem\Listener\ListenerRounds).
-        $this->tree = $outcome->last($tree);
+        $this->tree = $outcome->last();
         $this->save($request);
-        $this->url = UrlQuery::merge($this->url, $this->query->ofAll($outcome->trees($tree))['values']);
+        $this->url = UrlQuery::merge($this->url, $this->query->ofAll($outcome->trees())['values']);
 
         // The morphs of each round, in their order: a later round morphs a fiber again.
         $updates = [];
         $streams = '';
-        foreach ($outcome->trees($tree) as $round) {
+        foreach ($outcome->trees() as $round) {
             foreach ($round->changedFibers() as $fiber) {
                 $updates[] = [$fiber->id, $fiber->wrapped()];
             }

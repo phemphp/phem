@@ -70,6 +70,6 @@ final class LoadJoiner
         $scope = new UpdateScope(array_fill_keys(array_keys($dirty), true), $tree->shape, $this->inputs, $this->metadata);
         $this->renderer->rerender($tree, Fiber::outermost($dirty), $scope);
 
-        return EventOutcome::rendered();
+        return EventOutcome::rendered($tree);
     }
 }

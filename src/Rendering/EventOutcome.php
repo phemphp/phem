@@ -20,7 +20,7 @@ use Symfony\Component\HttpFoundation\RedirectResponse;
 /**
  * The end of an event (see EventRenderer): the page must load again, the handler redirects,
  * or the tree rendered again. After the rounds of listeners (see Phem\Listener\ListenerRounds),
- * it has the tree of each round after the first one.
+ * it has the tree of each round too.
  *
  * @internal
  */
@@ -31,24 +31,24 @@ final class EventOutcome
      * @param bool             $clearFiles whether a handler took the files of the form
      * @param string|null      $html       the HTML of the page, after a render of the full page
      * @param StaleState|null  $stale      the state that does not fit its class, for a reload
-     * @param list<Tree>       $rounds     the trees of the rounds of listeners, in their order
+     * @param list<Tree>       $trees      the tree of the event, then the trees of its rounds of listeners. None when the page did not render
      * @param list<ThenCall>   $calls      the methods that run after the event (see Phem\Reply::then())
      * @param bool             $async      whether an #[Async] handler ran: the page did not render again
      * @param bool             $dropped    whether the page does not have the component of a call, or the boundary of a load, any more
      * @param list<HeardEvent> $heard      the events that the handlers and the listeners dispatched
      */
     private function __construct(
-        public readonly bool $reload = false,
-        public readonly ?RedirectResponse $redirect = null,
-        public readonly array $warnings = [],
-        public readonly bool $clearFiles = false,
-        public readonly ?string $html = null,
-        public readonly ?StaleState $stale = null,
-        public readonly array $rounds = [],
-        public readonly array $calls = [],
-        public readonly bool $async = false,
-        public readonly bool $dropped = false,
-        public readonly array $heard = [],
+        public private(set) bool $reload = false,
+        public private(set) ?RedirectResponse $redirect = null,
+        public private(set) array $warnings = [],
+        public private(set) bool $clearFiles = false,
+        public private(set) ?string $html = null,
+        public private(set) ?StaleState $stale = null,
+        private array $trees = [],
+        public private(set) array $calls = [],
+        public private(set) bool $async = false,
+        public private(set) bool $dropped = false,
+        public private(set) array $heard = [],
     ) {
     }
 
@@ -72,9 +72,9 @@ final class EventOutcome
      * @param string|null    $html  the HTML of the page, after a render of the full page
      * @param list<ThenCall> $calls
      */
-    public static function rendered(bool $clearFiles = false, ?string $html = null, array $calls = []): self
+    public static function rendered(Tree $tree, bool $clearFiles = false, ?string $html = null, array $calls = []): self
     {
-        return new self(clearFiles: $clearFiles, html: $html, calls: $calls);
+        return new self(clearFiles: $clearFiles, html: $html, trees: [$tree], calls: $calls);
     }
 
     /**
@@ -98,15 +98,21 @@ final class EventOutcome
 
     /**
      * The outcome after one more round of listeners: a reload or a redirect of the round ends the
-     * event, a render adds the tree of the round.
+     * event, a render adds its tree.
      */
-    public function then(Tree $tree, self $next): self
+    public function then(self $next): self
     {
         if ($next->reload || null !== $next->redirect) {
             return $next;
         }
 
-        return new self(clearFiles: $this->clearFiles || $next->clearFiles, html: $next->html ?? $this->html, rounds: [...$this->rounds, $tree], calls: [...$this->calls, ...$next->calls]);
+        $outcome = clone $this;
+        $outcome->clearFiles = $this->clearFiles || $next->clearFiles;
+        $outcome->html = $next->html ?? $this->html;
+        $outcome->trees = [...$this->trees, ...$next->trees];
+        $outcome->calls = [...$this->calls, ...$next->calls];
+
+        return $outcome;
     }
 
     /**
@@ -120,7 +126,10 @@ final class EventOutcome
             return $this;
         }
 
-        return new self($this->reload, $this->redirect, $this->warnings, $this->clearFiles, $this->html, $this->stale, $this->rounds, $this->calls, $this->async, $this->dropped, $heard);
+        $outcome = clone $this;
+        $outcome->heard = $heard;
+
+        return $outcome;
     }
 
     /**
@@ -134,7 +143,10 @@ final class EventOutcome
             return $this;
         }
 
-        return new self($this->reload, $this->redirect, $warnings, $this->clearFiles, $this->html, $this->stale, $this->rounds, $this->calls, $this->async, $this->dropped, $this->heard);
+        $outcome = clone $this;
+        $outcome->warnings = $warnings;
+
+        return $outcome;
     }
 
     /**
@@ -142,17 +154,29 @@ final class EventOutcome
      * its round (see Tree::changedFibers()).
      *
      * @return non-empty-list<Tree>
+     *
+     * @throws \LogicException when the page did not render
      */
-    public function trees(Tree $first): array
+    public function trees(): array
     {
-        return [$first, ...$this->rounds];
+        return [] !== $this->trees ? $this->trees : throw new \LogicException('An event that did not render the page has no tree.');
+    }
+
+    /**
+     * The tree of the event, before its rounds of listeners.
+     */
+    public function first(): Tree
+    {
+        return $this->trees()[0];
     }
 
     /**
      * The tree of the page at the end of the event: its state goes to the browser.
      */
-    public function last(Tree $first): Tree
+    public function last(): Tree
     {
-        return $this->rounds[\count($this->rounds) - 1] ?? $first;
+        $trees = $this->trees();
+
+        return $trees[\count($trees) - 1];
     }
 }

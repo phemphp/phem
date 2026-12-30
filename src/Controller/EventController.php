@@ -35,6 +35,7 @@ use Phem\Http\TurboStreams;
 use Phem\Listener\HeardEvent;
 use Phem\Metadata\ComponentMetadata;
 use Phem\Path\PathResolver;
+use Phem\Rendering\EventInput;
 use Phem\Rendering\EventOutcome;
 use Phem\Rendering\EventRenderer;
 use Phem\Rendering\Fiber;
@@ -239,11 +240,11 @@ final class EventController
         $streams = false;
         try {
             $event = static fn (): Event => Event::fromArray($payload->event, $uploads->files);
-            $eventRequest = EventRequest::of($request, $payload->event);
+            $input = new EventInput($tree, $this->dispatcher, $event, $payload->handlers, $payload->bound, $payload->stale, EventRequest::of($request, $payload->event), null !== $hot);
             $prepared = match (true) {
-                null !== $joined => $this->events->join($tree, $joined, $this->dispatcher, $payload->stale),
-                null !== $call => $this->events->prepareCall($tree, $call, $payload->bound, $this->dispatcher, $event, $payload->stale, $eventRequest),
-                default => $this->events->prepare($tree, $payload->handlers, $payload->bound, $this->dispatcher, $event, $payload->stale, $eventRequest, null !== $hot),
+                null !== $joined => $this->events->join($input, $joined),
+                null !== $call => $this->events->prepareCall($input, $call),
+                default => $this->events->prepare($input),
             };
             $outcome = $prepared instanceof PreparedEvent ? $this->notStarted($payload, $prepared) : $prepared;
             if (null === $outcome && $prepared->streams()) {
@@ -292,9 +293,9 @@ final class EventController
         }
 
         // A new access token for the hub, before the old one expires (see Subscription).
-        $this->subscription?->renew($page, $state->values, $request, $this->subscription->rendered($state->subscribed, ...$outcome->trees($tree)), $props);
+        $this->subscription?->renew($page, $state->values, $request, $this->subscription->rendered($state->subscribed, ...$outcome->trees()), $props);
 
-        $data = $this->rendered($request, $payload, $tree, $state, $page, $json, $outcome, $hot);
+        $data = $this->rendered($request, $payload, $state, $page, $json, $outcome, $hot);
         if (null !== $joined) {
             // The content of the other boundaries of the load does not go in the page.
             $data['joined'] = $joined->boundaries;
@@ -427,15 +428,14 @@ final class EventController
      */
     private function stream(Request $request, EventPayload $payload, PageState $state, string $page, string $json, array $props, PreparedEvent $prepared, \Closure $end): StreamedResponse
     {
-        $tree = $prepared->tree;
         $async = $prepared->async;
         if (null !== $async) {
             $this->session->beforeHeaders($request);
         } else {
-            $this->subscription?->renew($page, $state->values, $request, $this->subscription->rendered($state->subscribed, $tree), $props);
+            $this->subscription?->renew($page, $state->values, $request, $this->subscription->rendered($state->subscribed, $prepared->input->tree), $props);
         }
 
-        $run = function (StreamOutput $output) use ($request, $payload, $tree, $state, $page, $json, $prepared, $async): array {
+        $run = function (StreamOutput $output) use ($request, $payload, $state, $page, $json, $prepared, $async): array {
             $handlers = fn (): EventOutcome => $this->events->finish($prepared, $output);
 
             try {
@@ -461,7 +461,7 @@ final class EventController
                 return $this->ofAsync($request, $payload, $state, $page, $outcome);
             }
 
-            return $this->rendered($request, $payload, $tree, $state, $page, $json, $outcome);
+            return $this->rendered($request, $payload, $state, $page, $json, $outcome);
         };
 
         $response = $this->eventStream->response($request, $run, $end);
@@ -481,22 +481,23 @@ final class EventController
      *
      * @return array<string, mixed>
      */
-    private function rendered(Request $request, EventPayload $payload, Tree $tree, PageState $state, string $page, string $json, EventOutcome $outcome, ?HotRefresh $hot = null): array
+    private function rendered(Request $request, EventPayload $payload, PageState $state, string $page, string $json, EventOutcome $outcome, ?HotRefresh $hot = null): array
     {
-        $last = $outcome->last($tree);
+        $first = $outcome->first();
+        $last = $outcome->last();
         [$next, $signature] = $this->codec->encode($this->state->snapshot($last, $state->subscribed)->toArray(), $page, $request);
         $this->limit->check($next, $last);
 
         // The next event can send only the signature (see StateCache).
         $this->cache->save($signature, $next);
 
-        $query = $this->url->ofAll($outcome->trees($tree));
+        $query = $this->url->ofAll($outcome->trees());
         // Only the entries of the state that changed: the browser has the state of this event.
         $changes = (object) StateJson::changes($json, $next);
         // The morphs go first: a feed stream can change an element of a morph (see FeedStreams).
         $streams = '';
-        foreach ($outcome->trees($tree) as $round) {
-            $streams .= $this->streams->updates($round, $tree->shape, $payload->changesFields()).$this->feeds->of($round);
+        foreach ($outcome->trees() as $round) {
+            $streams .= $this->streams->updates($round, $first->shape, $payload->changesFields()).$this->feeds->of($round);
         }
 
         $data = ['streams' => $streams, 'changes' => $changes, 'signature' => $signature, 'query' => ['values' => (object) $query['values'], 'push' => $query['push']], 'events' => $this->browserEvents($request, $payload->isByUser())];
@@ -509,7 +510,7 @@ final class EventController
 
             if ($this->sender->refreshes()) {
                 $rendered = [];
-                foreach ($outcome->trees($tree) as $round) {
+                foreach ($outcome->trees() as $round) {
                     $rendered += array_fill_keys(array_map(static fn (Fiber $f): string => $f->id, $round->rendered()), true);
                 }
 
@@ -525,7 +526,7 @@ final class EventController
 
         if (null !== $hot) {
             // The document around the root element, when it changed (see HotDocument).
-            $data += $hot->answer($outcome->html, $tree->rootToken(), $payload->document);
+            $data += $hot->answer($outcome->html, $first->rootToken(), $payload->document);
         }
 
         if ([] !== $outcome->calls) {

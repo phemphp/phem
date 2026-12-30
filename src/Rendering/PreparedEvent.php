@@ -14,8 +14,6 @@ declare(strict_types=1);
 namespace Phem\Rendering;
 
 use Phem\Attribute\Async;
-use Phem\BrowserEventDispatcher;
-use Phem\Event;
 use Symfony\Component\HttpFoundation\Request;
 
 /**
@@ -33,8 +31,6 @@ final class PreparedEvent
      * @param array<string, array<string, object>> $objects  the objects of the state, to see a change in place (see StateCopies)
      * @param array<string, true>                  $touched  the ids of the fibers with a bound value
      * @param bool                                 $scoped   false when the first pass rendered the full page
-     * @param \Closure(): Event                    $event    makes the event that the handlers get
-     * @param bool                                 $full     render the full page after the handlers (a hot refresh)
      * @param int                                  $keep     the browser events of the rounds before, which stay (see Phem\Listener\ListenerRounds)
      * @param array<string, Request>               $requests handler id => its own request (the event of a listener)
      * @param bool                                 $headers  whether the response sent its headers before the handlers of an earlier round
@@ -42,17 +38,13 @@ final class PreparedEvent
      * @param bool                                 $late     whether the first pass ran after a handler changed the data (a round of listeners)
      */
     public function __construct(
-        public readonly Tree $tree,
+        public readonly EventInput $input,
         public readonly array $closures,
         public readonly array $streamed,
         public readonly array $before,
         public readonly array $objects,
         public readonly array $touched,
         public readonly bool $scoped,
-        public readonly BrowserEventDispatcher $dispatcher,
-        public readonly \Closure $event,
-        public readonly ?Request $request,
-        public readonly bool $full = false,
         public readonly int $keep = 0,
         public readonly array $requests = [],
         public readonly bool $headers = false,
