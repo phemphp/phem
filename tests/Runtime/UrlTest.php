@@ -207,8 +207,10 @@ final class UrlTest extends TestCase
     #[DataProvider('conversions')]
     public function testConvertsAQueryValue(string $property, mixed $value, mixed $expected): void
     {
-        self::assertTrue(UrlQuery::convert((new \ReflectionProperty(self::class, $property))->getType(), $value, $out));
-        self::assertSame($expected, $out);
+        $converted = UrlQuery::convert((new \ReflectionProperty(self::class, $property))->getType(), $value);
+
+        self::assertNotNull($converted);
+        self::assertSame($expected, $converted->value);
     }
 
     /** @return iterable<string, array{string, mixed, mixed}> */
@@ -224,14 +226,14 @@ final class UrlTest extends TestCase
 
     public function testRejectsAQueryValueThatDoesNotFit(): void
     {
-        self::assertFalse(UrlQuery::convert((new \ReflectionProperty(self::class, 'bool'))->getType(), 'yes'));
-        self::assertFalse(UrlQuery::convert((new \ReflectionProperty(self::class, 'bool'))->getType(), ['1']));
-        self::assertFalse(UrlQuery::convert((new \ReflectionProperty(self::class, 'int'))->getType(), ['k' => '1']));
-        self::assertFalse(UrlQuery::convert((new \ReflectionProperty(self::class, 'string'))->getType(), "\xFF"));
-        self::assertFalse(UrlQuery::convert((new \ReflectionProperty(self::class, 'float'))->getType(), '1e999'));
-        self::assertFalse(UrlQuery::convert((new \ReflectionProperty(self::class, 'float'))->getType(), \INF));
-        self::assertFalse(UrlQuery::convert((new \ReflectionProperty(self::class, 'list'))->getType(), ["\xFF" => 'a']));
-        self::assertFalse(UrlQuery::convert((new \ReflectionProperty(self::class, 'mixed'))->getType(), ['a' => \NAN]));
+        self::assertNull(UrlQuery::convert((new \ReflectionProperty(self::class, 'bool'))->getType(), 'yes'));
+        self::assertNull(UrlQuery::convert((new \ReflectionProperty(self::class, 'bool'))->getType(), ['1']));
+        self::assertNull(UrlQuery::convert((new \ReflectionProperty(self::class, 'int'))->getType(), ['k' => '1']));
+        self::assertNull(UrlQuery::convert((new \ReflectionProperty(self::class, 'string'))->getType(), "\xFF"));
+        self::assertNull(UrlQuery::convert((new \ReflectionProperty(self::class, 'float'))->getType(), '1e999'));
+        self::assertNull(UrlQuery::convert((new \ReflectionProperty(self::class, 'float'))->getType(), \INF));
+        self::assertNull(UrlQuery::convert((new \ReflectionProperty(self::class, 'list'))->getType(), ["\xFF" => 'a']));
+        self::assertNull(UrlQuery::convert((new \ReflectionProperty(self::class, 'mixed'))->getType(), ['a' => \NAN]));
     }
 
     /**

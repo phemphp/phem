@@ -13,7 +13,6 @@ declare(strict_types=1);
 
 namespace Phem\State;
 
-use Phem\Binding\EnumCase;
 use Phem\Metadata\ComponentMetadata;
 use Phem\Rendering\Tree;
 use Symfony\Component\Serializer\Exception\ExceptionInterface;
@@ -59,23 +58,19 @@ final class BoundValues
                 }
 
                 $current = $property->isInitialized($instance) ? $property->getValue($instance) : null;
-                if ([] === $path) {
-                    $fits = $this->convertTo($property->getType(), $value, $converted, $current);
-                    if ($fits) {
-                        $property->setValue($instance, $converted);
-                    }
-                } else {
-                    // Only a property of a class keeps objects (see StateObjects): an object in
-                    // an array is not a value of the state.
-                    $objects = null !== StateObjects::classOf($property->getType());
-                    $fits = false;
-                    if ($property->isInitialized($instance) && $this->set($current, $path, $value, $objects, $changed)) {
-                        $property->setValue($instance, $changed);
-                        $fits = true;
-                    }
+                // Only a property of a class keeps objects (see StateObjects): an object in an
+                // array is not a value of the state.
+                $converted = match (true) {
+                    [] === $path => $this->toProperty($property->getType(), $value, $current),
+                    $property->isInitialized($instance) => $this->at($current, $path, $value, null !== StateObjects::classOf($property->getType())),
+                    default => null,
+                };
+
+                if (null !== $converted) {
+                    $property->setValue($instance, $converted->value);
                 }
 
-                $applied[$id][implode('.', [$name, ...$path])] = $fits;
+                $applied[$id][implode('.', [$name, ...$path])] = null !== $converted;
             }
         }
 
@@ -83,120 +78,21 @@ final class BoundValues
     }
 
     /**
-     * Converts a value of the browser to the type of a current value, for a value in an array:
-     * a string, an int, a float, a bool, or a backed enum. A null takes any value of the browser.
-     *
-     * @param-out mixed $out
-     */
-    public static function convertLike(mixed $current, mixed $value, mixed &$out = null): bool
-    {
-        if (!self::isBrowserValue($value)) {
-            return false;
-        }
-
-        if (null === $current) {
-            $out = $value;
-
-            return true;
-        }
-
-        if (!\is_array($current)) {
-            $type = self::typeOf($current);
-
-            return null !== $type && self::toType($type, $value, $out);
-        }
-
-        if (!\is_array($value)) {
-            return false;
-        }
-
-        $types = array_unique(array_map(self::typeOf(...), $current));
-        $type = 1 === \count($types) ? reset($types) : null;
-
-        $items = [];
-        foreach ($value as $item) {
-            if (null !== $type && !self::toType($type, $item, $item)) {
-                return false;
-            }
-
-            $items[] = $item;
-        }
-
-        $out = $items;
-
-        return true;
-    }
-
-    /**
-     * Converts a value of the browser to a type: a string, a bool, a list of strings, or null.
-     *
-     * @param-out mixed $out
-     */
-    public static function convert(?\ReflectionType $type, mixed $value, mixed &$out = null): bool
-    {
-        if (!self::isBrowserValue($value)) {
-            return false;
-        }
-
-        if (null === $type) {
-            $out = $value;
-
-            return true;
-        }
-
-        $types = match (true) {
-            $type instanceof \ReflectionNamedType => [$type],
-            $type instanceof \ReflectionUnionType => $type->getTypes(),
-            default => [],
-        };
-
-        $names = [];
-        foreach ($types as $t) {
-            if ($t instanceof \ReflectionNamedType) {
-                $names[] = $t->getName();
-            }
-        }
-
-        if ($type->allowsNull() && !\in_array('null', $names, true)) {
-            $names[] = 'null';
-        }
-
-        // An empty field is null for a nullable property that does not take a string.
-        if ('' === $value && \in_array('null', $names, true) && !array_intersect($names, ['string', 'mixed'])) {
-            $out = null;
-
-            return true;
-        }
-
-        // The type of the value first (`int|string` keeps "3" a string), then a conversion.
-        foreach ([true, false] as $exact) {
-            foreach ($names as $name) {
-                if (self::to($name, $value, $exact, $out)) {
-                    return true;
-                }
-            }
-        }
-
-        return false;
-    }
-
-    /**
-     * Converts a value of the browser to a declared type, as convert(). A class that the
+     * Converts a value of the browser to a declared type (see ValueConverter). A class that the
      * Serializer makes (a date, see StateObjects) gets the object of the value.
      *
      * @param mixed $current the current value of the property
-     *
-     * @param-out mixed $out
      */
-    private function convertTo(?\ReflectionType $type, mixed $value, mixed &$out = null, mixed $current = null): bool
+    private function toProperty(?\ReflectionType $type, mixed $value, mixed $current): ?ConvertedValue
     {
-        if (self::convert($type, $value, $out)) {
-            return true;
+        $converted = ValueConverter::to($type, $value);
+        if (null !== $converted) {
+            return $converted;
         }
 
         $class = StateObjects::classOf($type);
         if (!\is_scalar($value) || null === $class) {
-            return false;
+            return null;
         }
 
         // The text of a date has the format of the type of its input (see Attributes::bindValue()):
@@ -207,47 +103,40 @@ final class BoundValues
         $context = ['datetime_format' => null] + ($current instanceof \DateTimeInterface ? ['datetime_timezone' => $current->getTimezone()] : []);
 
         try {
-            $out = $this->objects->fromState($class, $value, $context);
+            return new ConvertedValue($this->objects->fromState($class, $value, $context));
         } catch (ExceptionInterface|\TypeError|\ValueError) {
-            return false;
+            return null;
         }
-
-        return true;
     }
 
     /**
      * Sets a value of the browser at a path: at a key that an array has, or at a property of an
      * object that can be written (see writable()).
      *
-     * @param list<int|string> $path
-     * @param bool             $objects whether the path can go into an object
+     * @param non-empty-list<int|string> $path
+     * @param bool                       $objects whether the path can go into an object
      *
-     * @param-out mixed $out the changed array or object
+     * @return ConvertedValue|null the changed array or object, or null when the value does not fit
      */
-    private function set(mixed $target, array $path, mixed $value, bool $objects, mixed &$out = null): bool
+    private function at(mixed $target, array $path, mixed $value, bool $objects): ?ConvertedValue
     {
         $key = array_shift($path);
-        if (null === $key) {
-            return false;
-        }
-
         if (\is_object($target)) {
-            return $objects && $this->setProperty($target, (string) $key, $path, $value, $out);
+            return $objects ? $this->atProperty($target, (string) $key, $path, $value) : null;
         }
 
         if (!\is_array($target) || !\array_key_exists($key, $target)) {
-            return false;
+            return null;
         }
 
-        $ok = [] === $path ? self::convertLike($target[$key], $value, $converted) : $this->set($target[$key], $path, $value, $objects, $converted);
-        if (!$ok) {
-            return false;
+        $converted = [] === $path ? ValueConverter::like($target[$key], $value) : $this->at($target[$key], $path, $value, $objects);
+        if (null === $converted) {
+            return null;
         }
 
-        $target[$key] = $converted;
-        $out = $target;
+        $target[$key] = $converted->value;
 
-        return true;
+        return new ConvertedValue($target);
     }
 
     /**
@@ -255,32 +144,28 @@ final class BoundValues
      * changes in place (see StateCopies).
      *
      * @param list<int|string> $path
-     *
-     * @param-out mixed $out the changed object
      */
-    private function setProperty(object $object, string $name, array $path, mixed $value, mixed &$out = null): bool
+    private function atProperty(object $object, string $name, array $path, mixed $value): ?ConvertedValue
     {
         $property = self::writable($object, $name);
         if (null === $property) {
-            return false;
+            return null;
         }
 
         $current = $property->isInitialized($object) ? $property->getValue($object) : null;
-        $converted = null;
-        if ([] === $path) {
-            $ok = $this->convertTo($property->getType(), $value, $converted, $current);
-        } else {
-            $ok = $property->isInitialized($object) && $this->set($current, $path, $value, true, $converted);
+        $converted = match (true) {
+            [] === $path => $this->toProperty($property->getType(), $value, $current),
+            $property->isInitialized($object) => $this->at($current, $path, $value, true),
+            default => null,
+        };
+
+        if (null === $converted) {
+            return null;
         }
 
-        if (!$ok) {
-            return false;
-        }
+        $property->setValue($object, $converted->value);
 
-        $property->setValue($object, $converted);
-        $out = $object;
-
-        return true;
+        return new ConvertedValue($object);
     }
 
     /**
@@ -298,108 +183,5 @@ final class BoundValues
         }
 
         return $property->isVirtual() && !$property->hasHook(\PropertyHookType::Set) ? null : $property;
-    }
-
-    /**
-     * The type of a value in an array, for convertLike().
-     */
-    private static function typeOf(mixed $value): ?string
-    {
-        return match (true) {
-            $value instanceof \BackedEnum => $value::class,
-            \is_string($value) => 'string',
-            \is_int($value) => 'int',
-            \is_float($value) => 'float',
-            \is_bool($value) => 'bool',
-            default => null,
-        };
-    }
-
-    /**
-     * The value as a type: the type of the value first, then a conversion.
-     *
-     * @param-out mixed $out
-     */
-    private static function toType(string $type, mixed $value, mixed &$out): bool
-    {
-        return self::to($type, $value, true, $out) || self::to($type, $value, false, $out);
-    }
-
-    /**
-     * @param-out mixed $out
-     */
-    private static function to(string $type, mixed $value, bool $exact, mixed &$out): bool
-    {
-        $ok = match ($type) {
-            'mixed' => self::isJson($value),
-            'null' => null === $value,
-            'string' => (\is_string($value) && mb_check_encoding($value, 'UTF-8')) || (!$exact && (\is_int($value) || \is_float($value))),
-            'bool' => \is_bool($value),
-            'true' => true === $value,
-            'false' => false === $value,
-            'int' => \is_int($value) || (!$exact && \is_string($value) && 1 === preg_match('/\A-?\d{1,18}\z/', $value)),
-            'float' => (\is_float($value) && is_finite($value)) || (!$exact && (\is_int($value) || (\is_string($value) && 1 === preg_match('/\A-?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?\z/', $value) && is_finite((float) $value)))),
-            'array', 'iterable' => \is_array($value) && self::isJson($value),
-            default => false,
-        };
-
-        if ($ok) {
-            $out = match ($type) {
-                'string' => \is_scalar($value) ? (string) $value : $value,
-                'int' => \is_string($value) ? (int) $value : $value,
-                'float' => \is_string($value) || \is_int($value) ? (float) $value : $value,
-                default => $value,
-            };
-
-            return true;
-        }
-
-        if ($exact || !is_subclass_of($type, \BackedEnum::class) || (!\is_string($value) && !\is_int($value))) {
-            return false;
-        }
-
-        $out = EnumCase::from($type, $value);
-
-        return null !== $out;
-    }
-
-    /**
-     * A value that the state can keep: text in UTF-8 and finite numbers, also in the keys and the
-     * values of an array. The JSON of the state has no other (`?q=%FF`, `1e999`).
-     */
-    private static function isJson(mixed $value): bool
-    {
-        if (\is_string($value)) {
-            return mb_check_encoding($value, 'UTF-8');
-        }
-
-        if (\is_float($value)) {
-            return is_finite($value);
-        }
-
-        if (!\is_array($value)) {
-            return true;
-        }
-
-        foreach ($value as $key => $item) {
-            if (!self::isJson($key) || !self::isJson($item)) {
-                return false;
-            }
-        }
-
-        return true;
-    }
-
-    /**
-     * A value that a form field gives: a scalar, null, or a list of strings (`<select multiple>`,
-     * checkboxes).
-     */
-    private static function isBrowserValue(mixed $value): bool
-    {
-        if (\is_array($value)) {
-            return array_is_list($value) && array_all($value, static fn (mixed $v): bool => \is_string($v));
-        }
-
-        return null === $value || \is_scalar($value);
     }
 }
