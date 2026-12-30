@@ -8,6 +8,10 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- Fix: a `#[MapForm]` form whose class has a `#[DiscriminatorMap]` failed with a 500 when the type was missing or
+  unknown. Now the handler does not run, and the type field shows "This value is not valid.", as for the other invalid
+  values. See "Map a Form to an Object" in `docs/forms.md`.
+
 ## 0.42.0 (2026-12-29)
 
 - An `#[Async, Streamed]` handler can use the session. Before, the handler failed with an error, because PHP does not

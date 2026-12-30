@@ -84,6 +84,19 @@ The Serializer converts submitted strings to integers, floats, booleans, dates a
 
 Dates accept several input formats, including `2026-12-24`, `2026-12-24T09:30`, `2026-12` and `2026-W52`. To require a specific format, set `serializationContext: ['datetime_format' => 'Y-m-d']` or use `#[Context]` on the property.
 
+The parameter can also be an abstract class with a `#[DiscriminatorMap]`, so one field chooses the class. A missing or unknown type is an error of that field, like any other invalid value.
+
+```php
+use Symfony\Component\Serializer\Attribute\DiscriminatorMap;
+
+#[DiscriminatorMap(typeProperty: 'kind', mapping: ['card' => CardPayment::class, 'transfer' => TransferPayment::class])]
+abstract class Payment
+{
+}
+```
+
+With `#[MapForm] Payment $payment`, a form that sends `kind=card` gives the handler a `CardPayment`. A form that sends `kind=cash` doesn't run the handler, and `validation.error('kind')` is “This value is not valid.”
+
 > [!WARNING]
 > Map the form to a dedicated class (a DTO). The browser can submit fields you didn't display. Mapping directly to `Product` could let a user set `price=0`. Copy only the allowed values to the entity in your handler.
 

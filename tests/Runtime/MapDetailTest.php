@@ -14,6 +14,7 @@ declare(strict_types=1);
 namespace Phem\Tests\Runtime;
 
 use Phem\Argument\CallableArguments;
+use Phem\Argument\InputMapper;
 use Phem\Argument\MappedArgumentValueResolver;
 use Phem\Attribute\MapDetail;
 use Phem\Attribute\State;
@@ -266,7 +267,7 @@ final class MapDetailTest extends TestCase
         $metadata = new ClassMetadataFactory(new AttributeLoader());
         $serializer = new Serializer([new BackedEnumNormalizer(), new DateTimeNormalizer(), new ArrayDenormalizer(), new ObjectNormalizer($metadata, propertyTypeExtractor: $types, classDiscriminatorResolver: new ClassDiscriminatorFromClassMetadata($metadata))]);
 
-        return new DetailMapper($serializer, SymfonyValidation::createValidatorBuilder()->enableAttributeMapping()->getValidator());
+        return new DetailMapper(new InputMapper($serializer, SymfonyValidation::createValidatorBuilder()->enableAttributeMapping()->getValidator()));
     }
 
     /** The mapped_arguments middleware and the resolver with the same mapper, as the services. */
