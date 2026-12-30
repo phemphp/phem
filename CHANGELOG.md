@@ -13,6 +13,9 @@ that break the code of an application start with **Breaking**.
 - Fix: a `#[MapForm]` form whose class has a `#[DiscriminatorMap]` failed with a 500 when the type was missing or
   unknown. Now the handler does not run, and the type field shows "This value is not valid.", as for the other invalid
   values. See "Map a Form to an Object" in `docs/forms.md`.
+- Fix: `symfony serve` starts `phemc watch` in new Symfony 8.2 apps too. These apps already have a `.symfony.local.yaml`,
+  so Flex skipped the one of the Phem recipe. The recipe now adds the `phemc` worker to the file. In an app that has Phem
+  already, add the worker yourself. See "Start the Watcher With the Server" in `docs/installation.md`.
 
 ## 0.42.0 (2026-12-29)
 

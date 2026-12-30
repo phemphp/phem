@@ -18,7 +18,7 @@ The Flex recipe and `PhemBundle` set up the app for you.
 |---|---|
 | `config/bundles.php` | Flex enables `PhemBundle`. |
 | `src/Ui/` | `HomePage.phem` serves `/`. `Layout/Document.phem` wraps each page. |
-| `.symfony.local.yaml` | `symfony serve` starts `phemc watch src`. If your app already had this file, [add the worker yourself](#start-the-watcher-with-the-server). |
+| `.symfony.local.yaml` | `symfony serve` [starts `phemc watch src`](#start-the-watcher-with-the-server). |
 | `assets/controllers.json` | The [Phem controller](#client-assets) sends events to Symfony and updates the page. |
 | `config/routes.yaml` | `routing.controllers` also loads [page routes](pages.md#load-the-routes-of-the-pages). |
 | `config/preload.php` | [OPcache can preload compiled components](deployment.md#turn-on-the-opcache-preload) in production. |
@@ -27,13 +27,15 @@ On first use, `vendor/bin/phemc` downloads [the compiler](#the-phemc-binary). By
 
 ## Start the Watcher With the Server
 
-Flex doesn't change a `.symfony.local.yaml` that your app already has, and new Symfony 8.2 apps have one. Check that it starts `phemc`, or your `.phem` files won't compile when you save:
+Flex adds a `phemc` worker to `.symfony.local.yaml`, and creates the file if your app doesn't have one. With this worker, `symfony serve` also compiles your `.phem` files when you save them:
 
 ```yaml title=".symfony.local.yaml"
 workers:
     phemc:
         cmd: ['vendor/bin/phemc', 'watch', 'src']
 ```
+
+Add the worker yourself if your file has no `workers:` key, or if you installed Phem before its recipe could change an existing file. `composer recipes:update` doesn't add it.
 
 Without the Symfony CLI, run `vendor/bin/phemc watch src` next to your server.
 

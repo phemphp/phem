@@ -2,7 +2,7 @@
 
 Edit a `.phem` file and save it. The browser shows the change while keeping the current count, open panels and text you've typed.
 
-Hot reload requires debug mode and `phemc watch`. In the [starter app](quickstart.md), `composer dev` and `symfony serve` both start the watcher. In another app, [add it to `.symfony.local.yaml`](installation.md#start-the-watcher-with-the-server).
+Hot reload requires debug mode and `phemc watch`. In the [starter app](quickstart.md), `composer dev` and `symfony serve` both start the watcher. In another app, `symfony serve` starts it when [`.symfony.local.yaml` has the `phemc` worker](installation.md#start-the-watcher-with-the-server).
 
 ## Save and See the Change
 

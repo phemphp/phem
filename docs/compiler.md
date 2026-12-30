@@ -124,7 +124,7 @@ It takes the `phemc build` options (`--out`, `--php`, `--no-warmup`, `--no-xdebu
 
 With PHP-FPM or the Symfony local web server, you don't need `--exec`: the next request picks up the new build. FrankenPHP's worker mode keeps the old components in memory, so pass the server command to `--exec`: the watcher restarts it when a PHP class or a Twig template changes too.
 
-The `phem/phem` Flex recipe creates a `.symfony.local.yaml` with `phemc watch`, so `symfony serve` runs it as a worker. If your app already has this file, [add the worker yourself](installation.md#start-the-watcher-with-the-server). Run `symfony server:log` to see its diagnostics:
+The `phem/phem` Flex recipe [adds `phemc watch` to `.symfony.local.yaml`](installation.md#start-the-watcher-with-the-server), so `symfony serve` runs it as a worker. Run `symfony server:log` to see its diagnostics:
 
 ```yaml
 workers:
