@@ -14,8 +14,6 @@ declare(strict_types=1);
 namespace Phem\Handler;
 
 use Phem\Attribute\MapForm;
-use Phem\Event;
-use Phem\Reply;
 use Symfony\Component\HttpKernel\Attribute\MapQueryString;
 use Symfony\Component\HttpKernel\Attribute\MapRequestPayload;
 use Symfony\Component\HttpKernel\Attribute\MapUploadedFile;
@@ -36,16 +34,12 @@ final class PayloadAttributeMiddleware implements HandlerMiddleware
         MapQueryString::class => MapForm::class,
     ];
 
-    public function __construct(private readonly HandlerAttributes $attributes = new HandlerAttributes())
+    public function handle(HandlerCall $call, \Closure $next): mixed
     {
-    }
-
-    public function handle(\Closure $handler, Event $event, Reply $reply, \Closure $next): mixed
-    {
-        foreach ($this->attributes->arguments($handler) as $argument) {
+        foreach ($call->parameters() as $argument) {
             foreach (self::ATTRIBUTES as $symfony => $phem) {
                 if ([] !== $argument->getAttributesOfType($symfony)) {
-                    throw new \LogicException(\sprintf('The parameter $%s of "%s" has the Symfony attribute #[%s]: a handler gets no request payload. Use %s.', $argument->getName(), self::nameOf($handler), new \ReflectionClass($symfony)->getShortName(), $phem));
+                    throw new \LogicException(\sprintf('The parameter $%s of "%s" has the Symfony attribute #[%s]: a handler gets no request payload. Use %s.', $argument->getName(), self::nameOf($call), new \ReflectionClass($symfony)->getShortName(), $phem));
                 }
             }
         }
@@ -53,11 +47,10 @@ final class PayloadAttributeMiddleware implements HandlerMiddleware
         return $next();
     }
 
-    private static function nameOf(\Closure $handler): string
+    private static function nameOf(HandlerCall $call): string
     {
-        $function = new \ReflectionFunction($handler);
-        $class = $function->getClosureScopeClass();
+        $method = $call->method();
 
-        return null !== $class && $class->hasMethod($function->getName()) ? $class->name.'::'.$function->getName().'()' : $function->getName().'()';
+        return (null !== $method ? $method->class.'::'.$method->name : $call->function->getName()).'()';
     }
 }

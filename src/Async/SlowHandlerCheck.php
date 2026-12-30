@@ -13,10 +13,8 @@ declare(strict_types=1);
 
 namespace Phem\Async;
 
-use Phem\Event;
+use Phem\Handler\HandlerCall;
 use Phem\Handler\HandlerMiddleware;
-use Phem\Handler\HandlerName;
-use Phem\Reply;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Contracts\Service\ResetInterface;
@@ -45,19 +43,19 @@ final class SlowHandlerCheck implements HandlerMiddleware, ResetInterface
     ) {
     }
 
-    public function handle(\Closure $handler, Event $event, Reply $reply, \Closure $next): mixed
+    public function handle(HandlerCall $call, \Closure $next): mixed
     {
         $start = hrtime(true);
         $result = $next();
         $time = (hrtime(true) - $start) / 1e6;
 
         // After a redirect, the page has no other event to answer.
-        if ($time < $this->threshold || $result instanceof RedirectResponse || $this->async->has($handler)) {
+        if ($time < $this->threshold || $result instanceof RedirectResponse || $this->async->has($call->handler)) {
             return $result;
         }
 
-        $name = HandlerName::of(new \ReflectionFunction($handler));
-        $fix = $this->async->accepts($handler)
+        $name = $call->name();
+        $fix = $this->async->accepts($call->handler)
             ? 'Add #[Async] to it, and change the state in a method that it starts with $reply->then()'
             : 'Move the slow work to an #[Async] method of a class component, and start it with $reply->then()';
         $warning = \sprintf('%s took %d ms, and the page answers no other event during that time. %s. See %s', $name, $time, $fix, self::DOCS);

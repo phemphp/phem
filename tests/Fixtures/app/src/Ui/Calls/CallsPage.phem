@@ -9,7 +9,7 @@ use Phem\Tests\Fixtures\{Rows, Scientist, Size};
 
 use function App\Ui\Layout\Document;
 
-// Handler calls with arguments: `onClick={{ remove(scientist) }}` (tests/Runtime/HandlerCallTest.php).
+// Handler calls with arguments: `onClick={{ remove(scientist) }}` (tests/Runtime/MarkupCallTest.php).
 #[Page('/calls')]
 final class CallsPage
 {

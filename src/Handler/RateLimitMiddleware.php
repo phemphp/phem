@@ -13,8 +13,6 @@ declare(strict_types=1);
 
 namespace Phem\Handler;
 
-use Phem\Event;
-use Phem\Reply;
 use Symfony\Component\ExpressionLanguage\Expression;
 use Symfony\Component\ExpressionLanguage\ExpressionLanguage;
 use Symfony\Component\HttpFoundation\RequestStack;
@@ -28,7 +26,7 @@ use Symfony\Contracts\Service\ServiceProviderInterface;
  * method (`#[RateLimit('phem_search')] public function search(): void`). A closure in `render()`
  * has no method, so it has no limit of its own.
  */
-final class RateLimitMiddleware implements HandlerCallMiddleware
+final class RateLimitMiddleware implements HandlerMiddleware
 {
     /**
      * @param ServiceProviderInterface<RateLimiterFactoryInterface> $limiters
@@ -37,27 +35,19 @@ final class RateLimitMiddleware implements HandlerCallMiddleware
         private readonly ServiceProviderInterface $limiters,
         private readonly ?ExpressionLanguage $expressionLanguage = null,
         private readonly ?RequestStack $requests = null,
-        private readonly HandlerAttributes $attributes = new HandlerAttributes(),
     ) {
     }
 
-    public function handle(\Closure $handler, Event $event, Reply $reply, \Closure $next): mixed
+    public function handle(HandlerCall $call, \Closure $next): mixed
     {
-        return $this->handleCall($handler, [], $event, $reply, $next);
-    }
-
-    public function handleCall(\Closure $handler, array $arguments, Event $event, Reply $reply, \Closure $next): mixed
-    {
-        $function = new \ReflectionFunction($handler);
-        $class = $function->getClosureScopeClass();
-        if (null === $class || !$class->hasMethod($function->getName())) {
+        $method = $call->method();
+        if (null === $method) {
             return $next();
         }
 
-        $method = $class->getMethod($function->getName());
-        $context = HandlerContext::of($handler, $arguments, $this->requests?->getCurrentRequest());
+        $context = HandlerContext::of($call, $this->requests?->getCurrentRequest());
 
-        foreach ($this->attributes->of($handler, RateLimit::class) as $attribute) {
+        foreach ($call->attributes(RateLimit::class) as $attribute) {
             if (null !== $context->request && $attribute->methods && !\in_array($context->request->getMethod(), $attribute->methods, true)) {
                 continue;
             }

@@ -13,9 +13,7 @@ declare(strict_types=1);
 
 namespace Phem\Handler;
 
-use Phem\Event;
 use Phem\RedirectTo;
-use Phem\Reply;
 use Phem\Routing\PageUrlGenerator;
 
 /**
@@ -29,7 +27,7 @@ final class RedirectMiddleware implements HandlerMiddleware
     ) {
     }
 
-    public function handle(\Closure $handler, Event $event, Reply $reply, \Closure $next): mixed
+    public function handle(HandlerCall $call, \Closure $next): mixed
     {
         $result = $next();
 

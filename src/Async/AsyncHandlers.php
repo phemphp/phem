@@ -17,7 +17,7 @@ use Phem\Attribute\Async;
 use Phem\Attribute\On;
 use Phem\Attribute\Validated;
 use Phem\Handler\HandlerAttributes;
-use Phem\Handler\HandlerCall;
+use Phem\Handler\MarkupCall;
 
 /**
  * Finds the #[Async] of a handler, and refuses the attributes that need a change of the state.
@@ -30,13 +30,13 @@ final class AsyncHandlers
     }
 
     /**
-     * @param \Closure $handler the handler, or a handler call with arguments (see HandlerCall)
+     * @param \Closure $handler the handler, or a handler call with arguments (see MarkupCall)
      *
      * @throws \LogicException when the handler has an attribute that #[Async] cannot have
      */
     public function of(\Closure $handler): ?Async
     {
-        [$target] = HandlerCall::unwrap($handler);
+        [$target] = MarkupCall::unwrap($handler);
         $async = $this->attributes->of($target, Async::class)[0] ?? null;
         if (null === $async) {
             return null;
@@ -62,7 +62,7 @@ final class AsyncHandlers
      */
     public function has(\Closure $handler): bool
     {
-        return [] !== new \ReflectionFunction(HandlerCall::unwrap($handler)[0])->getAttributes(Async::class);
+        return [] !== new \ReflectionFunction(MarkupCall::unwrap($handler)[0])->getAttributes(Async::class);
     }
 
     /**
@@ -71,7 +71,7 @@ final class AsyncHandlers
      */
     public function accepts(\Closure $handler): bool
     {
-        [$target] = HandlerCall::unwrap($handler);
+        [$target] = MarkupCall::unwrap($handler);
         $function = new \ReflectionFunction($target);
         $component = $function->getClosureThis();
 

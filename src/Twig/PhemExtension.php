@@ -17,7 +17,7 @@ use Phem\Binding\SpreadProps;
 use Phem\ClassList;
 use Phem\Dom\Attributes;
 use Phem\Dom\DynamicTag;
-use Phem\Handler\HandlerCall;
+use Phem\Handler\MarkupCall;
 use Phem\Handler\MemberHandler;
 use Phem\Manifest\Manifest;
 use Phem\Pwa\PwaHead;
@@ -95,7 +95,7 @@ final class PhemExtension extends AbstractExtension
             new TwigFunction('head', [PhemRuntime::class, 'headTags'], $safe),
             new TwigFunction('pwa_head', [PwaHead::class, 'render'], $safe),
             new TwigFunction('phem_method', MemberHandler::of(...)),
-            new TwigFunction('phem_call', HandlerCall::bind(...)),
+            new TwigFunction('phem_call', MarkupCall::bind(...)),
             new TwigFunction('phem_constant', 'constant', ['node_class' => ConstantFunction::class]),
             new TwigFunction('phem_path', [PageUrlGenerator::class, 'path']),
             new TwigFunction('phem_url', [PageUrlGenerator::class, 'url']),

@@ -22,7 +22,7 @@ use Phem\Dom\ClassAttribute;
 use Phem\Dom\DomEvents;
 use Phem\Feed;
 use Phem\Handler\HandlerAttributes;
-use Phem\Handler\HandlerCall;
+use Phem\Handler\MarkupCall;
 use Phem\Rendering\FeedContent;
 use Phem\Rendering\FeedIdentity;
 use Phem\Rendering\FeedItemToken;
@@ -290,7 +290,7 @@ final class PhemRuntime implements RuntimeExtensionInterface, ResetInterface
     public function cancel(mixed $handler): Markup
     {
         if ($handler instanceof \Closure) {
-            $function = HandlerCall::unwrap($handler)[0];
+            $function = MarkupCall::unwrap($handler)[0];
             if ([] === $this->attributes->of($function, Streamed::class)) {
                 throw new \LogicException(\sprintf('"phem:cancel" stops a #[Streamed] handler: add #[Streamed] to `%s()`, or remove "phem:cancel".', new \ReflectionFunction($function)->getName()));
             }

@@ -15,7 +15,7 @@ namespace Phem\Handler;
 
 /**
  * The fingerprint of an event handler: its function, the values that it captures, and the
- * arguments of a handler call in the markup (see HandlerCall). A handler id contains it.
+ * arguments of a handler call in the markup (see MarkupCall). A handler id contains it.
  */
 final class HandlerFingerprint
 {
@@ -27,7 +27,7 @@ final class HandlerFingerprint
 
     public function of(\Closure $handler): string
     {
-        [$target, $arguments] = HandlerCall::unwrap($handler);
+        [$target, $arguments] = MarkupCall::unwrap($handler);
         $function = new \ReflectionFunction($target);
         $data = [
             $function->getClosureScopeClass()?->getName(),

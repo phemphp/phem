@@ -13,9 +13,8 @@ declare(strict_types=1);
 
 namespace Phem\Profiler;
 
-use Phem\Event;
+use Phem\Handler\HandlerCall;
 use Phem\Handler\HandlerMiddleware;
-use Phem\Reply;
 
 /**
  * Keeps the handler of an event in the Profile: its name, its time and its exception.
@@ -26,8 +25,8 @@ final class ProfilerMiddleware implements HandlerMiddleware
     {
     }
 
-    public function handle(\Closure $handler, Event $event, Reply $reply, \Closure $next): mixed
+    public function handle(HandlerCall $call, \Closure $next): mixed
     {
-        return $this->profile->handler($handler, $next);
+        return $this->profile->handler($call->handler, $next);
     }
 }

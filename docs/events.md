@@ -1299,7 +1299,7 @@ final class LoginRequired implements HandlerMiddleware
     ) {
     }
 
-    public function handle(\Closure $handler, Event $event, Reply $reply, \Closure $next): mixed
+    public function handle(HandlerCall $call, \Closure $next): mixed
     {
         if (null === $this->security->getUser()) {
             return new RedirectTo(LoginPage::class);
@@ -1310,7 +1310,7 @@ final class LoginRequired implements HandlerMiddleware
 }
 ```
 
-`$next()` runs the next middleware and then the handler. Return without calling it to stop the event. The middleware runs for every handler, so check `$handler` or `$event` to limit it. It gets the handler call's `Reply`, so it can show a toast or dispatch an event:
+`$next()` runs the next middleware and then the handler. Return without calling it to stop the event. The middleware runs for every handler, so check `$call` to limit it. `$call->reply` is the `Reply` of the handler, so the middleware can show a toast or dispatch an event:
 
 ```php
 final class ReadOnlyMode implements HandlerMiddleware
@@ -1320,10 +1320,10 @@ final class ReadOnlyMode implements HandlerMiddleware
     ) {
     }
 
-    public function handle(\Closure $handler, Event $event, Reply $reply, \Closure $next): mixed
+    public function handle(HandlerCall $call, \Closure $next): mixed
     {
         if ($this->maintenance->isOn()) {
-            $reply->toast->warning('The site is read-only for a few minutes.');
+            $call->reply->toast->warning('The site is read-only for a few minutes.');
 
             return null;
         }
@@ -1333,7 +1333,44 @@ final class ReadOnlyMode implements HandlerMiddleware
 }
 ```
 
-To read the arguments of a markup call (`onClick={{ delete(todo) }}`), implement `Phem\Handler\HandlerCallMiddleware` instead. Its `handleCall()` gets the arguments by parameter name, `['todo' => $todo]`, followed by the event and the reply. `#[IsGranted]` and `#[RateLimit]` work this way.
+The `Phem\Handler\HandlerCall` also knows the handler, its attributes and its arguments. This middleware logs each call of a handler that has your own `#[Audited]` attribute:
+
+```php
+final class AuditMiddleware implements HandlerMiddleware
+{
+    public function __construct(
+        private readonly LoggerInterface $logger,
+    ) {
+    }
+
+    public function handle(HandlerCall $call, \Closure $next): mixed
+    {
+        foreach ($call->attributes(Audited::class) as $audited) {
+            $this->logger->info($audited->message, [
+                'handler' => $call->name(),
+                'arguments' => $call->arguments(),
+            ]);
+        }
+
+        return $next();
+    }
+}
+```
+
+For `onClick={{ delete(todo) }}`, `name()` is `TodoList::delete()` and `arguments()` is `['todo' => $todo]`.
+
+| Member | What it gives |
+|---|---|
+| `$call->event` | The `Event` from the browser |
+| `$call->reply` | The `Reply` of this call |
+| `$call->component` | The component object, or `null` for a static function |
+| `$call->handler` | The handler, as a closure |
+| `$call->function` | The `\ReflectionFunction` of the handler |
+| `$call->name()` | The handler's name, for a log: `TodoList::delete()`, or `TodoList closure` for a closure in `render()` |
+| `$call->method()` | The `\ReflectionMethod` of the handler, or `null` for a closure in `render()` |
+| `$call->arguments()` | The arguments from the markup, by parameter name. Phem resolves the others, like services, after the middleware |
+| `$call->attributes(Audited::class)` | The attributes of that class on the handler |
+| `$call->parameters()` | The parameters of the handler, as Symfony `ArgumentMetadata` objects |
 
 ### Order Your Middleware With Priorities
 

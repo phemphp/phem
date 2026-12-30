@@ -15,8 +15,6 @@ namespace Phem\Handler;
 
 use Phem\Attribute\Async;
 use Phem\Attribute\Validated;
-use Phem\Event;
-use Phem\Reply;
 use Phem\State\StateValidator;
 
 /**
@@ -27,17 +25,16 @@ final class ValidationMiddleware implements HandlerMiddleware
 {
     public function __construct(
         private readonly StateValidator $validator = new StateValidator(),
-        private readonly HandlerAttributes $attributes = new HandlerAttributes(),
     ) {
     }
 
-    public function handle(\Closure $handler, Event $event, Reply $reply, \Closure $next): mixed
+    public function handle(HandlerCall $call, \Closure $next): mixed
     {
-        $validated = $this->attributes->of($handler, Validated::class)[0] ?? null;
+        $validated = $call->attributes(Validated::class)[0] ?? null;
         if (null === $validated) {
             // An #[Async] handler does not change the state: the errors stay as they are.
-            $submitted = 'submit' === $event->type && [] === $this->attributes->of($handler, Async::class);
-            $component = $submitted ? new \ReflectionFunction($handler)->getClosureThis() : null;
+            $submitted = 'submit' === $call->event->type && [] === $call->attributes(Async::class);
+            $component = $submitted ? $call->component : null;
             if (null !== $component) {
                 $this->validator->submitted($component);
             }
@@ -45,7 +42,7 @@ final class ValidationMiddleware implements HandlerMiddleware
             return $next();
         }
 
-        $component = new \ReflectionFunction($handler)->getClosureThis();
+        $component = $call->component;
         if (null === $component) {
             throw new \LogicException('A #[Validated] handler must be a method or a closure of a class component: a static function has no component to validate.');
         }

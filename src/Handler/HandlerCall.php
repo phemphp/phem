@@ -13,76 +13,99 @@ declare(strict_types=1);
 
 namespace Phem\Handler;
 
-use Phem\Attribute\MappedArgument;
+use Phem\Argument\CallableArguments;
+use Phem\Event;
+use Phem\Reply;
+use Symfony\Component\HttpKernel\ControllerMetadata\ArgumentMetadata;
 
 /**
- * A handler call with arguments in the markup: `onClick={{ pickReason(r) }}`. The call does not
- * run during the render: it gives a closure that keeps the handler and the arguments.
+ * One call of an event handler, for the middleware (see HandlerMiddleware): the handler, its
+ * component, the event, the reply, and the arguments of the call in the markup.
  */
 final class HandlerCall
 {
+    public readonly \ReflectionFunction $function;
     /**
-     * @param list<mixed> $arguments
-     *
-     * @return \Closure|null null for no handler (an optional prop)
+     * The component of the handler, or null for a static function.
      */
-    public static function bind(mixed $handler, array $arguments): ?\Closure
-    {
-        if (null === $handler || false === $handler) {
-            return null;
-        }
+    public readonly ?object $component;
 
-        // Only a Closure, as phem_on(): a string or an array can also be callable (`'system'`).
-        if (!$handler instanceof \Closure) {
-            throw new \InvalidArgumentException(\sprintf('A handler call with arguments needs a function, "%s" given.', get_debug_type($handler)));
-        }
+    /**
+     * @var array<string, mixed>|null
+     */
+    private ?array $arguments = null;
 
-        [$target, $bound] = self::unwrap($handler);
-        $arguments = [...$bound, ...$arguments];
-        self::checkMapped($target, \count($arguments));
-
-        $call = function (mixed ...$rest) use ($target, $arguments): mixed {
-            return $target(...$arguments, ...$rest);
-        };
-
-        $bindTo = new \ReflectionFunction($target)->getClosureThis();
-
-        return \Closure::bind($call, $bindTo, self::class);
+    /**
+     * @param \Closure    $handler the event handler, without the arguments of the markup
+     * @param Reply       $reply   the reply of this call (see Phem\Reply)
+     * @param list<mixed> $bound   the arguments of the call in the markup, in order
+     */
+    public function __construct(
+        public readonly \Closure $handler,
+        public readonly Event $event,
+        public readonly Reply $reply,
+        private readonly array $bound = [],
+        private readonly HandlerAttributes $attributes = new HandlerAttributes(),
+    ) {
+        $this->function = new \ReflectionFunction($handler);
+        $this->component = $this->function->getClosureThis();
     }
 
     /**
-     * The handler and the arguments of a call. A handler with no call has no arguments.
-     *
-     * @return array{\Closure, list<mixed>}
+     * The name of the handler, for a person who reads it: `Counter::add()`, or `Counter closure`
+     * for a closure in render().
      */
-    public static function unwrap(\Closure $handler): array
+    public function name(): string
     {
-        $function = new \ReflectionFunction($handler);
-        if (self::class !== $function->getClosureScopeClass()?->name) {
-            return [$handler, []];
-        }
-
-        $used = $function->getClosureUsedVariables();
-
-        return [$used['target'], $used['arguments']];
+        return HandlerName::of($this->function);
     }
 
     /**
-     * A mapped parameter (see Phem\Attribute\MappedArgument) gets the input of the event: an argument
-     * of the call can't give it.
+     * The method of the handler, or null for a closure in render().
      */
-    private static function checkMapped(\Closure $target, int $count): void
+    public function method(): ?\ReflectionMethod
     {
-        $function = new \ReflectionFunction($target);
-        foreach ($function->getParameters() as $i => $parameter) {
-            if ($i >= $count) {
-                return;
-            }
+        $class = $this->function->getClosureScopeClass();
+        $name = $this->function->getName();
 
-            $attribute = $parameter->getAttributes(MappedArgument::class, \ReflectionAttribute::IS_INSTANCEOF)[0] ?? null;
-            if (null !== $attribute) {
-                throw new \LogicException(\sprintf('The parameter $%s of the handler "%s()" has #[%s]: the event gives its value, so the call in the markup can\'t give it an argument.', $parameter->getName(), $function->getName(), new \ReflectionClass($attribute->getName())->getShortName()));
-            }
-        }
+        return null !== $class && $class->hasMethod($name) ? $class->getMethod($name) : null;
+    }
+
+    /**
+     * The arguments of the call in the markup, by parameter name: `onClick={{ delete(item) }}`
+     * gives `['item' => $item]` to `delete(Item $item)`. The other arguments get their values
+     * after the middleware.
+     *
+     * @return array<string, mixed>
+     *
+     * @throws \ArgumentCountError when the call has more arguments than the handler has parameters
+     */
+    public function arguments(): array
+    {
+        return $this->arguments ??= CallableArguments::call($this->function, $this->bound);
+    }
+
+    /**
+     * The attributes of the method or of the closure.
+     *
+     * @template T of object
+     *
+     * @param class-string<T> $class
+     *
+     * @return list<T>
+     */
+    public function attributes(string $class): array
+    {
+        return $this->attributes->of($this->handler, $class);
+    }
+
+    /**
+     * The parameters of the handler: their names, types and attributes.
+     *
+     * @return list<ArgumentMetadata>
+     */
+    public function parameters(): array
+    {
+        return $this->attributes->arguments($this->handler);
     }
 }

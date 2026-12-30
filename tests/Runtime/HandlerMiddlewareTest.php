@@ -18,6 +18,7 @@ use Phem\Event;
 use Phem\Handler\HandlerCall;
 use Phem\Handler\HandlerInvoker;
 use Phem\Handler\HandlerMiddleware;
+use Phem\Handler\MarkupCall;
 use Phem\Reply;
 use Phem\Tests\Fixtures\Replies;
 use PHPUnit\Framework\TestCase;
@@ -65,7 +66,7 @@ final class HandlerMiddlewareTest extends TestCase
     public function testAHandlerCallGivesTheReplyAfterItsArguments(): void
     {
         $reply = Replies::make();
-        $call = HandlerCall::bind(static fn (int $index, Reply $r): array => [$index, $r], [1]);
+        $call = MarkupCall::bind(static fn (int $index, Reply $r): array => [$index, $r], [1]);
 
         self::assertNotNull($call);
         self::assertSame([1, $reply], new HandlerInvoker()->invoke($call, new Event('click'), $reply));
@@ -97,7 +98,7 @@ final class HandlerMiddlewareTest extends TestCase
     {
         $called = false;
         $stop = new class implements HandlerMiddleware {
-            public function handle(\Closure $handler, Event $event, Reply $reply, \Closure $next): mixed
+            public function handle(HandlerCall $call, \Closure $next): mixed
             {
                 return 'stopped';
             }
@@ -128,7 +129,7 @@ final class LoggingMiddleware implements HandlerMiddleware
     {
     }
 
-    public function handle(\Closure $handler, Event $event, Reply $reply, \Closure $next): mixed
+    public function handle(HandlerCall $call, \Closure $next): mixed
     {
         $this->log[] = $this->name.' before';
 

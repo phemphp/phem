@@ -20,6 +20,7 @@ use Phem\Attribute\Validated;
 use Phem\BrowserEventDispatcher;
 use Phem\Event;
 use Phem\Handler\HandlerCall;
+use Phem\Handler\MarkupCall;
 use Phem\Profiler\PhemDataCollector;
 use Phem\Reply;
 use Phem\Tests\Fixtures\RecordingLogger;
@@ -113,7 +114,7 @@ final class SlowHandlerTest extends TestCase
         $logger = new RecordingLogger();
         $check = new SlowHandlerCheck(0, logger: $logger);
 
-        self::assertSame('done', $check->handle($handler($this), new Event('click'), new Reply(new BrowserEventDispatcher()), static fn (): string => 'done'));
+        self::assertSame('done', $check->handle(new HandlerCall($handler($this), new Event('click'), new Reply(new BrowserEventDispatcher())), static fn (): string => 'done'));
 
         [$warning] = $check->take();
         self::assertStringContainsString($name.' took ', $warning);
@@ -128,7 +129,7 @@ final class SlowHandlerTest extends TestCase
     public static function fixes(): iterable
     {
         yield 'a method' => [static fn (self $t): \Closure => $t->method(...), 'SlowHandlerTest::method()', self::ADD];
-        yield 'a method with arguments in the markup' => [static fn (self $t): \Closure => HandlerCall::unwrap(HandlerCall::bind($t->method(...), [1]) ?? $t->method(...))[0], 'SlowHandlerTest::method()', self::ADD];
+        yield 'a method with arguments in the markup' => [static fn (self $t): \Closure => MarkupCall::unwrap(MarkupCall::bind($t->method(...), [1]) ?? $t->method(...))[0], 'SlowHandlerTest::method()', self::ADD];
         yield 'a method with #[Validated]' => [static fn (self $t): \Closure => $t->validated(...), 'SlowHandlerTest::validated()', self::MOVE];
         yield 'a listener' => [static fn (self $t): \Closure => $t->listener(...), 'SlowHandlerTest::listener()', self::MOVE];
         yield 'the mount() of a listener' => [static fn (self $t): \Closure => $t->mount(...), 'SlowHandlerTest::mount()', self::MOVE];
@@ -141,7 +142,7 @@ final class SlowHandlerTest extends TestCase
         $check = new SlowHandlerCheck(0);
 
         // A listener cannot be #[Async] (AsyncHandlers::of() throws), but its work is done.
-        self::assertSame('done', $check->handle($this->asyncListener(...), new Event('click'), new Reply(new BrowserEventDispatcher()), static fn (): string => 'done'));
+        self::assertSame('done', $check->handle(new HandlerCall($this->asyncListener(...), new Event('click'), new Reply(new BrowserEventDispatcher())), static fn (): string => 'done'));
         self::assertSame([], $check->take());
     }
 

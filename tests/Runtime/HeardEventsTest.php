@@ -15,6 +15,7 @@ namespace Phem\Tests\Runtime;
 
 use Phem\BrowserEventDispatcher;
 use Phem\Event;
+use Phem\Handler\HandlerCall;
 use Phem\Listener\HeardEvent;
 use Phem\Listener\HeardEvents;
 use Phem\Listener\HeardEventsMiddleware;
@@ -78,13 +79,12 @@ final class HeardEventsTest extends TestCase
     {
         $heard = new HeardEvents();
         $middleware = new HeardEventsMiddleware($heard);
-        $reply = new Reply(new BrowserEventDispatcher());
-        $event = Event::fromArray([]);
+        $call = new HandlerCall(static fn () => null, Event::fromArray([]), new Reply(new BrowserEventDispatcher()));
 
-        $middleware->handle(static fn () => null, $event, $reply, static fn () => $heard->hear(new CartChanged('tea')));
+        $middleware->handle($call, static fn () => $heard->hear(new CartChanged('tea')));
 
         try {
-            $middleware->handle(static fn () => null, $event, $reply, static function () use ($heard): never {
+            $middleware->handle($call, static function () use ($heard): never {
                 $heard->hear(new CartChanged('cake'));
 
                 throw new \RuntimeException('The commit failed.');

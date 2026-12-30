@@ -18,6 +18,7 @@ use Phem\Handler\HandlerCall;
 use Phem\Handler\HandlerInvoker;
 use Phem\Handler\IsGrantedCheck;
 use Phem\Handler\IsGrantedMiddleware;
+use Phem\Handler\MarkupCall;
 use Phem\Tests\Fixtures\GrantedHandlers\AdminPanel;
 use Phem\Tests\Fixtures\GrantedHandlers\AdminTable;
 use Phem\Tests\Fixtures\GrantedHandlers\GrantedPage;
@@ -222,7 +223,7 @@ final class IsGrantedMiddlewareTest extends TestCase
         $this->expectException(\LogicException::class);
         $this->expectExceptionMessage('The #[IsGranted] attribute of an event handler needs the security of Symfony.');
 
-        new IsGrantedMiddleware(requests: $this->requests)->handle(new PostCard()->delete(...), new Event('click'), Replies::make(), static fn (): string => 'ran');
+        new IsGrantedMiddleware(requests: $this->requests)->handle(new HandlerCall(new PostCard()->delete(...), new Event('click'), Replies::make()), static fn (): string => 'ran');
     }
 
     /**
@@ -232,7 +233,7 @@ final class IsGrantedMiddlewareTest extends TestCase
      */
     private static function call(\Closure $handler, array $arguments): \Closure
     {
-        return HandlerCall::bind($handler, $arguments) ?? self::fail('No handler.');
+        return MarkupCall::bind($handler, $arguments) ?? self::fail('No handler.');
     }
 
     /** @param list<string> $roles */
