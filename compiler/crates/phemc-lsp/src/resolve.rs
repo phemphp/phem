@@ -219,7 +219,7 @@ impl Resolver<'_, '_> {
             let slot = &name[dot + 1..];
 
             // The slot of the replacement gets the content, as a prop (see `attr()`).
-            let target = match self.replacement(&components, comp) {
+            let target = match self.replacement(components, comp) {
                 Some(r) if !self.inside(r, &comp.fqn) && r.slots.iter().any(|s| s == slot) => r,
                 _ => comp,
             };
@@ -233,7 +233,7 @@ impl Resolver<'_, '_> {
         let range = (start, start + comp_name.len());
 
         // A tag of a replaced component renders the replacement, except in the replacement itself.
-        let hover = match self.replacement(&components, comp) {
+        let hover = match self.replacement(components, comp) {
             Some(r) if !self.inside(r, &comp.fqn) => {
                 let location = r.file.as_ref().zip(r.offset).and_then(|(f, o)| self.location(f, o));
                 let hover = format!("{}\n\n---\n\nReplaces `{}`:\n\n{}", self.component_hover(r), comp.fqn, self.component_hover(comp));
@@ -333,7 +333,7 @@ impl Resolver<'_, '_> {
 
             // The tag renders the replacement: its prop gets the value. A prop that the
             // replacement takes in its rest prop goes to the original.
-            let comp = match self.replacement(&components, original) {
+            let comp = match self.replacement(components, original) {
                 Some(r) if !self.inside(r, &original.fqn) && (r.props.iter().any(|p| p.name == name) || is_slot(r, name)) => r,
                 _ => original,
             };

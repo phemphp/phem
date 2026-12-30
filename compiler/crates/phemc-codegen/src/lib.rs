@@ -169,7 +169,7 @@ struct Analyzed {
 
 /// Lexes, scans and checks each file, then checks the files together. A file whose input is in
 /// `cache` does not lex again, and the cache keeps the files of this call.
-fn analyze(inputs: Vec<SourceInput>, mut cache: Option<&mut ParseCache>) -> Analyzed {
+fn analyze(inputs: Vec<SourceInput>, cache: Option<&mut ParseCache>) -> Analyzed {
     // Pass 1: lex and scan each file. The classes get the members that they inherit, then the
     // file checks run.
     let kept = cache.as_deref();
@@ -182,7 +182,7 @@ fn analyze(inputs: Vec<SourceInput>, mut cache: Option<&mut ParseCache>) -> Anal
         })
         .collect();
 
-    if let Some(cache) = cache.as_deref_mut() {
+    if let Some(cache) = cache {
         cache.replace(parses.iter().map(|(input, key, parse)| (input.rel.clone(), (*key, parse.clone()))).collect());
     }
 

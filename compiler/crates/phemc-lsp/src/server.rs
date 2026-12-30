@@ -1484,6 +1484,8 @@ fn active_parameter(overload: &Overload) -> Option<u32> {
     Some(overload.active.unwrap_or(overload.callable.params.len()) as u32)
 }
 
+// The struct has no Default, so the literal must set its deprecated field too.
+#[allow(deprecated)]
 fn outline(text: &str, s: Outline) -> lsp::DocumentSymbol {
     lsp::DocumentSymbol {
         name: s.name,

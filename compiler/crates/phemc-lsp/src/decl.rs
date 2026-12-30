@@ -68,9 +68,7 @@ pub fn tokenize(code: &[u8]) -> Vec<Token> {
             }
 
             (Tok::Id, k)
-        } else if code[i..].starts_with(b"...") {
-            (Tok::Punct, i + 3)
-        } else if code[i..].starts_with(b"?->") {
+        } else if code[i..].starts_with(b"...") || code[i..].starts_with(b"?->") {
             (Tok::Punct, i + 3)
         } else if code[i..].starts_with(b"::") || code[i..].starts_with(b"=>") || code[i..].starts_with(b"->") {
             (Tok::Punct, i + 2)

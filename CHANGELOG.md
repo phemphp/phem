@@ -8,6 +8,8 @@ that break the code of an application start with **Breaking**.
 
 ## Unreleased
 
+- `make lint` runs the static checks of the repository: PHPStan, the code style and Clippy. A new workflow runs them on
+  each pull request, and `make test` runs them too.
 - Fix: a `#[MapForm]` form whose class has a `#[DiscriminatorMap]` failed with a 500 when the type was missing or
   unknown. Now the handler does not run, and the type field shows "This value is not valid.", as for the other invalid
   values. See "Map a Form to an Object" in `docs/forms.md`.

@@ -38,6 +38,8 @@ final class HeaderValues
             return [];
         }
 
+        // Only a class page has #[Header] properties.
+        \assert(class_exists($page));
         $properties = $this->metadata->props($page);
 
         $out = [];

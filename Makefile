@@ -1,10 +1,13 @@
-.PHONY: assets test test-js test-e2e test-ui test-starter test-claude-code test-grammar eval-agents bench bench-browser fuzz shell lsp lsp-stubs vscode vscode-install phpstorm phpstorm-install phpstorm-verify phpstorm-publish docs docs-build docs-test sandbox
+.PHONY: assets test lint test-js test-e2e test-ui test-starter test-claude-code test-grammar eval-agents bench bench-browser fuzz shell lsp lsp-stubs vscode vscode-install phpstorm phpstorm-install phpstorm-verify phpstorm-publish docs docs-build docs-test sandbox
 
 # The build context of the dev image is the repository.
 COMPOSE = docker compose -f docker/compose.yaml
 
-test: test-js test-e2e test-ui test-starter test-claude-code test-grammar ## Run cargo test, PHPUnit, the JS tests, the e2e tests (with the browser tests of the Phem\Ui examples), the checks of the Phem\Ui components, the test of the starter app, the tests of the Claude Code plugin and the tests of the Tree-sitter grammar
+test: lint test-js test-e2e test-ui test-starter test-claude-code test-grammar ## Run the static checks, cargo test, PHPUnit, the JS tests, the e2e tests (with the browser tests of the Phem\Ui examples), the checks of the Phem\Ui components, the test of the starter app, the tests of the Claude Code plugin and the tests of the Tree-sitter grammar
 	$(COMPOSE) run --rm --build dev
+
+lint: ## Check the code without running it: PHPStan, the code style (php-cs-fixer) and Clippy
+	$(COMPOSE) run --rm --build dev sh -c 'composer install --quiet --no-interaction && composer phpstan -- --no-progress && composer cs && cargo clippy --locked --manifest-path compiler/Cargo.toml --workspace --all-targets -- -D warnings'
 
 eval-agents: ## Run the agent eval of the Claude Code plugin: real `claude -p` sessions, with the account of the user (about $0.30 a run). Pass options with ARGS="--tasks=otp-form --repeat=2"
 	php editors/claude-code/evals/run.php --docker $(ARGS)

@@ -107,7 +107,8 @@ final class HeaderTest extends TestCase
     }
 
     /**
-     * @param class-string $class
+     * @param class-string             $class
+     * @param class-string<\Throwable> $exception
      */
     #[DataProvider('wrongProperties')]
     public function testAWrongPropertyIsAnError(string $class, string $exception, string $message): void

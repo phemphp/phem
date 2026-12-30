@@ -29,7 +29,8 @@ website (`website/src/pages/ui/`). The old `phem/ui-base` package and repository
 - The components use only the public API of phem: the components, the controllers and their
   documented attributes. The core (`src/` except `src/Ui/`, `config/`, `templates/`,
   `assets/dist/`, `compiler/`, `editors/`) never uses a class, a file or a selector of `src/Ui/`.
-  The tests of `compiler/` use their own fixture packages.
+  The tests of `compiler/` use their own fixture packages. `tests/ArchitectureTest.php` checks the
+  PHP code.
 - A missing behavior goes into the core (a controller, a component), not into a component of
   `src/Ui/`.
 - A change of a controller or of a core component that changes a component of `src/Ui/` changes
@@ -162,11 +163,15 @@ public function detached(Node $markup): string
 Run the tests after each change in the core library (`src/`, `config/`, `templates/`, `assets/`),
 before you report the work as done:
 
-- Run `make test` from the root of the repository. It runs the JS tests (Vitest), the e2e tests
-  (Playwright PHP in Chromium), the tests of the Tree-sitter grammar, cargo test and PHPUnit.
+- Run `make test` from the root of the repository. It runs the static checks (`make lint`),
+  the JS tests (Vitest), the e2e tests (Playwright PHP in Chromium), the tests of the Tree-sitter
+  grammar, cargo test and PHPUnit.
 - After a change of the markup syntax in `compiler/crates/phemc-syntax`, change the Tree-sitter
   grammar (`editors/tree-sitter-phem/grammar.js`) too, and run `make test-grammar`. It parses all
   the valid `.phem` files of the repository.
+- Run `make lint` after a change of PHP or Rust code (`make test` runs it too): PHPStan, the code
+  style and Clippy. Fix the code, and do not add an ignore or a baseline to make it pass. An
+  exception needs a comment with its reason.
 - For a fast check while you work, run PHPUnit in the dev image:
   `docker compose -f docker/compose.yaml run --rm dev vendor/bin/phpunit`. Run `make test` at the end.
 - Run `make test-e2e` alone after a change that a real browser must check: the client

@@ -84,11 +84,10 @@ fn callable_method(parsed: &Parsed, class: &Class, callable: &str) -> Option<(St
         (m[1].trim_end_matches("::class").to_string(), m[2].to_string())
     } else if let Some(m) = FIRST_CLASS.captures(callable) {
         (m[1].trim_end_matches("->").trim_end_matches("::").to_string(), m[2].to_string())
-    } else if let Some(m) = STRING.captures(callable) {
+    } else {
+        let m = STRING.captures(callable)?;
         // `'App\\Twig\\AppRuntime::m'` is `App\Twig\AppRuntime::m` in PHP.
         (format!("\\{}", m[1].replace("\\\\", "\\").trim_start_matches('\\')), m[2].to_string())
-    } else {
-        return None;
     };
 
     let owner = match owner.to_ascii_lowercase().as_str() {

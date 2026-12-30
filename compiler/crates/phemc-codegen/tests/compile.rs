@@ -1182,10 +1182,10 @@ fn a_handler_call_has_the_arguments_of_the_method() {
     let src = |attr: &str| base.replace("ATTR", attr);
 
     // Too many arguments, an argument for the Event or the Reply, a literal of another type, a named argument.
-    let (_, diags) = compile(vec![SourceInput::app("Slots.phem", &src("onClick={{ remove(1, 2) }}"))]);
+    let (_, diags) = compile(vec![SourceInput::app("Slots.phem", src("onClick={{ remove(1, 2) }}"))]);
     let d: Vec<_> = diags.iter().flat_map(|f| &f.diags).collect();
     assert_eq!(d.iter().map(|d| (d.code, d.message.as_str())).collect::<Vec<_>>(), [("E047", "`onClick` gives the argument `2` to the `Event` parameter `$e` of `remove()`")]);
-    let (_, diags) = compile(vec![SourceInput::app("Slots.phem", &src("onClick={{ save(1, 2) }}"))]);
+    let (_, diags) = compile(vec![SourceInput::app("Slots.phem", src("onClick={{ save(1, 2) }}"))]);
     let d: Vec<_> = diags.iter().flat_map(|f| &f.diags).collect();
     assert_eq!(d.iter().map(|d| (d.code, d.message.as_str(), d.help.as_deref())).collect::<Vec<_>>(), [("E047", "`onClick` gives the argument `2` to the `Reply` parameter `$reply` of `save()`", Some("put the parameters of the arguments first: `save(…, Reply $reply)`"))]);
     assert_eq!(codes(&src("onClick={{ remove('first') }}")), ["E047"]);
@@ -1210,7 +1210,7 @@ fn mount_and_render_are_not_handlers() {
     let base = "<?phem\nnamespace App;\nuse Phem\\Attribute\\Component;\n#[Component]\nfinal class Panel {\n    public function mount(): void {}\n    public function reload(): void {}\n    public function render() { return <div><button ATTR /></div>; }\n}\n";
     let src = |attr: &str| base.replace("ATTR", attr);
 
-    let (out, diags) = compile(vec![SourceInput::app("Panel.phem", &src("onClick={{ mount }}"))]);
+    let (out, diags) = compile(vec![SourceInput::app("Panel.phem", src("onClick={{ mount }}"))]);
     let d: Vec<_> = diags.iter().flat_map(|f| &f.diags).collect();
     assert_eq!(d.iter().map(|d| (d.code, d.message.as_str(), d.help.as_deref())).collect::<Vec<_>>(), [("E046", "`onClick` cannot run `mount()`: Phem calls it itself", Some("move the code into a method with another name, and pass it: `onClick={{ reload }}`"))]);
     assert!(out.is_none());

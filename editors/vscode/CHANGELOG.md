@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.35.1
+
+- Internal cleanup of the language server. Nothing changes in the editor.
+
 ## 0.35.0
 
 - The language server reports `#[Path]`, `#[Prop]`, `#[State]`, `#[Url]` and `#[Header]` on a parameter (E073):

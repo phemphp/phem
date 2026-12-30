@@ -12,6 +12,7 @@
 declare(strict_types=1);
 
 // A Doctrine proxy of an entity: its class name has the `__CG__` marker (see FeedTest).
+
 namespace Proxies\__CG__\Phem\Tests\Fixtures\Feed\Chat;
 
 final class Message extends \Phem\Tests\Fixtures\Feed\Chat\Message

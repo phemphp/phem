@@ -105,6 +105,7 @@ final class SlowHandlerTest extends TestCase
 
     /**
      * @param \Closure(self): \Closure $handler
+     * @param non-empty-string         $fix
      */
     #[DataProvider('fixes')]
     public function testTheFixDependsOnTheHandler(\Closure $handler, string $name, string $fix): void
@@ -122,7 +123,7 @@ final class SlowHandlerTest extends TestCase
     }
 
     /**
-     * @return iterable<string, array{\Closure(self): \Closure, string, string}>
+     * @return iterable<string, array{\Closure(self): \Closure, string, non-empty-string}>
      */
     public static function fixes(): iterable
     {
